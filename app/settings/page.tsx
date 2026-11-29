@@ -8,6 +8,7 @@ import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
+import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
 export default function SettingsPage() {
@@ -40,9 +41,10 @@ async function SettingsContent() {
       </AppShell>
     );
   }
-  // The strength shouldn't stop Settings opening: it falls back to gentle.
-  const [strength, cookieStore] = await Promise.all([
+  // These shouldn't stop Settings opening: they fall back to gentle and on.
+  const [strength, budgetAlerts, cookieStore] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
+    loadBudgetAlerts(database, account.userId).catch(() => true),
     cookies(),
   ]);
   return (
@@ -53,6 +55,7 @@ async function SettingsContent() {
         email={account.email}
         hasPassword={account.hasPassword}
         strength={strength}
+        budgetAlerts={budgetAlerts}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
       />
     </AppShell>

@@ -39,11 +39,12 @@ export function initials(name: string, email: string) {
   return letters.toUpperCase();
 }
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, home: initialHome, start }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start }: {
   initial: AccountSettings;
   email: string;
   hasPassword: boolean;
   strength: ReminderStrength;
+  budgetAlerts?: boolean;
   home: HomeScreen;
   /** For the design preview: open on one of the inner screens. */
   start?: Screen;
@@ -53,6 +54,8 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [hasPassword, setHasPassword] = useState(initialHasPassword);
   const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
+  const [budgetAlerts, setBudgetAlerts] = useState(initialBudgetAlerts);
+  const [alertsError, setAlertsError] = useState("");
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
   const [appearance, setAppearance] = useAppearanceChoice();
 
@@ -65,6 +68,19 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       return "";
     }
     return response?.status === 400 && reply?.text ? reply.text : "Couldn’t save";
+  };
+
+  /** Saves straight away and goes back if the save fails. */
+  const switchBudgetAlerts = async () => {
+    const next = !budgetAlerts;
+    setBudgetAlerts(next);
+    setAlertsError("");
+    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetAlerts: next }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    if (!response?.ok || !reply?.ok) {
+      setBudgetAlerts(!next);
+      setAlertsError(reply?.text ?? "Couldn’t save");
+    }
   };
 
   const close = () => setScreen(null);
@@ -88,8 +104,14 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Alfred">
         <Row own="bell-ringing" tone="eating" label="Reminders" value={strengthLabel} onClick={() => setScreen("reminders")} />
+        <li className="row">
+          <Tile tone="rent"><Icon name="chart-pie-slice" /></Tile>
+          <span className="label" id="budget-alerts-label">Budget alerts</span>
+          <button type="button" role="switch" aria-labelledby="budget-alerts-label" aria-checked={budgetAlerts} className="switch-button" onClick={() => void switchBudgetAlerts()}><span className="switch" aria-hidden="true" /></button>
+        </li>
         <Row icon="device-mobile" tone="transport" label="Telegram" href="/settings/telegram" />
       </Group>
+      <Problem text={alertsError} />
 
       <Group title="App">
         <Row icon="house" tone="invest" label="Open to" value={HOMES.find((item) => item.value === home)?.label} onClick={() => setScreen("open-to")} />

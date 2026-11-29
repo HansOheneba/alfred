@@ -43,14 +43,14 @@ describe("compact header display controls", () => {
     expect(markup).not.toContain("alfred-chatNav-trigger");
   });
 
-  it.each(["dashboard", "chat", "settings"] as const)("removes the profile avatar on %s while keeping both navigations and labelled icon controls", current => {
+  it.each(["dashboard", "chat", "settings"] as const)("removes the profile avatar and the top-bar display buttons on %s while keeping both navigations", current => {
     const props: Parameters<typeof AppShell>[0] = { current, name: "Fictional reviewer", children: "Sample content" };
     const markup = renderToStaticMarkup(createElement(AppShell, props));
     expect(markup).not.toContain("alfred-app-profile");
     expect(markup).not.toContain('href="/settings#profile"');
-    expect(markup).toContain('role="group" aria-label="Display controls"');
-    expect(markup).toContain('aria-label="Hide amounts"');
-    expect(markup).toContain('aria-label="Switch to dark appearance"');
+    // Appearance lives in Settings now; hide amounts is out until it's designed.
+    expect(markup).not.toContain('aria-label="Hide amounts"');
+    expect(markup).not.toContain('aria-label="Switch to dark appearance"');
     expect(markup).toContain('aria-label="Main"');
     expect(markup).toContain('aria-label="Main (mobile)"');
     expect(markup).not.toContain("alfred-ui-themeButton");

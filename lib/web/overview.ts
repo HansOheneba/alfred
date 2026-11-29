@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { budgetStarts } from "@/lib/finance/budgets";
 import { z } from "zod";
 import type { StudioSettings, UserProfile } from "@/lib/config";
 import { inRows, presetRange, toLedgerRows, type LedgerRow } from "@/lib/finance/analytics";
@@ -88,7 +89,7 @@ export async function loadOverview(profile: UserProfile, settings: StudioSetting
     const today=zonedYmd(new Date(),profile.timezone);
     const [bundle,resources,pins]=await Promise.all([readDurableOverview(settings.supabase,profile,today,query),loadDurablePlanning(profile,settings),createSupabasePinStore(settings.supabase).list(profile.profileId).catch((error:unknown)=>(logError('pins_list',error),[]))]);
     if(bundle){
-      const facts=await readDurableInsightFacts(settings.supabase,profile,today,resources.bills,resources.held.map(row=>`bank:${row.id}`));
+      const facts=await readDurableInsightFacts(settings.supabase,profile,today,resources.bills,resources.held.map(row=>`bank:${row.id}`),budgetStarts(resources.budgets,profile.timezone));
       if(!facts||facts.token!==bundle.token)throw new DurableDisplayUpdating();
       const ledger=durablePlanningLedger(profile,today,bundle.manifest,resources,facts.data);
       if(pins.length){

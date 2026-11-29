@@ -11,6 +11,8 @@ export type InsightInput = {
   today: string;
   transactions: TransactionRecord[];
   budgets: BudgetRecord[];
+  /** Their timezone, for the day each budget was made. */
+  timeZone?: string;
 };
 
 /**
@@ -98,7 +100,7 @@ export function buildInsights(input: InsightInput): string[] {
 
   const month = range.start.slice(0, 7);
   for (const budget of input.budgets.filter((item) => item.period === month && item.currency === currency)) {
-    const math = budgetMath(budget, input.transactions);
+    const math = budgetMath(budget, input.transactions, input.timeZone);
     if (math.remainingMinor < 0) {
       lines.push(`${budget.category} budget is over by ${money(-math.remainingMinor)}.`);
     } else if (math.spentMinor * 5 >= math.budgetMinor * 4) {

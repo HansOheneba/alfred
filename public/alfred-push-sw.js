@@ -7,6 +7,7 @@ const notices = {
   test: { body: 'This is a test notification from Alfred.', path: '/settings' },
   message: { body: 'Alfred sent you a message. Open Chat to read it.', path: '/chat' },
   checkin: { body: 'What did you spend today?', path: '/chat' },
+  budget: { body: 'One of your budgets is nearly used up.', path: '/budgets' },
 };
 function plainText(text) {
   return typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? text.trim() : null;
@@ -53,7 +54,7 @@ self.addEventListener('push', event => {
   // Only the structured, server-selected preview is eligible for financial copy.
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
-  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null;
+  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, budget = null;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -63,6 +64,10 @@ self.addEventListener('push', event => {
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
     }
     if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') checkin = plainText(supplied.checkin.text);
+    if (supplied.kind === 'budget' && supplied.budget && typeof supplied.budget === 'object') {
+      const id = typeof supplied.budget.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(supplied.budget.id) ? supplied.budget.id : null;
+      budget = { id, text: plainText(supplied.budget.text) };
+    }
     if (supplied.kind === 'payment') {
       targetId = paymentTarget(supplied.targetId);
       if (targetId) {
@@ -80,6 +85,13 @@ self.addEventListener('push', event => {
       body: checkin || notice.body, data: { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
       actions: [{ action: 'log', title: 'Log spending' }, { action: 'nothing', title: 'Nothing to log' }],
     })]));
+    return;
+  }
+  if (kind === 'budget') {
+    // One per budget and kind: nearly used up, then over.
+    event.waitUntil(self.registration.showNotification('Alfred', {
+      body: budget?.text || notice.body, data: { kind }, tag: budget?.id ? 'alfred-budget-' + budget.id : 'alfred-budget',
+    }));
     return;
   }
   event.waitUntil(self.registration.showNotification('Alfred', {

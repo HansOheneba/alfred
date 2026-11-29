@@ -179,16 +179,37 @@ export function checkinPayload(text: string) {
 
 /** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
 export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch): Promise<Response> {
+  // The next round replaces it within 15 minutes, so an older one is never worth delivering.
+  return sendPlainPush(subscription, config, () => checkinPayload(text), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
+}
+
+/** A budget alert is server-written plain text, one per budget and kind. */
+export function budgetAlertPayload(text: string, budgetId: string) {
+  const clean = text.trim();
+  if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid budget alert text.");
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(budgetId)) throw new Error("Invalid budget id.");
+  return {
+    web_push: 8030,
+    kind: "budget" as const,
+    budget: { text: clean, id: budgetId },
+    notification: { title: "Alfred", body: clean, navigate: DASHBOARD_URL + "/budgets", silent: false, tag: `alfred-budget-${budgetId}` },
+  };
+}
+
+export async function sendBudgetAlertPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, budgetId: string, fetcher: PushFetcher = fetch): Promise<Response> {
+  return sendPlainPush(subscription, config, () => budgetAlertPayload(text, budgetId), { TTL: "43200", Urgency: "normal" }, fetcher);
+}
+
+async function sendPlainPush(subscription: PushSubscriptionRecord, config: PushConfiguration, payload: () => object, headers: Record<string, string>, fetcher: PushFetcher): Promise<Response> {
   let auth: string, body: Bytes;
   try { auth = await authorization(subscription.endpoint, config); } catch { throw new PushFailure("authorization"); }
-  try { body = await encryptedBody(subscription, checkinPayload(text)); } catch { throw new PushFailure("encryption"); }
+  try { body = await encryptedBody(subscription, payload()); } catch { throw new PushFailure("encryption"); }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     return await fetcher(subscription.endpoint, {
       method: "POST", redirect: "manual", signal: controller.signal,
-      // The next round replaces it within 15 minutes, so an older one is never worth delivering.
-      headers: { Authorization: auth, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "1800", Urgency: "high", Topic: "alfred-checkin" },
+      headers: { Authorization: auth, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", ...headers },
       body,
     });
   } catch { throw new PushFailure("connection"); }

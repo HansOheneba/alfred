@@ -124,7 +124,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
         category: budget.category,
         amount: budget.amount,
         currency: budget.currency,
-        ...budgetMath(budget, transactions),
+        ...budgetMath(budget, transactions, profile.timezone),
       }))
       .sort((left, right) => right.period.localeCompare(left.period) || left.category.localeCompare(right.category)),
     goals: goals
@@ -145,6 +145,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
       today,
       transactions,
       budgets,
+      timeZone: profile.timezone,
     }),
     bank,
     owed: [...loanBalances(loans).filter((item) => Number(item.owed) > 0),...linkedLoans].sort((a,b) => Number(b.owed)-Number(a.owed)),

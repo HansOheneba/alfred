@@ -3,7 +3,7 @@ import { createSupabaseBankStore } from "@/lib/bank/store";
 import { labelQuestion } from "@/lib/bank/ingest";
 import { loadAccountingReadModel } from "@/lib/finance/accounting/persisted-store";
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
-import { budgetMath } from "@/lib/finance/budgets";
+import { budgetMath, budgetStarts } from "@/lib/finance/budgets";
 import { zonedYmd } from "@/lib/finance/dates";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { buildChatContext, type ChatContext } from "./chat-context";
@@ -23,7 +23,7 @@ export type SettingsBank = { currency: string; bank: LedgerBank };
 export async function loadChatContext(profile: UserProfile, settings: StudioSettings) {
   if(durableDisplayEnabled()){
     const today=zonedYmd(new Date(),profile.timezone),resources=await loadDurablePlanning(profile,settings);
-    const bundle=await readDurableInsightFacts(settings.supabase,profile,today,resources.bills,resources.held.map(row=>`bank:${row.id}`));
+    const bundle=await readDurableInsightFacts(settings.supabase,profile,today,resources.bills,resources.held.map(row=>`bank:${row.id}`),budgetStarts(resources.budgets,profile.timezone));
     if(bundle){
       const ledger=durablePlanningLedger(profile,today,bundle.manifest,resources,bundle.data),balances=ledger.accounting!.balances,facts=bundle.data.insights;
       const amounts=new Map(bundle.data.days.map(row=>[row.date,row.minor]));let cumulative=0;
@@ -40,11 +40,14 @@ export async function loadChatContext(profile: UserProfile, settings: StudioSett
 /** All saved months retain authoritative projected spending; transaction history stays server-side. */
 export async function loadSettingsBudgets(profile: UserProfile, settings: StudioSettings): Promise<SettingsBudgets> {
   const ownerId = profile.profileId;
-  const projected=await readDurableBudgetSpending(settings.supabase,ownerId);
-  if(projected){const budgets=await createSupabaseFinanceStore(settings.supabase).listBudgets(ownerId);return {today:zonedYmd(new Date(),profile.timezone),currency:profile.currency,budgets:durableBudgetMath(budgets,projected.data)};}
+  if(durableDisplayEnabled()){
+    const budgets=await createSupabaseFinanceStore(settings.supabase).listBudgets(ownerId);
+    const projected=await readDurableBudgetSpending(settings.supabase,ownerId,budgetStarts(budgets,profile.timezone));
+    if(projected)return {today:zonedYmd(new Date(),profile.timezone),currency:profile.currency,budgets:durableBudgetMath(budgets,projected.data)};
+  }
   const [accounting, budgets] = await Promise.all([loadAccountingReadModel(settings.supabase, ownerId), createSupabaseFinanceStore(settings.supabase).listBudgets(ownerId)]);
   const transactions = accounting.availability === "ready" ? projectAccountingTransactions(accounting.rawTransactions, accounting.state) : accounting.rawTransactions;
-  return { today: zonedYmd(new Date(), profile.timezone), currency: profile.currency, budgets: budgets.map(item => ({ budgetId: item.budgetId, period: item.period, category: item.category, amount: item.amount, currency: item.currency, ...budgetMath(item, transactions) })).sort((a, b) => b.period.localeCompare(a.period) || a.category.localeCompare(b.category)) };
+  return { today: zonedYmd(new Date(), profile.timezone), currency: profile.currency, budgets: budgets.map(item => ({ budgetId: item.budgetId, period: item.period, category: item.category, amount: item.amount, currency: item.currency, ...budgetMath(item, transactions, profile.timezone) })).sort((a, b) => b.period.localeCompare(a.period) || a.category.localeCompare(b.category)) };
 }
 
 /** Goals do not require transactions, balances, loans, bills or accounting hydration. */
