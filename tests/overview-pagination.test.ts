@@ -129,6 +129,18 @@ describe("Overview full-history summaries and bounded transaction pages", () => 
     for (const search of ["range=unknown", "range=all&range=this_month", "ownerId=other", "tx_sort=wrong", `tx_q=${"x".repeat(201)}`]) expect(() => parseOverviewTransactionQuery(new URLSearchParams(search))).toThrow();
   });
 
+  it("narrows to several categories and payment methods for Activity's filters", () => {
+    const { rows, accounting, ledger } = fixture();
+    const categories = [...new Set(rows.map(row => row.category))].slice(0, 2);
+    const parsed = parseOverviewTransactionQuery(new URLSearchParams({ range: "all", tx_cats: JSON.stringify(categories), tx_paid: JSON.stringify(["Manual / cash"]) }));
+    expect(parsed).toMatchObject({ preset: "all", categories, paid: ["Manual / cash"] });
+    const page = overviewTransactionPage(profile, accounting, rows, ledger.today, parsed);
+    expect(page.rows.every(row => categories.includes(row.category) && (row.paymentMethod.trim() || "Manual / cash") === "Manual / cash")).toBe(true);
+    expect(page.methods).toEqual([...new Set(page.methods)].sort());
+    expect(overviewTransactionQueryKey(parsed)).not.toBe(overviewTransactionQueryKey({ ...parsed, categories: undefined, paid: undefined }));
+    for (const search of ["tx_cats=not-json", `tx_cats=${encodeURIComponent(JSON.stringify(["x".repeat(41)]))}`, `tx_paid=${encodeURIComponent(JSON.stringify(Array(21).fill("a")))}`]) expect(() => parseOverviewTransactionQuery(new URLSearchParams(search))).toThrow();
+  });
+
   it("sends one 15-row page separately from complete summaries and preserves all-time onboarding readiness", async () => {
     const { ledger, accounting } = fixture(); mocks.snapshot.mockResolvedValue({ ledger, accounting });
     const result = await loadOverview(profile, {} as StudioSettings, query);

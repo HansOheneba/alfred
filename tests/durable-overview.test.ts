@@ -7,7 +7,7 @@ import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
 import { buildOverviewSummary } from "@/lib/web/overview-summary";
 import { DURABLE_OVERVIEW_SQL, DURABLE_OVERVIEW_PAGE_SQL, durableOverviewOptions, overviewSummaryFromFacts, type DurableOverviewFacts } from "@/lib/web/durable-overview";
-import { filterOverviewTransactions, type OverviewTransactionQuery } from "@/lib/web/overview-transactions";
+import { filterOverviewTransactions, paymentLabel, type OverviewTransactionQuery } from "@/lib/web/overview-transactions";
 import type { Ledger } from "@/lib/web/ledger";
 import type { DurableBundle } from "@/lib/finance/accounting/durable-read";
 import { populatedPerformanceFixture } from "./populated-performance-fixture";
@@ -41,6 +41,16 @@ describe("durable normalized Overview SQL",()=>{
   const bundle=await read(input,15,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
   const full=filterOverviewTransactions([...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')],input.filters);
   expect(bundle.data.rows).toEqual(full.slice(15,30));expect(bundle.data.total).toBe(full.length);
+ });
+ it("narrows to several categories and payment methods like the in-process filter",async()=>{
+  const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
+  const categories=[...new Set(all.map(row=>row.category))].slice(0,2),paid=[...new Set(all.map(paymentLabel))].slice(0,1);
+  const input={...query,preset:'all' as const,categories,paid};
+  const bundle=await read(input,0,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
+  const full=filterOverviewTransactions(all,input.filters,input);
+  expect(full.length).toBeGreaterThan(0);
+  expect(bundle.data.rows).toEqual(full.slice(0,15));expect(bundle.data.total).toBe(full.length);
+  expect(bundle.data.methods).toEqual([...new Set(all.map(paymentLabel))].sort());
  });
  it("treats wildcard symbols as literal search text and never returns foreign-owner facts",async()=>{
   const filtered=await read({...query,filters:{...query.filters,search:'%_'}});

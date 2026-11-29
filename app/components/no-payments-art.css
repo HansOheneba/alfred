@@ -1,0 +1,20 @@
+/* "Illustration / No payments": shared by Home and Activity. */
+.no-payments-art{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);position:relative;width:280px;height:210px;flex:none}
+.no-payments-art .i{width:1em;height:1em;display:block}
+.no-payments-art .glow{position:absolute;left:45px;top:10px;width:190px;height:190px;border-radius:50%;background:var(--accent-soft)}
+.no-payments-art .pay{position:absolute;width:176px;height:60px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--card-shadow)}
+.no-payments-art .pay i{position:absolute;left:11px;top:11px;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--bgc);color:var(--fg);font-size:20px}
+.no-payments-art .pay b,.no-payments-art .pay s,.no-payments-art .pay u{position:absolute;display:block;text-decoration:none}
+.no-payments-art .pay b{left:57px;top:17px;width:64px;height:8px;border-radius:4px;background:var(--line-strong)}
+.no-payments-art .pay s{left:57px;top:33px;width:40px;height:6px;border-radius:3px;background:var(--line)}
+.no-payments-art .pay u{left:129px;top:17px;width:34px;height:8px;border-radius:4px;background:var(--line-strong)}
+.no-payments-art .pay.a{left:22px;top:42px;transform:rotate(-12deg)}
+.no-payments-art .pay.b{left:89px;top:35px;transform:rotate(10deg)}
+.no-payments-art .pay.c{left:40px;top:112px;width:196px}
+.no-payments-art .pay.c u{left:149px;background:var(--accent)}
+.no-payments-art .bot{position:absolute;left:204px;top:138px;width:68px;height:68px;object-fit:contain}
+.no-payments-art .plus{position:absolute;left:30px;top:22px;display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--accent);color:var(--accent-ink);font-size:18px}
+.no-payments-art .dot{position:absolute;border-radius:50%;background:var(--accent);opacity:.35}
+.no-payments-art .d1{left:236px;top:34px;width:8px;height:8px}
+.no-payments-art .d2{left:252px;top:60px;width:5px;height:5px}
+.no-payments-art .d3{left:14px;top:160px;width:6px;height:6px}

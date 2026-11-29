@@ -18,6 +18,7 @@ const editBody = z.object({
       date: isoDateSchema.optional(),
       transactionType: z.enum(["income", "expense"]).optional(),
       includedFee: z.string().optional(),
+      paymentMethod: z.string().trim().min(1).max(60).optional(),
     })
     .refine((changes) => Object.values(changes).some((value) => value != null), "Change at least one field."),
 });
@@ -64,6 +65,7 @@ export async function PATCH(request: Request): Promise<Response> {
       description: changes.description,
       date: changes.date,
       transactionType: changes.transactionType,
+      paymentMethod: changes.paymentMethod,
     });
     if (splitFee) {
       const now = new Date().toISOString();

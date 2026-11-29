@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { categoryLook, toneStyle } from "@/app/components/category-look";
+import { money, plain } from "@/app/components/money-format";
+import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { LedgerBudget } from "@/lib/web/ledger";
@@ -29,13 +31,6 @@ export type HomeProps = {
   /** Whether they've logged anything at all. */
   hasPayments: boolean;
 };
-
-/** "GHS 1,480.00", the way the design writes money. */
-export function money(minor: number, currency: string): string {
-  const value = (Math.abs(minor) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${minor < 0 ? "−" : ""}${currency} ${value}`;
-}
-const plain = (minor: number) => (Math.abs(minor) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const shift = (month: string, by: number) => {
   const [year, index] = month.split("-").map(Number);
@@ -145,7 +140,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
       {recent.length ? (
         <section aria-labelledby="home-recent">
-          <div className="section-head"><h2 id="home-recent">Recent transactions</h2><Link href="/accounts">See all<Icon name="caret-right" /></Link></div>
+          <div className="section-head"><h2 id="home-recent">Recent transactions</h2><Link href="/activity">See all<Icon name="caret-right" /></Link></div>
           <ul className="card recent">
             {recent.slice(0, RECENT).map((row) => {
               const look = categoryLook(row.category, row.type);
@@ -172,16 +167,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 function FirstPayment() {
   return (
     <section className="card first" aria-labelledby="home-first">
-      <div className="art" aria-hidden="true">
-        <span className="glow" />
-        <span className="pay a" style={toneStyle("eating") as CSSProperties}><i><Icon name="fork-knife" /></i><b /><s /><u /></span>
-        <span className="pay b" style={toneStyle("transport") as CSSProperties}><i><Icon name="car" /></i><b /><s /><u /></span>
-        <span className="pay c" style={toneStyle("groceries") as CSSProperties}><i><Icon name="shopping-cart" /></i><b /><s /><u /></span>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a small static picture of Alfred */}
-        <img src="/onboarding/alfred-body.png" alt="" className="bot" />
-        <span className="plus"><Icon name="plus" /></span>
-        <span className="dot d1" /><span className="dot d2" /><span className="dot d3" />
-      </div>
+      <NoPaymentsArt />
       <h2 id="home-first">Log your first payment</h2>
       <Link href="/chat" className="btn primary">Tell Alfred</Link>
     </section>

@@ -12,6 +12,7 @@ const RULES: [RegExp, CategoryLook][] = [
   [/data|airtime|internet|phone|subscri/, { tone: "data", icon: "wifi-high" }],
   [/invest|saving|pension/, { tone: "invest", icon: "chart-line-up" }],
   [/loan|fee|bank/, { tone: "other", icon: "bank" }],
+  [/hair|barber|salon|beauty/, { tone: "rent", icon: "scissors" }],
   [/people|gift|social|family/, { tone: "eating", icon: "hand-coins" }],
 ];
 
