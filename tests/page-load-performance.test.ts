@@ -24,6 +24,9 @@ vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, 
 vi.mock("@/app/chat/chat-panel", async (original) => ({ ...await original<typeof import("@/app/chat/chat-panel")>(), ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
 vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
+// The switch is a client component; the walk only needs both sides it holds.
+vi.mock("@/app/activity/activity", () => ({ ActivityScreen: () => null }));
+vi.mock("@/app/activity/activity-switch", () => ({ ActivityTabs: (props: { payments: unknown; investments: unknown }) => [props.payments, props.investments] }));
 vi.mock("@/app/investments/investments-client", () => ({ InvestmentsClient: (props: unknown) => { io.display("investments", props); return null; } }));
 vi.mock("@/app/settings/settings-screen", () => ({ SettingsScreen: (props: unknown) => { io.display("settings", props); return null; } }));
 
