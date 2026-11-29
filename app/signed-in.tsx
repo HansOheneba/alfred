@@ -27,7 +27,7 @@ export function MissingAuthConfig() {
 export type SignedInAccount =
   | { kind: "signed-out" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; userId: string; profile: UserProfile; settings: StudioSettings };
+  | { kind: "ready"; userId: string; email: string; hasPassword: boolean; profile: UserProfile; settings: StudioSettings };
 
 /** The signed-in account. Someone who hasn't finished onboarding is sent there first. */
 export async function signedInAccount({ onboarding = false }: { onboarding?: boolean } = {}): Promise<SignedInAccount> {
@@ -41,7 +41,7 @@ export async function signedInAccount({ onboarding = false }: { onboarding?: boo
     if (!profile) return { kind: "error", message: "Your profile is not ready yet." };
     // Profiles from before onboarding existed carry no setup; they count as onboarded.
     if (!onboarding) needsOnboarding = profile.setup?.onboarded === false;
-    if (!needsOnboarding) return { kind: "ready", userId: user.id, profile, settings };
+    if (!needsOnboarding) return { kind: "ready", userId: user.id, email: user.email ?? "", hasPassword: user.hasPassword === true, profile, settings };
   } catch (error) {
     return {
       kind: "error",

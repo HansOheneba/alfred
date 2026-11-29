@@ -1,0 +1,518 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+
+import { useAppearance, usePrivacyMask } from "@/app/components/app-shell";
+import { Page } from "@/app/components/form-kit";
+import { Icon } from "@/app/onboarding/parts";
+import type { IconName } from "@/app/onboarding/icons";
+import { setHomeScreen } from "@/app/settings/actions";
+import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
+import type { AccountSettings } from "@/lib/accounts/settings-store";
+import type { ReminderStrength } from "@/lib/onboarding/answers";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { HomeScreen } from "@/lib/web/home";
+import "./settings-screen.css";
+
+type Screen = "profile" | "email" | "password" | "currency" | "reminders" | "open-to" | "appearance";
+type Tone = "groceries" | "transport" | "eating" | "utilities" | "income" | "invest" | "other" | "out";
+
+const CURRENCIES = [
+  ["GHS", "Ghana cedi"], ["USD", "US dollar"], ["EUR", "Euro"], ["GBP", "British pound"],
+  ["NGN", "Nigerian naira"], ["KES", "Kenyan shilling"], ["ZAR", "South African rand"], ["CAD", "Canadian dollar"],
+] as const;
+
+export const STRENGTHS: { value: ReminderStrength; label: string; detail: string }[] = [
+  { value: "gentle", label: "Gentle", detail: "Once" },
+  { value: "persistent", label: "Persistent", detail: "Every 30 min" },
+  { value: "wont_let_go", label: "Won’t let go", detail: "Full screen" },
+];
+
+const HOMES: { value: HomeScreen; label: string }[] = [{ value: "overview", label: "Home" }, { value: "chat", label: "Alfred" }];
+
+/** The older sections, kept on their own page until each one is redesigned. */
+const MORE: { id: string; label: string; icon: IconName; tone: Tone }[] = [
+  { id: "replies", label: "How Alfred replies", icon: "chat-circle-dots", tone: "invest" },
+  { id: "goals", label: "Savings goals", icon: "piggy-bank", tone: "income" },
+  { id: "telegram", label: "Telegram", icon: "device-mobile", tone: "transport" },
+  { id: "bank", label: "Bank messages", icon: "bank", tone: "transport" },
+  { id: "automations", label: "Automations", icon: "lightning", tone: "utilities" },
+  { id: "rules", label: "Categorisation rules", icon: "tag", tone: "groceries" },
+  { id: "data", label: "Imports and history", icon: "receipt", tone: "other" },
+];
+
+export function initials(name: string, email: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? email).slice(0, 2);
+  return letters.toUpperCase();
+}
+
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, home: initialHome, teamMember = false, start }: {
+  initial: AccountSettings;
+  email: string;
+  hasPassword: boolean;
+  strength: ReminderStrength;
+  home: HomeScreen;
+  teamMember?: boolean;
+  /** For the design preview: open on one of the inner screens. */
+  start?: Screen;
+}) {
+  const [settings, setSettings] = useState(initial);
+  const [email, setEmail] = useState(initialEmail);
+  const [hasPassword, setHasPassword] = useState(initialHasPassword);
+  const [strength, setStrength] = useState(initialStrength);
+  const [home, setHome] = useState(initialHome);
+  const [screen, setScreen] = useState<Screen | null>(start ?? null);
+  const [appearance, setAppearance] = useAppearance();
+  const [masked, setMasked] = usePrivacyMask();
+
+  /** Saves the whole settings row with a change, the way the server expects it. */
+  const save = async (change: Partial<AccountSettings>): Promise<string> => {
+    const response = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...settings, ...change }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; settings?: AccountSettings } | null;
+    if (response?.ok && reply?.ok && reply.settings) {
+      setSettings(reply.settings);
+      return "";
+    }
+    return response?.status === 400 && reply?.text ? reply.text : "Couldn’t save";
+  };
+
+  const close = () => setScreen(null);
+  const name = settings.preferredName.trim();
+  const strengthLabel = STRENGTHS.find((item) => item.value === strength)?.label ?? "Gentle";
+
+  return (
+    <div className="alfred-prefs">
+      <button type="button" className="profile" onClick={() => setScreen("profile")}>
+        <span className="avatar" aria-hidden="true">{initials(name, email)}</span>
+        <span className="who">
+          <b>{name || "Your profile"}</b>
+          <small>{email}</small>
+        </span>
+        <span className="go"><Icon name="caret-right" /></span>
+      </button>
+
+      <Group title="Your money">
+        <Row icon="coins" tone="utilities" label="Currency" value={settings.currency} onClick={() => setScreen("currency")} />
+      </Group>
+
+      <Group title="Alfred">
+        <Row own="bell-ringing" tone="eating" label="Reminders" value={strengthLabel} onClick={() => setScreen("reminders")} />
+      </Group>
+
+      <Group title="App">
+        <Row icon="house" tone="invest" label="Open to" value={HOMES.find((item) => item.value === home)?.label} onClick={() => setScreen("open-to")} />
+        <Row own="moon" tone="invest" label="Appearance" value={appearance === "dark" ? "Dark" : "Light"} onClick={() => setScreen("appearance")} />
+        <Toggle own="eye" tone="other" label="Hide amounts" on={masked} onChange={setMasked} />
+      </Group>
+
+      <Group title="More">
+        {MORE.map((item) => <Row key={item.id} icon={item.icon} tone={item.tone} label={item.label} href={`/settings/more#${item.id}`} />)}
+        {teamMember ? <Row icon="briefcase" tone="other" label="Projects" href="/projects" /> : null}
+      </Group>
+
+      <Group title="Your data">
+        <Row own="download" tone="income" label="Download my data" href="/api/export" download />
+        <li>
+          <form action="/api/sign-out" method="post">
+            <button type="submit" className="row out">
+              <Tile tone="out"><SettingsIcon name="sign-out" /></Tile>
+              <span className="label">Log out</span>
+            </button>
+          </form>
+        </li>
+      </Group>
+
+      {screen === "profile" ? (
+        <ProfilePage name={name} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
+      ) : null}
+      {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
+      {screen === "password" ? <PasswordPage adding={!hasPassword} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
+      {screen === "currency" ? (
+        <ChoicePage
+          title="Currency"
+          value={settings.currency}
+          options={[...new Set([settings.currency, ...CURRENCIES.map(([code]) => code)])].map((code) => ({ value: code, label: CURRENCIES.find(([item]) => item === code)?.[1] ?? code, detail: code }))}
+          onBack={close}
+          onPick={(currency) => save({ currency })}
+        />
+      ) : null}
+      {screen === "reminders" ? <RemindersPage settings={settings} strength={strength} onBack={close} onStrength={setStrength} onSave={save} /> : null}
+      {screen === "open-to" ? (
+        <ChoicePage
+          title="Open to"
+          value={home}
+          options={HOMES}
+          onBack={close}
+          onPick={async (next) => {
+            try { setHome(await setHomeScreen(next)); return ""; }
+            catch { return "Couldn’t save"; }
+          }}
+        />
+      ) : null}
+      {screen === "appearance" ? (
+        <ChoicePage
+          title="Appearance"
+          value={appearance}
+          options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+          onBack={close}
+          onPick={async (next) => { setAppearance(next); return ""; }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="group" aria-label={title}>
+      <h2>{title}</h2>
+      <ul className="card">{children}</ul>
+    </section>
+  );
+}
+
+function Tile({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`tile-lg ${tone}`} aria-hidden="true">{children}</span>;
+}
+
+function Row({ icon, own, tone, label, value, onClick, href, download }: {
+  icon?: IconName;
+  own?: SettingsIconName;
+  tone: Tone;
+  label: string;
+  value?: string;
+  onClick?: () => void;
+  href?: string;
+  download?: boolean;
+}) {
+  const inner = (
+    <>
+      <Tile tone={tone}>{own ? <SettingsIcon name={own} /> : icon ? <Icon name={icon} /> : null}</Tile>
+      <span className="label">{label}</span>
+      {value ? <span className="value">{value}</span> : null}
+      <span className="chev"><Icon name="caret-right" /></span>
+    </>
+  );
+  return (
+    <li>
+      {href ? (download ? <a className="row" href={href} download>{inner}</a> : <Link className="row" href={href}>{inner}</Link>) : <button type="button" className="row" onClick={onClick}>{inner}</button>}
+    </li>
+  );
+}
+
+function Toggle({ own, tone, label, on, onChange }: { own: SettingsIconName; tone: Tone; label: string; on: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <li>
+      <button type="button" className="row" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+        <Tile tone={tone}><SettingsIcon name={own} /></Tile>
+        <span className="label">{label}</span>
+        <span className="switch" aria-hidden="true" />
+      </button>
+    </li>
+  );
+}
+
+function Top({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <div className="top start">
+      <button type="button" className="round big" aria-label="Back" onClick={onBack}><Icon name="caret-left" /></button>
+      <h2>{title}</h2>
+    </div>
+  );
+}
+
+function Problem({ text }: { text: string }) {
+  return text ? <p className="problem" role="alert">{text}</p> : null;
+}
+
+function ProfilePage({ name: savedName, email, hasPassword, onBack, onSave, onEmail, onPassword }: {
+  name: string;
+  email: string;
+  hasPassword: boolean;
+  onBack: () => void;
+  onSave: (name: string) => Promise<string>;
+  onEmail: () => void;
+  onPassword: () => void;
+}) {
+  const [name, setName] = useState(savedName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const changed = name.trim() !== savedName && name.trim().length > 0;
+  return (
+    <Page label="Your profile">
+      <Top title="Your profile" onBack={onBack} />
+      <div className="photo"><span className="avatar big" aria-hidden="true">{initials(name, email)}</span></div>
+      <label className="field-block">
+        <span>Your name</span>
+        <input value={name} maxLength={80} autoComplete="name" onChange={(event) => setName(event.target.value)} />
+      </label>
+      <section className="group" aria-label="Signing in">
+        <h2>Signing in</h2>
+        <ul className="card">
+          <li><button type="button" className="row slim" onClick={onEmail}><span className="label">Email</span><span className="value">{email}</span><span className="chev"><Icon name="caret-right" /></span></button></li>
+          <li><button type="button" className="row slim" onClick={onPassword}><span className="label">Password</span><span className="value">{hasPassword ? "Change" : "Add a password"}</span><span className="chev"><Icon name="caret-right" /></span></button></li>
+        </ul>
+      </section>
+      <div className="grow" />
+      <Problem text={error} />
+      <button
+        type="button"
+        className="btn"
+        disabled={!changed || busy}
+        onClick={async () => {
+          setBusy(true);
+          const problem = await onSave(name.trim());
+          setBusy(false);
+          setError(problem);
+          if (!problem) onBack();
+        }}
+      >
+        {busy ? "Saving…" : "Save"}
+      </button>
+    </Page>
+  );
+}
+
+function EmailPage({ current, onBack, onChanged }: { current: string; onBack: () => void; onChanged: (email: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const clean = email.trim().toLowerCase();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && clean !== current.toLowerCase();
+
+  const send = async () => {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/account/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: clean }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    setBusy(false);
+    if (response?.ok && reply?.ok) {
+      setSentTo(clean);
+      setCode("");
+    } else setError(reply?.text ?? "Couldn’t send a code");
+  };
+
+  const confirm = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { error: wrong } = await createSupabaseBrowserClient().auth.verifyOtp({ email: sentTo, token: code, type: "email_change" });
+      if (wrong) setError(/expired|invalid/i.test(wrong.message) ? "That code didn’t work. Check it or send a new one." : "Couldn’t change your email");
+      else onChanged(sentTo);
+    } catch {
+      setError("Couldn’t change your email");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const waiting = sentTo !== "" && sentTo === clean;
+  return (
+    <Page label="Change email">
+      <Top title="Change email" onBack={onBack} />
+      <label className="field-block">
+        <span>New email</span>
+        <input type="email" inputMode="email" autoComplete="email" autoFocus value={email} maxLength={320} onChange={(event) => setEmail(event.target.value)} />
+      </label>
+      {waiting ? (
+        <div className="field-block">
+          <span id="code-label">Code from your new email</span>
+          <CodeBoxes value={code} onChange={setCode} labelledBy="code-label" />
+          <button type="button" className="link" disabled={busy} onClick={() => void send()}>Send a new code</button>
+        </div>
+      ) : null}
+      <div className="grow" />
+      <Problem text={error} />
+      {waiting
+        ? <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>
+        : <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>}
+    </Page>
+  );
+}
+
+/** Six boxes over one input, so typing, pasting and the phone's code suggestion all just work. */
+export function CodeBoxes({ value, onChange, labelledBy }: { value: string; onChange: (value: string) => void; labelledBy: string }) {
+  return (
+    <div className="code">
+      <input
+        aria-labelledby={labelledBy}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus
+        maxLength={6}
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
+      />
+      {Array.from({ length: 6 }, (_, index) => <span key={index} className={index === Math.min(value.length, 5) ? "next" : undefined} aria-hidden="true">{value[index] ?? ""}</span>)}
+    </div>
+  );
+}
+
+function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: () => void; onSaved: () => void }) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [shown, setShown] = useState({ first: false, second: false });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const title = adding ? "Add a password" : "Change password";
+
+  const submit = async () => {
+    setError("");
+    if (password.length < 8) return setError("Use at least 8 characters");
+    if (password !== again) return setError("Those don’t match");
+    setBusy(true);
+    try {
+      const { error: problem } = await createSupabaseBrowserClient().auth.updateUser({ password, data: { has_password: true } });
+      if (problem) setError(/same|different/i.test(problem.message) ? "That’s your current password" : /weak|short|characters/i.test(problem.message) ? "Choose a stronger password" : "Couldn’t save");
+      else onSaved();
+    } catch {
+      setError("Couldn’t save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page label={title}>
+      <Top title={title} onBack={onBack} />
+      <Secret label="New password" value={password} shown={shown.first} onChange={setPassword} onShow={() => setShown({ ...shown, first: !shown.first })} autoFocus />
+      <Secret label="Type it again" value={again} shown={shown.second} onChange={setAgain} onShow={() => setShown({ ...shown, second: !shown.second })} />
+      <div className="grow" />
+      <Problem text={error} />
+      <button type="button" className="btn" disabled={busy || !password || !again} onClick={() => void submit()}>{busy ? "Saving…" : "Save password"}</button>
+    </Page>
+  );
+}
+
+function Secret({ label, value, shown, onChange, onShow, autoFocus }: { label: string; value: string; shown: boolean; onChange: (value: string) => void; onShow: () => void; autoFocus?: boolean }) {
+  return (
+    <div className="field-block">
+      <span>{label}</span>
+      <span className="secret">
+        <input aria-label={label} type={shown ? "text" : "password"} autoComplete="new-password" autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} />
+        <button type="button" aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} aria-pressed={shown} onClick={onShow}><SettingsIcon name="eye" /></button>
+      </span>
+    </div>
+  );
+}
+
+function ChoicePage<T extends string>({ title, value, options, onBack, onPick }: {
+  title: string;
+  value: T;
+  options: { value: T; label: string; detail?: string }[];
+  onBack: () => void;
+  onPick: (value: T) => Promise<string>;
+}) {
+  const [picked, setPicked] = useState(value);
+  const [error, setError] = useState("");
+  return (
+    <Page label={title}>
+      <Top title={title} onBack={onBack} />
+      <Radios
+        label={title}
+        value={picked}
+        options={options}
+        onPick={async (next) => {
+          const before = picked;
+          setPicked(next);
+          setError("");
+          const problem = await onPick(next);
+          if (problem) {
+            setPicked(before);
+            setError(problem);
+          }
+        }}
+      />
+      <Problem text={error} />
+    </Page>
+  );
+}
+
+function Radios<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: { value: T; label: string; detail?: string }[]; onPick: (value: T) => void }) {
+  return (
+    <ul className="card" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <li key={option.value}>
+          <button type="button" className="row slim" role="radio" aria-checked={option.value === value} onClick={() => onPick(option.value)}>
+            <span className="radio" aria-hidden="true" />
+            <span className="label">{option.label}</span>
+            {option.detail ? <span className="value">{option.detail}</span> : null}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const CHECK_INS = [
+  { key: "morning", label: "Morning", enabled: "morningEnabled", time: "morningTime" },
+  { key: "afternoon", label: "Afternoon", enabled: "commuteEnabled", time: "commuteTime" },
+  { key: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime" },
+] as const;
+
+function RemindersPage({ settings, strength, onBack, onStrength, onSave }: {
+  settings: AccountSettings;
+  strength: ReminderStrength;
+  onBack: () => void;
+  onStrength: (value: ReminderStrength) => void;
+  onSave: (change: Partial<AccountSettings>) => Promise<string>;
+}) {
+  const [times, setTimes] = useState(() => Object.fromEntries(CHECK_INS.flatMap((item) => [[item.enabled, settings[item.enabled]], [item.time, settings[item.time]]])) as Pick<AccountSettings, (typeof CHECK_INS)[number]["enabled"] | (typeof CHECK_INS)[number]["time"]>);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const changed = CHECK_INS.some((item) => times[item.enabled] !== settings[item.enabled] || times[item.time] !== settings[item.time]);
+
+  const pickStrength = async (next: ReminderStrength) => {
+    const before = strength;
+    onStrength(next);
+    setError("");
+    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ strength: next }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    if (!response?.ok || !reply?.ok) {
+      onStrength(before);
+      setError(reply?.text ?? "Couldn’t save");
+    }
+  };
+
+  return (
+    <Page label="Reminders">
+      <Top title="Reminders" onBack={onBack} />
+      <section className="group" aria-label="How hard Alfred pushes">
+        <h2>How hard Alfred pushes</h2>
+        <Radios label="How hard Alfred pushes" value={strength} options={STRENGTHS} onPick={(next) => void pickStrength(next)} />
+      </section>
+      <section className="group" aria-label="Check-ins">
+        <h2>Check-ins</h2>
+        <ul className="card">
+          {CHECK_INS.map((item) => (
+            <li key={item.key} className="row slim check-in">
+              <span className="label" id={`${item.key}-label`}>{item.label}</span>
+              <input type="time" aria-label={`${item.label} time`} value={times[item.time]} disabled={!times[item.enabled]} onChange={(event) => setTimes({ ...times, [item.time]: event.target.value })} />
+              <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled]} className="switch-button" onClick={() => setTimes({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="grow" />
+      <Problem text={error} />
+      {changed ? (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(await onSave(times));
+            setBusy(false);
+          }}
+        >
+          {busy ? "Saving…" : "Save check-ins"}
+        </button>
+      ) : null}
+    </Page>
+  );
+}

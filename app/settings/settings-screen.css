@@ -1,0 +1,67 @@
+/* Settings, from the redesign's "Mobile / Settings", "Your profile", "Change email", "Add a password" and "Reminders" frames. */
+.alfred-prefs{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 120px;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
+.alfred-prefs .i{width:1em;height:1em;flex:none;display:block}
+.alfred-prefs h2,.alfred-prefs p{margin:0}
+.alfred-prefs button{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.alfred-prefs button:disabled{cursor:default}
+.alfred-prefs form{margin:0}
+
+/* Profile card */
+.alfred-prefs .profile{display:flex;align-items:center;gap:16px;padding:16px;border-radius:24px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--card-shadow);transition:transform .15s var(--ease-out,ease-out)}
+.alfred-prefs .profile:active{transform:scale(.98)}
+.alfred-prefs .avatar{display:grid;place-items:center;width:56px;height:56px;border-radius:999px;background:var(--hero-chip);color:var(--hero-ink);font-size:20px;line-height:28px;font-weight:700;flex:none}
+.alfred-prefs .who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.alfred-prefs .who b{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-prefs .who small{font-size:12px;line-height:16px;color:var(--hero-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-prefs .go{font-size:18px}
+
+/* Groups of rows */
+.alfred-prefs .group{display:flex;flex-direction:column;gap:8px}
+.alfred-prefs .group>h2{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.alfred-prefs .card{list-style:none;margin:0;padding:4px 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--card-shadow)}
+.alfred-prefs .card>li+li{border-top:1px solid var(--line)}
+.alfred-prefs .row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 0;box-sizing:border-box;color:var(--ink);text-decoration:none;transition:opacity .15s}
+.alfred-prefs .row.slim{min-height:50px}
+.alfred-prefs :is(a,button).row:active{opacity:.6}
+.alfred-prefs .row .label{flex:1;min-width:0;font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-prefs .row .value{font-size:14px;line-height:20px;color:var(--muted);letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.alfred-prefs .row .chev{font-size:16px;color:var(--faint)}
+.alfred-prefs .row.out .label{color:var(--outgoing)}
+.alfred-prefs .tile-lg{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;font-size:20px;flex:none}
+.alfred-prefs .tile-lg.groceries{background:var(--cat-groceries-bg);color:var(--cat-groceries)}
+.alfred-prefs .tile-lg.transport{background:var(--cat-transport-bg);color:var(--cat-transport)}
+.alfred-prefs .tile-lg.eating{background:var(--cat-eating-bg);color:var(--cat-eating)}
+.alfred-prefs .tile-lg.utilities{background:var(--cat-utilities-bg);color:var(--cat-utilities)}
+.alfred-prefs .tile-lg.income{background:var(--cat-income-bg);color:var(--cat-income)}
+.alfred-prefs .tile-lg.invest{background:var(--cat-invest-bg);color:var(--cat-invest)}
+.alfred-prefs .tile-lg.other{background:var(--cat-other-bg);color:var(--cat-other)}
+.alfred-prefs .tile-lg.out{background:var(--outgoing-soft);color:var(--outgoing)}
+
+/* Switches and radios follow the row's state */
+.alfred-prefs .switch{position:relative;width:44px;height:26px;border-radius:999px;background:var(--line-strong);flex:none;transition:background .2s}
+.alfred-prefs .switch::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(18,15,26,.2);transition:transform .2s var(--ease-out,ease-out)}
+.alfred-prefs [aria-checked=true]>.switch{background:var(--accent)}
+.alfred-prefs [aria-checked=true]>.switch::after{transform:translateX(18px)}
+.alfred-prefs .switch-button{display:grid;place-items:center;min-height:44px}
+.alfred-prefs .radio{width:22px;height:22px;border:1.5px solid var(--line-strong);border-radius:999px;box-sizing:border-box;flex:none;transition:border .2s}
+.alfred-prefs [aria-checked=true]>.radio{border:7px solid var(--accent)}
+
+/* Profile, email and password pages */
+.alfred-prefs .photo{display:flex;justify-content:center}
+.alfred-prefs .avatar.big{width:112px;height:112px;background:var(--hero);font-size:32px;line-height:44px}
+.alfred-prefs .page .group .row .value{max-width:65%}
+.alfred-prefs .problem{margin:0;font-size:14px;line-height:20px;color:var(--danger);text-align:center}
+.alfred-prefs .link{align-self:flex-start;font-size:12px;line-height:16px;font-weight:500;color:var(--accent)}
+.alfred-prefs .code{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.alfred-prefs .code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent}
+.alfred-prefs .code span{display:grid;place-items:center;height:56px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+.alfred-prefs .code input:focus~span.next{border:2px solid var(--accent)}
+.alfred-prefs .secret{position:relative;display:block}
+.alfred-prefs .field-block .secret input{padding-inline-end:48px}
+.alfred-prefs .secret button{position:absolute;top:0;right:4px;display:grid;place-items:center;width:44px;height:48px;font-size:20px;color:var(--muted)}
+.alfred-prefs .secret button[aria-pressed=true]{color:var(--accent)}
+
+/* Check-in rows */
+.alfred-prefs .check-in{gap:8px}
+.alfred-prefs .check-in input[type=time]{flex:none;width:auto;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:14px;font-variant-numeric:tabular-nums}
+.alfred-prefs .check-in input[type=time]:disabled{opacity:.45}

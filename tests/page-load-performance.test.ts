@@ -25,7 +25,7 @@ vi.mock("@/app/chat/chat-panel", async (original) => ({ ...await original<typeof
 vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
 vi.mock("@/app/investments/investments-client", () => ({ InvestmentsClient: (props: unknown) => { io.display("investments", props); return null; } }));
-vi.mock("@/app/settings/settings-view", () => ({ SettingsView: (props: unknown) => { io.display("settings", props); return null; } }));
+vi.mock("@/app/settings/settings-screen", () => ({ SettingsScreen: (props: unknown) => { io.display("settings", props); return null; } }));
 
 import ChatPage from "@/app/chat/page";
 import DashboardPage from "@/app/dashboard/page";

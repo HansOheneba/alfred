@@ -1,32 +1,22 @@
-import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { SettingsSkeleton } from "@/app/components/page-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
-import { SettingsView } from "@/app/settings/settings-view";
+import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
+import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { createSupabaseTeamStore } from "@/lib/team/store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
 export default function SettingsPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
-
   return (
-    <Suspense fallback={<SettingsFallback />}>
+    <Suspense fallback={<AppShell current="settings" name=""><SettingsSkeleton /></AppShell>}>
       <SettingsContent />
     </Suspense>
-  );
-}
-
-function SettingsFallback() {
-  return (
-    <AppShell current="settings" name="">
-      <SettingsSkeleton />
-    </AppShell>
   );
 }
 
@@ -36,49 +26,38 @@ async function SettingsContent() {
   if (account.kind === "error") {
     return (
       <AppShell current="settings" name="">
-        <div className="mx-auto w-full max-w-5xl px-4 py-8">
-          <p className="text-sm text-danger" role="alert">
-            {account.message}
-          </p>
-        </div>
+        <p className="mx-auto w-full max-w-xl px-4 py-8 text-sm text-danger" role="alert">{account.message}</p>
       </AppShell>
     );
   }
-
-  let data;
+  const database = account.settings.supabase;
+  let settings;
   try {
-    data = await readSettingsInputs(account.settings.supabase, account.userId);
+    settings = await loadAccountSettings(database, account.userId);
   } catch (error) {
     return (
       <AppShell current="settings" ownerId={account.userId} name={account.profile.preferredName.trim()}>
-        <div className="mx-auto w-full max-w-5xl px-4 py-8">
-          <p className="text-sm text-danger" role="alert">
-            {error instanceof Error ? error.message : "Settings could not be loaded."}
-          </p>
-        </div>
+        <p className="mx-auto w-full max-w-xl px-4 py-8 text-sm text-danger" role="alert">{error instanceof Error ? error.message : "Settings could not be loaded."}</p>
       </AppShell>
     );
   }
-
-  // The team's projects page, for the people who build Alfred only; a check that fails just hides the link.
-  const teamMember = await createSupabaseTeamStore(account.settings.supabase).isMember(account.profile.profileId).catch(() => false);
+  // Neither of these should stop Settings opening: strength falls back to gentle, the team link just hides.
+  const [strength, teamMember, cookieStore] = await Promise.all([
+    loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
+    createSupabaseTeamStore(database).isMember(account.profile.profileId).catch(() => false),
+    cookies(),
+  ]);
   return (
     <AppShell current="settings" ownerId={account.userId} name={account.profile.preferredName.trim()}>
-      {teamMember ? (
-        <div className="mx-auto w-full max-w-5xl px-4 pt-6">
-          <Link href="/projects" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm hover:border-accent">
-            <span><strong className="font-semibold">Projects</strong><span className="block text-muted">Ideas and build notes, shared between the team</span></span>
-            <span aria-hidden="true" className="text-accent">→</span>
-          </Link>
-        </div>
-      ) : null}
-      <SettingsView key={account.userId} ownerId={account.userId} refreshKey={data.refreshKey} initial={data.settings} home={data.home} />
+      <SettingsScreen
+        key={account.userId}
+        initial={settings}
+        email={account.email}
+        hasPassword={account.hasPassword}
+        strength={strength}
+        home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
+        teamMember={teamMember}
+      />
     </AppShell>
   );
-}
-
-/** The read stamp invalidates deferred resources after an explicit server refresh. */
-async function readSettingsInputs(database: Parameters<typeof loadAccountSettings>[0], ownerId: string) {
-  const [settings, cookieStore] = await Promise.all([loadAccountSettings(database, ownerId), cookies()]);
-  return { settings, home: readHome(cookieStore.get(HOME_COOKIE)?.value), refreshKey: randomUUID() };
 }

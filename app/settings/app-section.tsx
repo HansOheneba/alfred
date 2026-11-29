@@ -111,7 +111,7 @@ function InstallCard() {
       <div className="flex items-start gap-4">
         <AlfredAvatar sizeClass="size-14" alt="" sizes="56px" />
         <div className="min-w-0 flex-1 text-sm leading-6">
-          <p className="text-ink">Put Alfred on your home screen. He opens full screen like an app, loads faster, and stays signed in.</p>
+          <p className="text-ink">Put Alfred on your home screen. It opens full screen like an app, loads faster, and stays signed in.</p>
 
           {state.kind === "installed" ? (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success">
@@ -132,7 +132,7 @@ function InstallCard() {
               >
                 Install Alfred
               </Button>
-              {declined ? <span className="text-xs text-muted">No problem. You can install him any time from here.</span> : null}
+              {declined ? <span className="text-xs text-muted">No problem. You can install Alfred any time from here.</span> : null}
             </div>
           ) : null}
 

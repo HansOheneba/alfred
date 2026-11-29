@@ -1,0 +1,28 @@
+import { getStudioSettings } from "@/lib/env";
+import { logError } from "@/lib/log";
+import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { isReminderStrength, saveReminderStrength } from "@/lib/reminders/strength-store";
+import { getAuthUser } from "@/lib/supabase/session";
+
+/** Changes how hard check-ins push: gentle, persistent or won't let go. */
+export async function POST(request: Request): Promise<Response> {
+  if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
+  const user = await getAuthUser();
+  if (!user) return privateJSON({ ok: false, text: "Sign in to change reminders." }, 401);
+  let json: unknown;
+  try {
+    json = await notificationJSON(request);
+  } catch {
+    return privateJSON({ ok: false, text: "That choice could not be read." }, 400);
+  }
+  const strength = (json as { strength?: unknown } | null)?.strength;
+  if (!isReminderStrength(strength)) return privateJSON({ ok: false, text: "Choose how often Alfred reminds you." }, 400);
+  try {
+    const saved = await saveReminderStrength(getStudioSettings().supabase, user.id, strength);
+    if (!saved) return privateJSON({ ok: false, text: "Your reminders aren't set up yet." }, 409);
+    return privateJSON({ ok: true, strength });
+  } catch (error) {
+    logError("reminder_strength_save", error);
+    return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
+  }
+}
