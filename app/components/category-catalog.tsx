@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { categoryLook, type CategoryLook } from "@/app/components/category-look";
 import type { CategoryRecord } from "@/lib/finance/types";
 
 const CategoryCatalog = createContext<readonly CategoryRecord[]>([]);
@@ -52,3 +53,9 @@ function OwnedCategoryCatalog({ ownerId, refreshKey, children }: { ownerId?: str
 export function useCustomCategories(): readonly CategoryRecord[] { return useContext(CategoryCatalog); }
 /** Chat refreshes this owner's suggestions after a confirmed write or uncertain legacy outcome. */
 export function useRefreshCategories(): () => void { return useContext(RefreshCategories); }
+
+/** categoryLook that also knows the icon and colour of categories this person made. */
+export function useCategoryLook(): (category: string, type?: "income" | "expense") => CategoryLook {
+  const custom = useContext(CategoryCatalog);
+  return useCallback((category: string, type: "income" | "expense" = "expense") => categoryLook(category, type, custom), [custom]);
+}

@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { categoryLook, toneStyle } from "@/app/components/category-look";
+import { AddPayment, NewCategorySheet, type NewCategory } from "@/app/components/add-payment";
+import { useCategoryLook } from "@/app/components/category-catalog";
+import { toneStyle } from "@/app/components/category-look";
 import { dayName, money, shortDate, whole } from "@/app/components/money-format";
+import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
@@ -169,7 +172,7 @@ export function ActivityScreen({ currency, today, month, firstPage }: { currency
       <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {busy && list.rows.length ? <p className="loading" role="status">Loading…</p> : null}
 
-      {nothingYet ? null : <Link href="/chat" className="add"><Icon name="plus" />Add transaction</Link>}
+      {nothingYet ? null : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} />}
 
       {filtering ? (
         <Filters
@@ -220,6 +223,7 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
 }
 
 function Row({ row, sub, onOpen, title }: { row: LedgerRow; sub: string; onOpen: (row: LedgerRow) => void; title?: ReactNode }) {
+  const categoryLook = useCategoryLook();
   const look = categoryLook(row.category, row.type);
   return (
     <button type="button" className="row" onClick={() => onOpen(row)}>
@@ -275,23 +279,8 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
   );
 }
 
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [onClose]);
-  return (
-    <div className="scrim" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(event) => event.stopPropagation()}>
-        <span className="grab" aria-hidden="true" />
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function Filters({ query, categories, methods, onClose, onApply }: { query: Query; categories: string[]; methods: string[]; onClose: () => void; onApply: (query: Query) => void }) {
+  const categoryLook = useCategoryLook();
   const [draft, setDraft] = useState<Query>(query);
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
@@ -335,11 +324,8 @@ function Filters({ query, categories, methods, onClose, onApply }: { query: Quer
   );
 }
 
-function Page({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="page" role="dialog" aria-modal="true" aria-label={label}><div className="page-inner">{children}</div></div>;
-}
-
 function Detail({ row, today, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
+  const categoryLook = useCategoryLook();
   const look = categoryLook(row.category, row.type);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -394,16 +380,18 @@ function Detail({ row, today, onClose, onEdit, onDeleted }: { row: LedgerRow; to
 }
 
 function Edit({ row, today, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; categories: string[]; methods: string[]; onClose: () => void; onSaved: () => void }) {
+  const categoryLook = useCategoryLook();
   const [type, setType] = useState(row.type);
   const [amount, setAmount] = useState((row.minor / 100).toFixed(2));
   const [description, setDescription] = useState(row.description);
   const [category, setCategory] = useState(row.category);
   const [adding, setAdding] = useState(false);
+  const [made, setMade] = useState<NewCategory | null>(null);
   const [date, setDate] = useState(row.date);
   const [paid, setPaid] = useState(method(row));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const choices = useMemo(() => [...new Set([row.category, ...categories])], [categories, row.category]);
+  const choices = useMemo(() => [...new Set([...(made ? [made.name] : []), row.category, ...categories])], [categories, made, row.category]);
   const ways = useMemo(() => [...new Set([method(row), ...methods])], [methods, row]);
 
   const save = async () => {
@@ -413,12 +401,13 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
     if (Math.round(Number(cleanAmount) * 100) !== row.minor) changes.amount = cleanAmount;
     if (description.trim() && description.trim() !== row.description) changes.description = description.trim();
     if (category.trim() && (category.trim() !== row.category || changes.transactionType)) changes.category = category.trim();
+    const style = made && made.name === changes.category ? { categoryStyle: { icon: made.icon, tone: made.tone } } : {};
     if (date !== row.date) changes.date = date;
     if (paid.trim() && paid.trim() !== method(row)) changes.paymentMethod = paid.trim();
     if (!Object.keys(changes).length) { onClose(); return; }
     setBusy(true);
     setError("");
-    const response = await fetch("/api/transactions", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id, changes }) }).catch(() => null);
+    const response = await fetch("/api/transactions", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id, changes: { ...changes, ...style } }) }).catch(() => null);
     const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     setBusy(false);
     if (response?.ok && body?.ok) onSaved();
@@ -437,7 +426,7 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
       </div>
       <label className="amount-input">
         <span>{row.currency}</span>
-        <input inputMode="decimal" aria-label="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <input inputMode="decimal" aria-label="Amount" style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
       <label className="field-block">
         <span>What was it?</span>
@@ -447,12 +436,11 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
         <legend>Category</legend>
         <div className="pick">
           {choices.map((item) => {
-            const look = categoryLook(item, type);
-            return <button key={item} type="button" className="with-tile" aria-pressed={!adding && category === item} onClick={() => { setAdding(false); setCategory(item); }}><span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>{item}</button>;
+            const look = made?.name === item ? made : categoryLook(item, type);
+            return <button key={item} type="button" className="with-tile" aria-pressed={category === item} onClick={() => setCategory(item)}><span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>{item}</button>;
           })}
-          <button type="button" className="new" aria-pressed={adding} onClick={() => { setAdding(true); setCategory(""); }}><Icon name="plus" />New</button>
+          <button type="button" className="new" onClick={() => setAdding(true)}><Icon name="plus" />New</button>
         </div>
-        {adding ? <input className="new-name" autoFocus aria-label="New category" maxLength={40} value={category} onChange={(event) => setCategory(event.target.value)} /> : null}
       </fieldset>
       <div className="pair">
         <label className="field-block">
@@ -468,7 +456,17 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
       </div>
       <div className="grow" />
       {error ? <p className="problem" role="alert">{error}</p> : null}
-      <button type="button" className="btn" disabled={busy || (adding && !category.trim())} onClick={() => void save()}>{busy ? "Saving…" : "Save changes"}</button>
+      <button type="button" className="btn" disabled={busy || !category.trim()} onClick={() => void save()}>{busy ? "Saving…" : "Save changes"}</button>
+      {adding ? (
+        <div className="alfred-add">
+          <NewCategorySheet
+            type={type}
+            taken={choices}
+            onClose={() => setAdding(false)}
+            onAdd={(item) => { if (!choices.includes(item.name) || made?.name === item.name) setMade(item); setCategory(item.name); setAdding(false); }}
+          />
+        </div>
+      ) : null}
     </Page>
   );
 }

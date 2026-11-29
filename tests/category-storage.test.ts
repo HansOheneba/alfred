@@ -105,6 +105,20 @@ describe("custom categories in an ephemeral SQL database", () => {
   });
   afterAll(async () => { await db.close(); });
 
+  it("keeps a chosen icon and colour once the style migration runs, and works without it before", async () => {
+    const before = await store.createCategory!(category({ name: "Haircuts", icon: "scissors", tone: "rent" }));
+    expect(before).toMatchObject({ name: "Haircuts", icon: null, tone: null });
+    await db.exec(readFileSync("supabase/migrations/20261129110000_category_style.sql", "utf8"));
+    try {
+      const styled = await store.createCategory!(category({ categoryId: "styled", name: "Gym", icon: "target", tone: "data" }), budget({ budgetId: "gym-budget", category: "Gym" }));
+      expect(styled).toMatchObject({ name: "Gym", icon: "target", tone: "data" });
+      expect(await store.listBudgets(OWNER)).toMatchObject([{ category: "Gym", amount: "2000.00" }]);
+      expect(await store.listCategories!(OWNER)).toMatchObject([{ name: "Haircuts", icon: null }, { name: "Gym", icon: "target", tone: "data" }]);
+      const plain = await store.createCategory!(category({ categoryId: "plain", name: "Books", icon: "rocket" }));
+      expect(plain).toMatchObject({ icon: null, tone: null });
+    } finally { await db.exec("alter table custom_categories drop column icon, drop column tone"); }
+  });
+
   it("uses the same owner-scoped category identity on retries and canonical spelling for the budget", async () => {
     const first = await store.createCategory!(category());
     expect(await store.createCategory!(category({ categoryId: "retry", name: "shopping" }), budget())).toEqual(first);

@@ -11,7 +11,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 | Activity tab, with edit payment | Activity lives inside Accounts | Its own tab; editing a logged payment |
 | Budgets tab; Alfred makes categories; true red when over | Budgets only exist in chat and Settings | New screen; no "needs a category", no moving money between budgets, no over-budget nudges |
 | Invest tab only if chosen in onboarding | Always shown | Hidden unless chosen |
-| Add: "Tell Alfred" or "Fill it in myself" | Goes straight to a form | The two-choice step first |
+| Add: "Tell Alfred" or "Fill it in myself" | Built | Categories can have their own icon and colour |
 | Reminders that don't let go (Alarmy-style) | Morning/commute/evening pings, once each, Telegram only | Repeat until logged, three strengths, lock-screen reply |
 | Settings: profile, email and password screens, Reminders, Open to | One long settings page | Rebuilt to match |
 
@@ -21,7 +21,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 2. **Onboarding** (built): the prototype's flow at /onboarding. It stores income (bracket or exact amount), where money is kept, investing, starting budgets, check-in times and reminder strength. New accounts land there first; existing accounts count as done. The Invest tab hides for people who said they don't invest, and Alfred's cached instructions now include the answers. Left out of v1: the balances question (there's no account model for it yet) and custom check-in times beyond the three.
 3. **Home**: replaces Overview.
 4. **Activity** (built): its own tab at /activity. Payments grouped by day, this month in and out, search with "Ask Alfred about…", filters (spending or income, several categories, how it was paid), a payment page, and editing (spent or received, amount, name, category or a new one, date, how it was paid) and deleting. Bank and accounting rows open read-only; they are changed in Accounts. Left out of v1: the time of day (payments only store a date) and "Logged from your chat".
-5. **Add a payment**: "Tell Alfred" / "Fill it in myself".
+5. **Add a payment** (built): "Add transaction" on Home and Activity opens "Tell Alfred" (the chat) or "Fill it in myself": spent or received, amount, what it was, category, date and how it was paid. A failed save says "Couldn’t save" with "Try again", and a retry can't log it twice. "New" makes a category with its own name, icon and colour (Alfred suggests both from the name); it's saved with the payment, and editing a payment in Activity uses the same sheet. Needs the `20261129110000_category_style` migration for the icon and colour to stick; until then new categories still save, with the look picked from their name. Left out of v1: the time of day.
 6. **Budgets**: a new tab. Alfred creates categories itself, over budget shows true red, and there are no nudges.
 7. **Invest**: shown only to people who chose it.
 8. **Alfred chat**: keeps the tabs, no header, the message box floats above the tab bar.
