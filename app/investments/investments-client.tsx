@@ -1,40 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { buttonClassName } from "@/app/components/button-styles";
-import { useState, type FormEvent } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { useState, type CSSProperties, type FormEvent } from "react";
 
-import { Button, Card, Dialog, DialogActions, EmptyState, Field, categoryColor, inputClass } from "@/app/components/ui";
-import { TemporalInput } from "@/app/components/temporal-input";
-import { Spinner } from "@/app/components/status";
-import { Select } from "@/app/components/select";
+import { AddPayment } from "@/app/components/add-payment";
+import { AlfredAvatar } from "@/app/components/alfred-avatar";
+import { Page, Sheet } from "@/app/components/form-kit";
+import { money as moneyMinor, plain, whole } from "@/app/components/money-format";
 import { MutationUnconfirmedError, requestMutationJson, requireMutationRecovery } from "@/app/components/mutation-request";
+import { Icon } from "@/app/onboarding/parts";
 import { formatMinor } from "@/lib/finance/money";
 import type { IncludedAccountCash } from "@/lib/finance/accounting/cash-summary";
 import { INVESTMENT_KINDS, KIND_LABELS, type InvestmentKind } from "@/lib/investments/kinds";
+import type { PutInMonth } from "@/lib/investments/put-in-history";
 import { trackedAssets } from "@/lib/investments/tracked-assets";
 import type { Contribution } from "@/lib/investments/store";
 import type { InvestmentView, Portfolio } from "@/lib/investments/value";
 import "./investment-empty-state.css";
+import "./invest.css";
 
 export type InvestmentsData = {
   portfolio: Portfolio;
   cash: IncludedAccountCash;
   timeZone?: string;
   contributions: (Contribution & { investment: string })[];
+  /** What they'd put in by the end of each of the last six months, oldest first. */
+  history?: PutInMonth[];
+  thisMonthGhs?: number;
+  today?: string;
+  currency?: string;
 };
 
 const money = (value: number, currency = "GHS") => formatMinor(Math.round(value * 100), currency);
-const shortDate = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+const cedis = (value: number, currency = "GHS") => moneyMinor(Math.round(value * 100), currency);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 const FIXED: InvestmentKind[] = ["tbill", "fixed_deposit", "bond"];
+/** One colour per investment, in the design's order. */
+const SWATCHES = ["var(--accent)", "var(--cat-invest)", "var(--cat-transport)", "var(--cat-groceries)", "var(--cat-eating)", "var(--cat-data)", "var(--cat-utilities)", "var(--cat-rent)"];
+const swatch = (index: number) => ({ "--swatch": SWATCHES[index % SWATCHES.length] }) as CSSProperties;
 
 /** "GH₵12,430" big with ".00" small, like a banking app's balance. */
 function BigMoney({ value }: { value: number }) {
-  const [whole, cents] = money(value).split(".");
+  const [wholePart, cents] = money(value).split(".");
   return (
     <span className="tabular-nums">
-      <span className="text-4xl font-semibold tracking-tight sm:text-5xl">{whole}</span>
+      <span className="text-4xl font-semibold tracking-tight sm:text-5xl">{wholePart}</span>
       <span className="text-xl font-semibold text-muted">.{cents}</span>
     </span>
   );
@@ -57,10 +68,9 @@ function provenance(item: InvestmentView): string {
   if (item.source === "prices") return `Closing prices, ${shortDate(item.asOf!)}`;
   if (item.source === "reported") return `You told Alfred, ${shortDate(item.asOf!)}`;
   if (item.source === "rate") return `Grown at ${item.investment.rate}% a year`;
-  if (item.source === "invested") return "What you put in · no current value yet";
+  if (item.source === "invested") return "What you put in";
   return "No value yet";
 }
-
 function savedPortfolio(value: unknown): value is Portfolio {
   const object = (item: unknown): item is Record<string, unknown> => Boolean(item) && typeof item === "object";
   const number = (item: unknown) => typeof item === "number" && Number.isFinite(item);
@@ -105,110 +115,271 @@ async function post(body: unknown): Promise<{ ok: true; portfolio: Portfolio } |
 export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
   const [portfolio, setPortfolio] = useState(initial.portfolio);
   const [adding, setAdding] = useState(false);
-  const firstUse = portfolio.items.length === 0 && initial.cash.availability === "ready" && initial.cash.accountCount === 0;
-  const maturing = portfolio.items.filter((item) => item.maturity && item.maturity.daysLeft >= -7).sort((a, b) => a.maturity!.date.localeCompare(b.maturity!.date));
+  const [openId, setOpenId] = useState<string | null>(null);
+  const currency = initial.currency ?? "GHS";
+  const today = initial.today ?? new Date().toISOString().slice(0, 10);
+  const items = portfolio.items;
+  const open = items.find((item) => item.investment.id === openId) ?? null;
+  const maturing = items.filter((item) => item.maturity && item.maturity.daysLeft >= -7 && item.maturity.daysLeft <= 30).sort((a, b) => a.maturity!.date.localeCompare(b.maturity!.date))[0];
+  const spread = items.map((item, index) => ({ item, index })).filter(({ item }) => (item.valueGhs ?? 0) > 0);
+  const history = (initial.history ?? []).filter(Boolean);
+  const top = Math.max(0, ...history.map((item) => item.putInGhs));
+  const gain = portfolio.gainGhs, invested = portfolio.investedGhs;
+  const thisMonth = initial.thisMonthGhs ?? 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium tracking-[0.14em] text-muted">YOUR INVESTMENTS</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">What you own, at a glance.</h1>
-          <p className="mt-1 text-sm text-muted">What it&apos;s worth, what you put in, and what&apos;s coming up.</p>
-        </div>
-        {!firstUse ? <Button variant="primary" className="alfred-button--mobileFull" onClick={() => setAdding(true)}>
-          Add investment
-        </Button> : null}
-      </header>
-
-      {firstUse ? <section className="alfred-investments-firstUse" aria-labelledby="investments-start-title">
-        <span className="alfred-investments-firstUseIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m3 17 6-6 4 4 8-11m-6 0h6v6M3 21h18" /></svg></span>
-        <p className="alfred-investments-firstUseEyebrow">Start with what you own</p>
-        <h2 id="investments-start-title">Your first investment starts the picture</h2>
-        <p>Add an investment you already hold, such as a T-bill, fund or stock. This view will grow from the details you record.</p>
-        <ol><li><span>1</span><div><h3>Add what you own</h3><p>Choose a name, investment type and currency.</p></div></li><li><span>2</span><div><h3>Record its details</h3><p>Add its latest value or the holding details you have.</p></div></li><li><span>3</span><div><h3>Follow its progress</h3><p>See values, contributions and maturity dates as you build your records.</p></div></li></ol>
-        <div className="alfred-investments-firstUseActions alfred-buttonGroup--mobileStack"><Button variant="primary" onClick={() => setAdding(true)}>Add your first investment</Button><Link className={buttonClassName({ variant: "secondary", size: "md" })} href={`/chat?question=${encodeURIComponent("I'd like to add an investment.")}`}>Ask Alfred <span aria-hidden="true">↗</span></Link></div>
-        <p className="alfred-investments-firstUseNote">No investment values are recorded yet.</p>
-      </section> : null}
-
-      {!firstUse ? <InvestmentAssetsSummary cash={initial.cash} portfolio={portfolio} timeZone={initial.timeZone} /> : null}
-      {!firstUse && portfolio.investedGhs === null ? <p className="text-xs leading-5 text-muted">Some imported investments have a reported value without a complete contribution history. Their cost basis and gains stay unknown.</p> : null}
-
-      {firstUse ? null : portfolio.items.length === 0 ? (
-        <Card>
-          <EmptyState>
-            No investments yet. Add one here, or tell Alfred in{" "}
-            <Link href="/chat" className="text-accent underline-offset-2 hover:underline">
-              chat
+    <div className="alfred-invest">
+      {items.length === 0 ? (
+        <section className="start alfred-add" aria-labelledby="invest-start">
+          <h2 id="invest-start">Add what you own</h2>
+          <div className="choose">
+            <Link href={`/chat?question=${encodeURIComponent("I'd like to add an investment.")}`} className="option alfred">
+              <AlfredAvatar sizeClass="size-12" sizes="48px" />
+              <span>Tell Alfred</span>
             </Link>
-            : &ldquo;I have $1,200 in Risevest&rdquo;, &ldquo;I bought a 91-day T-bill of 5,000 at 24%&rdquo;, or send a screenshot of your investment app.
-          </EmptyState>
-        </Card>
+            <button type="button" className="option myself" onClick={() => setAdding(true)}>
+              <span className="icon-tile"><Icon name="pencil-simple" /></span>
+              <span>Add it myself</span>
+            </button>
+          </div>
+        </section>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card title="Where it's invested">
-              <Allocation portfolio={portfolio} />
-            </Card>
-            <Card title="Coming up">
-              {maturing.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-line">
-                  {maturing.map((item) => (
-                    <li key={item.investment.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                      <span>
-                        <span className="font-medium text-ink">{item.investment.name}</span>
-                        <span className="block text-xs text-muted">
-                          {item.maturity!.daysLeft > 0 ? `Matures ${shortDate(item.maturity!.date)} · in ${item.maturity!.daysLeft} day${item.maturity!.daysLeft === 1 ? "" : "s"}` : item.maturity!.daysLeft === 0 ? "Matures today" : `Matured ${shortDate(item.maturity!.date)}`}
-                        </span>
-                      </span>
-                      {item.maturity!.valueAtMaturity !== null ? <span className="font-medium tabular-nums">{money(item.maturity!.valueAtMaturity, item.investment.currency)}</span> : null}
-                    </li>
+          <section className="hero" aria-label="What your investments are worth">
+            <div className="left">
+              <span className="label">Your investments are worth</span>
+              <span className="amount"><small>GHS</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
+              {gain !== null && invested !== null && invested > 0 ? (
+                <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain))} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
+              ) : null}
+            </div>
+            {top > 0 ? (
+              <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs)}`).join(", ")}`}>
+                {history.map((item, index) => (
+                  <div key={item.month} className={index === history.length - 1 ? "now" : undefined}>
+                    <b style={{ height: `${12 + Math.round((item.putInGhs / top) * 76)}px` }} />
+                    <span>{MONTHS[Number(item.month.slice(5, 7)) - 1]}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <div className="stats">
+              <div><span>You put in</span><b>{invested === null ? "Not known" : `GHS ${whole(Math.round(invested * 100))}`}</b></div>
+              <div><span>This month</span><b>{thisMonth > 0 ? "+" : thisMonth < 0 ? "−" : ""}GHS {whole(Math.round(thisMonth * 100))}</b></div>
+            </div>
+          </section>
+
+          {maturing ? (
+            <Link className="nudge" href={`/chat?question=${encodeURIComponent(maturing.maturity!.daysLeft >= 0 ? `Remind me to roll over my ${maturing.investment.name} when it matures on ${shortDate(maturing.maturity!.date)}.` : `My ${maturing.investment.name} matured on ${shortDate(maturing.maturity!.date)}.`)}`}>
+              <AlfredAvatar sizeClass="size-11" sizes="44px" />
+              <span className="text">
+                <b>Alfred</b>
+                {maturing.maturity!.daysLeft >= 0
+                  ? <span>Your {maturing.investment.name} matures on <strong>{shortDate(maturing.maturity!.date)}</strong>. Want a reminder to roll it over?</span>
+                  : <span>Your {maturing.investment.name} matured on <strong>{shortDate(maturing.maturity!.date)}</strong>. What did you do with it?</span>}
+              </span>
+              <Icon name="caret-right" />
+            </Link>
+          ) : null}
+
+          {spread.length ? (
+            <section aria-labelledby="invest-where">
+              <h2 id="invest-where" className="title">Where your money is</h2>
+              <div className="card where">
+                <span className="count">{spread.length === 1 ? "1 investment" : `${spread.length} investments`}</span>
+                <span className="split">{spread.map(({ item, index }) => <b key={item.investment.id} style={{ ...swatch(index), flexGrow: item.valueGhs! }} />)}</span>
+                <ul>
+                  {spread.map(({ item, index }) => (
+                    <li key={item.investment.id}><i style={swatch(index)} /><span>{item.investment.name}</span><b>{Math.round((item.valueGhs! / portfolio.totalGhs) * 100)}%</b></li>
                   ))}
                 </ul>
-              ) : (
-                <p className="text-sm text-muted">Nothing maturing. T-bills, fixed deposits and bonds show here, and Alfred reminds you on Telegram a few days before.</p>
-              )}
-            </Card>
-          </div>
+              </div>
+            </section>
+          ) : null}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {portfolio.items.map((item) => (
-              <InvestmentCard key={item.investment.id} item={item} onChange={setPortfolio} />
-            ))}
-          </div>
+          <section aria-labelledby="invest-list">
+            <div className="section-head">
+              <h2 id="invest-list" className="title">Your investments</h2>
+              <button type="button" onClick={() => setAdding(true)}>Add<Icon name="caret-right" /></button>
+            </div>
+            <ul className="card holdings">
+              {items.map((item, index) => (
+                <li key={item.investment.id}>
+                  <button type="button" onClick={() => setOpenId(item.investment.id)}>
+                    <i style={swatch(index)} />
+                    <span className="what"><b>{item.investment.name}</b><small>{describe(item)}</small></span>
+                    <span className="worth">
+                      <b>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</b>
+                      {item.source !== "invested" && item.gainGhs !== null && item.investedGhs !== null && item.investedGhs > 0
+                        ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs))}</small>
+                        : item.stale ? <small>Out of date</small> : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </>
       )}
 
-      {initial.contributions.length > 0 ? (
-        <Card title="Money in and out">
-          <ul className="flex flex-col divide-y divide-line text-sm">
-            {initial.contributions.map((item) => {
-              const out = Number(item.amount) < 0;
-              return (
-                <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span>
-                    <span className="text-ink">{out ? `Out of ${item.investment}` : `Into ${item.investment}`}</span>
-                    <span className="block text-xs text-muted">
-                      {shortDate(item.occurredOn)}
-                      {item.note ? ` · ${item.note}` : ""}
-                    </span>
-                  </span>
-                  <span className={`tabular-nums ${out ? "text-income" : "text-ink"}`}>{money(Math.abs(Number(item.amount)), item.currency)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      ) : null}
-
-      {!firstUse ? <p className="text-xs leading-5 text-faint">
-        Money you put into investments isn&apos;t counted as spending. US prices are daily closing prices; Ghana prices come from the Ghana Stock Exchange&apos;s daily board.
-        {portfolio.usdGhs ? ` Dollars are converted at ${money(portfolio.usdGhs)} per $1.` : ""}
-        {portfolio.unconverted.length ? ` Not in the totals (no cedi rate): ${portfolio.unconverted.join(", ")}.` : ""}
-      </p> : null}
-
-      <AddInvestment open={adding} onClose={() => setAdding(false)} onSaved={setPortfolio} />
+      <div className="alfred-add">
+        {open ? <InvestmentCard item={open} onChange={setPortfolio} onClose={() => setOpenId(null)} /> : null}
+        <AddInvestment open={adding} onClose={() => setAdding(false)} onSaved={setPortfolio} />
+      </div>
+      {/* A payment doesn't change what's shown here, so nothing needs reloading after one. */}
+      <AddPayment currency={currency} today={today} onSaved={() => undefined} />
     </div>
+  );
+}
+
+/** "91-day · Government of Ghana", "GSE · 4,100 shares": the kind, then where it's held. */
+function describe(item: InvestmentView): string {
+  const { investment } = item;
+  const shares = item.holdings.reduce((sum, holding) => sum + holding.quantity, 0);
+  return [
+    item.kindLabel,
+    investment.provider && investment.provider !== investment.name ? investment.provider : "",
+    item.holdings.length === 1 ? `${shares.toLocaleString("en-US")} ${shares === 1 ? "share" : "shares"}` : item.holdings.length > 1 ? `${item.holdings.length} holdings` : "",
+    investment.currency !== "GHS" ? `in ${investment.currency}` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** One investment: what it's worth, where that number came from, and updating it. */
+export function InvestmentCard({ item, onChange, onClose = () => undefined }: { item: InvestmentView; onChange: (portfolio: Portfolio) => void; onClose?: () => void }) {
+  const { investment } = item;
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setState({ busy: true, error: null });
+    const result = await post({ op: "value", id: investment.id, value });
+    if (!result.ok) return setState({ busy: false, error: result.text });
+    onChange(result.portfolio);
+    setEditing(false);
+    setValue("");
+    setState({ busy: false, error: null });
+  }
+
+  return (
+    <Page label={investment.name}>
+      <div className="top">
+        <button type="button" className="round" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
+        {!editing ? <button type="button" className="pill" onClick={() => setEditing(true)}><Icon name="pencil-simple" />Update value</button> : null}
+      </div>
+      <div className="invest-summary">
+        <div className="head">
+          <span className="big-tile"><Icon name="chart-line-up" /></span>
+          <span className="name"><b>{investment.name}</b><small>{describe(item)}</small></span>
+          {item.stale ? <span className="tag">Out of date</span> : null}
+        </div>
+        <p className="worth-now"><b>{item.value === null ? "No value yet" : cedis(item.value, investment.currency)}</b>{investment.currency !== "GHS" && item.valueGhs !== null ? <span>≈ {cedis(item.valueGhs)}</span> : null}</p>
+        <small className="source">{provenance(item)}</small>
+        <dl>
+          <div><dt>Put in</dt><dd>{item.investedGhs === null ? "Unknown cost basis" : item.investedGhs > 0 ? cedis(item.investedGhs) : "—"}</dd></div>
+          <div><dt>Gain</dt><dd>{item.source === "invested" || item.gainGhs === null || item.investedGhs === null || item.investedGhs <= 0 ? "—" : <span className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs))} ({Math.abs((item.gainGhs / item.investedGhs) * 100).toFixed(1)}%)</span>}</dd></div>
+        </dl>
+      </div>
+      {editing ? (
+        <form className="update" onSubmit={save}>
+          <label className="budget-amount">
+            <span>{investment.currency}</span>
+            <input inputMode="decimal" autoFocus aria-label="What it's worth now" placeholder="0.00" value={value} onChange={(event) => setValue(event.target.value)} />
+          </label>
+          {state.error ? <p className="problem" role="alert">{state.error}</p> : null}
+          <div className="pair-buttons">
+            <button type="button" className="btn quiet" onClick={() => setEditing(false)}>Cancel</button>
+            <button type="submit" className="btn" disabled={state.busy || !value.trim()}>{state.busy ? "Saving…" : "Save"}</button>
+          </div>
+        </form>
+      ) : null}
+      {item.maturity ? (
+        <div className="matures"><Icon name="sun-horizon" /><span>{item.maturity.daysLeft >= 0 ? `Matures ${shortDate(item.maturity.date)}` : `Matured ${shortDate(item.maturity.date)}`}{item.maturity.valueAtMaturity !== null ? `, about ${cedis(item.maturity.valueAtMaturity, investment.currency)}` : ""}</span></div>
+      ) : null}
+      {investment.importNotificationsPaused ? (
+        <div className="matures"><Icon name="info" /><span>Notices paused after import. <Link href="/settings#data">Review import receipt</Link></span></div>
+      ) : null}
+      {item.holdings.length ? (
+        <>
+          <div className="section-head"><h2>Holdings</h2></div>
+          <ul className="card holdings static">
+            {item.holdings.map((holding) => (
+              <li key={holding.symbol}>
+                <span className="what"><b>{holding.symbol}</b><small>{holding.quantity.toLocaleString("en-US")} at {holding.price === null ? "—" : cedis(holding.price, investment.currency)}</small></span>
+                <span className="worth"><b>{holding.value === null ? "—" : cedis(holding.value, investment.currency)}</b></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </Page>
+  );
+}
+
+const EMPTY_FORM = { name: "", kind: "tbill" as InvestmentKind, currency: "GHS", value: "", principal: "", rate: "", maturesOn: "" };
+
+/** Add an investment they already hold. */
+export function AddInvestment({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (portfolio: Portfolio) => void }) {
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const fixed = FIXED.includes(form.kind);
+  const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setState({ busy: true, error: null });
+    const result = await post({
+      op: "add",
+      name: form.name,
+      kind: form.kind,
+      currency: form.currency,
+      value: fixed ? null : form.value || null,
+      principal: fixed ? form.principal || null : null,
+      rate: fixed && form.rate ? Number(form.rate) : null,
+      maturesOn: fixed && form.maturesOn ? form.maturesOn : null,
+    });
+    if (!result.ok) return setState({ busy: false, error: result.text });
+    onSaved(result.portfolio);
+    setForm(EMPTY_FORM);
+    setState({ busy: false, error: null });
+    onClose();
+  }
+
+  if (!open) return null;
+  return (
+    <Sheet label="Add an investment" onClose={onClose}>
+      <form className="add-investment" onSubmit={save}>
+        <div className="sheet-title"><h2>Add an investment</h2></div>
+        <label className="field-block">
+          <span>Name</span>
+          <input aria-label="Name" value={form.name} maxLength={80} required onChange={(event) => set({ name: event.target.value })} />
+        </label>
+        <fieldset>
+          <legend>Kind</legend>
+          <div className="pick">
+            {INVESTMENT_KINDS.map((kind) => <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => set({ kind, currency: kind === "us_stocks" ? "USD" : form.kind === "us_stocks" ? "GHS" : form.currency })}>{KIND_LABELS[kind]}</button>)}
+          </div>
+        </fieldset>
+        <div className="segment" role="group" aria-label="Currency">
+          <button type="button" aria-pressed={form.currency === "GHS"} onClick={() => set({ currency: "GHS" })}>Cedis</button>
+          <button type="button" aria-pressed={form.currency === "USD"} onClick={() => set({ currency: "USD" })}>Dollars</button>
+        </div>
+        {fixed ? (
+          <>
+            <div className="pair">
+              <label className="field-block"><span>Amount</span><input aria-label="Amount" inputMode="decimal" value={form.principal} onChange={(event) => set({ principal: event.target.value })} /></label>
+              <label className="field-block"><span>Rate %</span><input aria-label="Rate %" inputMode="decimal" value={form.rate} onChange={(event) => set({ rate: event.target.value })} /></label>
+            </div>
+            <label className="field-block"><span>Matures</span><input aria-label="Matures" type="date" value={form.maturesOn} onChange={(event) => set({ maturesOn: event.target.value })} /></label>
+          </>
+        ) : (
+          <label className="field-block"><span>Worth now</span><input aria-label="Worth now" inputMode="decimal" value={form.value} onChange={(event) => set({ value: event.target.value })} /></label>
+        )}
+        {state.error ? <p className="problem" role="alert">{state.error}</p> : null}
+        <button type="submit" className="btn" disabled={state.busy || !form.name.trim()}>{state.busy ? "Adding…" : "Add"}</button>
+      </form>
+    </Sheet>
   );
 }
 
@@ -249,234 +420,3 @@ export function InvestmentAssetsSummary({ cash, portfolio, timeZone = "UTC" }: {
   </section>;
 }
 
-function Allocation({ portfolio }: { portfolio: Portfolio }) {
-  const data = portfolio.byKind.filter((item) => item.valueGhs > 0);
-  if (data.length === 0) return <p className="text-sm text-muted">Add values to see how your money is spread.</p>;
-  return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <div className="h-40 w-40 shrink-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Tooltip formatter={(value) => money(Number(value))} contentStyle={{ background: "var(--surface)", border: "1px solid var(--line-strong)", borderRadius: 12, color: "var(--ink)", fontSize: 12 }} />
-            <Pie data={data} dataKey="valueGhs" nameKey="label" innerRadius="60%" outerRadius="95%" paddingAngle={2} stroke="var(--surface)" strokeWidth={2}>
-              {data.map((item, index) => (
-                <Cell key={item.kind} fill={categoryColor(index)} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-      <ul className="flex w-full flex-col gap-2 text-sm">
-        {data.map((item, index) => (
-          <li key={item.kind} className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2">
-              <span className="size-2.5 rounded-full" style={{ background: categoryColor(index) }} aria-hidden="true" />
-              {item.label}
-            </span>
-            <span className="tabular-nums text-muted">
-              {((item.valueGhs / portfolio.totalGhs) * 100).toFixed(0)}% · <span className="text-ink">{money(item.valueGhs)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function InvestmentCard({ item, onChange }: { item: InvestmentView; onChange: (portfolio: Portfolio) => void }) {
-  const { investment } = item;
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState("");
-  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setState({ busy: true, error: null });
-    const result = await post({ op: "value", id: investment.id, value });
-    if (!result.ok) return setState({ busy: false, error: result.text });
-    onChange(result.portfolio);
-    setEditing(false);
-    setValue("");
-    setState({ busy: false, error: null });
-  }
-
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold">{investment.name}</h2>
-          <p className="mt-0.5 text-xs text-muted">
-            {item.kindLabel}
-            {investment.provider && investment.provider !== investment.name ? ` · ${investment.provider}` : ""}
-            {investment.currency !== "GHS" ? ` · in ${investment.currency}` : ""}
-          </p>
-        </div>
-        {item.stale ? <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">Out of date</span> : null}
-      </div>
-
-      <p className="mt-4 text-2xl font-semibold tracking-tight tabular-nums">{item.value === null ? "—" : money(item.value, investment.currency)}</p>
-      {investment.currency !== "GHS" && item.valueGhs !== null ? <p className="text-sm text-muted tabular-nums">≈ {money(item.valueGhs)}</p> : null}
-      <p className="mt-1 text-xs text-faint">{provenance(item)}</p>
-      {investment.importNotificationsPaused ? <p className="mt-2 text-xs leading-5 text-muted">Notices paused after import. <Link href="/settings#data" className="text-accent underline-offset-4 hover:underline">Review import receipt</Link> to resume them.</p> : null}
-
-      <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
-        <div>
-          <dt className="text-xs text-muted">Put in</dt>
-          <dd className="tabular-nums">{item.investedGhs === null ? "Unknown cost basis" : item.investedGhs > 0 ? money(item.investedGhs) : "—"}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Gain</dt>
-          <dd>{item.source === "invested" ? <span className="text-muted">—</span> : <Gain gain={item.gainGhs} base={item.investedGhs} />}</dd>
-        </div>
-      </dl>
-
-      {item.holdings.length > 0 ? (
-        <table className="mt-3 w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted">
-              <th className="py-1 font-normal">Holding</th>
-              <th className="py-1 text-right font-normal">Units</th>
-              <th className="py-1 text-right font-normal">Price</th>
-              <th className="py-1 text-right font-normal">Value</th>
-            </tr>
-          </thead>
-          <tbody className="tabular-nums">
-            {item.holdings.map((holding) => (
-              <tr key={holding.symbol} className="border-t border-line">
-                <td className="py-1.5 font-medium">{holding.symbol}</td>
-                <td className="py-1.5 text-right">{holding.quantity}</td>
-                <td className="py-1.5 text-right">{holding.price === null ? "—" : money(holding.price, investment.currency)}</td>
-                <td className="py-1.5 text-right">{holding.value === null ? "—" : money(holding.value, investment.currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-
-      {item.maturity ? (
-        <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
-          {item.maturity.daysLeft >= 0 ? `Matures ${shortDate(item.maturity.date)}` : `Matured ${shortDate(item.maturity.date)}`}
-          {item.maturity.valueAtMaturity !== null ? (
-            <>
-              {" · about "}
-              <span className="amount">{money(item.maturity.valueAtMaturity, investment.currency)}</span> then
-            </>
-          ) : null}
-        </p>
-      ) : null}
-
-      {editing ? (
-        <form onSubmit={save} className="mt-4 flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor={`value-${investment.id}`}>
-            What it&apos;s worth now
-          </label>
-          <input
-            id={`value-${investment.id}`}
-            inputMode="decimal"
-            autoFocus
-            className={`${inputClass} max-w-40`}
-            placeholder={`Worth now (${investment.currency})`}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-          <Button type="submit" variant="primary" size="sm" className="alfred-button--mobileFull" disabled={state.busy || !value.trim()}>
-            {state.busy ? <Spinner /> : null}
-            Save
-          </Button>
-          <Button size="sm" variant="ghost" className="alfred-button--mobileFull" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-          {state.error ? <p className="w-full text-xs text-danger">{state.error}</p> : null}
-        </form>
-      ) : (
-        <div className="mt-4 flex gap-2">
-          <Button size="sm" className="alfred-button--mobileFull" onClick={() => setEditing(true)}>
-            Update value
-          </Button>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function AddInvestment({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (portfolio: Portfolio) => void }) {
-  const [form, setForm] = useState({ name: "", kind: "us_stocks" as InvestmentKind, currency: "USD", value: "", principal: "", rate: "", maturesOn: "" });
-  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
-  const fixed = FIXED.includes(form.kind);
-  const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setState({ busy: true, error: null });
-    const result = await post({
-      op: "add",
-      name: form.name,
-      kind: form.kind,
-      currency: form.currency,
-      value: fixed ? null : form.value || null,
-      principal: fixed ? form.principal || null : null,
-      rate: fixed && form.rate ? Number(form.rate) : null,
-      maturesOn: fixed && form.maturesOn ? form.maturesOn : null,
-    });
-    if (!result.ok) return setState({ busy: false, error: result.text });
-    onSaved(result.portfolio);
-    setForm({ name: "", kind: "us_stocks", currency: "USD", value: "", principal: "", rate: "", maturesOn: "" });
-    setState({ busy: false, error: null });
-    onClose();
-  }
-
-  return (
-    <Dialog open={open} onClose={onClose} title="Add an investment">
-      <form onSubmit={save} className="flex flex-col gap-4">
-        <Field label="Name">
-          <input className={inputClass} value={form.name} onChange={(event) => set({ name: event.target.value })} placeholder="Risevest, 91-day T-bill, Databank Epack…" maxLength={80} required />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Kind">
-            <Select className={inputClass} value={form.kind} onChange={(event) => set({ kind: event.target.value as InvestmentKind, currency: event.target.value === "us_stocks" ? "USD" : "GHS" })}>
-              {INVESTMENT_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {KIND_LABELS[kind]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Currency">
-            <Select className={inputClass} value={form.currency} onChange={(event) => set({ currency: event.target.value })}>
-              <option value="GHS">Cedis (GHS)</option>
-              <option value="USD">Dollars (USD)</option>
-            </Select>
-          </Field>
-        </div>
-        {fixed ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Amount">
-              <input className={inputClass} inputMode="decimal" value={form.principal} onChange={(event) => set({ principal: event.target.value })} placeholder="5000" />
-            </Field>
-            <Field label="Rate %">
-              <input className={inputClass} inputMode="decimal" value={form.rate} onChange={(event) => set({ rate: event.target.value })} placeholder="24" />
-            </Field>
-            <div className="sm:col-span-2"><Field label="Matures">
-              <TemporalInput type="date" value={form.maturesOn} onChange={(event) => set({ maturesOn: event.target.value })} />
-            </Field></div>
-          </div>
-        ) : (
-          <Field label="Worth now (optional)" hint="Or tell Alfred in chat later, or send a screenshot of your investment app.">
-            <input className={inputClass} inputMode="decimal" value={form.value} onChange={(event) => set({ value: event.target.value })} placeholder={form.currency === "USD" ? "1200" : "8400"} />
-          </Field>
-        )}
-        {form.kind === "us_stocks" || form.kind === "gse_stocks" ? (
-          <p className="text-xs leading-5 text-muted">To price it every day, tell Alfred what you hold, like &ldquo;my Risevest has 2 VOO and 0.5 MSFT&rdquo;.</p>
-        ) : null}
-        {state.error ? <p className="text-sm text-danger">{state.error}</p> : null}
-        <DialogActions>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={state.busy || !form.name.trim()}>
-            {state.busy ? <Spinner /> : null}
-            Add
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-}

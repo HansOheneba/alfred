@@ -2,9 +2,8 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button, Field } from "@/app/components/ui";
 import { SettingsView } from "@/app/settings/settings-view";
-import { InvestmentsClient } from "@/app/investments/investments-client";
+import { AddInvestment, InvestmentCard } from "@/app/investments/investments-client";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
-import { includedAccountCash } from "@/lib/finance/accounting/cash-summary";
 import { valuePortfolio } from "@/lib/investments/value";
 
 type Element = ReactElement<Record<string, unknown>>;
@@ -34,11 +33,18 @@ class Screen {
 }
 const initial: AccountSettings = { preferredName: "Sample", currency: "GHS", timezone: "Africa/Accra", communicationPreference: "concise", financialGoals: "", telegramUserId: "", telegramLocked: false, morningEnabled: false, commuteEnabled: false, eveningEnabled: false, morningTime: "08:00", commuteTime: "09:00", eveningTime: "19:00" };
 const portfolio = valuePortfolio({ investments: [{ id: "sample-fund", ownerId: "sample-owner", name: "Sample fund", kind: "mutual_fund", provider: "Sample", currency: "GHS", investedBefore: "100.00", principal: null, rate: null, startedOn: null, maturesOn: null, remindedAt: null, payeeKey: null, status: "active" }], holdings: [], values: [], contributions: [], prices: [], today: "2026-11-05" });
+/** The investment add sheet and detail page are plain elements: inputs by their label, buttons by their words. */
+class InvestScreen extends Screen {
+  field(label: string) { return nodes(this.tree).find(node => node.type === "input" && node.props["aria-label"] === label)!; }
+  change(label: string, value: string) { (this.field(label).props.onChange as (event: unknown) => void)({ target: { value } }); return this.render(); }
+  button(label: string) { return nodes(this.tree).find(node => node.type === "button" && text(node.props.children as ReactNode).trim() === label)!; }
+}
 function investmentComponent(name: "AddInvestment" | "InvestmentCard") {
-  const root = new Screen(() => InvestmentsClient({ initial: { portfolio, cash: includedAccountCash(null, "GHS"), contributions: [] } })).render();
-  const component = nodes(root.tree).find(node => typeof node.type === "function" && node.type.name === name)!;
   const changed = vi.fn(), closed = vi.fn();
-  return { screen: new Screen(() => (component.type as (props: Record<string, unknown>) => ReactNode)({ ...component.props, open: true, onSaved: changed, onChange: changed, onClose: closed })).render(), changed, closed };
+  const screen = new InvestScreen(() => name === "AddInvestment"
+    ? AddInvestment({ open: true, onSaved: changed, onClose: closed })
+    : InvestmentCard({ item: portfolio.items[0], onChange: changed, onClose: closed })).render();
+  return { screen, changed, closed };
 }
 afterEach(() => { runtime.current = null; vi.clearAllMocks(); });
 
@@ -72,7 +78,7 @@ describe("Investment mutation outcomes", () => {
     mutations.request.mockRejectedValueOnce(new Error("Result unconfirmed. Reload latest records."));
     const { screen, changed, closed } = investmentComponent("AddInvestment"); screen.change("Name", "Sample new fund"); await screen.submitForm();
     expect(screen.button("Add").props.disabled).toBe(false); expect(text(screen.tree)).toContain("Result unconfirmed. Reload latest records."); expect(changed).not.toHaveBeenCalled(); expect(closed).not.toHaveBeenCalled();
-    expect(mutations.request).toHaveBeenCalledWith("/api/investments", "POST", { op: "add", name: "Sample new fund", kind: "us_stocks", currency: "USD", value: null, principal: null, rate: null, maturesOn: null });
+    expect(mutations.request).toHaveBeenCalledWith("/api/investments", "POST", { op: "add", name: "Sample new fund", kind: "tbill", currency: "GHS", value: null, principal: null, rate: null, maturesOn: null });
   });
   it.each([{ ok: true }, { ok: true, portfolio: { items: [null], totalGhs: 0, investedGhs: null, gainGhs: null, byKind: [], usdGhs: null, unconverted: [] } }])("does not publish malformed portfolio success: %j", async payload => {
     mutations.request.mockResolvedValueOnce(payload);

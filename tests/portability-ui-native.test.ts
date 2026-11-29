@@ -9,7 +9,7 @@ import { planNativeRestoration } from "@/lib/portability/native-restoration";
 import type { AlfredNativeExport } from "@/lib/portability/export";
 import { BrowserPreferenceReceiptView, BrowserPreferenceReview } from "@/app/settings/browser-preference-summary";
 import { DEFAULT_BROWSER_PREFERENCES, planBrowserPreferences } from "@/lib/portability/browser-preferences";
-import { InvestmentsClient } from "@/app/investments/investments-client";
+import { InvestmentCard, InvestmentsClient } from "@/app/investments/investments-client";
 import { valuePortfolio } from "@/lib/investments/value";
 import type { Investment } from "@/lib/investments/store";
 import { includedAccountCash } from "@/lib/finance/accounting/cash-summary";
@@ -122,11 +122,12 @@ describe("imported device preferences and investment presentation", () => {
     expect(portfolio.gainGhs).toBeNull();
     const markup = renderToStaticMarkup(createElement(InvestmentsClient, { initial: { portfolio, cash: includedAccountCash(null, "GHS"), contributions: [] } }));
     expect(markup).toContain("1,120");
-    expect(markup).toContain("Unknown cost basis");
-    expect(markup).toContain("Their cost basis and gains stay unknown");
-    expect(markup).toContain("Notices paused after import");
-    expect(markup).toContain("Review import receipt");
-    expect(markup).not.toContain("NaN");
-    expect(markup).not.toContain("Infinity");
+    expect(markup).toContain("Not known");
+    expect(markup).not.toContain("since you started");
+    const detail = renderToStaticMarkup(createElement(InvestmentCard, { item: portfolio.items[0], onChange: () => undefined }));
+    expect(detail).toContain("Unknown cost basis");
+    expect(detail).toContain("Notices paused after import");
+    expect(detail).toContain("Review import receipt");
+    for (const html of [markup, detail]) { expect(html).not.toContain("NaN"); expect(html).not.toContain("Infinity"); }
   });
 });
