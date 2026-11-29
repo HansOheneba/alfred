@@ -6,7 +6,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 
 | Design | App today | What changes |
 |---|---|---|
-| Tabs: Home, Activity, Budgets, Invest, Alfred (+ Settings on web) | Now: Home, Activity, Invest, Alfred, Settings | Budgets tab still to build |
+| Tabs: Home, Activity, Budgets, Invest, Alfred (+ Settings on web) | Now: Home, Activity, Budgets, Invest, Alfred, Settings | Built |
 | Onboarding: 4 chat questions, income slider, check-in times, reminder strength | Sign-up, then a "getting started" card on the dashboard | New onboarding flow and the profile fields it saves |
 | Activity tab, with edit payment | Activity lives inside Accounts | Its own tab; editing a logged payment |
 | Budgets tab; Alfred makes categories; true red when over | Budgets only exist in chat and Settings | New screen; no "needs a category", no moving money between budgets, no over-budget nudges |
@@ -22,7 +22,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 3. **Home**: replaces Overview.
 4. **Activity** (built): its own tab at /activity. Payments grouped by day, this month in and out, search with "Ask Alfred about…", filters (spending or income, several categories, how it was paid), a payment page, and editing (spent or received, amount, name, category or a new one, date, how it was paid) and deleting. Bank and accounting rows open read-only; they are changed in Accounts. Left out of v1: the time of day (payments only store a date) and "Logged from your chat".
 5. **Add a payment** (built): "Add transaction" on Home and Activity opens "Tell Alfred" (the chat) or "Fill it in myself": spent or received, amount, what it was, category, date and how it was paid. A failed save says "Couldn’t save" with "Try again", and a retry can't log it twice. "New" makes a category with its own name, icon and colour (Alfred suggests both from the name); it's saved with the payment, and editing a payment in Activity uses the same sheet. Needs the `20261129110000_category_style` migration for the icon and colour to stick; until then new categories still save, with the look picked from their name. Left out of v1: the time of day.
-6. **Budgets**: a new tab. Alfred creates categories itself, over budget shows true red, and there are no nudges.
+6. **Budgets** (built): a new tab at /budgets. A month switcher; what's left across all budgets with days left, a per-day amount and how many are over; each budget with its bar (true red and "Over budget" when over); a budget's page with its payments that month; editing the amount (with four quick amounts) or removing it; making a new one; an empty month offers last month's budgets in one tap; and the next three bills, with "All bills" opening Accounts. No nudges and no moving money between budgets.
 7. **Invest**: shown only to people who chose it.
 8. **Alfred chat**: keeps the tabs, no header, the message box floats above the tab bar.
 9. **Settings**: profile, separate email and password screens (email confirmed with a 6-digit code), Reminders, "Open to".
