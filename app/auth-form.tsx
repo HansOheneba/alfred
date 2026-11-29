@@ -377,7 +377,7 @@ function ScreenHeading({
 
 function MethodSwitch({ method, disabled, onChange }: { method: Method; disabled: boolean; onChange: (method: Method) => void }) {
   return (
-    <div className="auth-only-phone mt-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-line" role="group" aria-label="Sign-in method">
+    <div className="auth-method mt-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-line" role="group" aria-label="Sign-in method">
       <MethodButton pressed={method === "code"} disabled={disabled} onClick={() => onChange("code")}>
         Email code
       </MethodButton>
