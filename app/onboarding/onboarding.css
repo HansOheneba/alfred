@@ -1,0 +1,301 @@
+/* Onboarding, ported from design/onboarding-prototype. Everything is scoped to .alfred-onboarding. */
+.alfred-onboarding{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);--aurora-o:.07;--aurora-blend:normal;position:fixed;inset:0;background:var(--surface);color:var(--ink);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+:root[data-theme="dark"] .alfred-onboarding{--aurora-o:.10}
+.alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
+@media (min-width:640px){.alfred-onboarding{background:var(--bg);display:grid;place-items:center;padding:16px}.alfred-onboarding .stage{width:390px;height:min(844px,calc(100dvh - 32px));border-radius:44px;background:var(--surface);box-shadow:0 24px 60px -32px rgba(20,14,48,.16),0 0 0 1px var(--line)}}
+.alfred-onboarding button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.alfred-onboarding button:focus-visible,.alfred-onboarding input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.alfred-onboarding svg.i{width:1em;height:1em;display:block;flex:none}
+
+
+.alfred-onboarding .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:scale(1.04);
+  transition:opacity .5s var(--out),transform .7s var(--out),visibility 0s .5s}
+.alfred-onboarding .screen.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s var(--out),transform .7s var(--out),visibility 0s}
+.alfred-onboarding .screen.off{transform:scale(.96)}
+.alfred-onboarding .pad-top{height:calc(env(safe-area-inset-top,0px) + 12px);flex:none}
+
+/* ---------- Alfred ---------- */
+.alfred-onboarding .alfred{--look:0;--lookY:0;--open:1;width:var(--s);height:var(--s);position:relative;flex:none}
+.alfred-onboarding .alfred .head{position:absolute;inset:0;transform:translate(calc(var(--look)*2.6%),calc(var(--lookY)*1.4%)) rotate(calc(var(--look)*5deg));transition:transform .9s var(--spring)}
+.alfred-onboarding .alfred img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.alfred-onboarding .alfred .eye{position:absolute;width:5.86%;height:13.7%;top:43.7%;border-radius:999px;
+  background:radial-gradient(circle at 50% 35%,#fff3ff 0 18%,#d6a8ff 48%,#a45cff 100%);
+  box-shadow:0 0 calc(var(--s)*.03) #c08bff,0 0 calc(var(--s)*.09) rgba(150,80,255,.55);
+  transform:translate(calc(var(--look)*var(--s)*.05),calc(var(--lookY)*var(--s)*.025)) scaleY(var(--open));
+  transition:transform .55s var(--spring),height .35s var(--spring),top .35s var(--spring),border-radius .35s}
+.alfred-onboarding .alfred .eye.l{left:41.6%}.alfred-onboarding .alfred .eye.r{left:68.3%}
+.alfred-onboarding .alfred.blink{--open:.08}.alfred-onboarding .alfred.blink .eye{transition:transform .07s linear}
+.alfred-onboarding .alfred.happy .eye{height:6.4%;top:48%;border-radius:999px 999px 30% 30%}
+.alfred-onboarding .alfred.think{--lookY:-1}
+.alfred-onboarding .alfred .shadow{position:absolute;left:18%;right:18%;bottom:-9%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,10,60,.28),transparent);filter:blur(2px);animation:ob-shadow 4.5s ease-in-out infinite}
+.alfred-onboarding .alfred.float .head{animation:ob-bob 4.5s ease-in-out infinite}
+@keyframes ob-bob{50%{translate:0 -4.5%}}
+@keyframes ob-shadow{50%{transform:scale(.82);opacity:.7}}
+
+/* ---------- Welcome ---------- */
+.alfred-onboarding .aurora{position:absolute;inset:-20%;filter:blur(64px);opacity:var(--aurora-o);pointer-events:none}
+.alfred-onboarding .aurora b{position:absolute;border-radius:50%;mix-blend-mode:var(--aurora-blend)}
+.alfred-onboarding .aurora b:nth-child(1){width:70%;height:55%;left:-5%;top:8%;background:var(--accent);animation:ob-drift1 14s ease-in-out infinite}
+.alfred-onboarding .aurora b:nth-child(2){width:65%;height:55%;right:-8%;top:20%;background:var(--accent);animation:ob-drift2 17s ease-in-out infinite}
+.alfred-onboarding .aurora b:nth-child(3){display:none}
+/* Welcome: the V1 splash. */
+.alfred-onboarding .welcome{background:var(--surface);overflow-y:auto;scrollbar-width:none}
+.alfred-onboarding .welcome .hero{padding:8px 16px 0}
+.alfred-onboarding .welcome .panel{display:grid;justify-items:center;gap:20px;padding:32px 20px 24px;border-radius:28px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 13%,var(--surface)) 0%,var(--accent-soft) 62%,color-mix(in srgb,var(--accent-soft) 60%,var(--surface)) 100%)}
+.alfred-onboarding .welcome .halo{width:168px;height:168px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.alfred-onboarding .welcome .example{justify-self:stretch;display:grid;gap:8px}
+.alfred-onboarding .welcome .ex-you{justify-self:end;padding:12px 16px;border-radius:20px 20px 6px 20px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;letter-spacing:-.01em;animation:ob-pop-in .5s var(--spring) .5s both;transform-origin:bottom right}
+.alfred-onboarding .welcome .ex-logged{justify-self:start;display:flex;align-items:center;gap:12px;padding:12px 16px 12px 12px;border-radius:16px;background:var(--surface);animation:ob-pop-in .5s var(--spring) 1.3s both;transform-origin:bottom left}
+.alfred-onboarding .welcome .ex-logged b{display:block;font-size:12px;line-height:16px;font-weight:500}
+.alfred-onboarding .welcome .ex-logged small{display:block;margin-top:2px;font-size:12px;line-height:16px;color:var(--muted)}
+.alfred-onboarding .welcome .badge{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:20px;color:var(--fg);background:var(--bgc)}
+@keyframes ob-pop-in{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+.alfred-onboarding .welcome .copy{display:grid;gap:8px;padding:32px 24px 0}
+.alfred-onboarding .welcome h1{margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.4px;text-wrap:balance}
+.alfred-onboarding .welcome .copy p{margin:0;font-size:16px;line-height:24px;letter-spacing:-.1px;color:var(--muted)}
+.alfred-onboarding .welcome .does{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding:24px 24px 0;list-style:none}
+.alfred-onboarding .welcome .does li{display:grid;justify-items:center;gap:8px;padding:16px 8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);font-size:12px;line-height:16px;font-weight:500;text-align:center;text-wrap:balance}
+.alfred-onboarding .welcome .actions{margin-top:auto;padding:24px 24px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.alfred-onboarding .welcome .actions .btn{width:100%;height:52px;font-size:14px;line-height:20px}
+@keyframes ob-drift1{50%{transform:translate(18%,10%) scale(1.15)}}
+@keyframes ob-drift2{50%{transform:translate(-20%,8%) scale(.9)}}
+@keyframes ob-drift3{50%{transform:translate(-10%,-18%) scale(1.2)}}
+.alfred-onboarding .btn{height:56px;border-radius:999px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s var(--out),background .2s,opacity .2s;line-height:24px}
+.alfred-onboarding .btn:active{transform:scale(.97)}
+.alfred-onboarding .btn.primary{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .btn.light{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .btn.ghost{height:48px;color:var(--muted);font-weight:500;font-size:14px;line-height:20px}
+.alfred-onboarding .btn[disabled]{opacity:.35;pointer-events:none}
+
+/* ---------- Chat ---------- */
+.alfred-onboarding .chat-head{display:flex;align-items:center;gap:12px;padding:6px 16px 10px 16px;flex:none}
+.alfred-onboarding .chat-head .who{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.alfred-onboarding .chat-head .name{font-family:var(--font-sans);font-weight:700;font-size:16px;line-height:24px}
+.alfred-onboarding .chat-head .status{white-space:nowrap;font-size:12px;color:var(--muted);height:16px;overflow:hidden;line-height:16px}
+.alfred-onboarding .chat-head .status span{display:block;transition:transform .4s var(--out)}
+.alfred-onboarding .chat-head .status.is-typing span{transform:translateY(-16px)}
+.alfred-onboarding .progress{display:flex;gap:5px}
+.alfred-onboarding .progress i{width:18px;height:6px;border-radius:9px;background:var(--line);overflow:hidden;position:relative;transition:width .5s var(--spring)}
+.alfred-onboarding .progress i::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .6s var(--out)}
+.alfred-onboarding .progress i.p-done::after,.alfred-onboarding .progress i.p-now::after{transform:none}
+.alfred-onboarding .progress i.p-now{width:30px}
+
+.alfred-onboarding .thread{flex:1;min-height:0;overflow-y:auto;padding:8px 20px 24px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth;scrollbar-width:none}
+.alfred-onboarding .thread::-webkit-scrollbar{display:none}
+.alfred-onboarding .msg-a{font-size:16px;line-height:24px;letter-spacing:-.01em;max-width:320px}
+.alfred-onboarding .msg-a .w{display:inline-block;opacity:0;filter:blur(6px);transform:translateY(4px);animation:ob-word .45s var(--out) forwards;white-space:pre}
+@keyframes ob-word{to{opacity:1;filter:none;transform:none}}
+.alfred-onboarding .msg-a strong{font-weight:600}
+.alfred-onboarding .msg-u{align-self:flex-end;background:var(--accent);color:var(--accent-ink);padding:11px 16px;border-radius:22px 22px 6px 22px;font-size:16px;line-height:24px;max-width:270px;
+  animation:ob-fly .55s var(--spring) both;transform-origin:bottom right}
+@keyframes ob-fly{from{opacity:0;transform:translateY(24px) scale(.7)}}
+.alfred-onboarding .typing{display:flex;gap:5px;padding:6px 0;animation:ob-fade .3s both}
+.alfred-onboarding .typing i{width:8px;height:8px;border-radius:50%;background:var(--faint);animation:ob-dot 1s ease-in-out infinite}
+.alfred-onboarding .typing i:nth-child(2){animation-delay:.15s}.alfred-onboarding .typing i:nth-child(3){animation-delay:.3s}
+@keyframes ob-dot{40%{transform:translateY(-5px);background:var(--accent)}}
+@keyframes ob-fade{from{opacity:0}}
+
+/* options, docked right under the question */
+.alfred-onboarding .choices{background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);transition:opacity .35s,transform .35s var(--out),max-height .45s var(--out)}
+.alfred-onboarding .choice{width:100%;display:flex;align-items:center;gap:14px;padding:13px 16px;text-align:left;border-top:1px solid var(--line);
+  opacity:0;transform:translateY(10px);animation:ob-rise .5s var(--out) forwards;transition:background .2s,opacity .3s,transform .3s}
+.alfred-onboarding .choice:first-child{border-top:0}
+.alfred-onboarding .choice:hover{background:var(--surface-2)}
+.alfred-onboarding .choice:active{transform:scale(.985)}
+@keyframes ob-rise{to{opacity:1;transform:none}}
+.alfred-onboarding .tile{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;color:var(--fg);background:var(--bgc);transition:transform .4s var(--spring);line-height:32px}
+.alfred-onboarding .choice .txt{flex:1;min-width:0}
+.alfred-onboarding .choice .l{font-size:16px;font-weight:500;line-height:24px}
+.alfred-onboarding .choice .s{font-size:12px;color:var(--muted);line-height:16px;margin-top:1px}
+.alfred-onboarding .mark{width:24px;height:24px;display:grid;place-items:center;flex:none;font-size:22px;line-height:24px;color:var(--accent);opacity:0;transform:scale(.5);transition:opacity .2s,transform .35s var(--spring)}
+.alfred-onboarding .choice.sel .mark{opacity:1;transform:none}
+.alfred-onboarding .choice.sel .tile{transform:scale(1.08) rotate(-6deg)}
+.alfred-onboarding .choices.picked .choice:not(.sel){opacity:.0;transform:translateX(-16px)}
+.alfred-onboarding .choices.gone{opacity:0;transform:scale(.96) translateY(8px)}
+.alfred-onboarding .choices .foot{padding:10px 12px 12px;border-top:1px solid var(--line)}
+.alfred-onboarding .choices .foot .btn{height:48px;width:100%;font-size:16px;line-height:24px}
+
+/* income orb */
+.alfred-onboarding .income{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px 18px 16px;display:grid;gap:14px;animation:ob-rise .6s var(--out) both;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}
+/* open wallet: notes ob-rise and fan out with each income bracket */
+.alfred-onboarding .wal{position:relative;height:220px;margin:-8px 0;transform-origin:50% 90%}
+.alfred-onboarding .wal img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:translateY(6px) scale(.98);transition:opacity .35s var(--out),transform .6s var(--spring);user-select:none}
+.alfred-onboarding .wal img.on{opacity:1;transform:none}
+.alfred-onboarding .wal.bump{animation:ob-wbump .5s var(--spring)}
+@keyframes ob-wbump{35%{transform:scale(1.04,.96)}}
+.alfred-onboarding .amount{text-align:center}
+.alfred-onboarding .amount .big{font-family:var(--font-sans);font-weight:700;font-size:24px;letter-spacing:-.02em;line-height:32px;display:inline-block}
+.alfred-onboarding .amount .big.tick{animation:ob-tick .35s var(--spring)}
+@keyframes ob-tick{40%{transform:scale(1.08)}}
+.alfred-onboarding .amount .per{font-size:14px;color:var(--muted);line-height:20px}
+.alfred-onboarding .amount .edit{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:14px;transition:background .2s}
+.alfred-onboarding .amount .edit:hover{background:var(--surface-2)}
+.alfred-onboarding .amount .edit .pen{font-size:20px;color:var(--faint);line-height:28px}
+.alfred-onboarding .amount .typed{display:inline-flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--accent);padding:0 4px 2px}
+.alfred-onboarding .amount .typed span{font:700 20px var(--font-sans);color:var(--muted);line-height:28px}
+.alfred-onboarding .amount .typed input{width:150px;border:0;background:transparent;outline:none;font:700 36px var(--font-sans);letter-spacing:-.02em;color:var(--ink);text-align:left;padding:0;line-height:44px}
+.alfred-onboarding .amount .typed input::placeholder{color:var(--faint)}
+.alfred-onboarding .range{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin:0}
+.alfred-onboarding .range::-webkit-slider-runnable-track{height:8px;border-radius:9px;background:linear-gradient(to right,var(--accent) var(--fill,0%),var(--line) var(--fill,0%))}
+.alfred-onboarding .range::-moz-range-track{height:8px;border-radius:9px;background:var(--line)}
+.alfred-onboarding .range::-moz-range-progress{height:8px;border-radius:9px;background:var(--accent)}
+.alfred-onboarding .range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--accent);border:4px solid var(--surface);margin-top:-10px;box-shadow:0 0 0 1px var(--accent-soft),0 2px 6px rgba(28,26,43,.18);transition:transform .2s var(--spring)}
+.alfred-onboarding .range:active::-webkit-slider-thumb{transform:scale(1.12)}
+.alfred-onboarding .range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--accent-soft),0 2px 6px rgba(28,26,43,.18)}
+.alfred-onboarding .range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--accent);border:4px solid var(--surface);box-shadow:0 0 0 1px var(--accent-soft),0 2px 6px rgba(28,26,43,.18)}
+.alfred-onboarding .stops{display:flex;justify-content:space-between;font-size:12px;color:var(--faint);padding:0 4px;margin-top:-6px;line-height:16px}
+.alfred-onboarding .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alfred-onboarding .btn.soft{height:46px;font-size:14px;background:var(--surface-2);color:var(--ink);line-height:20px}
+.alfred-onboarding .exact{display:flex;align-items:center;gap:8px;height:56px;border-radius:18px;background:var(--surface-2);padding:0 8px 0 18px}
+.alfred-onboarding .exact span{font-weight:600;color:var(--muted)}
+.alfred-onboarding .exact input{flex:1;min-width:0;border:0;background:transparent;font:600 24px var(--font-sans);color:var(--ink);outline:none;line-height:32px}
+.alfred-onboarding .exact button{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:20px;line-height:28px}
+
+/* budget bubbles */
+.alfred-onboarding .bubbles{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:18px 14px 14px;animation:ob-rise .6s var(--out) both;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}
+.alfred-onboarding .bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 6px}
+.alfred-onboarding .bub{display:grid;justify-items:center;gap:8px;font-size:12px;font-weight:500;opacity:0;animation:ob-pop .6s var(--spring) forwards;line-height:16px}
+.alfred-onboarding .bub .c{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:32px;background:var(--bgc);color:var(--fg);position:relative;transition:background .35s,color .35s,transform .45s var(--spring);line-height:40px}
+.alfred-onboarding .bub .c::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--fg);opacity:0;transform:scale(.8)}
+.alfred-onboarding .bub.sel .c{background:var(--fg);color:var(--surface);transform:scale(1.06)}
+.alfred-onboarding .bub.sel .c::after{animation:ob-burst .6s var(--out)}
+.alfred-onboarding .bub .c .ok{position:absolute;right:-8px;top:-8px;width:22px;height:22px;display:grid;place-items:center;font-size:20px;line-height:22px;color:var(--fg);transform:scale(0);transition:transform .4s var(--spring)}
+.alfred-onboarding .bub.sel .c .ok{transform:scale(1)}
+@keyframes ob-pop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+@keyframes ob-burst{0%{opacity:.8;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
+.alfred-onboarding .bubbles .foot{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:18px}
+.alfred-onboarding .bubbles .foot .btn{height:48px;font-size:16px;line-height:24px}
+
+/* balances mini form */
+.alfred-onboarding .bal{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:8px 14px 14px;display:grid;gap:4px;animation:ob-rise .5s var(--out) both}
+.alfred-onboarding .bal label{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.alfred-onboarding .bal label span{flex:1;font-weight:500;white-space:nowrap}
+.alfred-onboarding .bal input{width:112px;text-align:right;border:0;background:var(--surface-2);border-radius:12px;height:40px;padding:0 12px;font:600 16px var(--font-sans);color:var(--ink);line-height:24px}
+.alfred-onboarding .bal .btn{height:48px;margin-top:8px;font-size:16px;line-height:24px}
+
+/* ---------- Ready (summary) ---------- */
+.alfred-onboarding .ready{background:var(--surface);overflow:hidden}
+.alfred-onboarding .ready .glow{position:absolute;inset:0 0 auto;height:300px;pointer-events:none;opacity:.16}
+.alfred-onboarding .ready .glow b{position:absolute;border-radius:50%;background:var(--accent);filter:blur(90px)}
+.alfred-onboarding .ready .glow b:nth-child(1){left:-40px;top:-40px;width:300px;height:260px}
+.alfred-onboarding .ready .glow b:nth-child(2){left:160px;top:-10px;width:280px;height:240px}
+.alfred-onboarding .confetti{position:absolute;inset:0 0 auto;height:260px;pointer-events:none}
+.alfred-onboarding .confetti i{position:absolute;border-radius:2px;opacity:0;transform:translateY(-40px) rotate(0)}
+.alfred-onboarding .go .confetti i{animation:ob-fall .9s var(--out) forwards}
+@keyframes ob-fall{to{opacity:1;transform:translateY(0) rotate(var(--turn))}}
+.alfred-onboarding .ready .top{position:relative;display:grid;justify-items:center;padding:10px 24px 4px;text-align:center}
+.alfred-onboarding .ready h2{font-family:var(--font-sans);font-weight:700;font-size:20px;line-height:28px;letter-spacing:-.02em;margin:10px 0 6px;text-wrap:balance}
+.alfred-onboarding .ready p.sub{margin:0;color:var(--muted);font-size:16px;line-height:24px}
+.alfred-onboarding .deck{position:relative;flex:1;overflow-y:auto;padding:18px 20px 12px;display:grid;gap:12px;align-content:start;perspective:900px;scrollbar-width:none}
+.alfred-onboarding .card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:16px;opacity:0;transform:translateY(60px) rotateX(-28deg) scale(.92);transform-origin:50% 100%;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}
+.alfred-onboarding .go .card{animation:ob-deal .9s var(--spring) forwards}
+@keyframes ob-deal{to{opacity:1;transform:none}}
+.alfred-onboarding .card .hd{display:flex;align-items:center;gap:12px}
+.alfred-onboarding .card .hd .tile{width:44px;height:44px;font-size:28px;border-radius:15px;line-height:36px}
+.alfred-onboarding .card .k{font-size:12px;color:var(--muted);line-height:16px}
+.alfred-onboarding .card .v{font-family:var(--font-sans);font-weight:600;font-size:16px;letter-spacing:0;line-height:24px}
+.alfred-onboarding .card .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.alfred-onboarding .card .chip{display:flex;align-items:center;gap:6px;padding:7px 12px 7px 8px;border-radius:999px;background:var(--bgc);color:var(--fg);font-size:14px;font-weight:600;line-height:20px}
+.alfred-onboarding .card .chip svg{font-size:20px;line-height:28px}
+.alfred-onboarding .card .note{margin:12px 0 0;font-size:14px;color:var(--muted);line-height:20px}
+.alfred-onboarding .bars{display:flex;align-items:flex-end;gap:6px;height:44px;margin-top:14px}
+.alfred-onboarding .bars i{flex:1;border-radius:6px 6px 3px 3px;background:var(--accent-soft);height:var(--h);transform-origin:bottom;transform:scaleY(0)}
+.alfred-onboarding .go .bars i{animation:ob-grow .8s var(--spring) forwards}
+.alfred-onboarding .bars i.hi{background:var(--accent)}
+@keyframes ob-grow{to{transform:none}}
+.alfred-onboarding .ready .actions{position:relative;padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
+.alfred-onboarding .ready .actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:48px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.alfred-onboarding .ready .actions .btn{width:100%}
+
+/* ---------- Check-ins ---------- */
+.alfred-onboarding .checkins .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
+.alfred-onboarding .checkins h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px}
+.alfred-onboarding .sky{position:relative;height:300px;border-radius:30px;overflow:hidden;isolation:isolate}
+.alfred-onboarding .sky .layer{position:absolute;inset:0;transition:opacity 1.2s var(--out)}
+.alfred-onboarding .sky .dawn{background:linear-gradient(180deg,#ffb48a 0%,#ffd4b8 45%,#fff1e2 100%)}
+.alfred-onboarding .sky .day{background:linear-gradient(180deg,#4ea9f0 0%,#9fd6ff 55%,#e8f6ff 100%)}
+.alfred-onboarding .sky .dusk{background:linear-gradient(180deg,#1c1448 0%,#4a2b8c 50%,#e0709a 100%)}
+.alfred-onboarding .sky .stars{background-image:radial-gradient(1.5px 1.5px at 20% 22%,#fff,transparent),radial-gradient(1px 1px at 38% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 64% 26%,#fff,transparent),radial-gradient(1px 1px at 80% 14%,#fff,transparent),radial-gradient(1px 1px at 52% 40%,#fff,transparent),radial-gradient(1.5px 1.5px at 12% 46%,#fff,transparent),radial-gradient(1px 1px at 88% 44%,#fff,transparent);animation:ob-twinkle 3s ease-in-out infinite}
+@keyframes ob-twinkle{50%{opacity:.5}}
+.alfred-onboarding .sky svg.arc{position:absolute;left:28px;right:28px;bottom:-2px;width:calc(100% - 56px);height:auto}
+.alfred-onboarding .sky .body{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:grid;place-items:center;font-size:32px;color:#fff;transition:background 1s,box-shadow 1s;line-height:40px}
+.alfred-onboarding .sky .notif{position:absolute;left:14px;right:14px;top:14px;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.72);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);color:#14112a;box-shadow:0 1px 2px rgba(28,26,43,.06),0 8px 20px -10px rgba(28,26,43,.12)}
+.alfred-onboarding .sky .notif.swap{animation:ob-drop .6s var(--spring)}
+@keyframes ob-drop{from{transform:translateY(-120%);opacity:0}}
+.alfred-onboarding .sky .notif .t{font-size:12px;font-weight:600;display:flex;justify-content:space-between;line-height:16px}
+.alfred-onboarding .sky .notif .t span{font-weight:400;color:#5e5870}
+.alfred-onboarding .sky .notif .b{font-size:14px;line-height:20px}
+.alfred-onboarding .times{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:4px 14px}
+.alfred-onboarding .trow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);animation:ob-rise .5s var(--out) both}
+.alfred-onboarding .trow:first-child{border-top:0}
+.alfred-onboarding .trow .tile{width:38px;height:38px;font-size:24px;border-radius:12px;line-height:32px}
+.alfred-onboarding .trow .n{flex:1;min-width:0;font-weight:600;font-size:14px;white-space:nowrap;line-height:20px}
+.alfred-onboarding .sky .dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:6px;z-index:3}
+.alfred-onboarding .sky .dots i{width:6px;height:6px;border-radius:9px;background:rgba(255,255,255,.55);transition:width .4s var(--spring),background .3s}
+.alfred-onboarding .sky .dots i.on{width:18px;background:#fff}
+.alfred-onboarding .trow input[type=time]{border:0;background:var(--surface-2);border-radius:12px;height:36px;padding:0 8px;font:600 14px var(--font-sans);color:var(--ink);width:96px;flex:none;text-align:center;line-height:20px}
+.alfred-onboarding .trow input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.alfred-onboarding .hint{font-size:12px;color:var(--muted);margin:2px 6px 0;line-height:16px}
+.alfred-onboarding .tog{width:52px;height:32px;border-radius:99px;background:var(--line-strong);position:relative;flex:none;transition:background .3s}
+.alfred-onboarding .tog::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .45s var(--spring)}
+.alfred-onboarding .tog[aria-checked="true"]{background:var(--accent)}
+.alfred-onboarding .tog[aria-checked="true"]::after{transform:translateX(20px)}
+.alfred-onboarding .trow.offrow .tile,.alfred-onboarding .trow.offrow .n,.alfred-onboarding .trow.offrow input{opacity:.4}
+.alfred-onboarding .addtime{display:flex;align-items:center;gap:8px;color:var(--accent);font-weight:600;padding:14px 6px;font-size:16px;line-height:24px}
+.alfred-onboarding .addtime svg{font-size:24px;line-height:32px}
+.alfred-onboarding .checkins .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
+.alfred-onboarding .checkins .actions .btn{width:100%}
+
+/* ---------- Reminders ---------- */
+.alfred-onboarding .reminders .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
+.alfred-onboarding .reminders h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px;text-wrap:balance}
+.alfred-onboarding .lockprev{position:relative;height:250px;border-radius:24px;background:var(--hero);color:#fff;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-top:18px}
+.alfred-onboarding .lockprev .day{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
+.alfred-onboarding .lockprev .clock{font:700 52px/58px var(--font-sans);letter-spacing:-.02em}
+.alfred-onboarding .lp-stack{position:relative;width:calc(100% - 28px);margin-top:14px;transition:opacity .35s var(--out),transform .5s var(--spring)}
+.alfred-onboarding .lp-n{position:relative;z-index:2;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.95);color:#1d1c27;box-shadow:0 1px 2px rgba(28,26,43,.06),0 8px 20px -10px rgba(28,26,43,.14)}
+.alfred-onboarding .lp-n .t{font-size:12px;font-weight:600;display:flex;justify-content:space-between;line-height:16px}
+.alfred-onboarding .lp-n .t span{font-weight:400;color:#5e5870}
+.alfred-onboarding .lp-n .b{font-size:14px;line-height:20px}
+.alfred-onboarding .lp-slab{height:10px;margin:0 auto;border-radius:0 0 14px 14px;background:rgba(255,255,255,.7);transition:opacity .35s,transform .45s var(--spring);transform-origin:top}
+.alfred-onboarding .lp-slab.s1{width:92%}.alfred-onboarding .lp-slab.s2{width:84%;opacity:.45}
+.alfred-onboarding .lockprev.lv0 .lp-slab{opacity:0;transform:scaleY(0)}
+.alfred-onboarding .lp-more{text-align:center;font-size:12px;opacity:.75;margin-top:8px;transition:opacity .3s;line-height:16px}
+.alfred-onboarding .lockprev.lv0 .lp-more{opacity:0}
+.alfred-onboarding .lp-full{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--hero);opacity:0;transform:scale(1.06);transition:opacity .4s var(--out),transform .5s var(--out);pointer-events:none}
+.alfred-onboarding .lp-full .k{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
+.alfred-onboarding .lp-full .clock{font:700 40px/46px var(--font-sans)}
+.alfred-onboarding .lp-full .go{margin-top:4px;padding:10px 26px;border-radius:99px;background:#fff;color:var(--hero);font-weight:700;font-size:15px;line-height:20px}
+.alfred-onboarding .lockprev.lv2 .lp-full{opacity:1;transform:none}
+.alfred-onboarding .lp-full{z-index:5}
+.alfred-onboarding .lockprev.lv2 .lp-stack{opacity:0;transform:translateY(20px)}
+.alfred-onboarding .levels{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:4px 14px}
+.alfred-onboarding .lvl{width:100%;display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);text-align:left}
+.alfred-onboarding .lvl:first-child{border-top:0}
+.alfred-onboarding .lvl .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative;box-sizing:border-box;transition:border-color .2s,background .2s}
+.alfred-onboarding .lvl.on .dot{border-color:var(--accent);background:var(--accent)}
+.alfred-onboarding .lvl.on .dot::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent-ink);animation:ob-tick .35s var(--spring)}
+.alfred-onboarding .lvl .n{flex:1;font-weight:600;font-size:16px;line-height:24px}
+.alfred-onboarding .lvl.on .n{color:var(--accent)}
+.alfred-onboarding .lvl .v{color:var(--muted);font-size:14px;line-height:20px}
+.alfred-onboarding .reminders .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
+.alfred-onboarding .reminders .actions .btn{width:100%}
+
+/* ---------- Done ---------- */
+.alfred-onboarding .done{background:var(--surface);color:var(--ink);align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
+.alfred-onboarding .done h2{font-family:var(--font-sans);font-weight:700;font-size:24px;margin:18px 0 4px;letter-spacing:-.02em;line-height:32px}
+.alfred-onboarding .done p{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:280px;line-height:24px}
+.alfred-onboarding .done .btn{width:240px}
+
+@media (prefers-reduced-motion: reduce){
+  .alfred-onboarding *,.alfred-onboarding *::before,.alfred-onboarding *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+.alfred-onboarding .err{margin:0 0 10px;text-align:center;font-size:14px;line-height:20px;color:var(--danger)}
+.alfred-onboarding a.btn{text-decoration:none}
+.alfred-onboarding.alfred-takeover{z-index:1000;background:var(--hero);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 24px calc(24px + env(safe-area-inset-bottom));text-align:center}
+.alfred-onboarding.alfred-takeover .k{margin-top:12px;font-size:15px;font-weight:600;line-height:20px;opacity:.8}
+.alfred-onboarding.alfred-takeover .time{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:32px}
+.alfred-onboarding.alfred-takeover p{max-width:300px;margin:0 0 18px;font-size:16px;line-height:24px;opacity:.92}
+.alfred-onboarding.alfred-takeover .btn{width:min(320px,100%)}
+.alfred-onboarding.alfred-takeover .btn.go{background:#fff;color:var(--hero)}
+.alfred-onboarding.alfred-takeover .btn.quiet{height:48px;background:rgba(255,255,255,.14);color:#fff}

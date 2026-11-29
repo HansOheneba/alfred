@@ -11,7 +11,7 @@ import "./dialog.css";
 import { sheetDragProps } from "./sheet-drag";
 
 // Category hues from the My Money palette: distinct, but muted enough to sit beside the teal.
-export const CATEGORY_COLORS = ["#7254ca", "#137d70", "#c77493", "#c9a15f", "#6194dd", "#b94e5b", "#67a69b", "#9b91b3", "#e08a5c", "#8d8994"];
+export const CATEGORY_COLORS = ["#6941c6", "#0f8584", "#c77493", "#c9a15f", "#6194dd", "#b94e5b", "#67a69b", "#9b91b3", "#e08a5c", "#8d8994"];
 
 export function categoryColor(index: number): string {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];

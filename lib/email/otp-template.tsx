@@ -26,14 +26,14 @@ const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helve
 
 /** Light-theme tokens from app/theme.css, written as hex because email clients ignore CSS variables. */
 const color = {
-  page: "#fcfcfe",
+  page: "#ffffff",
   paper: "#ffffff",
   ink: "#1d1c27",
   muted: "#736d7d",
   line: "#e8e4ef",
-  accent: "#137d70",
-  otp: "#eef8f4",
-  otpLine: "#cfe6dd",
+  accent: "#6941c6",
+  otp: "#f3effd",
+  otpLine: "#ddd2f8",
 } as const;
 
 const sheet: CSSProperties = {

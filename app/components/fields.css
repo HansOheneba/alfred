@@ -174,7 +174,7 @@ input.alfred-input[type="file"],
   background: var(--field-bg);
   vertical-align: middle;
   cursor: pointer;
-  &:checked, &:indeterminate { border-color: var(--accent); background-color: var(--accent-soft); }
+  &:checked, &:indeterminate { border-color: var(--accent); background-color: transparent; }
   &:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--field-focus-ring); }
   &:disabled { border-color: var(--line-strong); background-color: var(--surface-2); opacity: .55; cursor: not-allowed; }
 }

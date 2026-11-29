@@ -1,3 +1,4 @@
+import type { SetupFacts } from "@/lib/onboarding/answers";
 export const LIMITS = {
   maxBodyBytes: 65_536,
   maxUserTextChars: 2_000,
@@ -80,4 +81,6 @@ export type UserProfile = {
   communicationPreference: CommunicationPreference;
   /** Private guidance on tone for this person, from public.assistant_notes. */
   toneNote?: string;
+  /** What they told Alfred during onboarding. */
+  setup?: SetupFacts;
 };

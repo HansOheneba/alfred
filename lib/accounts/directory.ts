@@ -1,3 +1,4 @@
+import type { SetupFacts } from "@/lib/onboarding/answers";
 import type { CommunicationPreference, UserProfile } from "@/lib/config";
 
 export type TelegramLink = {
@@ -10,6 +11,7 @@ export type TelegramLink = {
   timezone: string;
   communicationPreference: CommunicationPreference;
   toneNote?: string;
+  setup?: SetupFacts;
 };
 
 export type TelegramIdUpdate = "updated" | "locked" | "taken" | "invalid" | "missing";
@@ -29,6 +31,7 @@ export function profileFromLink(link: TelegramLink, spreadsheetId = ""): UserPro
     preferredName: link.preferredName,
     communicationPreference: link.communicationPreference,
     toneNote: link.toneNote ?? "",
+    ...(link.setup ? { setup: link.setup } : {}),
   };
 }
 

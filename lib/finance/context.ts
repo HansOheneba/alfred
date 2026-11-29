@@ -1,4 +1,5 @@
 import type { InterpretRequest } from "@/lib/ai/model";
+import { setupLines } from "@/lib/onboarding/answers";
 import type { Channel } from "@/lib/ai/persona";
 import { isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { UserProfile } from "@/lib/config";
@@ -91,6 +92,7 @@ export async function interpretWithContext(input: {
       preferredName: input.profile.preferredName,
       communicationPreference: input.profile.communicationPreference,
       toneNote: input.profile.toneNote,
+      setup: setupLines(input.profile.setup, input.profile.currency),
       telegramUserId: input.profile.telegramUserId,
       channel: input.channel,
       categories,
