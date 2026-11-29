@@ -47,7 +47,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments }: HomeProps) {
+export function HomeScreen({ currency, today, monthly, monthCategories, budgets, recent, hasPayments }: HomeProps) {
   const thisMonth = today.slice(0, 7);
   const first = monthly[0]?.month ?? thisMonth;
   const [month, setMonth] = useState(thisMonth);
@@ -73,7 +73,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
           <button type="button" className="current" aria-haspopup="dialog" onClick={() => setPicking(true)}>{monthName(month)}</button>
           <button type="button" aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(shift(month, 1))}><Icon name="caret-right" /></button>
         </div>
-        <Link href="/settings" className="profile" aria-label="Your profile">{(name.trim()[0] ?? "A").toUpperCase()}</Link>
       </header>
 
       <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>

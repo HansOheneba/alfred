@@ -232,13 +232,15 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   ownerId?: string;
 }) {
   const chat = current === "chat";
+  /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
+  const redesigned = current === "dashboard" || current === "activity";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
   const investing = useInvestTab(ownerId, current);
   const nav = NAV.filter((item) => item.section !== "investments" || investing);
   const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
-  return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}`}>
+  return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}${redesigned ? " alfred-app-redesign" : ""}`}>
     <div className={`alfred-ui-pageShell${fill || chat ? " alfred-ui-fill" : ""}`}>
       <a className="alfred-ui-skip" href="#app-content">Skip to content</a>
       <header className={`alfred-ui-header${chat ? " alfred-ui-chatHeader" : ""}`}>
