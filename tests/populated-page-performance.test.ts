@@ -23,7 +23,7 @@ vi.mock("@/app/auth-form", () => ({ AuthForm: (props: { mode: string }) => { io.
 vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => null, InvestmentsSkeleton: () => null, SettingsSkeleton: () => null }));
 vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, AccountsErrorState: () => null }));
 vi.mock("@/app/chat/chat-panel", () => ({ ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
-vi.mock("@/app/dashboard/dashboard-client", () => ({ DashboardClient: (props: unknown) => { io.display("dashboard", props); return null; } }));
+vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
 vi.mock("@/app/investments/investments-client", () => ({ InvestmentsClient: (props: unknown) => { io.display("investments", props); return null; } }));
 vi.mock("@/app/settings/settings-view", () => ({ SettingsView: (props: unknown) => { io.display("settings", props); return null; } }));
@@ -160,7 +160,7 @@ describe("fictional populated page and resource source-read benchmark", () => {
             if (props.initialView) { expect(props.initialView).toMatchObject({ kind: "accounts-read", availability: "ready", counts: { movements: 2315, snapshots: 2277 } }); expect(props.initialView.page.rows).toHaveLength(25); expect(payloadFacts(props).sourceTextBytes).toBe(0); }
             else expect(props).toMatchObject({ initialPayload: { ok: true, availability: "ready" } });
           }
-          if (view === "dashboard" && props.transactions) { expect(props.transactions.initialPage.rows).toHaveLength(15); expect(props.transactions.initialPage.total).toBe(1915); expect(props.ledger.rows).toHaveLength(0); expect(props.overview.totalRowCount).toBe(1915); }
+          if (view === "dashboard" && props.recent) { expect(props.recent).toHaveLength(4); expect(props.hasPayments).toBe(true); expect(props.monthly).toHaveLength(12); expect(Array.isArray(props.budgets)).toBe(true); }
           return props;
         };
         await runPair(route, rttMs, read);

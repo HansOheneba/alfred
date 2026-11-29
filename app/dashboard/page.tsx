@@ -3,11 +3,10 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { DashboardSkeleton } from "@/app/components/page-skeletons";
-import { DashboardClient } from "@/app/dashboard/dashboard-client";
+import { HomeScreen } from "@/app/dashboard/home";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { loadOverview } from "@/lib/web/overview";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
-import { overviewViewFromParams } from "./overview-view";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 
 type DashboardSearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -29,9 +28,7 @@ export default function DashboardPage({ searchParams }: { searchParams?: Dashboa
 }
 
 async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearchParams }) {
-  const values = await searchParams ?? {};
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) if (typeof value === "string") params.set(key, value);
+  await searchParams;
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
@@ -47,8 +44,8 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
   const name = account.profile.preferredName.trim();
   let overview: Awaited<ReturnType<typeof loadOverview>>;
   try {
-    const view = overviewViewFromParams(params);
-    overview = await loadOverview(account.profile, account.settings, { preset: view.preset, category: view.category, filters: parseOverviewTransactionFilters(params.toString()) });
+    // Home shows the latest payments whatever the month, newest first.
+    overview = await loadOverview(account.profile, account.settings, { preset: "all", category: null, filters: parseOverviewTransactionFilters("") });
   } catch (error) {
     if(error instanceof DurableDisplayUpdating)return <AppShell current="dashboard" ownerId={account.userId} name={name}><div className="alfred-ui-dashboard text-sm text-muted" role="status"><p>{error.message}</p><a href="/dashboard" className="mt-3 inline-flex underline">Try again</a></div></AppShell>;
     return (
@@ -62,7 +59,16 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
 
   return (
     <AppShell current="dashboard" ownerId={account.userId} name={name}>
-      <DashboardClient ledger={overview.ledger} overview={overview.summary} transactions={{ ownerId: account.profile.profileId, initialPage: overview.firstPage }} name={name} timeZone={account.profile.timezone} initialView={overviewViewFromParams(params)} initialTransactionFilters={parseOverviewTransactionFilters(params.toString())} />
+      <HomeScreen
+        name={name}
+        currency={account.profile.currency}
+        today={overview.ledger.today}
+        monthly={overview.summary.monthly}
+        monthCategories={overview.summary.monthCategories}
+        budgets={overview.ledger.budgets}
+        recent={overview.firstPage.rows.slice(0, 4)}
+        hasPayments={overview.summary.totalRowCount > 0}
+      />
     </AppShell>
   );
 }

@@ -1,0 +1,118 @@
+/* Home, from the redesign's "Mobile / Home" frames. Text tops out at 24px on phones. */
+.alfred-home{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 96px;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
+.alfred-home .i{width:1em;height:1em;flex:none;display:block}
+.alfred-home h2{margin:0}
+
+/* Month and profile */
+.alfred-home .home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.alfred-home .switcher{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.alfred-home .switcher button{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;font-size:16px;color:var(--ink);transition:background .2s,transform .15s var(--ease-out,ease-out)}
+.alfred-home .switcher button:hover:not(:disabled){background:var(--surface-2)}
+.alfred-home .switcher button:active:not(:disabled){transform:scale(.94)}
+.alfred-home .switcher button:disabled{opacity:.35;cursor:default}
+.alfred-home .switcher .current{width:auto;min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500}
+.alfred-home .profile{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--brand);font-size:16px;line-height:24px;font-weight:600;text-decoration:none}
+
+/* The money card */
+.alfred-home .hero{display:flex;flex-direction:column;gap:16px;padding:22px 16px;border-radius:28px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--card-shadow)}
+.alfred-home .hero .label{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;font-weight:500;color:var(--hero-muted)}
+.alfred-home .hero .left{display:flex;flex-direction:column;gap:4px}
+.alfred-home .hero .amount{font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.alfred-home .hero .amount small{font-size:16px;color:var(--hero-muted)}
+.alfred-home .hero .flows{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.alfred-home .hero .flows>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.alfred-home .hero .flows i{display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--hero-chip);color:var(--hero-ink);font-size:14px}
+.alfred-home .hero .value{font-size:16px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alfred-home .hero .value small{font-size:12px}
+.alfred-home .hero .share{display:flex;flex-direction:column;gap:8px}
+.alfred-home .hero .track{height:8px;border-radius:999px;background:var(--hero-chip);overflow:hidden}
+.alfred-home .hero .track b{display:block;height:100%;border-radius:999px;background:var(--hero-spent);transition:width .5s var(--ease-out,ease-out)}
+.alfred-home .hero .share .label{font-weight:400}
+
+/* Cards */
+.alfred-home .card{border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
+.alfred-home .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.alfred-home .section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.alfred-home .section-head a{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--accent);text-decoration:none}
+.alfred-home .section-head a .i{font-size:16px}
+
+.alfred-home .went{display:flex;flex-direction:column;gap:12px;padding:18px}
+.alfred-home .went h2{font-size:12px;line-height:16px;font-weight:500}
+.alfred-home .went .bar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden}
+.alfred-home .went .bar i{flex-basis:0;min-width:4px;background:var(--fg)}
+.alfred-home .went ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.alfred-home .went li{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px}
+.alfred-home .went li i{width:8px;height:8px;border-radius:999px;background:var(--fg);flex:none}
+.alfred-home .went li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-home .went li b{font-weight:500;font-variant-numeric:tabular-nums}
+
+.alfred-home .budgets{display:flex;flex-direction:column;gap:20px;padding:16px;border-radius:20px;box-shadow:none}
+.alfred-home .budget{display:flex;flex-direction:column;gap:8px}
+.alfred-home .budget .row{display:flex;align-items:center;gap:8px}
+.alfred-home .budget .name{flex:1;min-width:0;font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-home .budget .badge{padding:2px 8px;border-radius:999px;background:var(--danger-soft);color:var(--danger);font-size:12px;line-height:16px;font-weight:500;white-space:nowrap}
+.alfred-home .budget .state{font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.alfred-home .budget.over .state{color:var(--danger)}
+.alfred-home .budget .track{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.alfred-home .budget .track b{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.alfred-home .budget.over .track b{background:var(--danger)}
+.alfred-home .budget .of{font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.alfred-home .recent{list-style:none;margin:0;padding:4px 16px;border-radius:20px;box-shadow:none}
+.alfred-home .recent li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
+.alfred-home .recent li+li{border-top:1px solid var(--line)}
+.alfred-home .badge-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--bgc);color:var(--fg);font-size:20px;flex:none}
+.alfred-home .recent .what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.alfred-home .recent .what b,.alfred-home .recent .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-home .recent .what b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
+.alfred-home .recent .what small{font-size:12px;line-height:16px;color:var(--muted)}
+.alfred-home .recent .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.alfred-home .recent .amt.in{color:var(--income)}
+
+/* First payment */
+.alfred-home .first{display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 20px 20px}
+.alfred-home .first h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;text-align:center}
+.alfred-home .first .btn{display:grid;place-items:center;width:100%;height:44px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-home .first .btn:active{transform:scale(.97)}
+.alfred-home .art{position:relative;width:280px;height:210px;flex:none}
+.alfred-home .art .glow{position:absolute;left:45px;top:10px;width:190px;height:190px;border-radius:50%;background:var(--accent-soft)}
+.alfred-home .art .pay{position:absolute;width:176px;height:60px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--card-shadow)}
+.alfred-home .art .pay i{position:absolute;left:11px;top:11px;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--bgc);color:var(--fg);font-size:20px}
+.alfred-home .art .pay b,.alfred-home .art .pay s,.alfred-home .art .pay u{position:absolute;display:block;text-decoration:none}
+.alfred-home .art .pay b{left:57px;top:17px;width:64px;height:8px;border-radius:4px;background:var(--line-strong)}
+.alfred-home .art .pay s{left:57px;top:33px;width:40px;height:6px;border-radius:3px;background:var(--line)}
+.alfred-home .art .pay u{left:129px;top:17px;width:34px;height:8px;border-radius:4px;background:var(--line-strong)}
+.alfred-home .art .pay.a{left:22px;top:42px;transform:rotate(-12deg)}
+.alfred-home .art .pay.b{left:89px;top:35px;transform:rotate(10deg)}
+.alfred-home .art .pay.c{left:40px;top:112px;width:196px}
+.alfred-home .art .pay.c u{left:149px;background:var(--accent)}
+.alfred-home .art .bot{position:absolute;left:204px;top:138px;width:68px;height:68px;object-fit:contain}
+.alfred-home .art .plus{position:absolute;left:30px;top:22px;display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--accent);color:var(--accent-ink);font-size:18px}
+.alfred-home .art .dot{position:absolute;border-radius:50%;background:var(--accent);opacity:.35}
+.alfred-home .art .d1{left:236px;top:34px;width:8px;height:8px}
+.alfred-home .art .d2{left:252px;top:60px;width:5px;height:5px}
+.alfred-home .art .d3{left:14px;top:160px;width:6px;height:6px}
+
+/* Floating "Add transaction", above the tab bar */
+.alfred-home .add{position:fixed;z-index:40;right:max(16px,calc(50vw - 280px));bottom:calc(96px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;text-decoration:none;box-shadow:0 10px 15px rgba(18,15,26,.14);transition:transform .15s var(--ease-out,ease-out)}
+.alfred-home .add .i{font-size:20px}
+.alfred-home .add:active{transform:scale(.96)}
+@media (max-width:760px){.alfred-home .add{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
+
+/* Month picker sheet */
+.alfred-home .picker{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim,rgba(0,0,0,.4));animation:home-fade .2s ease-out}
+.alfred-home .sheet{width:100%;max-width:560px;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0;background:var(--surface);animation:home-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+.alfred-home .sheet .grab{display:block;width:36px;height:5px;margin:0 auto 16px;border-radius:3px;background:var(--line-strong)}
+.alfred-home .sheet .year{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.alfred-home .sheet .year h2{flex:1;font-size:20px;line-height:28px;font-weight:700}
+.alfred-home .sheet .year button{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--surface-2);font-size:16px}
+.alfred-home .sheet .year button:disabled{opacity:.35;cursor:default}
+.alfred-home .sheet .months{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.alfred-home .sheet .months button{height:46px;border:1px solid var(--line);border-radius:14px;font-size:14px;line-height:20px;font-weight:500;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-home .sheet .months button:active:not(:disabled){transform:scale(.96)}
+.alfred-home .sheet .months button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.alfred-home .sheet .months button:disabled{color:var(--faint);cursor:default}
+@media (min-width:761px){.alfred-home .picker{align-items:center}.alfred-home .sheet{max-width:420px;border-radius:24px}}
+@keyframes home-fade{from{opacity:0}}
+@keyframes home-up{from{transform:translateY(32px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.alfred-home .picker,.alfred-home .sheet{animation:none}}

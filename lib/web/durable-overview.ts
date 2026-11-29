@@ -3,7 +3,7 @@ import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/l
 import { RANGE_LABELS, buildSankeyModel, monthlySeries, presetRange, weeklyPace, type LedgerRow, type RangePreset } from "@/lib/finance/analytics";
 import { addDays } from "@/lib/finance/dates";
 import type { OverviewReport, OverviewSummary } from "./overview-summary";
-import { overviewYearRange } from "./overview-summary";
+import { overviewYearRange, sortMonthCategories, type MonthCategories } from "./overview-summary";
 import type { OverviewTransactionQuery } from "./overview-transactions";
 
 const array = (select: string) => `coalesce((select jsonb_agg(to_jsonb(item)) from (${select}) item),'[]'::jsonb)`;
@@ -101,5 +101,7 @@ export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFa
      transactionCategories:[...new Set(fact.categories.map(row=>row.category))].sort(),categoryDetails:Object.fromEntries(categories.map(({category,minor,count})=>[category,{minor,count,descriptions:fact.descriptions.filter(row=>row.category===category).map(({label,minor,count})=>({label,minor,count}))}]))} satisfies OverviewReport];
  })) as Record<RangePreset,OverviewReport>;
  const pace=weeklyPace([],today,currency); Object.assign(pace,facts.pace); pace.changePercent=pace.lastWeekSameStretchMinor>0?Math.round(((pace.thisWeekMinor-pace.lastWeekSameStretchMinor)/pace.lastWeekSameStretchMinor)*100):null;
- return {reports,categoryTrends,monthly,pace,totalRowCount:bundle.manifest.ledger.count,currencyRowCount:facts.currencyCount,otherCurrencyCount:bundle.manifest.ledger.count-facts.currencyCount,setup};
+ const monthCategories:MonthCategories={};
+ for(const row of facts.categoryMonths)if(row.spent>0)(monthCategories[row.month]??=[]).push({category:row.category,minor:row.spent});
+ return {reports,categoryTrends,monthCategories:sortMonthCategories(monthCategories),monthly,pace,totalRowCount:bundle.manifest.ledger.count,currencyRowCount:facts.currencyCount,otherCurrencyCount:bundle.manifest.ledger.count-facts.currencyCount,setup};
 }
