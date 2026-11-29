@@ -1,0 +1,47 @@
+/* Sign in on the web, from "Web / Sign in · Email" and "Web / Sign in · Code". Phones keep their own layout. */
+.auth-logo,.auth-only-web{display:none}
+
+@media (max-width:760px){
+  .auth-screen .alfred-input::placeholder{color:transparent}
+}
+
+@media (min-width:761px){
+  .auth-screen{position:relative;background-image:none}
+  .auth-screen .auth-brand,.auth-screen .auth-only-phone{display:none}
+  .auth-screen .auth-only-web{display:revert-layer}
+  .auth-logo{position:absolute;top:24px;left:40px;display:flex;align-items:center;gap:10px;height:40px;margin:0;color:var(--ink);font-size:24px;line-height:32px;font-weight:700}
+  .auth-logo-mark{width:36px;height:36px}
+  .auth-screen .auth-main{padding:24px 40px}
+  .auth-screen .auth-column{max-width:400px}
+  .auth-screen .auth-mark{display:flex;justify-content:flex-start;margin-bottom:24px}
+  .auth-screen .auth-column:has(.auth-back) .auth-mark{display:none}
+
+  /* Title, then each piece 24px apart */
+  .auth-screen .auth-heading{font-family:var(--font-sans);font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px}
+  .auth-screen .auth-sub{margin-top:4px;font-size:14px;line-height:20px;letter-spacing:-.1px;color:var(--muted)}
+  .auth-screen .auth-form{margin-top:24px;gap:24px}
+  .auth-screen .auth-feedback:empty{display:none}
+  .auth-screen .alfred-field{gap:8px}
+  .auth-screen .alfred-field-label{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .auth-screen .alfred-input{min-block-size:52px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;box-shadow:none;font-size:14px;line-height:20px;letter-spacing:-.1px}
+  .auth-screen .alfred-input::placeholder{color:var(--faint)}
+  .auth-screen .alfred-input:focus{padding:13px 15px;border:2px solid var(--accent);box-shadow:none}
+  .auth-screen .auth-form .alfred-button--primary{min-height:44px;padding:0 16px 0 12px;border-radius:999px}
+  .auth-screen .auth-footer{margin-top:24px;text-align:center;font-size:14px;line-height:20px;letter-spacing:-.1px}
+  .auth-screen .auth-footer a{font-weight:500;text-decoration:none}
+
+  /* The code screen */
+  .auth-back{display:flex;align-items:center;gap:6px;margin-bottom:24px;color:var(--muted);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;cursor:pointer}
+  .auth-back .i{width:16px;height:16px}
+  .auth-screen .auth-only-web.auth-back{display:flex}
+  .auth-code{position:relative}
+  .auth-code .alfred-field-label,.auth-code .alfred-field-hint{display:none}
+  .auth-screen .auth-code .alfred-input{position:relative;z-index:1;min-block-size:56px;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;letter-spacing:0}
+  .auth-screen .auth-code .alfred-input::selection{background:transparent}
+  .auth-screen .auth-code .alfred-input[aria-invalid="true"]{background-image:none;animation:none}
+  .auth-screen .auth-only-web.auth-digits{position:absolute;inset:0;display:flex;gap:8px}
+  .auth-digits span{flex:1 1 0;min-width:0;display:grid;place-items:center;height:56px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-sizing:border-box;color:var(--ink);font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .auth-digits span.on{border:2px solid var(--accent)}
+  .auth-screen .auth-links{justify-content:flex-start}
+  .auth-screen .auth-links .alfred-button{min-height:20px;min-width:0;padding:0;border:0;background:none;color:var(--accent);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
+}
