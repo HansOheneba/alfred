@@ -123,6 +123,58 @@ export function useAppearance(): [Appearance, (next: Appearance) => void] {
   return [current, set];
 }
 
+/** What they picked in Settings: their own choice, or "system" to match the phone (nothing stored). */
+export type AppearanceChoice = Appearance | "system";
+const APPEARANCE_EVENT = "alfred-appearance";
+const PHONE_DARK = "(prefers-color-scheme: dark)";
+
+function storedChoice(): AppearanceChoice {
+  try {
+    const value = localStorage.getItem("alfred-appearance");
+    return value === "light" || value === "dark" ? value : "system";
+  } catch { return "system"; }
+}
+
+function subscribeChoice(onChange: () => void) {
+  window.addEventListener(APPEARANCE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => { window.removeEventListener(APPEARANCE_EVENT, onChange); window.removeEventListener("storage", onChange); };
+}
+
+/** Puts the page in light or dark for a choice; "system" follows the phone right now. */
+function applyChoice(choice: AppearanceChoice) {
+  const dark = choice === "dark" || (choice === "system" && window.matchMedia?.(PHONE_DARK).matches);
+  if (dark) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+}
+
+/** Light, Dark or Match my phone, kept per device. */
+export function useAppearanceChoice(): [AppearanceChoice, (next: AppearanceChoice) => void] {
+  const choice = useSyncExternalStore(subscribeChoice, storedChoice, () => "system" as const);
+  const set = (next: AppearanceChoice) => {
+    void serializeBrowserPreferenceWrite(() => {
+      try {
+        if (next === "system") localStorage.removeItem("alfred-appearance");
+        else localStorage.setItem("alfred-appearance", next);
+      } catch { /* Private browsing can block storage; the choice still applies for this visit. */ }
+      applyChoice(next);
+      window.dispatchEvent(new Event(APPEARANCE_EVENT));
+    }).catch(() => { /* A failed coordination request leaves the current choice unchanged. */ });
+  };
+  return [choice, set];
+}
+
+/** While they match their phone, follow it when the phone switches between light and dark. */
+function useFollowPhone() {
+  useEffect(() => {
+    const media = window.matchMedia?.(PHONE_DARK);
+    if (!media) return;
+    const follow = () => { if (storedChoice() === "system") applyChoice("system"); };
+    media.addEventListener("change", follow);
+    return () => media.removeEventListener("change", follow);
+  }, []);
+}
+
 function subscribePrivacy(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-privacy"] });
@@ -247,6 +299,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
   const investing = useInvestTab(ownerId, current);
+  useFollowPhone();
   const nav = NAV.filter((item) => item.section !== "investments" || investing);
   const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
   return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}${redesigned ? " alfred-app-redesign" : ""}`}>
@@ -261,7 +314,6 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
           </nav>
           <div className="alfred-ui-headerActions">
             {chat ? <ChatContextButton /> : null}
-            <div className="alfred-headerControls" role="group" aria-label="Display controls"><PrivacyToggle/><AppearanceToggle/></div>
             {headerAction}
           </div>
         </div>

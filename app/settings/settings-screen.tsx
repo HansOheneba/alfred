@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { useAppearance } from "@/app/components/app-shell";
+import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
@@ -29,6 +29,8 @@ export const STRENGTHS: { value: ReminderStrength; label: string; detail: string
   { value: "wont_let_go", label: "Won’t let go", detail: "Full screen" },
 ];
 
+const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
+
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "overview", label: "Home" }, { value: "chat", label: "Alfred" }];
 
 export function initials(name: string, email: string) {
@@ -52,7 +54,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
-  const [appearance, setAppearance] = useAppearance();
+  const [appearance, setAppearance] = useAppearanceChoice();
 
   /** Saves the whole settings row with a change, the way the server expects it. */
   const save = async (change: Partial<AccountSettings>): Promise<string> => {
@@ -91,7 +93,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="App">
         <Row icon="house" tone="invest" label="Open to" value={HOMES.find((item) => item.value === home)?.label} onClick={() => setScreen("open-to")} />
-        <Row own="moon" tone="invest" label="Appearance" value={appearance === "dark" ? "Dark" : "Light"} onClick={() => setScreen("appearance")} />
+        <Row own="moon" tone="invest" label="Appearance" value={APPEARANCES.find((item) => item.value === appearance)?.label} onClick={() => setScreen("appearance")} />
       </Group>
 
       <Group title="Your data">
@@ -137,7 +139,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         <ChoicePage
           title="Appearance"
           value={appearance}
-          options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+          options={APPEARANCES}
           onBack={close}
           onPick={async (next) => { setAppearance(next); return ""; }}
         />
