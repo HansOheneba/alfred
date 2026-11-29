@@ -694,7 +694,7 @@ async function overview(
   const budgets = await ctx.store.listBudgets(userId);
   if (budgets.length > 0) {
     lines.push("", "Budgets:");
-    budgets.forEach((budget) => lines.push(formatBudgetLine(budget, budgetMath(budget, transactions))));
+    budgets.forEach((budget) => lines.push(formatBudgetLine(budget, budgetMath(budget, transactions, ctx.profile.timezone))));
   }
   const goals = await ctx.store.listSavingsGoals(userId);
   if (goals.length > 0) {
@@ -742,6 +742,7 @@ async function insights(
     today,
     transactions,
     budgets,
+    timeZone: ctx.profile.timezone,
   });
   const text = [`Insights, ${spokenPeriod(resolved.range, today)}`, ...lines.map((line) => `- ${line}`)].join("\n");
   const expenses = inRange(transactions, { userId, range: resolved.range, type: "expense" });
@@ -1006,7 +1007,7 @@ async function budgetStatus(
   const transactions = await readReportingTransactions(ctx.store,userId);
   if (budgets.length === 1) {
     const budget = budgets[0];
-    const math = budgetMath(budget, transactions);
+    const math = budgetMath(budget, transactions, ctx.profile.timezone);
     const text =
       math.remainingMinor < 0
         ? `You're ${formatMinor(Math.abs(math.remainingMinor), budget.currency)} over your ${budget.category} budget for ${periodPhrase}.`
@@ -1014,7 +1015,7 @@ async function budgetStatus(
     const range = monthRange(Number(period.slice(0, 4)), Number(period.slice(5, 7)));
     return remember(text, queryContext(range, budget.category, "total", null, "budget"));
   }
-  const lines = budgets.map((budget) => formatBudgetLine(budget, budgetMath(budget, transactions)));
+  const lines = budgets.map((budget) => formatBudgetLine(budget, budgetMath(budget, transactions, ctx.profile.timezone)));
   const range = monthRange(Number(period.slice(0, 4)), Number(period.slice(5, 7)));
   return remember(lines.join("\n"), queryContext(range, category, "total", null, "budget"));
 }

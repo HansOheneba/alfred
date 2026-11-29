@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ActivityScreen } from "@/app/activity/activity";
+import { ActivityTabs } from "@/app/activity/activity-switch";
+import { InvestmentsClient } from "@/app/investments/investments-client";
+import { studyInvestments } from "@/app/ui-preview/invest/study-investments";
 import { AppShell } from "@/app/components/app-shell";
 import type { LedgerRow } from "@/lib/finance/analytics";
 
@@ -10,13 +13,14 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 /** Activity with the design's made-up payments, for checking it without signing in. Never in a production build. */
-export default function ActivityStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+export default function ActivityStudy({ searchParams }: { searchParams: Promise<{ state?: string; view?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
-  const fresh = (await searchParams).state === "new";
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; view?: string }> }) {
+  const { state, view } = await searchParams;
+  const fresh = state === "new";
   const rows = fresh ? [] : [
     row(uuid(1), "2026-11-29", "expense", 34260, "Groceries", "Melcom Groceries", "MoMo"),
     row(uuid(2), "2026-11-29", "expense", 4800, "Transport", "Bolt", "MoMo"),
@@ -28,11 +32,15 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
   ];
   return (
     <AppShell current="activity" name="Ama">
-      <ActivityScreen
+      <ActivityTabs
+        initial={view === "investments" ? "investments" : "payments"}
+        investments={<InvestmentsClient initial={studyInvestments(fresh)} />}
+        payments={<ActivityScreen
         currency="GHS"
         today="2026-11-29"
         month={fresh ? { income: 0, spent: 0 } : { income: 980000, spent: 624000 }}
         firstPage={{ rows, total: rows.length, nextCursor: null, version: "study", queryKey: "study", categories: [...new Set(rows.map((item) => item.category))].sort(), methods: ["Bank", "Cash", "MoMo"] }}
+      />}
       />
     </AppShell>
   );

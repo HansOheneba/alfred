@@ -13,6 +13,7 @@ import { sourceMovements } from "@/lib/finance/accounting/sources";
 import { emptyAccountingState, type CashMovement } from "@/lib/finance/accounting/types";
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { buildInsights } from "@/lib/finance/insights";
+import { budgetStarts } from "@/lib/finance/budgets";
 import { detectRenewalCandidates } from "@/lib/finance/bill-renewals";
 import { buildDisplayInsightFacts, buildDisplayRenewalFacts, formatDisplayInsights, formatDisplayRenewals } from "@/lib/finance/display-insight-facts";
 import { addDays, endOfMonth } from "@/lib/finance/dates";
@@ -72,15 +73,17 @@ async function publish(source: AccountingResult | (() => Promise<AccountingResul
 }
 async function assertParity(result: AccountingResult, today = "2026-11-05", savedBills: BillRecord[] = []) {
   const transactions = projectAccountingTransactions(result.rawTransactions, result.state), input = { userId: result.state.ownerId, currency: "GHS", range: { start: `${today.slice(0, 7)}-01`, end: endOfMonth(today) }, today, transactions, budgets: budgets(today.slice(0, 7)) };
-  const bundle = await readDurableInsightFacts(settings, { ...profile, profileId: result.state.ownerId }, today, savedBills, ["review:first", "not-review", "not-found"]);
+  // Budgets made on the 5th count from the 5th, in SQL as in the app.
+  const bundle = await readDurableInsightFacts(settings, { ...profile, profileId: result.state.ownerId }, today, savedBills, ["review:first", "not-review", "not-found"], budgetStarts(input.budgets, "UTC"));
   expect(bundle).not.toBeNull();
   expect(formatDisplayInsights(bundle!.data.insights, input.budgets)).toEqual(buildInsights(input));
   expect(bundle!.data.renewals).toEqual(buildDisplayRenewalFacts(transactions, savedBills, today, "GHS"));
   expect(formatDisplayRenewals(bundle!.data.renewals, today, "GHS")).toEqual(detectRenewalCandidates(transactions, savedBills, today, "GHS"));
   const oracle = buildDisplayInsightFacts(input);
   expect(bundle!.data.insights).toMatchObject({ ownerId: oracle.ownerId, currency: oracle.currency, range: oracle.range, today: oracle.today, expenseCount: oracle.expenseCount, spentMinor: oracle.spentMinor, incomeMinor: oracle.incomeMinor, repeats: oracle.repeats, fees: oracle.fees, biggest: oracle.biggest, weekend: oracle.weekend });
-  const expected = new Map<string, number>();
-  for (const tx of transactions.filter(tx => tx.status === "active" && tx.type === "expense")) {
+  const expected = new Map<string, number>(), starts = budgetStarts(input.budgets, "UTC");
+  const beforeStart = (tx: TransactionRecord) => starts.some(start => start.period === tx.transactionDate.slice(0, 7) && start.category === tx.category && start.currency === tx.currency && tx.transactionDate < start.start);
+  for (const tx of transactions.filter(tx => tx.status === "active" && tx.type === "expense" && !beforeStart(tx))) {
     const key = JSON.stringify([tx.transactionDate.slice(0, 7), tx.currency, tx.category]); expected.set(key, (expected.get(key) ?? 0) + toMinor(tx.amount));
   }
   expect(new Map(bundle!.data.budgetSpending.map(fact => [JSON.stringify([fact.period, fact.currency, fact.category]), fact.spentMinor]))).toEqual(expected);

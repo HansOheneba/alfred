@@ -9,6 +9,7 @@ import type { SupabaseSettings } from "@/lib/config";
 import { dispatchMessageNotifications } from "@/lib/notifications/messages";
 import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
 import { checkinSenders } from "@/lib/reminders/checkin-senders";
+import { deliverBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { createTelegramClient } from "@/lib/telegram/client";
 export const maxDuration=60;
 export async function POST(request:Request):Promise<Response> {
@@ -34,10 +35,14 @@ export async function POST(request:Request):Promise<Response> {
       logError("checkins",new Error("Check-ins could not complete."));
       return {sent:0};
     });
+    const budgetAlerts=await deliverBudgetAlerts({settings,now:new Date(),senders:checkinSenders(telegramSender()),deadlineAt:Math.min(Date.now()+5_000,deadlineAt-35_000)}).catch(()=>{
+      logError("budget_alerts",new Error("Budget alerts could not complete."));
+      return {sent:0};
+    });
     const messages=await dispatchMessageNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,Math.min(20_000,deadlineAt-Date.now()-20_000))});
     const result=await dispatchScheduledNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,deadlineAt-Date.now())});
     await recordRecoveryCompletion(settings);
-    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
+    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
   }
   catch{
     if(settings)await recordRecoveryFailure(settings).catch(()=>undefined);

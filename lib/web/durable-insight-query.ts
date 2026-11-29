@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import type { BillRecord } from "@/lib/finance/bills";
 import { comparableInsightRange, type DisplayInsightFacts, type DisplayRenewalFacts } from "@/lib/finance/display-insight-facts";
+import { beforeBudgetStartSql, type BudgetStartRow } from "@/lib/finance/budgets";
 import { endOfMonth, isRealDate } from "@/lib/finance/dates";
 import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/lib/finance/accounting/durable-read";
 
@@ -35,8 +36,8 @@ export const DURABLE_INSIGHT_SQL = `with ${DURABLE_FRESH_CTE},
      sum(amount_minor) as minor,count(*)::integer as count,min(transaction_ordinal) as first_ordinal
    from expenses where category<>'Fees' group by payload->>'descriptionKey' having count(*)>=3
  ), budget_groups as materialized (
-   select substring(date,1,7) as period,currency,category,sum(amount_minor) as spent_minor,min(transaction_ordinal) as first_ordinal
-   from ledger where direction='out' group by substring(date,1,7),currency,category
+   select substring(l.date,1,7) as period,l.currency,l.category,sum(l.amount_minor) as spent_minor,min(l.transaction_ordinal) as first_ordinal
+   from ledger l cross join options where l.direction='out' and not ${beforeBudgetStartSql("l", "coalesce(options.value->'budgetStarts','[]'::jsonb)")} group by substring(l.date,1,7),l.currency,l.category
  ), renewal_rows as materialized (
    select r.*,r.payload#>>'{renewalGroup,id}' as group_id from own r cross join options
    where direction='out' and amount_minor>0 and date<=$4::text and nullif(r.payload#>>'{renewalGroup,id}','') is not null
@@ -92,11 +93,11 @@ const factsSchema = z.object({
 });
 
 /** null means feature off/schema absent. A dirty projection queues work and throws Updating. */
-export async function readDurableInsightFacts(settings: SupabaseSettings, profile: UserProfile, today: string, savedBills: BillRecord[], waitingMovementIds: string[] = []): Promise<DurableBundle<DurableInsightData> | null> {
+export async function readDurableInsightFacts(settings: SupabaseSettings, profile: UserProfile, today: string, savedBills: BillRecord[], waitingMovementIds: string[] = [], starts: BudgetStartRow[] = []): Promise<DurableBundle<DurableInsightData> | null> {
   if (!isRealDate(today) || !/^[A-Z]{3}$/.test(profile.currency)) throw new Error("The financial display date or currency is invalid.");
   const ids = z.array(z.string().min(1).max(512)).max(20).parse(waitingMovementIds);
   const range = { start: `${today.slice(0, 7)}-01`, end: endOfMonth(today) };
-  const options = { range, previous: comparableInsightRange(range, today), savedNames: [...new Set(savedBills.map(row => row.name.trim().toLowerCase()))], waitingMovementIds: [...new Set(ids)] };
+  const options = { range, previous: comparableInsightRange(range, today), savedNames: [...new Set(savedBills.map(row => row.name.trim().toLowerCase()))], waitingMovementIds: [...new Set(ids)], budgetStarts: starts };
   const bundle = await tryReadDurableBundle<unknown>(settings, profile.profileId, DURABLE_INSIGHT_SQL, [profile.currency, today, JSON.stringify(options)]);
   if (!bundle) return null;
   const data = factsSchema.parse(bundle.data);
