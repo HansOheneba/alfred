@@ -23,6 +23,7 @@ export type InterpretRequest = {
   preferredName?: string;
   communicationPreference?: "concise" | "detailed";
   toneNote?: string;
+  setup?: string[];
   /** Who Alfred is talking to, so it knows whether to name who built it. */
   telegramUserId?: number | null;
   channel?: Channel;
@@ -66,6 +67,7 @@ export async function interpretMessage(
     preferredName: request.preferredName,
     communicationPreference: request.communicationPreference,
     toneNote: request.toneNote,
+    setup: request.setup,
     telegramUserId: request.telegramUserId,
     channel: request.channel,
     budgets: request.budgets,

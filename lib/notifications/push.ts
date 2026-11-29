@@ -118,7 +118,7 @@ async function hkdf(input: Bytes, salt: Bytes, info: Bytes, length: number): Pro
   const key = await crypto.subtle.importKey("raw", input, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8));
 }
-export async function encryptedBody(subscription: PushSubscriptionRecord, payload: ReturnType<typeof notificationPayload>): Promise<Bytes> {
+export async function encryptedBody(subscription: PushSubscriptionRecord, payload: object): Promise<Bytes> {
   const recipient = decodeBase64url(subscription.keys.p256dh), auth = decodeBase64url(subscription.keys.auth);
   const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const sender = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
@@ -159,6 +159,36 @@ export async function sendWebPush(
     return await fetcher(subscription.endpoint, {
       method: "POST", redirect: "manual", signal: controller.signal,
       headers: { Authorization: auth, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "60", Urgency: "normal" },
+      body,
+    });
+  } catch { throw new PushFailure("connection"); }
+  finally { clearTimeout(timer); }
+}
+
+/** Check-in text is server-written; still, only plain short text goes in a push. */
+export function checkinPayload(text: string) {
+  const clean = text.trim();
+  if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid check-in text.");
+  return {
+    web_push: 8030,
+    kind: "checkin" as const,
+    checkin: { text: clean },
+    notification: { title: "Alfred", body: clean, navigate: DASHBOARD_URL + "/chat", silent: false, tag: "alfred-checkin" },
+  };
+}
+
+/** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
+export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch): Promise<Response> {
+  let auth: string, body: Bytes;
+  try { auth = await authorization(subscription.endpoint, config); } catch { throw new PushFailure("authorization"); }
+  try { body = await encryptedBody(subscription, checkinPayload(text)); } catch { throw new PushFailure("encryption"); }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    return await fetcher(subscription.endpoint, {
+      method: "POST", redirect: "manual", signal: controller.signal,
+      // The next round replaces it within 30 minutes, so an older one is never worth delivering.
+      headers: { Authorization: auth, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "1800", Urgency: "high", Topic: "alfred-checkin" },
       body,
     });
   } catch { throw new PushFailure("connection"); }

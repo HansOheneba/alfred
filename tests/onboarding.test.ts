@@ -1,0 +1,207 @@
+import { readFile, readdir } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { buildSystemPromptParts } from "@/lib/ai/prompts";
+import type { SupabaseSettings } from "@/lib/config";
+import { bracketFor, onboardingAnswersSchema, setupLines, showsInvesting, startingBudgets, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { loadOnboardingStatus, saveOnboarding } from "@/lib/onboarding/store";
+import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
+import { reminderText } from "@/lib/reminders/due";
+import { checkInText, clock } from "@/app/onboarding/screens";
+
+const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
+
+// Every row here is synthetic; database calls go to an in-memory PostgreSQL.
+const settings = {} as SupabaseSettings;
+const OWNER = "00000000-0000-4000-8000-0000000000a1";
+
+const answers = (change: Partial<OnboardingAnswers> = {}): OnboardingAnswers => ({
+  incomeBracket: "5k_10k",
+  incomeAmount: null,
+  moneyPlaces: ["mobile_wallet", "cash"],
+  investChoice: "planning",
+  budgets: ["groceries", "eating", "rent"],
+  checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: false, time: "13:30" }, evening: { enabled: true, time: "19:00" } },
+  reminderStrength: "wont_let_go",
+  ...change,
+});
+
+describe("onboarding answers", () => {
+  it("places an exact income in its bracket", () => {
+    expect(bracketFor(1999.99)).toBe("under_2k");
+    expect(bracketFor(2000)).toBe("2k_5k");
+    expect(bracketFor(9999)).toBe("5k_10k");
+    expect(bracketFor(10000)).toBe("10k_20k");
+    expect(bracketFor(20000)).toBe("over_20k");
+  });
+
+  it("sizes starting budgets from income, adding picks that share a category", () => {
+    // Groceries and eating out both land in Food: 7500 × (0.12 + 0.06) = 1350.
+    expect(startingBudgets(answers())).toEqual([
+      { category: "Food", amount: "1350.00" },
+      { category: "Rent & home", amount: "1880.00" },
+    ]);
+    expect(startingBudgets(answers({ incomeAmount: "3000.00", budgets: ["data"] }))).toEqual([{ category: "Utilities", amount: "90.00" }]);
+    expect(startingBudgets(answers({ budgets: [] }))).toEqual([]);
+  });
+
+  it("never sets a budget below 10", () => {
+    expect(startingBudgets(answers({ incomeAmount: "1.00", budgets: ["data"] }))).toEqual([{ category: "Utilities", amount: "10.00" }]);
+  });
+
+  it("accepts a full set of answers and rejects bad ones", () => {
+    expect(onboardingAnswersSchema.safeParse(answers()).success).toBe(true);
+    expect(onboardingAnswersSchema.safeParse(answers({ incomeAmount: "7000.50" })).success).toBe(true);
+    for (const bad of [
+      { moneyPlaces: [] },
+      { moneyPlaces: ["cash", "cash"] },
+      { budgets: ["rent", "rent"] },
+      { incomeAmount: "0" },
+      { incomeAmount: "-5" },
+      { incomeAmount: "12.345" },
+      { checkIns: { ...answers().checkIns, morning: { enabled: true, time: "25:00" } } },
+      { reminderStrength: "loud" },
+    ]) {
+      expect(onboardingAnswersSchema.safeParse({ ...answers(), ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(onboardingAnswersSchema.safeParse({ ...answers(), extra: true }).success).toBe(false);
+  });
+
+  it("hides investing only for people who said no", () => {
+    expect(showsInvesting("yes")).toBe(true);
+    expect(showsInvesting("planning")).toBe(true);
+    expect(showsInvesting(null)).toBe(true);
+    expect(showsInvesting("no")).toBe(false);
+  });
+});
+
+describe("what Alfred is told about onboarding", () => {
+  const facts = { onboarded: true, incomeBracket: "5k_10k" as const, incomeAmount: null, moneyPlaces: ["bank" as const, "mobile_wallet" as const, "cash" as const], investChoice: "no" as const };
+
+  it("writes the answers as plain lines", () => {
+    expect(setupLines(facts, "GHS")).toEqual([
+      "What the user told you when they joined. Use it to size advice and read their payments; don't recite it back:",
+      "Monthly income: roughly GHS 5k to 10k.",
+      "Keeps money in a bank account, a mobile wallet and cash.",
+      "Investing: they don't invest. Don't bring investing up unless they do.",
+    ]);
+    expect(setupLines({ ...facts, incomeAmount: "7000.00", moneyPlaces: ["cash"], investChoice: "yes" }, "NGN").slice(1)).toEqual([
+      "Monthly income: NGN 7000.00.",
+      "Keeps money in cash.",
+      "Investing: they invest.",
+    ]);
+  });
+
+  it("says nothing for people who skipped onboarding", () => {
+    expect(setupLines(undefined, "GHS")).toEqual([]);
+    expect(setupLines({ onboarded: true, incomeBracket: null, incomeAmount: null, moneyPlaces: [], investChoice: null }, "GHS")).toEqual([]);
+  });
+
+  it("keeps the answers in the cached part of the prompt", () => {
+    const setup = setupLines(facts, "GHS");
+    const [stable, perTurn] = buildSystemPromptParts({ today: "2026-11-29", timezone: "Africa/Accra", currency: "GHS", recent: [], setup });
+    for (const line of setup) {
+      expect(stable).toContain(line);
+      expect(perTurn).not.toContain(line);
+    }
+  });
+});
+
+describe("check-in copy", () => {
+  it("matches what the reminders send", () => {
+    for (const name of ["", "Ama"]) {
+      expect(checkInText("morning", name)).toBe(reminderText("morning", name));
+      expect(checkInText("afternoon", name)).toBe(reminderText("commute", name));
+      expect(checkInText("evening", name)).toBe(reminderText("evening", name));
+    }
+    expect(reminderText("evening", "")).toBe("Evening check-in. How did today go?");
+  });
+
+  it("shows times on a 12-hour clock", () => {
+    expect(clock("00:05")).toBe("12:05 AM");
+    expect(clock("13:00")).toBe("1:00 PM");
+    expect(clock("12:30")).toBe("12:30 PM");
+  });
+});
+
+describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
+  let db: PGlite;
+  beforeAll(async () => {
+    db = new PGlite();
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+      create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+    // An account made before onboarding existed: the migration counts it as onboarded.
+    const directory = new URL("../supabase/migrations/", import.meta.url);
+    const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+    for (const name of names) {
+      if (name === "20261129090000_onboarding.sql") await db.query("insert into auth.users(id) values('00000000-0000-4000-8000-0000000000b2'::uuid)");
+      await db.exec(await readFile(new URL(name, directory), "utf8"));
+    }
+  }, 30_000);
+  beforeEach(async () => {
+    await db.exec("delete from public.budgets; delete from auth.users where id <> '00000000-0000-4000-8000-0000000000b2'::uuid");
+    await db.query("insert into auth.users(id) values($1::uuid)", [OWNER]);
+    await db.query("update public.profiles set currency='GHS', timezone='Africa/Accra', preferred_name='Ama' where id=$1::uuid", [OWNER]);
+    mocks.query.mockReset();
+    mocks.query.mockImplementation(async (_configuration, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
+  });
+  afterAll(async () => { await db?.close(); });
+
+  it("counts existing accounts as onboarded and new ones as not", async () => {
+    expect(await loadOnboardingStatus(settings, "00000000-0000-4000-8000-0000000000b2")).toMatchObject({ onboarded: true });
+    expect(await loadOnboardingStatus(settings, OWNER)).toEqual({ onboarded: false, investChoice: null, currency: "GHS" });
+  });
+
+  it("saves the profile, check-ins and starting budgets in one statement", async () => {
+    const now = new Date("2026-11-30T23:30:00Z");
+    const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ incomeAmount: "12000.00", incomeBracket: "5k_10k" }), now });
+    // The read of currency and timezone, then the single write.
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(saved.budgets).toEqual([
+      { category: "Food", amount: "2160.00", currency: "GHS" },
+      { category: "Rent & home", amount: "3000.00", currency: "GHS" },
+    ]);
+
+    const profile = (await db.query<Record<string, unknown>>("select income_bracket, income_amount::text, money_places, invest_choice, onboarded_at from public.profiles where id=$1::uuid", [OWNER])).rows[0];
+    // An exact amount decides the bracket, whatever the slider said.
+    expect(profile).toMatchObject({ income_bracket: "10k_20k", income_amount: "12000.00", money_places: ["mobile_wallet", "cash"], invest_choice: "planning" });
+    expect(profile.onboarded_at).toBeInstanceOf(Date);
+
+    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, morning_minute, commute_enabled, commute_minute, evening_enabled, evening_minute, reminder_strength from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
+    expect(reminders).toEqual({ morning_enabled: true, morning_minute: 480, commute_enabled: false, commute_minute: 810, evening_enabled: true, evening_minute: 1140, reminder_strength: "wont_let_go" });
+
+    // Budgets land in the month it is where they live.
+    const budgets = (await db.query<{ period: string; category: string; amount: string }>("select period, category, amount::text from public.budgets where owner_id=$1::uuid order by category", [OWNER])).rows;
+    expect(budgets).toEqual([
+      { period: "2026-11", category: "Food", amount: "2160.00" },
+      { period: "2026-11", category: "Rent & home", amount: "3000.00" },
+    ]);
+  });
+
+  it("keeps a budget they already have and the first onboarding time", async () => {
+    const first = new Date("2026-11-29T09:00:00Z");
+    await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ budgets: ["rent"] }), now: first });
+    await db.query("update public.budgets set amount=999 where owner_id=$1::uuid", [OWNER]);
+    await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ budgets: ["rent", "transport"], investChoice: "no" }), now: new Date("2026-11-29T10:00:00Z") });
+
+    const budgets = (await db.query<{ category: string; amount: string }>("select category, amount::text from public.budgets where owner_id=$1::uuid order by category", [OWNER])).rows;
+    expect(budgets).toEqual([{ category: "Rent & home", amount: "999.00" }, { category: "Transport", amount: "750.00" }]);
+    const profile = (await db.query<{ onboarded_at: Date; invest_choice: string }>("select onboarded_at, invest_choice from public.profiles where id=$1::uuid", [OWNER])).rows[0];
+    expect(profile.onboarded_at.toISOString()).toBe(first.toISOString());
+    expect(profile.invest_choice).toBe("no");
+  });
+
+  it("rejects an income the database won't hold", async () => {
+    await expect(db.query("update public.profiles set income_amount=0 where id=$1::uuid", [OWNER])).rejects.toThrow();
+    await expect(db.query("update public.profiles set money_places=array['crypto'] where id=$1::uuid", [OWNER])).rejects.toThrow();
+  });
+
+  it("gives the profile Alfred loads the onboarding answers", async () => {
+    await saveOnboarding({ settings, ownerId: OWNER, answers: answers(), now: new Date("2026-11-29T09:00:00Z") });
+    const profile = await createSupabaseAccountDirectory(settings).loadOwner(OWNER);
+    expect(profile?.setup).toEqual({ onboarded: true, incomeBracket: "5k_10k", incomeAmount: null, moneyPlaces: ["mobile_wallet", "cash"], investChoice: "planning" });
+  });
+});

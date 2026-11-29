@@ -7,6 +7,9 @@ import { logError } from "@/lib/log";
 import { recoveryConfiguration,recordRecoveryCompletion,recordRecoveryFailure } from "@/lib/notifications/recovery";
 import type { SupabaseSettings } from "@/lib/config";
 import { dispatchMessageNotifications } from "@/lib/notifications/messages";
+import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
+import { checkinSenders } from "@/lib/reminders/checkin-senders";
+import { createTelegramClient } from "@/lib/telegram/client";
 export const maxDuration=60;
 export async function POST(request:Request):Promise<Response> {
   const expected=process.env.ALFRED_NOTIFICATION_CRON_SECRET?.trim();
@@ -25,13 +28,26 @@ export async function POST(request:Request):Promise<Response> {
       // unhealthy so settings and new push opt-ins cannot claim full recovery.
       throw new Error("Private payment mention recovery could not complete.");
     });
+    // Check-ins repeat every 30 minutes, so they ride on this frequent run. A
+    // failure here never blocks payment and message notifications.
+    const checkins=await deliverCheckins({settings,now:new Date(),senders:checkinSenders(telegramSender()),deadlineAt:Math.min(Date.now()+15_000,deadlineAt-40_000)}).catch(()=>{
+      logError("checkins",new Error("Check-ins could not complete."));
+      return {sent:0};
+    });
     const messages=await dispatchMessageNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,Math.min(20_000,deadlineAt-Date.now()-20_000))});
     const result=await dispatchScheduledNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,deadlineAt-Date.now())});
     await recordRecoveryCompletion(settings);
-    return privateJSON({ok:true,mentionsRecovered,messageNotifications:messages,recoveryCheckedIn:true,...result});
+    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
   }
   catch{
     if(settings)await recordRecoveryFailure(settings).catch(()=>undefined);
     return privateJSON({ok:false,text:"Scheduled notification processing could not complete."},503);
   }
+}
+/** Telegram, when this deployment has a bot token. */
+function telegramSender():((chatId:number,text:string)=>Promise<void>)|null {
+  const token=process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if(!token)return null;
+  const telegram=createTelegramClient(token);
+  return async(chatId,text)=>{await telegram.sendMessage(chatId,text);};
 }

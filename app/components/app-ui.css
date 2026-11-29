@@ -324,3 +324,28 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 @media (max-width:760px) {
   .alfred-ui-topNav { display:none; }
 }
+
+/* Redesign tabs: filled two-tone icons; the current tab turns purple with no background. */
+.alfred-navIcon { width: 20px; height: 20px; flex-shrink: 0; }
+.alfred-navIcon-cut { fill: var(--surface); }
+.alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"],
+.alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: transparent; }
+.alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { color: var(--faint); }
+.alfred-ui-topNav :is(a,.alfred-chatNav-trigger) > span:last-child { color: var(--muted); }
+.alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
+.alfred-ui-header { border-bottom-color: var(--line); }
+
+/* Phones: the tab bar floats over the page as a glass pill. */
+@media (max-width: 760px) {
+  .alfred-ui-dock { left: 20px; right: 20px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; width: auto; max-width: 520px; margin-inline: auto; min-height: 66px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 8px 28px rgb(29 28 39 / .12); }
+  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { min-height: 52px; gap: 2px; padding: 0; border-radius: 999px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
+  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) > span:last-child { color: var(--muted); }
+  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
+  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"]::before { content: none; }
+  .alfred-ui-dock :is(a,.alfred-chatNav-trigger):hover { background: transparent; }
+  .alfred-ui-dock .alfred-navIcon { width: 24px; height: 24px; }
+  .alfred-ui-pageShell { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .alfred-app-chat .alfred-ui-fill > .alfred-ui-main, .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  :root[data-theme="dark"] .alfred-ui-dock { box-shadow: 0 8px 28px rgb(0 0 0 / .4); }
+}
+@media (max-width: 380px) { .alfred-ui-dock { left: 8px; right: 8px; padding-inline: 4px; } }

@@ -6,7 +6,15 @@ const notices = {
   weekly: { body: 'Your private overview is ready. Open Alfred to review.', path: '/dashboard' },
   test: { body: 'This is a test notification from Alfred.', path: '/settings' },
   message: { body: 'Alfred sent you a message. Open Chat to read it.', path: '/chat' },
+  checkin: { body: 'What did you spend today?', path: '/chat' },
 };
+function plainText(text) {
+  return typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? text.trim() : null;
+}
+async function setBadge(on) {
+  // The home-screen badge stays until they answer; not every browser has it.
+  try { if (on) await self.navigator.setAppBadge?.(1); else await self.navigator.clearAppBadge?.(); } catch {}
+}
 function paymentTarget(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;
 }
@@ -45,7 +53,7 @@ self.addEventListener('push', event => {
   // Only the structured, server-selected preview is eligible for financial copy.
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
-  let kind = 'payment', targetId = null, payment = null, message = null;
+  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -54,6 +62,7 @@ self.addEventListener('push', event => {
       const text = supplied.message.text;
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
     }
+    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') checkin = plainText(supplied.checkin.text);
     if (supplied.kind === 'payment') {
       targetId = paymentTarget(supplied.targetId);
       if (targetId) {
@@ -65,6 +74,14 @@ self.addEventListener('push', event => {
     }
   } catch {}
   const notice = notices[kind];
+  if (kind === 'checkin') {
+    // Each round replaces the last and buzzes again, and stays until they act on it.
+    event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification('Alfred', {
+      body: checkin || notice.body, data: { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
+      actions: [{ action: 'log', title: 'Log spending' }, { action: 'nothing', title: 'Nothing to log' }],
+    })]));
+    return;
+  }
   event.waitUntil(self.registration.showNotification('Alfred', {
     body: message?.text || payment || notice.body, data: { kind, ...(targetId ? { targetId } : {}) },
     // A retry replaces this payment's notice, without replacing a different payment.
@@ -74,6 +91,12 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const kind = event.notification.data?.kind;
+  if (kind === 'checkin' && event.action === 'nothing') {
+    event.waitUntil(fetch('/api/checkins', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answer: 'nothing' }),
+    }).then(response => { if (response.ok) return setBadge(false); }, () => {}));
+    return;
+  }
   const target = noticePath(kind, event.notification.data?.targetId);
   event.waitUntil((async () => {
     const href = new URL(target, self.location.origin).href;

@@ -11,96 +11,76 @@ import { ChatContextButton } from "@/app/chat/chat-context-control";
 import { ChatMessageAlert, ChatUnreadBadge, useMessageAlerts } from "@/app/chat/message-alerts";
 import { getMutationRecoveryServerSnapshot, getMutationRecoverySnapshot, MUTATION_UNCONFIRMED_MESSAGE, subscribeMutationRecovery } from "./mutation-request";
 import { serializeBrowserPreferenceWrite } from "@/lib/portability/browser-preferences-lock";
+import { INVEST_CACHE_PREFIX } from "@/app/onboarding/invest-cache";
+import { CheckinTakeover } from "./checkin-takeover";
 import "./app-ui.css";
 import "./header-controls.css";
 
 export type Section = "chat" | "dashboard" | "accounts" | "investments" | "projects" | "review" | "settings";
 
-const NAV: { section: Section; href: string; label: string; icon: ReactNode }[] = [
-  {
-    section: "chat",
-    href: "/chat",
-    label: "Chat",
-    icon: <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" />,
-  },
+/** Filled two-tone tab icons from the design file: a solid shape with light cut-in details. */
+const NAV: { section: Section; href: string; label: string; icon: { shape: string; cut: string } }[] = [
   {
     section: "dashboard",
     href: "/dashboard",
-    label: "Overview",
-    icon: (
-      <>
-        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-        <rect x="14" y="14" width="7" height="7" rx="1.5" />
-      </>
-    ),
+    label: "Home",
+    icon: {
+      shape: "M2 11.4c0-.9.4-1.7 1.1-2.3l7.4-6a2.4 2.4 0 0 1 3 0l7.4 6c.7.6 1.1 1.4 1.1 2.3V19a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z",
+      cut: "M9.5 22v-4.5a2.5 2.5 0 0 1 5 0V22z",
+    },
   },
   {
-    section: "accounts", href: "/accounts", label: "Accounts",
-    icon: <path d="M3 7h16a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2V7Zm0 0V5a2 2 0 0 1 2-2h12v4m0 5h4m-4 0v3h4" />,
+    // Activity lives on the Accounts page until it gets its own screen.
+    section: "accounts",
+    href: "/accounts",
+    label: "Activity",
+    icon: {
+      shape: "M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v16.2c0 .6-.7 1-1.2.6L16.5 20l-2.3 1.8a1 1 0 0 1-1.3 0L12 21l-.9.8a1 1 0 0 1-1.3 0L7.5 20l-2.3 1.8c-.5.4-1.2 0-1.2-.6z",
+      cut: "M11.9 11.4a1.1 1.1 0 0 1 0 2.2H9.1a1.1 1.1 0 0 1 0-2.2zm3-4.4a1.1 1.1 0 0 1 0 2.2H9.1a1.1 1.1 0 0 1 0-2.2z",
+    },
   },
   {
     section: "investments",
     href: "/investments",
-    label: "Investments",
-    icon: <path d="m3 18 6-6 4 4 8-11m-6 0h6v6" />,
+    label: "Invest",
+    icon: {
+      shape: "M16 2H8a6 6 0 0 0-6 6v8a6 6 0 0 0 6 6h8a6 6 0 0 0 6-6V8a6 6 0 0 0-6-6",
+      cut: "M7.7 13a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-3 0v-2A1.5 1.5 0 0 1 7.7 13M12 10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-3 0v-5A1.5 1.5 0 0 1 12 10m4.3-3.5A1.5 1.5 0 0 1 17.8 8v8.5a1.5 1.5 0 0 1-3 0V8a1.5 1.5 0 0 1 1.5-1.5",
+    },
   },
   {
-    // Shown only to team members; see useTeamTab.
-    section: "projects",
-    href: "/projects",
-    label: "Projects",
-    icon: <path d="M4 5.5h16M4 12h10M4 18.5h6m8-6.5 2 2 3.5-4" />,
+    section: "chat",
+    href: "/chat",
+    label: "Alfred",
+    icon: {
+      shape: "M12 2.5c5.5 0 10 3.9 10 8.8S17.5 20 12 20c-1.2 0-2.4-.2-3.5-.5l-3.7 1.9c-.6.3-1.2-.2-1.1-.8l.6-3.1A8.3 8.3 0 0 1 2 11.3c0-4.9 4.5-8.8 10-8.8",
+      cut: "M8.6 9.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4m6.8 0a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4",
+    },
   },
   {
     section: "settings",
     href: "/settings",
     label: "Settings",
-    icon: (
-      <>
-        <path d="M3 6h18M3 12h18M3 18h18" />
-        <circle cx="8" cy="6" r="2" fill="currentColor" />
-        <circle cx="16" cy="12" r="2" fill="currentColor" />
-        <circle cx="10" cy="18" r="2" fill="currentColor" />
-      </>
-    ),
+    icon: {
+      shape: "M10.3 2.3a1.8 1.8 0 0 1 3.4 0l.4 1.2c.3.8 1.2 1.2 2 .9l1.1-.6a1.8 1.8 0 0 1 2.4 2.4L19 7.3c-.4.8 0 1.7.9 2l1.2.4a1.8 1.8 0 0 1 0 3.4l-1.2.4c-.8.3-1.2 1.2-.9 2l.6 1.1a1.8 1.8 0 0 1-2.4 2.4l-1.1-.6c-.8-.4-1.7 0-2 .9l-.4 1.2a1.8 1.8 0 0 1-3.4 0l-.4-1.2c-.3-.8-1.2-1.2-2-.9l-1.1.6a1.8 1.8 0 0 1-2.4-2.4l.6-1.1c.4-.8 0-1.7-.9-2l-1.2-.4a1.8 1.8 0 0 1 0-3.4l1.2-.4c.8-.3 1.2-1.2.9-2l-.6-1.1a1.8 1.8 0 0 1 2.4-2.4l1.1.6c.8.4 1.7 0 2-.9z",
+      cut: "M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8",
+    },
   },
 ];
-
-const TEAM_TAB_KEY = "alfred-team-tab";
-const subscribeTeamTab = (onChange: () => void) => { window.addEventListener(TEAM_TAB_KEY, onChange); return () => window.removeEventListener(TEAM_TAB_KEY, onChange); };
-
-/**
- * Whether to show the Projects tab. Only team members get it; everyone else
- * gets a 404 from the check and never sees the tab. The last answer is kept
- * per account so the tab doesn't pop in on every page load.
- */
-function useTeamTab(ownerId: string | undefined, current: Section): boolean {
-  const key = ownerId ? `${TEAM_TAB_KEY}:${ownerId}` : null;
-  const read = () => { if (!key) return false; try { return localStorage.getItem(key) === "1"; } catch { return false; } };
-  const cached = useSyncExternalStore(subscribeTeamTab, read, () => false);
-  useEffect(() => {
-    if (!key) return;
-    let checked = false;
-    try { checked = sessionStorage.getItem(key) === "1"; } catch { /* Check again. */ }
-    if (checked) return;
-    fetch("/api/team?check=1", { cache: "no-store" }).then((response) => {
-      if (response.status !== 200 && response.status !== 404) return;
-      try {
-        if (response.ok) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
-        sessionStorage.setItem(key, "1");
-      } catch { /* Not remembered; checked again next time. */ }
-      window.dispatchEvent(new Event(TEAM_TAB_KEY));
-    }).catch(() => { /* Offline: keep the last answer. */ });
-  }, [key]);
-  return cached || current === "projects";
-}
 
 function Icon({ children, className = "size-[18px]" }: { children: ReactNode; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       {children}
+    </svg>
+  );
+}
+
+export function NavIcon({ icon }: { icon: typeof NAV[number]["icon"] }) {
+  return (
+    <svg viewBox="0 0 24 24" className="alfred-navIcon" aria-hidden="true">
+      <path d={icon.shape} fill="currentColor" />
+      <path d={icon.cut} className="alfred-navIcon-cut" />
     </svg>
   );
 }
@@ -213,6 +193,37 @@ function MutationRecoveryScreen() {
 }
 
 /** Authenticated application frame: top bar navigation on wider screens, a bottom tab bar on phones. */
+const INVESTING_EVENT = "alfred-investing";
+const subscribeInvesting = (onChange: () => void) => { window.addEventListener(INVESTING_EVENT, onChange); return () => window.removeEventListener(INVESTING_EVENT, onChange); };
+
+/**
+ * Whether to show the Invest tab. It's hidden for people who told Alfred they
+ * don't invest. The last answer is kept per account so the tab doesn't jump on
+ * every page load, and checked again once per browser session.
+ */
+function useInvestTab(ownerId: string | undefined, current: Section): boolean {
+  const key = ownerId ? `${INVEST_CACHE_PREFIX}${ownerId}` : null;
+  const read = () => { if (!key) return true; try { return localStorage.getItem(key) !== "0"; } catch { return true; } };
+  const cached = useSyncExternalStore(subscribeInvesting, read, () => true);
+  useEffect(() => {
+    if (!key) return;
+    let checked = false;
+    try { checked = sessionStorage.getItem(key) === "1"; } catch { /* Check again. */ }
+    if (checked) return;
+    fetch("/api/onboarding", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) return;
+      const body = (await response.json()) as { ok?: boolean; investing?: boolean };
+      if (!body.ok || typeof body.investing !== "boolean") return;
+      try {
+        localStorage.setItem(key, body.investing ? "1" : "0");
+        sessionStorage.setItem(key, "1");
+      } catch { /* Not remembered; checked again next time. */ }
+      window.dispatchEvent(new Event(INVESTING_EVENT));
+    }).catch(() => { /* Offline: keep the last answer. */ });
+  }, [key]);
+  return cached || current === "investments";
+}
+
 export function AppShell({ current, fill = false, headerAction, children, ownerId }: {
   current: Section;
   name: string;
@@ -225,9 +236,9 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
-  const team = useTeamTab(ownerId, current);
-  const nav = NAV.filter((item) => item.section !== "projects" || team);
-  const navIcon = (item: typeof NAV[number], size: string) => <span className="alfred-chatNavIcon"><Icon className={size}>{item.icon}</Icon>{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
+  const investing = useInvestTab(ownerId, current);
+  const nav = NAV.filter((item) => item.section !== "investments" || investing);
+  const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
   return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}`}>
     <div className={`alfred-ui-pageShell${fill || chat ? " alfred-ui-fill" : ""}`}>
       <a className="alfred-ui-skip" href="#app-content">Skip to content</a>
@@ -236,7 +247,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
           <Link href="/" className="alfred-ui-brand"><span>Alfred</span></Link>
           {/* Wider screens navigate from the top bar; phones use the bottom tab bar below. */}
           <nav className="alfred-ui-topNav" aria-label="Main">
-            {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item, "size-4")}<span>{item.label}</span></Link>)}
+            {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item)}<span>{item.label}</span></Link>)}
           </nav>
           <div className="alfred-ui-headerActions">
             {chat ? <ChatContextButton /> : null}
@@ -247,8 +258,9 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
       </header>
       <main id="app-content" className="alfred-ui-main" tabIndex={-1}>{recoveryRequired ? <MutationRecoveryScreen /> : <CategoryCatalogProvider ownerId={ownerId} refreshKey={current}>{children}</CategoryCatalogProvider>}</main>
       {messages.announced && !recoveryRequired ? <ChatMessageAlert count={messages.count} dismiss={messages.dismiss} /> : null}
+      <CheckinTakeover ownerId={ownerId} />
       <nav className="alfred-ui-dock" aria-label="Main (mobile)" data-count={nav.length}>
-        {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item, "size-5")}<span>{item.label}</span></Link>)}
+        {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item)}<span>{item.label}</span></Link>)}
       </nav>
     </div>
   </div>;

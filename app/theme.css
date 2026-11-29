@@ -16,7 +16,7 @@
   --dur-slow: 280ms; /* sheets */
 
   /* Surfaces */
-  --bg: #fcfcfe; /* page canvas */
+  --bg: #ffffff; /* page: same white as panels, which are outlined instead */
   --surface: #ffffff; /* cards, dock, dialogs */
   --surface-2: #f4f3f8; /* hovers, inputs, quiet fills */
   --line: #e8e4ef;
@@ -28,52 +28,84 @@
   --faint: #9a94a4;
 
   /* Action colour: buttons, links, the active tab */
-  --accent: #137d70;
-  --accent-strong: #0c665b;
+  --accent: #6941c6; /* purple, 6.6:1 on white */
+  --accent-strong: #5b35b5;
   --accent-ink: #ffffff; /* text on an accent fill */
-  --accent-soft: #eef8f4;
+  --accent-soft: #f3effd;
 
-  /* Brand colour: Alfred's own violet, used sparingly (mark, highlights, charts) */
-  --brand: #7254ca;
-  --brand-soft: #ede8fc;
+  /* Brand colour: the same purple as the accent */
+  --brand: #6941c6;
+  --brand-soft: #f3effd;
 
-  /* Money */
+  /* Money: green only for money in and good states */
   --income: #286d59; /* money in */
+  --income-soft: #e9f3ef;
   --outgoing: #ab4e43; /* money out */
+  --outgoing-soft: #f9ecea;
 
-  /* Feedback */
-  --danger: #b3412f;
+  /* Feedback: over budget is a true red */
+  --danger: #c8231a; /* 5.7:1 on white */
+  --danger-soft: #fdecea;
   --success: #286d59;
+
+  /* Category tiles: a strong colour on a soft fill */
+  --cat-groceries: #d2621b; --cat-groceries-bg: #fff0e3;
+  --cat-transport: #2f6bcb; --cat-transport-bg: #e7f0fd;
+  --cat-eating: #c2416f; --cat-eating-bg: #fdebf1;
+  --cat-rent: #4b57c2; --cat-rent-bg: #ecedfb;
+  --cat-utilities: #a87a06; --cat-utilities-bg: #fff5d6;
+  --cat-data: #0f8584; --cat-data-bg: #dff4f3;
+  --cat-income: #2b8452; --cat-income-bg: #e4f3ea;
+  --cat-invest: #7254ca; --cat-invest-bg: #efeafc;
+  --cat-other: #6e6878; --cat-other-bg: #f1f0f4;
+
+  /* Deep purple panels (lock-screen previews, highlights) */
+  --hero: #4b2a9e;
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  /* Neutral layers keep colour in actions and financial meaning. */
-  --bg: #0a0a0a;
-  --surface: #111111;
-  --surface-2: #1a1a1a;
-  --line: #2a2a2a;
-  --line-strong: #666666;
+  /* Warm neutral layers; colour stays in actions and money. */
+  --bg: #30302e;
+  --surface: #30302e;
+  --surface-2: #3a3a37;
+  --line: #41413d;
+  --line-strong: #55554f;
   --scrim: rgb(0 0 0 / .56);
 
-  --ink: #ededed;
-  --muted: #a0a0a0;
-  --faint: #8f8f8f;
+  --ink: #f2f1ec;
+  --muted: #b5b3ab;
+  --faint: #878580;
 
-  --accent: #ededed;
-  --accent-strong: #ffffff;
-  --accent-ink: #0a0a0a;
-  --accent-soft: #1f1f1f;
+  --accent: #b9a6f5; /* 6.2:1 on the dark surface */
+  --accent-strong: #d0c3fa;
+  --accent-ink: #1a1530;
+  --accent-soft: #251d3d;
 
-  --brand: #b3b3b3;
-  --brand-soft: #242424;
+  --brand: #b9a6f5;
+  --brand-soft: #251d3d;
 
   --income: #9ac9a8;
+  --income-soft: #16231c;
   --outgoing: #e7ac92;
+  --outgoing-soft: #2a1c18;
 
-  --danger: #efa291;
+  --danger: #ff8a80;
+  --danger-soft: #3a1c1a;
   --success: #9ac9a8;
+
+  --cat-groceries: #f2a066; --cat-groceries-bg: #2e1f12;
+  --cat-transport: #86b2f2; --cat-transport-bg: #132136;
+  --cat-eating: #f08db0; --cat-eating-bg: #33171f;
+  --cat-rent: #9ea6f2; --cat-rent-bg: #1c1e36;
+  --cat-utilities: #e8c25a; --cat-utilities-bg: #2e2610;
+  --cat-data: #6fd3cf; --cat-data-bg: #10292a;
+  --cat-income: #8fd1a8; --cat-income-bg: #14261b;
+  --cat-invest: #b3a3ec; --cat-invest-bg: #221d33;
+  --cat-other: #a9a3b3; --cat-other-bg: #1e1e22;
+
+  --hero: #3d2a7a;
 
   color-scheme: dark;
 }
@@ -94,8 +126,11 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
   --color-outgoing: var(--outgoing);
+  --color-outgoing-soft: var(--outgoing-soft);
   --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   /* The phone's own typeface: San Francisco on Apple devices, Segoe on Windows, Roboto on Android. */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;

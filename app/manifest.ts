@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#fcfcfe",
-    theme_color: "#fcfcfe",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     categories: ["finance", "productivity"],
     icons: [
       { src: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" },

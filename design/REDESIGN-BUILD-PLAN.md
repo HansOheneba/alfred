@@ -1,0 +1,73 @@
+# Alfred redesign: build plan
+
+The redesign is the whole product, not a reskin: screens, the logic behind them, and how Alfred talks. Figma (file `4U6W90wCu4hI1W9L60ipW7`) and the onboarding prototype (`design/onboarding-prototype`) are the source of truth. Each step below ships as its own PR, so `main` keeps working the whole way.
+
+## Where the app is today vs the design
+
+| Design | App today | What changes |
+|---|---|---|
+| Tabs: Home, Activity, Budgets, Invest, Alfred (+ Settings on web) | Now: Home, Activity, Invest, Alfred, Settings | Budgets tab and a real Activity screen still to build |
+| Onboarding: 4 chat questions, income slider, check-in times, reminder strength | Sign-up, then a "getting started" card on the dashboard | New onboarding flow and the profile fields it saves |
+| Activity tab, with edit payment | Activity lives inside Accounts | Its own tab; editing a logged payment |
+| Budgets tab; Alfred makes categories; true red when over | Budgets only exist in chat and Settings | New screen; no "needs a category", no moving money between budgets, no over-budget nudges |
+| Invest tab only if chosen in onboarding | Always shown | Hidden unless chosen |
+| Add: "Tell Alfred" or "Fill it in myself" | Goes straight to a form | The two-choice step first |
+| Reminders that don't let go (Alarmy-style) | Morning/commute/evening pings, once each, Telegram only | Repeat until logged, three strengths, lock-screen reply |
+| Settings: profile, email and password screens, Reminders, Open to | One long settings page | Rebuilt to match |
+
+## Order of work
+
+1. **Foundations** (done on this branch): purple theme, true red, warm dark mode, white pages, Figma's filled tab icons, purple current tab, glass tab bar on phones, Accounts and Projects tabs removed.
+2. **Onboarding** (built): the prototype's flow at /onboarding. It stores income (bracket or exact amount), where money is kept, investing, starting budgets, check-in times and reminder strength. New accounts land there first; existing accounts count as done. The Invest tab hides for people who said they don't invest, and Alfred's cached instructions now include the answers. Left out of v1: the balances question (there's no account model for it yet) and custom check-in times beyond the three.
+3. **Home**: replaces Overview.
+4. **Activity**: its own tab, plus editing a logged payment.
+5. **Add a payment**: "Tell Alfred" / "Fill it in myself".
+6. **Budgets**: a new tab. Alfred creates categories itself, over budget shows true red, and there are no nudges.
+7. **Invest**: shown only to people who chose it.
+8. **Alfred chat**: keeps the tabs, no header, the message box floats above the tab bar.
+9. **Settings**: profile, separate email and password screens (email confirmed with a 6-digit code), Reminders, "Open to".
+10. **Reminders engine** (built): each check-in time (say 8 AM, 1 PM, 7 PM) stands alone. Gentle sends one notification at that time. Persistent sends it, then again every 30 minutes for up to two hours (never repeating after 10 PM). Won't let go does the same and also turns the app full screen at that time, checked every minute while it's open and again whenever it's opened. A check-in is answered once, after its time, they log something, write to Alfred in chat, or tap "Nothing to log"; the next check-in still comes. Telegram gets the first one and, if still unanswered, one more after an hour. No email. Runs from the notification dispatcher every 1–5 minutes, with the daily cron as a fallback. Still to do: a Reminders screen in Settings to change the strength later.
+11. **How Alfred talks**: see below.
+
+## "Training" Alfred
+
+Alfred runs on Claude through Anthropic's API. Claude can't be fine-tuned on our data, so Alfred is taught through:
+- **The instructions it gets every turn** (`lib/ai/persona.ts`, `lib/ai/prompts.ts`): rewritten for the redesign. Everyday words, no finance jargon, no "he", never suggesting moving money between budgets, making categories without asking, knowing what was said in onboarding (income bracket, goals, check-in times).
+- **Evals** (`evals/`): example conversations with the answers we expect. They lock the new behaviour in so it doesn't drift, and run once on a PR with the `run-evals` label (about 130 model calls, paid from the owner's Anthropic account; never looped).
+- **What we tell it about the person**: onboarding answers go into the cached part of the instructions, so it costs nothing extra per message.
+
+No extra model calls per message and no move to the pricier model are planned; each PR says so if that changes.
+
+## Decided (Pyro, 2026-11-29)
+
+- **No Accounts tab.** The tab is now "Activity" (it opens the activity list, which still lives on the Accounts page until Activity gets its own screen). Account balances move to Home and Settings.
+- **Projects tab dropped** for now. The page still exists at /projects; it's just not in the tabs.
+- **Telegram stays** alongside the web app and the phone app.
+- **Start the phone app now**, alongside the web redesign.
+
+## Reminders on the web
+
+A website can't ring like an alarm, take over the lock screen or keep a notification pinned. What it can do, and what we build:
+- **Repeat until answered.** The server sends a push every 30 minutes (Persistent and Won't let go) until they log, write to Alfred or tap "Nothing to log". Each one replaces the last, so the phone shows one reminder that keeps coming back, not a pile.
+- **Badge** on the home-screen icon until the check-in is answered.
+- **Take over the app** (Won't let go). At the check-in's time, or when they next open Alfred, the full-screen check-in comes up until they answer.
+- **Telegram too**: the first check-in, and one more after an hour if still unanswered.
+- **Going live** needs the existing push setup switched on (`VAPID_*` keys, `ALFRED_PUSH_DELIVERY_ENABLED=true`) and the dispatcher schedule registered (see `docs/automations-operations.md`). Without push, check-ins still go to Telegram.
+- On iPhone, push only works once Alfred is added to the Home Screen (iOS 16.4+), and the permission prompt has to come from a tap. Action buttons on web notifications are unreliable on iPhone, so the notification opens the check-in instead.
+
+## The phone app
+
+**Approach:** Expo (React Native) in this repo, so it shares TypeScript, `lib/` logic and the existing API with the web app. Reminder strength by platform:
+- **iPhone, "Won't let go":** AlarmKit (iOS 26) lets apps schedule real alarms that ring through silent mode and Focus, full screen, after the person allows it. That is what makes Alarmy-style persistence possible.
+- **iPhone, "Persistent":** time-sensitive notifications (break through Focus), repeated, with a reply box to type what they spent from the notification.
+- **Android:** exact alarms plus a reply box. Full-screen alerts need the person to switch on "full-screen notifications" for Alfred, since Google Play only grants it automatically to alarm and calling apps.
+
+**What we need:**
+1. **Apple Developer Program**: $99/year. As an organisation (shows a company name on the App Store) it needs a free D-U-N-S number, which can take up to a month; as an individual it's quicker and shows a personal name.
+2. **Google Play developer account**: $25 once. A personal account made now must run a closed test with at least 12 testers for 14 days in a row before it can publish. An organisation account (D-U-N-S again) skips that.
+3. **Decide whose name the accounts are in** (Hans's, Pyro's, or a company), since it shows publicly as the seller.
+4. A Mac with Xcode (have it), plus an iPhone and an Android phone for testing alarms.
+5. **Store listing:** privacy policy URL, support URL, icons, screenshots.
+6. **Push setup:** an Apple push key and Firebase for Android. Both are free.
+
+Building and running on the simulator needs none of the paid accounts, so the app can start now; the accounts are only needed to put it on real phones and in the stores.

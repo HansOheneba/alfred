@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+
+import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
+import { loadOnboardingStatus } from "@/lib/onboarding/store";
+import { OnboardingFlow } from "./onboarding-flow";
+import "./onboarding.css";
+
+export const metadata: Metadata = { title: "Welcome to Alfred" };
+
+export default async function OnboardingPage() {
+  if (!publicAuthConfigured()) return <MissingAuthConfig />;
+  const account = await signedInAccount({ onboarding: true });
+  if (account.kind === "signed-out") redirect("/");
+  if (account.kind === "error") {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center px-6">
+        <p className="text-sm text-danger" role="alert">{account.message}</p>
+      </main>
+    );
+  }
+  const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
+  if (status.onboarded) redirect("/dashboard");
+  return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim()} currency={account.profile.currency} />;
+}

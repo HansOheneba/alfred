@@ -89,6 +89,8 @@ export type SystemPromptInput = {
   preferredName?: string;
   communicationPreference?: "concise" | "detailed";
   toneNote?: string;
+  /** What they told Alfred during onboarding, as prompt lines. */
+  setup?: string[];
   telegramUserId?: number | null;
   channel?: Channel;
   budgets?: { period: string; category: string; amount: string; currency: string }[];
@@ -228,6 +230,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "In chat, never offer to make a change or ask the user to confirm or cancel: chat can't change anything. When they want something changed, use the action that does it now (it asks for confirmation itself when needed).",
     "Descriptions are short and specific, in the user's words, such as Waakye, Uber to work, or October salary. Avoid vague words like Payment or Expense.",
     `Budget periods are YYYY-MM. This month is ${input.today.slice(0, 7)}.`,
+    ...(input.setup ?? []),
     NOTEBOOK_HEADING,
     input.about?.length ? input.about.join("\n") : "Nothing yet.",
     "What the user has told you about people. Use it to understand their payments and messages:",

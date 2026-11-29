@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="600" height="480" viewBox="0 0 600 480">
+  <g id="wallet-back" inkscape:label="wallet-back">
+    <path id="wallet-back--folded-leather" inkscape:label="folded-leather" d="M135 251 C134 232 143 216 161 211 C188 202 218 200 246 198 L401 186 C423 184 439 193 445 209 C449 222 450 237 449 252 L447 340 L142 349 Z" fill="#6941C6" stroke="#4B2A9E" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="wallet-back--pocket-opening" inkscape:label="pocket-opening" d="M143 240 C145 228 153 221 168 217 C190 211 221 207 250 205 L401 193 C420 192 432 199 437 211 C440 218 441 226 441 235 C416 246 378 251 339 254 L178 265 C155 264 141 257 143 240 Z" fill="#4B2A9E"/>
+    <path id="wallet-back--fold-rim" inkscape:label="fold-rim" d="M153 227 C163 218 184 215 201 213" fill="none" stroke="#B9A6F5" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-13" inkscape:label="note-13" transform="translate(75 285) rotate(-36) scale(0.84)">
+    <path id="note-13--paper" inkscape:label="paper" d="M-47 -16 C-35 -26 -22 -29 -8 -19 C6 -8 23 0 45 -11 Q48 -12 48 -9 L43 11 Q42 14 39 15 C18 26 1 20 -14 10 C-27 1 -37 3 -47 11 Q-50 13 -50 9 L-49 -12 Q-49 -14 -47 -16 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-13--face" inkscape:label="face" d="M-42 -13 C-33 -21 -23 -23 -12 -16 C5 -4 23 5 40 -3 Q40 3 36 5 L35 9 C18 17 5 12 -11 3 C-22 -4 -32 -8 -43 -2 Q-41 -7 -42 -13 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-13--medallion" inkscape:label="medallion" d="M-9 -8 C-5 -11 3 -6 6 -2 C10 4 8 8 3 7 C-3 6 -8 2 -10 -2 Q-12 -6 -9 -8 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-13--paper-curve" inkscape:label="paper-curve" d="M22 13 Q28 13 33 11" fill="none" stroke="#6941C6" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-14" inkscape:label="note-14" transform="translate(509 101) rotate(-20) scale(0.82)">
+    <path id="note-14--paper" inkscape:label="paper" d="M-47 -16 C-35 -26 -22 -29 -8 -19 C6 -8 23 0 45 -11 Q48 -12 48 -9 L43 11 Q42 14 39 15 C18 26 1 20 -14 10 C-27 1 -37 3 -47 11 Q-50 13 -50 9 L-49 -12 Q-49 -14 -47 -16 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-14--face" inkscape:label="face" d="M-42 -13 C-33 -21 -23 -23 -12 -16 C5 -4 23 5 40 -3 Q40 3 36 5 L35 9 C18 17 5 12 -11 3 C-22 -4 -32 -8 -43 -2 Q-41 -7 -42 -13 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-14--medallion" inkscape:label="medallion" d="M-9 -8 C-5 -11 3 -6 6 -2 C10 4 8 8 3 7 C-3 6 -8 2 -10 -2 Q-12 -6 -9 -8 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-14--paper-curve" inkscape:label="paper-curve" d="M22 13 Q28 13 33 11" fill="none" stroke="#6941C6" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-12" inkscape:label="note-12" transform="translate(260 273) rotate(-65) scale(1)">
+    <path id="note-12--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-12--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-12--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-12--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-11" inkscape:label="note-11" transform="translate(339 274) rotate(63) scale(1)">
+    <path id="note-11--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-11--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-11--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-11--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-10" inkscape:label="note-10" transform="translate(265 270) rotate(-53) scale(1)">
+    <path id="note-10--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-10--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-10--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-10--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-9" inkscape:label="note-9" transform="translate(340 268) rotate(51) scale(1)">
+    <path id="note-9--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-9--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-9--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-9--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-8" inkscape:label="note-8" transform="translate(269 259) rotate(-42) scale(1)">
+    <path id="note-8--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-8--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-8--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-8--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-7" inkscape:label="note-7" transform="translate(333 257) rotate(39) scale(1)">
+    <path id="note-7--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-7--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-7--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-7--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-6" inkscape:label="note-6" transform="translate(279 257) rotate(-30) scale(1)">
+    <path id="note-6--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-6--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-6--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-6--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-5" inkscape:label="note-5" transform="translate(325 257) rotate(28) scale(1)">
+    <path id="note-5--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-5--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-5--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-5--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-4" inkscape:label="note-4" transform="translate(284 247) rotate(-18) scale(1)">
+    <path id="note-4--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-4--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-4--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-4--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-3" inkscape:label="note-3" transform="translate(317 250) rotate(18) scale(1)">
+    <path id="note-3--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-3--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-3--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-3--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-2" inkscape:label="note-2" transform="translate(294 241) rotate(-7) scale(1)">
+    <path id="note-2--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-2--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-2--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-2--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="note-1" inkscape:label="note-1" transform="translate(305 244) rotate(6) scale(1)">
+    <path id="note-1--paper" inkscape:label="paper" d="M-35 -174 L34 -174 Q39 -174 39 -169 L39 11 Q39 16 34 16 L-35 16 Q-40 16 -40 11 L-40 -169 Q-40 -174 -35 -174 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-1--face" inkscape:label="face" d="M-23 -166 L22 -166 Q22 -156 31 -154 L31 -4 Q22 -2 22 7 L-23 7 Q-24 -2 -32 -4 L-32 -154 Q-23 -156 -23 -166 Z" fill="#F3EFFD" stroke="#6941C6" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-1--medallion" inkscape:label="medallion" d="M 15.7 -82 C 15.7 -69.29745075 8.44701295 -59 -0.5 -59 C -9.44701295 -59 -16.7 -69.29745075 -16.7 -82 C -16.7 -94.70254925 -9.44701295 -105 -0.5 -105 C 8.44701295 -105 15.7 -94.70254925 15.7 -82 Z" fill="#B9A6F5" stroke="#6941C6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="note-1--engraving" inkscape:label="engraving" d="M-21 -141 C-24 -132 -23 -123 -23 -114 M-16 -140 C-19 -132 -18 -126 -18 -122 M20 -26 C23 -35 22 -44 22 -53 M15 -27 C18 -35 17 -41 17 -45" fill="none" stroke="#B9A6F5" stroke-width="2.05" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="wallet-front" inkscape:label="wallet-front">
+    <path id="wallet-front--body" inkscape:label="body" d="M135 240 C139 249 153 252 174 252 C231 253 283 248 336 243 C376 239 414 235 441 227 C447 225 451 230 451 238 C456.5 265 456.5 326 450 347 C449 367 438 381 417 384 L180 402 C154 404 141 395 137 375 C128.5 355 127.5 283 133 255 C133 249 133 244 135 240 Z" fill="#6941C6" stroke="#4B2A9E" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="wallet-front--rolled-top-edge" inkscape:label="rolled-top-edge" d="M136 242 C142 250 156 252 174 252 C231 253 283 248 336 243 C376 239 414 235 441 227 C446 225 449 228 450 231 C431 241 394 246 344 251 C283 257 223 261 178 259 C156 259 143 254 136 247 Z" fill="#B9A6F5"/>
+    <path id="wallet-front--edge-crease" inkscape:label="edge-crease" d="M146 258 C155 262 169 264 189 264" fill="none" stroke="#4B2A9E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="wallet-front--rim-glint" inkscape:label="rim-glint" d="M152 252 C158 254 165 255 173 255" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path id="wallet-front--bottom-crease" inkscape:label="bottom-crease" d="M139.5 350 C140.5 360 147 370 150 376 C154 386 162 390 178 389 L230 385" fill="none" stroke="#4B2A9E" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <g id="wallet-front--clasp" inkscape:label="clasp">
+      <path id="wallet-front--clasp--under-tab" inkscape:label="under-tab" d="M446 274 C451 274 455 276 456 282 L457 317 C457 323 454 326 449 327 L399 332 C381 334 369 326 367 312 C365 297 375 285 391 283 Z" fill="#4B2A9E"/>
+      <path id="wallet-front--clasp--tab" inkscape:label="tab" d="M448 270 C453 269 456 272 456 278 L456 312 C456 317 454 320 449 321 L397 326 C381 327 370 318 369 305 C368 292 377 281 390 279 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="wallet-front--clasp--snap-ring" inkscape:label="snap-ring" d="M 405.5 302 C 405.5 308.351274625 400.351274625 313.5 394 313.5 C 387.648725375 313.5 382.5 308.351274625 382.5 302 C 382.5 295.648725375 387.648725375 290.5 394 290.5 C 400.351274625 290.5 405.5 295.648725375 405.5 302 Z" fill="#6941C6" stroke="#4B2A9E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="wallet-front--clasp--snap" inkscape:label="snap" d="M 401.6 301 C 401.6 305.1973641 398.1973641 308.6 394 308.6 C 389.8026359 308.6 386.4 305.1973641 386.4 301 C 386.4 296.8026359 389.8026359 293.4 394 293.4 C 398.1973641 293.4 401.6 296.8026359 401.6 301 Z" fill="#B9A6F5"/>
+      <path id="wallet-front--clasp--snap-glint" inkscape:label="snap-glint" d="M390.4 299 C391.1 297.5 392.3 296.8 394.0 296.5" fill="none" stroke="#FFFFFF" stroke-width="2.15" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="wallet-front--clasp--tab-crease" inkscape:label="tab-crease" d="M441 276 C443 287 443 302 442 315" fill="none" stroke="#6941C6" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+  </g>
+  <g id="coins" inkscape:label="coins">
+    <g id="coins--coin-1" inkscape:label="coin-1">
+      <path id="coins--coin-1--edge" inkscape:label="edge" d="M460 401 C461 395 507 395 510 401 L510 407 C510 416 460 416 460 407 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="coins--coin-1--top" inkscape:label="top" d="M 510 401 C 510 405.031678675 498.80711875 408.3 485 408.3 C 471.19288125 408.3 460 405.031678675 460 401 C 460 396.968321325 471.19288125 393.7 485 393.7 C 498.80711875 393.7 510 396.968321325 510 401 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="coins--coin-2" inkscape:label="coin-2">
+      <path id="coins--coin-2--edge" inkscape:label="edge" d="M457.5 392.5 C458.5 386.5 504.5 386.5 507.5 392.5 L507.5 398.5 C507.5 407.5 457.5 407.5 457.5 398.5 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="coins--coin-2--top" inkscape:label="top" d="M 507.5 392.5 C 507.5 396.531678675 496.30711875 399.8 482.5 399.8 C 468.69288125 399.8 457.5 396.531678675 457.5 392.5 C 457.5 388.468321325 468.69288125 385.2 482.5 385.2 C 496.30711875 385.2 507.5 388.468321325 507.5 392.5 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="coins--coin-3" inkscape:label="coin-3">
+      <path id="coins--coin-3--edge" inkscape:label="edge" d="M460.5 384 C461.5 378 507.5 378 510.5 384 L510.5 390 C510.5 399 460.5 399 460.5 390 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="coins--coin-3--top" inkscape:label="top" d="M 510.5 384 C 510.5 388.031678675 499.30711875 391.3 485.5 391.3 C 471.69288125 391.3 460.5 388.031678675 460.5 384 C 460.5 379.968321325 471.69288125 376.7 485.5 376.7 C 499.30711875 376.7 510.5 379.968321325 510.5 384 Z" fill="#B9A6F5" stroke="#4B2A9E" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path id="coins--coin-3--minted-rim" inkscape:label="minted-rim" d="M470.5 383.3 C475.5 380.1 490.5 379.9 499.5 381.6" fill="none" stroke="#F3EFFD" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
