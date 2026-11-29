@@ -89,14 +89,18 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
   return (
     <div className="alfred-prefs">
-      <button type="button" className="profile" onClick={() => setScreen("profile")}>
-        <span className="avatar" aria-hidden="true">{initials(name, email)}</span>
-        <span className="who">
-          <b>{name || "Your profile"}</b>
-          <small>{email}</small>
-        </span>
-        <span className="go"><Icon name="caret-right" /></span>
-      </button>
+      <section className="group me" aria-label="Your profile">
+        <h2>Your profile</h2>
+        <button type="button" className="profile" onClick={() => setScreen("profile")}>
+          <span className="avatar" aria-hidden="true">{initials(name, email)}</span>
+          <span className="who">
+            <b>{name || "Your profile"}</b>
+            <small>{email}</small>
+          </span>
+          <span className="go"><Icon name="caret-right" /></span>
+          <span className="edit">Edit my details</span>
+        </button>
+      </section>
 
       <Group title="Your money">
         <Row icon="coins" tone="utilities" label="Currency" value={settings.currency} onClick={() => setScreen("currency")} />
@@ -208,11 +212,13 @@ function Row({ icon, own, tone, label, value, onClick, href, download }: {
   );
 }
 
+/** Phones go back with the arrow on the left; on the web the page is a dialog that closes with the cross on the right. */
 function Top({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="top start">
-      <button type="button" className="round big" aria-label="Back" onClick={onBack}><Icon name="caret-left" /></button>
+      <button type="button" className="round big back" aria-label="Back" onClick={onBack}><Icon name="caret-left" /></button>
       <h2>{title}</h2>
+      <button type="button" className="close" aria-label="Close" onClick={onBack}><Icon name="x" /></button>
     </div>
   );
 }
@@ -251,20 +257,23 @@ function ProfilePage({ name: savedName, email, hasPassword, onBack, onSave, onEm
       </section>
       <div className="grow" />
       <Problem text={error} />
-      <button
-        type="button"
-        className="btn"
-        disabled={!changed || busy}
-        onClick={async () => {
-          setBusy(true);
-          const problem = await onSave(name.trim());
-          setBusy(false);
-          setError(problem);
-          if (!problem) onBack();
-        }}
-      >
-        {busy ? "Saving…" : "Save"}
-      </button>
+      <div className="foot">
+        <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!changed || busy}
+          onClick={async () => {
+            setBusy(true);
+            const problem = await onSave(name.trim());
+            setBusy(false);
+            setError(problem);
+            if (!problem) onBack();
+          }}
+        >
+          {busy ? "Saving…" : <span>Save<span className="web-only"> changes</span></span>}
+        </button>
+      </div>
     </Page>
   );
 }
