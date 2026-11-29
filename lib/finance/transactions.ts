@@ -1,6 +1,7 @@
 import type { UserProfile } from "@/lib/config";
-import { normalizeCategory, categoryList } from "@/lib/finance/categories";
+import { normalizeCategory, validateCategoryName } from "@/lib/finance/categories";
 import { isSaneTransactionDate } from "@/lib/finance/dates";
+import { pickCategory } from "@/lib/finance/pick-category";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { CategoryRecord, TransactionDraft, TransactionRecord } from "@/lib/finance/types";
@@ -17,13 +18,13 @@ export function normalizeDrafts(
   const normalized: TransactionDraft[] = [];
   for (const draft of drafts) {
     const owned = custom.filter(item => item.userId === profile.profileId);
-    const category = normalizeCategory(draft.category, draft.transaction_type, owned);
-    if (!category) {
-      return {
-        ok: false,
-        message: `I don't know the category "${draft.category}". Use one of: ${categoryList(draft.transaction_type, owned).join(", ")}.`,
-      };
-    }
+    // A kind of spending that fits none of their categories gets its own; it's made when the payment is saved.
+    const known = normalizeCategory(draft.category, draft.transaction_type, owned);
+    const otherKind = known ? undefined : owned.find((item) => item.type !== draft.transaction_type && item.name.toLowerCase() === draft.category.trim().toLowerCase());
+    if (otherKind) return { ok: false, message: `${otherKind.name} is one of your ${otherKind.type === "income" ? "income" : "spending"} categories.` };
+    const fresh = known ? null : validateCategoryName(draft.category, draft.transaction_type, owned);
+    if (fresh && !fresh.ok) return { ok: false, message: `“${draft.category.trim()}” can’t be a category name. ${fresh.message}` };
+    const category = known ?? (fresh?.ok ? fresh.name : draft.category);
     const date = draft.date ?? today;
     if (!isSaneTransactionDate(date, today)) {
       return { ok: false, message: `I can't use ${date} as the transaction date.` };
@@ -65,6 +66,16 @@ export async function writeTransactions(input: {
         succeeded.push(existing[0]);
         continue;
       }
+      // Built-in categories need no lookup; anything else is found or made first.
+      let category = normalizeCategory(draft.category, draft.transactionType);
+      if (!category) {
+        const picked = await pickCategory({ store: input.store, userId: input.userId, raw: draft.category, type: draft.transactionType, createId: input.createId, now: input.now });
+        if (!picked.ok) {
+          failed.push({ description: draft.description, message: picked.message });
+          continue;
+        }
+        category = picked.name;
+      }
       const timestamp = input.now.toISOString();
       await input.store.appendTransaction({
         transactionId: input.createId(),
@@ -74,7 +85,7 @@ export async function writeTransactions(input: {
         type: draft.transactionType,
         amount: draft.amount,
         currency: draft.currency,
-        category: draft.category,
+        category,
         description: draft.description,
         paymentMethod: draft.paymentMethod,
         notes: draft.notes,

@@ -1,0 +1,18 @@
+{
+  "id": "new-kind-of-spending",
+  "title": "Spending that fits no category gets saved, not refused",
+  "source": "2026-11-29 redesign: Alfred makes new categories instead of asking",
+  "tags": ["logging", "categories"],
+  "now": "2026-11-29T10:00:00.000Z",
+  "name": "Ama",
+  "steps": [
+    {
+      "say": "Paid 350 for my driving lessons today",
+      "expect": { "notReply": "don't (know|have) (the|that) category|use one of|which category" }
+    },
+    { "tap": "confirm", "ifAsked": true }
+  ],
+  "final": {
+    "transactions": [{ "type": "expense", "amount": "350.00" }]
+  }
+}

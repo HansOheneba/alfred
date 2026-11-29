@@ -217,6 +217,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "Gifts and support sent to a person are expenses in People. Money lent or borrowed is a loan, not an expense or income.",
     "Rent, house contributions, and things for the home are Rent & home. A payment for another month, like November's rent paid on 30 October, uses the 1st of that month as its date and says when it was paid in the description.",
     "Membership fees are Subscriptions. Clothes, cosmetics, and car washes are Personal. Rides, fuel, and transport home are Transport. Meals and snacks are Food.",
+    "When spending clearly fits none of their categories, give it a short new category in everyday words, like Haircuts, Gym, Church or School fees, rather than Misc. The server makes the category when the payment is saved, so don't ask first or say it doesn't exist.",
     `The last seven days: ${recentDayGuide(input.today)}. A named weekday means the matching date in that list.`,
     "Use period values today, yesterday, this_week, last_week, this_month, last_month, or this_year when the user speaks relatively.",
     "For a named month such as September, set month to 1-12 and omit year unless the user states it.",
