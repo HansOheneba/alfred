@@ -62,3 +62,6 @@
 @keyframes activity-up{from{transform:translateY(32px);opacity:0}}
 @keyframes activity-in{from{transform:translateX(24px);opacity:0}}
 @media (prefers-reduced-motion:reduce){:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .scrim,:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .sheet,:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .page{animation:none}}
+/* Web: Add transaction sits at the right of the page header ("Web / Overview · Page header"), so each screen's
+   1200px page column is position:relative and this button is pinned to its top-right corner, 48px tall. */
+@media (min-width:761px){.alfred-add .fab{position:absolute;top:8px;right:0;bottom:auto;height:48px;padding:0 16px 0 12px;box-shadow:none}}
