@@ -22,7 +22,7 @@ vi.mock("@/app/auth-form", () => ({ AuthForm: (props: { mode: string }) => { io.
 vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => null, InvestmentsSkeleton: () => null, SettingsSkeleton: () => null }));
 vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, AccountsErrorState: () => null }));
 vi.mock("@/app/chat/chat-panel", async (original) => ({ ...await original<typeof import("@/app/chat/chat-panel")>(), ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
-vi.mock("@/app/dashboard/dashboard-client", () => ({ DashboardClient: (props: unknown) => { io.display("dashboard", props); return null; } }));
+vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
 vi.mock("@/app/investments/investments-client", () => ({ InvestmentsClient: (props: unknown) => { io.display("investments", props); return null; } }));
 vi.mock("@/app/settings/settings-view", () => ({ SettingsView: (props: unknown) => { io.display("settings", props); return null; } }));

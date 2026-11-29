@@ -59,8 +59,12 @@
   --cat-invest: #7254ca; --cat-invest-bg: #efeafc;
   --cat-other: #6e6878; --cat-other-bg: #f1f0f4;
 
-  /* Deep purple panels (lock-screen previews, highlights) */
+  /* Deep purple panels (Home's money card, lock-screen previews) */
   --hero: #4b2a9e;
+  --hero-ink: #ffffff;
+  --hero-muted: #d9ccff;
+  --hero-chip: #5d3db3;
+  --hero-spent: #ffc2b3;
 
   color-scheme: light;
 }
@@ -106,6 +110,10 @@
   --cat-other: #a9a3b3; --cat-other-bg: #1e1e22;
 
   --hero: #3d2a7a;
+  --hero-ink: #ffffff;
+  --hero-muted: #cfc2f7;
+  --hero-chip: #4e389a;
+  --hero-spent: #f2b3a3;
 
   color-scheme: dark;
 }

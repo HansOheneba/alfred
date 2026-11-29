@@ -22,6 +22,13 @@ export function buildOverviewSummary(ledger: Ledger) {
     group.push(row); categoryRows.set(row.category, group);
   }
   const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, monthlySeries(group, yearRange, currency).slice(-6).map(item => ({ label: item.label, spent: item.spent }))]));
+  const monthCategories: MonthCategories = {};
+  for (const row of rows) {
+    if (row.type !== "expense" || row.date < yearRange.start || row.date > yearRange.end) continue;
+    const month = row.date.slice(0, 7), list = monthCategories[month] ??= [];
+    const item = list.find(entry => entry.category === row.category);
+    if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
+  }
   const reports = Object.fromEntries((Object.keys(RANGE_LABELS) as RangePreset[]).map(preset => {
     const range = presetRange(preset, today, rows), previous = previousRange(range);
     const expenses = inRows(rows, range, currency, "expense"), income = inRows(rows, range, currency, "income");
@@ -45,10 +52,18 @@ export function buildOverviewSummary(ledger: Ledger) {
     }];
   })) as Record<RangePreset, OverviewReport>;
   return {
-    reports, categoryTrends, pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
+    reports, categoryTrends, monthCategories: sortMonthCategories(monthCategories), pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
     totalRowCount: ledger.rows.length, currencyRowCount: rows.length,
     otherCurrencyCount: ledger.rows.length - rows.length, setup: getGettingStartedState(ledger),
   };
+}
+
+/** Spending by category for each month of the last year, biggest first. Keyed by "YYYY-MM". */
+export type MonthCategories = Record<string, { category: string; minor: number }[]>;
+
+export function sortMonthCategories(months: MonthCategories): MonthCategories {
+  for (const list of Object.values(months)) list.sort((a, b) => b.minor - a.minor || a.category.localeCompare(b.category));
+  return months;
 }
 
 export type OverviewReport = {
