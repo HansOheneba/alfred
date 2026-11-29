@@ -7,6 +7,7 @@ import { InvestmentsClient, type InvestmentsData } from "@/app/investments/inves
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { zonedYmd } from "@/lib/finance/dates";
 import { loadPortfolioDetails } from "@/lib/investments/actions";
+import { putInHistory } from "@/lib/investments/put-in-history";
 import { createSupabaseInvestmentStore } from "@/lib/investments/store";
 import { loadIncludedAccountCash } from "@/lib/web/included-account-cash";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
@@ -47,15 +48,21 @@ async function InvestmentsScreen() {
   const store = createSupabaseInvestmentStore(account.settings.supabase);
 
   let data: InvestmentsData;
+  const today = zonedYmd(new Date(), account.profile.timezone);
   try {
     const [{ portfolio, contributions }, cash] = await Promise.all([
-      loadPortfolioDetails(store, ownerId, zonedYmd(new Date(), account.profile.timezone), { fetchMissing: true, missingPriceBudgetMs: MISSING_PRICE_WAIT_MS }),
+      loadPortfolioDetails(store, ownerId, today, { fetchMissing: true, missingPriceBudgetMs: MISSING_PRICE_WAIT_MS }),
       loadIncludedAccountCash(account.settings.supabase, ownerId, account.profile.currency),
     ]);
     const names = new Map(portfolio.items.map((item) => [item.investment.id, item.investment.name]));
+    const history = putInHistory(contributions.filter((item) => names.has(item.investmentId)), { today, investedGhs: portfolio.investedGhs, usdGhs: portfolio.usdGhs });
     data = {
       portfolio,
       cash,
+      today,
+      currency: account.profile.currency,
+      history: history.months,
+      thisMonthGhs: history.thisMonthGhs,
       timeZone: account.profile.timezone,
       contributions: contributions
         .filter((item) => names.has(item.investmentId))

@@ -1,0 +1,96 @@
+/* Invest, from the redesign's "Mobile / Invest" frame. Text tops out at 24px on phones. */
+.alfred-invest{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 120px;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
+.alfred-invest .i{width:1em;height:1em;flex:none;display:block}
+.alfred-invest h2,.alfred-invest p,.alfred-invest dl,.alfred-invest dd{margin:0}
+.alfred-invest button{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.alfred-invest section{display:flex;flex-direction:column;gap:12px}
+.alfred-invest .title{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.alfred-invest .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.alfred-invest .section-head>button{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--accent)}
+.alfred-invest .section-head>button .i{font-size:16px}
+.alfred-invest .section-head h2:not(.title){font-size:16px;line-height:24px;font-weight:600}
+.alfred-invest .card{list-style:none;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
+
+/* What it's worth */
+.alfred-invest .hero{display:flex;flex-direction:column;gap:16px;padding:24px 20px 20px;border-radius:28px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--card-shadow)}
+.alfred-invest .hero .left{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.alfred-invest .hero .label{font-size:12px;line-height:16px;color:var(--hero-muted)}
+.alfred-invest .hero .amount{font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.alfred-invest .hero .amount small{font-size:16px;color:var(--hero-muted)}
+.alfred-invest .gain{display:flex;align-items:center;gap:6px;margin-top:4px;padding:4px 12px 4px 8px;border-radius:999px;background:var(--hero-chip);font-size:12px;line-height:16px;font-weight:500}
+.alfred-invest .gain .i{font-size:14px}
+.alfred-invest .bars{display:flex;align-items:flex-end;gap:8px}
+.alfred-invest .bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.alfred-invest .bars b{display:block;width:100%;border-radius:8px;background:var(--hero-chip);transition:height .5s var(--ease-out,ease-out)}
+.alfred-invest .bars span{font-size:12px;line-height:16px;color:var(--hero-muted)}
+.alfred-invest .bars .now b{background:var(--hero-ink)}
+.alfred-invest .bars .now span{color:var(--hero-ink)}
+.alfred-invest .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alfred-invest .stats>div{display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px;border-radius:16px;background:var(--hero-chip)}
+.alfred-invest .stats span{font-size:12px;line-height:16px;color:var(--hero-muted)}
+.alfred-invest .stats b{font-size:16px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Alfred's note */
+.alfred-invest .nudge{display:flex;align-items:center;gap:12px;padding:14px 16px 14px 14px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow);color:var(--ink);text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-invest .nudge:active{transform:scale(.98)}
+.alfred-invest .nudge .text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:14px;line-height:20px}
+.alfred-invest .nudge .text b{font-size:16px;line-height:24px;font-weight:700}
+.alfred-invest .nudge strong{font-weight:600}
+.alfred-invest .nudge>.i{font-size:20px;color:var(--muted)}
+
+/* Where your money is */
+.alfred-invest .where{display:flex;flex-direction:column;gap:12px;padding:18px}
+.alfred-invest .where .count{font-size:12px;line-height:16px;font-weight:500}
+.alfred-invest .split{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden}
+.alfred-invest .split b{flex-basis:0;min-width:4px;background:var(--swatch)}
+.alfred-invest .where ul{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.alfred-invest .where li{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px}
+.alfred-invest .where li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-invest .where li b{font-weight:500;font-variant-numeric:tabular-nums}
+.alfred-invest i[style]{display:block;width:8px;height:8px;border-radius:999px;background:var(--swatch);flex:none}
+
+/* Your investments */
+.alfred-invest .holdings{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;box-shadow:none}
+.alfred-invest .holdings button,.alfred-invest .holdings.static li{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;text-align:left;transition:opacity .15s}
+.alfred-invest .holdings button:active{opacity:.6}
+.alfred-invest .what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:12px;line-height:16px}
+.alfred-invest .what b,.alfred-invest .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-invest .what b{font-weight:500}
+.alfred-invest .what small{font-size:12px;color:var(--muted)}
+.alfred-invest .worth{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.alfred-invest .worth small{font-size:12px;color:var(--muted)}
+.alfred-invest .up,.alfred-invest .worth small.up{color:var(--income)}
+.alfred-invest .down,.alfred-invest .worth small.down{color:var(--outgoing)}
+
+/* Nothing yet */
+.alfred-invest .start{gap:16px}
+.alfred-invest .start h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.alfred-invest .start .choose{padding-bottom:0}
+
+/* One investment */
+.alfred-invest .pill{display:flex;align-items:center;gap:6px;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-size:14px;line-height:20px;font-weight:600;color:var(--accent)}
+.alfred-invest .pill .i{font-size:16px}
+.alfred-invest .invest-summary{display:flex;flex-direction:column;gap:12px;padding:20px 16px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
+.alfred-invest .invest-summary .head{display:flex;align-items:center;gap:12px}
+.alfred-invest .big-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--cat-invest-bg);color:var(--cat-invest);font-size:24px;flex:none}
+.alfred-invest .invest-summary .name{display:flex;flex-direction:column;flex:1;min-width:0}
+.alfred-invest .invest-summary .name b{font-size:16px;line-height:24px;font-weight:600}
+.alfred-invest .invest-summary .name small{font-size:12px;line-height:16px;color:var(--muted)}
+.alfred-invest .tag{flex:none;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:12px;line-height:16px;font-weight:500}
+.alfred-invest .worth-now{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.alfred-invest .worth-now b{font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.alfred-invest .worth-now span{font-size:14px;line-height:20px;color:var(--muted)}
+.alfred-invest .source{font-size:12px;line-height:16px;color:var(--faint)}
+.alfred-invest .invest-summary dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:12px;border-top:1px solid var(--line)}
+.alfred-invest .invest-summary dt{font-size:12px;line-height:16px;color:var(--muted)}
+.alfred-invest .invest-summary dd{font-size:14px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.alfred-invest .matures{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:var(--surface-2);font-size:14px;line-height:20px}
+.alfred-invest .matures .i{font-size:18px;color:var(--muted)}
+.alfred-invest .matures a{color:var(--accent);font-weight:500}
+.alfred-invest .update,.alfred-invest .add-investment{display:flex;flex-direction:column;gap:16px}
+.alfred-invest .add-investment{gap:20px}
+.alfred-invest .budget-amount{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;border:2px solid var(--accent);border-radius:16px;background:var(--surface)}
+.alfred-invest .budget-amount span{font-size:16px;line-height:24px;font-weight:600;color:var(--muted)}
+.alfred-invest .budget-amount input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;box-shadow:none;color:var(--ink);font-family:inherit;font-size:20px;line-height:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.alfred-invest .pair-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.alfred-invest .alfred-add .scrim{z-index:95}
