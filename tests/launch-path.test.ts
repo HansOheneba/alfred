@@ -66,7 +66,9 @@ describe("installed app launch at /", () => {
 describe("signed-in reads", () => {
   it("verifies the session from its claims without an Auth server round trip", async () => {
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email } } });
-    expect(await getAuthUser()).toEqual(user);
+    expect(await getAuthUser()).toEqual({ ...user, hasPassword: false });
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email, user_metadata: { has_password: true } } } });
+    expect(await getAuthUser()).toEqual({ ...user, hasPassword: true });
     mocks.getClaims.mockResolvedValue({ data: null });
     expect(await getAuthUser()).toBeNull();
   });

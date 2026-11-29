@@ -242,7 +242,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
 }) {
   const chat = current === "chat";
   /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
-  const redesigned = current === "dashboard" || current === "activity" || current === "budgets" || current === "investments" || current === "chat";
+  const redesigned = current === "dashboard" || current === "activity" || current === "budgets" || current === "investments" || current === "chat" || current === "settings";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);

@@ -146,7 +146,7 @@ export function SettingsView({
     <div className="alfred-settings mx-auto w-full max-w-5xl px-4 py-6 pb-20 sm:py-8" data-mobile-section-open={mobileSectionOpen}>
       <header className="alfred-settings-heading mb-6">
         <h1 className="font-display text-2xl font-medium leading-tight tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted">How Alfred knows you, what he keeps track of, and where he can reach you.</p>
+        <p className="mt-1 text-sm text-muted">Everything else Alfred keeps track of.</p>
       </header>
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">

@@ -36,5 +36,7 @@ export async function getAuthUser() {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
-  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+  const metadata = claims.user_metadata as { has_password?: unknown } | undefined;
+  // Set when they save a password in Settings, so the profile can say "Change" rather than "Add a password".
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null, hasPassword: metadata?.has_password === true };
 }
