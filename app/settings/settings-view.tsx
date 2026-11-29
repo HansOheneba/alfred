@@ -65,7 +65,10 @@ export function SettingsView({
   home,
   ownerId,
   refreshKey = "provided",
+  only,
 }: {
+  /** Shows just this one section, with no list of the others. */
+  only?: SettingsSectionId;
   initial: AccountSettings;
   ledger?: Ledger;
   botUsername?: string | null;
@@ -73,7 +76,7 @@ export function SettingsView({
   ownerId?: string;
   refreshKey?: string;
 }) {
-  const [section, setSection] = useState<SettingsSectionId>("profile");
+  const [section, setSection] = useState<SettingsSectionId>(only ?? "profile");
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
   const [form, setForm] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -86,6 +89,7 @@ export function SettingsView({
 
   // Deep links such as /settings#budgets open the matching section.
   useEffect(() => {
+    if (only) return;
     const fromHash = () => {
       const next = resolveSettingsSection(window.location.hash);
       if (next) setSection(next);
@@ -98,7 +102,7 @@ export function SettingsView({
       window.removeEventListener("hashchange", fromHash);
       window.removeEventListener("popstate", fromHash);
     };
-  }, []);
+  }, [only]);
 
   function choose(id: SettingsSectionId) {
     setSection(id);
@@ -143,18 +147,20 @@ export function SettingsView({
   const saveBar = <SaveBar dirty={dirty} state={save} onSave={() => void submit()} onReset={() => setForm(saved)} />;
 
   return (
-    <div className="alfred-settings mx-auto w-full max-w-5xl px-4 py-6 pb-20 sm:py-8" data-mobile-section-open={mobileSectionOpen}>
-      <header className="alfred-settings-heading mb-6">
-        <h1 className="font-display text-2xl font-medium leading-tight tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted">Everything else Alfred keeps track of.</p>
-      </header>
+    <div className="alfred-settings mx-auto w-full max-w-5xl px-4 py-6 pb-20 sm:py-8" data-mobile-section-open={only ? true : mobileSectionOpen} data-only={only}>
+      {only ? null : (
+        <header className="alfred-settings-heading mb-6">
+          <h1 className="font-display text-2xl font-medium leading-tight tracking-tight">Settings</h1>
+          <p className="mt-1 text-sm text-muted">Everything else Alfred keeps track of.</p>
+        </header>
+      )}
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <SettingsNavigation section={section} onChoose={choose} statuses={settingsNavigationStatuses(saved, bank.value?.bank)} />
+        {only ? null : <SettingsNavigation section={section} onChoose={choose} statuses={settingsNavigationStatuses(saved, bank.value?.bank)} />}
 
         <div id="alfred-settings-detail" role="region" aria-label={SETTINGS_SECTIONS.find(item => item.id === section)?.label ?? "Settings"} className="alfred-settings-detail min-w-0 flex-1">
-          <Button variant="ghost" className="alfred-settings-mobileBack" onClick={showSections}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Back to settings</Button>
-          <p className="alfred-settings-context">{SETTINGS_SECTION_DESCRIPTIONS[section]}</p>
+          {only ? null : <Button variant="ghost" className="alfred-settings-mobileBack" onClick={showSections}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Back to settings</Button>}
+          {only ? null : <p className="alfred-settings-context">{SETTINGS_SECTION_DESCRIPTIONS[section]}</p>}
           {section === "profile" ? (
             <Card title="Profile">
               <div className="grid gap-4 sm:grid-cols-2">

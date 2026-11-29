@@ -3,13 +3,10 @@ import { Suspense } from "react";
 
 import { BudgetsScreen } from "@/app/budgets/budgets";
 import { AppShell } from "@/app/components/app-shell";
-import type { UpcomingBill } from "@/lib/finance/bills";
 import type { LedgerBudget } from "@/lib/web/ledger";
 
 const budget = (n: number, period: string, category: string, budgetMinor: number, spentMinor: number): LedgerBudget =>
   ({ budgetId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, period, category, amount: (budgetMinor / 100).toFixed(2), currency: "GHS", budgetMinor, spentMinor, remainingMinor: Math.max(0, budgetMinor - spentMinor) });
-const bill = (id: string, name: string, renewalDate: string, amount: string | null): UpcomingBill =>
-  ({ id, name, nextDate: renewalDate, renewalDate, amount, currency: "GHS", cadence: "monthly", active: true } as UpcomingBill);
 
 /** Budgets with the design's made-up numbers, for checking it without signing in. Never in a production build. */
 export default function BudgetsStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
@@ -33,7 +30,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         currency="GHS"
         today="2026-11-29"
         budgets={budgets}
-        upcoming={[bill("b1", "Rent", "2026-12-01", "2200.00"), bill("b2", "Netflix", "2026-12-03", "65.00"), bill("b3", "ECG prepaid", "2026-12-05", null)]}
         used={["Groceries", "Transport", "Eating out", "Utilities", "Haircuts"]}
       />
     </AppShell>

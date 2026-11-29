@@ -34,18 +34,19 @@ describe("which check-in round is due", () => {
     expect(dueCheckin(owner(), at("07:59"))).toBeNull();
   });
 
-  it("repeats every 30 minutes for two hours, with Telegram once more after an hour", () => {
-    expect(dueCheckin(owner(), at("08:29"))).toMatchObject({ round: 0 });
-    expect(dueCheckin(owner(), at("08:31"))).toMatchObject({ round: 1, channels: ["push"] });
-    expect(dueCheckin(owner(), at("09:01"))).toMatchObject({ round: 2, channels: ["push", "telegram"] });
-    expect(dueCheckin(owner({ strength: "wont_let_go" }), at("09:31"))).toMatchObject({ round: 3, channels: ["push"] });
-    expect(dueCheckin(owner(), at("10:29"))).toMatchObject({ round: 4 });
-    expect(dueCheckin(owner(), at("10:30"))).toBeNull();
+  it("repeats every 15 minutes for two hours, with Telegram once more after an hour", () => {
+    expect(dueCheckin(owner(), at("08:14"))).toMatchObject({ round: 0 });
+    expect(dueCheckin(owner(), at("08:16"))).toMatchObject({ round: 1, channels: ["push"] });
+    expect(dueCheckin(owner(), at("08:31"))).toMatchObject({ round: 2, channels: ["push"] });
+    expect(dueCheckin(owner(), at("09:01"))).toMatchObject({ round: 4, channels: ["push", "telegram"] });
+    expect(dueCheckin(owner({ strength: "wont_let_go" }), at("09:31"))).toMatchObject({ round: 6, channels: ["push"] });
+    expect(dueCheckin(owner(), at("10:14"))).toMatchObject({ round: 8 });
+    expect(dueCheckin(owner(), at("10:15"))).toBeNull();
   });
 
   it("asks once for gentle reminders", () => {
     expect(dueCheckin(owner({ strength: "gentle" }), at("08:05"))).toMatchObject({ round: 0 });
-    expect(dueCheckin(owner({ strength: "gentle" }), at("08:31"))).toBeNull();
+    expect(dueCheckin(owner({ strength: "gentle" }), at("08:16"))).toBeNull();
   });
 
   it("moves on when the next check-in starts, and skips turned-off ones", () => {
@@ -68,7 +69,7 @@ describe("which check-in round is due", () => {
 
   it("needs somewhere to send it", () => {
     expect(dueCheckin(owner({ hasPush: false, chatId: null }), at("08:05"))).toBeNull();
-    expect(dueCheckin(owner({ hasPush: false }), at("08:31"))).toBeNull();
+    expect(dueCheckin(owner({ hasPush: false }), at("08:16"))).toBeNull();
   });
 });
 
@@ -133,12 +134,12 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     expect(push).toHaveBeenCalledOnce();
     expect(push.mock.calls[0][2]).toBe("Morning, Ama! Anything to log from last night?");
 
-    await deliverCheckins({ settings, now: at("08:31"), senders: senders() });
+    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
     await deliverCheckins({ settings, now: at("09:02"), senders: senders() });
     expect(await sends()).toEqual([
       { round: 0, channel: "push" }, { round: 0, channel: "telegram" },
       { round: 1, channel: "push" },
-      { round: 2, channel: "push" }, { round: 2, channel: "telegram" },
+      { round: 4, channel: "push" }, { round: 4, channel: "telegram" },
     ]);
   });
 

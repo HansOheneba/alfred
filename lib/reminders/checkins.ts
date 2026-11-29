@@ -17,7 +17,7 @@ export type CheckinOwner = {
 export type DueCheckin = {
   ownerId: string;
   slot: ReminderKind;
-  /** 0 is the check-in itself; each later round is 30 minutes on. */
+  /** 0 is the check-in itself; each later round is 15 minutes on. */
   round: number;
   localDate: string;
   /** Minutes after local midnight the check-in was set for. */
@@ -26,13 +26,13 @@ export type DueCheckin = {
 };
 
 /** Minutes between repeats. */
-export const ROUND_MINUTES = 30;
+export const ROUND_MINUTES = 15;
 /** Repeats go on for two hours at most. */
-const LAST_ROUND = 4;
+const LAST_ROUND = 8;
 /** No repeats from 10 PM local; the check-in itself still goes out. */
 const QUIET_FROM = 22 * 60;
 /** Telegram asks again when a check-in is still unanswered after an hour. */
-const TELEGRAM_ROUND = 2;
+const TELEGRAM_ROUND = 4;
 
 export function localMinute(now: Date, timeZone: string): { date: string; minute: number } {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
@@ -44,7 +44,7 @@ export function localMinute(now: Date, timeZone: string): { date: string; minute
 /**
  * The rules, by how hard someone asked Alfred to push:
  * - Gentle: one notification at the check-in's time.
- * - Persistent: that, then again every 30 minutes until they answer.
+ * - Persistent: that, then again every 15 minutes until they answer.
  * - Won't let go: the same repeats, and the app goes full screen at the
  *   check-in's time until they answer (see CheckinTakeover).
  * Each check-in stands alone: answering 8 AM doesn't answer 1 PM.

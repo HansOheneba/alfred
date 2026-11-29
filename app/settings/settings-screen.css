@@ -61,7 +61,9 @@
 .alfred-prefs .secret button{position:absolute;top:0;right:4px;display:grid;place-items:center;width:44px;height:48px;font-size:20px;color:var(--muted)}
 .alfred-prefs .secret button[aria-pressed=true]{color:var(--accent)}
 
-/* Check-in rows */
-.alfred-prefs .check-in{gap:8px}
-.alfred-prefs .check-in input[type=time]{flex:none;width:auto;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font-family:inherit;font-size:14px;font-variant-numeric:tabular-nums}
-.alfred-prefs .check-in input[type=time]:disabled{opacity:.45}
+/* Check-in rows: the time under the name opens the time picker */
+.alfred-prefs .tile-lg.rent{background:var(--cat-rent-bg);color:var(--cat-rent)}
+.alfred-prefs .check-in .when{display:flex;flex-direction:column;flex:1;min-width:0}
+.alfred-prefs .check-in .time{position:relative;align-self:flex-start;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums;cursor:pointer}
+.alfred-prefs .check-in .time input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
+.alfred-prefs .check-in .time:focus-within span{color:var(--accent)}

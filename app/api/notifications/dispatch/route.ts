@@ -28,7 +28,7 @@ export async function POST(request:Request):Promise<Response> {
       // unhealthy so settings and new push opt-ins cannot claim full recovery.
       throw new Error("Private payment mention recovery could not complete.");
     });
-    // Check-ins repeat every 30 minutes, so they ride on this frequent run. A
+    // Check-ins repeat every 15 minutes, so they ride on this frequent run. A
     // failure here never blocks payment and message notifications.
     const checkins=await deliverCheckins({settings,now:new Date(),senders:checkinSenders(telegramSender()),deadlineAt:Math.min(Date.now()+15_000,deadlineAt-40_000)}).catch(()=>{
       logError("checkins",new Error("Check-ins could not complete."));

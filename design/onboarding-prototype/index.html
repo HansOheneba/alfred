@@ -766,7 +766,7 @@ function runCheckins() {
 window.addEventListener('resize', () => sunT != null && placeSun(sunT));
 
 /* ---------- Reminders ---------- */
-const LEVELS = [{n: 'Gentle', v: 'Once'}, {n: 'Persistent', v: 'Every 30 min'}, {n: "Won't let go", v: 'Full screen'}];
+const LEVELS = [{n: 'Gentle', v: 'Once'}, {n: 'Persistent', v: 'Every 15 min'}, {n: "Won't let go", v: 'Full screen'}];
 let level = 2;
 function renderLevels() {
   $('#levels').innerHTML = LEVELS.map((l, i) => `<button class="lvl${i === level ? ' on' : ''}" role="radio" aria-checked="${i === level}" data-i="${i}"><i class="dot"></i><span class="n">${l.n}</span><span class="v">${l.v}</span></button>`).join('');

@@ -163,7 +163,7 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
 const noSubscription = () => () => {};
 const todayLabel = () => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
-const LEVELS = [{ name: "Gentle", how: "Once" }, { name: "Persistent", how: "Every 30 min" }, { name: "Won't let go", how: "Full screen" }] as const;
+const LEVELS = [{ name: "Gentle", how: "Once" }, { name: "Persistent", how: "Every 15 min" }, { name: "Won't let go", how: "Full screen" }] as const;
 
 export function RemindersScreen({ active, level, onLevel, saving, error, onFinish }: {
   active: boolean;
