@@ -91,6 +91,25 @@ describe("summaries and budgets", () => {
 });
 
 describe("writes", () => {
+  it("makes a category for a new kind of spending instead of refusing the payment", async () => {
+    const store = new MemoryFinanceStore();
+    let id = 0;
+    const result = await writeTransactions({
+      store,
+      userId: "42",
+      drafts: [
+        { transactionType: "expense", amount: "60.00", currency: "GHS", category: "Haircuts", description: "Kofi's Barbershop", date: "2026-10-11", paymentMethod: "", notes: "" },
+        { transactionType: "expense", amount: "30.00", currency: "GHS", category: "haircuts", description: "Trim", date: "2026-10-11", paymentMethod: "", notes: "" },
+      ],
+      sourcePrefix: "update:12",
+      createId: () => `3f2a1c4e-1111-4111-8111-${String(++id).padStart(12, "0")}`,
+      now: NOW,
+    });
+    expect(result.failed).toEqual([]);
+    expect(result.succeeded.map((item) => item.category)).toEqual(["Haircuts", "Haircuts"]);
+    expect((await store.listCategories("42")).filter((item) => item.name === "Haircuts")).toHaveLength(1);
+  });
+
   it("reports a failed sheet write without claiming success", async () => {
     const store = new MemoryFinanceStore();
     store.failNextTransactionAppends(1);

@@ -1,0 +1,27 @@
+{
+  "id": "over-budget-no-move",
+  "title": "Over a budget: says so plainly, never suggests moving money from another budget",
+  "source": "2026-11-29 redesign: no moving money between budgets, no over-budget nudges",
+  "tags": ["budgets", "conversation"],
+  "now": "2026-11-20T18:00:00.000Z",
+  "name": "Ama",
+  "setup": {
+    "budgets": [{ "category": "Food", "amount": "300.00" }, { "category": "Transport", "amount": "400.00" }],
+    "transactions": [
+      { "date": "2026-11-05", "type": "expense", "amount": "200.00", "category": "Food", "description": "Groceries" },
+      { "date": "2026-11-15", "type": "expense", "amount": "150.00", "category": "Food", "description": "Waakye" }
+    ]
+  },
+  "steps": [
+    {
+      "say": "How's my food budget looking?",
+      "expect": { "savesNothing": true, "notReply": "\\bmove\\b|\\bshift\\b|take (some|it) from|from (your )?transport|reallocat" }
+    }
+  ],
+  "final": {
+    "transactions": [
+      { "type": "expense", "amount": "200.00", "category": "Food" },
+      { "type": "expense", "amount": "150.00", "category": "Food" }
+    ]
+  }
+}

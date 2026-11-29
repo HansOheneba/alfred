@@ -25,7 +25,8 @@ describe("custom category consumers", () => {
     const income = await store.createCategory(category("42", "Royalties", "income"));
     const draft = { transaction_type: "expense" as const, amount: "25.00", currency: "GHS", category: "shopping", description: "Fictional shopping" };
     expect(normalizeDrafts([draft], profile(), "2026-10-11", [own, foreign, income])).toMatchObject({ ok: true, drafts: [{ category: "Shopping" }] });
-    expect(normalizeDrafts([{ ...draft, category: "Foreign category" }], profile(), "2026-10-11", [own, foreign]).ok).toBe(false);
+    // Another person's category is never reused: the same name becomes this owner's own new category when the payment is saved.
+    expect(normalizeDrafts([{ ...draft, category: "Foreign category" }], profile(), "2026-10-11", [own, foreign])).toMatchObject({ ok: true, drafts: [{ category: "Foreign category" }] });
     expect(normalizeDrafts([{ ...draft, category: "Royalties" }], profile(), "2026-10-11", [income]).ok).toBe(false);
   });
 

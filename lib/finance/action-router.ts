@@ -678,19 +678,19 @@ async function overview(
   const incomeTotals = totalsByCurrency(income);
   const expenseTotals = totalsByCurrency(expenses);
   const lines = [
-    `Financial summary (${formatRangeLabel(resolved.range)})`,
+    `Your money (${formatRangeLabel(resolved.range)})`,
     "",
-    "Income:",
-    formatMoneyLines(incomeTotals, "No recorded income."),
+    "Came in:",
+    formatMoneyLines(incomeTotals, "Nothing logged yet."),
     "",
-    "Expenses:",
-    formatMoneyLines(expenseTotals, "No recorded expenses."),
+    "Spent:",
+    formatMoneyLines(expenseTotals, "Nothing logged yet."),
     "",
-    "Recorded cash flow:",
-    formatMoneyLines(netByCurrency(incomeTotals, expenseTotals), "No recorded cash flow."),
+    "Left over:",
+    formatMoneyLines(netByCurrency(incomeTotals, expenseTotals), "Nothing logged yet."),
   ];
   const categories = formatCategoryLines(totalsByCategory(expenses));
-  if (categories.length > 0) lines.push("", "Expenses by category:", ...categories);
+  if (categories.length > 0) lines.push("", "Where it went:", ...categories);
   const budgets = await ctx.store.listBudgets(userId);
   if (budgets.length > 0) {
     lines.push("", "Budgets:");
