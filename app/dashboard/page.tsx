@@ -66,7 +66,7 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         monthly={overview.summary.monthly}
         monthCategories={overview.summary.monthCategories}
         budgets={overview.ledger.budgets}
-        recent={overview.firstPage.rows.slice(0, 4)}
+        recent={overview.firstPage.rows.slice(0, 6)}
         hasPayments={overview.summary.totalRowCount > 0}
       />
     </AppShell>
