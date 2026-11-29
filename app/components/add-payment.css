@@ -1,0 +1,33 @@
+/* Adding a payment, from the redesign's "Mobile / Add transaction" and "New category" frames. */
+
+/* Tell Alfred or fill it in */
+.alfred-add .choose-title{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.alfred-add .choose{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-bottom:16px}
+.alfred-add .option{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:20px 16px;border-radius:24px;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;text-align:left;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-add .option:active{transform:scale(.97)}
+.alfred-add .option.alfred{background:var(--hero);color:var(--hero-ink)}
+.alfred-add .option.myself{background:var(--surface-2);color:var(--ink)}
+.alfred-add .icon-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--surface);font-size:24px}
+
+/* The amount reads first */
+.alfred-add .amount-input input::placeholder{color:var(--faint)}
+
+/* Couldn't save */
+.alfred-add .not-saved{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 14px;border-radius:999px;background:var(--outgoing-soft);color:var(--outgoing);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
+.alfred-add .not-saved .i{font-size:18px}
+.alfred-add .not-saved span{flex:1;min-width:0}
+.alfred-add .not-saved button{color:var(--accent);font-weight:500}
+
+/* New category */
+.alfred-add .name-input{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px 0 10px;border:2px solid var(--accent);border-radius:16px;background:var(--surface);box-sizing:border-box}
+.alfred-add .name-input .tile{width:32px;height:32px;border-radius:10px;font-size:18px}
+.alfred-add .field-block .name-input input{flex:1;height:100%;padding:0;border:0;border-radius:0;outline:0}
+.alfred-add .field-block .name-input input:focus{border:0;padding:0}
+.alfred-add .icon-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.alfred-add .icon-grid button{display:grid;place-items:center;aspect-ratio:1;border:2px solid transparent;border-radius:12px;background:var(--surface-2);color:var(--ink);font-size:18px;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-add .icon-grid button:active{transform:scale(.94)}
+.alfred-add .icon-grid button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.alfred-add .swatches{display:flex;justify-content:space-between;gap:8px}
+.alfred-add .swatches button{width:36px;height:36px;border-radius:999px;background:var(--fg);box-shadow:inset 0 0 0 0 var(--surface);transition:box-shadow .15s,transform .15s var(--ease-out,ease-out)}
+.alfred-add .swatches button:active{transform:scale(.94)}
+.alfred-add .swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--surface),0 0 0 2px var(--fg)}

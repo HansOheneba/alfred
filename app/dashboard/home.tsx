@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { categoryLook, toneStyle } from "@/app/components/category-look";
+import { AddPayment } from "@/app/components/add-payment";
+import { useCategoryLook } from "@/app/components/category-catalog";
+import { toneStyle } from "@/app/components/category-look";
 import { money, plain } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
@@ -48,6 +51,8 @@ function dayLabel(date: string, today: string): string {
 }
 
 export function HomeScreen({ currency, today, monthly, monthCategories, budgets, recent, hasPayments }: HomeProps) {
+  const categoryLook = useCategoryLook();
+  const router = useRouter();
   const thisMonth = today.slice(0, 7);
   const first = monthly[0]?.month ?? thisMonth;
   const [month, setMonth] = useState(thisMonth);
@@ -156,7 +161,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
         </section>
       ) : null}
 
-      {hasPayments ? <Link href="/chat" className="add"><Icon name="plus" />Add transaction</Link> : null}
+      {hasPayments ? <AddPayment currency={currency} today={today} used={(monthCategories[thisMonth] ?? []).map((item) => item.category)} methods={[...new Set(recent.map((row) => row.paymentMethod.trim()).filter(Boolean))]} onSaved={() => router.refresh()} /> : null}
 
       {picking ? <MonthPicker month={month} first={first} last={thisMonth} onPick={(value) => { setMonth(value); setPicking(false); }} onClose={() => setPicking(false)} /> : null}
     </div>

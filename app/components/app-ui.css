@@ -326,7 +326,8 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-app-redesign .alfred-ui-header { display:none; }
   .alfred-app-redesign .alfred-ui-main { padding-top:calc(12px + env(safe-area-inset-top)); }
 }
-html:not([data-theme="dark"]) .alfred-app-redesign { --bg: #ffffff; }
+/* Redesigned screens use the theme's own colours, not the older app's grey-green overrides above. */
+.alfred-app.alfred-app-redesign { --bg: inherit; --surface-2: inherit; --line: inherit; --line-strong: inherit; --muted: inherit; --faint: inherit; }
 
 /* Redesign tabs: filled two-tone icons; the current tab turns purple with no background. */
 .alfred-navIcon { width: 20px; height: 20px; flex-shrink: 0; }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as saveBudget } from "@/app/api/budgets/route";
-import { PATCH as editTransaction } from "@/app/api/transactions/route";
+import { PATCH as editTransaction, POST as addTransaction } from "@/app/api/transactions/route";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { normalizeDrafts } from "@/lib/finance/transactions";
 import { trackTurnData } from "@/lib/conversation/turn-data";
@@ -39,14 +39,48 @@ describe("custom category consumers", () => {
     for (const name of ["Private category", "Invented category"]) expect((await saveBudget(request("POST", { ...input, category: name }))).status).toBe(400);
   });
 
-  it("validates custom categories when editing a native transaction", async () => {
+  it("keeps edits to categories the owner has", async () => {
     await store.createCategory(category());
     await store.createCategory(category("99", "Private category"));
     const row = await store.appendTransaction(expense());
     expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Shopping" } }))).status).toBe(200);
     expect((await store.listTransactions("42"))[0].category).toBe("Shopping");
-    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Private category" } }))).status).toBe(400);
-    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Shopping", transactionType: "income" } }))).status).toBe(400);
+    // Another person's category is never reused: the edit makes a category of this person's own instead.
+    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Private category" } }))).status).toBe(200);
+    const own = (await store.listCategories("42")).find(item => item.name === "Private category");
+    expect(own?.categoryId).not.toBe("99-Private category");
+    expect((await store.listCategories("99")).map(item => item.name)).toEqual(["Private category"]);
+    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "" } }))).status).toBe(400);
+  });
+
+  it("adds a payment filled in by hand, once per request id", async () => {
+    const body = { requestId: "7f9c2a52-3b0e-4c4b-9d3c-1a2b3c4d5e6f", transactionType: "expense", amount: "48", description: "Bolt to work", category: "transport", paymentMethod: "MoMo", date: "2026-10-11" };
+    expect((await addTransaction(request("POST", body))).status).toBe(200);
+    expect((await addTransaction(request("POST", body))).status).toBe(200);
+    const rows = (await store.listTransactions("42")).filter(item => item.status === "active");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ amount: "48.00", category: "Transport", description: "Bolt to work", paymentMethod: "MoMo", transactionDate: "2026-10-11", type: "expense" });
+  });
+
+  it("makes a new category with its icon and colour when a payment names one", async () => {
+    const response = await addTransaction(request("POST", { requestId: "0d6f1e3a-8c47-4f2b-a5d9-6e7f8a9b0c1d", transactionType: "expense", amount: "60.00", description: "Kofi's", category: "Haircuts", categoryStyle: { icon: "scissors", tone: "rent" } }));
+    expect(response.status).toBe(200);
+    expect(await store.listCategories("42")).toMatchObject([{ name: "Haircuts", type: "expense", icon: "scissors", tone: "rent" }]);
+    expect((await store.listTransactions("42"))[0].category).toBe("Haircuts");
+  });
+
+  it("turns away a bad amount or a made-up icon without saving", async () => {
+    const base = { requestId: "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d", transactionType: "expense", description: "Lunch", category: "Food" };
+    expect((await addTransaction(request("POST", { ...base, amount: "-5" }))).status).toBe(400);
+    expect((await addTransaction(request("POST", { ...base, amount: "5", categoryStyle: { icon: "rocket" } }))).status).toBe(400);
+    expect(await store.listTransactions("42")).toHaveLength(0);
+  });
+
+  it("makes a new category when an edit moves a payment into one", async () => {
+    const row = await store.appendTransaction(expense());
+    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Haircuts", categoryStyle: { icon: "scissors" } } }))).status).toBe(200);
+    expect((await store.listTransactions("42"))[0].category).toBe("Haircuts");
+    expect(await store.listCategories("42")).toMatchObject([{ name: "Haircuts", icon: "scissors" }]);
   });
 
   it("changes how a payment was paid", async () => {

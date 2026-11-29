@@ -12,6 +12,9 @@ export type CategoryRecord = {
   type: TransactionType;
   createdAt: string;
   rowNumber: number;
+  /** Chosen when someone makes the category themselves; otherwise the look comes from the name. */
+  icon?: string | null;
+  tone?: string | null;
 };
 
 export type TransactionRecord = {
