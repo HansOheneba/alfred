@@ -45,9 +45,11 @@ type ServerMessage = {
   actionId?: string | null;
 };
 
-const QUICK_ACTIONS: (Suggestion & { description: string; tone: "expense" | "income" })[] = [
-  { label: "Record an expense", description: "Start with something you spent.", text: "Spent ", fill: true, tone: "expense" },
-  { label: "Record income", description: "A payday, a side gig, a little extra.", text: "Received ", fill: true, tone: "income" },
+/** Ways to start a first chat. The examples go in the message box to change before sending; only the question sends. */
+const STARTERS: Suggestion[] = [
+  { label: "Spent 30 on kenkey", text: "Spent 30 on kenkey", fill: true },
+  { label: "Got paid today", text: "Got paid ", fill: true },
+  { label: "What can you do?", text: "What can you do?" },
 ];
 
 
@@ -602,11 +604,11 @@ export function ChatPanel({
             <div className="alfred-production-chat-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
               {visibleMessages.map((message, index) => message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
-                  <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-6" /><span>Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
+                  <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
                   <div className="alfred-production-chat-assistantContent">
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
-                      <RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} />
+                      <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
                     ) : message.actionId && !message.settled ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
@@ -618,7 +620,7 @@ export function ChatPanel({
                         </div>
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
-                    ) : <MessageText text={message.text} />}
+                    ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} /></div>}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
@@ -639,20 +641,11 @@ export function ChatPanel({
         </div>
 
         <div className="alfred-production-chat-composeArea">
-          {showWelcome ? <header className="alfred-production-chat-welcome">
-            <div className="alfred-production-chat-welcomeEmblem"><AlfredMark size="size-16 alfred-production-chat-welcomeMark" /></div>
-            <h2>{name.trim() ? <>Hey, <span>{name.trim()}.</span></> : "Hey there."}</h2>
-            <p>A purchase, a payday, a plan. Where shall we start?</p>
-          </header> : null}
-          {showWelcome ? <div className="alfred-production-chat-quickActions" role="group" aria-label="Start recording your money">
-            {QUICK_ACTIONS.map((suggestion) => <button key={suggestion.label} type="button" data-tone={suggestion.tone} aria-label={suggestion.label} aria-describedby={`alfred-start-${suggestion.tone}`} disabled={busy} onClick={() => pickSuggestion(suggestion)}>
-              <span className="alfred-production-chat-actionIcon"><ChatIcon>{suggestion.tone === "expense" ? <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 7h6m-6 4h4"/></> : <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8v8m3-5-3-3-3 3"/></>}</ChatIcon></span>
-              <span className="alfred-production-chat-actionCopy"><strong>{suggestion.label}</strong><span id={`alfred-start-${suggestion.tone}`}>{suggestion.description}</span></span>
-            </button>)}
-            <Link href="/accounts?add=1" data-tone="account" aria-label="Add account" aria-describedby="alfred-start-account">
-              <span className="alfred-production-chat-actionIcon"><ChatIcon><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M16 14h3M7 5V3h11"/></ChatIcon></span>
-              <span className="alfred-production-chat-actionCopy"><strong>Add account <span className="alfred-production-chat-actionArrow" aria-hidden="true">↗</span></strong><span id="alfred-start-account">Bring your balances into the picture.</span></span>
-            </Link>
+          {showWelcome ? <div className="alfred-production-chat-welcome">
+            <div className="alfred-production-chat-greeting"><AlfredMark size="size-7" /><p>{name.trim() ? `Hi ${name.trim()}, I’m Alfred.` : "Hi, I’m Alfred."} Tell me what you spend, in your own words.</p></div>
+            <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">
+              {STARTERS.map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}
+            </div>
           </div> : null}
           {initialQuestion && text === initialQuestion ? <p className="alfred-production-chat-handoff"><ChatIcon><path d="m5 12 4 4L19 6" /></ChatIcon>Question from your dashboard. Review it below, then send when ready.</p> : null}
           {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
@@ -661,14 +654,13 @@ export function ChatPanel({
             <label className="sr-only" htmlFor="alfred-message">Message Alfred</label>
             <div className="alfred-production-chat-composerRow">
               <button className={buttonClassName({ variant: "ghost", size: "icon" })} type="button" disabled={busy || !sendingAllowed} onClick={() => fileRef.current?.click()} aria-label="Attach a screenshot" title="Attach a screenshot"><ChatIcon><path d="M12 5v14M5 12h14" /></ChatIcon></button>
-              <textarea ref={inputRef} id="alfred-message" value={text} maxLength={2000} rows={1} placeholder="Tell me what happened…" aria-describedby="alfred-compose-hint" enterKeyHint="send" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+              <textarea ref={inputRef} id="alfred-message" value={text} maxLength={2000} rows={1} placeholder="Tell Alfred about a payment…" aria-describedby="alfred-compose-hint" enterKeyHint="send" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadImage(file); }} />
               <button type="submit" disabled={busy || !sendingAllowed || text.trim().length === 0} aria-label="Send" className={buttonClassName({ variant: "primary", size: "icon", className: "alfred-production-chat-send" })}><span className="sr-only">Send</span><ChatIcon><path d="M12 19V5m-6 6 6-6 6 6" /></ChatIcon></button>
             </div>
             <span id="alfred-compose-hint" className="sr-only">Enter to send · Shift + Enter for a new line</span>
           </form>
           {error && empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
-          {!empty ? <p className="alfred-production-chat-disclaimer">Alfred can make mistakes. Check anything important.</p> : null}
         </div>
       </section>
 

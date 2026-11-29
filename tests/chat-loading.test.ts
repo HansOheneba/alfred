@@ -129,7 +129,8 @@ describe("optional Chat finance context", () => {
 
   it("still offers a first conversation without claiming an unknown financial state is empty", () => {
     const markup = renderPanel({ ownerId: OWNER, name: "Fictional reviewer", initialMessages: [], ledger: null });
-    expect(markup).toContain("A purchase, a payday, a plan. Where shall we start?");
+    expect(markup).toContain("Hi Fictional reviewer, I’m Alfred. Tell me what you spend, in your own words.");
+    expect(markup).toContain(">What can you do?</button>");
     expect(markup).toContain('id="alfred-message"');
     expect(markup).toContain('aria-label="Show conversation context" aria-haspopup="dialog"');
     expect(markup).not.toContain("GH₵0.00");
