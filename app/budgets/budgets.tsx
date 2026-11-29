@@ -52,7 +52,8 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
   const spent = mine.reduce((sum, item) => sum + item.spentMinor, 0);
   const left = budgeted - spent;
   const days = daysLeft(month, today);
-  const over = mine.filter((item) => item.spentMinor > item.budgetMinor).length;
+  const overNames = mine.filter((item) => item.spentMinor > item.budgetMinor).map((item) => item.category);
+  const over = overNames.length;
   const share = budgeted > 0 ? Math.min(100, Math.round((spent / budgeted) * 100)) : 0;
   // Over-budget ones first so they're seen, then the rest by name.
   const sorted = [...mine].sort((a, b) => Number(b.spentMinor > b.budgetMinor) - Number(a.spentMinor > a.budgetMinor) || a.category.localeCompare(b.category));
@@ -67,6 +68,7 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
           <span className="current">{monthName(month)} {month.slice(0, 4)}</span>
           <button type="button" aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(shift(month, 1))}><Icon name="caret-right" /></button>
         </div>
+        <button type="button" className="new-budget" onClick={() => setEditing({ budget: null })}><Icon name="plus" />New budget</button>
       </header>
 
       {mine.length ? (
@@ -79,8 +81,8 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
           <div className="track"><b style={{ width: `${share}%` }} /></div>
           <div className="stats">
             <div><span>Days left</span><b>{days}</b></div>
-            <div><span>Per day</span><b>{days > 0 && left > 0 ? `${currency} ${whole(Math.floor(left / days))}` : "—"}</b></div>
-            <div><span>Over</span><b className={over ? "warn" : undefined}>{over === 1 ? "1 budget" : `${over} budgets`}</b></div>
+            <div><span><i className="phone">Per day</i><i className="web">You can spend</i></span><b>{days > 0 && left > 0 ? <>{currency} {whole(Math.floor(left / days))}<i className="web"> a day</i></> : "—"}</b></div>
+            <div><span><i className="phone">Over</i><i className="web">Over budget</i></span><b className={over ? "warn" : undefined}><i className="phone">{over === 1 ? "1 budget" : `${over} budgets`}</i><i className="web">{over ? overNames.join(", ") : "None"}</i></b></div>
           </div>
         </section>
       ) : null}
@@ -91,9 +93,15 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
           <button type="button" onClick={() => setEditing({ budget: null })}>New budget<Icon name="caret-right" /></button>
         </div>
         {sorted.length ? (
-          <ul className="card list">
-            {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
-          </ul>
+          <>
+            <ul className="card list">
+              {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
+            </ul>
+            <ul className="grid">
+              {sorted.map((item) => <BudgetCard key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
+              <li><button type="button" className="add-card" onClick={() => setEditing({ budget: null })}><span><Icon name="plus" /></span>Add a budget</button></li>
+            </ul>
+          </>
         ) : (
           <div className="card empty">
             <h3>No budgets for {monthName(month)}</h3>
@@ -124,6 +132,26 @@ function BudgetRow({ budget, currency, onOpen }: { budget: LedgerBudget; currenc
           <span className="state">{over ? `${money(budget.spentMinor - budget.budgetMinor, currency)} over` : `${money(budget.remainingMinor, currency)} left`}</span>
         </span>
         <span className="bar"><b style={{ width: `${fill}%` }} /></span>
+        <span className="of">{money(budget.spentMinor, currency)} of {plain(budget.budgetMinor)}</span>
+      </button>
+    </li>
+  );
+}
+
+/** On web, each budget is a card in a grid. */
+function BudgetCard({ budget, currency, onOpen }: { budget: LedgerBudget; currency: string; onOpen: () => void }) {
+  const look = useCategoryLook()(budget.category);
+  const over = budget.spentMinor > budget.budgetMinor;
+  const share = budget.budgetMinor > 0 ? Math.round((budget.spentMinor / budget.budgetMinor) * 100) : 100;
+  return (
+    <li className={over ? "over" : undefined}>
+      <button type="button" onClick={onOpen}>
+        <span className="head">
+          <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
+          <span className="name"><b>{budget.category}</b><small>{over ? `${money(budget.spentMinor - budget.budgetMinor, currency)} over` : `${money(budget.remainingMinor, currency)} left`}</small></span>
+          <span className="share">{share}%</span>
+        </span>
+        <span className="bar"><b style={{ width: `${Math.min(100, share)}%` }} /></span>
         <span className="of">{money(budget.spentMinor, currency)} of {plain(budget.budgetMinor)}</span>
       </button>
     </li>
@@ -185,10 +213,12 @@ function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerB
   }, [budget.category, month]);
 
   return (
-    <Page label={`${budget.category} budget`}>
+    <Page label={`${budget.category} budget`} onClose={onClose}>
       <div className="top">
-        <button type="button" className="round" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
+        <button type="button" className="round back" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
+        <h2 className="panel-title">{budget.category}</h2>
         <button type="button" className="pill" onClick={onEdit}><Icon name="pencil-simple" />Edit</button>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
       <div className="summary">
         <div className="head">
@@ -271,6 +301,7 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
       <div className="sheet-title">
         {category ? <span className="mid-tile" style={toneStyle(selectedLook.tone) as CSSProperties}><Icon name={selectedLook.icon} /></span> : null}
         <h2>{category ? `${category} each month` : "New budget"}</h2>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
       {!budget ? (
         <div className="pick">
@@ -290,15 +321,18 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
         </div>
       ) : null}
       {error ? <p className="problem" role="alert">{error}</p> : null}
-      <button type="button" className="btn" disabled={busy || !category || !(minor > 0)} onClick={() => void save()}>{busy && !removing ? "Saving…" : "Save"}</button>
-      {budget ? (
-        removing ? (
-          <div className="confirm">
-            <button type="button" className="btn quiet" onClick={() => setRemoving(false)}>Keep it</button>
-            <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>Remove</button>
-          </div>
-        ) : <button type="button" className="remove" onClick={() => setRemoving(true)}>Remove this budget</button>
-      ) : null}
+      <div className="actions">
+        <button type="button" className="btn save" disabled={busy || !category || !(minor > 0)} onClick={() => void save()}>{busy && !removing ? "Saving…" : "Save"}</button>
+        {budget ? (
+          removing ? (
+            <div className="confirm">
+              <button type="button" className="btn quiet" onClick={() => setRemoving(false)}>Keep it</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>Remove</button>
+            </div>
+          ) : <button type="button" className="remove" onClick={() => setRemoving(true)}>Remove this budget</button>
+        ) : null}
+        {removing ? null : <button type="button" className="cancel" onClick={onClose}>Cancel</button>}
+      </div>
     </Sheet>
   );
 }

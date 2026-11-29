@@ -21,7 +21,7 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   );
 }
 
-/** A full-screen page over the current tab, for payments and forms. */
-export function Page({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="page" role="dialog" aria-modal="true" aria-label={label}><div className="page-inner">{children}</div></div>;
+/** A full-screen page over the current tab, for payments and forms. A screen that shows it as a side panel on web passes onClose, so a click beside the panel closes it. */
+export function Page({ label, onClose, children }: { label: string; onClose?: () => void; children: ReactNode }) {
+  return <div className="page" role="dialog" aria-modal="true" aria-label={label} onClick={onClose ? (event) => { if (event.target === event.currentTarget) onClose(); } : undefined}><div className="page-inner">{children}</div></div>;
 }
