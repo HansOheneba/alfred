@@ -280,7 +280,7 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       await query(
         settings,
         `update public.transactions
-         set amount = $3, category = $4, description = $5, transaction_date = $6, type = $7, status = $8, updated_at = $9
+         set amount = $3, category = $4, description = $5, transaction_date = $6, type = $7, status = $8, updated_at = $9, payment_method = $10
          where transaction_id = $1 and owner_id = $2::uuid`,
         [
           transactionId,
@@ -292,6 +292,7 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
           next.type,
           next.status,
           next.updatedAt,
+          next.paymentMethod,
         ],
       );
       return next;
@@ -547,6 +548,7 @@ function applyTransactionPatch(
     description: patch.description ?? current.description,
     transactionDate: patch.date ?? current.transactionDate,
     type: patch.transactionType ?? current.type,
+    paymentMethod: patch.paymentMethod ?? current.paymentMethod,
     status: patch.status ?? current.status,
     updatedAt: new Date().toISOString(),
   };

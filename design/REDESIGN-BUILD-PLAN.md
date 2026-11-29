@@ -6,7 +6,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 
 | Design | App today | What changes |
 |---|---|---|
-| Tabs: Home, Activity, Budgets, Invest, Alfred (+ Settings on web) | Now: Home, Activity, Invest, Alfred, Settings | Budgets tab and a real Activity screen still to build |
+| Tabs: Home, Activity, Budgets, Invest, Alfred (+ Settings on web) | Now: Home, Activity, Invest, Alfred, Settings | Budgets tab still to build |
 | Onboarding: 4 chat questions, income slider, check-in times, reminder strength | Sign-up, then a "getting started" card on the dashboard | New onboarding flow and the profile fields it saves |
 | Activity tab, with edit payment | Activity lives inside Accounts | Its own tab; editing a logged payment |
 | Budgets tab; Alfred makes categories; true red when over | Budgets only exist in chat and Settings | New screen; no "needs a category", no moving money between budgets, no over-budget nudges |
@@ -20,7 +20,7 @@ The redesign is the whole product, not a reskin: screens, the logic behind them,
 1. **Foundations** (done on this branch): purple theme, true red, warm dark mode, white pages, Figma's filled tab icons, purple current tab, glass tab bar on phones, Accounts and Projects tabs removed.
 2. **Onboarding** (built): the prototype's flow at /onboarding. It stores income (bracket or exact amount), where money is kept, investing, starting budgets, check-in times and reminder strength. New accounts land there first; existing accounts count as done. The Invest tab hides for people who said they don't invest, and Alfred's cached instructions now include the answers. Left out of v1: the balances question (there's no account model for it yet) and custom check-in times beyond the three.
 3. **Home**: replaces Overview.
-4. **Activity**: its own tab, plus editing a logged payment.
+4. **Activity** (built): its own tab at /activity. Payments grouped by day, this month in and out, search with "Ask Alfred about…", filters (spending or income, several categories, how it was paid), a payment page, and editing (spent or received, amount, name, category or a new one, date, how it was paid) and deleting. Bank and accounting rows open read-only; they are changed in Accounts. Left out of v1: the time of day (payments only store a date) and "Logged from your chat".
 5. **Add a payment**: "Tell Alfred" / "Fill it in myself".
 6. **Budgets**: a new tab. Alfred creates categories itself, over budget shows true red, and there are no nudges.
 7. **Invest**: shown only to people who chose it.

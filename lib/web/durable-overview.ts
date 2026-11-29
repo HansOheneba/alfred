@@ -19,13 +19,15 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
   where r.date>=p.start::text and r.date<=p.end::text
     and (options.value#>>'{query,type}'='all' or r.direction=case when options.value#>>'{query,type}'='expense' then 'out' else 'in' end)
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
+    and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
+    and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
     and (options.value#>>'{query,search}'='' or position(options.value#>>'{query,search}' in r.payload->>'descriptionSearch')>0 or position(options.value#>>'{query,search}' in r.payload->>'categorySearch')>0)
 ), selected as (
   select * from matching cross join options order by case options.value#>>'{query,sort}' when 'date-asc' then rank_date_asc when 'date-desc' then rank_date_desc when 'amount-asc' then rank_amount_asc else rank_amount_desc end
   limit 15 offset (select (value->>'offset')::integer from options)
 )`;
 const detailRows = `coalesce((select jsonb_agg(payload - array['transactionOrdinal','descriptionKey','descriptionLabel','descriptionSearch','categorySearch','paymentLabel','merchantKey','merchantLabelRank','renewalGroup'] order by case (select value#>>'{query,sort}' from options) when 'date-asc' then rank_date_asc when 'date-desc' then rank_date_desc when 'amount-asc' then rank_amount_asc else rank_amount_desc end) from selected),'[]'::jsonb)`;
-const pageData = `jsonb_build_object('rows',${detailRows},'total',(select count(*) from matching),'categories',${array("select distinct r.category from own r cross join options join periods p on p.key=options.value#>>'{query,preset}' where r.date>=p.start::text and r.date<=p.end::text order by r.category")})`;
+const pageData = `jsonb_build_object('rows',${detailRows},'total',(select count(*) from matching),'categories',${array("select distinct r.category from own r cross join options join periods p on p.key=options.value#>>'{query,preset}' where r.date>=p.start::text and r.date<=p.end::text order by r.category")},'methods',coalesce((select jsonb_agg(label order by label) from (select distinct r.payload->>'paymentLabel' as label from own r cross join options join periods p on p.key=options.value#>>'{query,preset}' where r.date>=p.start::text and r.date<=p.end::text) m),'[]'::jsonb))`;
 export const DURABLE_OVERVIEW_PAGE_SQL = `with ${DURABLE_LEDGER_CTES}
 select case when fresh.publication is null then null else jsonb_build_object('token',fresh.publication->>'token','manifest',fresh.publication->'manifest','data',${pageData}) end as bundle from fresh`;
 
@@ -62,7 +64,7 @@ select case when fresh.publication is null then null else jsonb_build_object('to
 
 type CategoryFact = { category: string; direction: string; minor: number; count: number };
 export type DurableOverviewFacts = {
- page: { rows: LedgerRow[]; total: number; categories: string[] }; currencyCount: number;
+ page: { rows: LedgerRow[]; total: number; categories: string[]; methods?: string[] }; currencyCount: number;
  periods: { key: RangePreset; range: { start: string; end: string }; previous: { start: string; end: string }; spent: number; earned: number; previousSpent: number; previousEarned: number;
    categories: CategoryFact[]; accounts: { account: string; minor: number; count: number }[]; days: { date: string; minor: number }[]; weekdays: { weekday: number; minor: number }[];
    descriptions: { category: string; label: string; minor: number; count: number; ordinal: number }[] }[];
@@ -72,7 +74,7 @@ export type DurableOverviewFacts = {
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
  const periods = (Object.keys(RANGE_LABELS) as RangePreset[]).map(key => ({ key, ...presetRange(key,today) }));
  const pace = weeklyPace([],today,"GHS");
- return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
+ return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort, categories: query.categories ?? [], paid: query.paid ?? [] }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
 }
 export async function readDurableOverview(settings: SupabaseSettings, profile: UserProfile, today: string, query: OverviewTransactionQuery): Promise<DurableBundle<DurableOverviewFacts> | null> {
  return tryReadDurableBundle<DurableOverviewFacts>(settings,profile.profileId,DURABLE_OVERVIEW_SQL,[profile.currency,today,JSON.stringify(durableOverviewOptions(today,query))]);

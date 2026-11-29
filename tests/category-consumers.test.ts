@@ -49,6 +49,13 @@ describe("custom category consumers", () => {
     expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Shopping", transactionType: "income" } }))).status).toBe(400);
   });
 
+  it("changes how a payment was paid", async () => {
+    const row = await store.appendTransaction(expense());
+    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { paymentMethod: "MoMo" } }))).status).toBe(200);
+    expect((await store.listTransactions("42"))[0].paymentMethod).toBe("MoMo");
+    expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { paymentMethod: "x".repeat(61) } }))).status).toBe(400);
+  });
+
   it("invalidates turn snapshots after category creation and its combined budget write", async () => {
     const tracked = trackTurnData({ store } as unknown as StudioDeps);
     const before = tracked.deps.store.listCategories!("42");

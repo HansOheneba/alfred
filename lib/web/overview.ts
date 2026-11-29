@@ -8,7 +8,7 @@ import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { zonedYmd } from "@/lib/finance/dates";
 import { loadLedgerSnapshot } from "./ledger";
 import { buildOverviewSummary } from "./overview-summary";
-import { filterOverviewTransactions, OVERVIEW_PAGE_SIZE, overviewTransactionQueryKey, type OverviewTransactionPage, type OverviewTransactionQuery } from "./overview-transactions";
+import { filterOverviewTransactions, OVERVIEW_PAGE_SIZE, paymentLabel, overviewTransactionQueryKey, type OverviewTransactionPage, type OverviewTransactionQuery } from "./overview-transactions";
 import { durableDisplayEnabled, DurableDisplayUpdating, type DurableBundle } from "@/lib/finance/accounting/durable-read";
 import { readDurableOverview, readDurableOverviewPage, overviewSummaryFromFacts, type DurableOverviewFacts } from "./durable-overview";
 import { loadDurablePlanning, durablePlanningLedger } from "./durable-planning";
@@ -21,7 +21,10 @@ const querySchema = z.strictObject({
   preset: z.enum(["this_month", "last_month", "last_3_months", "last_6_months", "this_year", "all"]),
   category: z.string().trim().min(1).max(40).nullable(),
   filters: z.strictObject({ search: z.string().max(200), type: z.enum(["all", "expense", "income"]), category: z.string().min(1).max(40), sort: z.enum(["date-desc", "date-asc", "amount-desc", "amount-asc"]) }),
+  categories: z.array(z.string().trim().min(1).max(40)).max(40).optional(),
+  paid: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
 });
+const listParam = (value: string | null) => value === null ? undefined : JSON.parse(value) as unknown;
 const cursorSchema = z.strictObject({ offset: z.number().int().min(0).max(100_000_000), version: z.string().regex(/^[a-f0-9]{64}$/), queryHash: z.string().regex(/^[a-f0-9]{64}$/) });
 export class InvalidOverviewPage extends Error {
   constructor() { super("That transaction page could not be read. Refresh Overview and try again."); }
@@ -37,9 +40,9 @@ function parsedCursor(cursor: string | null) {
   } catch { throw new InvalidOverviewPage(); }
 }
 export function parseOverviewTransactionQuery(params: URLSearchParams): OverviewTransactionQuery {
-  const allowed = new Set(["range", "category", "tx_q", "tx_type", "tx_category", "tx_sort", "cursor"]);
+  const allowed = new Set(["range", "category", "tx_q", "tx_type", "tx_category", "tx_sort", "tx_cats", "tx_paid", "cursor"]);
   for (const key of params.keys()) if (!allowed.has(key) || params.getAll(key).length !== 1) throw new Error("Check the transaction filters.");
-  return querySchema.parse({ preset: params.get("range") ?? "this_month", category: params.get("category"), filters: { search: params.get("tx_q") ?? "", type: params.get("tx_type") ?? "all", category: params.get("tx_category") ?? "all", sort: params.get("tx_sort") ?? "date-desc" } });
+  return querySchema.parse({ preset: params.get("range") ?? "this_month", category: params.get("category"), filters: { search: params.get("tx_q") ?? "", type: params.get("tx_type") ?? "all", category: params.get("tx_category") ?? "all", sort: params.get("tx_sort") ?? "date-desc" }, categories: listParam(params.get("tx_cats")), paid: listParam(params.get("tx_paid")) });
 }
 function reportVersion(profile: UserProfile, accounting: AccountingResult, rows: LedgerRow[], today: string): string {
   // The legacy path has no durable source version, so fingerprint its actual read.
@@ -57,12 +60,13 @@ export function overviewTransactionPage(profile: UserProfile, accounting: Accoun
   const range = presetRange(query.preset, today, rows.filter(row => row.currency === profile.currency));
   // Keep the established expense/income stable tie ordering of the Overview table.
   const candidates = [...inRows(rows, range, profile.currency, "expense"), ...inRows(rows, range, profile.currency, "income")];
-  const filtered = filterOverviewTransactions(candidates, { ...query.filters, category: query.category ?? query.filters.category });
+  const filtered = filterOverviewTransactions(candidates, { ...query.filters, category: query.category ?? query.filters.category }, query);
   if (offset > filtered.length) throw new OverviewChanged();
   const page = filtered.slice(offset, offset + OVERVIEW_PAGE_SIZE);
   return {
     rows: withLedgerReceipts(page, accounting.state, profile.profileId), total: filtered.length, version, queryKey,
     categories: [...new Set(candidates.map(row => row.category))].sort(),
+    methods: [...new Set(candidates.map(paymentLabel))].sort(),
     nextCursor: offset + page.length < filtered.length ? Buffer.from(JSON.stringify({ offset: offset + page.length, version, queryHash })).toString("base64url") : null,
   };
 }
@@ -73,9 +77,9 @@ export function durableOverviewPage(profile:UserProfile,today:string,input:Overv
  const selected=parsedCursor(cursor),offset=selected?.offset??0;
  if(selected&&(selected.version!==version||selected.queryHash!==queryHash))throw new OverviewChanged();
  const page=bundle.data;
- if(!Array.isArray(page.rows)||page.rows.length>15||!Number.isSafeInteger(page.total)||page.total<page.rows.length||!Array.isArray(page.categories))throw new Error('The transaction display could not be verified.');
+ if(!Array.isArray(page.rows)||page.rows.length>15||!Number.isSafeInteger(page.total)||page.total<page.rows.length||!Array.isArray(page.categories)||(page.methods!==undefined&&!Array.isArray(page.methods)))throw new Error('The transaction display could not be verified.');
  if(offset>page.total)throw new OverviewChanged();
- return {...page,version,queryKey,categories:[...page.categories].sort(),nextCursor:offset+page.rows.length<page.total?Buffer.from(JSON.stringify({offset:offset+page.rows.length,version,queryHash})).toString('base64url'):null};
+ return {...page,version,queryKey,categories:page.categories.map((item:unknown)=>typeof item==='string'?item:String((item as {category?:unknown}).category??'')).filter(Boolean).sort(),...(page.methods?{methods:[...page.methods].sort()}:{}),nextCursor:offset+page.rows.length<page.total?Buffer.from(JSON.stringify({offset:offset+page.rows.length,version,queryHash})).toString('base64url'):null};
 }
 
 export async function loadOverview(profile: UserProfile, settings: StudioSettings, query: OverviewTransactionQuery) {

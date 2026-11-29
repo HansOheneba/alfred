@@ -105,6 +105,7 @@ export class MemoryFinanceStore implements FinanceStore {
     if (patch.description) record.description = patch.description;
     if (patch.date) record.transactionDate = patch.date;
     if (patch.transactionType) record.type = patch.transactionType;
+    if (patch.paymentMethod) record.paymentMethod = patch.paymentMethod;
     if (patch.status) record.status = patch.status;
     record.updatedAt = new Date().toISOString();
     return clone(record);

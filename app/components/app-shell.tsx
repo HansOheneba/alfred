@@ -16,7 +16,7 @@ import { CheckinTakeover } from "./checkin-takeover";
 import "./app-ui.css";
 import "./header-controls.css";
 
-export type Section = "chat" | "dashboard" | "accounts" | "investments" | "projects" | "review" | "settings";
+export type Section = "chat" | "dashboard" | "activity" | "accounts" | "investments" | "projects" | "review" | "settings";
 
 /** Filled two-tone tab icons from the design file: a solid shape with light cut-in details. */
 const NAV: { section: Section; href: string; label: string; icon: { shape: string; cut: string } }[] = [
@@ -30,9 +30,8 @@ const NAV: { section: Section; href: string; label: string; icon: { shape: strin
     },
   },
   {
-    // Activity lives on the Accounts page until it gets its own screen.
-    section: "accounts",
-    href: "/accounts",
+    section: "activity",
+    href: "/activity",
     label: "Activity",
     icon: {
       shape: "M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v16.2c0 .6-.7 1-1.2.6L16.5 20l-2.3 1.8a1 1 0 0 1-1.3 0L12 21l-.9.8a1 1 0 0 1-1.3 0L7.5 20l-2.3 1.8c-.5.4-1.2 0-1.2-.6z",
@@ -233,13 +232,15 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   ownerId?: string;
 }) {
   const chat = current === "chat";
+  /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
+  const redesigned = current === "dashboard" || current === "activity";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
   const investing = useInvestTab(ownerId, current);
   const nav = NAV.filter((item) => item.section !== "investments" || investing);
   const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
-  return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}`}>
+  return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}${redesigned ? " alfred-app-redesign" : ""}`}>
     <div className={`alfred-ui-pageShell${fill || chat ? " alfred-ui-fill" : ""}`}>
       <a className="alfred-ui-skip" href="#app-content">Skip to content</a>
       <header className={`alfred-ui-header${chat ? " alfred-ui-chatHeader" : ""}`}>

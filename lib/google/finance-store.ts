@@ -342,6 +342,7 @@ export function createGoogleFinanceStore(input: {
           description: patch.description ?? current.description,
           transactionDate: patch.date ?? current.transactionDate,
           type: patch.transactionType ?? current.type,
+          paymentMethod: patch.paymentMethod ?? current.paymentMethod,
           status: patch.status ?? current.status,
           updatedAt: new Date().toISOString(),
         };

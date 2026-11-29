@@ -3,7 +3,7 @@
 .alfred-home .i{width:1em;height:1em;flex:none;display:block}
 .alfred-home h2{margin:0}
 
-/* Month and profile */
+/* Month */
 .alfred-home .home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .alfred-home .switcher{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .alfred-home .switcher button{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;font-size:16px;color:var(--ink);transition:background .2s,transform .15s var(--ease-out,ease-out)}
@@ -11,7 +11,6 @@
 .alfred-home .switcher button:active:not(:disabled){transform:scale(.94)}
 .alfred-home .switcher button:disabled{opacity:.35;cursor:default}
 .alfred-home .switcher .current{width:auto;min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500}
-.alfred-home .profile{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--brand);font-size:16px;line-height:24px;font-weight:600;text-decoration:none}
 
 /* The money card */
 .alfred-home .hero{display:flex;flex-direction:column;gap:16px;padding:22px 16px;border-radius:28px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--card-shadow)}
@@ -74,24 +73,6 @@
 .alfred-home .first h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;text-align:center}
 .alfred-home .first .btn{display:grid;place-items:center;width:100%;height:44px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
 .alfred-home .first .btn:active{transform:scale(.97)}
-.alfred-home .art{position:relative;width:280px;height:210px;flex:none}
-.alfred-home .art .glow{position:absolute;left:45px;top:10px;width:190px;height:190px;border-radius:50%;background:var(--accent-soft)}
-.alfred-home .art .pay{position:absolute;width:176px;height:60px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--card-shadow)}
-.alfred-home .art .pay i{position:absolute;left:11px;top:11px;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--bgc);color:var(--fg);font-size:20px}
-.alfred-home .art .pay b,.alfred-home .art .pay s,.alfred-home .art .pay u{position:absolute;display:block;text-decoration:none}
-.alfred-home .art .pay b{left:57px;top:17px;width:64px;height:8px;border-radius:4px;background:var(--line-strong)}
-.alfred-home .art .pay s{left:57px;top:33px;width:40px;height:6px;border-radius:3px;background:var(--line)}
-.alfred-home .art .pay u{left:129px;top:17px;width:34px;height:8px;border-radius:4px;background:var(--line-strong)}
-.alfred-home .art .pay.a{left:22px;top:42px;transform:rotate(-12deg)}
-.alfred-home .art .pay.b{left:89px;top:35px;transform:rotate(10deg)}
-.alfred-home .art .pay.c{left:40px;top:112px;width:196px}
-.alfred-home .art .pay.c u{left:149px;background:var(--accent)}
-.alfred-home .art .bot{position:absolute;left:204px;top:138px;width:68px;height:68px;object-fit:contain}
-.alfred-home .art .plus{position:absolute;left:30px;top:22px;display:grid;place-items:center;width:34px;height:34px;border-radius:17px;background:var(--accent);color:var(--accent-ink);font-size:18px}
-.alfred-home .art .dot{position:absolute;border-radius:50%;background:var(--accent);opacity:.35}
-.alfred-home .art .d1{left:236px;top:34px;width:8px;height:8px}
-.alfred-home .art .d2{left:252px;top:60px;width:5px;height:5px}
-.alfred-home .art .d3{left:14px;top:160px;width:6px;height:6px}
 
 /* Floating "Add transaction", above the tab bar */
 .alfred-home .add{position:fixed;z-index:40;right:max(16px,calc(50vw - 280px));bottom:calc(96px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;text-decoration:none;box-shadow:0 10px 15px rgba(18,15,26,.14);transition:transform .15s var(--ease-out,ease-out)}

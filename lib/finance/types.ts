@@ -96,4 +96,5 @@ export type TransactionChanges = {
   description?: string;
   date?: string;
   transactionType?: TransactionType;
+  paymentMethod?: string;
 };
