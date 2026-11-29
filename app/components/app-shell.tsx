@@ -11,7 +11,6 @@ import { ChatContextButton } from "@/app/chat/chat-context-control";
 import { ChatMessageAlert, ChatUnreadBadge, useMessageAlerts } from "@/app/chat/message-alerts";
 import { getMutationRecoveryServerSnapshot, getMutationRecoverySnapshot, MUTATION_UNCONFIRMED_MESSAGE, subscribeMutationRecovery } from "./mutation-request";
 import { serializeBrowserPreferenceWrite } from "@/lib/portability/browser-preferences-lock";
-import { INVEST_CACHE_PREFIX } from "@/app/onboarding/invest-cache";
 import { CheckinTakeover } from "./checkin-takeover";
 import "./app-ui.css";
 import "./header-controls.css";
@@ -45,15 +44,6 @@ const NAV: { section: Section; href: string; label: string; icon: { shape: strin
     icon: {
       shape: "M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10",
       cut: "M12 12V5.2a6.8 6.8 0 0 1 6.8 6.8z",
-    },
-  },
-  {
-    section: "investments",
-    href: "/investments",
-    label: "Invest",
-    icon: {
-      shape: "M16 2H8a6 6 0 0 0-6 6v8a6 6 0 0 0 6 6h8a6 6 0 0 0 6-6V8a6 6 0 0 0-6-6",
-      cut: "M7.7 13a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-3 0v-2A1.5 1.5 0 0 1 7.7 13M12 10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-3 0v-5A1.5 1.5 0 0 1 12 10m4.3-3.5A1.5 1.5 0 0 1 17.8 8v8.5a1.5 1.5 0 0 1-3 0V8a1.5 1.5 0 0 1 1.5-1.5",
     },
   },
   {
@@ -253,37 +243,6 @@ function MutationRecoveryScreen() {
 }
 
 /** Authenticated application frame: top bar navigation on wider screens, a bottom tab bar on phones. */
-const INVESTING_EVENT = "alfred-investing";
-const subscribeInvesting = (onChange: () => void) => { window.addEventListener(INVESTING_EVENT, onChange); return () => window.removeEventListener(INVESTING_EVENT, onChange); };
-
-/**
- * Whether to show the Invest tab. It's hidden for people who told Alfred they
- * don't invest. The last answer is kept per account so the tab doesn't jump on
- * every page load, and checked again once per browser session.
- */
-function useInvestTab(ownerId: string | undefined, current: Section): boolean {
-  const key = ownerId ? `${INVEST_CACHE_PREFIX}${ownerId}` : null;
-  const read = () => { if (!key) return true; try { return localStorage.getItem(key) !== "0"; } catch { return true; } };
-  const cached = useSyncExternalStore(subscribeInvesting, read, () => true);
-  useEffect(() => {
-    if (!key) return;
-    let checked = false;
-    try { checked = sessionStorage.getItem(key) === "1"; } catch { /* Check again. */ }
-    if (checked) return;
-    fetch("/api/onboarding", { cache: "no-store" }).then(async (response) => {
-      if (!response.ok) return;
-      const body = (await response.json()) as { ok?: boolean; investing?: boolean };
-      if (!body.ok || typeof body.investing !== "boolean") return;
-      try {
-        localStorage.setItem(key, body.investing ? "1" : "0");
-        sessionStorage.setItem(key, "1");
-      } catch { /* Not remembered; checked again next time. */ }
-      window.dispatchEvent(new Event(INVESTING_EVENT));
-    }).catch(() => { /* Offline: keep the last answer. */ });
-  }, [key]);
-  return cached || current === "investments";
-}
-
 export function AppShell({ current, fill = false, headerAction, children, ownerId }: {
   current: Section;
   name: string;
@@ -298,9 +257,8 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
-  const investing = useInvestTab(ownerId, current);
   useFollowPhone();
-  const nav = NAV.filter((item) => item.section !== "investments" || investing);
+  const nav = NAV;
   const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
   return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}${redesigned ? " alfred-app-redesign" : ""}`}>
     <div className={`alfred-ui-pageShell${fill || chat ? " alfred-ui-fill" : ""}`}>

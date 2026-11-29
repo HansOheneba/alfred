@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { ActivitySwitch } from "@/app/activity/activity-switch";
 import { AppShell } from "@/app/components/app-shell";
 import { InvestmentsClient } from "@/app/investments/investments-client";
 import { includedAccountCash } from "@/lib/finance/accounting/cash-summary";
@@ -36,7 +37,8 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
   });
   const history = putInHistory(fresh ? [] : contributions, { today: TODAY, investedGhs: portfolio.investedGhs, usdGhs: portfolio.usdGhs });
   return (
-    <AppShell current="investments" name="Ama">
+    <AppShell current="activity" name="Ama">
+      <ActivitySwitch view="investments" payments="/ui-preview/activity" investments="/ui-preview/invest" />
       <InvestmentsClient initial={{ portfolio, cash: includedAccountCash(null, "GHS"), contributions: [], history: history.months, thisMonthGhs: history.thisMonthGhs, today: TODAY, currency: "GHS" }} />
     </AppShell>
   );

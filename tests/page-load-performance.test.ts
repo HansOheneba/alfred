@@ -30,7 +30,9 @@ vi.mock("@/app/settings/settings-screen", () => ({ SettingsScreen: (props: unkno
 import ChatPage from "@/app/chat/page";
 import DashboardPage from "@/app/dashboard/page";
 import AccountsPage from "@/app/accounts/page";
-import InvestmentsPage from "@/app/investments/page";
+import ActivityPage from "@/app/activity/page";
+// Investments live under Activity now, behind its Payments | Investments switch.
+const InvestmentsPage = () => ActivityPage({ searchParams: Promise.resolve({ view: "investments" }) });
 import SettingsPage from "@/app/settings/page";
 import PeoplePage from "@/app/people/page";
 import NotebookPage from "@/app/notebook/page";
@@ -144,7 +146,7 @@ describe("reproducible all-page source-read benchmark", () => {
       ["/chat", () => ChatPage({ searchParams: Promise.resolve({}) }), "chat"],
       ["/dashboard", () => DashboardPage(), "dashboard"],
       ["/accounts", () => AccountsPage(), "accounts"],
-      ["/investments", () => InvestmentsPage(), "investments"],
+      ["/activity?view=investments", () => InvestmentsPage(), "investments"],
       ["/settings", () => SettingsPage(), "settings"],
     ] as const) it(`${route} at ${rttMs}ms synthetic RTT`, async () => {
       await simulate(route, rttMs, async () => {

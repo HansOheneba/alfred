@@ -30,7 +30,9 @@ vi.mock("@/app/settings/settings-view", () => ({ SettingsView: (props: unknown) 
 
 import DashboardPage from "@/app/dashboard/page";
 import AccountsPage from "@/app/accounts/page";
-import InvestmentsPage from "@/app/investments/page";
+import ActivityPage from "@/app/activity/page";
+// Investments live under Activity now, behind its Payments | Investments switch.
+const InvestmentsPage = () => ActivityPage({ searchParams: Promise.resolve({ view: "investments" }) });
 import { GET as contextGet } from "@/app/api/chat/context/route";
 import { GET as settingsGet } from "@/app/api/settings/ledger/route";
 import { resetSchemaReadyCache } from "@/lib/supabase/finance-capabilities";
@@ -153,7 +155,7 @@ afterAll(async () => {
 });
 describe("fictional populated page and resource source-read benchmark", () => {
   for (const rttMs of [0, 100]) {
-    for (const [route, page, view] of [["/dashboard", DashboardPage, "dashboard"], ["/accounts", AccountsPage, "accounts"], ["/investments", InvestmentsPage, "investments"]] as const) {
+    for (const [route, page, view] of [["/dashboard", DashboardPage, "dashboard"], ["/accounts", AccountsPage, "accounts"], ["/activity?view=investments", InvestmentsPage, "investments"]] as const) {
       it(`${route} with ${rttMs}ms synthetic RTT`, async () => {
         const read = async () => { await walk(page()); expect(io.display).toHaveBeenCalledWith(view, expect.anything()); const props = io.display.mock.calls.find(call => call[0] === view)![1];
           if (view === "accounts") {

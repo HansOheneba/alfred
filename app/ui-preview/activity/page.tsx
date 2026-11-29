@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ActivityScreen } from "@/app/activity/activity";
+import { ActivitySwitch } from "@/app/activity/activity-switch";
 import { AppShell } from "@/app/components/app-shell";
 import type { LedgerRow } from "@/lib/finance/analytics";
 
@@ -28,6 +29,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
   ];
   return (
     <AppShell current="activity" name="Ama">
+      <ActivitySwitch view="payments" payments="/ui-preview/activity" investments="/ui-preview/invest" />
       <ActivityScreen
         currency="GHS"
         today="2026-11-29"
