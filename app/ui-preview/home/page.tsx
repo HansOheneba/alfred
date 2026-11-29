@@ -18,7 +18,8 @@ export default function HomeStudy({ searchParams }: { searchParams: Promise<{ st
 }
 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
-  const fresh = (await searchParams).state === "new";
+  const { state } = await searchParams;
+  const fresh = state === "new";
   const months = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
   return (
     <AppShell current="dashboard" name="Ama">
@@ -33,6 +34,14 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         }}
         budgets={fresh ? [] : [budget("Transport", 62000, 50000), budget("Food", 148000, 180000), budget("Eating out", 41000, 60000)]}
         recent={fresh ? [] : [row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("3", "2026-11-27", "expense", 100000, "Investment", "Databank MFund"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Utilities", "ECG prepaid"), row("6", "2026-11-25", "expense", 8500, "Eating out", "Chop Bar Osu")]}
+        investments={state === "investor" ? {
+          totalGhs: 46210, investedGhs: 40000, gainGhs: 6210, thisMonthGhs: 1000,
+          items: [
+            { id: "t", name: "Treasury bills", detail: "91-day · Government of Ghana", valueGhs: 20600, gainGhs: 1600 },
+            { id: "d", name: "Databank MFund", detail: "Unit trust", valueGhs: 15340, gainGhs: 2340 },
+            { id: "m", name: "MTN Ghana", detail: "GSE · 4,100 shares", valueGhs: 10270, gainGhs: 2270 },
+          ],
+        } : null}
         hasPayments={!fresh}
       />
     </AppShell>

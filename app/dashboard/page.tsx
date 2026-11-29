@@ -3,7 +3,11 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { DashboardSkeleton } from "@/app/components/page-skeletons";
-import { HomeScreen } from "@/app/dashboard/home";
+import { HomeScreen, type HomeInvestments } from "@/app/dashboard/home";
+import { describe } from "@/app/investments/describe";
+import { loadInvestmentsData } from "@/app/investments/load-investments";
+import { showsInvesting } from "@/lib/onboarding/answers";
+import { loadOnboardingStatus } from "@/lib/onboarding/store";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { loadOverview } from "@/lib/web/overview";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
@@ -42,6 +46,8 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
   }
 
   const name = account.profile.preferredName.trim();
+  // People who invest also see their investments; that read never holds up or breaks the rest of Home.
+  const investments = loadHomeInvestments(account).catch(() => null);
   let overview: Awaited<ReturnType<typeof loadOverview>>;
   try {
     // Home shows the latest payments whatever the month, newest first.
@@ -68,7 +74,24 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         budgets={overview.ledger.budgets}
         recent={overview.firstPage.rows.slice(0, 6)}
         hasPayments={overview.summary.totalRowCount > 0}
+        investments={await investments}
       />
     </AppShell>
   );
+}
+
+type Ready = Extract<Awaited<ReturnType<typeof signedInAccount>>, { kind: "ready" }>;
+
+async function loadHomeInvestments(account: Ready): Promise<HomeInvestments | null> {
+  const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
+  if (!showsInvesting(status.investChoice)) return null;
+  const { portfolio, thisMonthGhs } = await loadInvestmentsData(account.profile, account.settings);
+  if (!portfolio.items.length) return null;
+  return {
+    totalGhs: portfolio.totalGhs,
+    investedGhs: portfolio.investedGhs,
+    gainGhs: portfolio.gainGhs,
+    thisMonthGhs: thisMonthGhs ?? 0,
+    items: portfolio.items.map((item) => ({ id: item.investment.id, name: item.investment.name, detail: describe(item), valueGhs: item.valueGhs, gainGhs: item.gainGhs })),
+  };
 }

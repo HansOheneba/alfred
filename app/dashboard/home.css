@@ -70,6 +70,46 @@
 .alfred-home .recent .what small{font-size:12px;line-height:16px;color:var(--muted)}
 .alfred-home .recent .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-home .recent .amt.in{color:var(--income)}
+.alfred-home .recent .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.alfred-home .recent .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+
+/* Invested this month, in the money card */
+.alfred-home .hero .invested{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;padding:6px 12px 6px 8px;border-radius:999px;background:var(--hero-chip);font-size:12px;line-height:16px;color:var(--hero-muted)}
+.alfred-home .hero .invested .i{font-size:14px;color:var(--hero-ink)}
+.alfred-home .hero .invested b{font-weight:500;color:var(--hero-ink);font-variant-numeric:tabular-nums}
+
+/* Investments */
+.alfred-home .investments .card{display:flex;flex-direction:column;gap:16px;padding:16px 16px 4px;border-radius:24px}
+.alfred-home .investments .summary{display:flex;flex-direction:column;gap:16px;min-width:0}
+.alfred-home .investments .worth{display:flex;flex-direction:column;gap:4px}
+.alfred-home .investments .worth>span{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.alfred-home .investments .worth>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.alfred-home .investments .worth b{font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.alfred-home .investments .worth b small{font-size:16px;font-weight:600;letter-spacing:0}
+.alfred-home .investments .growth{padding:2px 8px;border-radius:999px;background:var(--income-soft);color:var(--income);font-size:12px;line-height:16px;font-weight:500;white-space:nowrap}
+.alfred-home .investments .growth.down{background:var(--outgoing-soft);color:var(--outgoing)}
+.alfred-home .investments .tiles{display:flex;gap:12px}
+.alfred-home .investments .tiles>div{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;padding:12px;border-radius:12px;background:var(--surface-2);font-weight:500;white-space:nowrap}
+.alfred-home .investments .tiles span{font-size:12px;line-height:16px;color:var(--muted)}
+.alfred-home .investments .tiles b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.alfred-home .investments .tiles b.up{color:var(--income)}
+.alfred-home .investments .tiles b.down{color:var(--outgoing)}
+.alfred-home .investments .allocation{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden}
+.alfred-home .investments .allocation i{flex-basis:0;min-width:4px;background:var(--accent)}
+.alfred-home .investments .holdings{display:flex;flex-direction:column;min-width:0}
+.alfred-home .investments .holdings .head{display:none}
+.alfred-home .investments ul{list-style:none;margin:0;padding:0}
+.alfred-home .investments li{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;font-size:12px;line-height:16px}
+.alfred-home .investments li+li{border-top:1px solid var(--line)}
+.alfred-home .investments li>i{width:8px;height:8px;border-radius:999px;background:var(--accent);flex:none}
+.alfred-home .investments li .what{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.alfred-home .investments li .what :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-home .investments li .what b{font-weight:500}
+.alfred-home .investments li .what small{font-size:12px;color:var(--muted)}
+.alfred-home .investments li .now{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.alfred-home .investments li .now b{font-weight:500}
+.alfred-home .investments li .now small{font-size:12px;color:var(--income)}
+.alfred-home .investments li .now small.down{color:var(--outgoing)}
 
 /* First payment */
 .alfred-home .first{display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 20px 20px}
@@ -181,5 +221,10 @@
   .alfred-home .recent-table .what b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
   .alfred-home .recent-table .amt{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
   .alfred-home .recent-table .amt.in{color:var(--income)}
+  .alfred-home .investments .card{flex-direction:row;align-items:flex-start;gap:32px;padding:20px}
+  .alfred-home .investments .summary{flex:0 0 340px}
+  .alfred-home .investments .holdings{flex:1}
+  .alfred-home .investments .holdings .head{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-home .investments li{min-height:44px;padding:0}
   .alfred-home .recent-table .not-spending{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);vertical-align:1px}
 }

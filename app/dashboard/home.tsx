@@ -36,7 +36,21 @@ export type HomeProps = {
   recent: LedgerRow[];
   /** Whether they've logged anything at all. */
   hasPayments: boolean;
+  /** For people who invest: what their investments are worth now. */
+  investments?: HomeInvestments | null;
 };
+
+/** Cedi amounts, as the investments side keeps them. */
+export type HomeInvestments = {
+  totalGhs: number;
+  investedGhs: number | null;
+  gainGhs: number | null;
+  /** Put in so far this month. */
+  thisMonthGhs: number;
+  items: { id: string; name: string; detail: string; valueGhs: number | null; gainGhs: number | null }[];
+};
+
+const fromGhs = (value: number) => Math.round(value * 100);
 
 const shift = (month: string, by: number) => {
   const [year, index] = month.split("-").map(Number);
@@ -53,7 +67,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ currency, today, monthly, monthCategories, budgets, recent, hasPayments }: HomeProps) {
+export function HomeScreen({ currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -119,6 +133,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
             <span className="label">Spent {share}% of income</span>
           </div>
         ) : null}
+        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{plain(fromGhs(investments.thisMonthGhs))}</b></span> : null}
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>
@@ -170,7 +185,9 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
                 <li key={row.id}>
                   <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
                   <span className="what"><b>{row.description || row.category}</b><small>{row.category} · {dayLabel(row.date, today)}</small></span>
-                  <span className={`amt${income ? " in" : ""}`}>{income ? "+" : "−"}{money(row.minor, row.currency)}</span>
+                  {look.tone === "invest"
+                    ? <span className="amt saved">{money(row.minor, row.currency)}<small>Not spending</small></span>
+                    : <span className={`amt${income ? " in" : ""}`}>{income ? "+" : "−"}{money(row.minor, row.currency)}</span>}
                 </li>
               );
             })}
@@ -178,6 +195,8 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
         </section>
       ) : null}
       </div>
+
+      {investments && investments.items.length ? <Investments value={investments} currency={currency} /> : null}
 
       {hasPayments ? <AddPayment currency={currency} today={today} used={(monthCategories[thisMonth] ?? []).map((item) => item.category)} methods={[...new Set(recent.map((row) => row.paymentMethod.trim()).filter(Boolean))]} onSaved={() => router.refresh()} /> : null}
 
@@ -276,6 +295,44 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
         })}
       </tbody>
     </table>
+  );
+}
+
+/** "Investments": what they're worth, what went in, and each one ("Home · Investor"). */
+function Investments({ value, currency }: { value: HomeInvestments; currency: string }) {
+  const growth = value.investedGhs && value.gainGhs !== null ? (value.gainGhs / value.investedGhs) * 100 : null;
+  const worth = value.items.filter((item) => (item.valueGhs ?? 0) > 0);
+  const shade = (index: number) => ({ opacity: [1, .6, .3][index] ?? .3 }) as CSSProperties;
+  const signed = (ghs: number) => `${ghs < 0 ? "−" : "+"}${money(Math.abs(fromGhs(ghs)), currency)}`;
+  return (
+    <section className="investments" aria-labelledby="home-investments">
+      <div className="section-head"><h2 id="home-investments">Investments</h2><Link href="/activity?view=investments">See all<Icon name="caret-right" /></Link></div>
+      <div className="card">
+        <div className="summary">
+          <div className="worth">
+            <span>Your investments are worth</span>
+            <div><b><small>{currency}</small> {plain(fromGhs(value.totalGhs))}</b>{growth !== null ? <span className={growth < 0 ? "growth down" : "growth"}>{growth < 0 ? "−" : "+"}{Math.abs(growth).toFixed(1)}% all time</span> : null}</div>
+          </div>
+          <div className="tiles">
+            {value.investedGhs !== null ? <div><span>You put in</span><b>{money(fromGhs(value.investedGhs), currency)}</b></div> : null}
+            {value.gainGhs !== null ? <div><span>Grown by</span><b className={value.gainGhs < 0 ? "down" : "up"}>{signed(value.gainGhs)}</b></div> : null}
+          </div>
+          {worth.length ? <div className="allocation" aria-hidden="true">{worth.map((item, index) => <i key={item.id} style={{ ...shade(index), flexGrow: item.valueGhs ?? 0 }} />)}</div> : null}
+        </div>
+        <div className="holdings">
+          <div className="head"><span>Investment</span><span>Worth now · growth</span></div>
+          <ul>
+            {value.items.map((item, index) => (
+              <li key={item.id}>
+                <i aria-hidden="true" style={shade(index)} />
+                <span className="what"><b>{item.name}</b>{item.detail ? <small>{item.detail}</small> : null}</span>
+                <span className="now"><b>{item.valueGhs === null ? "—" : money(fromGhs(item.valueGhs), currency)}</b>{item.gainGhs !== null ? <small className={item.gainGhs < 0 ? "down" : ""}>{signed(item.gainGhs)}</small> : null}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 
