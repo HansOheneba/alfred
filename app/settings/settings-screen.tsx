@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { useAppearance, usePrivacyMask } from "@/app/components/app-shell";
+import { useAppearance } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
@@ -16,7 +16,7 @@ import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 
 type Screen = "profile" | "email" | "password" | "currency" | "reminders" | "open-to" | "appearance";
-type Tone = "groceries" | "transport" | "eating" | "utilities" | "income" | "invest" | "other" | "out";
+type Tone = "groceries" | "transport" | "eating" | "utilities" | "income" | "invest" | "rent" | "other" | "out";
 
 const CURRENCIES = [
   ["GHS", "Ghana cedi"], ["USD", "US dollar"], ["EUR", "Euro"], ["GBP", "British pound"],
@@ -25,22 +25,11 @@ const CURRENCIES = [
 
 export const STRENGTHS: { value: ReminderStrength; label: string; detail: string }[] = [
   { value: "gentle", label: "Gentle", detail: "Once" },
-  { value: "persistent", label: "Persistent", detail: "Every 30 min" },
+  { value: "persistent", label: "Persistent", detail: "Every 15 min" },
   { value: "wont_let_go", label: "Won’t let go", detail: "Full screen" },
 ];
 
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "overview", label: "Home" }, { value: "chat", label: "Alfred" }];
-
-/** The older sections, kept on their own page until each one is redesigned. */
-const MORE: { id: string; label: string; icon: IconName; tone: Tone }[] = [
-  { id: "replies", label: "How Alfred replies", icon: "chat-circle-dots", tone: "invest" },
-  { id: "goals", label: "Savings goals", icon: "piggy-bank", tone: "income" },
-  { id: "telegram", label: "Telegram", icon: "device-mobile", tone: "transport" },
-  { id: "bank", label: "Bank messages", icon: "bank", tone: "transport" },
-  { id: "automations", label: "Automations", icon: "lightning", tone: "utilities" },
-  { id: "rules", label: "Categorisation rules", icon: "tag", tone: "groceries" },
-  { id: "data", label: "Imports and history", icon: "receipt", tone: "other" },
-];
 
 export function initials(name: string, email: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -48,13 +37,12 @@ export function initials(name: string, email: string) {
   return letters.toUpperCase();
 }
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, home: initialHome, teamMember = false, start }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, home: initialHome, start }: {
   initial: AccountSettings;
   email: string;
   hasPassword: boolean;
   strength: ReminderStrength;
   home: HomeScreen;
-  teamMember?: boolean;
   /** For the design preview: open on one of the inner screens. */
   start?: Screen;
 }) {
@@ -65,7 +53,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [home, setHome] = useState(initialHome);
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
   const [appearance, setAppearance] = useAppearance();
-  const [masked, setMasked] = usePrivacyMask();
 
   /** Saves the whole settings row with a change, the way the server expects it. */
   const save = async (change: Partial<AccountSettings>): Promise<string> => {
@@ -99,17 +86,12 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Alfred">
         <Row own="bell-ringing" tone="eating" label="Reminders" value={strengthLabel} onClick={() => setScreen("reminders")} />
+        <Row icon="device-mobile" tone="transport" label="Telegram" href="/settings/telegram" />
       </Group>
 
       <Group title="App">
         <Row icon="house" tone="invest" label="Open to" value={HOMES.find((item) => item.value === home)?.label} onClick={() => setScreen("open-to")} />
         <Row own="moon" tone="invest" label="Appearance" value={appearance === "dark" ? "Dark" : "Light"} onClick={() => setScreen("appearance")} />
-        <Toggle own="eye" tone="other" label="Hide amounts" on={masked} onChange={setMasked} />
-      </Group>
-
-      <Group title="More">
-        {MORE.map((item) => <Row key={item.id} icon={item.icon} tone={item.tone} label={item.label} href={`/settings/more#${item.id}`} />)}
-        {teamMember ? <Row icon="briefcase" tone="other" label="Projects" href="/projects" /> : null}
       </Group>
 
       <Group title="Your data">
@@ -198,18 +180,6 @@ function Row({ icon, own, tone, label, value, onClick, href, download }: {
   return (
     <li>
       {href ? (download ? <a className="row" href={href} download>{inner}</a> : <Link className="row" href={href}>{inner}</Link>) : <button type="button" className="row" onClick={onClick}>{inner}</button>}
-    </li>
-  );
-}
-
-function Toggle({ own, tone, label, on, onChange }: { own: SettingsIconName; tone: Tone; label: string; on: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <li>
-      <button type="button" className="row" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-        <Tile tone={tone}><SettingsIcon name={own} /></Tile>
-        <span className="label">{label}</span>
-        <span className="switch" aria-hidden="true" />
-      </button>
     </li>
   );
 }
@@ -449,10 +419,16 @@ function Radios<T extends string>({ label, value, options, onPick }: { label: st
 }
 
 const CHECK_INS = [
-  { key: "morning", label: "Morning", enabled: "morningEnabled", time: "morningTime" },
-  { key: "afternoon", label: "Afternoon", enabled: "commuteEnabled", time: "commuteTime" },
-  { key: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime" },
+  { key: "morning", label: "Morning", enabled: "morningEnabled", time: "morningTime", icon: "sun-horizon", tone: "utilities" },
+  { key: "afternoon", label: "Afternoon", enabled: "commuteEnabled", time: "commuteTime", icon: "sun", tone: "groceries" },
+  { key: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime", icon: "moon-stars", tone: "rent" },
 ] as const;
+
+/** "19:00" as "7:00 PM". */
+function clock(time: string) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+}
 
 function RemindersPage({ settings, strength, onBack, onStrength, onSave }: {
   settings: AccountSettings;
@@ -462,9 +438,19 @@ function RemindersPage({ settings, strength, onBack, onStrength, onSave }: {
   onSave: (change: Partial<AccountSettings>) => Promise<string>;
 }) {
   const [times, setTimes] = useState(() => Object.fromEntries(CHECK_INS.flatMap((item) => [[item.enabled, settings[item.enabled]], [item.time, settings[item.time]]])) as Pick<AccountSettings, (typeof CHECK_INS)[number]["enabled"] | (typeof CHECK_INS)[number]["time"]>);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const changed = CHECK_INS.some((item) => times[item.enabled] !== settings[item.enabled] || times[item.time] !== settings[item.time]);
+
+  /** Each change saves straight away and goes back if the save fails. */
+  const change = async (next: typeof times) => {
+    const before = times;
+    setTimes(next);
+    setError("");
+    const problem = await onSave(next);
+    if (problem) {
+      setTimes(before);
+      setError(problem);
+    }
+  };
 
   const pickStrength = async (next: ReminderStrength) => {
     const before = strength;
@@ -489,30 +475,21 @@ function RemindersPage({ settings, strength, onBack, onStrength, onSave }: {
         <h2>Check-ins</h2>
         <ul className="card">
           {CHECK_INS.map((item) => (
-            <li key={item.key} className="row slim check-in">
-              <span className="label" id={`${item.key}-label`}>{item.label}</span>
-              <input type="time" aria-label={`${item.label} time`} value={times[item.time]} disabled={!times[item.enabled]} onChange={(event) => setTimes({ ...times, [item.time]: event.target.value })} />
-              <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled]} className="switch-button" onClick={() => setTimes({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>
+            <li key={item.key} className="row check-in">
+              <Tile tone={item.tone}><Icon name={item.icon} /></Tile>
+              <span className="when">
+                <span className="label" id={`${item.key}-label`}>{item.label}</span>
+                <label className="time">
+                  <span>{clock(times[item.time])}</span>
+                  <input type="time" aria-label={`${item.label} time`} value={times[item.time]} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: event.target.value }); }} />
+                </label>
+              </span>
+              <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled]} className="switch-button" onClick={() => void change({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>
             </li>
           ))}
         </ul>
       </section>
-      <div className="grow" />
       <Problem text={error} />
-      {changed ? (
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(await onSave(times));
-            setBusy(false);
-          }}
-        >
-          {busy ? "Saving…" : "Save check-ins"}
-        </button>
-      ) : null}
     </Page>
   );
 }

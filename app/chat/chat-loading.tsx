@@ -51,7 +51,7 @@ export function ChatLoadingState() {
             <button className={buttonClassName({ variant: "ghost", size: "icon" })} type="button" disabled aria-label="Attach a screenshot"><LoadingIcon><path d="M12 5v14M5 12h14" /></LoadingIcon></button>
             <label className="sr-only" htmlFor="alfred-loading-message">Message Alfred</label>
             <textarea ref={input} id="alfred-loading-message" value={text} onChange={event => { setText(event.target.value); draftFocus.remember(event.currentTarget); }} onFocus={event => draftFocus.remember(event.currentTarget)} onSelect={event => draftFocus.remember(event.currentTarget)} onBlur={draftFocus.forget} maxLength={2000} rows={1} placeholder="Tell me what happened…" aria-describedby="alfred-loading-compose-hint" />
-            <button className={buttonClassName({ variant: "primary", size: "icon", className: "alfred-production-chat-send" })} type="button" disabled aria-label="Send"><LoadingIcon><path d="M12 19V5m-6 6 6-6 6 6" /></LoadingIcon></button>
+            <button className={buttonClassName({ variant: "primary", size: "icon", className: "alfred-production-chat-send" })} type="button" disabled aria-label="Send"><LoadingIcon><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" /></LoadingIcon></button>
           </div>
           <span id="alfred-loading-compose-hint" className="sr-only">You can draft your message while Chat loads. Sending will be available when your conversation is ready.</span>
         </div>

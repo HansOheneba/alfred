@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent } from "react";
 
-import { AddPayment } from "@/app/components/add-payment";
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { money as moneyMinor, plain, whole } from "@/app/components/money-format";
@@ -115,11 +114,7 @@ async function post(body: unknown): Promise<{ ok: true; portfolio: Portfolio } |
 export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
   const [portfolio, setPortfolio] = useState(initial.portfolio);
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const currency = initial.currency ?? "GHS";
-  const today = initial.today ?? new Date().toISOString().slice(0, 10);
   const items = portfolio.items;
-  const open = items.find((item) => item.investment.id === openId) ?? null;
   const maturing = items.filter((item) => item.maturity && item.maturity.daysLeft >= -7 && item.maturity.daysLeft <= 30).sort((a, b) => a.maturity!.date.localeCompare(b.maturity!.date))[0];
   const spread = items.map((item, index) => ({ item, index })).filter(({ item }) => (item.valueGhs ?? 0) > 0);
   const history = (initial.history ?? []).filter(Boolean);
@@ -175,8 +170,8 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
               <span className="text">
                 <b>Alfred</b>
                 {maturing.maturity!.daysLeft >= 0
-                  ? <span>Your {maturing.investment.name} matures on <strong>{shortDate(maturing.maturity!.date)}</strong>. Want a reminder to roll it over?</span>
-                  : <span>Your {maturing.investment.name} matured on <strong>{shortDate(maturing.maturity!.date)}</strong>. What did you do with it?</span>}
+                  ? <span>Your {maturingName(maturing)} matures on <strong>{shortDate(maturing.maturity!.date)}</strong>. Want a reminder to roll it over?</span>
+                  : <span>Your {maturingName(maturing)} matured on <strong>{shortDate(maturing.maturity!.date)}</strong>. What did you do with it?</span>}
               </span>
               <Icon name="caret-right" />
             </Link>
@@ -205,7 +200,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
             <ul className="card holdings">
               {items.map((item, index) => (
                 <li key={item.investment.id}>
-                  <button type="button" onClick={() => setOpenId(item.investment.id)}>
+                  <div className="holding">
                     <i style={swatch(index)} />
                     <span className="what"><b>{item.investment.name}</b><small>{describe(item)}</small></span>
                     <span className="worth">
@@ -214,7 +209,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
                         ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs))}</small>
                         : item.stale ? <small>Out of date</small> : null}
                     </span>
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -223,22 +218,26 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
       )}
 
       <div className="alfred-add">
-        {open ? <InvestmentCard item={open} onChange={setPortfolio} onClose={() => setOpenId(null)} /> : null}
+        {items.length ? <button type="button" className="fab" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="plus" />Add an investment</button> : null}
         <AddInvestment open={adding} onClose={() => setAdding(false)} onSaved={setPortfolio} />
       </div>
-      {/* A payment doesn't change what's shown here, so nothing needs reloading after one. */}
-      <AddPayment currency={currency} today={today} onSaved={() => undefined} />
     </div>
   );
 }
 
-/** "91-day · Government of Ghana", "GSE · 4,100 shares": the kind, then where it's held. */
+/** What a maturing investment is called in a sentence: "Treasury bill", "fixed deposit", "bond". One of a kind, so "matures" always fits. */
+function maturingName(item: InvestmentView): string {
+  return item.investment.kind === "tbill" ? item.kindLabel : item.kindLabel.toLowerCase();
+}
+
+/** "91-day · Government of Ghana", "GSE · 4,100 shares": the kind, then where it's held, leaving out what the name already says. */
 function describe(item: InvestmentView): string {
   const { investment } = item;
+  const name = investment.name.toLowerCase();
   const shares = item.holdings.reduce((sum, holding) => sum + holding.quantity, 0);
   return [
-    item.kindLabel,
-    investment.provider && investment.provider !== investment.name ? investment.provider : "",
+    name.includes(item.kindLabel.toLowerCase()) ? "" : item.kindLabel,
+    investment.provider && !name.includes(investment.provider.toLowerCase()) ? investment.provider : "",
     item.holdings.length === 1 ? `${shares.toLocaleString("en-US")} ${shares === 1 ? "share" : "shares"}` : item.holdings.length > 1 ? `${item.holdings.length} holdings` : "",
     investment.currency !== "GHS" ? `in ${investment.currency}` : "",
   ].filter(Boolean).join(" · ");

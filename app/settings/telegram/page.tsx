@@ -11,7 +11,7 @@ import { SettingsView } from "@/app/settings/settings-view";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
-export default function MoreSettingsPage() {
+export default function TelegramSettingsPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
 
   return (
@@ -67,7 +67,7 @@ async function SettingsContent() {
           Settings
         </Link>
       </div>
-      <SettingsView key={account.userId} ownerId={account.userId} refreshKey={data.refreshKey} initial={data.settings} home={data.home} />
+      <SettingsView key={account.userId} ownerId={account.userId} refreshKey={data.refreshKey} initial={data.settings} home={data.home} only="telegram" />
     </AppShell>
   );
 }

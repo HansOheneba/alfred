@@ -41,8 +41,8 @@
 .alfred-budgets .list button{display:flex;flex-direction:column;gap:8px;width:100%;padding:16px 0;text-align:left;transition:opacity .15s}
 .alfred-budgets .list button:active{opacity:.6}
 .alfred-budgets .list .row{display:flex;align-items:center;gap:8px;width:100%}
-.alfred-budgets .list .name{font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.alfred-budgets .list .state{margin-left:auto;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.alfred-budgets .list .name{flex:1;min-width:0;font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-budgets .list .state{font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
 .alfred-budgets .list .over .state{color:var(--danger)}
 .alfred-budgets .list .of{font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
 .alfred-budgets .tag{flex:none;padding:2px 8px;border-radius:999px;background:var(--danger-soft,var(--outgoing-soft));color:var(--danger);font-size:12px;line-height:16px;font-weight:500}

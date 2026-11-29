@@ -8,7 +8,6 @@ import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
-import { createSupabaseTeamStore } from "@/lib/team/store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
 export default function SettingsPage() {
@@ -41,10 +40,9 @@ async function SettingsContent() {
       </AppShell>
     );
   }
-  // Neither of these should stop Settings opening: strength falls back to gentle, the team link just hides.
-  const [strength, teamMember, cookieStore] = await Promise.all([
+  // The strength shouldn't stop Settings opening: it falls back to gentle.
+  const [strength, cookieStore] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
-    createSupabaseTeamStore(database).isMember(account.profile.profileId).catch(() => false),
     cookies(),
   ]);
   return (
@@ -56,7 +54,6 @@ async function SettingsContent() {
         hasPassword={account.hasPassword}
         strength={strength}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
-        teamMember={teamMember}
       />
     </AppShell>
   );

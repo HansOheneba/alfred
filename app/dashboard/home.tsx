@@ -121,7 +121,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
 
       {monthBudgets.length ? (
         <section aria-labelledby="home-budgets">
-          <div className="section-head"><h2 id="home-budgets">Budgets</h2><Link href="/settings#budgets">All budgets<Icon name="caret-right" /></Link></div>
+          <div className="section-head"><h2 id="home-budgets">Budgets</h2><Link href="/budgets">All budgets<Icon name="caret-right" /></Link></div>
           <div className="card budgets">
             {monthBudgets.map((budget) => {
               const over = budget.spentMinor > budget.budgetMinor;

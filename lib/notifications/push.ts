@@ -187,7 +187,7 @@ export async function sendCheckinPush(subscription: PushSubscriptionRecord, conf
   try {
     return await fetcher(subscription.endpoint, {
       method: "POST", redirect: "manual", signal: controller.signal,
-      // The next round replaces it within 30 minutes, so an older one is never worth delivering.
+      // The next round replaces it within 15 minutes, so an older one is never worth delivering.
       headers: { Authorization: auth, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "1800", Urgency: "high", Topic: "alfred-checkin" },
       body,
     });

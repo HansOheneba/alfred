@@ -51,8 +51,7 @@
 
 /* Your investments */
 .alfred-invest .holdings{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;box-shadow:none}
-.alfred-invest .holdings button,.alfred-invest .holdings.static li{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;text-align:left;transition:opacity .15s}
-.alfred-invest .holdings button:active{opacity:.6}
+.alfred-invest .holdings .holding,.alfred-invest .holdings.static li{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;text-align:left;transition:opacity .15s}
 .alfred-invest .what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:12px;line-height:16px}
 .alfred-invest .what b,.alfred-invest .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-invest .what b{font-weight:500}
