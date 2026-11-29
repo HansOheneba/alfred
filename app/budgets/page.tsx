@@ -38,7 +38,6 @@ async function Budgets() {
         currency={account.profile.currency}
         today={overview.ledger.today}
         budgets={overview.ledger.budgets}
-        upcoming={overview.ledger.upcomingBills ?? []}
         used={overview.firstPage.categories}
       />
     </AppShell>

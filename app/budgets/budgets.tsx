@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
@@ -12,12 +11,10 @@ import { dayName, money, plain, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
-import type { UpcomingBill } from "@/lib/finance/bills";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import "./budgets.css";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const COMING_UP = 3;
 
 const shift = (month: string, by: number) => {
   const [year, index] = month.split("-").map(Number);
@@ -37,14 +34,12 @@ export type BudgetsProps = {
   currency: string;
   today: string;
   budgets: LedgerBudget[];
-  upcoming: UpcomingBill[];
   /** Categories they spend in, most used first, for picking a new budget. */
   used: string[];
 };
 
-export function BudgetsScreen({ currency, today, budgets, upcoming, used }: BudgetsProps) {
+export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) {
   const router = useRouter();
-  const look = useCategoryLook();
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState<LedgerBudget | null>(null);
@@ -107,27 +102,6 @@ export function BudgetsScreen({ currency, today, budgets, upcoming, used }: Budg
           </div>
         )}
       </section>
-
-      {upcoming.length ? (
-        <section aria-labelledby="budgets-coming">
-          <div className="section-head">
-            <h2 id="budgets-coming">Coming up</h2>
-            <Link href="/accounts">All bills<Icon name="caret-right" /></Link>
-          </div>
-          <ul className="card bills">
-            {upcoming.slice(0, COMING_UP).map((bill) => {
-              const billLook = look(bill.name);
-              return (
-                <li key={`${bill.id}-${bill.renewalDate}`}>
-                  <span className="badge-icon" style={toneStyle(billLook.tone) as CSSProperties}><Icon name={billLook.icon} /></span>
-                  <span className="what"><b>{bill.name}</b><small>Due {dayName(bill.renewalDate, today)}</small></span>
-                  <span className="amt">{bill.amount ? `−${money(Math.round(Number(bill.amount) * 100), bill.currency)}` : "Varies"}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
 
       <div className="alfred-add">
         {open ? <BudgetPage budget={open} month={month} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing({ budget: open })} /> : null}

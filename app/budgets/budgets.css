@@ -56,8 +56,8 @@
 .alfred-budgets .empty h3{font-size:16px;line-height:24px;font-weight:600}
 
 /* Bills and payments */
-.alfred-budgets .bills li,.alfred-budgets .payments li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
-.alfred-budgets .bills li+li,.alfred-budgets .payments li+li{border-top:1px solid var(--line)}
+.alfred-budgets .payments li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
+.alfred-budgets .payments li+li{border-top:1px solid var(--line)}
 .alfred-budgets .badge-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--bgc);color:var(--fg);font-size:20px;flex:none}
 .alfred-budgets .what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .alfred-budgets .what b,.alfred-budgets .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
