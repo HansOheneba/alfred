@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen } from "@/app/dashboard/home";
+import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { LedgerBudget } from "@/lib/web/ledger";
 
@@ -20,6 +21,7 @@ export default function HomeStudy({ searchParams }: { searchParams: Promise<{ st
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const { state } = await searchParams;
   const fresh = state === "new";
+  if (state === "loading") return <AppShell current="dashboard" name="Ama"><HomeSkeleton /></AppShell>;
   const months = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
   return (
     <AppShell current="dashboard" name="Ama">

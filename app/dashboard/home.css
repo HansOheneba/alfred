@@ -131,7 +131,20 @@
 .alfred-home .sheet .months button:active:not(:disabled){transform:scale(.96)}
 .alfred-home .sheet .months button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .alfred-home .sheet .months button:disabled{color:var(--faint);cursor:default}
-@media (min-width:761px){.alfred-home .picker{align-items:center}.alfred-home .sheet{max-width:420px;border-radius:24px}}
+/* Web: a small panel dropping from the month switcher, no dimming ("Web / Month picker"). */
+@media (min-width:761px){
+  .alfred-home .picker{position:absolute;inset:0;z-index:50;display:block;background:none;animation:none}
+  .alfred-home .sheet{position:absolute;top:60px;left:40px;display:flex;flex-direction:column;gap:16px;width:320px;max-width:none;padding:16px;border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 32px -6px rgba(20,59,41,.14);box-sizing:border-box;animation:home-drop .18s var(--ease-out,ease-out)}
+  .alfred-home .sheet .grab{display:none}
+  .alfred-home .sheet .year{gap:4px;margin:0}
+  .alfred-home .sheet .year h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
+  .alfred-home .sheet .year button{width:32px;height:32px}
+  .alfred-home .sheet .year button:disabled{opacity:.5}
+  .alfred-home .sheet .months{grid-template-columns:repeat(3,1fr);gap:6px}
+  .alfred-home .sheet .months button{height:40px;border:0;border-radius:12px;letter-spacing:-.1px}
+  .alfred-home .sheet .months button:hover:not(:disabled):not([aria-current]){background:var(--surface-2)}
+}
+@keyframes home-drop{from{transform:translateY(-4px);opacity:0}}
 @keyframes home-fade{from{opacity:0}}
 @keyframes home-up{from{transform:translateY(32px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.alfred-home .picker,.alfred-home .sheet{animation:none}}
@@ -227,4 +240,32 @@
   .alfred-home .investments .holdings .head{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
   .alfred-home .investments li{min-height:44px;padding:0}
   .alfred-home .recent-table .not-spending{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);vertical-align:1px}
+}
+
+/* Loading ("Home · Loading") */
+.alfred-home-loading>div{display:flex;flex-direction:column;gap:24px}
+.alfred-home-loading .switcher .arrow{display:grid;place-items:center;width:32px;height:32px;font-size:16px}
+.alfred-home-loading .switcher .arrow.off{opacity:.35}
+.alfred-home-loading .switcher .current{display:grid;place-items:center;min-width:112px;font-size:12px;line-height:16px;font-weight:500}
+.alfred-home-loading .add{display:none}
+.alfred-home-loading .block{border-radius:24px;background:var(--surface-2);animation:home-pulse 1.4s ease-in-out infinite}
+.alfred-home-loading .hero-block{height:240px;border-radius:28px}
+.alfred-home-loading .blocks{display:flex;flex-direction:column;gap:24px}
+.alfred-home-loading .blocks .block{height:184px}
+.alfred-home-loading .blocks .block:nth-child(2){display:none}
+.alfred-home-loading .blocks .label-block{width:120px;height:24px;margin-bottom:-12px;border-radius:999px}
+.alfred-home-loading .blocks .block:last-child{height:252px}
+@keyframes home-pulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.alfred-home-loading .block{animation:none}}
+@media (min-width:761px){
+  .alfred-home-loading>div{gap:32px}
+  .alfred-home-loading .home-top{min-height:48px}
+  .alfred-home-loading .switcher .arrow{border-radius:999px;background:var(--surface)}
+  .alfred-home-loading .switcher .arrow.off{opacity:.6}
+  .alfred-home-loading .add{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
+  .alfred-home-loading .add .i{font-size:20px}
+  .alfred-home-loading .hero-block{height:270px}
+  .alfred-home-loading .blocks{display:grid;grid-template-columns:1fr 1fr;gap:32px 20px}
+  .alfred-home-loading .blocks .block,.alfred-home-loading .blocks .block:last-child{display:block;width:auto;height:400px;margin:0;border-radius:24px}
+  .alfred-home-loading .blocks .block:nth-child(n+3){height:452px}
 }

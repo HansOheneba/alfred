@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
-import { DashboardSkeleton } from "@/app/components/page-skeletons";
 import { HomeScreen, type HomeInvestments } from "@/app/dashboard/home";
+import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
 import { describe } from "@/app/investments/describe";
 import { loadInvestmentsData } from "@/app/investments/load-investments";
 import { showsInvesting } from "@/lib/onboarding/answers";
@@ -22,7 +22,7 @@ export default function DashboardPage({ searchParams }: { searchParams?: Dashboa
     <Suspense
       fallback={
         <AppShell current="dashboard" name="">
-          <DashboardSkeleton />
+          <HomeSkeleton />
         </AppShell>
       }
     >
