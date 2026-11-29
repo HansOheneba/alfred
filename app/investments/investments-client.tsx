@@ -141,7 +141,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
         </section>
       ) : (
         <>
-          <section className="hero" aria-label="What your investments are worth">
+          <section className="hero m-only" aria-label="What your investments are worth">
             <div className="left">
               <span className="label">Your investments are worth</span>
               <span className="amount"><small>GHS</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
@@ -166,7 +166,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
           </section>
 
           {maturing ? (
-            <Link className="nudge" href={`/chat?question=${encodeURIComponent(maturing.maturity!.daysLeft >= 0 ? `Remind me to roll over my ${maturing.investment.name} when it matures on ${shortDate(maturing.maturity!.date)}.` : `My ${maturing.investment.name} matured on ${shortDate(maturing.maturity!.date)}.`)}`}>
+            <Link className="nudge m-only" href={`/chat?question=${encodeURIComponent(maturing.maturity!.daysLeft >= 0 ? `Remind me to roll over my ${maturing.investment.name} when it matures on ${shortDate(maturing.maturity!.date)}.` : `My ${maturing.investment.name} matured on ${shortDate(maturing.maturity!.date)}.`)}`}>
               <AlfredAvatar sizeClass="size-11" sizes="44px" />
               <span className="text">
                 <b>Alfred</b>
@@ -179,7 +179,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
           ) : null}
 
           {spread.length ? (
-            <section aria-labelledby="invest-where">
+            <section className="m-only" aria-labelledby="invest-where">
               <h2 id="invest-where" className="title">Where your money is</h2>
               <div className="card where">
                 <span className="count">{spread.length === 1 ? "1 investment" : `${spread.length} investments`}</span>
@@ -193,7 +193,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
             </section>
           ) : null}
 
-          <section aria-labelledby="invest-list">
+          <section className="m-only" aria-labelledby="invest-list">
             <div className="section-head">
               <h2 id="invest-list" className="title">Your investments</h2>
               <button type="button" onClick={() => setAdding(true)}>Add<Icon name="caret-right" /></button>
@@ -215,12 +215,110 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
               ))}
             </ul>
           </section>
+
+          <WebInvestments portfolio={portfolio} history={history} thisMonth={thisMonth} maturing={maturing} spread={spread} />
         </>
       )}
 
       <div className="alfred-add">
         {items.length ? <button type="button" className="fab" aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="plus" />Add an investment</button> : null}
         <AddInvestment open={adding} onClose={() => setAdding(false)} onSaved={setPortfolio} />
+      </div>
+    </div>
+  );
+}
+
+/** "38.1k" over each month's bar. */
+const short = (value: number) => (Math.abs(value) >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value)));
+const signedWhole = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}GHS ${whole(Math.round(Math.abs(value) * 100))}`;
+
+/** The web layout ("Web / Activity · Investments"): a wide hero with the last six months, the investments as a table, and where the money is beside it. */
+function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { portfolio: Portfolio; history: PutInMonth[]; thisMonth: number; maturing: InvestmentView | undefined; spread: { item: InvestmentView; index: number }[] }) {
+  const gain = portfolio.gainGhs, invested = portfolio.investedGhs;
+  const values = history.map((item) => item.putInGhs);
+  const low = Math.min(...values), high = Math.max(...values);
+  const upcoming = maturing?.maturity && maturing.maturity.daysLeft >= 0 ? { item: maturing, date: shortDate(maturing.maturity.date) } : null;
+  return (
+    <div className="web w-only">
+      <section className="hero" aria-label="What your investments are worth">
+        <div className="left">
+          <span className="label">Your investments are worth</span>
+          <span className="amount"><small>GHS</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
+          {gain !== null && invested !== null && invested > 0 ? (
+            <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain))} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
+          ) : null}
+          <div className="stats">
+            <div><span>You put in</span><b>{invested === null ? "Not known" : `GHS ${whole(Math.round(invested * 100))}`}</b></div>
+            <div><span>Grown by</span><b>{gain === null ? "Not known" : signedWhole(gain)}</b></div>
+            <div><span>Added this month</span><b>{signedWhole(thisMonth)}</b></div>
+          </div>
+        </div>
+        {high > 0 ? (
+          <div className="chart">
+            <div className="chart-head"><b>Last {history.length} months</b><span>Put in by month end</span></div>
+            <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs)}`).join(", ")}`}>
+              {history.map((item, index) => (
+                <div key={item.month} className={index === history.length - 1 ? "now" : undefined}>
+                  <small>{short(item.putInGhs)}</small>
+                  <b style={{ height: `${52 + Math.round(high > low ? ((item.putInGhs - low) / (high - low)) * 88 : 88)}px` }} />
+                  <span>{MONTHS[Number(item.month.slice(5, 7)) - 1]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <div className="columns">
+        <section aria-labelledby="invest-table">
+          <h2 id="invest-table" className="title">Your investments</h2>
+          <div className="card table">
+            <div className="thead" aria-hidden="true"><span className="c-what">Investment</span><span>You put in</span><span>Worth now</span><span>Grown by</span></div>
+            <ul>
+              {portfolio.items.map((item, index) => (
+                <li key={item.investment.id}>
+                  <i style={swatch(index)} />
+                  <span className="c-what"><b>{item.investment.name}</b><small>{[describe(item), item.maturity && item.maturity.daysLeft >= 0 ? `matures ${shortDate(item.maturity.date)}` : ""].filter(Boolean).join(" · ")}</small></span>
+                  <span>{item.investedGhs === null ? "—" : cedis(item.investedGhs)}</span>
+                  <span>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</span>
+                  <span className={item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? (item.gainGhs >= 0 ? "up" : "down") : undefined}>
+                    {item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? `${item.gainGhs >= 0 ? "+" : "−"}${cedis(Math.abs(item.gainGhs))}` : "—"}
+                  </span>
+                </li>
+              ))}
+              <li className="total">
+                <i />
+                <span className="c-what"><b>Total</b><small>{portfolio.items.length === 1 ? "1 investment" : `${portfolio.items.length} investments`}</small></span>
+                <span>{invested === null ? "—" : cedis(invested)}</span>
+                <span>{cedis(portfolio.totalGhs)}</span>
+                <span className={gain === null ? undefined : gain >= 0 ? "up" : "down"}>{gain === null ? "—" : `${gain >= 0 ? "+" : "−"}${cedis(Math.abs(gain))}`}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <aside className="side">
+          {spread.length ? (
+            <section aria-labelledby="invest-spread">
+              <h2 id="invest-spread" className="title">Where your money is</h2>
+              <div className="card where">
+                <span className="split">{spread.map(({ item, index }) => <b key={item.investment.id} style={{ ...swatch(index), flexGrow: item.valueGhs! }} />)}</span>
+                <ul>
+                  {spread.map(({ item, index }) => (
+                    <li key={item.investment.id}><i style={swatch(index)} /><span>{item.investment.name}</span><b>{Math.round((item.valueGhs! / portfolio.totalGhs) * 100)}%</b></li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
+          {upcoming ? (
+            <div className="card note">
+              <div className="who"><AlfredAvatar sizeClass="size-11" sizes="44px" /><b>Alfred</b></div>
+              <p>Your {maturingName(upcoming.item)} matures on <strong>{upcoming.date}</strong>. Want a reminder to roll it over or move the money?</p>
+              <Link href={`/chat?question=${encodeURIComponent(`Remind me to roll over my ${upcoming.item.investment.name} when it matures on ${upcoming.date}.`)}`}>Remind me</Link>
+            </div>
+          ) : null}
+        </aside>
       </div>
     </div>
   );
