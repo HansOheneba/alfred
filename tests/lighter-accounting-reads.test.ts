@@ -61,6 +61,15 @@ describe("undo copies kept apart", () => {
     expect((await copies()).at(-1)).toEqual({ revision: 4, label: "Label 3" });
   });
 
+  it("undoes the very first change on an empty ledger", async () => {
+    const created = await saveAccountingAction(settings, OTHER, { type: "create_account", account: { id: "first", label: "Synthetic first", provider: "Synthetic", currency: "GHS", includeInCash: true }, expectedRevision: 0, requestId: "synthetic-first" });
+    expect(created.state.accounts).toHaveLength(1);
+    expect(await copies(OTHER)).toEqual([]);
+    const undone = await saveAccountingAction(settings, OTHER, { type: "undo", expectedRevision: 1, requestId: "synthetic-first-undo" });
+    expect(undone.state.accounts).toEqual([]);
+    expect((await copies(OTHER)).map((row) => row.label)).toEqual(["Synthetic first"]);
+  });
+
   it("drops copies whose entries leave the 50-entry history", async () => {
     for (let index = 0; index < 50; index += 1) {
       const { state } = await loadAccountingState(settings, OWNER);

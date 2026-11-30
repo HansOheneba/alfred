@@ -13,8 +13,6 @@ import { readAccountingDisplayCached } from "./display-cache";
 
 export type AccountingResult={state:AccountingState;availability:"ready"|"migration-required";sourceVersion:string|null;rawTransactions:TransactionRecord[];bankMessages?:BankMessage[];transferWindow?:BankTransferWindow;transferProviders?:ImportedTransferProviders};
 const FULL_STATE_SQL="select state from public.accounting_states where owner_id=$1::uuid";
-/** The empty `before` readers put in place of an undo copy. */
-const OMITTED_BEFORE_SQL=`'{"accounts":[],"movements":[],"snapshots":[],"transfers":[],"settlements":[]}'::jsonb`;
 // Match browserAccountingState before the JSON crosses the database connection.
 // jsonb_set preserves current data and unknown top-level fields; ordinality keeps Undo metadata ordered.
 const READ_MODEL_SQL=`select jsonb_set(state, '{audit}', coalesce((
@@ -87,14 +85,16 @@ export async function saveAccountingAction(settings:SupabaseSettings,ownerId:str
     const { before: _omitted, ...metadata } = target;
     void _omitted;
     // Undo copies live in public.accounting_undo once that migration is in; before
-    // it, they are still inside the saved record. An empty copy is never restored.
+    // it, they are still inside the saved record. The record only keeps an empty
+    // copy in place of a kept one when the accounting really was empty then, as
+    // before the very first change, so that empty copy is the one to restore.
     const apart = (await query<{ready:boolean}>(settings,"select to_regclass('public.accounting_undo') is not null as ready"))[0]?.ready === true;
     const [history] = await query<{before:import("./types").AccountingData|null}>(settings,
       apart
-        ? `select coalesce(u.before, nullif(s.state#>array['audit',$3::text,'before'], ${OMITTED_BEFORE_SQL})) as before from public.accounting_states s
+        ? `select coalesce(u.before, s.state#>array['audit',$3::text,'before']) as before from public.accounting_states s
            left join public.accounting_undo u on u.owner_id=s.owner_id and u.revision=(s.state#>>array['audit',$3::text,'revision'])::bigint
            where s.owner_id=$1::uuid and s.revision=$2::bigint and ((s.state#>array['audit',$3::text]) - 'before')=$4::jsonb`
-        : `select nullif(state#>array['audit',$3::text,'before'], ${OMITTED_BEFORE_SQL}) as before from public.accounting_states
+        : `select state#>array['audit',$3::text,'before'] as before from public.accounting_states
            where owner_id=$1::uuid and revision=$2::bigint and ((state#>array['audit',$3::text]) - 'before')=$4::jsonb`,
       [ownerId,current.state.revision,index,JSON.stringify(metadata)]);
     const before = history?.before;
