@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { InterpretedAction } from "@/lib/finance/schemas";
-import { keepToStatedCurrency, statedCurrencies } from "@/lib/finance/stated-currency";
+import { keepToStatedCurrency, statedCurrencies, wordsForCurrency } from "@/lib/finance/stated-currency";
 
 const income = (currency: string): InterpretedAction => ({
   type: "create_transaction",
@@ -47,5 +47,27 @@ describe("keeping money in their own currency", () => {
   it("leaves actions without money alone", () => {
     const chat: InterpretedAction = { type: "chat", message: "Hello." };
     expect(keepToStatedCurrency(chat, ["hi"], "USD")).toEqual(chat);
+  });
+});
+
+describe("which of their messages decide the currency", () => {
+  const now = new Date("2026-11-30T21:04:00Z");
+  const said = (body: string, minutesAgo: number) => ({ role: "user", body, createdAt: new Date(now.getTime() - minutesAgo * 60_000).toISOString() });
+
+  it("carries a currency from a message they just sent", () => {
+    const words = wordsForCurrency("and 20 for transport", [said("50 cedis for lunch", 2)], now);
+    expect(keepToStatedCurrency(income("GHS"), words, "USD")).toEqual(income("GHS"));
+  });
+
+  it("doesn't carry one from hours ago, so a bare amount is in their own currency", () => {
+    const history = [said("Got a GH₵100 gift", 140), { role: "assistant", body: "Recorded GH₵100.00.", createdAt: now.toISOString() }, said("what have i spent or received today", 138)];
+    const words = wordsForCurrency("Received 9.3k", history, now);
+    expect(words).toEqual(["Received 9.3k"]);
+    expect(keepToStatedCurrency(income("GHS"), words, "USD")).toEqual(income("USD"));
+  });
+
+  it("reads only their own last two messages", () => {
+    const history = [said("30 cedis", 3), said("ok", 2), said("thanks", 1), { role: "assistant", body: "GH₵ again", createdAt: now.toISOString() }];
+    expect(wordsForCurrency("Received 100", history, now)).toEqual(["Received 100", "ok", "thanks"]);
   });
 });

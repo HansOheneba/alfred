@@ -37,6 +37,22 @@ export function statedCurrencies(texts: string[]): Set<string> {
   return found;
 }
 
+/** How long a currency named in an earlier message still counts: a quick follow-up, not something said hours ago. */
+const CARRY_MS = 15 * 60_000;
+
+/**
+ * Their own words that decide the currency: this message, plus the last couple
+ * they sent just before it. "50 cedis for lunch", then "and 20 for transport",
+ * is still cedis; "Received 9.3k" two hours after mentioning cedis is not.
+ */
+export function wordsForCurrency(text: string, history: { role: string; body: string; createdAt: string }[], now: Date): string[] {
+  const recent = history
+    .filter((item) => item.role === "user")
+    .slice(-2)
+    .filter((item) => now.getTime() - Date.parse(item.createdAt) <= CARRY_MS);
+  return [text, ...recent.map((item) => item.body)];
+}
+
 /** Investments keep their own currency: a dollar account is in USD whatever the person's currency is. */
 const OWN_CURRENCY = new Set(["add_investment", "update_investment", "invest_money"]);
 
