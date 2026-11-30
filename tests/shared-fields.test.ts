@@ -119,7 +119,7 @@ describe("shared accessible native fields", () => {
     expect(markup).toContain('type="email"');
     expect(markup).toContain('autoComplete="email"');
     expect(markup).toContain('required=""');
-    expect(markup).toContain("Send code");
+    expect(markup).toContain("Send me a code");
   });
 });
 
