@@ -47,7 +47,7 @@
 .alfred-prefs .delete-data p{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
 .alfred-prefs .delete-data .choices{display:flex;justify-content:flex-end;gap:12px}
 .alfred-prefs .delete-data .btn.keep{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
-.alfred-prefs .delete-data .btn.go{background:var(--danger);color:#fff}
+.alfred-prefs .delete-data .btn.go{background:var(--danger);color:var(--surface)}
 .alfred-prefs .delete-data .btn:disabled{opacity:.6}
 
 /* Switches and radios follow the row's state */
