@@ -2,8 +2,8 @@ name: Deploy collaborator merges
 
 # Vercel's Hobby plan refuses Git deploys of commits whose author isn't on the
 # Vercel team, and a Deploy Hook is refused the same way. So a commit not
-# authored by Hans is built here and uploaded with the Vercel CLI, using Hans's
-# token. Hans's own commits deploy through the Git integration as usual.
+# authored by Hans is uploaded with the Vercel CLI, using Hans's token, and
+# Vercel builds it. Hans's own commits deploy through the Git integration as usual.
 on:
   push:
     branches: [main]
@@ -47,24 +47,32 @@ jobs:
       - name: Install the Vercel CLI
         run: npm install --global vercel@68.0.0
 
-      - name: Link the project and pull production settings
+      - name: Link the project
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
-          vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+        run: vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
 
-      - name: Build
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: vercel build --prod --token "$VERCEL_TOKEN"
-
-      # The CLI reads the commit author from .git, which would bring back the
-      # Hobby author check; the built output is all that's uploaded anyway.
+      # Vercel builds the uploaded source itself, with the project's real
+      # environment variables; a build here would get blanks for the encrypted
+      # ones and ship a site that errors on every request. The CLI reads the
+      # commit author from .git, which would bring back the Hobby author check.
       - name: Deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           rm -rf .git
-          url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
+          url=$(vercel deploy --prod --yes --token "$VERCEL_TOKEN")
           echo "Deployed ${GITHUB_SHA::7}, merged by ${GITHUB_ACTOR}: $url"
+
+      # Signed out, the chat API answers 401; anything else means the release is broken.
+      - name: Check the live site
+        run: |
+          sleep 20
+          status=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$SITE/api/chat")
+          if [ "$status" != "401" ]; then
+            echo "::error::$SITE/api/chat answered $status after the deploy. Push an empty commit as Hans to redeploy through Vercel's Git build."
+            exit 1
+          fi
+          echo "$SITE is up."
+        env:
+          SITE: https://alfred.designtechie.com
