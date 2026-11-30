@@ -2,9 +2,11 @@ import { newIngestToken } from "@/lib/bank/store";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 import { fail, requireOwner } from "@/lib/web/api";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 /** Creates (or replaces) the person's forwarding key. The key is shown once and only its hash is kept. */
 export async function POST(): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
@@ -24,6 +26,7 @@ export async function POST(): Promise<Response> {
 
 /** Turns off message forwarding until a new key is created. */
 export async function DELETE(): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {

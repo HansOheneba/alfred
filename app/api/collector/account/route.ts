@@ -2,6 +2,7 @@ import { collectorAccount } from "@/lib/bank/collector-account";
 import { collectorSetupReady } from "@/lib/bank/collector-readiness";
 import { collectorRequestAllowed, logCollectorRejection } from "@/lib/bank/collector-requests";
 import { getDatabaseSettings } from "@/lib/env";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 function answer(value: unknown, status = 200): Response {
   return Response.json(value, { status, headers: { "cache-control": "private, no-store", pragma: "no-cache", vary: "Authorization", "x-content-type-options": "nosniff" } });
@@ -10,6 +11,7 @@ function answer(value: unknown, status = 200): Response {
 /** Existing-key identity check. Only operational throttling is written; no SMS,
  * key creation, financial record or delivery/last-used mutation. */
 export async function GET(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   if (new URL(request.url).search || request.body) {
     logCollectorRejection("account", "invalid_request");
     return answer({ ok: false, text: "Use the account connection check without message data." }, 400);

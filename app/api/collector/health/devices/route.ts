@@ -2,12 +2,14 @@ import { z } from "zod";
 import { readCollectorHealthBody, removeCollectorHealth } from "@/lib/bank/collector-health";
 import { privateJSON, sameOrigin, displayedOwnerMatches } from "@/lib/notifications/http";
 import { requireOwner } from "@/lib/web/api";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 export const maxDuration = 10;
 const selection = z.object({ deviceId: z.uuid().transform(value => value.toLowerCase()) }).strict();
 
 /** Signed-in owner action only. A forwarding key cannot remove saved status. */
 export async function DELETE(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   if (new URL(request.url).search || !sameOrigin(request)) return privateJSON({ ok: false, text: "Use the signed-in Automations page." }, 403);
   try {
     const owner = await requireOwner();

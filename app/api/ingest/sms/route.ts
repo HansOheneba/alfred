@@ -8,6 +8,7 @@ import { getDatabaseSettings } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 export const maxDuration = 60;
 
@@ -142,6 +143,7 @@ function logRejected(request: Request, reason: string, extra: Record<string, str
  * Mac relay. Authenticated by the person's own forwarding secret, not a session.
  */
 export async function POST(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   const startedAt = Date.now();
   const header = request.headers.get("authorization") ?? "";
   const token = header.replace(/^Bearer\s+/i, "").trim() || request.headers.get("x-alfred-key")?.trim() || "";
