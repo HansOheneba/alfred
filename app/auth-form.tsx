@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
 import { AuthScreen } from "@/app/components/auth-screen";
@@ -9,6 +9,7 @@ import { Spinner } from "@/app/components/status";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
 import { Icon } from "@/app/onboarding/parts";
+import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
 import type { OtpVerifyType } from "@/lib/auth/issue-otp";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
@@ -44,7 +45,11 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [screen, setScreen] = useState<Screen>(preview?.screen ?? "credentials");
   const [recovery, setRecovery] = useState(false);
   const [verifyType, setVerifyType] = useState<OtpVerifyType>("magiclink");
-  const [error, setError] = useState("");
+  const [typedError, setError] = useState("");
+  // Back from Google with a problem: the callback says which in the address.
+  const returned = useSyncExternalStore(noSubscribe, returnedError, () => null);
+  const [returnedSeen, setReturnedSeen] = useState(false);
+  const error = typedError || (returnedSeen ? "" : googleSignInError(returned) ?? "");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -61,6 +66,7 @@ export function AuthForm({ mode, returnTo, preview }: {
 
   function clearFeedback() {
     setError("");
+    setReturnedSeen(true);
     setNotice("");
   }
 
@@ -153,6 +159,26 @@ export function AuthForm({ mode, returnTo, preview }: {
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onGoogle() {
+    setBusy(true);
+    clearFeedback();
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      });
+      // On success the browser is already leaving for Google.
+      if (oauthError) {
+        setError("Alfred couldn't open Google sign-in. Try again or use your email.");
+        setBusy(false);
+      }
+    } catch {
+      setError("Alfred could not reach the sign-in service.");
       setBusy(false);
     }
   }
@@ -296,6 +322,15 @@ export function AuthForm({ mode, returnTo, preview }: {
             <button type="submit" disabled={busy} aria-busy={busy} aria-label={busy ? "Send code" : undefined} className={primaryButtonClass}>
               {busy ? <Spinner className="size-4" /> : <Swap phone="Send code" web="Send me a code" />}
             </button>
+            {!signUp && googleSignInOn() ? (
+              <>
+                <div className="auth-or" aria-hidden="true"><span>or</span></div>
+                <button type="button" disabled={busy} onClick={() => void onGoogle()} className={googleButtonClass}>
+                  <GoogleMark />
+                  Continue with Google
+                </button>
+              </>
+            ) : null}
           </form>
         )}
       </div>
@@ -475,6 +510,21 @@ function Swap({ phone, web }: { phone: string; web: string }) {
   );
 }
 
+const noSubscribe = () => () => {};
+const returnedError = () => new URLSearchParams(window.location.search).get("error");
+
+/** Google's own G, as Google asks sign-in buttons to show it. */
+function GoogleMark() {
+  return (
+    <svg className="auth-google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
 function QuietButton({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button {...props} type="button" className={className ? `${quietButtonClass} ${className}` : quietButtonClass}>
@@ -486,5 +536,6 @@ function QuietButton({ children, className, ...props }: ButtonHTMLAttributes<HTM
 const headingClass = "auth-heading font-display text-[1.65rem] font-medium leading-tight tracking-tight text-ink";
 const supportClass = "mt-2 text-sm leading-6 text-muted";
 const primaryButtonClass = buttonClassName({ variant: "primary", size: "md", className: "w-full" });
+const googleButtonClass = buttonClassName({ variant: "secondary", size: "md", className: "auth-google w-full" });
 const quietButtonClass = buttonClassName({ variant: "ghost", size: "sm" });
 const textLinkClass = "text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";

@@ -45,3 +45,9 @@
   .auth-screen .auth-links{justify-content:flex-start}
   .auth-screen .auth-links .alfred-button{min-height:20px;min-width:0;padding:0;border:0;background:none;color:var(--accent);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
 }
+
+/* "or", then Continue with Google, from "Sign in · Email" */
+.auth-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;line-height:20px;letter-spacing:-.1px}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+.auth-screen .auth-form .auth-google{gap:8px;min-height:44px;border-radius:999px}
+.auth-google-mark{flex:none}
