@@ -67,3 +67,46 @@
 .alfred-prefs .check-in .time{position:relative;align-self:flex-start;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums;cursor:pointer}
 .alfred-prefs .check-in .time input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
 .alfred-prefs .check-in .time:focus-within span{color:var(--accent)}
+
+/* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
+.alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
+.alfred-prefs .foot{display:flex;flex-direction:column}
+
+/* Web, from "Web / Settings" and "Web / Settings · Your profile": a 720px column, and the inner screens open as dialogs. */
+@media (min-width:761px){
+  .alfred-prefs{width:calc(100% - 40px);max-width:720px;gap:32px;padding:32px 0 64px}
+  .alfred-prefs>.group{gap:12px}
+  .alfred-prefs>.group>h2{display:block;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;color:var(--ink)}
+  .alfred-prefs>.group>.card{padding:4px 20px;border-radius:24px}
+  .alfred-prefs>.group .row{min-height:64px;padding:10px 0}
+  .alfred-prefs>.group .card>li+li.row{min-height:65px}
+
+  .alfred-prefs .me .profile{gap:16px;padding:20px;border:1px solid var(--line);border-radius:28px;background:var(--surface);color:var(--ink);box-shadow:none}
+  .alfred-prefs .me .profile:active{transform:none}
+  .alfred-prefs .me .avatar{width:64px;height:64px;background:var(--accent-soft);color:var(--accent);font-size:24px;line-height:32px}
+  .alfred-prefs .me .who{gap:4px}
+  .alfred-prefs .me .who b{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .alfred-prefs .me .who small{font-size:14px;line-height:20px;letter-spacing:-.1px;color:var(--muted)}
+  .alfred-prefs .me .go{display:none}
+  .alfred-prefs .me .edit{display:inline-flex;align-items:center;height:40px;padding:0 18px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-sizing:border-box;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;transition:background .15s}
+  .alfred-prefs .me .profile:hover .edit{background:var(--surface-2)}
+
+  .alfred-prefs .page{display:flex;padding:40px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.5));animation:activity-fade .2s ease-out}
+  .alfred-prefs .page-inner{width:480px;max-width:100%;min-height:0;margin:auto;padding:28px;gap:24px;border-radius:28px;background:var(--surface);box-shadow:0 24px 64px rgba(0,0,0,.18);animation:settings-dialog-in .2s var(--ease-out,ease-out)}
+  .alfred-prefs .page .top .back{display:none}
+  .alfred-prefs .page .top h2{flex:1;min-width:0}
+  .alfred-prefs .page .top .close{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:18px;flex:none;transition:background .15s}
+  .alfred-prefs .page .top .close:hover{background:var(--line)}
+  .alfred-prefs .page .grow{display:none}
+  .alfred-prefs .page .photo{justify-content:flex-start}
+  .alfred-prefs .page .avatar.big{width:88px;height:88px;font-size:28px;line-height:36px}
+  .alfred-prefs .page .field-block input{height:48px;border-radius:14px;font-size:14px;letter-spacing:-.1px}
+  .alfred-prefs .page .card{padding:0 16px;border-radius:16px;box-shadow:none}
+  .alfred-prefs .page .row.slim{min-height:48px;padding:14px 0;gap:8px}
+  .alfred-prefs .foot{flex-direction:row;justify-content:flex-end;gap:8px}
+  .alfred-prefs .foot .btn{padding:0 16px}
+  .alfred-prefs .foot .cancel{display:grid;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
+  .alfred-prefs .web-only{display:inline}
+}
+@keyframes settings-dialog-in{from{opacity:0;transform:scale(.96)}}
+@media (min-width:761px) and (prefers-reduced-motion:reduce){.alfred-prefs .page-inner{animation:none}}
