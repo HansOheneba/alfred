@@ -20,6 +20,16 @@ export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts"
 /** Filled two-tone tab icons from the design file: a solid shape with light cut-in details. */
 const NAV: { section: Section; href: string; label: string; webLabel?: string; icon: { shape: string; cut: string } }[] = [
   {
+    section: "chat",
+    href: "/chat",
+    label: "Alfred",
+    webLabel: "Tell Alfred",
+    icon: {
+      shape: "M12 2.5c5.5 0 10 3.9 10 8.8S17.5 20 12 20c-1.2 0-2.4-.2-3.5-.5l-3.7 1.9c-.6.3-1.2-.2-1.1-.8l.6-3.1A8.3 8.3 0 0 1 2 11.3c0-4.9 4.5-8.8 10-8.8",
+      cut: "M8.6 9.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4m6.8 0a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4",
+    },
+  },
+  {
     section: "dashboard",
     href: "/dashboard",
     label: "Home",
@@ -44,16 +54,6 @@ const NAV: { section: Section; href: string; label: string; webLabel?: string; i
     icon: {
       shape: "M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10",
       cut: "M12 12V5.2a6.8 6.8 0 0 1 6.8 6.8z",
-    },
-  },
-  {
-    section: "chat",
-    href: "/chat",
-    label: "Alfred",
-    webLabel: "Ask Alfred",
-    icon: {
-      shape: "M12 2.5c5.5 0 10 3.9 10 8.8S17.5 20 12 20c-1.2 0-2.4-.2-3.5-.5l-3.7 1.9c-.6.3-1.2-.2-1.1-.8l.6-3.1A8.3 8.3 0 0 1 2 11.3c0-4.9 4.5-8.8 10-8.8",
-      cut: "M8.6 9.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4m6.8 0a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4",
     },
   },
   {

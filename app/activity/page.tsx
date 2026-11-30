@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
-import { DashboardSkeleton, InvestmentsSkeleton } from "@/app/components/page-skeletons";
+import { InvestmentsSkeleton, PaymentsSkeleton } from "@/app/components/tab-skeletons";
 import { InvestmentsClient } from "@/app/investments/investments-client";
 import { loadInvestmentsData } from "@/app/investments/load-investments";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
@@ -19,7 +19,7 @@ type Search = Promise<{ view?: string }>;
 export default function ActivityPage({ searchParams }: { searchParams: Search }) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
-    <Suspense fallback={<AppShell current="activity" name=""><DashboardSkeleton /></AppShell>}>
+    <Suspense fallback={<AppShell current="activity" name=""><PaymentsSkeleton /></AppShell>}>
       <Activity searchParams={searchParams} />
     </Suspense>
   );
@@ -37,7 +37,7 @@ async function Activity({ searchParams }: { searchParams: Search }) {
     searchParams,
     loadOnboardingStatus(account.settings.supabase, account.userId).then((status) => showsInvesting(status.investChoice), () => true),
   ]);
-  const payments = <Suspense fallback={<DashboardSkeleton />}><Payments account={account} /></Suspense>;
+  const payments = <Suspense fallback={<PaymentsSkeleton />}><Payments account={account} /></Suspense>;
   return (
     <AppShell current="activity" ownerId={account.userId} name={name}>
       {investing ? (

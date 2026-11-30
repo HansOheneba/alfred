@@ -14,7 +14,9 @@ vi.mock("@/app/components/mutation-request", () => ({ requestMutationJson: mutat
 vi.mock("@/app/settings/lazy-settings-data", () => ({ useOwnedSettingsData: () => ({ value: undefined, refreshing: false, retry: mutations.refresh }) }));
 vi.mock("react", async load => {
   const react = await load<typeof import("react")>();
-  return { ...react, useState: <T>(initial: T | (() => T)) => runtime.current ? runtime.current.state(initial) : react.useState(initial), useEffect: () => undefined };
+  return { ...react, useState: <T>(initial: T | (() => T)) => runtime.current ? runtime.current.state(initial) : react.useState(initial), useEffect: () => undefined,
+    // Outside React a context reads as its default, the person's currency here.
+    useContext: <T>(context: import("react").Context<T>) => runtime.current ? (context as unknown as { _currentValue: T })._currentValue : react.useContext(context) };
 });
 
 function nodes(value: ReactNode): Element[] { return Array.isArray(value) ? value.flatMap(nodes) : isValidElement<Record<string, unknown>>(value) ? [value, ...nodes(value.props.children as ReactNode)] : []; }

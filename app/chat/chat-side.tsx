@@ -1,6 +1,7 @@
 "use client";
 
 import { money } from "@/app/components/money-format";
+import { ChatSideSkeleton } from "@/app/components/tab-skeletons";
 import type { ChatContext } from "@/lib/web/chat-context";
 
 /** Budgets close to or past their limit, fullest first, as the web side column's "Worth a look". */
@@ -20,7 +21,7 @@ export function worthALook(context: ChatContext): { title: string; detail: strin
 
 /** Web only, from "Web / Ask Alfred": the month so far and anything worth a look, beside the conversation. */
 export function ChatSide({ context }: { context: ChatContext | null }) {
-  if (!context) return <aside className="alfred-production-chat-side" aria-label="Your month" />;
+  if (!context) return <ChatSideSkeleton />;
   const { incomeMinor, spentMinor } = context.month;
   const items = worthALook(context);
   return (

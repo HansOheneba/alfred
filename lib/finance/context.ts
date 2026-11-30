@@ -16,6 +16,7 @@ import { logError } from "@/lib/log";
 import type { TransactionRecord } from "@/lib/finance/types";
 import { conversationalFallback } from "@/lib/telegram/messages";
 import { lookupStep, type Progress } from "@/lib/conversation/steps";
+import { keepToStatedCurrency } from "@/lib/finance/stated-currency";
 
 export async function interpretWithContext(input: {
   services?: string[];
@@ -147,7 +148,10 @@ export async function interpretWithContext(input: {
     }
     throw error;
   }
-  const action = interpreted.type === "several" ? interpreted : applyFollowUp(input.text, interpreted, context, categories);
+  const followed = interpreted.type === "several" ? interpreted : applyFollowUp(input.text, interpreted, context, categories);
+  // Their own words decide the currency: this message, or the last couple they sent before it.
+  const said = [input.text, ...ownHistory.filter((item) => item.role === "user").slice(-2).map((item) => item.body)];
+  const action = keepToStatedCurrency(followed, said, input.profile.currency);
   return { action, context, cue, lookedUp, found };
 }
 

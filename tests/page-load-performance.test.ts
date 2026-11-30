@@ -20,6 +20,7 @@ vi.mock("@/app/chat/chat-draft", () => ({ ChatDraftProvider: ({ children }: { ch
 vi.mock("@/app/chat/chat-loading", () => ({ ChatLoadingState: () => null }));
 vi.mock("@/app/auth-form", () => ({ AuthForm: (props: { mode: string }) => { io.display(`auth:${props.mode}`, props); return null; } }));
 vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => null, InvestmentsSkeleton: () => null, SettingsSkeleton: () => null }));
+vi.mock("@/app/components/tab-skeletons", () => ({ PaymentsSkeleton: () => null, InvestmentsSkeleton: () => null, BudgetsSkeleton: () => null, SettingsSkeleton: () => null, ChatSideSkeleton: () => null }));
 vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, AccountsErrorState: () => null }));
 vi.mock("@/app/chat/chat-panel", async (original) => ({ ...await original<typeof import("@/app/chat/chat-panel")>(), ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
 vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));

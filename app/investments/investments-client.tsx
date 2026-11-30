@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { createContext, useContext, useState, type CSSProperties, type FormEvent } from "react";
 
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { Page, Sheet } from "@/app/components/form-kit";
@@ -15,6 +15,7 @@ import type { PutInMonth } from "@/lib/investments/put-in-history";
 import { trackedAssets } from "@/lib/investments/tracked-assets";
 import type { Contribution } from "@/lib/investments/store";
 import type { InvestmentView, Portfolio } from "@/lib/investments/value";
+import { historyIn, portfolioIn } from "@/lib/investments/shown-currency";
 import { describe } from "./describe";
 import "./investment-empty-state.css";
 import "./invest.css";
@@ -29,10 +30,15 @@ export type InvestmentsData = {
   thisMonthGhs?: number;
   today?: string;
   currency?: string;
+  /** What one cedi is worth in their currency today; without it the totals stay in cedis. */
+  perGhs?: number | null;
 };
 
-const money = (value: number, currency = "GHS") => formatMinor(Math.round(value * 100), currency);
-const cedis = (value: number, currency = "GHS") => moneyMinor(Math.round(value * 100), currency);
+/** The currency the cedi totals are shown in. */
+const Unit = createContext("GHS");
+
+const money = (value: number, currency: string) => formatMinor(Math.round(value * 100), currency);
+const cedis = (value: number, currency: string) => moneyMinor(Math.round(value * 100), currency);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 const FIXED: InvestmentKind[] = ["tbill", "fixed_deposit", "bond"];
@@ -42,7 +48,8 @@ const swatch = (index: number) => ({ "--swatch": SWATCHES[index % SWATCHES.lengt
 
 /** "GH₵12,430" big with ".00" small, like a banking app's balance. */
 function BigMoney({ value }: { value: number }) {
-  const [wholePart, cents] = money(value).split(".");
+  const unit = useContext(Unit);
+  const [wholePart, cents] = money(value, unit).split(".");
   return (
     <span className="tabular-nums">
       <span className="text-4xl font-semibold tracking-tight sm:text-5xl">{wholePart}</span>
@@ -52,12 +59,13 @@ function BigMoney({ value }: { value: number }) {
 }
 
 function Gain({ gain, base }: { gain: number | null; base: number | null }) {
+  const unit = useContext(Unit);
   if (gain === null || base === null || base <= 0) return <span className="text-muted">—</span>;
   const up = gain >= 0;
   return (
     <span className={`tabular-nums ${up ? "text-income" : "text-outgoing"}`}>
       {up ? "+" : "−"}
-      {money(Math.abs(gain))} ({up ? "+" : "−"}
+      {money(Math.abs(gain), unit)} ({up ? "+" : "−"}
       {Math.abs((gain / base) * 100).toFixed(1)}%)
     </span>
   );
@@ -113,17 +121,22 @@ async function post(body: unknown): Promise<{ ok: true; portfolio: Portfolio } |
 }
 
 export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
-  const [portfolio, setPortfolio] = useState(initial.portfolio);
+  const [saved, setPortfolio] = useState(initial.portfolio);
+  // Cedi totals in their own currency when today's rate is known.
+  const rate = initial.perGhs ?? null;
+  const unit = rate === null ? "GHS" : initial.currency ?? "GHS";
+  const portfolio = rate === null ? saved : portfolioIn(saved, rate);
   const [adding, setAdding] = useState(false);
   const items = portfolio.items;
   const maturing = items.filter((item) => item.maturity && item.maturity.daysLeft >= -7 && item.maturity.daysLeft <= 30).sort((a, b) => a.maturity!.date.localeCompare(b.maturity!.date))[0];
   const spread = items.map((item, index) => ({ item, index })).filter(({ item }) => (item.valueGhs ?? 0) > 0);
-  const history = (initial.history ?? []).filter(Boolean);
+  const history = historyIn((initial.history ?? []).filter(Boolean), rate ?? 1);
   const top = Math.max(0, ...history.map((item) => item.putInGhs));
   const gain = portfolio.gainGhs, invested = portfolio.investedGhs;
-  const thisMonth = initial.thisMonthGhs ?? 0;
+  const thisMonth = (initial.thisMonthGhs ?? 0) * (rate ?? 1);
 
   return (
+    <Unit.Provider value={unit}>
     <div className="alfred-invest">
       {items.length === 0 ? (
         <section className="start alfred-add" aria-labelledby="invest-start">
@@ -144,13 +157,13 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
           <section className="hero m-only" aria-label="What your investments are worth">
             <div className="left">
               <span className="label">Your investments are worth</span>
-              <span className="amount"><small>GHS</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
+              <span className="amount"><small>{unit}</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
               {gain !== null && invested !== null && invested > 0 ? (
-                <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain))} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
+                <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain), unit)} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
               ) : null}
             </div>
             {top > 0 ? (
-              <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs)}`).join(", ")}`}>
+              <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs, unit)}`).join(", ")}`}>
                 {history.map((item, index) => (
                   <div key={item.month} className={index === history.length - 1 ? "now" : undefined}>
                     <b style={{ height: `${12 + Math.round((item.putInGhs / top) * 76)}px` }} />
@@ -160,8 +173,8 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
               </div>
             ) : null}
             <div className="stats">
-              <div><span>You put in</span><b>{invested === null ? "Not known" : `GHS ${whole(Math.round(invested * 100))}`}</b></div>
-              <div><span>This month</span><b>{thisMonth > 0 ? "+" : thisMonth < 0 ? "−" : ""}GHS {whole(Math.round(thisMonth * 100))}</b></div>
+              <div><span>You put in</span><b>{invested === null ? "Not known" : `${unit} ${whole(Math.round(invested * 100))}`}</b></div>
+              <div><span>This month</span><b>{thisMonth > 0 ? "+" : thisMonth < 0 ? "−" : ""}{unit} {whole(Math.round(thisMonth * 100))}</b></div>
             </div>
           </section>
 
@@ -207,7 +220,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
                     <span className="worth">
                       <b>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</b>
                       {item.source !== "invested" && item.gainGhs !== null && item.investedGhs !== null && item.investedGhs > 0
-                        ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs))}</small>
+                        ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs), unit)}</small>
                         : item.stale ? <small>Out of date</small> : null}
                     </span>
                   </div>
@@ -225,15 +238,17 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
         <AddInvestment open={adding} onClose={() => setAdding(false)} onSaved={setPortfolio} />
       </div>
     </div>
+    </Unit.Provider>
   );
 }
 
 /** "38.1k" over each month's bar. */
 const short = (value: number) => (Math.abs(value) >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value)));
-const signedWhole = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}GHS ${whole(Math.round(Math.abs(value) * 100))}`;
+const signedWhole = (value: number, unit: string) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${unit} ${whole(Math.round(Math.abs(value) * 100))}`;
 
 /** The web layout ("Web / Activity · Investments"): a wide hero with the last six months, the investments as a table, and where the money is beside it. */
 function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { portfolio: Portfolio; history: PutInMonth[]; thisMonth: number; maturing: InvestmentView | undefined; spread: { item: InvestmentView; index: number }[] }) {
+  const unit = useContext(Unit);
   const gain = portfolio.gainGhs, invested = portfolio.investedGhs;
   const values = history.map((item) => item.putInGhs);
   const low = Math.min(...values), high = Math.max(...values);
@@ -243,20 +258,20 @@ function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { p
       <section className="hero" aria-label="What your investments are worth">
         <div className="left">
           <span className="label">Your investments are worth</span>
-          <span className="amount"><small>GHS</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
+          <span className="amount"><small>{unit}</small> {plain(Math.round(portfolio.totalGhs * 100))}</span>
           {gain !== null && invested !== null && invested > 0 ? (
-            <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain))} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
+            <span className="gain"><Icon name={gain >= 0 ? "caret-up" : "caret-down"} />{gain >= 0 ? "Up" : "Down"} {cedis(Math.abs(gain), unit)} ({Math.abs((gain / invested) * 100).toFixed(1)}%) since you started</span>
           ) : null}
           <div className="stats">
-            <div><span>You put in</span><b>{invested === null ? "Not known" : `GHS ${whole(Math.round(invested * 100))}`}</b></div>
-            <div><span>Grown by</span><b>{gain === null ? "Not known" : signedWhole(gain)}</b></div>
-            <div><span>Added this month</span><b>{signedWhole(thisMonth)}</b></div>
+            <div><span>You put in</span><b>{invested === null ? "Not known" : `${unit} ${whole(Math.round(invested * 100))}`}</b></div>
+            <div><span>Grown by</span><b>{gain === null ? "Not known" : signedWhole(gain, unit)}</b></div>
+            <div><span>Added this month</span><b>{signedWhole(thisMonth, unit)}</b></div>
           </div>
         </div>
         {high > 0 ? (
           <div className="chart">
             <div className="chart-head"><b>Last {history.length} months</b><span>Put in by month end</span></div>
-            <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs)}`).join(", ")}`}>
+            <div className="bars" role="img" aria-label={`What you'd put in by the end of each month: ${history.map((item) => `${MONTHS[Number(item.month.slice(5, 7)) - 1]} ${cedis(item.putInGhs, unit)}`).join(", ")}`}>
               {history.map((item, index) => (
                 <div key={item.month} className={index === history.length - 1 ? "now" : undefined}>
                   <small>{short(item.putInGhs)}</small>
@@ -279,19 +294,19 @@ function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { p
                 <li key={item.investment.id}>
                   <i style={swatch(index)} />
                   <span className="c-what"><b>{item.investment.name}</b><small>{[describe(item), item.maturity && item.maturity.daysLeft >= 0 ? `matures ${shortDate(item.maturity.date)}` : ""].filter(Boolean).join(" · ")}</small></span>
-                  <span>{item.investedGhs === null ? "—" : cedis(item.investedGhs)}</span>
+                  <span>{item.investedGhs === null ? "—" : cedis(item.investedGhs, unit)}</span>
                   <span>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</span>
                   <span className={item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? (item.gainGhs >= 0 ? "up" : "down") : undefined}>
-                    {item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? `${item.gainGhs >= 0 ? "+" : "−"}${cedis(Math.abs(item.gainGhs))}` : "—"}
+                    {item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? `${item.gainGhs >= 0 ? "+" : "−"}${cedis(Math.abs(item.gainGhs), unit)}` : "—"}
                   </span>
                 </li>
               ))}
               <li className="total">
                 <i />
                 <span className="c-what"><b>Total</b><small>{portfolio.items.length === 1 ? "1 investment" : `${portfolio.items.length} investments`}</small></span>
-                <span>{invested === null ? "—" : cedis(invested)}</span>
-                <span>{cedis(portfolio.totalGhs)}</span>
-                <span className={gain === null ? undefined : gain >= 0 ? "up" : "down"}>{gain === null ? "—" : `${gain >= 0 ? "+" : "−"}${cedis(Math.abs(gain))}`}</span>
+                <span>{invested === null ? "—" : cedis(invested, unit)}</span>
+                <span>{cedis(portfolio.totalGhs, unit)}</span>
+                <span className={gain === null ? undefined : gain >= 0 ? "up" : "down"}>{gain === null ? "—" : `${gain >= 0 ? "+" : "−"}${cedis(Math.abs(gain), unit)}`}</span>
               </li>
             </ul>
           </div>
@@ -332,6 +347,7 @@ function maturingName(item: InvestmentView): string {
 
 /** One investment: what it's worth, where that number came from, and updating it. */
 export function InvestmentCard({ item, onChange, onClose = () => undefined }: { item: InvestmentView; onChange: (portfolio: Portfolio) => void; onClose?: () => void }) {
+  const unit = useContext(Unit);
   const { investment } = item;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
@@ -360,11 +376,11 @@ export function InvestmentCard({ item, onChange, onClose = () => undefined }: { 
           <span className="name"><b>{investment.name}</b><small>{describe(item)}</small></span>
           {item.stale ? <span className="tag">Out of date</span> : null}
         </div>
-        <p className="worth-now"><b>{item.value === null ? "No value yet" : cedis(item.value, investment.currency)}</b>{investment.currency !== "GHS" && item.valueGhs !== null ? <span>≈ {cedis(item.valueGhs)}</span> : null}</p>
+        <p className="worth-now"><b>{item.value === null ? "No value yet" : cedis(item.value, investment.currency)}</b>{investment.currency !== unit && item.valueGhs !== null ? <span>≈ {cedis(item.valueGhs, unit)}</span> : null}</p>
         <small className="source">{provenance(item)}</small>
         <dl>
-          <div><dt>Put in</dt><dd>{item.investedGhs === null ? "Unknown cost basis" : item.investedGhs > 0 ? cedis(item.investedGhs) : "—"}</dd></div>
-          <div><dt>Gain</dt><dd>{item.source === "invested" || item.gainGhs === null || item.investedGhs === null || item.investedGhs <= 0 ? "—" : <span className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs))} ({Math.abs((item.gainGhs / item.investedGhs) * 100).toFixed(1)}%)</span>}</dd></div>
+          <div><dt>Put in</dt><dd>{item.investedGhs === null ? "Unknown cost basis" : item.investedGhs > 0 ? cedis(item.investedGhs, unit) : "—"}</dd></div>
+          <div><dt>Gain</dt><dd>{item.source === "invested" || item.gainGhs === null || item.investedGhs === null || item.investedGhs <= 0 ? "—" : <span className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs), unit)} ({Math.abs((item.gainGhs / item.investedGhs) * 100).toFixed(1)}%)</span>}</dd></div>
         </dl>
       </div>
       {editing ? (
@@ -494,13 +510,13 @@ export function InvestmentAssetsSummary({ cash, portfolio, timeZone = "UTC" }: {
         {cash.oldestReportedAt ? <p>Oldest included report: <time dateTime={cash.oldestReportedAt}>{stamp.format(new Date(cash.oldestReportedAt))}</time></p> : null}
         {cash.excludedCount > 0 ? <p>{cash.excludedCount} account{cash.excludedCount === 1 ? " is" : "s are"} excluded or in another currency.</p> : null}
         {cash.accounts.length > 0 ? <details><summary>See included accounts</summary><ul>{cash.accounts.map((account) => <li key={account.id}><div><span>{account.label}</span>{account.reportedAt ? <time dateTime={account.reportedAt}>{stamp.format(new Date(account.reportedAt))}</time> : <small>Current reported balance needed</small>}</div><strong className="amount">{account.balanceMinor === null ? "—" : formatMinor(account.balanceMinor, cash.currency)}</strong></li>)}</ul></details> : null}
-        {cash.currency === "USD" && assets.cashMinorGhs !== null && portfolio.usdGhs !== null ? <p>Combined total uses <span className="amount">{money(portfolio.usdGhs)}</span> per US$1, the same rate as this portfolio.</p> : null}
+        {cash.currency === "USD" && assets.cashMinorGhs !== null && portfolio.usdGhs !== null ? <p>Combined total uses <span className="amount">{money(portfolio.usdGhs, "GHS")}</span> per US$1, the same rate as this portfolio.</p> : null}
         <Link href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link>
       </div>
     </div>
     <dl className="alfred-investments-assetsBreakdown">
-      <div><dt>{assets.unknownInvestmentCount > 0 ? "Known investment values" : "Investments are worth"}</dt><dd className="amount">{money(portfolio.totalGhs)}</dd>{assets.unknownInvestmentCount > 0 ? <p>{assets.unknownInvestmentCount} investment{assets.unknownInvestmentCount === 1 ? " needs" : "s need"} a value in GHS.</p> : null}</div>
-      <div><dt>You put in</dt><dd className={assets.investedGhs === null ? "" : "amount"}>{assets.investedGhs === null ? "Unknown cost basis" : money(assets.investedGhs)}</dd>{assets.unknownBasisCount > 0 ? <p>Complete contribution history or currency conversion is missing for {assets.unknownBasisCount} investment{assets.unknownBasisCount === 1 ? "" : "s"}.</p> : null}</div>
+      <div><dt>{assets.unknownInvestmentCount > 0 ? "Known investment values" : "Investments are worth"}</dt><dd className="amount">{money(portfolio.totalGhs, "GHS")}</dd>{assets.unknownInvestmentCount > 0 ? <p>{assets.unknownInvestmentCount} investment{assets.unknownInvestmentCount === 1 ? " needs" : "s need"} a value in GHS.</p> : null}</div>
+      <div><dt>You put in</dt><dd className={assets.investedGhs === null ? "" : "amount"}>{assets.investedGhs === null ? "Unknown cost basis" : money(assets.investedGhs, "GHS")}</dd>{assets.unknownBasisCount > 0 ? <p>Complete contribution history or currency conversion is missing for {assets.unknownBasisCount} investment{assets.unknownBasisCount === 1 ? "" : "s"}.</p> : null}</div>
       <div><dt>Gain so far</dt><dd className={assets.gainGhs === null ? "" : "amount"}>{assets.gainGhs === null ? "Unknown gain" : <Gain gain={assets.gainGhs} base={assets.investedGhs} />}</dd></div>
     </dl>
   </section>;
