@@ -138,7 +138,8 @@
   .alfred-activity .section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
   .alfred-activity .section-head a{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--accent);text-decoration:none}
   .alfred-activity .section-head a .i{font-size:16px}
-  .alfred-activity .table{padding:4px 20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
+  /* display:block overrides Tailwind's .table utility, which would size the box to its widest row. */
+  .alfred-activity .table{display:block;padding:4px 20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
   .alfred-activity :is(.thead,.trow){display:flex;align-items:center;gap:16px}
   .alfred-activity .thead{padding:14px 0 10px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
   .alfred-activity .c-what{flex:1;min-width:0}
@@ -153,7 +154,7 @@
   .alfred-activity .trow{width:100%;padding:10px 0;text-align:left;transition:opacity .15s}
   .alfred-activity .trow:active{opacity:.6}
   .alfred-activity .trow .c-what{display:flex;align-items:center;gap:12px}
-  .alfred-activity .trow .c-what b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-activity .trow .c-what b{min-width:0;font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .alfred-activity .trow :is(.c-cat,.c-date){font-size:14px;line-height:20px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .alfred-activity .trow .c-amt{font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
   .alfred-activity .trow .c-amt.in{color:var(--income)}
