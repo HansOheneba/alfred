@@ -36,6 +36,19 @@
 .alfred-prefs .tile-lg.invest{background:var(--cat-invest-bg);color:var(--cat-invest)}
 .alfred-prefs .tile-lg.other{background:var(--cat-other-bg);color:var(--cat-other)}
 .alfred-prefs .tile-lg.out{background:var(--outgoing-soft);color:var(--outgoing)}
+.alfred-prefs .tile-lg.danger{background:var(--danger-soft);color:var(--danger)}
+.alfred-prefs .row.danger .label{color:var(--danger)}
+
+/* "Delete my data · Confirm": a small dialog on phones and the web alike. */
+.alfred-prefs .page.delete-data{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.5));animation:activity-fade .2s ease-out}
+.alfred-prefs .page.delete-data .page-inner{width:440px;max-width:100%;min-height:0;margin:auto;padding:28px;gap:16px;border-radius:28px;background:var(--surface);box-shadow:0 24px 64px rgba(0,0,0,.18);animation:settings-dialog-in .2s var(--ease-out,ease-out)}
+.alfred-prefs .delete-data .tile-lg{width:48px;height:48px;border-radius:999px;font-size:24px}
+.alfred-prefs .delete-data h2{margin:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;color:var(--ink)}
+.alfred-prefs .delete-data p{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
+.alfred-prefs .delete-data .choices{display:flex;justify-content:flex-end;gap:12px}
+.alfred-prefs .delete-data .btn.keep{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
+.alfred-prefs .delete-data .btn.go{background:var(--danger);color:#fff}
+.alfred-prefs .delete-data .btn:disabled{opacity:.6}
 
 /* Switches and radios follow the row's state */
 .alfred-prefs .switch{position:relative;width:44px;height:26px;border-radius:999px;background:var(--line-strong);flex:none;transition:background .2s}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
@@ -15,8 +16,8 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 
-type Screen = "profile" | "email" | "password" | "currency" | "reminders" | "open-to" | "appearance";
-type Tone = "groceries" | "transport" | "eating" | "utilities" | "income" | "invest" | "rent" | "other" | "out";
+type Screen = "profile" | "email" | "password" | "currency" | "reminders" | "open-to" | "appearance" | "delete";
+type Tone = "groceries" | "transport" | "eating" | "utilities" | "income" | "invest" | "rent" | "other" | "out" | "danger";
 
 const CURRENCIES = [
   ["GHS", "Ghana cedi"], ["USD", "US dollar"], ["EUR", "Euro"], ["GBP", "British pound"],
@@ -132,7 +133,14 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
             </button>
           </form>
         </li>
+        <li>
+          <button type="button" className="row danger" onClick={() => setScreen("delete")}>
+            <Tile tone="danger"><SettingsIcon name="trash" /></Tile>
+            <span className="label">Delete my data</span>
+          </button>
+        </li>
       </Group>
+      {screen === "delete" ? <DeleteDataPage onBack={close} /> : null}
 
       {screen === "profile" ? (
         <ProfilePage name={name} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
@@ -220,6 +228,40 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
       <h2>{title}</h2>
       <button type="button" className="close" aria-label="Close" onClick={onBack}><Icon name="x" /></button>
     </div>
+  );
+}
+
+/** "Delete my data": asks once, then clears everything they logged and starts them fresh ("Web / Settings · Delete my data · Confirm"). */
+function DeleteDataPage({ onBack }: { onBack: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/account/data", { method: "DELETE" });
+      const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
+      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your data could not be deleted. Nothing was changed, so try again.");
+      // Fresh pages everywhere, so nothing deleted is still shown from before.
+      router.push("/dashboard");
+      router.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Your data could not be deleted. Nothing was changed, so try again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <Page label="Delete all your data?" className="delete-data" onClose={busy ? undefined : onBack}>
+      <span className="tile-lg danger" aria-hidden="true"><SettingsIcon name="trash" /></span>
+      <h2>Delete all your data?</h2>
+      <p>Every payment, budget, investment and chat with Alfred goes for good, and you start fresh. Your account and settings stay.</p>
+      <Problem text={error} />
+      <div className="choices">
+        <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
+        <button type="button" className="btn go" onClick={() => void remove()} disabled={busy}>{busy ? "Deleting…" : "Delete everything"}</button>
+      </div>
+    </Page>
   );
 }
 
