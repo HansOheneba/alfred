@@ -4,20 +4,20 @@ import { cloneElement, useEffect, useRef, useState, type CSSProperties, type Rea
 
 import { BUDGET_PICKS, REMINDER_STRENGTHS, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
 import { Bot, type BotMood } from "./bot";
-import { BudgetPicker, Choices, Icon, IncomePicker, PICK_LOOK, tile, wait, type ChoiceItem, type IncomeAnswer } from "./parts";
+import { BudgetPicker, Choices, CurrencyPicker, Icon, IncomePicker, PICK_LOOK, tile, wait, type ChoiceItem, type CurrencyAnswer, type IncomeAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, clock, type Slot } from "./screens";
 import { INVEST_CACHE_PREFIX } from "./invest-cache";
 
 type Screen = "welcome" | "chat" | "ready" | "checkins" | "reminders" | "done";
 type Seg = string | { strong: string };
-type Widget = "income" | "places" | "invest" | "budgets";
+type Widget = "currency" | "income" | "places" | "invest" | "budgets";
 type Line =
   | { id: number; kind: "alfred"; segs: Seg[] }
   | { id: number; kind: "you"; text: string }
   | { id: number; kind: "typing" }
   | { id: number; kind: "widget"; widget: Widget };
 type NewLine = Line extends infer L ? (L extends Line ? Omit<L, "id"> : never) : never;
-type Answers = { income: IncomeAnswer; places: ChoiceItem<MoneyPlace>[]; invest: InvestChoice; budgets: BudgetPick[] };
+type Answers = { currency: string; income: IncomeAnswer; places: ChoiceItem<MoneyPlace>[]; invest: InvestChoice; budgets: BudgetPick[] };
 
 const PLACES: ChoiceItem<MoneyPlace>[] = [
   { value: "bank", label: "Bank account", icon: "bank", c: "transport" },
@@ -53,6 +53,7 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
   const [lines, setLines] = useState<Line[]>([]);
   const [typing, setTyping] = useState(false);
   const [step, setStep] = useState(1);
+  const [money, setMoney] = useState(currency);
   const [headMood, setHeadMood] = useState<BotMood>(null);
   const [headLook, setHeadLook] = useState<{ x: number; y: number } | null>(null);
   const [answers, setAnswers] = useState<Answers | null>(null);
@@ -102,22 +103,28 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
     go("chat");
     try {
       await pause(500);
-      await say(["Hi, I'm Alfred. Four quick questions and you're set."], 700);
+      await say(["Hi, I'm Alfred. Five quick questions and you're set."], 700);
+      await say(["First, which money do you use ", { strong: "day to day" }, "?"], 600);
+      const chosen = await ask<CurrencyAnswer>("currency");
+      await you(chosen.label);
+      setMoney(chosen.code);
+
+      setStep(2);
       await say(["Roughly how much comes in ", { strong: "each month" }, "?"], 600);
       const income = await ask<IncomeAnswer>("income");
       await you(income.label);
 
-      setStep(2);
+      setStep(3);
       await say(["Nice. Where do you keep your money?"], 700);
       const places = await ask<ChoiceItem<MoneyPlace>[]>("places");
       await you(places.map((place) => place.label).join(", "));
 
-      setStep(3);
+      setStep(4);
       await say(["Do you have any ", { strong: "investments" }, "?"], 650);
       const [invest] = await ask<ChoiceItem<InvestChoice>[]>("invest");
       await you(invest.label);
 
-      setStep(4);
+      setStep(5);
       await say(["Last one. What do you want to keep a budget on?"], 700);
       const budgets = await ask<BudgetPick[]>("budgets");
       await you(budgets.length ? budgets.map((pick) => BUDGET_PICKS[pick].label).join(", ") : "Not now");
@@ -126,7 +133,7 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
       await pause(700);
       setHeadMood(null);
 
-      setAnswers({ income, places, invest: invest.value, budgets });
+      setAnswers({ currency: chosen.code, income, places, invest: invest.value, budgets });
       go("ready");
     } catch (stopped) {
       if (!(stopped instanceof Stopped)) throw stopped;
@@ -140,6 +147,7 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
     setError("");
     const slot = (key: Slot["key"]) => { const found = slots.find((item) => item.key === key)!; return { enabled: found.on, time: found.time }; };
     const body: OnboardingAnswers = {
+      currency: answers.currency,
       incomeBracket: answers.income.bracket,
       incomeAmount: answers.income.amount,
       moneyPlaces: answers.places.map((place) => place.value),
@@ -178,8 +186,8 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
                 <div className={`status${typing ? " is-typing" : ""}`}><span>Setting things up</span><span>Typing…</span></div>
               </div>
             </div>
-            <div className="progress" aria-label={`Question ${step} of 4`}>
-              {[1, 2, 3, 4].map((n) => <i key={n} className={n < step ? "p-done" : n === step ? "p-now" : undefined} />)}
+            <div className="progress" aria-label={`Question ${step} of 5`}>
+              {[1, 2, 3, 4, 5].map((n) => <i key={n} className={n < step ? "p-done" : n === step ? "p-now" : undefined} />)}
             </div>
           </header>
           <div className="thread" ref={thread} aria-live="polite">
@@ -188,7 +196,8 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
               if (line.kind === "you") return <div key={line.id} className="msg-u">{line.text}</div>;
               if (line.kind === "alfred") return <div key={line.id} className="msg-a"><Words segs={line.segs} /></div>;
               const done = (value: unknown) => answer.current?.(value);
-              if (line.widget === "income") return <IncomePicker key={line.id} currency={currency} onLook={(x) => setHeadLook({ x, y: -0.2 })} onDone={done} />;
+              if (line.widget === "currency") return <CurrencyPicker key={line.id} onDone={done} />;
+              if (line.widget === "income") return <IncomePicker key={line.id} currency={money} onLook={(x) => setHeadLook({ x, y: -0.2 })} onDone={done} />;
               if (line.widget === "places") return <Choices key={line.id} items={PLACES} multi onDone={done} />;
               if (line.widget === "invest") return <Choices key={line.id} items={INVEST} onDone={done} />;
               return <BudgetPicker key={line.id} onDone={done} />;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
 import { BUDGET_PICKS, INCOME_BRACKETS, bracketFor, type BudgetPick, type IncomeBracket } from "@/lib/onboarding/answers";
 import { ICONS, type IconName } from "./icons";
@@ -61,6 +61,64 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
       })}
       <div className="foot">
         <button type="button" className="btn primary" disabled={!picked.length || locked} onClick={() => void leave(items.filter((item) => picked.includes(item.value)), 380)}>Continue</button>
+      </div>
+    </div>
+  );
+}
+
+export type CurrencyAnswer = { code: string; label: string };
+
+/** The first few people in Alfred use most; any other currency is a search away. */
+const COMMON_CURRENCIES: { code: string; symbol: string }[] = [{ code: "USD", symbol: "$" }, { code: "GHS", symbol: "GHS" }, { code: "NGN", symbol: "₦" }];
+
+function currencyName(code: string): string {
+  try { return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code; } catch { return code; }
+}
+const capitalised = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
+/** "First, which money do you use day to day?" ("Onboarding v2 / 0b Currency"). */
+export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) => void }) {
+  const [picked, setPicked] = useState("USD");
+  const [searching, setSearching] = useState(false);
+  const [find, setFind] = useState("");
+  const { phase, leave } = useLeave(onDone);
+  const locked = phase !== "";
+  const all = useMemo(() => {
+    const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : COMMON_CURRENCIES.map((item) => item.code);
+    return codes.map((code) => ({ code, name: capitalised(currencyName(code)) }));
+  }, []);
+  const term = find.trim().toLowerCase();
+  const found = term ? all.filter((item) => item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term)).slice(0, 6) : [];
+  const common = COMMON_CURRENCIES.map((item) => ({ ...item, name: capitalised(currencyName(item.code)) }));
+  const shown = searching ? found.map((item) => ({ ...item, symbol: item.code })) : common;
+  const extra = !common.some((item) => item.code === picked) && !searching ? [{ code: picked, symbol: picked, name: capitalised(currencyName(picked)) }] : [];
+  return (
+    <div className={`choices currency${phase ? " picked" : ""}${phase === "gone" ? " gone" : ""}`} role="radiogroup" aria-label="Your currency">
+      {searching ? (
+        <label className="find">
+          <Icon name="magnifying-glass" />
+          <input autoFocus value={find} placeholder="Search currencies" aria-label="Search currencies" onChange={(event) => setFind(event.target.value)} />
+        </label>
+      ) : null}
+      {[...extra, ...shown].map((item, i) => {
+        const on = picked === item.code;
+        return (
+          <button key={item.code} type="button" className={`choice${on ? " sel" : ""}`} style={{ animationDelay: `${80 + i * 70}ms` }} role="radio" aria-checked={on} disabled={locked}
+            onClick={() => { setPicked(item.code); setSearching(false); setFind(""); }}>
+            <span className="tile sym">{item.symbol}</span>
+            <span className="txt"><div className="l">{item.name}</div><div className="s">{item.code}</div></span>
+            <span className="mark"><Icon name="check" /></span>
+          </button>
+        );
+      })}
+      {!searching ? (
+        <button type="button" className="choice" style={{ animationDelay: `${80 + (extra.length + shown.length) * 70}ms` }} disabled={locked} onClick={() => setSearching(true)}>
+          <span className="tile sym"><Icon name="magnifying-glass" /></span>
+          <span className="txt"><div className="l">Another currency</div></span>
+        </button>
+      ) : null}
+      <div className="foot">
+        <button type="button" className="btn primary" disabled={locked || searching} onClick={() => void leave({ code: picked, label: capitalised(currencyName(picked)) }, 380)}>Continue</button>
       </div>
     </div>
   );
