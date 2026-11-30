@@ -5,6 +5,7 @@ import { emptyAccountRuleState } from "@/lib/account-rules/types";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER, type SupabaseSettings } from "@/lib/config";
 import { createAccountingDisplayCache, DISPLAY_STAMP_SQL } from "@/lib/finance/accounting/display-cache";
 import { loadAccountingReadModel, loadAccountingState, saveAccountingAction, type AccountingResult } from "@/lib/finance/accounting/persisted-store";
+import { browserAccountingState } from "@/lib/finance/accounting/browser-state";
 import { applyAccountingAction } from "@/lib/finance/accounting/reducer";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 import { buildAlfredExport } from "@/lib/portability/export";
@@ -209,7 +210,7 @@ describe("display-cache isolation from complete financial writes and exports", (
   }, 30_000);
   afterAll(async () => { await db?.close(); });
 
-  it("warms the actual read loader, then full reads, Undo and native export preserve complete audit.before without querying the cache stamp", async () => {
+  it("warms the actual read loader, then Undo and native export use complete audit.before without querying the cache stamp", async () => {
     mocks.query.mockImplementation(async (_settings, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
     let stored: AccountingState = { ...emptyAccountingState(OWNER), accounts: result().state.accounts };
     for (let revision = 1; revision <= 2; revision += 1) stored = applyAccountingAction(stored, { type: "update_account", accountId: "cash", changes: { label: `Fictional cash ${revision}` }, expectedRevision: stored.revision, requestId: `cache-label:${revision}` }, AT);
@@ -224,20 +225,19 @@ describe("display-cache isolation from complete financial writes and exports", (
       return execute(...args);
     });
     const full = await loadAccountingState(settings, OWNER);
-    expect(full.state).toEqual(stored);
+    // Undo copies are kept apart from the saved record, so full reads stay light too.
+    expect(full.state).toEqual(browserAccountingState(stored));
     const saved = await saveAccountingAction(settings, OWNER, { type: "undo", expectedRevision: 2, requestId: "cache-undo:complete-history" });
     expect(saved.state.accounts[0].label).toBe("Fictional cash 1");
     expect(saved.state.audit.at(-1)?.before.accounts).toEqual([]);
     expect(saved.state.audit[0].before.accounts).toEqual([]);
-    const authoritativeSaved = await loadAccountingState(settings, OWNER);
-    expect(authoritativeSaved.state.audit.at(-1)?.before.accounts[0].label).toBe("Fictional cash 2");
-    expect(authoritativeSaved.state.audit[0].before.accounts).toHaveLength(1);
     const exported = await buildAlfredExport(settings, OWNER);
     const native = exported.datasets["alfred.native"];
     const exportedState = native.tables.accountingStates[0].state as AccountingState;
     const beforeEvent = native.tables.accountingEvents[0].before_state as AccountingState;
     const afterEvent = native.tables.accountingEvents[0].after_state as AccountingState;
     expect(exportedState.audit[0].before.accounts).toHaveLength(1);
+    expect(exportedState.audit.at(-1)?.before.accounts[0].label).toBe("Fictional cash 2");
     expect(beforeEvent.accounts[0].label).toBe("Fictional cash 2");
     expect(afterEvent.audit.at(-1)?.before.accounts[0].label).toBe("Fictional cash 2");
     expect(mocks.query.mock.calls.some(([, sql]) => sql === DISPLAY_STAMP_SQL)).toBe(false);

@@ -22,7 +22,19 @@ const stateReads: { sql: string; bytes: number }[] = [];
 async function legacyAbi() {
   return (await db.query("select oid::regprocedure::text as signature,pg_get_functiondef(oid) as definition,proowner,proacl::text from pg_proc where oid in ('public.alfred_accounting_document_valid(jsonb,uuid)'::regprocedure,'public.alfred_accounting_source_version(uuid)'::regprocedure,'public.alfred_write_accounting_state(uuid,bigint,text,text,text,jsonb)'::regprocedure) order by oid::regprocedure::text")).rows;
 }
-async function stored(ownerId = OWNER): Promise<AccountingState> { return (await db.query<{ state: AccountingState }>("select state from accounting_states where owner_id=$1::uuid", [ownerId])).rows[0].state; }
+/** The saved record with each Undo copy put back from public.accounting_undo. */
+async function stored(ownerId = OWNER): Promise<AccountingState> {
+  return (await db.query<{ state: AccountingState }>(`select jsonb_set(state,'{audit}',coalesce((select jsonb_agg(case when u.before is null then e else jsonb_set(e,'{before}',u.before) end order by p)
+    from jsonb_array_elements(state->'audit') with ordinality a(e,p) left join accounting_undo u on u.owner_id=s.owner_id and u.revision=(e->>'revision')::bigint),'[]'::jsonb)) as state
+    from accounting_states s where owner_id=$1::uuid`, [ownerId])).rows[0].state;
+}
+async function record(ownerId = OWNER): Promise<AccountingState> { return (await db.query<{ state: AccountingState }>("select state from accounting_states where owner_id=$1::uuid", [ownerId])).rows[0].state; }
+async function undoCopy(revision: number) { return (await db.query<{ before: AccountingState["audit"][number]["before"] }>("select before from accounting_undo where owner_id=$1::uuid and revision=$2::bigint", [OWNER, revision])).rows[0]?.before; }
+/** The record keeps every entry with an empty copy; the newest full copy is in public.accounting_undo. */
+async function expectSaved(expected: AccountingState) {
+  expect(await record()).toEqual(browserAccountingState(expected));
+  expect(await undoCopy(expected.audit.at(-1)!.revision)).toEqual(expected.audit.at(-1)!.before);
+}
 async function version(ownerId = OWNER) { return (await db.query<{ version: string }>("select alfred_accounting_source_version($1::uuid) as version", [ownerId])).rows[0].version; }
 async function events() { return (await db.query<{ count: number }>("select count(*)::int as count from accounting_events where owner_id=$1::uuid", [OWNER])).rows[0].count; }
 const change = (revision: number, requestId = "fictional-compact:save"): Extract<AccountingAction, { type: "update_account" }> => ({ type: "update_account", accountId: "fictional-cash", changes: { label: `Fictional changed ${revision}` }, expectedRevision: revision, requestId });
@@ -85,23 +97,25 @@ describe("additive compact accounting SQL transport", () => {
     await db.exec("reset role");
   });
 
-  it("stores every complete historical before copy while loading and returning compact audit metadata", async () => {
+  it("keeps every complete historical before copy apart while loading and returning compact audit metadata", async () => {
     const before = await loadAccountingState(settings, OWNER); transport.query.mockClear(); stateReads.length = 0;
     const action = change(before.state.revision), saved = await saveAccountingAction(settings, OWNER, action);
     const expected = applyAccountingAction(before.state, action, saved.state.audit.at(-1)!.at);
-    expect(await stored()).toEqual(expected); expect(saved.state).toEqual(browserAccountingState(expected));
+    await expectSaved(expected); expect(saved.state).toEqual(browserAccountingState(expected));
     expect(saved.state.audit.every(entry => entry.before.movements.length === 0)).toBe(true);
+    expect((await stored()).audit.every(entry => entry.before.movements.length === 12)).toBe(true);
     expect(stateReads).toHaveLength(1); expect(stateReads[0].sql).toContain("jsonb_set");
     expect(transport.query.mock.calls.some(([, sql]) => sql === "select state from public.accounting_states where owner_id=$1::uuid")).toBe(false);
     expect(transport.query.mock.calls.filter(([, sql]) => sql.startsWith("select public.alfred_write_accounting_state_compact("))).toHaveLength(1);
     const event = (await db.query<{ before_state: AccountingState; after_state: AccountingState }>("select before_state,after_state from accounting_events where owner_id=$1::uuid", [OWNER])).rows[0];
-    expect(event.after_state).toEqual(expected); expect(event.before_state.audit[0].before.movements).toHaveLength(12);
+    expect(event.after_state).toEqual(expected); expect(event.before_state.audit[0].before.movements).toHaveLength(0);
   });
 
   it("restores historical before from the database even if supplied history copies are fabricated", async () => {
     const current = await loadAccountingState(settings, OWNER), next = applyAccountingAction(current.state, change(current.state.revision), AT), compact = stripHistory(next);
     compact.audit[0].before = { ...emptyAccountingState(OWNER), accounts: [] };
-    expect((await rpc(compact)).status).toBe("saved"); expect(await stored()).toEqual(next);
+    expect((await rpc(compact)).status).toBe("saved"); await expectSaved(next);
+    expect((await stored()).audit[0].before.movements).toHaveLength(12);
   });
 
   it("rejects tampered historical metadata, missing history and cross-owner documents atomically", async () => {
@@ -143,8 +157,9 @@ describe("additive compact accounting SQL transport", () => {
     await seed(4, 55);
     const full = await loadAccountingState(settings, OWNER), action = change(full.state.revision), saved = await saveAccountingAction(settings, OWNER, action);
     expect(full.state.audit).toHaveLength(50); expect(saved.state.audit).toHaveLength(50);
-    expect(await stored()).toEqual(applyAccountingAction(full.state, action, saved.state.audit.at(-1)!.at));
-    expect((await stored()).audit.slice(0, -1)).toEqual(full.state.audit.slice(1));
+    await expectSaved(applyAccountingAction(full.state, action, saved.state.audit.at(-1)!.at));
+    expect((await record()).audit.slice(0, -1)).toEqual(full.state.audit.slice(1));
+    expect((await db.query<{ count: number }>("select count(*)::int as count from accounting_undo where owner_id=$1::uuid", [OWNER])).rows[0].count).toBe(50);
   });
 });
 
@@ -152,19 +167,20 @@ describe("selective Undo and exact authoritative exports", () => {
   it("fetches only the eligible before copy and supports repeated Undo without losing old audit evidence", async () => {
     for (let iteration = 0; iteration < 3; iteration += 1) {
       const full = await loadAccountingState(settings, OWNER), action: AccountingAction = { type: "undo", expectedRevision: full.state.revision, requestId: `fictional-undo:${iteration}` };
-      const target = accountingUndoTarget(full.state); transport.query.mockClear(); stateReads.length = 0;
-      const saved = await saveAccountingAction(settings, OWNER, action), expected = applyAccountingAction(full.state, action, saved.state.audit.at(-1)!.at);
-      expect(await stored()).toEqual(expected); expect(saved.state).toEqual(browserAccountingState(expected));
+      const target = accountingUndoTarget(full.state), copy = await undoCopy(target.revision); transport.query.mockClear(); stateReads.length = 0;
+      const withCopy = { ...full.state, audit: full.state.audit.map(entry => entry === target ? { ...entry, before: copy! } : entry) };
+      const saved = await saveAccountingAction(settings, OWNER, action), expected = applyAccountingAction(withCopy, action, saved.state.audit.at(-1)!.at);
+      await expectSaved(expected); expect(saved.state).toEqual(browserAccountingState(expected));
       const targeted = transport.query.mock.calls.filter(([, sql]) => sql.includes("as before from public.accounting_states"));
       const { before: _before, ...metadata } = target; void _before;
       expect(targeted).toHaveLength(1); expect(targeted[0][2]).toEqual([OWNER, full.state.revision, full.state.audit.indexOf(target), JSON.stringify(metadata)]);
       expect(stateReads).toHaveLength(2); expect(stateReads.some(row => row.sql.startsWith("select state from public.accounting_states"))).toBe(false);
     }
-    const complete = await loadAccountingState(settings, OWNER), exported = await buildAlfredExport(settings, OWNER), native = exported.datasets["alfred.native"];
-    expect(native.tables.accountingStates[0].state).toEqual(scrubNativeOwnership(complete.state));
+    const exported = await buildAlfredExport(settings, OWNER), native = exported.datasets["alfred.native"];
     const durableEvents = (await db.query("select before_state,after_state from accounting_events where owner_id=$1::uuid order by revision", [OWNER])).rows;
     expect(native.tables.accountingEvents.map(row => ({ before_state: row.before_state, after_state: row.after_state }))).toEqual(scrubNativeOwnership(durableEvents));
-    expect(complete.state.audit[0].before.movements).toHaveLength(12);
+    expect(native.tables.accountingStates[0].state).toEqual(scrubNativeOwnership(await stored()));
+    expect((await stored()).audit[0].before.movements).toHaveLength(12);
   });
 
   it.each(["import", "undo_import", "automatic_pair_transfer", "reject_automatic_transfer", "resolve_payment_no_money", "resolve_payment_return", "reopen_payment_resolution"])("retains the canonical %s Undo barrier without fetching a history body", async blockedAction => {
@@ -193,7 +209,7 @@ describe("selective Undo and exact authoritative exports", () => {
     });
     try {
       await expect(saveAccountingAction(settings, OWNER, { type: "undo", expectedRevision: full.state.revision, requestId: "fictional-raced-undo" })).rejects.toMatchObject({ code: "stale" });
-      expect(await stored()).toEqual(concurrent); expect(await events()).toBe(1);
+      await expectSaved(concurrent); expect(await events()).toBe(1);
     } finally { transport.query.mockImplementation(execute); }
   });
 
@@ -215,7 +231,7 @@ describe("compact transport rollout and uncertain responses", () => {
       const current = await loadAccountingState(settings, OWNER); transport.query.mockClear(); stateReads.length = 0;
       const action = change(current.state.revision), saved = await saveAccountingAction(settings, OWNER, action);
       expect(saved.state).toEqual(applyAccountingAction(current.state, action, saved.state.audit.at(-1)!.at));
-      expect(saved.state.audit[0].before.movements).toHaveLength(12);
+      expect((await stored()).audit[0].before.movements).toHaveLength(12);
       expect(stateReads.some(row => row.sql.startsWith("select state from public.accounting_states"))).toBe(true);
       expect(transport.query.mock.calls.some(([, sql]) => sql.startsWith("select public.alfred_write_accounting_state("))).toBe(true);
     } finally { await db.exec("alter function fictional_compact_marker_disabled() rename to alfred_compact_accounting_schema_20261105_v1"); }
@@ -235,7 +251,7 @@ describe("compact transport rollout and uncertain responses", () => {
   it("avoids transferring every historical before copy on an ordinary populated save", async () => {
     await db.exec("truncate profiles cascade"); await db.query("insert into profiles(id) values($1::uuid),($2::uuid)", [OWNER, OTHER]);
     await seed(100, 20);
-    const full = await loadAccountingState(settings, OWNER), fullBytes = Buffer.byteLength(JSON.stringify(full.state));
+    const full = await loadAccountingState(settings, OWNER), fullBytes = Buffer.byteLength(JSON.stringify(await stored()));
     transport.query.mockClear(); stateReads.length = 0;
     const saved = await saveAccountingAction(settings, OWNER, change(full.state.revision));
     expect(stateReads).toHaveLength(1); expect(stateReads[0].bytes).toBeLessThan(fullBytes / 10);
