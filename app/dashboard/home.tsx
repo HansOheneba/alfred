@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { AddPayment } from "@/app/components/add-payment";
+import { AddPayment, PaymentForm } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { money, plain, whole } from "@/app/components/money-format";
@@ -74,6 +74,9 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
   const first = monthly[0]?.month ?? thisMonth;
   const [month, setMonth] = useState(thisMonth);
   const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const used = (monthCategories[thisMonth] ?? []).map((item) => item.category);
+  const methods = [...new Set(recent.map((row) => row.paymentMethod.trim()).filter(Boolean))];
 
   const totals = monthly.find((item) => item.month === month) ?? { income: 0, spent: 0 };
   const left = totals.income - totals.spent;
@@ -138,7 +141,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
         {spentTotal > 0 ? went("hero") : null}
       </section>
 
-      {!hasPayments ? <FirstPayment /> : null}
+      {!hasPayments ? <FirstPayment onMyself={() => setAdding(true)} /> : null}
 
       {spentTotal > 0 ? went("page") : null}
 
@@ -198,7 +201,11 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
 
       {investments && investments.items.length ? <Investments value={investments} currency={currency} /> : null}
 
-      {hasPayments ? <AddPayment currency={currency} today={today} used={(monthCategories[thisMonth] ?? []).map((item) => item.category)} methods={[...new Set(recent.map((row) => row.paymentMethod.trim()).filter(Boolean))]} onSaved={() => router.refresh()} /> : null}
+      {/* A new account has no Add transaction on phones; its card offers both ways instead. */}
+      <div className={hasPayments ? "add-slot" : "add-slot web-only"}>
+        <AddPayment currency={currency} today={today} used={used} methods={methods} onSaved={() => router.refresh()} />
+      </div>
+      {adding ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={used} methods={methods} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); router.refresh(); }} /></div> : null}
 
       {picking ? <MonthPicker month={month} first={first} last={thisMonth} onPick={(value) => { setMonth(value); setPicking(false); }} onClose={() => setPicking(false)} /> : null}
     </div>
@@ -336,12 +343,15 @@ function Investments({ value, currency }: { value: HomeInvestments; currency: st
   );
 }
 
-function FirstPayment() {
+function FirstPayment({ onMyself }: { onMyself: () => void }) {
   return (
     <section className="card first" aria-labelledby="home-first">
       <NoPaymentsArt />
       <h2 id="home-first">Log your first payment</h2>
-      <Link href="/chat" className="btn primary">Tell Alfred</Link>
+      <div className="first-actions">
+        <Link href="/chat" className="btn primary">Tell Alfred</Link>
+        <button type="button" className="btn outline" onClick={onMyself}>Add it myself</button>
+      </div>
     </section>
   );
 }
