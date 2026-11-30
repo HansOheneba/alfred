@@ -511,9 +511,10 @@ const SERVICE_MANAGEMENT_WRITES = new Set<FinanceAction["type"]>([
 
 /**
  * Whether a message goes to the stronger model. Plain logging ("uber 35",
- * "spent 50 on food") stays on the everyday one; questions, corrections,
- * money between people, planning and anything long or multi-part get the
- * model that reads more carefully.
+ * "spent 50 on food") and lookups ("food total?") stay on the everyday one;
+ * questions that ask for judgement, corrections, money between people,
+ * planning and anything long or multi-part get the model that reads more
+ * carefully.
  */
 export function actionsMayNeedCare(text: string): boolean {
   const lower = text.trim().toLowerCase();
@@ -521,11 +522,14 @@ export function actionsMayNeedCare(text: string): boolean {
   // Several things in one message.
   if (/\b(?:but|also|and then|plus)\b/.test(lower)) return true;
   if ((lower.match(/\d+(?:[.,]\d+)?/g) ?? []).length >= 3) return true;
-  // Questions.
-  if (lower.includes("?")) return true;
-  if (/^(?:how|what|why|when|who|whose|which|where|did|do|does|is|are|was|were|can|could|should|have|has|show|list|compare|explain|tell me)\b/.test(lower)) return true;
+  // Questions that ask for judgement. Lookups ("food total?", "how much did I
+  // spend this week", "show my payments") stay on the everyday model.
+  if (/^(?:why|should|explain)\b/.test(lower)) return true;
+  if (/\b(?:should i|what if|is it (?:ok|okay|wise)|worth it|better to|advice|recommend)\b/.test(lower)) return true;
   // Corrections.
   if (/^(?:no|nope|actually|wait|sorry)\b/.test(lower)) return true;
+  // Restating what a payment was: "that was a loan to Jesse", "it was incoming, not outgoing".
+  if (/^(?:that|it|this)(?: one)? (?:was|is|wasn't|isn't)\b/.test(lower)) return true;
   if (/\b(?:wrong|instead|meant|mistake|change|edit|fix|correct|delete|remove)\b/.test(lower)) return true;
   // Money between people.
   if (/\b(?:owe[sd]?|lent|lend|borrow(?:ed)?|pa(?:y|id) (?:me |him |her |them )?back|repa(?:y|id)|split|chip(?:ped)? in|on (?:his|her|their|my) behalf)\b/.test(lower)) return true;
