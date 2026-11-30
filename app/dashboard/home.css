@@ -185,6 +185,10 @@
   .alfred-home .section-head{min-height:24px}
   .alfred-home .web-row .card{display:flex;flex:1;flex-direction:column;gap:16px;padding:20px 16px 16px;border-radius:24px}
   .alfred-home .web-row .legend{display:flex;gap:14px}
+  .alfred-home .web-row .card.empty{align-items:center;justify-content:center;gap:12px;min-height:364px;padding:20px 48px;text-align:center}
+  .alfred-home .web-row .card.empty .tile{display:grid;place-items:center;width:56px;height:56px;margin-bottom:4px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:24px}
+  .alfred-home .web-row .card.empty b{font-size:16px;line-height:24px;font-weight:600}
+  .alfred-home .web-row .card.empty p{max-width:400px;margin:0;font-size:14px;line-height:20px;color:var(--muted)}
   .alfred-home .web-row .legend span{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--muted)}
   .alfred-home .web-row .legend span::before{content:"";width:8px;height:8px;border-radius:999px}
   .alfred-home .compared .legend .now::before{background:var(--ink)}

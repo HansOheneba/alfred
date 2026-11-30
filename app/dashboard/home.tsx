@@ -227,6 +227,14 @@ function Compared({ month, currency, monthly, monthCategories, slices }: { month
     : beforeCategories.find((item) => item.category === label)?.minor ?? 0;
   const rows = slices.map((slice) => ({ ...slice, before: beforeOf(slice.label) }));
   const most = Math.max(1, ...rows.flatMap((row) => [row.minor, row.before]));
+  if (!spentBefore && !beforeCategories.length) {
+    return (
+      <section className="compared" aria-labelledby="home-compared">
+        <div className="section-head"><h2 id="home-compared">Compared with {beforeName}</h2></div>
+        <EmptyCard icon="coins" title="Nothing to compare yet" text="Once you have a full month behind you, this shows how your spending in each category changed from last month: what went up, and what went down." />
+      </section>
+    );
+  }
   return (
     <section className="compared" aria-labelledby="home-compared">
       <div className="section-head"><h2 id="home-compared">Compared with {beforeName}</h2></div>
@@ -258,6 +266,14 @@ function LastMonths({ month, currency, monthly }: { month: string; currency: str
   const most = Math.max(1, ...rows.flatMap((row) => [row.income, row.spent]));
   const counted = rows.filter((row) => row.income || row.spent);
   const kept = counted.length ? Math.round(counted.reduce((sum, row) => sum + row.income - row.spent, 0) / counted.length) : 0;
+  if (counted.length < 2) {
+    return (
+      <section className="months-chart" aria-labelledby="home-months">
+        <div className="section-head"><h2 id="home-months">Last 6 months</h2></div>
+        <EmptyCard icon="chart-line-up" title="Your months will line up here" text="Each month you log adds a pair of bars: what came in and what went out. After a few months you can see which way things are heading." />
+      </section>
+    );
+  }
   return (
     <section className="months-chart" aria-labelledby="home-months">
       <div className="section-head"><h2 id="home-months">Last 6 months</h2></div>
@@ -277,6 +293,17 @@ function LastMonths({ month, currency, monthly }: { month: string; currency: str
         <div className="average"><span>Average kept each month</span><b className={kept < 0 ? "down" : ""}>{kept < 0 ? "−" : ""}{money(Math.abs(kept), currency)}</b></div>
       </div>
     </section>
+  );
+}
+
+/** A Home card with too little history yet: what it will show, instead of an empty chart ("Web / Overview · Not enough history"). */
+function EmptyCard({ icon, title, text }: { icon: "coins" | "chart-line-up"; title: string; text: string }) {
+  return (
+    <div className="card empty">
+      <span className="tile"><Icon name={icon} /></span>
+      <b>{title}</b>
+      <p>{text}</p>
+    </div>
   );
 }
 
