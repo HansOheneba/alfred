@@ -122,6 +122,7 @@
 .alfred-onboarding .choices.currency .tile.sym{border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:600;line-height:16px}
 .alfred-onboarding .choices.currency .tile.sym .i{font-size:20px;color:var(--muted)}
 .alfred-onboarding .choices.currency .choice.sel .tile.sym{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .choices.currency .tile.sym.flag,.alfred-onboarding .choices.currency .choice.sel .tile.sym.flag{background:var(--surface-2);font-size:24px;line-height:1;font-weight:400}
 .alfred-onboarding .choices.currency .find{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:18px;color:var(--muted);font-size:20px}
 .alfred-onboarding .choices.currency .find input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:16px;line-height:24px;color:var(--ink)}
 .alfred-onboarding .choices.currency .foot{padding:4px 0 0;border-top:0}

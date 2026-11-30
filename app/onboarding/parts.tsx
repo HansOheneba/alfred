@@ -69,10 +69,25 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
 export type CurrencyAnswer = { code: string; label: string };
 
 /** The first few people in Alfred use most; any other currency is a search away. */
-const COMMON_CURRENCIES: { code: string; symbol: string }[] = [{ code: "USD", symbol: "$" }, { code: "GHS", symbol: "GHS" }, { code: "NGN", symbol: "₦" }];
+const COMMON_CURRENCIES = ["USD", "GHS", "NGN"];
+
+/** The flag of the country a currency belongs to: its code starts with the country's letters (USD is US, GHS is GH). Shared currencies such as XOF have none. */
+function flagFor(code: string): string | null {
+  if (!/^[A-Z]{3}$/.test(code) || code.startsWith("X")) return null;
+  return String.fromCodePoint(...[...code.slice(0, 2)].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
+}
+
+/** The names Alfred uses elsewhere, as in Settings. */
+const OWN_NAMES: Record<string, string> = { GHS: "Ghana cedi", USD: "US dollar", NGN: "Nigerian naira", KES: "Kenyan shilling", GBP: "British pound", EUR: "Euro" };
 
 function currencyName(code: string): string {
-  try { return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code; } catch { return code; }
+  if (OWN_NAMES[code]) return OWN_NAMES[code];
+  let name = code;
+  try { name = new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code; } catch { /* keep the code */ }
+  // "South African Rand" reads as "South African rand", like "US dollar".
+  const words = name.split(" ");
+  if (words.length > 1 && /^[A-Z][a-z]+$/.test(words[words.length - 1])) words[words.length - 1] = words[words.length - 1].toLowerCase();
+  return words.join(" ");
 }
 const capitalised = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
@@ -84,14 +99,14 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
   const { phase, leave } = useLeave(onDone);
   const locked = phase !== "";
   const all = useMemo(() => {
-    const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : COMMON_CURRENCIES.map((item) => item.code);
+    const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : COMMON_CURRENCIES;
     return codes.map((code) => ({ code, name: capitalised(currencyName(code)) }));
   }, []);
   const term = find.trim().toLowerCase();
   const found = term ? all.filter((item) => item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term)).slice(0, 6) : [];
-  const common = COMMON_CURRENCIES.map((item) => ({ ...item, name: capitalised(currencyName(item.code)) }));
-  const shown = searching ? found.map((item) => ({ ...item, symbol: item.code })) : common;
-  const extra = !common.some((item) => item.code === picked) && !searching ? [{ code: picked, symbol: picked, name: capitalised(currencyName(picked)) }] : [];
+  const common = COMMON_CURRENCIES.map((code) => ({ code, name: capitalised(currencyName(code)) }));
+  const shown = searching ? found : common;
+  const extra = !common.some((item) => item.code === picked) && !searching ? [{ code: picked, name: capitalised(currencyName(picked)) }] : [];
   return (
     <div className={`choices currency${phase ? " picked" : ""}${phase === "gone" ? " gone" : ""}`} role="radiogroup" aria-label="Your currency">
       {searching ? (
@@ -105,7 +120,7 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
         return (
           <button key={item.code} type="button" className={`choice${on ? " sel" : ""}`} style={{ animationDelay: `${80 + i * 70}ms` }} role="radio" aria-checked={on} disabled={locked}
             onClick={() => { setPicked(item.code); setSearching(false); setFind(""); }}>
-            <span className="tile sym">{item.symbol}</span>
+            {flagFor(item.code) ? <span className="tile sym flag" aria-hidden="true">{flagFor(item.code)}</span> : <span className="tile sym">{item.code}</span>}
             <span className="txt"><div className="l">{item.name}</div><div className="s">{item.code}</div></span>
             <span className="mark"><Icon name="check" /></span>
           </button>
