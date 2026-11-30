@@ -136,7 +136,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
             <span className="label">Spent {share}% of income</span>
           </div>
         ) : null}
-        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{plain(fromGhs(investments.thisMonthGhs))}</b></span> : null}
+        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{currency === "GHS" ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), "GHS")}</b></span> : null}
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>
@@ -199,7 +199,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
       ) : null}
       </div>
 
-      {investments && investments.items.length ? <Investments value={investments} currency={currency} /> : null}
+      {investments && investments.items.length ? <Investments value={investments} currency="GHS" /> : null}
 
       {/* A new account has no Add transaction on phones; its card offers both ways instead. */}
       <div className={hasPayments ? "add-slot" : "add-slot web-only"}>
@@ -306,6 +306,7 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
 }
 
 /** "Investments": what they're worth, what went in, and each one ("Home · Investor"). */
+/** Investments are valued in cedis, as on Activity, whatever the person's own currency. */
 function Investments({ value, currency }: { value: HomeInvestments; currency: string }) {
   const growth = value.investedGhs && value.gainGhs !== null ? (value.gainGhs / value.investedGhs) * 100 : null;
   const worth = value.items.filter((item) => (item.valueGhs ?? 0) > 0);

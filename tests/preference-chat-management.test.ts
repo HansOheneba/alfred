@@ -63,6 +63,31 @@ describe("confirmed preference management", () => {
     expect(await preferences.readProfile(OTHER)).toEqual(other);
   });
 
+  it("converts everything saved when a chat confirms a new currency", async () => {
+    const { ctx, preferences } = fixture();
+    const converted: string[] = [];
+    Object.assign(preferences, { async convertCurrency(ownerId: string, currency: string) {
+      converted.push(`${ownerId}:${currency}`);
+      const current = preferences.profiles.get(ownerId)!;
+      preferences.profiles.set(ownerId, { values: { ...current.values, currency }, revision: `${current.revision}+` });
+      return { ok: true as const };
+    } });
+    const review = await handlePreferenceManagement({ type: "update_profile_settings", changes: { preferredName: "Synthetic nickname", currency: "USD" } }, ctx);
+    expect(review.text).toContain("converted at today's rate");
+    const confirmed = await executePreferenceManagement(await pending(ctx), ctx);
+    expect(confirmed.text).toBe("Saved. Everything is now in USD, converted at today's rate.");
+    expect(converted).toEqual([`${OWNER}:USD`]);
+    expect((await preferences.readProfile(OWNER)).values).toEqual({ ...initialProfile, preferredName: "Synthetic nickname", currency: "USD" });
+  });
+
+  it("keeps the old currency and says so when the rate can't be read", async () => {
+    const { ctx, preferences } = fixture();
+    Object.assign(preferences, { async convertCurrency() { return { ok: false as const, text: "Couldn’t get today’s rate for USD. Nothing was changed." }; } });
+    await handlePreferenceManagement({ type: "update_profile_settings", changes: { currency: "USD" } }, ctx);
+    expect((await executePreferenceManagement(await pending(ctx), ctx)).text).toBe("Couldn’t get today’s rate for USD. Nothing was changed.");
+    expect((await preferences.readProfile(OWNER)).values).toEqual(initialProfile);
+  });
+
   it("rejects stale settings confirmations without overwriting a later change", async () => {
     const { ctx, preferences } = fixture();
     await handlePreferenceManagement({ type: "update_profile_settings", changes: { communicationPreference: "detailed" } }, ctx);

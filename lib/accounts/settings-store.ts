@@ -5,6 +5,7 @@ import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-director
 import { parseTelegramUserId } from "@/lib/accounts/directory";
 import { findInvite } from "@/lib/auth/invites";
 import { query } from "@/lib/supabase/connection";
+import { convertSavedMoney } from "@/lib/money/convert";
 
 export type AccountSettings = {
   preferredName: string;
@@ -213,6 +214,10 @@ export async function saveAccountSettings(
       return { ok: false, message: "Your Telegram ID is locked because Alfred has already received a message from it." };
     }
   }
+  // Everything saved moves into the chosen currency at today's rates, so a
+  // switch never hides earlier payments or budgets.
+  const conversion = await convertSavedMoney(settings, ownerId, next.currency);
+  if (!conversion.ok && next.currency !== current.currency) return { ok: false, message: conversion.text };
   await query(
     settings,
     `update public.profiles
