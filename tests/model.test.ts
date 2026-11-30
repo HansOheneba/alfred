@@ -193,6 +193,26 @@ describe("Claude client", () => {
     expect(retry.messages[2].content).toContain("amount");
   });
 
+  it("asks for a reply in plain words again as JSON, keeping what it said", async () => {
+    const words = "Those came from the statement you imported on 1 November, not from anything you typed.";
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(claudeReply(words))
+      .mockResolvedValueOnce(claudeReply(JSON.stringify({ type: "chat", message: words })));
+    expect(await interpretMessage(settings, request, fetchImpl as typeof fetch)).toMatchObject({ type: "chat", message: words });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const retry = sent(fetchImpl, 1);
+    expect(retry.messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
+    expect(retry.messages[1].content).toBe(words);
+    expect(retry.messages[2].content).toContain("plain words");
+  });
+
+  it("still gives up after two replies in plain words", async () => {
+    const fetchImpl = vi.fn(async () => claudeReply("Just words."));
+    await expect(interpretMessage(settings, request, fetchImpl as typeof fetch)).rejects.toMatchObject({ code: "invalid" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("sends images as base64 image blocks", async () => {
     const fetchImpl = vi.fn(async () => claudeReply(JSON.stringify({ text: "Paid GHS 20", kind: "bank_sms" })));
     await chatCompletion(settings, [
