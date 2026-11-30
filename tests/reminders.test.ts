@@ -76,9 +76,9 @@ describe("which check-in round is due", () => {
 describe("check-in words", () => {
   it("asks first, then nudges", () => {
     expect(checkinText("evening", 0, "Ama")).toBe(reminderText("evening", "Ama"));
-    expect(checkinText("morning", 1, "Ama")).toBe("Ama, still nothing logged. What did you spend?");
-    expect(checkinText("morning", 2, "")).toBe("Quick one: anything to log? Even small things count.");
-    expect(checkinText("morning", 4, "")).toBe("Still nothing logged. What did you spend?");
+    expect(checkinText("morning", 1, "Ama")).toBe("Ama, want to drop in anything you spent today?");
+    expect(checkinText("morning", 2, "")).toBe("Any payments to add?");
+    expect(checkinText("morning", 4, "")).toBe("Want to drop in anything you spent today?");
     expect(slotClock(19 * 60)).toBe("7:00 PM");
   });
 

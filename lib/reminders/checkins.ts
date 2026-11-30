@@ -71,9 +71,9 @@ export function dueCheckin(owner: CheckinOwner, now: Date): DueCheckin | null {
 }
 
 const NUDGES = [
-  "Still nothing logged. What did you spend?",
-  "Quick one: anything to log? Even small things count.",
-  "Still waiting on today. What did you spend?",
+  "Want to drop in anything you spent today?",
+  "Any payments to add?",
+  "Got anything from today to add?",
 ];
 
 /** What a check-in says. The first round asks; later rounds nudge. */

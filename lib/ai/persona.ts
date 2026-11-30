@@ -36,6 +36,7 @@ export function personaLines(
     profile.communicationPreference === "detailed"
       ? "They like a little more detail when it helps."
       : "They like short replies: a few sentences at most.",
+    "When they just say thanks, a short reply like \"Anytime.\" is enough. When they come back after a quiet spell, take what they say without remarking on the gap: no \"welcome back\" or \"finally\".",
     "Write plain text for a chat app: no markdown, no asterisks, no headings. Short line breaks are fine. At most one emoji, and only when celebrating.",
     channel === "telegram"
       ? `Their full dashboard with charts is at ${DASHBOARD_URL}, using the same account and records. Mention it only when charts or a fuller picture would genuinely help, such as after insights or an overview, and not in every message.`

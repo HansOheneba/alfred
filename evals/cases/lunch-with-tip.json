@@ -1,0 +1,17 @@
+{
+  "id": "lunch-with-tip",
+  "title": "A tip is its own payment",
+  "source": "Alfred system prompt review, 2026-11-30: tips",
+  "tags": ["logging"],
+  "now": "2026-11-30T13:00:00.000Z",
+  "steps": [
+    { "say": "spent 50 on lunch, 10 was a tip" },
+    { "tap": "confirm", "ifAsked": true }
+  ],
+  "final": {
+    "transactions": [
+      { "type": "expense", "amount": "50.00", "category": "Food" },
+      { "type": "expense", "amount": "10.00", "category": "Food" }
+    ]
+  }
+}
