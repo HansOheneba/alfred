@@ -55,14 +55,15 @@ export function parseMinute(value: string): number | null {
 }
 
 /**
- * Makes sure a signed-in person has an account. A new account needs an invite
- * (see lib/auth/invites.ts); its Telegram ID, if the invite has one, is linked
- * straight away. If another account already holds that ID it stays there.
+ * Makes sure a signed-in person has an account, making one for someone new.
+ * If ALFRED_INVITES pairs their email with a Telegram ID (see
+ * lib/auth/invites.ts), that ID is linked straight away. If another account
+ * already holds that ID it stays there.
  */
 export async function openAccount(
   settings: SupabaseSettings,
   user: { id: string; email?: string | null },
-): Promise<"ready" | "not_invited"> {
+): Promise<void> {
   const existing = await query<{ id: string; telegram_ready: boolean; conversation_ready: boolean; reminders_ready: boolean }>(
     settings,
     `select p.id, t.owner_id is not null as telegram_ready,
@@ -77,17 +78,15 @@ export async function openAccount(
   if (existing.length > 0) {
     const row = existing[0];
     if (!row.telegram_ready || !row.conversation_ready || !row.reminders_ready) await ensureAccount(settings, user.id);
-    return "ready";
+    return;
   }
-  return provisionInvitedAccount(settings, user);
+  await provisionAccount(settings, user);
 }
 
-async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: string; email?: string | null }): Promise<"ready" | "not_invited"> {
-  const invite = findInvite(user.email);
-  if (!invite) return "not_invited";
+async function provisionAccount(settings: SupabaseSettings, user: { id: string; email?: string | null }): Promise<void> {
   await ensureAccount(settings, user.id);
-  if (invite.telegramUserId) await createSupabaseAccountDirectory(settings).updateTelegramId(user.id, invite.telegramUserId);
-  return "ready";
+  const telegramUserId = findInvite(user.email)?.telegramUserId;
+  if (telegramUserId) await createSupabaseAccountDirectory(settings).updateTelegramId(user.id, telegramUserId);
 }
 
 /**
@@ -98,12 +97,12 @@ async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: s
 export async function openOwnerProfile(
   settings: SupabaseSettings,
   user: { id: string; email?: string | null },
-): Promise<UserProfile | "not_invited" | null> {
+): Promise<UserProfile | null> {
   const directory = createSupabaseAccountDirectory(settings);
   const existing = await directory.loadOwnerWithReadiness(user.id);
   if (existing?.ready) return existing.profile;
   if (existing) await ensureAccount(settings, user.id);
-  else if (await provisionInvitedAccount(settings, user) === "not_invited") return "not_invited";
+  else await provisionAccount(settings, user);
   return directory.loadOwner(user.id);
 }
 

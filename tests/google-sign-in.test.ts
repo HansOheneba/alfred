@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
-import { NOT_INVITED } from "@/lib/auth/invites";
 
 const auth = {
   exchangeCodeForSession: vi.fn(),
@@ -30,7 +29,7 @@ describe("Continue with Google", () => {
   });
 
   it("explains why someone was sent back", () => {
-    expect(googleSignInError("not-invited")).toBe(NOT_INVITED);
+    expect(googleSignInError("not-invited")).toBeNull();
     expect(googleSignInError("google")).toMatch(/Google/);
     expect(googleSignInError("other")).toBeNull();
     expect(googleSignInError(null)).toBeNull();
@@ -44,18 +43,19 @@ describe("sign-in callback", () => {
     openAccount.mockReset();
   });
 
-  it("lets an invited or existing person in", async () => {
+  it("lets an existing person in", async () => {
     auth.exchangeCodeForSession.mockResolvedValue({ data: { user: { id: "u1", email: "friend@example.com" } }, error: null });
-    openAccount.mockResolvedValue("ready");
+    openAccount.mockResolvedValue(undefined);
     expect(await callback("?code=abc")).toBe("/");
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
-  it("signs someone new and uninvited straight back out", async () => {
+  it("lets someone new in and opens their account", async () => {
     auth.exchangeCodeForSession.mockResolvedValue({ data: { user: { id: "u2", email: "stranger@example.com" } }, error: null });
-    openAccount.mockResolvedValue("not_invited");
-    expect(await callback("?code=abc")).toBe("/login?error=not-invited");
-    expect(auth.signOut).toHaveBeenCalledOnce();
+    openAccount.mockResolvedValue(undefined);
+    expect(await callback("?code=abc")).toBe("/");
+    expect(openAccount).toHaveBeenCalledOnce();
+    expect(auth.signOut).not.toHaveBeenCalled();
   });
 
   it("sends people back when Google refuses or they cancel", async () => {

@@ -1,10 +1,8 @@
 /**
- * Who may create an Alfred account. Sign-up is invite-only: an email must be
- * on ALFRED_INVITES. People who already have an account can always sign in.
- *
- * Format: comma-separated entries, each an email with an optional Telegram
- * user ID after a colon. The ID is linked to the account on its first
- * sign-in, so the person can use the Telegram bot straight away.
+ * Optional Telegram links for new accounts. Anyone can sign up; an email on
+ * ALFRED_INVITES with a Telegram user ID after a colon has that ID linked to
+ * the account on its first sign-in, so the person can use the Telegram bot
+ * straight away.
  *
  *   ALFRED_INVITES=friend@example.com:546068741,other@example.com
  */
@@ -30,5 +28,3 @@ export function findInvite(email: string | null | undefined, value = process.env
   if (!email) return null;
   return parseInvites(value).get(email.trim().toLowerCase()) ?? null;
 }
-
-export const NOT_INVITED = "Alfred is invite-only for now. Ask the person who invited you to add this email.";

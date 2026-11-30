@@ -5,7 +5,6 @@ import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-director
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { isPaymentNoticeIntent, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { openAccount } from "@/lib/accounts/settings-store";
-import { NOT_INVITED } from "@/lib/auth/invites";
 import { LIMITS } from "@/lib/config";
 import { getStudioSettings } from "@/lib/env";
 import { openConfirmationFor } from "@/lib/finance/pending";
@@ -61,9 +60,7 @@ export async function GET(request?: Request): Promise<Response> {
   if (!user) return Response.json({ ok: false, text: "Sign in to talk to Alfred." }, { status: 401, headers });
   try {
     const settings = getStudioSettings();
-    if ((await chatReadDeadline(openAccount(settings.supabase, user), 8000)) === "not_invited") {
-      return Response.json({ ok: false, text: NOT_INVITED }, { status: 403, headers });
-    }
+    await chatReadDeadline(openAccount(settings.supabase, user), 8000);
     const requestedPayment = request ? new URL(request.url).searchParams.getAll("payment") : [];
     const part = request ? new URL(request.url).searchParams.get("part") : null;
     if (part && !["payment", "history", "choices"].includes(part)) return Response.json({ ok: false, text: "That conversation request isn't supported." }, { status: 400, headers });
@@ -186,9 +183,7 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
     if (!allowed) {
       return Response.json({ ok: false, text: "Too many messages. Wait a minute and try again." }, { status: 429 });
     }
-    if ((await openAccount(settings.supabase, user)) === "not_invited") {
-      return Response.json({ ok: false, text: NOT_INVITED }, { status: 403 });
-    }
+    await openAccount(settings.supabase, user);
     const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
     if (!profile) return Response.json({ ok: false, text: "Your profile is not ready yet." }, { status: 500 });
     const turn = text.success

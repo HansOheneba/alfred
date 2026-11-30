@@ -1,7 +1,6 @@
 import type { z } from "zod";
 
 import { openOwnerProfile } from "@/lib/accounts/settings-store";
-import { NOT_INVITED } from "@/lib/auth/invites";
 import type { StudioSettings, UserProfile } from "@/lib/config";
 import { getStudioSettings } from "@/lib/env";
 import type { FinanceStore } from "@/lib/finance/store";
@@ -16,7 +15,6 @@ export async function requireOwner(): Promise<Owner | Response> {
   if (!user) return fail("Sign in first.", 401);
   const settings = getStudioSettings();
   const profile = await openOwnerProfile(settings.supabase, user);
-  if (profile === "not_invited") return fail(NOT_INVITED, 403);
   if (!profile) return fail("Your profile is not ready yet.", 500);
   return { profile, settings, store: createSupabaseFinanceStore(settings.supabase) };
 }

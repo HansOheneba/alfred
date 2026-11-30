@@ -81,8 +81,7 @@ describe("signed-in reads", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
-  it("reads the profile again after a new invited account is created", async () => {
-    vi.stubEnv("ALFRED_INVITES", user.email);
+  it("reads the profile again after a new account is created", async () => {
     mocks.query.mockResolvedValue([]);
     mocks.loadOwnerWithReadiness.mockResolvedValue(null);
     mocks.loadOwner.mockResolvedValue(profile);
@@ -91,15 +90,16 @@ describe("signed-in reads", () => {
     expect(mocks.loadOwner).toHaveBeenCalledExactlyOnceWith(user.id);
   });
 
-  it("keeps uninvited people out", async () => {
+  it("opens an account for anyone new, with no list entry", async () => {
     mocks.query.mockResolvedValue([]);
     mocks.loadOwnerWithReadiness.mockResolvedValue(null);
-    expect(await openOwnerProfile(settings, user)).toBe("not_invited");
-    expect(mocks.query).not.toHaveBeenCalled();
-    expect(mocks.loadOwner).not.toHaveBeenCalled();
+    mocks.loadOwner.mockResolvedValue(profile);
+    expect(await openOwnerProfile(settings, user)).toBe(profile);
+    expect(mocks.query).toHaveBeenCalled();
+    expect(mocks.updateTelegramId).not.toHaveBeenCalled();
   });
 
-  it.each(["updated", "locked", "taken"])("preserves invited Telegram linking when the binding result is %s", async (outcome) => {
+  it.each(["updated", "locked", "taken"])("links a listed Telegram ID when the binding result is %s", async (outcome) => {
     vi.stubEnv("ALFRED_INVITES", `${user.email}:123456789`);
     mocks.loadOwnerWithReadiness.mockResolvedValue(null);
     mocks.loadOwner.mockResolvedValue(profile);

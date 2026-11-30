@@ -26,7 +26,7 @@ Configure only the integrations you intend to use. Keep `.env` and credentials o
 | --- | --- |
 | Server database | Supabase URL and server-only database password |
 | Website sign-in | Public Supabase URL/key, server-only service-role key, Resend key and verified sender |
-| New accounts | Invite list; existing accounts can continue signing in |
+| New accounts | Open to anyone; an optional list links a new account's Telegram ID |
 | Telegram | Bot token, webhook secret and an account-linked numeric Telegram ID |
 | Conversational interpretation | Anthropic API key (`ANTHROPIC_API_KEY`); models default to Claude Haiku 5.5 and Sonnet 5.5 |
 | Optional legacy Sheets storage | Google service-account email/private key and a shared spreadsheet |

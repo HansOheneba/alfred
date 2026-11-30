@@ -50,11 +50,10 @@ describe("owner-stamped private Chat history and payment choices", () => {
     expect(await response.json()).toMatchObject({ ok: true, ownerId, choices: [], messages: [{ id: message.id }] });
   });
 
-  it.each([401, 403])("does not load private history for a denied session (%s)", async status => {
-    if (status === 401) mocks.auth.mockResolvedValue(null);
-    else mocks.open.mockResolvedValue("not_invited");
+  it("does not load private history for a signed-out session", async () => {
+    mocks.auth.mockResolvedValue(null);
     const response = await GET();
-    expect(response.status).toBe(status);
+    expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).not.toHaveProperty("ownerId");
     expect(mocks.history).not.toHaveBeenCalled(); expect(mocks.choices).not.toHaveBeenCalled();
@@ -94,14 +93,11 @@ describe("owner-stamped private Chat history and payment choices", () => {
     expect(mocks.choices).toHaveBeenCalledExactlyOnceWith(profile, { synthetic: true }, undefined);
   });
 
-  it("does not resolve the source before authentication or invitation checks", async () => {
-    for (const status of [401, 403]) {
-      mocks.auth.mockResolvedValue(status === 401 ? null : { id: ownerId });
-      mocks.open.mockResolvedValue("not_invited");
-      const response = await GET(new Request("https://fictional.example/api/chat?payment=11111111-1111-4111-8111-111111111111"));
-      expect(response.status).toBe(status);
-      expect(mocks.paymentEntry).not.toHaveBeenCalled();
-    }
+  it("does not resolve the source before authentication", async () => {
+    mocks.auth.mockResolvedValue(null);
+    const response = await GET(new Request("https://fictional.example/api/chat?payment=11111111-1111-4111-8111-111111111111"));
+    expect(response.status).toBe(401);
+    expect(mocks.paymentEntry).not.toHaveBeenCalled();
   });
 
   it("loads the selected payment independently without history, profile or answer-choice work", async () => {

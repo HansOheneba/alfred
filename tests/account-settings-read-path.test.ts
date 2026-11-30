@@ -42,7 +42,7 @@ describe("existing account loading avoids provisioning roundtrips", () => {
   it("uses one owner-scoped SELECT and no inserts when all companion rows already exist", async () => {
     mocks.query.mockResolvedValueOnce([completeAccount()]);
 
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
 
     expect(mocks.query).toHaveBeenCalledTimes(1);
     const [configuration, sql, values] = mocks.query.mock.calls[0];
@@ -55,7 +55,7 @@ describe("existing account loading avoids provisioning roundtrips", () => {
   it.each(["telegram_ready", "conversation_ready", "reminders_ready"] as const)("preserves the four idempotent repairs when %s is missing", async (missing) => {
     mocks.query.mockResolvedValueOnce([{ ...completeAccount(), [missing]: false }]).mockResolvedValue([]);
 
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
 
     expect(mocks.query).toHaveBeenCalledTimes(5);
     expect(mocks.query.mock.calls[0][2]).toEqual([OWNER]);
@@ -70,29 +70,30 @@ describe("existing account loading avoids provisioning roundtrips", () => {
   });
 });
 
-describe("new account invite and Telegram behavior remains intact", () => {
-  it("does not provision a new uninvited account", async () => {
-    mocks.query.mockResolvedValueOnce([]);
-    expect(await openAccount(settings, user)).toBe("not_invited");
-    expect(mocks.query).toHaveBeenCalledTimes(1);
-    expect(mocks.query.mock.calls[0][1]).not.toMatch(/\binsert\b/i);
+describe("new accounts and Telegram linking", () => {
+  it("provisions all companion rows for anyone new, with no list entry", async () => {
+    mocks.query.mockResolvedValue([]);
+    await openAccount(settings, user);
+    expect(mocks.query).toHaveBeenCalledTimes(5);
+    expectOwnedRepair(mocks.query.mock.calls.slice(1));
+    expect(mocks.query.mock.calls.some(([, sql]) => /telegram_accounts set/i.test(String(sql)))).toBe(false);
   });
 
-  it("still provisions all companion rows for a new invited account without a Telegram binding", async () => {
+  it("provisions all companion rows for a listed account without a Telegram binding", async () => {
     vi.stubEnv("ALFRED_INVITES", user.email);
     mocks.query.mockResolvedValue([]);
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
     expect(mocks.query).toHaveBeenCalledTimes(5);
     expectOwnedRepair(mocks.query.mock.calls.slice(1));
   });
 
-  it("still provisions and links an invited Telegram ID using only the new owner's row", async () => {
+  it("links a listed Telegram ID using only the new owner's row", async () => {
     vi.stubEnv("ALFRED_INVITES", `${user.email}:${TELEGRAM}`);
     mocks.query.mockResolvedValueOnce([]);
     for (let index = 0; index < 4; index++) mocks.query.mockResolvedValueOnce([]);
     mocks.query.mockResolvedValueOnce([{ locked_at: null }]).mockResolvedValueOnce([{ owner_id: OWNER }]);
 
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
 
     expect(mocks.query).toHaveBeenCalledTimes(7);
     expectOwnedRepair(mocks.query.mock.calls.slice(1, 5));
@@ -111,7 +112,7 @@ describe("new account invite and Telegram behavior remains intact", () => {
     for (let index = 0; index < 4; index++) mocks.query.mockResolvedValueOnce([]);
     mocks.query.mockResolvedValueOnce([{ locked_at: new Date("2026-01-01T12:00:00Z") }]);
 
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
     expect(mocks.query).toHaveBeenCalledTimes(6);
     expect(mocks.query.mock.calls.some(([, sql]) => /^\s*update\b/i.test(sql))).toBe(false);
   });
@@ -180,7 +181,7 @@ describe("account read paths on an ephemeral synthetic PostgreSQL", () => {
   afterAll(async () => { await db?.close(); });
 
   it("loads a complete existing account and its settings with one SELECT each and no insert calls", async () => {
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
     expect(mocks.query).toHaveBeenCalledTimes(1);
     expect(mocks.query.mock.calls[0][1]).toMatch(/^\s*select\b/i);
     mocks.query.mockClear();
@@ -216,17 +217,10 @@ describe("account read paths on an ephemeral synthetic PostgreSQL", () => {
     expectOwnedRepair(mocks.query.mock.calls.slice(1, 5));
   });
 
-  it("rejects an uninvited absent owner without provisioning", async () => {
-    const absent = "00000000-0000-4000-8000-000000000003";
-    expect(await openOwnerProfile(settings, { id: absent, email: "not-invited@example.invalid" })).toBe("not_invited");
-    expect(mocks.query).toHaveBeenCalledTimes(1);
-    expect(mocks.query.mock.calls[0][1]).not.toMatch(/\b(?:insert|update|delete)\b/i);
-  });
-
   it("detects an actually missing conversation and repairs all companions without overwriting profile preferences", async () => {
     await db.query("delete from public.conversations where owner_id=$1::uuid", [OWNER]);
 
-    expect(await openAccount(settings, user)).toBe("ready");
+    await openAccount(settings, user);
     expect(mocks.query).toHaveBeenCalledTimes(5);
     expectOwnedRepair(mocks.query.mock.calls.slice(1));
     expect((await db.query<{ count: number }>("select count(*)::int as count from public.conversations where owner_id=$1::uuid", [OWNER])).rows[0].count).toBe(1);

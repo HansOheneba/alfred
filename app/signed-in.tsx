@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { openOwnerProfile } from "@/lib/accounts/settings-store";
 import type { StudioSettings, UserProfile } from "@/lib/config";
 import { getStudioSettings } from "@/lib/env";
-import { NOT_INVITED } from "@/lib/auth/invites";
 import { getAuthUser } from "@/lib/supabase/session";
 
 export function publicAuthConfigured(): boolean {
@@ -37,7 +36,6 @@ export async function signedInAccount({ onboarding = false }: { onboarding?: boo
   try {
     const settings = getStudioSettings();
     const profile = await openOwnerProfile(settings.supabase, user);
-    if (profile === "not_invited") return { kind: "error", message: NOT_INVITED };
     if (!profile) return { kind: "error", message: "Your profile is not ready yet." };
     // Profiles from before onboarding existed carry no setup; they count as onboarded.
     if (!onboarding) needsOnboarding = profile.setup?.onboarded === false;

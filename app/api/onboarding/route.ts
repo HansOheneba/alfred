@@ -1,5 +1,4 @@
 import { openAccount } from "@/lib/accounts/settings-store";
-import { NOT_INVITED } from "@/lib/auth/invites";
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
@@ -34,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return privateJSON({ ok: false, text: "Some answers are missing. Go back and check them." }, 400);
   try {
     const settings = getStudioSettings().supabase;
-    if ((await openAccount(settings, user)) === "not_invited") return privateJSON({ ok: false, text: NOT_INVITED }, 403);
+    await openAccount(settings, user);
     const saved = await saveOnboarding({ settings, ownerId: user.id, answers: parsed.data, now: new Date() });
     return privateJSON({ ok: true, budgets: saved.budgets });
   } catch (error) {

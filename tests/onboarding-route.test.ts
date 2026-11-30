@@ -48,14 +48,11 @@ describe("POST /api/onboarding", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it("refuses other sites, signed-out people, uninvited people and bad answers", async () => {
+  it("refuses other sites, signed-out people and bad answers", async () => {
     expect((await POST(post(body, "https://elsewhere.example"))).status).toBe(403);
 
     mocks.user.mockResolvedValueOnce(null);
     expect((await POST(post(body))).status).toBe(401);
-
-    mocks.openAccount.mockResolvedValueOnce("not_invited");
-    expect((await POST(post(body))).status).toBe(403);
 
     const bad = await POST(post({ ...body, moneyPlaces: [] }));
     expect(bad.status).toBe(400);
