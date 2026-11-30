@@ -1,8 +1,8 @@
-import { everyAmountSaid } from "@/lib/conversation/amounts-said";
+import { amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
-import { intentOf, keepsFacts, voiceDelivery, type Voice } from "@/lib/ai/voice";
+import { intentOf, keepsFacts, nowLine, talksOfSaving, voiceDelivery, type Voice } from "@/lib/ai/voice";
 import type { IngestDeps } from "@/lib/bank/ingest";
 import {
   applyResolved,
@@ -236,14 +236,29 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   let { action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(text));
   // What the person agreed to, for telling which amounts came from them.
   let agreed = text;
+  // The message as the model last read it.
+  let read = text;
   // A "yes" to a question Alfred asked in plain words has no saved confirmation to settle.
   // It accepts what Alfred offered, so read it again as that request instead of a dead end.
   if (!pending && noticeFocus === undefined && isConfirmation(action)) {
     const asked = await alfredsOpenQuestion(deps.messages, ctx.profile.profileId, options.excludeClientId);
     if (asked) {
-      ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`)));
+      read = `Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`;
+      ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(read)));
       agreed = `${asked} ${text}`;
     }
+  }
+  // A chat reply can't save anything or work out a total, so one that says a payment was or will be
+  // saved, or quotes a figure from nowhere, gets one more reading with that pointed out. Only these
+  // slips cost the extra call; if the second reading slips too, the reply says so plainly instead.
+  const slip = unread ? null : chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+  if (slip) {
+    logInfo("chat_slip", { userId: ctx.profile.profileId, slip });
+    const again = await interpretWithContext(request(`${read}\n\n(${SLIP_NOTES[slip]})`));
+    if (!again.unread) ({ action, context, cue, unread, lookedUp, found } = again);
+    const still = chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+    // An answer from lookups that still slips is shown as the results themselves further on.
+    if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
@@ -320,6 +335,49 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
   }
   return keepNoticeFocus(combine(parts, action));
+}
+
+type Slip = "save" | "figure";
+
+/** Said to the model after a slip. It comes from the app, so the model mustn't answer it as the person. */
+const SLIP_NOTES: Record<Slip, string> = {
+  save: "Note from the app, not the person, who never saw your last reply: it said a payment was or will be recorded, but a chat reply saves nothing. If this message tells you about money spent or received, answer with create_transaction. Otherwise answer without saying anything was or will be recorded.",
+  figure: "Note from the app, not the person, who never saw your last reply: it used a figure that isn't in the records you were shown. For how much was spent (a day, week, month or category) or the biggest expense, use get_spending_summary; for money in, get_income_summary. Never add figures up yourself.",
+};
+
+/** What a chat reply stands on when it isn't saved: plain and true, never a total or a promise. */
+const PLAIN_CHAT: Record<Slip, string> = {
+  save: "Nothing was saved from that. Tell me the amount and what it was for.",
+  figure: "I'd rather not guess at that figure. Ask me how much you spent today, this week or this month and I'll work it out from your records.",
+};
+
+/** Every figure a chat reply may use: the message, the records and lookups shown, and the conversation so far. */
+function slipSource(read: string, cue: ChatCue, found: { lines: string[] }[] | undefined, open: string[], timeZone: string): string {
+  return [
+    read, [...amountsSaid(read)].join(" "), cue.snapshot, ...cue.history.map((item) => item.body),
+    ...(found ?? []).flatMap((item) => item.lines), ...open, cue.attention ? attentionLine(cue.attention) : "", nowLine(timeZone),
+  ].join("\n");
+}
+
+/** How a chat reply in this answer misleads, if it does: talk of saving, or a figure it made up. */
+export function chatSlip(action: InterpretedAction, source: string): Slip | null {
+  const chats = actionsOf(action).flatMap((item) => (item.type === "chat" ? [item.message] : []));
+  if (chats.some(talksOfSaving)) return "save";
+  if (chats.some((message) => !keepsFacts(moneyFigures(message).join(" "), source))) return "figure";
+  return null;
+}
+
+const MONEY = /(?:GH₵|GHS|US\$|USD|EUR|GBP|NGN|KES|[₵$€£₦])\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:cedis?|dollars?|euros?|pounds?|naira)\b/gi;
+
+/** The amounts of money a reply states; other numbers (a date, a count, "2+2") aren't totals it could get wrong. */
+function moneyFigures(text: string): string[] {
+  return text.match(MONEY) ?? [];
+}
+
+/** The same answer with each chat reply swapped for one that claims nothing. */
+function plainChat(action: InterpretedAction, slip: Slip): InterpretedAction {
+  const plain = (item: FinanceAction): FinanceAction => (item.type === "chat" ? { ...item, message: PLAIN_CHAT[slip] } : item);
+  return action.type === "several" ? { ...action, actions: action.actions.map(plain) } : plain(action as FinanceAction);
 }
 
 /**

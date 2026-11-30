@@ -103,7 +103,7 @@ export async function interpretMessage(
         { role: "assistant", content: first },
         {
           role: "user",
-          content: `That JSON did not match the schema (${parsed.issue}). Return one corrected JSON object using the field shapes in the instructions.`,
+          content: `${APP_NOTE} That JSON did not match the schema (${parsed.issue}). Return one corrected JSON object using the field shapes in the instructions.`,
         },
       ]
     : words
@@ -112,7 +112,7 @@ export async function interpretMessage(
           { role: "assistant", content: words },
           {
             role: "user",
-            content: "That reply was plain words, not JSON. Return it as one JSON object using the field shapes in the instructions: if it answers the message, put it in a chat action's message.",
+            content: `${APP_NOTE} That reply was plain words, not JSON. Return it as one JSON object using the field shapes in the instructions: if it answers the message, put it in a chat action's message.`,
           },
         ]
       : messages;
@@ -126,6 +126,12 @@ export async function interpretMessage(
   // The schema issue (field paths and messages, never the user's words) is what the logs need to explain a fallback.
   throw new AiError("invalid", `Claude returned an invalid finance action (${retry.issue}).`);
 }
+
+/**
+ * Starts the app's own correction of a reply's shape. The person never saw that reply, so the
+ * corrected one answers them as if for the first time, without apologising for a format.
+ */
+const APP_NOTE = "(From the app, not the person: they never saw your last reply. Answer their message as if for the first time; don't apologise or mention a format.)";
 
 /** A reply in plain words with no JSON in it. The words stay out of messages and logs. */
 export class PlainWordsReply extends AiError {
