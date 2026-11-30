@@ -586,7 +586,10 @@ async function spokenSpend(
     });
     const earned = totalsByCurrency(income).find((item) => item.currency === currency)?.minor ?? 0;
     if (earned > 0) {
-      return `${head} That leaves ${formatMinor(earned - minor, currency)} of ${formatMinor(earned, currency)}.`;
+      // Spending past what came in is said as the gap, not as a negative "left".
+      return earned >= minor
+        ? `${head} That leaves ${formatMinor(earned - minor, currency)} of ${formatMinor(earned, currency)}.`
+        : `${head} That's ${formatMinor(minor - earned, currency)} more than the ${formatMinor(earned, currency)} that came in ${period}.`;
     }
   }
   if (category && rows.length > 1 && rows.length <= 6) {

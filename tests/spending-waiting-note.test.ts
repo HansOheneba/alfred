@@ -70,3 +70,24 @@ describe("rewording a spending reply", () => {
     expect(result.kind === "text" && result.text).toBe(`So far this month you've spent GH₵120.00.\n\n${note}`);
   });
 });
+
+describe("spending against what came in this month", () => {
+  async function month(spent: string, earned: string) {
+    const { ctx, store } = setup([]);
+    const row = (id: string, type: "income" | "expense", amount: string, category: string) =>
+      store.appendTransaction({ transactionId: id, createdAt: NOW, transactionDate: "2026-11-10", userId: "owner", type, amount, currency: "GHS", category, description: category, paymentMethod: "", notes: "", status: "active", updatedAt: NOW, sourceUpdateId: `test:${id}` });
+    await row("11111111-1111-4111-8111-111111111111", "expense", spent, "Food");
+    await row("22222222-2222-4222-8222-222222222222", "income", earned, "Salary");
+    return (await handleAction({ type: "get_spending_summary", period: "this_month", detail: "total" }, ctx)).text;
+  }
+
+  it("says what's left when spending is under what came in", async () => {
+    expect(await month("300.00", "1000.00")).toContain("That leaves GH₵700.00 of GH₵1,000.00.");
+  });
+
+  it("says the gap, not a negative amount left, when spending is over", async () => {
+    const text = await month("12058.77", "2081.00");
+    expect(text).toContain("That's GH₵9,977.77 more than the GH₵2,081.00 that came in this month.");
+    expect(text).not.toContain("-GH₵");
+  });
+});
