@@ -76,6 +76,8 @@ beforeEach(async () => {
 afterAll(async () => { await available; await db.close(); });
 const ingest = (text: string, owner = profile) => ingestBankMessages(settings, owner, text, { channel: "mac", sender: /Hubtel wallet/.test(text) ? "Hubtel" : "MobileMoney", receivedAt: NOW });
 async function saved(ownerId = OWNER): Promise<AccountingState> { return (await loadAccountingState(settings, ownerId)).state; }
+/** The newest full Undo copy, kept apart from the saved record. */
+async function latestUndoCopy(): Promise<AccountingState["audit"][number]["before"]> { return (await db.query<{ before: AccountingState["audit"][number]["before"] }>("select before from accounting_undo where owner_id=$1::uuid order by revision desc limit 1", [OWNER])).rows[0].before; }
 async function seedPending(text: string, at: string): Promise<string> {
   const item = parseBankText(text, { now: new Date(at), timeZone: "Africa/Accra", sender: /Hubtel wallet/.test(text) ? "Hubtel" : "MobileMoney" })[0];
   return (await db.query<{ id: string }>(`insert into bank_messages(owner_id,source,channel,external_id,text_hash,direction,kind,amount,fee,currency,counterparty,balance,occurred_at,status,raw,read_by)
@@ -120,7 +122,7 @@ describe("Money-imported account identities through actual transfer ingestion", 
     const stored = (await db.query<{ state: AccountingState }>("select state from accounting_states where owner_id=$1", [OWNER])).rows[0].state;
     expect(stored.accounts).toEqual(originalAccounts);
     expect(stored).not.toHaveProperty("transferProviders");
-    expect(stored.audit.at(-1)?.before.accounts).toEqual(originalAccounts);
+    expect((await latestUndoCopy()).accounts).toEqual(originalAccounts);
   });
   it.each(["missing", "undone"] as const)("keeps both alerts unpaired when retained Money proof is %s", async (condition) => {
     await installImportedMoneyAccounts();
@@ -366,8 +368,8 @@ describe("deterministic owner-account transfers through durable ingest", () => {
     expect(await conversation.reject(OWNER, received.durableMessageIds[0], { requestId: "reject-exact-auto-pair", evidenceFingerprint: context.evidenceFingerprint, expectedPairId: context.transfer!.pairId })).toEqual({ status: "unpaired", changed: true });
     expect((await saved()).transfers).toHaveLength(0);
     expect((await saved()).transferRejections).toEqual([context.transfer!.pairId]);
-    expect((await saved()).audit.at(-1)!.before.transfers).toHaveLength(1);
-    expect((await saved()).audit.at(-1)!.before.movements.every((row) => row.status === "transfer")).toBe(true);
+    expect((await latestUndoCopy()).transfers).toHaveLength(1);
+    expect((await latestUndoCopy()).movements.every((row) => row.status === "transfer")).toBe(true);
     expect(buildAccountingView(await saved(), "GHS").totals).toEqual({ incomeMinor: 0, spentMinor: 38 });
     await ingest(outgoing()); await ingest(incoming());
     expect((await saved()).transfers).toHaveLength(0);

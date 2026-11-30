@@ -135,6 +135,17 @@ function exportSnapshotSql(tables: Record<string, { table: string; columns: stri
 export const ALFRED_EXPORT_SNAPSHOT_SQL = exportSnapshotSql(TABLES);
 export const ALFRED_EXPORT_WITH_CATEGORIES_SNAPSHOT_SQL = exportSnapshotSql({ ...TABLES, ...CUSTOM_CATEGORIES });
 
+// Undo copies live in public.accounting_undo once that migration is in. The
+// export puts each one back into its audit entry so the saved record reads as
+// it always did, in the same single snapshot.
+const ACCOUNTING_STATES_READ = "select revision, state, updated_at from public.accounting_states";
+const ACCOUNTING_STATES_WITH_UNDO_READ = `select revision, jsonb_set(state, '{audit}', coalesce((
+      select jsonb_agg(case when undo.before is null then entry else jsonb_set(entry, '{before}', undo.before) end order by position)
+      from jsonb_array_elements(state->'audit') with ordinality as entries(entry, position)
+      left join public.accounting_undo undo on undo.owner_id = $1::uuid and undo.revision = (entry->>'revision')::bigint
+    ), '[]'::jsonb)) as state, updated_at from public.accounting_states`;
+const withUndoCopies = (sql: string) => sql.replace(ACCOUNTING_STATES_READ, ACCOUNTING_STATES_WITH_UNDO_READ);
+
 export const CUSTOM_CATEGORY_PRESERVATION_REASON = "Custom category definitions are retained as native evidence. Automatic category restoration is unsupported; recreate these categories manually in the destination to use them.";
 
 const EXCLUSIONS: ExportCoverage[] = [
@@ -220,12 +231,13 @@ function nativeCoverage(native: AlfredNativeExport): ExportCoverage[] {
 export async function buildAlfredExport(settings: SupabaseSettings, ownerId: string) {
   const availability = await query<{ table_name: string; ready: boolean }>(settings,
     "select table_name, to_regclass('public.' || table_name) is not null as ready from unnest($1::text[]) as requested(table_name)",
-    [[...REQUIRED_TABLES, CUSTOM_CATEGORIES.customCategories.table]],
+    [[...REQUIRED_TABLES, CUSTOM_CATEGORIES.customCategories.table, "accounting_undo"]],
   );
   const ready = new Set(availability.filter((row) => row.ready).map((row) => row.table_name));
   const missing = REQUIRED_TABLES.filter((name) => !ready.has(name));
   if (missing.length) throw new Error(`Data export requires the reviewed finance and portability migrations. Missing tables: ${missing.join(", ")}.`);
-  const snapshotSql = ready.has(CUSTOM_CATEGORIES.customCategories.table) ? ALFRED_EXPORT_WITH_CATEGORIES_SNAPSHOT_SQL : ALFRED_EXPORT_SNAPSHOT_SQL;
+  const baseSql = ready.has(CUSTOM_CATEGORIES.customCategories.table) ? ALFRED_EXPORT_WITH_CATEGORIES_SNAPSHOT_SQL : ALFRED_EXPORT_SNAPSHOT_SQL;
+  const snapshotSql = ready.has("accounting_undo") ? withUndoCopies(baseSql) : baseSql;
   const rows = await query<{ native: AlfredNativeExport }>(settings, snapshotSql, [ownerId]);
   const raw = rows[0]?.native;
   if (!raw?.settings.profile) throw new Error("This signed-in profile has no exportable finance settings.");

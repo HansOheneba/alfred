@@ -27,10 +27,10 @@ function snapshot(): AlfredNativeExport {
   };
 }
 
-function database(native = snapshot(), missing?: string, categoriesReady = false) {
+function database(native = snapshot(), missing?: string, categoriesReady = false, undoReady = false) {
   mocks.query.mockImplementation(async (_settings, sql: string, values: unknown[]) => {
     if (sql.startsWith("select table_name,")) {
-      return (values[0] as string[]).map((table_name) => ({ table_name, ready: table_name !== missing && (table_name !== "custom_categories" || categoriesReady) }));
+      return (values[0] as string[]).map((table_name) => ({ table_name, ready: table_name !== missing && (table_name !== "custom_categories" || categoriesReady) && (table_name !== "accounting_undo" || undoReady) }));
     }
     return [{ native }];
   });
@@ -118,6 +118,17 @@ describe("read-only Alfred native export", () => {
     expect(result.datasets["alfred.native"].tables.customCategories).toEqual(native.tables.customCategories);
     expect(result.coverage.find(item => item.dataset === "alfred.native.customCategories")).toMatchObject({ status: "preserved", count: 1 });
     expect(result.coverage.find(item => item.dataset === "alfred.native.customCategories")?.reason).toContain("recreate these categories manually");
+  });
+
+  it("puts each kept Undo copy back into the exported record in the same snapshot", async () => {
+    database(snapshot(), undefined, false, true);
+    await buildAlfredExport({} as SupabaseSettings, OWNER);
+    const sql = mocks.query.mock.calls[1][1] as string;
+    expect(mocks.query.mock.calls[0][2][0]).toContain("accounting_undo");
+    expect(sql).not.toBe(ALFRED_EXPORT_SNAPSHOT_SQL);
+    expect(sql).toContain("left join public.accounting_undo undo on undo.owner_id = $1::uuid and undo.revision = (entry->>'revision')::bigint");
+    expect(sql).not.toContain("select revision, state, updated_at from public.accounting_states");
+    expect(sql).not.toContain(OWNER);
   });
 
   it("keeps existing exports available when optional category storage is absent", async () => {

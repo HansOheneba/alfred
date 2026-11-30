@@ -265,7 +265,9 @@ describe("durable display migration on fictional PGlite", () => {
     expect(await one("select alfred_write_accounting_state($1::uuid,1,$2,$3,$4,$5::jsonb) as value", [OWNER, undo.requestId, actionFingerprint(undo), source, JSON.stringify(restored)])).toMatchObject({ status: "saved" });
     const saved = await one<AccountingState>("select state as value from accounting_states where owner_id=$1::uuid", [OWNER]);
     expect(saved.accounts[0].label).toBe("Original");
-    expect(saved.audit[0].before.accounts[0].label).toBe("Original");
-    expect(saved.audit[1].before.accounts[0].label).toBe("Updated");
+    // The record keeps empty copies; each full Undo copy is kept apart by revision.
+    expect(saved.audit.every((entry) => entry.before.accounts.length === 0)).toBe(true);
+    const copies = (await db.query<{ label: string }>("select before#>>'{accounts,0,label}' as label from accounting_undo where owner_id=$1::uuid order by revision", [OWNER])).rows;
+    expect(copies.map((row) => row.label)).toEqual(["Original", "Updated"]);
   });
 });
