@@ -93,3 +93,88 @@
 .alfred-budgets .confirm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* Editing opens over the budget page */
 .alfred-budgets .alfred-add .scrim{z-index:95}
+
+/* Pieces only the web layout shows */
+.alfred-budgets i.phone,.alfred-budgets i.web{font-style:normal}
+.alfred-budgets i.web,.alfred-budgets .new-budget,.alfred-budgets .grid,.alfred-budgets .panel-title,.alfred-budgets .close,.alfred-budgets .cancel{display:none}
+.alfred-budgets .actions{display:contents}
+
+/* Web, from "Web / Budgets", "Web / Budget · Transport" and "Web / Budget · Edit": a 1200px column, the month and
+   New budget in the page header (in place of Add transaction), budgets as a grid of cards, a budget's page as a side
+   panel and editing as a centred dialog. */
+@media (min-width:761px){
+  .alfred-budgets{position:relative;gap:32px;max-width:1200px;padding:8px 40px 48px;box-sizing:content-box}
+  .alfred-budgets i.phone,.alfred-budgets .list,.alfred-budgets .section-head>button,.alfred-budgets .back,.alfred-budgets .alfred-add .grab,.alfred-budgets .sheet-title .mid-tile,.alfred-budgets .alfred-add .fab{display:none}
+  .alfred-budgets i.web{display:inline}
+
+  /* Page header */
+  .alfred-budgets .month-row{gap:16px;justify-content:space-between}
+  .alfred-budgets .switcher{border:0;background:var(--surface-2)}
+  .alfred-budgets .switcher button{background:var(--surface)}
+  .alfred-budgets .switcher button:hover:not(:disabled){background:var(--surface)}
+  .alfred-budgets .switcher button:disabled{opacity:.6}
+  .alfred-budgets .new-budget{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;transition:transform .15s var(--ease-out,ease-out)}
+  .alfred-budgets .new-budget .i{font-size:20px}
+  .alfred-budgets .new-budget:active{transform:scale(.96)}
+
+  /* Left in your budgets */
+  .alfred-budgets .hero{padding:28px;box-shadow:none}
+  .alfred-budgets .hero .label{font-weight:400}
+  .alfred-budgets .hero .amount{font-size:52px;line-height:60px;letter-spacing:0}
+  .alfred-budgets .hero .amount small{font-size:24px;line-height:1}
+  .alfred-budgets .hero .track{height:12px}
+  .alfred-budgets .stats{gap:12px}
+  .alfred-budgets .stats>div{padding:12px 16px}
+  .alfred-budgets .stats b{font-size:20px;line-height:28px}
+
+  /* Your budgets */
+  .alfred-budgets .section-head{padding:0}
+  .alfred-budgets>section>.section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .alfred-budgets>section>.section-head{height:24px}
+  .alfred-budgets .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));align-items:start;gap:16px;margin:0;padding:0;list-style:none}
+  .alfred-budgets .grid>li>button{display:flex;flex-direction:column;gap:16px;width:100%;padding:20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow);box-sizing:border-box;text-align:left;transition:border-color .2s,transform .15s var(--ease-out,ease-out)}
+  .alfred-budgets .grid>li>button:hover{border-color:var(--line-strong)}
+  .alfred-budgets .grid>li>button:active{transform:scale(.98)}
+  .alfred-budgets .grid .head{display:flex;align-items:center;gap:12px;width:100%}
+  .alfred-budgets .grid .name{display:flex;flex-direction:column;flex:1;min-width:0}
+  .alfred-budgets .grid .name b,.alfred-budgets .grid .name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-budgets .grid .name b{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
+  .alfred-budgets .grid .name small{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-budgets .grid .share{font-size:20px;line-height:28px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-budgets .grid .over :is(.name small,.share){color:var(--danger)}
+  .alfred-budgets .grid .bar{height:8px}
+  .alfred-budgets .grid .of{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-budgets .grid .add-card{align-items:center;justify-content:center;gap:8px;height:136px;border:1px dashed var(--line-strong);background:none;box-shadow:none;text-align:center;font-size:12px;line-height:16px;font-weight:500;color:var(--accent)}
+  .alfred-budgets .grid .add-card>span{display:grid;place-items:center;padding:8px;border-radius:999px;background:var(--accent-soft);font-size:20px}
+
+  /* One budget, as a side panel */
+  .alfred-budgets .alfred-add .page{background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
+  .alfred-budgets .alfred-add .page-inner{position:absolute;top:0;right:0;bottom:0;width:460px;max-width:100%;min-height:0;margin:0;padding:24px;overflow-y:auto;border-left:1px solid var(--line);background:var(--surface);box-shadow:0 10px 32px -6px rgba(20,59,41,.14);animation:activity-in .26s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+  .alfred-budgets .page .top{gap:8px}
+  .alfred-budgets .panel-title{display:block;flex:1;min-width:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-budgets .pill{gap:6px;height:auto;padding:8px 14px 8px 12px;border-radius:999px;font-size:12px;line-height:16px;font-weight:500;color:var(--ink)}
+  .alfred-budgets .close{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--surface-2);font-size:18px;flex:none;transition:transform .15s var(--ease-out,ease-out)}
+  .alfred-budgets .close:active{transform:scale(.94)}
+  .alfred-budgets .summary{gap:16px;padding:20px}
+  .alfred-budgets .summary .name{gap:2px}
+  .alfred-budgets .spent{align-items:flex-end;gap:6px}
+  .alfred-budgets .spent b{font-size:32px;line-height:40px;letter-spacing:0}
+  .alfred-budgets .spent span{letter-spacing:-.1px}
+  .alfred-budgets .summary .bar.over b{background:var(--outgoing)}
+  .alfred-budgets .page .section-head{padding:0}
+  .alfred-budgets .payments{padding:0;border-radius:20px;box-shadow:var(--card-shadow)}
+  .alfred-budgets .payments li{min-height:0;padding:12px 16px}
+  .alfred-budgets .payments .badge-icon{border-radius:14px}
+
+  /* Editing a budget, as a centred dialog */
+  .alfred-budgets .alfred-add .sheet{gap:24px;padding:24px;box-shadow:0 10px 32px -6px rgba(20,59,41,.14)}
+  .alfred-budgets .budget-amount{height:auto;padding:12px 16px}
+  .alfred-budgets .budget-amount span{font-size:20px;line-height:28px}
+  .alfred-budgets .budget-amount input{height:40px;min-height:0;font-size:32px;line-height:40px}
+  .alfred-budgets .quick button{height:34px;font-size:12px;line-height:16px;background:var(--surface)}
+  .alfred-budgets .actions{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+  .alfred-budgets .actions .remove{order:1;flex:1;align-self:auto;padding:0;text-align:left;letter-spacing:-.1px}
+  .alfred-budgets .actions .confirm{order:1;flex:1}
+  .alfred-budgets .actions .cancel{order:2;display:grid;place-items:center;height:44px;padding:0 16px 0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;box-sizing:border-box}
+  .alfred-budgets .actions .save{order:3;padding:0 16px 0 12px}
+}
