@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { cloneElement, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 import { BUDGET_PICKS, REMINDER_STRENGTHS, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
@@ -7,6 +8,7 @@ import { Bot, type BotMood } from "./bot";
 import { BudgetPicker, Choices, CurrencyPicker, Icon, IncomePicker, PICK_LOOK, tile, wait, type ChoiceItem, type CurrencyAnswer, type IncomeAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, clock, type Slot } from "./screens";
 import { INVEST_CACHE_PREFIX } from "./invest-cache";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Screen = "welcome" | "chat" | "ready" | "checkins" | "reminders" | "done";
 type Seg = string | { strong: string };
@@ -239,14 +241,17 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
   );
 }
 
-const DOES: { label: string; icon: Parameters<typeof Icon>[0]["name"]; c: Parameters<typeof tile>[0] }[] = [
-  { label: "Log by chat", icon: "chat-circle-dots", c: "income" },
-  { label: "Track budgets", icon: "chart-pie-slice", c: "groceries" },
-  { label: "Daily check\u2011ins", icon: "sun", c: "utilities" },
-];
-
+/** "0 Welcome": Alfred in rings, Meet Alfred., Get started, and a way out for someone who already has an account. */
 function Welcome({ active, className, onStart }: { active: boolean; className: string; onStart: () => void }) {
   const [look, setLook] = useState<{ x: number; y: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const router = useRouter();
+  const haveAccount = async () => {
+    setLeaving(true);
+    try { await createSupabaseBrowserClient().auth.signOut(); } catch { /* signed out on the server either way */ }
+    router.replace("/login");
+    router.refresh();
+  };
   return (
     <section
       className={`screen welcome${className}`}
@@ -259,29 +264,18 @@ function Welcome({ active, className, onStart }: { active: boolean; className: s
       }}
     >
       <div className="pad-top" />
-      <div className="hero">
-        <div className="panel">
-          <div className="halo"><Bot size={136} float look={look} /></div>
-          {/* A made-up example of logging by chat. */}
-          <div className="example" aria-hidden="true">
-            <div className="ex-you">Spent 45 on food</div>
-            <div className="ex-logged">
-              <span className="badge" style={tile("groceries")}><Icon name="fork-knife" /></span>
-              <span><b>Logged to Food</b><small>−45.00 · Today</small></span>
-            </div>
-          </div>
-        </div>
+      <div className="hero" aria-hidden="true">
+        <div className="rings"><i /><i /></div>
+        <Bot size={190} float shadow look={look} />
       </div>
       <div className="copy">
-        <h1>Your money, kept by Alfred</h1>
-        <p>Just say what you spent. Alfred does the books.</p>
+        <h1>Meet Alfred.</h1>
+        <p>Keeps track of <strong>every payment</strong> you mention.</p>
       </div>
-      <ul className="does">
-        {DOES.map((item) => (
-          <li key={item.label}><span className="badge" style={tile(item.c)}><Icon name={item.icon} /></span>{item.label}</li>
-        ))}
-      </ul>
-      <div className="actions"><button type="button" className="btn primary" onClick={onStart}>Get started</button></div>
+      <div className="actions">
+        <button type="button" className="btn primary" onClick={onStart}>Get started</button>
+        <button type="button" className="btn ghost" disabled={leaving} onClick={() => void haveAccount()}>I already have an account</button>
+      </div>
     </section>
   );
 }
@@ -302,7 +296,9 @@ function Words({ segs }: { segs: Seg[] }) {
 
 function Deck({ answers }: { answers: Answers }) {
   const cards: ReactElement<{ delay?: string }>[] = [
-    <Card key="income" icon="chart-line-up" c="income" label="Monthly income" value={answers.income.label} />,
+    <Card key="income" icon="chart-line-up" c="income" label="Monthly income" value={answers.income.label}>
+      <p className="note">Alfred sizes your budgets and insights around this.</p>
+    </Card>,
   ];
   if (answers.budgets.length) {
     cards.push(
@@ -316,8 +312,6 @@ function Deck({ answers }: { answers: Answers }) {
       <div className="chips">{answers.places.map((place) => <span key={place.value} className="chip" style={tile(place.c)}><Icon name={place.icon} />{place.label}</span>)}</div>
     </Card>,
   );
-  if (answers.invest === "yes") cards.push(<Card key="invest" icon="trend-up" c="invest" label="Investments" value="Portfolio tracking on" />);
-  cards.push(<Card key="logging" icon="chat-circle-dots" c="eating" label="Logging" value="Just tell Alfred" />);
   return <>{cards.map((card, i) => cloneElement(card, { delay: `${0.35 + i * 0.14}s` }))}</>;
 }
 
