@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { buttonClassName } from "@/app/components/button-styles";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
@@ -17,6 +17,8 @@ import { ReplyChart } from "@/app/chat/reply-chart";
 import { KeepChartButton } from "@/app/chat/keep-chart";
 import { readTurnResponse, revealedWords, TURN_STREAM } from "@/app/chat/turn-stream";
 import { StatsPanel } from "@/app/chat/stats-panel";
+import { ChatSide } from "@/app/chat/chat-side";
+import { dayName } from "@/app/components/money-format";
 import { AlfredMark } from "@/app/components/app-shell";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
@@ -53,6 +55,23 @@ const STARTERS: Suggestion[] = [
 ];
 
 
+
+const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Accra" });
+const calendarDay = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Africa/Accra" });
+const validTime = (value: string) => Number.isFinite(Date.parse(value));
+/** The day a message was sent, as "2026-11-29", in the same zone as its time. */
+const messageDay = (value: string) => validTime(value) ? calendarDay.format(new Date(value)) : "";
+
+/** Whether the browser has a connection; the server always assumes it does. */
+function useOnline(): boolean {
+  return useSyncExternalStore((change) => {
+    window.addEventListener("online", change); window.addEventListener("offline", change);
+    return () => { window.removeEventListener("online", change); window.removeEventListener("offline", change); };
+  }, () => navigator.onLine, () => true);
+}
+
+/** Wide screens show the month beside the conversation. */
+const WEB = "(min-width: 761px)";
 
 /** Size the draft without measuring an empty, not-yet-laid-out input. */
 export function resizeChatComposer(node: { value: string; scrollHeight: number; style: Pick<CSSStyleDeclaration, "height"> }) {
@@ -208,6 +227,14 @@ export function ChatPanel({
     queueMicrotask(() => { if (active) void loadContext(); });
     return () => { active = false; };
   }, [statsOpen, contextVersion, loadContext]);
+
+  // On wide screens the month sits beside the conversation, so it loads with the page instead of with the sheet.
+  useEffect(() => {
+    if (sessionChanged || !window.matchMedia(WEB).matches) return;
+    let active = true;
+    queueMicrotask(() => { if (active) void loadContext(); });
+    return () => { active = false; };
+  }, [contextVersion, loadContext, sessionChanged]);
 
   // Writes can add or remove the last record; recheck the cheap server rule in either case.
   const afterOutcome = useCallback((ledgerChanged: boolean | undefined) => {
@@ -587,6 +614,8 @@ export function ChatPanel({
   const sendingAllowed = !sessionChanged && chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic);
   const last = visibleMessages.at(-1);
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
+  const online = useOnline();
+  const today = messageDay(new Date().toISOString());
   const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
 
   return (
@@ -598,11 +627,14 @@ export function ChatPanel({
         {activePaymentTarget && !sourceReady ? <div className="mx-6 mt-3 text-sm text-muted" role="status" aria-busy={readProgress.payment?.state === "loading"}><p>{readProgress.payment?.state === "loading" ? "Opening this payment…" : "I couldn't open this payment. Try again, or ask me about something else."}</p>{newTopic ? <p className="mt-1">Your next message is about something else. This alert hasn&apos;t been changed.</p> : null}<div className="mt-2 flex flex-wrap gap-2">{readProgress.payment?.state !== "loading" ? <button type="button" className="alfred-chat-answer-chip" onClick={refreshThread}>Try again</button> : null}<button type="button" className="alfred-chat-answer-chip" onClick={() => { setNewTopic(!newTopic); inputRef.current?.focus(); }}>{newTopic ? "Back to this payment" : "Ask something else"}</button></div></div> : paymentEntry?.state === "unavailable" ? <p className="mx-6 mt-3 text-sm text-muted" role="status">I couldn&apos;t open that payment alert. Your conversation is still here.</p> : null}
         {readProgress.choices?.state === "error" ? <div className="mx-6 mt-3 text-sm text-muted" role="status"><p>The answer choices couldn&apos;t load. You can type your reply or try again.</p><button type="button" className="alfred-chat-answer-chip mt-2" onClick={refreshThread}>Try again</button></div> : null}
 
+        {online ? null : <p className="alfred-production-chat-offline" role="status"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.4931 5.05688C15.4775 4.92414 15.4353 4.79592 15.369 4.67984C15.3028 4.56377 15.2138 4.46222 15.1075 4.38125C13.0648 2.82731 10.5666 1.99035 8.00001 2C5.43341 1.99035 2.93525 2.82731 0.892507 4.38125C0.786173 4.46222 0.697229 4.56377 0.630977 4.67984C0.564725 4.79592 0.522521 4.92414 0.506882 5.05688C0.491163 5.18928 0.502681 5.3235 0.540728 5.4513C0.578776 5.57909 0.64255 5.69775 0.728132 5.8L7.22813 13.6394C7.32209 13.7528 7.44007 13.8441 7.57355 13.9064C7.70703 13.9688 7.85268 14.0007 8.00001 14C8.14691 14.0004 8.29208 13.9682 8.4251 13.9059C8.55812 13.8435 8.67569 13.7525 8.76938 13.6394L15.2694 5.8C15.3554 5.69795 15.4196 5.57938 15.4581 5.45158C15.4966 5.32378 15.5085 5.18945 15.4931 5.05688ZM8.00001 13L1.50563 5.17125C3.37317 3.7538 5.65549 2.99076 8.00001 3C10.3445 2.99076 12.6268 3.7538 14.4944 5.17125L8.00001 13Z" /></svg>You’re offline</p>}
         <div ref={threadRef} tabIndex={0} className="alfred-production-chat-scroll" aria-busy={busy || historyLoading} onScroll={onThreadScroll}>
           {!historyLoaded && !sessionChanged && readProgress.history?.state === "error" ? <div className="alfred-production-chat-historyError" role="status"><p>Your conversation couldn&apos;t load. Please try again.</p><button type="button" className="alfred-chat-answer-chip mt-2" onClick={refreshThread}>Try again</button></div> : null}
           {!empty ? (
             <div className="alfred-production-chat-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
-              {visibleMessages.map((message, index) => message.role === "assistant" ? (
+              {visibleMessages.map((message, index) => [
+                messageDay(message.createdAt) && messageDay(message.createdAt) !== messageDay(visibleMessages[index - 1]?.createdAt ?? "") ? <div key={`day:${threadKey(message)}`} className="alfred-production-chat-day"><span suppressHydrationWarning>{dayName(messageDay(message.createdAt), today)}</span></div> : null,
+                message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
                   <div className="alfred-production-chat-assistantContent">
@@ -621,17 +653,18 @@ export function ChatPanel({
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
                     ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} /></div>}
+                    <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
                 </article>
               ) : (
-                <article key={threadKey(message)} className="alfred-production-chat-user" data-sending={message.status === "sending"}>
+                <article key={threadKey(message)} className="alfred-production-chat-user" data-sending={message.status === "sending"} data-failed={message.status === "failed" || undefined}>
                   {message.channel === "telegram" ? <TelegramBadge /> : null}
                   <div className="alfred-production-chat-userRow"><div><p>{message.text}</p></div><span className="alfred-production-chat-userAvatar" aria-label={name || "You"}>{name.trim().charAt(0).toUpperCase() || "Y"}</span></div>
-                  {canRetry(message, index) ? <button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-production-chat-retry" })} onClick={() => submitText(message.text, message.clientId ?? undefined)}>Not sent · Retry</button> : null}
+                  {canRetry(message, index) ? <button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-production-chat-retry" })} onClick={() => submitText(message.text, message.clientId ?? undefined)}>Not sent · <span className="alfred-production-chat-retryPhone">Retry</span><span className="alfred-production-chat-retryWeb">Click to try again</span></button> : <MessageTime at={message.createdAt} />}
                 </article>
-              ))}
+              )])}
               {busy ? <div className="alfred-production-chat-thinking" role="status" aria-label={step ? `Alfred is ${step.charAt(0).toLowerCase()}${step.slice(1)}` : "Alfred is thinking"}><AlfredMark size="size-6" /><span aria-hidden="true"><i className="alfred-dot" /><i className="alfred-dot" /><i className="alfred-dot" /></span>{step ? <span key={step} className="alfred-production-chat-step" aria-hidden="true">{step}…</span> : null}</div> : null}
             </div>
           ) : null}
@@ -642,6 +675,7 @@ export function ChatPanel({
 
         <div className="alfred-production-chat-composeArea">
           {showWelcome ? <div className="alfred-production-chat-welcome">
+            <div className="alfred-production-chat-day"><span>Today</span></div>
             <div className="alfred-production-chat-greeting"><AlfredMark size="size-7" /><p>{name.trim() ? `Hi ${name.trim()}, I’m Alfred.` : "Hi, I’m Alfred."} Tell me what you spend, in your own words.</p></div>
             <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">
               {STARTERS.map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}
@@ -664,6 +698,8 @@ export function ChatPanel({
         </div>
       </section>
 
+      <ChatSide context={sessionChanged ? null : contextLedger} />
+
       <ContextSheet open={statsOpen} onClose={() => setStatsOpen(false)}>
         {contextLedger ? <StatsPanel context={contextLedger} /> : contextError ? <div role="alert"><p>{contextError}</p><button type="button" className={buttonClassName({ variant: "secondary", size: "sm" })} onClick={() => void loadContext()}>Try again</button></div> : <ChatContextSkeleton />}
       </ContextSheet>
@@ -671,6 +707,11 @@ export function ChatPanel({
   );
 }
 
+
+/** When a message was sent, under it on wide screens. */
+function MessageTime({ at }: { at: string }) {
+  return validTime(at) ? <time className="alfred-production-chat-time" dateTime={at}>{clock.format(new Date(at))}</time> : null;
+}
 
 /** An emphasis only; every answer and navigation action uses the same chip. */
 function isSelectedPaymentMessage(message: ThreadMessage, entry: PaymentChatEntry | null): boolean {

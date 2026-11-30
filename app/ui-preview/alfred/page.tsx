@@ -4,28 +4,50 @@ import { Suspense } from "react";
 import { ChatDraftProvider } from "@/app/chat/chat-draft";
 import { ChatPanel } from "@/app/chat/chat-panel";
 import { ChatShell } from "@/app/chat/chat-shell";
+import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import type { ThreadMessage } from "@/lib/accounts/thread";
+import type { LedgerRow } from "@/lib/finance/analytics";
+import type { Ledger, LedgerBudget } from "@/lib/web/ledger";
 
-const message = (id: string, role: ThreadMessage["role"], text: string, createdAt: string): ThreadMessage => ({ id, role, text, channel: "web", createdAt, clientId: null });
+const message = (id: string, role: ThreadMessage["role"], text: string, createdAt: string, extra: Partial<ThreadMessage> = {}): ThreadMessage => ({ id, role, text, channel: "web", createdAt, clientId: null, ...extra });
+const row = (id: string, date: string, type: LedgerRow["type"], minor: number, category: string, description: string): LedgerRow =>
+  ({ id, date, type, minor, amount: (minor / 100).toFixed(2), currency: "GHS", category, description, paymentMethod: "" });
+const budget = (category: string, spent: number, limit: number): LedgerBudget =>
+  ({ budgetId: category, period: "2026-11", category, amount: (limit / 100).toFixed(2), currency: "GHS", spentMinor: spent, budgetMinor: limit, remainingMinor: limit - spent });
 
-/** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build. */
+/** The design's month: GHS 8,400 in, 5,120 spent, and Eating out near its limit. */
+const ledger: Ledger = {
+  today: "2026-11-29", currency: "GHS",
+  rows: [row("1", "2026-11-01", "income", 840000, "Salary", "Salary"), row("2", "2026-11-03", "expense", 220000, "Rent & home", "Rent"), row("3", "2026-11-10", "expense", 148000, "Groceries", "Melcom"), row("4", "2026-11-20", "expense", 41000, "Eating out", "Chop Bar Osu"), row("5", "2026-11-29", "expense", 103000, "Transport", "Bolt")],
+  budgets: [budget("Eating out", 41400, 45000), budget("Groceries", 148000, 200000)],
+  goals: [], insights: [], owed: [], owe: [],
+  bank: { connected: false, lastUsedAt: null, lastEmptyAt: null, accountNames: [], needsLabel: [], balances: [] },
+};
+
+/** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
+ *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
-  const fresh = (await searchParams).state === "new";
-  const messages = fresh ? [] : [
+  const state = (await searchParams).state;
+  const choices: ChatChoice[][] = state === "problems" ? [[{ label: "GHS 30", choice: "amount:30" }, { label: "GHS 300", choice: "amount:300" }]] : [];
+  const messages = state === "new" ? [] : state === "problems" ? [
+    message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
+    message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),
+    message("p3", "user", "bolt home 52", "2026-11-29T18:42:00.000Z", { clientId: "study-failed", status: "failed" }),
+  ] : [
     message("m1", "user", "bolt 48 and lunch at chop bar 96", "2026-11-29T09:12:00.000Z"),
     message("m2", "assistant", "Got it. I logged these two from MoMo:\n• Bolt, Transport, GHS 48.00\n• Chop Bar Osu, Eating out, GHS 96.00", "2026-11-29T09:12:30.000Z"),
     message("m3", "user", "how much have I spent on food this month?", "2026-11-29T18:40:00.000Z"),
-    message("m4", "assistant", "GHS 1,890 on food so far. Groceries are most of it.", "2026-11-29T18:41:00.000Z"),
+    message("m4", "assistant", "GHS 1,890 on food so far. Groceries are most of it.", "2026-11-29T18:41:00.000Z", { chart: { kind: "categories", currency: "GHS", items: [{ label: "Groceries", minor: 148000 }, { label: "Eating out", minor: 41000 }] } }),
   ];
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" initialMessages={messages} financialsEmpty={false} />
+        <ChatPanel ownerId="study" name="Ama" initialMessages={messages} initialChoices={choices} ledger={ledger} financialsEmpty={false} />
       </ChatShell>
     </ChatDraftProvider>
   );
