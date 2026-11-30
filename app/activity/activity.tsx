@@ -430,7 +430,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
           ) : null}
           <Link className="ask" href={`/chat?question=${encodeURIComponent(`Tell me about my payments for "${term}"`)}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small static picture of Alfred */}
-            <img src="/onboarding/alfred-body.png" alt="" />
+            <img src="/alfred.png" alt="" />
             <span>Ask Alfred about &quot;{term}&quot;</span>
             <Icon name="caret-right" />
           </Link>
