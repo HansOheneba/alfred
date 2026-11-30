@@ -1,3 +1,4 @@
+import { everyAmountSaid } from "@/lib/conversation/amounts-said";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
@@ -115,7 +116,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // financial action. Explicit confirmation controls still name that action.
   const decision = typedDecision(text);
   const settled = noticeFocus === undefined && !options.newTopic
-    ? confirmation.fenced
+    ? confirmation.onlyShown
       ? decision && confirmation.pending ? await decidePending({ decision, actionId: confirmation.pending.actionId, chatId: String(ctx.chatId) }, ctx) : null
       : await answerTypedDecision(text, ctx)
     : null;
@@ -161,7 +162,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // Waiting payments are part of the conversation, so "Mitch was business" or "who's Mitch?" both work.
   const [waiting, pending, people, about, investments] = await Promise.all([
     ingest && !options.newTopic ? waitingPayments(ingest, ctx.profile, { currentMessageId }) : Promise.resolve(null),
-    noticeFocus === undefined && !options.newTopic ? confirmation.fenced ? Promise.resolve(confirmation.pending) : latestOpenPending(ctx.store, ctx.profile.profileId, ctx.now) : Promise.resolve(null),
+    noticeFocus === undefined && !options.newTopic ? confirmation.onlyShown ? Promise.resolve(confirmation.pending) : latestOpenPending(ctx.store, ctx.profile.profileId, ctx.now) : Promise.resolve(null),
     notesForPrompt(deps.people, ctx.profile.profileId),
     aboutForPrompt(deps.notebook, ctx.profile.profileId),
     investmentsForPrompt(deps.investments, ctx.profile.profileId),
@@ -233,11 +234,16 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     },
   });
   let { action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(text));
+  // What the person agreed to, for telling which amounts came from them.
+  let agreed = text;
   // A "yes" to a question Alfred asked in plain words has no saved confirmation to settle.
   // It accepts what Alfred offered, so read it again as that request instead of a dead end.
   if (!pending && noticeFocus === undefined && isConfirmation(action)) {
     const asked = await alfredsOpenQuestion(deps.messages, ctx.profile.profileId, options.excludeClientId);
-    if (asked) ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`)));
+    if (asked) {
+      ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`)));
+      agreed = `${asked} ${text}`;
+    }
   }
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
@@ -307,31 +313,41 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   const purposeDetail = focused ? await earlierFocusedPurpose(deps.messages, ctx.profile.profileId, focused, text, options.excludeClientId, categories) : null;
   const parts: TurnReply[] = [];
   for (const item of actions) {
-    const confirmed = allowedIndependent && item.type === "create_transaction" ? { ...item, explicit: false } : item;
+    // Saves straight away only when every amount is one they typed; after a closed notice it always asks.
+    const confirmed = item.type === "create_transaction"
+      ? { ...item, explicit: !allowedIndependent && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
+      : item;
     parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
   }
   return keepNoticeFocus(combine(parts, action));
 }
 
-/** After a topic boundary, only the confirmation actually shown can answer a bare yes. */
-async function confirmationAfterBoundary(deps: TurnDeps, ctx: ActionContext, options: TurnOptions): Promise<{ fenced: boolean; pending: PendingActionRecord | null }> {
-  if (options.channel !== "web" || !deps.messages) return { fenced: false, pending: null };
+/**
+ * In web chat only the card on Alfred's last message can answer a bare yes or
+ * no; an older card keeps its own buttons. Otherwise a "yes" to a question in
+ * plain words (like "Undo the last change?") would save some earlier card.
+ */
+async function confirmationAfterBoundary(deps: TurnDeps, ctx: ActionContext, options: TurnOptions): Promise<{ fenced: boolean; onlyShown: boolean; pending: PendingActionRecord | null }> {
+  if (options.channel !== "web" || !deps.messages) return { fenced: false, onlyShown: false, pending: null };
   const history = (await deps.messages.listRecent(ctx.profile.profileId, 64)).filter(item => !options.excludeClientId || item.clientId !== options.excludeClientId);
   const fenced = history.some(item => item.paymentNotice || item.newTopic);
-  if (!fenced || options.newTopic) return { fenced, pending: null };
+  if (options.newTopic) return { fenced, onlyShown: true, pending: null };
   const last = history.at(-1);
-  if (last?.role !== "assistant" || last.paymentNotice || !last.clientId || !isClientMessageId(last.clientId)) return { fenced, pending: null };
+  if (last?.role !== "assistant" || last.paymentNotice) return { fenced, onlyShown: true, pending: null };
+  // A message no turn wrote can't have shown a card; away from a boundary it keeps the older reading.
+  if (!last.clientId || !isClientMessageId(last.clientId)) return { fenced, onlyShown: fenced, pending: null };
   const origin = String(clientTurnUpdateId(last.clientId));
   const intents = (last.intent ?? "").split("+");
   const matching = (await ctx.store.listPendingActions(ctx.profile.profileId)).filter(pending => {
-    // A proposal is shown under a bank:label message, so its type is never the message's intent; the same-turn check below still binds it.
-    if (pending.userId !== ctx.profile.profileId || pending.chatId !== String(ctx.chatId) || pending.status !== "pending" || pending.actionType === "account_rule_command" || Date.parse(pending.expiresAt) <= ctx.now.getTime() || !(intents.includes(pending.actionType) || pending.actionType === "label_payments")) return false;
+    // A proposal is shown under a bank:label message and an offer under a plain question, so neither type is the
+    // message's intent; the same-turn check below still binds them.
+    if (pending.userId !== ctx.profile.profileId || pending.chatId !== String(ctx.chatId) || pending.status !== "pending" || pending.actionType === "account_rule_command" || Date.parse(pending.expiresAt) <= ctx.now.getTime() || !(intents.includes(pending.actionType) || pending.actionType === "label_payments" || pending.actionType === "offer")) return false;
     try {
       const payload = JSON.parse(pending.payloadJson) as { type?: unknown; originUpdateId?: unknown };
       return payload.type === pending.actionType && payload.originUpdateId === origin;
     } catch { return false; }
   });
-  return { fenced, pending: matching.length === 1 ? matching[0] : null };
+  return { fenced, onlyShown: true, pending: matching.length === 1 ? matching[0] : null };
 }
 
 /** A closed debit can share an amount with its principal, fee or fee-inclusive

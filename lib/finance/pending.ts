@@ -90,21 +90,34 @@ export async function decidePending(
 }
 
 /**
- * The confirmation Alfred's message showed, while it's still open, so a chat
- * that reloads keeps its Yes and No. Only a confirmation from that same turn counts.
+ * The confirmations Alfred's messages showed and nobody answered, by message
+ * clientId, so a chat that reloads keeps every Yes and No, not just the last
+ * one. A card that ran out unanswered maps to null: nothing was saved. Only a
+ * confirmation from that same turn counts.
  */
+export async function openConfirmations(store: FinanceStore, ownerId: string, messages: Pick<ChatMessageRecord, "role" | "clientId">[], now: Date): Promise<Map<string, string | null>> {
+  const origins = new Map<string, string>();
+  for (const message of messages) {
+    if (message.role !== "assistant" || !message.clientId || !isClientMessageId(message.clientId)) continue;
+    origins.set(String(clientTurnUpdateId(message.clientId)), message.clientId);
+  }
+  const found = new Map<string, string | null>();
+  if (origins.size === 0) return found;
+  for (const pending of await store.listPendingActions(ownerId)) {
+    if (pending.userId !== ownerId || pending.status !== "pending" || pending.actionType === "account_rule_command") continue;
+    let origin: unknown;
+    try { origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId; } catch { continue; }
+    const clientId = typeof origin === "string" ? origins.get(origin) : undefined;
+    if (!clientId || found.get(clientId)) continue;
+    found.set(clientId, Date.parse(pending.expiresAt) > now.getTime() ? pending.actionId : null);
+  }
+  return found;
+}
+
+/** The confirmation one message showed, while it's still open. */
 export async function openConfirmationFor(store: FinanceStore, ownerId: string, message: Pick<ChatMessageRecord, "role" | "clientId"> | undefined, now: Date): Promise<string | null> {
-  if (!message || message.role !== "assistant" || !message.clientId || !isClientMessageId(message.clientId)) return null;
-  const origin = String(clientTurnUpdateId(message.clientId));
-  const open = (await store.listPendingActions(ownerId)).find((pending) => {
-    if (pending.userId !== ownerId || pending.status !== "pending" || pending.actionType === "account_rule_command" || Date.parse(pending.expiresAt) <= now.getTime()) return false;
-    try {
-      return (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId === origin;
-    } catch {
-      return false;
-    }
-  });
-  return open?.actionId ?? null;
+  if (!message?.clientId) return null;
+  return (await openConfirmations(store, ownerId, [message], now)).get(message.clientId) ?? null;
 }
 
 /**

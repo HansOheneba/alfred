@@ -9,6 +9,8 @@ export type ThreadMessage = {
   clientId: string | null;
   actionId?: string | null;
   settled?: boolean;
+  /** Alfred asked Yes or No here and the card ran out unanswered, so nothing was saved. */
+  cardExpired?: boolean;
   status?: "sending" | "sent" | "failed";
   chart?: ChatChart | null;
   paymentNotice?: ChatMessageRecord["paymentNotice"];
@@ -65,7 +67,7 @@ export function mergeThread(current: ThreadMessage[], incoming: ThreadMessage[])
       ...previous,
       ...message,
       text: message.text || previous.text,
-      actionId: message.actionId ?? previous.actionId ?? null,
+      actionId: message.cardExpired ? null : message.actionId ?? previous.actionId ?? null,
       chart: message.chart ?? previous.chart ?? null,
       settled: message.settled ?? previous.settled,
       status: previous.status === "failed" && incomingStatus === "sent" && message.role === "user" ? "failed" : incomingStatus,
