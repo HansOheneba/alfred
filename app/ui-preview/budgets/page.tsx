@@ -23,7 +23,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
     budget(3, "2026-11", "Eating out", 40000, 21000),
     budget(4, "2026-11", "Utilities", 30000, 20000),
   ];
-  const budgets = state === "new" ? october : [...october, ...november];
+  const budgets = state === "none" ? [] : state === "new" ? october : [...october, ...november];
   return (
     <AppShell current="budgets" name="Ama">
       <BudgetsScreen

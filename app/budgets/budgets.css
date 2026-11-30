@@ -52,8 +52,9 @@
 .alfred-budgets .bar.thick{height:8px}
 
 /* No budgets yet */
-.alfred-budgets .empty{display:flex;flex-direction:column;gap:12px;padding:24px 16px;text-align:center}
-.alfred-budgets .empty h3{font-size:16px;line-height:24px;font-weight:600}
+/* No budgets this month: drawn like Activity's "No payments yet" (Figma "Mobile / Budgets · Empty"). */
+.alfred-budgets .empty{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:48px;text-align:center}
+.alfred-budgets .empty h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 
 /* Bills and payments */
 .alfred-budgets .payments li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}

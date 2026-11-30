@@ -8,6 +8,7 @@ import { useCategoryLook, useCustomCategories } from "@/app/components/category-
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { dayName, money, plain, whole } from "@/app/components/money-format";
+import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
@@ -88,12 +89,12 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
       ) : null}
 
       <section aria-labelledby="budgets-list">
-        <div className="section-head">
-          <h2 id="budgets-list">Your budgets</h2>
-          <button type="button" onClick={() => setEditing({ budget: null })}>New budget<Icon name="caret-right" /></button>
-        </div>
         {sorted.length ? (
           <>
+            <div className="section-head">
+              <h2 id="budgets-list">Your budgets</h2>
+              <button type="button" onClick={() => setEditing({ budget: null })}>New budget<Icon name="caret-right" /></button>
+            </div>
             <ul className="card list">
               {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
             </ul>
@@ -103,8 +104,9 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
             </ul>
           </>
         ) : (
-          <div className="card empty">
-            <h3>No budgets for {monthName(month)}</h3>
+          <div className="empty">
+            <NoPaymentsArt budgets />
+            <h2 id="budgets-list">No budgets for {monthName(month)}</h2>
             {before.length ? <CopyBudgets from={before} month={month} onDone={() => router.refresh()} /> : null}
             <button type="button" className={before.length ? "btn quiet" : "btn"} onClick={() => setEditing({ budget: null })}>New budget</button>
           </div>
