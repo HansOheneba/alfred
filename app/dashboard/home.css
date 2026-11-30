@@ -114,8 +114,11 @@
 /* First payment */
 .alfred-home .first{display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 20px 20px}
 .alfred-home .first h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;text-align:center}
-.alfred-home .first .btn{display:grid;place-items:center;width:100%;height:44px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-home .first-actions{display:flex;gap:8px;width:100%}
+.alfred-home .first .btn{display:grid;place-items:center;flex:1;min-width:0;padding:0 16px;font-family:inherit;cursor:pointer;border:0;height:44px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
 .alfred-home .first .btn:active{transform:scale(.97)}
+.alfred-home .first .btn.outline{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.alfred-home .add-slot{display:contents}
 
 
 /* Month picker sheet */
@@ -268,4 +271,13 @@
   .alfred-home-loading .blocks{display:grid;grid-template-columns:1fr 1fr;gap:32px 20px}
   .alfred-home-loading .blocks .block,.alfred-home-loading .blocks .block:last-child{display:block;width:auto;height:400px;margin:0;border-radius:24px}
   .alfred-home-loading .blocks .block:nth-child(n+3){height:452px}
+}
+
+/* New account on the web, from "Web / Overview · New": the art, the heading and both buttons on one row. */
+@media (min-width:761px){
+  .alfred-home .first{flex-direction:row;gap:24px;padding:24px 24px 24px 32px}
+  .alfred-home .first .no-payments-art{flex:none}
+  .alfred-home .first h2{flex:1;min-width:0;text-align:left}
+  .alfred-home .first-actions{width:auto;flex-direction:row-reverse}
+  .alfred-home .first .btn{flex:none}
 }
