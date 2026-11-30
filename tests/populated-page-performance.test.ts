@@ -165,7 +165,7 @@ describe("fictional populated page and resource source-read benchmark", () => {
             if (props.initialView) { expect(props.initialView).toMatchObject({ kind: "accounts-read", availability: "ready", counts: { movements: 2315, snapshots: 2277 } }); expect(props.initialView.page.rows).toHaveLength(25); expect(payloadFacts(props).sourceTextBytes).toBe(0); }
             else expect(props).toMatchObject({ initialPayload: { ok: true, availability: "ready" } });
           }
-          if (view === "dashboard" && props.recent) { expect(props.recent).toHaveLength(4); expect(props.hasPayments).toBe(true); expect(props.monthly).toHaveLength(12); expect(Array.isArray(props.budgets)).toBe(true); }
+          if (view === "dashboard" && props.recent) { expect(props.recent).toHaveLength(6); expect(props.hasPayments).toBe(true); expect(props.monthly).toHaveLength(12); expect(Array.isArray(props.budgets)).toBe(true); }
           return props;
         };
         await runPair(route, rttMs, read);
