@@ -93,3 +93,55 @@
 .alfred-invest .budget-amount input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;box-shadow:none;color:var(--ink);font-family:inherit;font-size:20px;line-height:28px;font-weight:700;font-variant-numeric:tabular-nums}
 .alfred-invest .pair-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .alfred-invest .alfred-add .scrim{z-index:95}
+
+/* Pieces that only one layout shows. */
+@media (max-width:760px){.alfred-invest .w-only{display:none!important}}
+@media (min-width:761px){.alfred-invest .m-only{display:none!important}}
+
+/* Web, from "Web / Activity · Investments": Add an investment at the top right of a 1200px column, a wide hero
+   with the last six months, then the investments table with where the money is and Alfred's note beside it. */
+@media (min-width:761px){
+  .alfred-invest{position:relative;max-width:1200px;width:calc(100% - 80px);padding:88px 0 48px;gap:32px}
+  .alfred-invest .web{display:flex;flex-direction:column;gap:32px}
+  .alfred-invest .web .hero{flex-direction:row;align-items:stretch;justify-content:space-between;gap:32px;padding:28px}
+  .alfred-invest .web .hero .left{flex:1;min-width:0;gap:4px}
+  .alfred-invest .web .hero .amount{font-size:52px;line-height:60px;letter-spacing:-1px}
+  .alfred-invest .web .hero .amount small{font-size:24px;font-weight:600}
+  .alfred-invest .web .gain{margin-top:8px}
+  .alfred-invest .web .stats{display:flex;gap:12px;width:100%;margin-top:auto;padding-top:24px}
+  .alfred-invest .web .stats>div{flex:1;gap:4px;padding:12px 16px}
+  .alfred-invest .web .stats b{font-size:20px;line-height:28px}
+  .alfred-invest .chart{display:flex;flex-direction:column;justify-content:space-between;gap:12px;width:440px;flex:none}
+  .alfred-invest .chart-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:16px}
+  .alfred-invest .chart-head b{font-weight:500}
+  .alfred-invest .chart-head span{color:var(--hero-muted)}
+  .alfred-invest .web .bars{gap:12px}
+  .alfred-invest .web .bars>div{gap:6px}
+  .alfred-invest .web .bars b{border-radius:10px}
+  .alfred-invest .web .bars small{font-size:12px;line-height:16px;font-weight:500;color:var(--hero-ink);font-variant-numeric:tabular-nums}
+  .alfred-invest .columns{display:flex;align-items:flex-start;gap:24px}
+  .alfred-invest .columns>section{flex:1;min-width:0}
+  .alfred-invest .side{display:flex;flex-direction:column;gap:24px;flex:none;width:357px}
+  .alfred-invest .table{padding:4px 20px}
+  .alfred-invest .table :is(.thead,li){display:flex;align-items:center;gap:16px}
+  .alfred-invest .table :is(.thead,li)>span:not(.c-what){flex:none;width:140px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-invest .table .thead{padding:14px 0 10px 22px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-invest .table ul{margin:0;padding:0;list-style:none}
+  .alfred-invest .table li{padding:16px 0;border-top:1px solid var(--line);font-size:14px;line-height:20px;font-weight:500}
+  .alfred-invest .table li>i{width:10px;height:10px}
+  .alfred-invest .table li.total>i{display:block;width:10px;height:10px;border-radius:999px;background:var(--faint);flex:none}
+  .alfred-invest .table .c-what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .alfred-invest .table .c-what :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-invest .table .c-what b{font-weight:500}
+  .alfred-invest .table .c-what small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+  .alfred-invest .side .where{gap:16px;padding:20px}
+  .alfred-invest .side .split{gap:4px;height:12px;border-radius:0}
+  .alfred-invest .side .split b{border-radius:6px}
+  .alfred-invest .side .where ul{gap:12px}
+  .alfred-invest .note{display:flex;flex-direction:column;gap:12px;padding:20px}
+  .alfred-invest .note .who{display:flex;align-items:center;gap:12px}
+  .alfred-invest .note .who b{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .alfred-invest .note p{font-size:14px;line-height:20px}
+  .alfred-invest .note strong{font-weight:600}
+  .alfred-invest .note a{display:grid;place-items:center;height:44px;margin-top:4px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:14px;line-height:20px;font-weight:500;text-decoration:none}
+}

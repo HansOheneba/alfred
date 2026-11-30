@@ -4,3 +4,13 @@
 .alfred-activity-switch button{border:0;cursor:pointer;font-family:inherit;width:100%;display:grid;place-items:center;height:36px;border-radius:999px;font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;color:var(--muted);background:transparent;transition:background .2s,color .2s}
 .alfred-activity-switch button[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(28,26,43,.06),0 2px 8px -2px rgba(28,26,43,.08)}
 .alfred-activity-switch button:active{opacity:.7}
+
+/* Web ("Web / Activity"): the switch sits at the left of the page header, on the line with the month and the add button. */
+@media (min-width:761px){
+  .alfred-activity-tabs{position:relative;max-width:1200px;width:calc(100% - 80px);margin:0 auto}
+  .alfred-activity-tabs :is(.alfred-activity,.alfred-invest){width:100%}
+  .alfred-activity-tabs .alfred-activity .page-head{padding-left:376px}
+  .alfred-activity-switch{position:absolute;z-index:2;top:10px;left:0;width:360px;max-width:none;margin:0;padding:0}
+  .alfred-activity-switch button{font-size:12px;line-height:16px}
+  .alfred-activity-switch button[aria-selected=true]{font-weight:500}
+}
