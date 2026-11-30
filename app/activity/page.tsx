@@ -72,6 +72,8 @@ async function Payments({ account }: { account: Ready }) {
       currency={account.profile.currency}
       today={overview.ledger.today}
       month={{ income: month.income, spent: month.spent }}
+      months={overview.summary.monthly.map((item) => ({ month: item.month, income: item.income, spent: item.spent }))}
+      where={overview.summary.monthCategories}
       firstPage={overview.firstPage}
     />
   );

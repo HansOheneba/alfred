@@ -88,3 +88,123 @@
 .alfred-activity .list em{display:flex;align-items:center;gap:12px;min-width:0;font-style:normal;color:var(--muted);overflow:hidden;white-space:nowrap}
 .alfred-activity .list .i{font-size:16px;color:var(--faint)}
 .alfred-activity .confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* Pieces that only one layout shows. Wrappers the web needs stay out of the phone's flow. */
+.alfred-activity :is(.toolbar,.days,.actions){display:contents}
+@media (max-width:760px){.alfred-activity .w-only{display:none!important}}
+@media (min-width:761px){.alfred-activity .m-only{display:none!important}}
+
+/* Web, from "Web / Activity" and its Search, Filters, Empty, Transaction and Edit frames: a 1200px page column
+   with the month switcher and Add transaction on one line, the toolbar, then the payments table beside the month. */
+@media (min-width:761px){
+  .alfred-activity{position:relative;max-width:1200px;width:calc(100% - 80px);padding:8px 0 48px;gap:32px}
+  .alfred-activity .month{display:none}
+  .alfred-activity .page-head{display:flex;align-items:center;height:48px}
+  .alfred-activity .month-switch{display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:var(--surface-2)}
+  .alfred-activity .month-switch button{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;background:var(--surface);font-size:16px}
+  .alfred-activity .month-switch button:disabled{opacity:.6}
+  .alfred-activity .month-switch span{width:112px;font-size:12px;line-height:16px;font-weight:500;text-align:center}
+
+  /* Toolbar: search, the three chips, filters */
+  .alfred-activity .toolbar{position:relative;display:flex;align-items:center;gap:12px}
+  .alfred-activity .toolbar .search-row{display:contents}
+  .alfred-activity .web-search{position:relative;flex:1;min-width:0}
+  .alfred-activity .web-search .field{cursor:text}
+  .alfred-activity .web-search input{font-size:14px;line-height:20px;letter-spacing:-.1px}
+  .alfred-activity .web-search input::placeholder{color:var(--faint);opacity:1}
+  .alfred-activity .toolbar .chips{order:1;gap:12px}
+  .alfred-activity .toolbar .chips button{padding:11px 15px}
+  .alfred-activity .toolbar>.search-row>.round{order:2}
+  .alfred-activity .toolbar .round.open{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .alfred-activity .popover,.alfred-activity .results-pop{position:absolute;z-index:30;top:calc(100% + 6px);display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:0 10px 32px -6px rgba(20,59,41,.14);animation:activity-fade .15s ease-out}
+  .alfred-activity .popover{right:0;width:400px;max-height:calc(100vh - 140px);overflow-y:auto;gap:20px;padding:20px}
+  .alfred-activity .popover .sheet-title h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
+  .alfred-activity .popover .pick button.with-tile{padding:7px 13px 7px 5px}
+
+  /* Search results under the bar */
+  .alfred-activity .results-pop{left:0;right:0;gap:16px;padding:16px}
+  .alfred-activity .results-pop .summary{margin:0;padding:0 4px}
+  .alfred-activity .results-pop ul{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+  .alfred-activity .results-pop .hit{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;text-align:left}
+  .alfred-activity .results-pop .hit:is(:hover,:focus-visible){background:var(--surface-2);outline:0}
+  .alfred-activity .results-pop .tile{width:36px;height:36px;border-radius:12px;font-size:18px}
+  .alfred-activity .results-pop .ask{padding:16px 12px 4px;border-top:1px solid var(--line);border-radius:0;background:none}
+  .alfred-activity .results-pop .ask>span:first-child{flex:none}
+
+  /* Payments table and the month beside it */
+  .alfred-activity .columns{display:flex;align-items:flex-start;gap:24px}
+  .alfred-activity .payments{display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
+  .alfred-activity .section-head{display:flex;align-items:center;justify-content:space-between;height:28px}
+  .alfred-activity .section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .alfred-activity .section-head a{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--accent);text-decoration:none}
+  .alfred-activity .section-head a .i{font-size:16px}
+  .alfred-activity .table{padding:4px 20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
+  .alfred-activity :is(.thead,.trow){display:flex;align-items:center;gap:16px}
+  .alfred-activity .thead{padding:14px 0 10px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-activity .c-what{flex:1;min-width:0}
+  .alfred-activity .c-cat{flex:none;width:150px}
+  .alfred-activity .c-date{flex:none;width:100px}
+  .alfred-activity .c-amt{flex:none;width:200px;text-align:right}
+  .alfred-activity .table header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0 8px}
+  .alfred-activity .table h3{margin:0;font-size:12px;line-height:16px;font-weight:500}
+  .alfred-activity .table header span{font-size:12px;line-height:16px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+  .alfred-activity .table ul{margin:0;padding:0;list-style:none}
+  .alfred-activity .table li{border-top:1px solid var(--line)}
+  .alfred-activity .trow{width:100%;padding:10px 0;text-align:left;transition:opacity .15s}
+  .alfred-activity .trow:active{opacity:.6}
+  .alfred-activity .trow .c-what{display:flex;align-items:center;gap:12px}
+  .alfred-activity .trow .c-what b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-activity .trow :is(.c-cat,.c-date){font-size:14px;line-height:20px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .alfred-activity .trow .c-amt{font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-activity .trow .c-amt.in{color:var(--income)}
+  .alfred-activity .payments .none{display:flex;flex-direction:column;align-items:center;gap:20px;padding:48px 0}
+  .alfred-activity .payments .none h3{margin:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+  .alfred-activity .side{display:flex;flex-direction:column;gap:24px;flex:none;width:357px}
+  .alfred-activity .side .card{padding:20px;box-shadow:var(--card-shadow)}
+  .alfred-activity .in-out{display:flex;flex-direction:column;gap:16px}
+  .alfred-activity .in-out p{margin:0;font-size:12px;line-height:16px;color:var(--muted)}
+  .alfred-activity .in-out>div{display:flex;align-items:center;gap:12px}
+  .alfred-activity .in-out i{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;font-size:20px;flex:none}
+  .alfred-activity .in-out i.up{background:var(--income-soft);color:var(--income)}
+  .alfred-activity .in-out i.down{background:var(--outgoing-soft);color:var(--outgoing)}
+  .alfred-activity .in-out span{display:flex;flex-direction:column;min-width:0}
+  .alfred-activity .in-out small{font-size:12px;line-height:16px;color:var(--muted)}
+  .alfred-activity .in-out b{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-activity .in-out b.in{color:var(--income)}
+  .alfred-activity .in-out b.out{color:var(--outgoing)}
+  .alfred-activity .where{display:flex;flex-direction:column;gap:12px}
+  .alfred-activity .where h3{margin:0;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
+  .alfred-activity .where .bar{display:flex;flex-direction:column;gap:6px}
+  .alfred-activity .where .bar>span{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:16px}
+  .alfred-activity .where .bar>span b{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .alfred-activity .where .bar i{display:block;height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+  .alfred-activity .where .bar i b{display:block;height:100%;border-radius:999px;background:var(--fg)}
+
+  /* Nothing logged yet */
+  .alfred-activity .empty{box-sizing:border-box;min-height:602px;padding-top:120px}
+
+  /* One payment: a panel from the right over the page */
+  .alfred-activity .page.drawer,.alfred-activity .page.dialog{background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
+  .alfred-activity .page.drawer>.page-inner{width:460px;max-width:100%;margin:0 0 0 auto;padding:24px;gap:24px;border-left:1px solid var(--line);background:var(--surface);box-shadow:0 10px 32px -6px rgba(20,59,41,.14);animation:activity-in .26s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+  .alfred-activity .page.drawer .top{justify-content:flex-start;gap:8px}
+  .alfred-activity .page .top>h2{flex:1;min-width:0}
+  .alfred-activity .page.drawer .pill{height:36px;padding:0 14px;border-radius:18px}
+  .alfred-activity .page .top :is(.round.close,.round.big){width:36px;height:36px;border:0;background:var(--surface-2);font-size:18px}
+  .alfred-activity .page.drawer .hero .amount{font-size:40px;line-height:48px}
+  .alfred-activity .page.drawer .btn.outline-danger{height:46px}
+
+  /* Editing a payment: a centred dialog */
+  .alfred-activity .page.dialog{display:flex;padding:24px;box-sizing:border-box}
+  .alfred-activity .page.dialog>.page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;gap:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow)}
+  .alfred-activity .page.dialog .top h2{order:-1}
+  .alfred-activity .page.dialog .grow{display:none}
+  .alfred-activity .page.dialog .segment button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+  .alfred-activity .page.dialog .field-label{margin-bottom:-16px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-activity .page.dialog .amount-input{justify-content:flex-start;align-items:baseline;padding:12px 16px;border:2px solid var(--accent);border-radius:16px;background:var(--surface)}
+  .alfred-activity .page.dialog .amount-input input{flex:1;font-size:32px!important;line-height:40px}
+  .alfred-activity .page.dialog .field-block :is(input,select){height:46px;font-size:14px;letter-spacing:-.1px}
+  .alfred-activity .page.dialog .pick button.with-tile{padding:5px 11px 5px 5px}
+  .alfred-activity .page.dialog .actions{display:flex;justify-content:flex-end;gap:12px}
+  .alfred-activity .page.dialog .actions .btn{padding:0 16px}
+  .alfred-activity .page.dialog .btn.ghost{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
+}

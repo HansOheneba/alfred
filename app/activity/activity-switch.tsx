@@ -28,7 +28,7 @@ export function ActivityTabs({ initial, payments, investments }: { initial: Acti
     } catch { /* The address just doesn't follow. */ }
   };
   return (
-    <>
+    <div className="alfred-activity-tabs">
       <div className="alfred-activity-switch">
         <div role="tablist" aria-label="Activity">
           {VIEWS.map((item) => (
@@ -41,6 +41,6 @@ export function ActivityTabs({ initial, payments, investments }: { initial: Acti
           {item.value === "payments" ? payments : investments}
         </div>
       ))}
-    </>
+    </div>
   );
 }

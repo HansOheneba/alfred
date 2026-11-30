@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { AddPayment, NewCategorySheet, type NewCategory } from "@/app/components/add-payment";
+import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { dayName, money, shortDate, whole } from "@/app/components/money-format";
@@ -18,12 +19,45 @@ import "./activity.css";
 type Show = "all" | "expense" | "income";
 type Query = { type: Show; categories: string[]; paid: string[]; search: string };
 type List = { rows: LedgerRow[]; total: number; nextCursor: string | null };
+/** One month's money in and out, in minor units, keyed "YYYY-MM". */
+export type ActivityMonth = { month: string; income: number; spent: number };
+/** Spending by category for each month, biggest first, keyed "YYYY-MM". */
+export type ActivityWhere = Record<string, { category: string; minor: number }[]>;
 
 const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
 /** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
 const editable = (row: LedgerRow) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
 const method = (row: LedgerRow) => row.paymentMethod.trim() || "Manual / cash";
 const signed = (row: LedgerRow) => (row.type === "income" ? "+" : "−") + money(row.minor, row.currency);
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+const shiftMonth = (month: string, by: number) => {
+  const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
+/** Wider screens get the web layout's popovers, side panel and dialog; phones keep their sheets and pages. */
+const WEB = "(min-width: 761px)";
+function useWeb(): boolean {
+  return useSyncExternalStore(
+    (change) => { const query = window.matchMedia(WEB); query.addEventListener("change", change); return () => query.removeEventListener("change", change); },
+    () => window.matchMedia(WEB).matches,
+    () => false,
+  );
+}
+
+/** Closes a popover when someone presses Escape or clicks anywhere outside it (and outside the button that opens it). */
+function useDismiss(open: boolean, inside: RefObject<HTMLElement | null>[], onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const down = (event: MouseEvent) => { if (!inside.some((ref) => ref.current?.contains(event.target as Node))) onClose(); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [open, inside, onClose]);
+}
 
 function params(query: Query, cursor: string | null): string {
   const out = new URLSearchParams({ range: "all", tx_q: query.search.trim(), tx_type: query.type, tx_category: "all", tx_sort: "date-desc" });
@@ -40,8 +74,12 @@ async function fetchPage(query: Query, cursor: string | null): Promise<OverviewT
   return body.page;
 }
 
-export function ActivityScreen({ currency, today, month, firstPage }: { currency: string; today: string; month: { income: number; spent: number }; firstPage: OverviewTransactionPage }) {
+export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage }) {
   const router = useRouter();
+  const web = useWeb();
+  const thisMonth = today.slice(0, 7);
+  const [shownMonth, setShownMonth] = useState(thisMonth);
+  const firstMonth = months.find((item) => item.income || item.spent)?.month ?? thisMonth;
   const [query, setQuery] = useState<Query>(EMPTY);
   const [list, setList] = useState<List>({ rows: firstPage.rows, total: firstPage.total, nextCursor: firstPage.nextCursor });
   const [busy, setBusy] = useState(false);
@@ -100,6 +138,17 @@ export function ActivityScreen({ currency, today, month, firstPage }: { currency
     return () => watcher.disconnect();
   }, [list.nextCursor, more]);
 
+  // Looking back at an older month on the web pages through until that month is fully loaded.
+  const lastLoaded = list.rows.at(-1)?.date ?? "";
+  useEffect(() => {
+    if (shownMonth === thisMonth || !list.nextCursor || busy || lastLoaded < `${shownMonth}-01`) return;
+    const timer = window.setTimeout(() => void more(), 0);
+    return () => window.clearTimeout(timer);
+  }, [shownMonth, thisMonth, list.nextCursor, busy, lastLoaded, more]);
+
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const closeFilters = useCallback(() => setFiltering(false), []);
+
   const changed = useCallback(() => {
     setOpen(null);
     setEditing(null);
@@ -123,26 +172,48 @@ export function ActivityScreen({ currency, today, month, firstPage }: { currency
           onOpen={setOpen}
         />
         <div ref={sentinel} />
-        {open ? <Detail row={open} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
-        {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
+        {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
+        {editing ? <Edit row={editing} today={today} web={false} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
       </div>
     );
   }
 
+  const shownRows = list.rows.filter((row) => row.date.startsWith(shownMonth));
+  const shownTotals = shownMonth === thisMonth ? month : months.find((item) => item.month === shownMonth) ?? { income: 0, spent: 0 };
+  const filters = filtering ? (
+    <Filters
+      query={query}
+      categories={categories}
+      methods={methods}
+      popover={web}
+      anchor={filterButton}
+      onClose={closeFilters}
+      onApply={(next) => { setQuery(next); setFiltering(false); }}
+    />
+  ) : null;
+
   return (
     <div className="alfred-activity">
-      <div className="search-row">
-        <button type="button" className="field" onClick={() => setSearching(true)}>
-          <Icon name="magnifying-glass" />
-          <span>Search payments or ask Alfred</span>
-        </button>
-        <button type="button" className={`round${filtered ? " on" : ""}`} aria-label="Filters" onClick={() => setFiltering(true)}><Icon name="sliders" /></button>
+      <div className="page-head w-only">
+        <MonthSwitch month={shownMonth} first={firstMonth} last={thisMonth} onChange={setShownMonth} />
       </div>
 
-      <div className="chips" role="group" aria-label="Show">
-        {([["all", "All"], ["expense", "Spending"], ["income", "Income"]] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={query.type === value} onClick={() => setQuery((current) => ({ ...current, type: value }))}>{label}</button>
-        ))}
+      <div className="toolbar">
+        <div className="search-row">
+          <button type="button" className="field m-only" onClick={() => setSearching(true)}>
+            <Icon name="magnifying-glass" />
+            <span>Search payments or ask Alfred</span>
+          </button>
+          <WebSearch query={query} today={today} onOpen={setOpen} />
+          <button ref={filterButton} type="button" className={`round${filtered ? " on" : ""}${filtering && web ? " open" : ""}`} aria-label="Filters" aria-expanded={web ? filtering : undefined} onClick={() => setFiltering((current) => !(web && current))}><Icon name="sliders" /></button>
+        </div>
+
+        <div className="chips" role="group" aria-label="Show">
+          {([["all", "All"], ["expense", "Spending"], ["income", "Income"]] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={query.type === value} onClick={() => setQuery((current) => ({ ...current, type: value }))}>{label}</button>
+          ))}
+        </div>
+        {web ? filters : null}
       </div>
 
       {nothingYet ? null : (
@@ -160,36 +231,59 @@ export function ActivityScreen({ currency, today, month, firstPage }: { currency
           <h2 id="activity-empty">No payments yet</h2>
           <Link href="/chat" className="btn">Add transaction</Link>
         </section>
-      ) : list.total === 0 && !busy ? (
-        <section className="empty small" aria-labelledby="activity-none">
-          <h2 id="activity-none">Nothing matches</h2>
-          <button type="button" className="btn quiet" onClick={() => setQuery(EMPTY)}>Clear filters</button>
-        </section>
       ) : (
-        <Days rows={list.rows} today={today} currency={currency} onOpen={setOpen} />
+        <>
+          {list.total === 0 && !busy ? (
+            <section className="empty small m-only" aria-labelledby="activity-none">
+              <h2 id="activity-none">Nothing matches</h2>
+              <button type="button" className="btn quiet" onClick={() => setQuery(EMPTY)}>Clear filters</button>
+            </section>
+          ) : (
+            <div className="days m-only"><Days rows={list.rows} today={today} currency={currency} onOpen={setOpen} /></div>
+          )}
+          <div className="columns w-only">
+            <section className="payments" aria-labelledby="activity-month">
+              <div className="section-head">
+                <h2 id="activity-month">{monthName(shownMonth)}</h2>
+                <a href="/api/export" download>Download<Icon name="caret-right" /></a>
+              </div>
+              {shownRows.length ? (
+                <Table rows={shownRows} today={today} currency={currency} onOpen={setOpen} />
+              ) : busy ? null : (
+                <div className="none">
+                  <h3>Nothing matches</h3>
+                  {query.type !== "all" || filtered ? <button type="button" className="btn quiet" onClick={() => setQuery(EMPTY)}>Clear filters</button> : null}
+                </div>
+              )}
+            </section>
+            <Side month={shownMonth} current={shownMonth === thisMonth} totals={shownTotals} where={where[shownMonth] ?? []} currency={currency} />
+          </div>
+        </>
       )}
 
       <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {busy && list.rows.length ? <p className="loading" role="status">Loading…</p> : null}
 
-      {nothingYet ? null : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} />}
+      {nothingYet ? <div className="w-only"><AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} /></div> : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} />}
 
-      {filtering ? (
-        <Filters
-          query={query}
-          categories={categories}
-          methods={methods}
-          onClose={() => setFiltering(false)}
-          onApply={(next) => { setQuery(next); setFiltering(false); }}
-        />
-      ) : null}
-      {open ? <Detail row={open} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
-      {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
+      {web ? null : filters}
+      {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
+      {editing ? <Edit row={editing} today={today} web={web} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
     </div>
   );
 }
 
-function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: string; currency: string; onOpen: (row: LedgerRow) => void }) {
+function MonthSwitch({ month, first, last, onChange }: { month: string; first: string; last: string; onChange: (month: string) => void }) {
+  return (
+    <div className="month-switch" role="group" aria-label="Month">
+      <button type="button" aria-label="Previous month" disabled={month <= first} onClick={() => onChange(shiftMonth(month, -1))}><Icon name="caret-left" /></button>
+      <span>{monthName(month)} {month.slice(0, 4)}</span>
+      <button type="button" aria-label="Next month" disabled={month >= last} onClick={() => onChange(shiftMonth(month, 1))}><Icon name="caret-right" /></button>
+    </div>
+  );
+}
+
+function groupDays(rows: LedgerRow[]) {
   const days: { date: string; rows: LedgerRow[]; net: number }[] = [];
   for (const row of rows) {
     const last = days.at(-1);
@@ -197,6 +291,73 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
     day.rows.push(row);
     day.net += row.type === "income" ? row.minor : -row.minor;
   }
+  return days;
+}
+
+/** The web table: one card, a header row, then each day's payments under its date. */
+function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: string; currency: string; onOpen: (row: LedgerRow) => void }) {
+  const categoryLook = useCategoryLook();
+  return (
+    <div className="table">
+      <div className="thead" aria-hidden="true"><span className="c-what">Transaction</span><span className="c-cat">Category</span><span className="c-date">Date</span><span className="c-amt">Amount</span></div>
+      {groupDays(rows).map((day) => {
+        const name = dayName(day.date, today);
+        return (
+          <section key={day.date} aria-label={name}>
+            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>{day.net >= 0 ? "+" : "−"}{money(Math.abs(day.net), currency)}</span></header>
+            <ul>
+              {day.rows.map((row) => {
+                const look = categoryLook(row.category, row.type);
+                return (
+                  <li key={row.id}>
+                    <button type="button" className="trow" onClick={() => onOpen(row)}>
+                      <span className="c-what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span>
+                      <span className="c-cat">{row.category}</span>
+                      <span className="c-date">{shortDate(row.date)}</span>
+                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{signed(row)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The web side panel: the month's money in and out, and where the spending went. */
+function Side({ month, current, totals, where, currency }: { month: string; current: boolean; totals: { income: number; spent: number }; where: { category: string; minor: number }[]; currency: string }) {
+  const categoryLook = useCategoryLook();
+  const top = where.slice(0, 5).map((item) => ({ ...item, tone: categoryLook(item.category).tone }));
+  const rest = where.slice(5).reduce((sum, item) => sum + item.minor, 0);
+  const bars = rest > 0 ? [...top, { category: "Everything else", minor: rest, tone: "other" as const }] : top;
+  const biggest = Math.max(1, ...bars.map((item) => item.minor));
+  return (
+    <aside className="side">
+      <section className="card in-out" aria-label={`${monthName(month)} money in and out`}>
+        <p>{current ? `${monthName(month)} so far` : monthName(month)}</p>
+        <div><i className="up"><Icon name="caret-up" /></i><span><small>Money in</small><b className="in">+{money(totals.income, currency)}</b></span></div>
+        <div><i className="down"><Icon name="caret-down" /></i><span><small>Money out</small><b className="out">−{money(totals.spent, currency)}</b></span></div>
+      </section>
+      {bars.length ? (
+        <section className="card where" aria-labelledby="activity-where">
+          <h3 id="activity-where">Where it went</h3>
+          {bars.map((item) => (
+            <div key={item.category} className="bar" style={toneStyle(item.tone) as CSSProperties}>
+              <span><span>{item.category}</span><b>{money(item.minor, currency)}</b></span>
+              <i><b style={{ width: `${(item.minor / biggest) * 100}%` }} /></i>
+            </div>
+          ))}
+        </section>
+      ) : null}
+    </aside>
+  );
+}
+
+function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: string; currency: string; onOpen: (row: LedgerRow) => void }) {
+  const days = groupDays(rows);
   return (
     <>
       {days.map((day) => {
@@ -279,8 +440,71 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
   );
 }
 
-function Filters({ query, categories, methods, onClose, onApply }: { query: Query; categories: string[]; methods: string[]; onClose: () => void; onApply: (query: Query) => void }) {
+/** The web search: type in the bar and matches drop down under it, leaving the list behind as it was. */
+function WebSearch({ query, today, onOpen }: { query: Query; today: string; onOpen: (row: LedgerRow) => void }) {
   const categoryLook = useCategoryLook();
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<{ term: string; list: List } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const inside = useMemo(() => [box], []);
+  const close = useCallback(() => setOpen(false), []);
+  const term = text.trim();
+  useDismiss(open && Boolean(term), inside, close);
+  useEffect(() => {
+    if (!term) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      fetchPage({ ...query, search: term }, null).then((page) => { if (live) setFound({ term, list: { rows: page.rows, total: page.total, nextCursor: page.nextCursor } }); }, () => { if (live) setFound(null); });
+    }, 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [term, query]);
+  const list = found?.term === term ? found.list : null;
+  const net = list ? list.rows.reduce((sum, row) => sum + (row.type === "income" ? row.minor : -row.minor), 0) : 0;
+  return (
+    <div ref={box} className="web-search w-only">
+      <label className={`field${text ? " live" : ""}`}>
+        <Icon name="magnifying-glass" />
+        <input type="search" enterKeyHint="search" aria-label="Search payments" placeholder="Search payments or ask Alfred" value={text} onFocus={() => setOpen(true)} onChange={(event) => { setText(event.target.value); setOpen(true); }} />
+      </label>
+      {open && term ? (
+        <div className="results-pop" role="dialog" aria-label="Search results">
+          <div className="summary">
+            <h2>{list ? `${list.total} ${list.total === 1 ? "payment" : "payments"}` : "Searching…"}</h2>
+            {list && !list.nextCursor && list.rows.length ? <span>{net >= 0 ? "+" : "−"}{money(Math.abs(net), list.rows[0].currency)}</span> : null}
+          </div>
+          {list?.rows.length ? (
+            <ul>
+              {list.rows.map((row) => {
+                const look = categoryLook(row.category, row.type);
+                return (
+                  <li key={row.id}>
+                    <button type="button" className="hit" onClick={() => { setOpen(false); onOpen(row); }}>
+                      <span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
+                      <span className="what"><b><Highlight text={row.description || row.category} term={term} /></b><small>{row.category} · {dayName(row.date, today)}</small></span>
+                      <span className="amt">{signed(row)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          <Link className="ask" href={`/chat?question=${encodeURIComponent(`Tell me about my payments for "${term}"`)}`}>
+            <AlfredAvatar sizeClass="size-8" sizes="32px" />
+            <span>Ask Alfred about &quot;{term}&quot;</span>
+            <Icon name="caret-right" />
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Filters({ query, categories, methods, popover, anchor, onClose, onApply }: { query: Query; categories: string[]; methods: string[]; popover: boolean; anchor: RefObject<HTMLButtonElement | null>; onClose: () => void; onApply: (query: Query) => void }) {
+  const categoryLook = useCategoryLook();
+  const box = useRef<HTMLDivElement>(null);
+  const inside = useMemo(() => [box, anchor], [anchor]);
+  useDismiss(popover, inside, onClose);
   const [draft, setDraft] = useState<Query>(query);
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
@@ -289,8 +513,8 @@ function Filters({ query, categories, methods, onClose, onApply }: { query: Quer
     return () => { live = false; };
   }, [draft]);
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  return (
-    <Sheet label="Filters" onClose={onClose}>
+  const content = (
+    <>
       <div className="sheet-title"><h2>Filters</h2><button type="button" onClick={() => setDraft({ ...EMPTY, search: draft.search })}>Clear</button></div>
       <fieldset>
         <legend>Show</legend>
@@ -320,11 +544,14 @@ function Filters({ query, categories, methods, onClose, onApply }: { query: Quer
         </fieldset>
       ) : null}
       <button type="button" className="btn" onClick={() => onApply(draft)}>{count === null ? "Show payments" : count === 1 ? "Show 1 payment" : `Show ${count} payments`}</button>
-    </Sheet>
+    </>
   );
+  // On the web the filters drop down from their button; phones keep the bottom sheet.
+  if (popover) return <div ref={box} className="popover filters" role="dialog" aria-label="Filters">{content}</div>;
+  return <Sheet label="Filters" onClose={onClose}>{content}</Sheet>;
 }
 
-function Detail({ row, today, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
+function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; web: boolean; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
   const categoryLook = useCategoryLook();
   const look = categoryLook(row.category, row.type);
   const [confirm, setConfirm] = useState(false);
@@ -347,10 +574,12 @@ function Detail({ row, today, onClose, onEdit, onDeleted }: { row: LedgerRow; to
     ["Name", row.description || row.category],
   ];
   return (
-    <Page label={row.description || row.category}>
+    <Page label={row.description || row.category} className="drawer" onClose={web ? onClose : undefined}>
       <div className="top">
-        <button type="button" className="round" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
+        <h2 className="w-only">Payment</h2>
+        <button type="button" className="round m-only" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
         {canEdit ? <button type="button" className="pill" onClick={onEdit}>Edit</button> : null}
+        <button type="button" className="round close w-only" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
       <div className="hero">
         <span className="big-tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
@@ -379,7 +608,7 @@ function Detail({ row, today, onClose, onEdit, onDeleted }: { row: LedgerRow; to
   );
 }
 
-function Edit({ row, today, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; categories: string[]; methods: string[]; onClose: () => void; onSaved: () => void }) {
+function Edit({ row, today, web, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; web: boolean; categories: string[]; methods: string[]; onClose: () => void; onSaved: () => void }) {
   const categoryLook = useCategoryLook();
   const [type, setType] = useState(row.type);
   const [amount, setAmount] = useState((row.minor / 100).toFixed(2));
@@ -415,7 +644,7 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
   };
 
   return (
-    <Page label="Edit payment">
+    <Page label="Edit payment" className="dialog" onClose={web ? onClose : undefined}>
       <div className="top start">
         <button type="button" className="round big" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
         <h2>Edit payment</h2>
@@ -424,6 +653,7 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
         <button type="button" aria-pressed={type === "expense"} onClick={() => setType("expense")}>Spent</button>
         <button type="button" aria-pressed={type === "income"} onClick={() => setType("income")}>Received</button>
       </div>
+      <span className="field-label w-only">Amount</span>
       <label className="amount-input">
         <span>{row.currency}</span>
         <input inputMode="decimal" aria-label="Amount" style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -456,7 +686,10 @@ function Edit({ row, today, categories, methods, onClose, onSaved }: { row: Ledg
       </div>
       <div className="grow" />
       {error ? <p className="problem" role="alert">{error}</p> : null}
-      <button type="button" className="btn" disabled={busy || !category.trim()} onClick={() => void save()}>{busy ? "Saving…" : "Save changes"}</button>
+      <div className="actions">
+        <button type="button" className="btn ghost w-only" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn" disabled={busy || !category.trim()} onClick={() => void save()}>{busy ? "Saving…" : "Save changes"}</button>
+      </div>
       {adding ? (
         <div className="alfred-add">
           <NewCategorySheet
