@@ -24,8 +24,12 @@ const MERCHANTS: [RegExp, string, string][] = [
   [/broadband|\bfib(?:re|er)\b|\bwifi\b/i, "Utilities", "Home internet"],
   [/\bairtime\b|data bundle|\bbundle\b|internet/i, "Utilities", "Airtime and data"],
   [/\bdstv\b|\bgotv\b|multichoice|netflix|spotify|showmax|apple\.com|icloud|youtube/i, "Subscriptions", ""],
+  [/deepseek|openai|chatgpt|anthropic|claude\.ai|google ?one|cursor\.com|github/i, "Subscriptions", ""],
+  [/pro-?park|\bparking\b/i, "Transport", "Parking"],
+  [/\boraimo\b/i, "Personal", "Phone accessories"],
+  [/chris ?maison/i, "Food", ""],
   [/\buber\b|\bbolt\b|\byango\b|\btaxify\b/i, "Transport", ""],
-  [/\bkfc\b|papaye|chicken republic|pizza ?(?:inn|hut)|domino|starbites|jumia food|glovo|chowdeck/i, "Food", ""],
+  [/\bkfc\b|papaye|chicken republic|\bpizza\b|domino|starbites|jumia food|glovo|chowdeck/i, "Food", ""],
   [/shoprite|max ?mart|\bmelcom\b|palace mall|china mall|game stores?/i, "Food", "Groceries"],
 ];
 

@@ -205,24 +205,39 @@ export async function announceOutcomes(delivery: Delivery, outcomes: IngestOutco
   const chatId = await telegramChatFor(delivery.settings, delivery.profile.profileId);
   if (!chatId || !delivery.telegram || outcomes.length === 0) return { asked: 0 };
   const quiet = isQuietHours(delivery.now, delivery.profile.timezone);
-  const lines = summarize(outcomes, delivery.profile.currency);
-  const waiting = outcomes.filter((item) => item.outcome === "needs_label").length;
+  // Fees are filed quietly; a line about every few cedis of fee only buries what matters.
+  const lines = summarize(outcomes, delivery.profile.currency).filter((line) => !FEE_LINE.test(line));
+  const fresh = outcomes.filter((item) => item.outcome === "needs_label");
+  const waiting = fresh.length;
 
   if (quiet || waiting === 0) {
     if (quiet && waiting > 0) lines.push(`I'll ask about the ${waiting === 1 ? "one" : waiting} that need${waiting === 1 ? "s" : ""} a label in the morning.`);
     if (lines.length > 0) await send(delivery, chatId, lines.join("\n"));
     return { asked: 0 };
   }
-  const next = await askNextWaiting(delivery);
-  if (!next) {
-    if (lines.length > 0) await send(delivery, chatId, lines.join("\n"));
-    return { asked: 0 };
-  }
+  // Ask about the payment that just happened, while the person still remembers it, not the oldest one again.
+  const next = fresh[fresh.length - 1].message;
+  await delivery.bank.updateMessage(delivery.profile.profileId, next.id, { askedAt: delivery.now.toISOString() });
   const question = await questionFor(delivery.loans, delivery.profile, next, delivery.people, delivery.bank);
   const total = (await delivery.bank.listMessages(delivery.profile.profileId, "needs_label")).length;
-  const intro = total > 1 ? [`${NATURAL_HINT}`, "", `First of ${total}:`] : [];
-  await send(delivery, chatId, [...lines, ...(lines.length ? [""] : []), ...intro, question.text].join("\n"), [...question.buttons, ...reviewRow(total)]);
+  const older = backlogLine(total - 1);
+  await send(delivery, chatId, [...lines, ...(lines.length ? [""] : []), question.text, ...(older ? ["", older] : [])].join("\n"), [...question.buttons, ...reviewRow(total)]);
   return { asked: 1 };
+}
+
+const FEE_LINE = /in fees went under Fees\.$/;
+
+/** A short, plain note about older payments still waiting, or nothing when there are none. */
+export function backlogLine(older: number): string | null {
+  if (older <= 0) return null;
+  return older === 1 ? "One older payment is still waiting too, whenever you have a minute." : `${older} older ones are still waiting too, whenever you have a minute.`;
+}
+
+/** The morning nudge's opening, by name when Alfred knows it. */
+export function morningLine(name: string, waiting: number): string {
+  const hello = name.trim() ? `Morning, ${name.trim()}.` : "Morning.";
+  if (waiting === 1) return `${hello} One payment is waiting for you to say what it was:`;
+  return `${hello} ${waiting} payments are waiting for you to say what they were. Here's the oldest, and you can answer several at once:`;
 }
 
 /** The oldest payment still waiting, marked as the one being asked about now. */
@@ -245,7 +260,7 @@ export async function askHeldQuestions(delivery: Omit<Delivery, "profile">, prof
     const next = await askNextWaiting({ ...delivery, profile });
     if (!next) continue;
     const question = await questionFor(delivery.loans, profile, next, delivery.people, delivery.bank);
-    const intro = waiting.length > 1 ? [`${plural(waiting.length, "payment")} still need a label. ${NATURAL_HINT}`, "", "First:"] : [];
+    const intro = [morningLine(profile.preferredName, waiting.length), ""];
     await send({ ...delivery, profile }, chatId, [...intro, question.text].join("\n"), [...question.buttons, ...reviewRow(waiting.length)]);
     asked += 1;
   }

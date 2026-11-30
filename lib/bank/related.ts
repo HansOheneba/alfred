@@ -55,6 +55,31 @@ export async function hubtelSendTwin(bank: BankStore, message: BankMessage): Pro
   return twins.length === 1 ? twins[0] : null;
 }
 
+/** A MoMo payment through the bill-pay rail, which names "Bills.INV" instead of the shop. */
+export function isBillPay(message: Pick<BankMessage, "source" | "direction" | "counterparty">): boolean {
+  return message.source === "momo" && message.direction === "out" && /^bills[.\s_-]*inv\.?$/i.test(message.counterparty.trim());
+}
+
+/** A shop's own receipt text: a sender Alfred has no rules for, read by the model. */
+function isShopReceipt(message: Pick<BankMessage, "readBy" | "source">): boolean {
+  return message.readBy === "model" && !["momo", "gcb", "hubtel"].includes(message.source);
+}
+
+/**
+ * The other text about one bill-pay purchase: for a MoMo "Bills.INV" payment,
+ * the shop's receipt of the same amount minutes apart, and the other way round.
+ * The shop's text is the only one that says where the money went. Only an
+ * unambiguous single match counts.
+ */
+export async function billPayTwin(bank: BankStore, message: BankMessage): Promise<BankMessage | null> {
+  const payment = isBillPay(message);
+  if (!payment && !isShopReceipt(message)) return null;
+  const at = Date.parse(message.occurredAt);
+  const around = await bank.listBetween(message.ownerId, new Date(at - SAME_PAYMENT_MS).toISOString(), new Date(at + SAME_PAYMENT_MS).toISOString());
+  const twins = around.filter((item) => item.id !== message.id && item.status !== "skipped" && minor(item.amount) === minor(message.amount) && (payment ? isShopReceipt(item) : isBillPay(item)));
+  return twins.length === 1 ? twins[0] : null;
+}
+
 /** The named text a bare one duplicates: same bank, same amount, minutes apart. */
 export function namedTwin(message: BankMessage, around: BankMessage[]): BankMessage | null {
   return around.find((item) => item.counterparty && minor(item.amount) === minor(message.amount) && item.kind !== "hold_settle") ?? null;

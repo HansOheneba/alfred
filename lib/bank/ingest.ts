@@ -2,7 +2,7 @@ import { accountOf, isOwnName, parseBankText, payeeKey, purposeOf, sourceName, w
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { findInvestment, type Investment, type InvestmentStore } from "@/lib/investments/store";
-import { bareTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
+import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
 import type { BankMessage, BankStore, LabelChange } from "@/lib/bank/store";
 import type { UserProfile } from "@/lib/config";
 import type { BankAccess } from "@/lib/finance/action-router";
@@ -143,6 +143,8 @@ async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: 
 function classify(parsed: ParsedBankMessage, names: string[]) {
   if (isOwnName(`${parsed.counterparty} ${withoutRecipient(parsed.reference)}`, names)) return { kind: "transfer_own", status: "transfer" } as const;
   if (parsed.direction === "in" && /\bloan\b/i.test(parsed.counterparty)) return { kind: "loan_in", status: "loan" } as const;
+  // Loading the person's own prepaid card moves their own money; the card's spending is what counts.
+  if (parsed.direction === "in" && /\bprepaid card top-?up\b/i.test(parsed.counterparty)) return { kind: "transfer_own", status: "transfer" } as const;
   return { kind: "payment", status: "needs_label" } as const;
 }
 
@@ -349,6 +351,25 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
     if (credit.status === "needs_label") await deps.bank.updateMessage(profile.profileId, credit.id, { counterparty: notice.counterparty });
     if (stored === notice) return { message: { ...stored, status: "skipped" }, outcome: "skipped" };
     if (credit.status === "needs_label") stored.counterparty = notice.counterparty;
+  }
+  // A bill-pay purchase texts twice: MoMo only says "Bills.INV", the shop's own receipt says who it was.
+  // The MoMo payment is the one that counts; it takes the shop's name so the shop can be recognised.
+  const billTwin = await billPayTwin(deps.bank, stored);
+  if (billTwin) {
+    const [receipt, payment] = isBillPay(stored) ? [billTwin, stored] : [stored, billTwin];
+    const shop = titleCase(receipt.counterparty.trim() || receipt.source);
+    if (payment.status === "needs_label") {
+      await deps.bank.updateMessage(profile.profileId, payment.id, { counterparty: shop });
+      payment.counterparty = shop;
+    }
+    // The receipt came second: a shop Alfred knows files the waiting payment now, with no question.
+    const known = stored === receipt && payment.status === "needs_label" ? classifyPayee(shop) : null;
+    if (known?.kind === "merchant") {
+      await applyLabel(deps, profile, payment.id, { kind: "category", category: known.category, description: known.label || shop }, { learn: false });
+      payment.transactionId = (await deps.bank.getMessage(profile.profileId, payment.id))?.transactionId ?? null;
+    }
+    await deps.bank.updateMessage(profile.profileId, receipt.id, { status: "matched", transactionId: payment.transactionId });
+    if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
   }
   const around = await nearby(deps.bank, stored);
   if (isBare(stored)) {
