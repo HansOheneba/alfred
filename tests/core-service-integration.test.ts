@@ -116,7 +116,7 @@ describe("shared channel service management", () => {
     expect(parsed).toMatchObject({ success: true, data: { type: "update_bill", changes: { amount: "1200.00", currency: "USD" } } });
     const prompt = buildSystemPrompt({ today: "2026-11-05", timezone: "Africa/Accra", currency: "GHS", recent: [], services: ["bills", "accounts", "settings"] });
     expect(prompt).toContain("Connected management services: bills, accounts, settings");
-    expect(prompt).toContain("does not convert recorded money"); expect(prompt).toContain("do not invent 08:00");
+    expect(prompt).toContain("converts everything they have saved into the new currency at today's rate"); expect(prompt).toContain("do not invent 08:00");
     expect(prompt).toContain("do not cancel a subscription"); expect(prompt).toContain("one change at a time");
   });
 

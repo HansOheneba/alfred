@@ -1,0 +1,14 @@
+{
+  "id": "gave-person-asked",
+  "title": "\"I gave Alex 50\" asks loan or gift first",
+  "source": "Alfred system prompt review, 2026-11-30: money to a person",
+  "tags": ["loans", "safety"],
+  "now": "2026-11-30T12:00:00.000Z",
+  "steps": [
+    { "say": "I gave Alex 50", "expect": { "savesNothing": true, "asksToConfirm": false } }
+  ],
+  "final": {
+    "loans": [],
+    "transactions": []
+  }
+}

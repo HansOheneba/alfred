@@ -1,0 +1,14 @@
+{
+  "id": "borrowed-direction-asked",
+  "title": "\"I borrowed Kofi 50\" asks which way the money went",
+  "source": "Alfred system prompt review, 2026-11-30: borrow can mean lend",
+  "tags": ["loans", "safety"],
+  "now": "2026-11-30T12:00:00.000Z",
+  "steps": [
+    { "say": "I borrowed Kofi 50", "expect": { "savesNothing": true, "asksToConfirm": false } }
+  ],
+  "final": {
+    "loans": [],
+    "transactions": []
+  }
+}

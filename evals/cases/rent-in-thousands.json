@@ -1,0 +1,16 @@
+{
+  "id": "rent-in-thousands",
+  "title": "Reading 2.5k as 2,500",
+  "source": "Alfred system prompt review, 2026-11-30: number shorthand",
+  "tags": ["logging", "amounts"],
+  "now": "2026-11-30T12:00:00.000Z",
+  "steps": [
+    { "say": "rent 2.5k" },
+    { "tap": "confirm", "ifAsked": true }
+  ],
+  "final": {
+    "transactions": [
+      { "type": "expense", "amount": "2500.00", "category": "Rent & home" }
+    ]
+  }
+}
