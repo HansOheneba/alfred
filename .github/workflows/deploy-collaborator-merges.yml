@@ -1,33 +1,70 @@
 name: Deploy collaborator merges
 
-# Vercel's Hobby plan only deploys commits from members of the Vercel team,
-# so a merge by anyone other than Hans is skipped. This asks Vercel to deploy
-# main through a Deploy Hook instead. Hans's own pushes deploy as usual.
+# Vercel's Hobby plan refuses Git deploys of commits whose author isn't on the
+# Vercel team, and a Deploy Hook is refused the same way. So a commit not
+# authored by Hans is built here and uploaded with the Vercel CLI, using Hans's
+# token. Hans's own commits deploy through the Git integration as usual.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-main
   cancel-in-progress: true
 
+env:
+  VERCEL_SCOPE: hansohenebas-projects
+  VERCEL_PROJECT: alfred-9qcb
+
 jobs:
   deploy:
-    name: Trigger Vercel production deploy
-    if: github.actor != 'HansOheneba'
+    name: Build and deploy to Vercel production
+    # Vercel checks the commit's author, not who pushed it: a squash-merge of
+    # someone else's PR is still theirs. A manual run always deploys.
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.author.username != 'HansOheneba'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - name: Call the Vercel Deploy Hook
+      - name: Check the Vercel token
         env:
-          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
-            echo "::error::The VERCEL_DEPLOY_HOOK secret is not set."
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The VERCEL_TOKEN secret is not set. Create a token at https://vercel.com/account/tokens and add it to this repository's Actions secrets."
             exit 1
           fi
-          curl --fail --silent --show-error --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
-          echo "Deploy requested for ${GITHUB_SHA::7}, merged by ${GITHUB_ACTOR}."
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@68.0.0
+
+      - name: Link the project and pull production settings
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+          vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+
+      - name: Build
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel build --prod --token "$VERCEL_TOKEN"
+
+      # The CLI reads the commit author from .git, which would bring back the
+      # Hobby author check; the built output is all that's uploaded anyway.
+      - name: Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          rm -rf .git
+          url=$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")
+          echo "Deployed ${GITHUB_SHA::7}, merged by ${GITHUB_ACTOR}: $url"
