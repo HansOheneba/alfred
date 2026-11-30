@@ -13,6 +13,7 @@ import {
   type ManagedNotificationPreferences, type ProfilePreferenceSnapshot, type ReminderPreferenceSnapshot,
   type NotificationPreferenceSnapshot,
 } from "./preference-management-schema";
+import { convertSavedMoney } from "@/lib/money/convert";
 
 export type { PreferenceAction, PreferencePending } from "./preference-management-schema";
 export type PreferenceManagementStore = {
@@ -20,6 +21,8 @@ export type PreferenceManagementStore = {
   readReminders(ownerId: string): Promise<ReminderPreferenceSnapshot>;
   readNotifications(ownerId: string): Promise<NotificationPreferenceSnapshot>;
   updateProfile(ownerId: string, expected: ProfilePreferenceSnapshot, changes: Partial<ProfilePreferences>): Promise<boolean>;
+  /** Moves everything saved into a currency at today's rates and makes it the person's currency. */
+  convertCurrency?(ownerId: string, currency: string): Promise<{ ok: true } | { ok: false; text: string }>;
   updateReminders(ownerId: string, expected: ReminderPreferenceSnapshot, changes: Partial<ReminderPreferences>): Promise<boolean>;
   updateNotifications(ownerId: string, expected: NotificationPreferenceSnapshot, changes: Partial<ManagedNotificationPreferences>): Promise<boolean>;
   pushReady(): Promise<boolean>;
@@ -59,6 +62,10 @@ export function createSupabasePreferenceManagementStore(settings: SupabaseSettin
       // A successful read of a known profile with no opt-in row means the
       // existing all-off defaults. Failed reads never fall back to defaults.
       return notificationPreferenceSnapshotSchema.parse(rows[0].present === false ? { values: { ...initialNotifications }, revision: "absent" } : { values: rows[0].values, revision: rows[0].revision });
+    },
+    async convertCurrency(ownerId, currency) {
+      const result = await convertSavedMoney(settings, ownerId, currency);
+      return result.ok ? { ok: true } : result;
     },
     async updateProfile(ownerId, expected, changes) {
       const checked = profilePreferencePatchSchema.parse(changes);
@@ -168,7 +175,7 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
     let note = "";
     if (action.type === "update_profile_settings") {
       payload = { ...action, expected: await store.readProfile(ownerId), originUpdateId: String(ctx.updateId) };
-      if (action.changes.currency) note = "This changes the default currency for future entries; existing amounts are not converted.";
+      if (action.changes.currency) note = "Your payments, budgets, goals, bills and loans will be converted at today's rate.";
       if (action.changes.timezone) note += `${note ? " " : ""}Existing check-in times will use the new timezone.`;
     } else if (action.type === "update_reminder_settings") {
       const changes: Partial<ReminderPreferences> = { ...action.changes };
@@ -201,7 +208,18 @@ export async function executePreferenceManagement(input: PreferencePending, ctx:
   if (!store) return { text: unavailable };
   try {
     if (payload.type === "update_profile_settings") {
-      return { text: await store.updateProfile(ownerId, payload.expected, payload.changes) ? "Saved those profile preferences. Existing financial records were not converted or rewritten." : stale };
+      const { currency, ...others } = payload.changes;
+      if (currency && currency !== payload.expected.values.currency && store.convertCurrency) {
+        // Check the review is still current before converting anything.
+        const now = await store.readProfile(ownerId);
+        if (now.revision !== payload.expected.revision) return { text: stale };
+        const rest = Object.keys(others).length ? others : null;
+        if (rest && !await store.updateProfile(ownerId, now, rest)) return { text: stale };
+        const converted = await store.convertCurrency(ownerId, currency);
+        if (!converted.ok) return { text: rest ? `Saved your other changes. ${converted.text}` : converted.text };
+        return { text: `Saved. Everything is now in ${currency}, converted at today's rate.` };
+      }
+      return { text: await store.updateProfile(ownerId, payload.expected, payload.changes) ? "Saved those profile preferences." : stale };
     }
     if (payload.type === "update_reminder_settings") {
       return { text: await store.updateReminders(ownerId, payload.expected, payload.changes) ? `Saved those check-in preferences in ${payload.expected.timezone}. ${reminderNote}` : stale };
