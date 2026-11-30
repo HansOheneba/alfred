@@ -307,11 +307,7 @@ function Deck({ answers }: { answers: Answers }) {
       </Card>,
     );
   }
-  cards.push(
-    <Card key="places" icon="wallet" c="transport" label="Money in" value={`${answers.places.length} ${answers.places.length > 1 ? "places" : "place"}`}>
-      <div className="chips">{answers.places.map((place) => <span key={place.value} className="chip" style={tile(place.c)}><Icon name={place.icon} />{place.label}</span>)}</div>
-    </Card>,
-  );
+  if (answers.invest === "yes") cards.push(<Card key="invest" icon="trend-up" c="invest" label="Investments" value="Portfolio tracking on" />);
   return <>{cards.map((card, i) => cloneElement(card, { delay: `${0.35 + i * 0.14}s` }))}</>;
 }
 
