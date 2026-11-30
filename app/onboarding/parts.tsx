@@ -45,7 +45,9 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
       setPicked((list) => (list.includes(item.value) ? list.filter((v) => v !== item.value) : [...list, item.value]));
       return;
     }
+    // One answer: tapping it is the answer, as in the design.
     setPicked([item.value]);
+    void leave([item], 380);
   };
   return (
     <div className={`choices${multi ? " multi" : ""}${phase ? " picked" : ""}${phase === "gone" ? " gone" : ""}`} role={multi ? "group" : "radiogroup"}>
@@ -55,13 +57,15 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
           <button key={item.value} type="button" className={`choice${on ? " sel" : ""}`} style={{ animationDelay: `${80 + i * 70}ms` }} role={multi ? "checkbox" : "radio"} aria-checked={on} disabled={locked} onClick={() => pick(item)}>
             <span className="tile" style={tile(item.c)}><Icon name={item.icon} /></span>
             <span className="txt"><div className="l">{item.label}</div>{item.sub ? <div className="s">{item.sub}</div> : null}</span>
-            <span className="mark"><Icon name="check" /></span>
+            <span className={`mark ${multi ? "box" : "dot"}`} aria-hidden="true">{multi ? <Icon name="check" /> : null}</span>
           </button>
         );
       })}
-      <div className="foot">
-        <button type="button" className="btn primary" disabled={!picked.length || locked} onClick={() => void leave(items.filter((item) => picked.includes(item.value)), 380)}>Continue</button>
-      </div>
+      {multi ? (
+        <div className="foot">
+          <button type="button" className="btn primary" disabled={!picked.length || locked} onClick={() => void leave(items.filter((item) => picked.includes(item.value)), 380)}>Continue</button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -122,7 +126,7 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
             onClick={() => { setPicked(item.code); setSearching(false); setFind(""); }}>
             {flagFor(item.code) ? <span className="tile sym flag" aria-hidden="true">{flagFor(item.code)}</span> : <span className="tile sym">{item.code}</span>}
             <span className="txt"><div className="l">{item.name}</div><div className="s">{item.code}</div></span>
-            <span className="mark"><Icon name="check" /></span>
+            <span className="mark tick" aria-hidden="true"><Icon name="check" /></span>
           </button>
         );
       })}
