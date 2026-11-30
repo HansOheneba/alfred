@@ -405,3 +405,4 @@
   /* The month is beside the conversation, so there's no Context button in the top bar */
   .alfred-app.alfred-app-redesign .alfred-headerContext.alfred-button { display:none; }
 }
+.alfred-production-chat-notSaved { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--muted); }

@@ -45,6 +45,7 @@ type ServerMessage = {
   newTopic?: boolean;
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
+  cardExpired?: boolean;
 };
 
 /** Ways to start a first chat. The examples go in the message box to change before sending; only the question sends. */
@@ -652,7 +653,7 @@ export function ChatPanel({
                         </div>
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
-                    ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} /></div>}
+                    ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
@@ -946,5 +947,6 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     paymentNotice: message.paymentNotice,
     newTopic: message.newTopic,
     ...(message.actionId ? { actionId: message.actionId } : {}),
+    ...(message.cardExpired ? { cardExpired: true } : {}),
   };
 }
