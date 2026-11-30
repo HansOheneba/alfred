@@ -353,3 +353,23 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   :root[data-theme="dark"] .alfred-ui-dock { box-shadow: 0 8px 28px rgb(0 0 0 / .4); }
 }
 @media (max-width: 380px) { .alfred-ui-dock { left: 8px; right: 8px; padding-inline: 4px; } }
+
+/* Web top bar, from "Web / Overview · Top nav": mascot and name on the left, the tabs in a centred pill. */
+@media (min-width: 761px) {
+  .alfred-app-redesign .alfred-ui-header { border-bottom: 0; background: var(--bg); }
+  .alfred-app-redesign .alfred-ui-headerInner { display: grid; grid-template-columns: minmax(0,260px) minmax(0,1fr) minmax(0,260px); max-width: none; min-height: 82px; padding: 16px 40px; gap: 0; }
+  .alfred-app-redesign .alfred-ui-brand { gap: 10px; height: 40px; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: 0; color: var(--ink); }
+  .alfred-app-redesign .alfred-ui-brandMark { width: 36px; height: 36px; }
+  .alfred-app-redesign .alfred-ui-topNav { justify-self: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(28,26,43,.04), 0 8px 24px -8px rgba(28,26,43,.05); }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { min-height: 40px; gap: 8px; padding: 10px 18px 10px 16px; border-radius: 999px; color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 500; }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) > span:last-child { color: var(--ink); }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger):hover { background: var(--surface-2); }
+  .alfred-app-redesign .alfred-ui-headerActions { justify-self: end; margin-left: 0; }
+}
+@media (min-width: 761px) and (max-width: 1023px) {
+  .alfred-app-redesign .alfred-ui-headerInner { grid-template-columns: auto minmax(0,1fr) auto; padding-inline: 20px; gap: 16px; }
+  .alfred-app-redesign .alfred-ui-brand > span:last-child { display: none; }
+  .alfred-app-redesign .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { padding-inline: 12px; }
+}
