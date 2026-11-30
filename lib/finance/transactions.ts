@@ -43,6 +43,31 @@ export function normalizeDrafts(
   return { ok: true, drafts: normalized };
 }
 
+type Rates = (target: string, sources: string[]) => Promise<Record<string, number> | null>;
+
+/**
+ * Payments in another currency are kept in the person's own at today's rate,
+ * with what was actually paid in the note, so they count on Home, Activity and
+ * Budgets straight away. Null when today's rate can't be read.
+ */
+export async function inOwnCurrency(drafts: TransactionDraft[], currency: string, rates: Rates): Promise<TransactionDraft[] | null> {
+  const foreign = drafts.filter((draft) => draft.currency !== currency).map((draft) => draft.currency);
+  if (!foreign.length) return drafts;
+  const into = await rates(currency, foreign);
+  if (!into) return null;
+  return drafts.map((draft) => {
+    const rate = into[draft.currency];
+    if (draft.currency === currency || !rate) return draft;
+    const paid = `Paid ${draft.currency} ${Number(draft.amount).toFixed(2)}`;
+    return {
+      ...draft,
+      amount: Math.max(0.01, Math.round(Number(draft.amount) * rate * 100) / 100).toFixed(2),
+      currency,
+      notes: draft.notes ? `${draft.notes} · ${paid}` : paid,
+    };
+  });
+}
+
 export async function writeTransactions(input: {
   store: FinanceStore;
   userId: string;

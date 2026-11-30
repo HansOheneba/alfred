@@ -26,7 +26,12 @@ const mocks = vi.hoisted(() => ({
   paymentEntry: vi.fn(),
 }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  redirect: vi.fn(),
+  // Like Next's: lets its own redirect errors through a catch.
+  unstable_rethrow: (error: unknown) => { if ((error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw error; },
+}));
 vi.mock("@/app/signed-in", () => ({ publicAuthConfigured: () => true, signedInAccount: mocks.signedIn, MissingAuthConfig: () => null }));
 vi.mock("@/lib/web/api", () => ({
   requireOwner: mocks.owner,
@@ -252,6 +257,20 @@ describe("Chat server page critical path", () => {
     expect(auth.props.returnTo).toBe(`/chat?payment=${payment.toLowerCase()}`);
     expect(mocks.paymentEntry).not.toHaveBeenCalled();
     expect(mocks.listRecent).not.toHaveBeenCalled();
+  });
+
+  it("lets a new account's redirect to onboarding through instead of showing a sign-in error", async () => {
+    const toOnboarding = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/onboarding;307;" });
+    mocks.signedIn.mockRejectedValue(toOnboarding);
+    const page = suspendedChatPage({ searchParams: Promise.resolve({}) }) as SuspendedPage;
+    await expect(page.props.children.type(page.props.children.props)).rejects.toBe(toOnboarding);
+  });
+
+  it("still shows the sign-in error when the account check itself fails", async () => {
+    mocks.signedIn.mockRejectedValue(new Error("Synthetic auth outage"));
+    const page = suspendedChatPage({ searchParams: Promise.resolve({}) }) as SuspendedPage;
+    const html = renderToStaticMarkup(await page.props.children.type(page.props.children.props));
+    expect(html).toContain("couldn&#x27;t check your sign-in");
   });
 
   it("bounds unknown sign-in readiness and retains a safe GET retry for the same opaque payment", async () => {
