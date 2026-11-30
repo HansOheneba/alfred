@@ -205,6 +205,9 @@ describe("Claude client", () => {
     expect(retry.messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
     expect(retry.messages[1].content).toBe(words);
     expect(retry.messages[2].content).toContain("plain words");
+    // The fix-up comes from the app; the person never saw the first reply, so there's nothing to apologise for.
+    expect(retry.messages[2].content).toContain("not the person");
+    expect(retry.messages[2].content).toContain("don't apologise");
   });
 
   it("still gives up after two replies in plain words", async () => {
