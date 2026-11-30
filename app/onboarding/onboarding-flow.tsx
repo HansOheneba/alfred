@@ -241,14 +241,30 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
   );
 }
 
+/** Signs out in this browser only, so switching accounts here leaves other devices signed in. True once it worked. */
+export async function signOutHere(client: { auth: { signOut: (options: { scope: "local" }) => Promise<{ error: unknown }> } }): Promise<boolean> {
+  try {
+    const { error } = await client.auth.signOut({ scope: "local" });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /** "0 Welcome": Alfred in rings, Meet Alfred., Get started, and a way out for someone who already has an account. */
 function Welcome({ active, className, onStart }: { active: boolean; className: string; onStart: () => void }) {
   const [look, setLook] = useState<{ x: number; y: number } | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
   const haveAccount = async () => {
     setLeaving(true);
-    try { await createSupabaseBrowserClient().auth.signOut(); } catch { /* signed out on the server either way */ }
+    setFailed(false);
+    if (!(await signOutHere(createSupabaseBrowserClient()))) {
+      setLeaving(false);
+      setFailed(true);
+      return;
+    }
     router.replace("/login");
     router.refresh();
   };
@@ -273,6 +289,7 @@ function Welcome({ active, className, onStart }: { active: boolean; className: s
         <p>Keeps track of <strong>every payment</strong> you mention.</p>
       </div>
       <div className="actions">
+        {failed ? <p className="err" role="alert">Alfred couldn&apos;t sign you out. Try again.</p> : null}
         <button type="button" className="btn primary" onClick={onStart}>Get started</button>
         <button type="button" className="btn ghost" disabled={leaving} onClick={() => void haveAccount()}>I already have an account</button>
       </div>
