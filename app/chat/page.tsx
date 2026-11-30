@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 
 import { ChatPanel } from "@/app/chat/chat-panel";
@@ -35,7 +35,11 @@ function ChatLoading() {
 async function SignedInHome({ searchParams }: { searchParams: ChatSearchParams }) {
   const params = await searchParams;
   const paymentId = paymentLinkId(params.payment);
-  const account = await chatReadDeadline(signedInAccount(), 8000).catch(() => ({ kind: "error" as const, message: "Alfred couldn't check your sign-in. Please reload to try again." }));
+  const account = await chatReadDeadline(signedInAccount(), 8000).catch((error: unknown) => {
+    // signedInAccount sends someone new to onboarding by throwing a redirect; let it through.
+    unstable_rethrow(error);
+    return { kind: "error" as const, message: "Alfred couldn't check your sign-in. Please reload to try again." };
+  });
   if (account.kind === "signed-out") {
     // Keep the opaque notification locator through the normal OTP/password
     // sign-in. No financial content is read before authentication.

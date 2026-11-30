@@ -28,6 +28,21 @@ const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
 /** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
 const editable = (row: LedgerRow) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
 const method = (row: LedgerRow) => row.paymentMethod.trim() || "Manual / cash";
+
+/** A payment row as it reads after a saved edit, so the list changes before it reloads. */
+export function editedRow(row: LedgerRow, changes: { transactionType?: string; amount: string; description?: string; category?: string; date?: string; paymentMethod?: string }): LedgerRow {
+  const minor = Math.round(Number(changes.amount.replace(/,/g, "")) * 100);
+  return {
+    ...row,
+    type: changes.transactionType === "income" || changes.transactionType === "expense" ? changes.transactionType : row.type,
+    minor,
+    amount: (minor / 100).toFixed(2),
+    description: changes.description ?? row.description,
+    category: changes.category ?? row.category,
+    date: changes.date ?? row.date,
+    paymentMethod: changes.paymentMethod ?? row.paymentMethod,
+  };
+}
 const signed = (row: LedgerRow) => (row.type === "income" ? "+" : "−") + money(row.minor, row.currency);
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -149,9 +164,11 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const filterButton = useRef<HTMLButtonElement>(null);
   const closeFilters = useCallback(() => setFiltering(false), []);
 
-  const changed = useCallback(() => {
+  const changed = useCallback((edited?: LedgerRow) => {
     setOpen(null);
     setEditing(null);
+    // An edit shows at once; the reload below then brings totals and order up to date.
+    if (edited) setList((current) => ({ ...current, rows: current.rows.map((row) => (row.id === edited.id ? edited : row)) }));
     void reload(query);
     router.refresh();
   }, [query, reload, router]);
@@ -172,7 +189,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
           onOpen={setOpen}
         />
         <div ref={sentinel} />
-        {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
+        {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
         {editing ? <Edit row={editing} today={today} web={false} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
       </div>
     );
@@ -264,10 +281,10 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {busy && list.rows.length ? <p className="loading" role="status">Loading…</p> : null}
 
-      {nothingYet ? <div className="w-only"><AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} /></div> : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={changed} />}
+      {nothingYet ? <div className="w-only"><AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} /></div> : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} />}
 
       {web ? null : filters}
-      {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={changed} /> : null}
+      {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
       {editing ? <Edit row={editing} today={today} web={web} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
     </div>
   );
@@ -608,7 +625,7 @@ function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRo
   );
 }
 
-function Edit({ row, today, web, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; web: boolean; categories: string[]; methods: string[]; onClose: () => void; onSaved: () => void }) {
+function Edit({ row, today, web, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; web: boolean; categories: string[]; methods: string[]; onClose: () => void; onSaved: (edited: LedgerRow) => void }) {
   const categoryLook = useCategoryLook();
   const [type, setType] = useState(row.type);
   const [amount, setAmount] = useState((row.minor / 100).toFixed(2));
@@ -639,7 +656,7 @@ function Edit({ row, today, web, categories, methods, onClose, onSaved }: { row:
     const response = await fetch("/api/transactions", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id, changes: { ...changes, ...style } }) }).catch(() => null);
     const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     setBusy(false);
-    if (response?.ok && body?.ok) onSaved();
+    if (response?.ok && body?.ok) onSaved(editedRow(row, { ...changes, amount: changes.amount ?? row.amount }));
     else setError(body?.text || "That change could not be saved.");
   };
 

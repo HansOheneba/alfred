@@ -44,9 +44,11 @@ import { readReportingTransactions, type FinanceStore } from "@/lib/finance/stor
 import {
   describeCandidates,
   findCandidates,
+  inOwnCurrency,
   normalizeDrafts,
   writeTransactions,
 } from "@/lib/finance/transactions";
+import { ratesInto } from "@/lib/money/convert";
 import type { TransactionDraft, TransactionRecord } from "@/lib/finance/types";
 import type { InvestmentStore } from "@/lib/investments/store";
 import { addInvestment, getInvestments, investMoney, updateInvestment } from "@/lib/investments/actions";
@@ -90,6 +92,8 @@ export type ActionContext = {
   conversation?: ConversationContext | null;
   /** Money lent out. Loan actions say they're unavailable without it. */
   loans?: LoanStore | null;
+  /** Today's exchange rates (tests pass their own); defaults to the live rates. */
+  rates?: (target: string, sources: string[]) => Promise<Record<string, number> | null>;
   /** Investments: what the person holds and the money they put in. */
   investments?: InvestmentStore | null;
   /** What the person told Alfred about people. */
@@ -364,6 +368,9 @@ async function createTransactions(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const normalized = normalizeDrafts(action.transactions, ctx.profile, today, await readCategories(ctx.store, ctx.profile.profileId));
   if (!normalized.ok) return { kind: "text", text: normalized.message };
+  const drafts = await inOwnCurrency(normalized.drafts, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
+  if (!drafts) return { kind: "text", text: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
+  normalized.drafts = drafts;
   const needsConfirm = ctx.confirmTransactions === "always" || !action.explicit;
   if (needsConfirm) {
     return saveConfirmation(

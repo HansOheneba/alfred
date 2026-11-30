@@ -214,10 +214,13 @@ export async function saveAccountSettings(
       return { ok: false, message: "Your Telegram ID is locked because Alfred has already received a message from it." };
     }
   }
-  // Everything saved moves into the chosen currency at today's rates, so a
-  // switch never hides earlier payments or budgets.
-  const conversion = await convertSavedMoney(settings, ownerId, next.currency);
-  if (!conversion.ok && next.currency !== current.currency) return { ok: false, message: conversion.text };
+  // A currency switch moves everything saved into the new one at today's
+  // rates, so it never hides earlier payments or budgets. Other saves leave
+  // amounts alone.
+  if (next.currency !== current.currency) {
+    const conversion = await convertSavedMoney(settings, ownerId, next.currency);
+    if (!conversion.ok) return { ok: false, message: conversion.text };
+  }
   await query(
     settings,
     `update public.profiles

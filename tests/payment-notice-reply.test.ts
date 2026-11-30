@@ -16,6 +16,9 @@ import { expense, profile } from "./helpers";
 
 const NOW = new Date("2026-11-03T12:00:00.000Z");
 
+// A fixed rate instead of the live one: 1 USD is 12 GHS here.
+vi.mock("@/lib/money/convert", () => ({ ratesInto: async (target: string, sources: string[]) => Object.fromEntries(sources.filter(code => code !== target).map(code => [code, 12])) }));
+
 function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promise<InterpretedAction>) {
   const owner = profile(42);
   const bank = new MemoryBankStore();
@@ -253,7 +256,8 @@ describe("replying to a proactive payment-purpose question", () => {
   it.each([
     ["I spent 30 on lunch", "30.00", "GHS", "lunch"],
     ["I just spent GHS 30.50 on lunch", "30.50", "GHS", "lunch"],
-    ["I spent 30 USD on transport", "30.00", "USD", "transport"],
+    // Kept in their own currency at today's rate, with what was paid in the note.
+    ["I spent 30 USD on transport", "360.00", "GHS", "transport"],
   ])("accepts a narrowly grounded independent expense after a closed notice (%s)", async (text, amount, currency, description) => {
     const state = setup(() => { throw new Error("The grounded new-expense request must not need a model"); });
     const target = await state.payment(1, { status: "recorded" });
@@ -951,7 +955,9 @@ describe("separate requests after a closed outgoing notice", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
     const yes = { text: "yes", clientId: `closed-out-income-yes-${currency}-${date}`, replyToPayment: null };
     await handleProfileTurn(state.owner, yes, state.deps); await handleProfileTurn(state.owner, yes, state.deps);
-    expect((await state.store.listTransactions(state.owner.profileId)).filter(row => row.type === "income")).toMatchObject([{ amount: "500.00", currency, transactionDate: date, category: "Salary" }]);
+    expect((await state.store.listTransactions(state.owner.profileId)).filter(row => row.type === "income")).toMatchObject([currency === "USD"
+      ? { amount: "6000.00", currency: "GHS", notes: "Paid USD 500.00", transactionDate: date, category: "Salary" }
+      : { amount: "500.00", currency, transactionDate: date, category: "Salary" }]);
     expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
   });
 
