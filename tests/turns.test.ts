@@ -188,17 +188,24 @@ describe("a turn", () => {
 });
 
 describe("which model reads a message", () => {
-  it("keeps plain logging on the everyday model", () => {
-    for (const text of ["uber 35", "spent 50 on food", "salary 5000", "hi", "kfc 120 momo"]) {
+  it("keeps plain logging and lookups on the everyday model", () => {
+    for (const text of [
+      "uber 35", "spent 50 on food", "salary 5000", "hi", "kfc 120 momo",
+      "how much did I spend on food this month", "food total?", "what did I spend yesterday",
+      "show my payments this week", "compare food and transport", "when did I last pay for data?",
+    ]) {
       expect(actionsMayNeedCare(text), text).toBe(false);
     }
   });
 
-  it("sends questions, corrections, money between people and planning to the stronger model", () => {
+  it("sends judgement questions, corrections, money between people and planning to the stronger model", () => {
     for (const text of [
-      "how much did I spend on food this month",
-      "food total?",
+      "why is my spending so high this month?",
+      "should I cut back on eating out",
+      "what if I spend 200 less on data",
       "no, that was 45",
+      "that was incoming, not outgoing",
+      "That was a loan to Jesse",
       "change the uber to transport",
       "Cyril owes me 200 for fibre",
       "Grace paid me back 150",
