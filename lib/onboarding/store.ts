@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseSettings } from "@/lib/config";
 import { zonedYmd } from "@/lib/finance/dates";
 import { parseMinute } from "@/lib/accounts/settings-store";
+import { convertSavedMoney } from "@/lib/money/convert";
 import { query } from "@/lib/supabase/connection";
 import { bracketFor, startingBudgets, type InvestChoice, type OnboardingAnswers } from "./answers";
 
@@ -37,7 +38,14 @@ export async function saveOnboarding(input: {
     [ownerId],
   );
   if (!status[0]) throw new Error("Your profile is not ready yet.");
-  const { currency, timezone } = status[0];
+  const { timezone } = status[0];
+  let currency = status[0].currency;
+  if (answers.currency && answers.currency !== currency) {
+    // Anything already saved moves to the new currency, as a switch in Settings does.
+    const conversion = await convertSavedMoney(input.settings, ownerId, answers.currency);
+    if (!conversion.ok) throw new Error(conversion.text);
+    currency = answers.currency;
+  }
   const bracket = answers.incomeAmount ? bracketFor(Number(answers.incomeAmount)) : answers.incomeBracket;
   const budgets = startingBudgets({ ...answers, incomeBracket: bracket });
   const period = zonedYmd(now, timezone).slice(0, 7);
@@ -53,7 +61,7 @@ export async function saveOnboarding(input: {
     input.settings,
     `with profile as (
        update public.profiles
-          set income_bracket = $2, income_amount = $3::numeric, money_places = $4::text[], invest_choice = $5,
+          set income_bracket = $2, income_amount = $3::numeric, money_places = $4::text[], invest_choice = $5, currency = $15,
               onboarded_at = coalesce(onboarded_at, $6::timestamptz), updated_at = $6::timestamptz
         where id = $1
         returning id

@@ -199,6 +199,13 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     await expect(db.query("update public.profiles set money_places=array['crypto'] where id=$1::uuid", [OWNER])).rejects.toThrow();
   });
 
+  it("saves the currency they chose first, with their starting budgets in it", async () => {
+    const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ currency: "USD", budgets: ["rent"] }), now: new Date("2026-11-29T09:00:00Z") });
+    expect(saved.budgets).toMatchObject([{ category: "Rent & home", currency: "USD" }]);
+    expect((await db.query<{ currency: string }>("select currency from public.profiles where id=$1::uuid", [OWNER])).rows[0].currency).toBe("USD");
+    expect((await db.query<{ currency: string }>("select currency from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([{ currency: "USD" }]);
+  });
+
   it("gives the profile Alfred loads the onboarding answers", async () => {
     await saveOnboarding({ settings, ownerId: OWNER, answers: answers(), now: new Date("2026-11-29T09:00:00Z") });
     const profile = await createSupabaseAccountDirectory(settings).loadOwner(OWNER);

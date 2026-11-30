@@ -114,6 +114,17 @@
 .alfred-onboarding .choices.gone{opacity:0;transform:scale(.96) translateY(8px)}
 .alfred-onboarding .choices .foot{padding:10px 12px 12px;border-top:1px solid var(--line)}
 .alfred-onboarding .choices .foot .btn{height:48px;width:100%;font-size:16px;line-height:24px}
+/* "0b Currency": each money its own rounded row; the chosen one is tinted with a purple edge. */
+.alfred-onboarding .choices.currency{display:flex;flex-direction:column;gap:8px;padding:12px}
+.alfred-onboarding .choices.currency .choice{border:1px solid var(--line);border-radius:18px;padding:8px 16px 8px 14px;gap:12px}
+.alfred-onboarding .choices.currency .choice.sel{border:2px solid var(--accent);padding:7px 15px 7px 13px;background:var(--accent-soft)}
+.alfred-onboarding .choices.currency .choice.sel .tile{transform:none}
+.alfred-onboarding .choices.currency .tile.sym{border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:600;line-height:16px}
+.alfred-onboarding .choices.currency .tile.sym .i{font-size:20px;color:var(--muted)}
+.alfred-onboarding .choices.currency .choice.sel .tile.sym{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .choices.currency .find{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:18px;color:var(--muted);font-size:20px}
+.alfred-onboarding .choices.currency .find input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:16px;line-height:24px;color:var(--ink)}
+.alfred-onboarding .choices.currency .foot{padding:4px 0 0;border-top:0}
 
 /* income orb */
 .alfred-onboarding .income{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px 18px 16px;display:grid;gap:14px;animation:ob-rise .6s var(--out) both;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}

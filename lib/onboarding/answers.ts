@@ -44,6 +44,8 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const checkIn = z.strictObject({ enabled: z.boolean(), time });
 
 export const onboardingAnswersSchema = z.strictObject({
+  /** The money they use day to day, the first question. Older clients leave it out. */
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
   incomeBracket: z.enum(INCOME_BRACKETS),
   /** Set when they typed an exact amount instead of using the slider. */
   incomeAmount: z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0).nullable(),
