@@ -85,14 +85,18 @@ export async function interpretMessage(
   const userText = request.text.slice(0, LIMITS.maxUserTextChars);
   const messages: ChatMessage[] = [{ role: "system", content: stable }, { role: "system", content: perTurn }, ...conversationTurns(request.history ?? []), { role: "user", content: userText }];
   let first = "";
+  let words = "";
   try {
     first = await complete(turnSettings, messages, {}, fetchImpl);
   } catch (error) {
     if (outage(error)) return afterOutage(error, settings, turnSettings, messages, today, fetchImpl);
     if (!(error instanceof AiError) || error.code !== "invalid") throw error;
+    if (error instanceof PlainWordsReply) words = error.words;
   }
   const parsed = parseModelOutput(first, { today });
   if (parsed.success) return parsed.data;
+  // Shown its own reply and what was wrong with it, the model fixes the shape
+  // instead of guessing again, so a reply in plain words keeps what it said.
   const retryMessages: ChatMessage[] = first
     ? [
         ...messages,
@@ -102,7 +106,16 @@ export async function interpretMessage(
           content: `That JSON did not match the schema (${parsed.issue}). Return one corrected JSON object using the field shapes in the instructions.`,
         },
       ]
-    : messages;
+    : words
+      ? [
+          ...messages,
+          { role: "assistant", content: words },
+          {
+            role: "user",
+            content: "That reply was plain words, not JSON. Return it as one JSON object using the field shapes in the instructions: if it answers the message, put it in a chat action's message.",
+          },
+        ]
+      : messages;
   const retry = await attempt(turnSettings, retryMessages, {}, today, fetchImpl, complete);
   if (retry.success) return retry.data;
   // A last try on the everyday model, when this turn asked for a different one.
@@ -112,6 +125,13 @@ export async function interpretMessage(
   }
   // The schema issue (field paths and messages, never the user's words) is what the logs need to explain a fallback.
   throw new AiError("invalid", `Claude returned an invalid finance action (${retry.issue}).`);
+}
+
+/** A reply in plain words with no JSON in it. The words stay out of messages and logs. */
+export class PlainWordsReply extends AiError {
+  constructor(readonly words: string) {
+    super("invalid", "Claude answered in plain words, not JSON.");
+  }
 }
 
 /** Claude being down or too slow, as opposed to a reply that couldn't be used. */
@@ -292,7 +312,10 @@ export async function chatCompletion(
   const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();
   // Claude has no JSON mode here, so take the object out of anything wrapped around it.
   const start = text.indexOf("{"), end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new AiError("invalid", "Claude returned empty JSON.");
+  if (start === -1 || end <= start) {
+    if (text) throw new PlainWordsReply(text.slice(0, 2_000));
+    throw new AiError("invalid", "Claude returned empty JSON.");
+  }
   const content = text.slice(start, end + 1);
   if (content.length > 12_000) throw new AiError("invalid", "Claude returned too much JSON.");
   return content;
