@@ -15,6 +15,7 @@ import { durableBudgetMath,durablePlanningLedger,loadDurablePlanning } from "./d
 import { readDurableAccountFacts,readDurableBudgetSpending } from "./durable-secondary";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import { addDays } from "@/lib/finance/dates";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 export type SettingsBudgets = Pick<Ledger, "today" | "currency" | "budgets">;
 export type SettingsGoals = Pick<Ledger, "currency" | "goals">;
@@ -60,11 +61,11 @@ export async function loadSettingsGoals(profile: UserProfile, settings: StudioSe
 export async function loadSettingsBank(profile: UserProfile, settings: StudioSettings): Promise<SettingsBank> {
   const ownerId = profile.profileId;
   if(durableDisplayEnabled()){
-    const [held,metadata]=await Promise.all([createSupabaseBankStore(settings.supabase).listMessages(ownerId,'needs_label'),loadLedgerBankMetadata(settings.supabase,ownerId)]);
+    const [held,metadata]=await Promise.all([(bankTextsOn() ? createSupabaseBankStore(settings.supabase).listMessages(ownerId, "needs_label") : Promise.resolve([])),loadLedgerBankMetadata(settings.supabase,ownerId)]);
     const selected=held.slice(0,20),projected=await readDurableAccountFacts(settings.supabase,ownerId,selected.map(row=>`bank:${row.id}`));
     if(projected){const review=new Set(projected.data.reviewIds);return {currency:profile.currency,bank:{...metadata,needsLabel:selected.filter(row=>review.has(`bank:${row.id}`)).map(row=>({id:row.id,direction:row.direction,amount:row.amount,currency:row.currency,counterparty:row.counterparty,occurredAt:row.occurredAt,question:labelQuestion(row,profile.timezone,profile.preferredName)}))}};}
   }
-  const [held, metadata, accounting] = await Promise.all([createSupabaseBankStore(settings.supabase).listMessages(ownerId, "needs_label"), loadLedgerBankMetadata(settings.supabase, ownerId), loadAccountingReadModel(settings.supabase, ownerId)]);
+  const [held, metadata, accounting] = await Promise.all([(bankTextsOn() ? createSupabaseBankStore(settings.supabase).listMessages(ownerId, "needs_label") : Promise.resolve([])), loadLedgerBankMetadata(settings.supabase, ownerId), loadAccountingReadModel(settings.supabase, ownerId)]);
   const review = new Set(accounting.state.movements.filter(item => item.status === "review").map(item => item.id));
   const needsLabel = held.slice(0, 20).filter(item => review.has(`bank:${item.id}`)).map(item => ({ id: item.id, direction: item.direction, amount: item.amount, currency: item.currency, counterparty: item.counterparty, occurredAt: item.occurredAt, question: labelQuestion(item, profile.timezone, profile.preferredName) }));
   return { currency: profile.currency, bank: { ...metadata, needsLabel } };

@@ -36,6 +36,7 @@ import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { createSupabaseInvestmentStore, type InvestmentStore } from "@/lib/investments/store";
 import { ACCOUNT_RULE_INTENT_GUIDANCE, createAccountRuleBotDeps, handleAccountRuleBotCommand, isAccountRuleCommand, isScopedAccountRuleIntent, type AccountRuleBotDeps } from "@/lib/account-rules/bot-command";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 export const STUDIO_CHAT_ID = 0;
 
@@ -389,15 +390,15 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     },
     messages: createSupabaseMessageLog(settings.supabase),
     voice: createVoice(settings.ai),
-    bank: createSupabaseBankStore(settings.supabase),
+    bank: bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: createSupabaseLoanStore(settings.supabase),
     investments: createSupabaseInvestmentStore(settings.supabase),
     people: createSupabasePeopleStore(settings.supabase),
     notebook: createSupabaseNotebookStore(settings.supabase),
     learning: createSupabaseLearningLog(settings.supabase),
     accountRuleCommands: createAccountRuleBotDeps(settings.supabase),
-    transferConversations: createTransferConversationDeps(settings.supabase),
-    paymentResolutions: createPaymentResolutionDeps(settings.supabase),
-    sorting: createSupabaseSorter(settings.supabase),
+    transferConversations: bankTextsOn() ? createTransferConversationDeps(settings.supabase) : null,
+    paymentResolutions: bankTextsOn() ? createPaymentResolutionDeps(settings.supabase) : null,
+    sorting: bankTextsOn() ? createSupabaseSorter(settings.supabase) : null,
   };
 }

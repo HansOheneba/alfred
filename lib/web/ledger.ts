@@ -16,6 +16,7 @@ import { drawChart, type DrawnChart } from "@/lib/finance/charts";
 import { createSupabasePinStore } from "@/lib/finance/pins";
 import { logError } from "@/lib/log";
 import { loadLedgerBankMetadata } from "./ledger-bank-metadata";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 export type LedgerBudget = {
   budgetId: string;
@@ -166,7 +167,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
 async function loadBank(settings: StudioSettings, profile: UserProfile): Promise<LedgerBank> {
   const bank = createSupabaseBankStore(settings.supabase);
   const [held, metadata] = await Promise.all([
-    bank.listMessages(profile.profileId, "needs_label"),
+    bankTextsOn() ? bank.listMessages(profile.profileId, "needs_label") : Promise.resolve([]),
     loadLedgerBankMetadata(settings.supabase, profile.profileId),
   ]);
   return {

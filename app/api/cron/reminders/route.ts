@@ -14,6 +14,7 @@ import { query } from "@/lib/supabase/connection";
 import { logError } from "@/lib/log";
 import { deliverDueReminders } from "@/lib/reminders/deliver";
 import { createTelegramClient, type TelegramSender } from "@/lib/telegram/client";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 export const maxDuration = 60;
 
@@ -31,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
       now: new Date(),
       send: (chatId, text) => telegram.sendMessage(chatId, text),
     });
-    const asked = await askHeldBankQuestions(settings.supabase, telegram).catch((error) => {
+    const asked = !bankTextsOn() ? 0 : await askHeldBankQuestions(settings.supabase, telegram).catch((error) => {
       logError("bank_questions", error);
       return 0;
     });

@@ -5,6 +5,7 @@ import { createSupabaseBankStore } from "@/lib/bank/store";
 import { newTransactionId } from "@/lib/finance/ids";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 const labelBody = z.object({
   messageId: z.string().uuid(),
@@ -17,6 +18,7 @@ const labelBody = z.object({
 
 /** Labels a held bank payment from the website, the same way a Telegram button does. */
 export async function POST(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const body = await readBody(request, labelBody);

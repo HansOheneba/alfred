@@ -2,6 +2,7 @@ import { collectorHealthOwner, loadCollectorHealth, parseCollectorHealth, readCo
 import { collectorRequestAllowed, logCollectorRejection } from "@/lib/bank/collector-requests";
 import { getDatabaseSettings } from "@/lib/env";
 import { requireOwner } from "@/lib/web/api";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 export const maxDuration = 10;
 function answer(value: unknown, status = 200): Response {
@@ -10,6 +11,7 @@ function answer(value: unknown, status = 200): Response {
 
 /** Browser status is visible only through the signed-in account, never a device ID/key. */
 export async function GET(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   if (new URL(request.url).search) return answer({ ok: false, text: "Use the signed-in Automations page." }, 400);
   try {
     const owner = await requireOwner();
@@ -21,6 +23,7 @@ export async function GET(request: Request): Promise<Response> {
 
 /** A native, already-connected Mac reports counts only; this cannot ingest SMS. */
 export async function POST(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   if (new URL(request.url).search) {
     logCollectorRejection("health", "invalid_request");
     return answer({ ok: false, text: "Collector status must not include URL parameters." }, 400);

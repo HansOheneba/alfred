@@ -11,6 +11,7 @@ import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
 import { checkinSenders } from "@/lib/reminders/checkin-senders";
 import { deliverBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { createTelegramClient } from "@/lib/telegram/client";
+import { bankTextsOn } from "@/lib/bank/switch";
 export const maxDuration=60;
 export async function POST(request:Request):Promise<Response> {
   const expected=process.env.ALFRED_NOTIFICATION_CRON_SECRET?.trim();
@@ -23,7 +24,7 @@ export async function POST(request:Request):Promise<Response> {
   try{
     const deadlineAt=Date.now()+55_000;
     settings=getDatabaseSettings();
-    const mentionsRecovered=await recoverAllIncomingPaymentMentions(settings).catch(()=>{
+    const mentionsRecovered=!bankTextsOn()?0:await recoverAllIncomingPaymentMentions(settings).catch(()=>{
       logError("notification_mentions_recovery",new Error("Private payment mention recovery could not complete."));
       // One heartbeat covers both recovery tasks. A partial run must remain
       // unhealthy so settings and new push opt-ins cannot claim full recovery.

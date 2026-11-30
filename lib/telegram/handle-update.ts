@@ -41,6 +41,7 @@ import { welcomeFor } from "@/lib/conversation/welcome";
 import { userFacingError, UNLINKED_TEXT } from "@/lib/telegram/messages";
 import { createSupabaseInvestmentStore, type InvestmentStore } from "@/lib/investments/store";
 import { ACCOUNT_RULE_INTENT_GUIDANCE, createAccountRuleBotDeps, handleAccountRuleBotCommand, isScopedAccountRuleIntent, type AccountRuleBotDeps } from "@/lib/account-rules/bot-command";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 export type HandlerDeps = {
   bills?: BillStore | null;
@@ -440,7 +441,7 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
     accounts,
     messages: settings.supabase ? createSupabaseMessageLog(settings.supabase) : null,
     voice: settings.ai ? createVoice(settings.ai, fetchImpl) : null,
-    bank: settings.supabase ? createSupabaseBankStore(settings.supabase) : null,
+    bank: settings.supabase && bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: settings.supabase ? createSupabaseLoanStore(settings.supabase) : null,
     investments: settings.supabase ? createSupabaseInvestmentStore(settings.supabase) : null,
     people: settings.supabase ? createSupabasePeopleStore(settings.supabase) : null,
@@ -453,7 +454,7 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
           return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google }, fetchImpl);
         }
       : null,
-    bankScreenshot: settings.supabase ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,
+    bankScreenshot: settings.supabase && bankTextsOn() ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,
     createId: newTransactionId,
     createActionId: newActionId,
   };

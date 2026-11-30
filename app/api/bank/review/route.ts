@@ -7,6 +7,7 @@ import { newTransactionId } from "@/lib/finance/ids";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 import { createSupabaseInvestmentStore } from "@/lib/investments/store";
+import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 /** How long the review page's "Undo" can reverse the last batch, matching "undo" in chat. */
 const UNDO_WINDOW_MS = 30 * 60_000;
@@ -29,6 +30,7 @@ const reviewBody = z.discriminatedUnion("action", [
  * the last batch. Labels from here and from chat share one undo.
  */
 export async function POST(request: Request): Promise<Response> {
+  if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const body = await readBody(request, reviewBody);

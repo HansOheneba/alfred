@@ -4,6 +4,7 @@ import { classifyPayee } from "@/lib/bank/payees";
 import { createSupabaseBankStore } from "@/lib/bank/store";
 import type { StudioSettings, UserProfile } from "@/lib/config";
 import { createSupabaseLoanStore, findPerson, loanBalances } from "@/lib/finance/loans";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 /** One payment waiting for a label, as the review page shows it. */
 export type ReviewItem = {
@@ -28,7 +29,7 @@ export type ReviewItem = {
 
 export async function loadReview(profile: UserProfile, settings: StudioSettings): Promise<ReviewItem[]> {
   const [held, loans] = await Promise.all([
-    createSupabaseBankStore(settings.supabase).listMessages(profile.profileId, "needs_label"),
+    (bankTextsOn() ? createSupabaseBankStore(settings.supabase).listMessages(profile.profileId, "needs_label") : Promise.resolve([])),
     createSupabaseLoanStore(settings.supabase).list(profile.profileId),
   ]);
   const all = loanBalances(loans);

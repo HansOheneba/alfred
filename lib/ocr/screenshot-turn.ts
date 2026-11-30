@@ -6,6 +6,7 @@ import { createSupabaseBankStore } from "@/lib/bank/store";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { formatAmount } from "@/lib/finance/money";
 import type { ImageText } from "@/lib/ocr/read-image";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 function line(outcome: IngestOutcome): string {
   const message = outcome.message;
@@ -29,6 +30,7 @@ function line(outcome: IngestOutcome): string {
  * the caller can treat it as an ordinary message (a receipt, say).
  */
 export async function bankScreenshotReply(settings: SupabaseSettings, profile: UserProfile, image: ImageText): Promise<string | null> {
+  if (!bankTextsOn()) return null;
   const parsed = parseBankText(image.text, { now: new Date(), timeZone: profile.timezone });
   if (parsed.length === 0) return null;
   const result = await ingestBankMessages(settings, profile, image.text, { channel: "screenshot" });
