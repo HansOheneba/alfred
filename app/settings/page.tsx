@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
-import { SettingsSkeleton } from "@/app/components/page-skeletons";
+import { SettingsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";

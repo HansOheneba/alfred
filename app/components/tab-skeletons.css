@@ -1,0 +1,42 @@
+/* Each tab while it loads, in the style of "Home · Loading": grey blocks the shape of the page's cards. */
+.tab-loading>div{display:flex;flex-direction:column;gap:24px}
+.tab-block{flex:none;border-radius:24px;background:var(--surface-2);animation:tab-pulse 1.4s ease-in-out infinite}
+.tab-row{display:flex;align-items:center;gap:12px}
+.tab-row>.tab-block{flex:1}
+.tab-block.label{width:120px;height:24px;margin-bottom:-12px;border-radius:999px}
+.tab-block.pill{height:40px;border-radius:999px}
+.tab-block.search{height:48px;border-radius:999px}
+.tab-row>.tab-block.round{flex:none;width:48px;height:48px;border-radius:999px}
+.tab-row.chips>.tab-block{flex:none;width:72px;height:36px;border-radius:999px}
+.tab-block.small{height:84px}
+.tab-block.row{height:76px}
+.tab-block.hero{height:240px;border-radius:28px}
+.tab-block.card{height:148px}
+.tab-block.card.short{height:72px}
+.tab-block.card.tall{height:216px}
+.tab-block.profile{height:88px}
+.tab-block.month{height:132px}
+.tab-row.head>.tab-block.switcher{flex:none;width:184px}
+.tab-row.head>.tab-block.new{flex:none;width:148px;height:48px}
+.tab-grid{display:flex;flex-direction:column;gap:16px}
+@keyframes tab-pulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.tab-block{animation:none}}
+
+/* Phones: Activity's switch sits above the page, so the payments start at the search row. */
+@media (max-width:760px){
+  .tab-loading .w-only{display:none}
+  .tab-loading-budgets .tab-grid>.tab-block:nth-child(n+3){display:none}
+}
+
+@media (min-width:761px){
+  .tab-loading>div{gap:32px}
+  /* The switch floats over the page's top left on the web; the row under it stays empty. */
+  .tab-loading-payments .page-head>.switch-row,.tab-loading-invest .head>.switch-row{visibility:hidden}
+  .tab-loading-invest .head{height:48px}
+  .tab-loading-payments .tab-row.chips{display:none}
+  .tab-loading-payments .tab-block.row{height:56px}
+  .tab-loading-budgets .tab-block.hero{height:256px}
+  .tab-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+  .tab-loading-settings .tab-block.label{width:160px;margin-bottom:-20px}
+  .tab-loading-settings .tab-block.profile{height:106px;border-radius:28px}
+}

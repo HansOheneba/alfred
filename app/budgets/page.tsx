@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
-import { DashboardSkeleton } from "@/app/components/page-skeletons";
+import { BudgetsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
@@ -12,7 +12,7 @@ import { BudgetsScreen } from "./budgets";
 export default function BudgetsPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
-    <Suspense fallback={<AppShell current="budgets" name=""><DashboardSkeleton /></AppShell>}>
+    <Suspense fallback={<AppShell current="budgets" name=""><BudgetsSkeleton /></AppShell>}>
       <Budgets />
     </Suspense>
   );

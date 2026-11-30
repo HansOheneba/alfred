@@ -323,6 +323,9 @@
 }
 .alfred-app-redesign .alfred-production-chat-followUps { scrollbar-width:none; padding-inline:0; }
 .alfred-app-redesign .alfred-production-chat-followUps::-webkit-scrollbar { display:none; }
+/* The conversation, the month beside it and the message box still scroll, without a visible bar. */
+.alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea) { scrollbar-width:none; }
+.alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea)::-webkit-scrollbar { display:none; }
 .alfred-app-redesign .alfred-production-chat-conversation[data-empty="true"] { background:var(--surface); }
 
 /* Web, from "Web / Ask Alfred": the conversation with its days and times on the left, the month beside it on the right,
