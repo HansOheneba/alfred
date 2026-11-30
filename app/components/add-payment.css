@@ -31,3 +31,54 @@
 .alfred-add .swatches button{width:36px;height:36px;border-radius:999px;background:var(--fg);box-shadow:inset 0 0 0 0 var(--surface);transition:box-shadow .15s,transform .15s var(--ease-out,ease-out)}
 .alfred-add .swatches button:active{transform:scale(.94)}
 .alfred-add .swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--surface),0 0 0 2px var(--fg)}
+
+/* Web-only pieces (close buttons, the Amount label, Cancel) stay out of the phone layout. */
+.alfred-add .dialog-head,.alfred-add .amount-field,.alfred-add .actions{display:contents}
+.alfred-add .dialog-head .close,.alfred-add .sheet-title .close,.alfred-add .amount-label,.alfred-add .actions .cancel{display:none}
+
+/* Web: centred dialogs, from "Web / Add transaction · Choose / · Myself / · Not saved" and "Web / New category". */
+@media (min-width:761px){
+  .alfred-add .scrim .sheet{width:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);gap:24px;padding:24px;border:1px solid var(--line);border-radius:28px;box-shadow:var(--card-shadow)}
+  .alfred-add .scrim .grab{display:none}
+  .alfred-add .dialog-head{display:flex;align-items:center;gap:12px}
+  .alfred-add .dialog-head h2{flex:1;min-width:0}
+  .alfred-add .sheet .close{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:999px;background:var(--surface-2);color:var(--ink);font-size:18px;transition:transform .15s var(--ease-out,ease-out)}
+  .alfred-add .sheet .close:active{transform:scale(.94)}
+  .alfred-add .choose{padding-bottom:0}
+  .alfred-add .option{padding:20px}
+
+  /* The form: a 520px card over the scrim instead of a full page */
+  .alfred-add .page{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
+  .alfred-add .page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow);animation:activity-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+  .alfred-add .page .top h2{flex:1;min-width:0}
+  .alfred-add .page .top .round.big{order:1;width:36px;height:36px;border:0;background:var(--surface-2);font-size:18px}
+  .alfred-add .page .segment button{border:1px solid transparent}
+  .alfred-add .page .segment button[aria-pressed=true]{border-color:var(--line)}
+  .alfred-add .amount-field{display:flex;flex-direction:column;gap:8px}
+  .alfred-add .amount-label{display:block;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+  .alfred-add .page .amount-input{justify-content:flex-start;align-items:center;gap:8px;padding:13px 17px;border:1px solid var(--line);border-radius:16px;background:var(--surface);cursor:text}
+  .alfred-add .page .amount-input:focus-within{padding:12px 16px;border:2px solid var(--accent)}
+  .alfred-add .page .amount-input input{font-size:32px !important;line-height:40px}
+  .alfred-add .page-inner>.field-block>input,.alfred-add .page-inner>.pair .field-block>:is(input,select){height:46px;font-size:14px;letter-spacing:-.1px}
+  .alfred-add .page-inner>fieldset>legend{margin-bottom:8px}
+  .alfred-add .page .pick{align-items:flex-start}
+  .alfred-add .page .pick button.with-tile{padding:6px 12px 6px 6px}
+  .alfred-add .page .pick button.new{padding:6px 12px 6px 10px}
+  .alfred-add .page-inner>.grow{display:none}
+  .alfred-add .actions{display:flex;justify-content:flex-end;gap:12px}
+  .alfred-add .actions .btn{padding:0 16px 0 12px}
+  .alfred-add .actions .btn.cancel{display:grid;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
+
+  /* New category opens in place of the form, over the same scrim */
+  .alfred-add .page-inner:has(>.scrim){visibility:hidden}
+  .alfred-add .page-inner>.scrim{visibility:visible;background:none;animation:none}
+  .alfred-add .scrim .sheet:has(.icon-grid){width:480px;border:0;box-shadow:0 10px 32px -6px rgba(20,59,41,.14)}
+  .alfred-add .sheet .sheet-title .close{display:grid}
+  .alfred-add .name-input{padding:0 16px 0 8px}
+  .alfred-add .field-block .name-input input{font-size:14px;letter-spacing:-.1px}
+  .alfred-add .icon-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .alfred-add .icon-grid button{width:48px;height:40px;aspect-ratio:auto}
+  .alfred-add .swatches{justify-content:flex-start;gap:10px}
+  .alfred-add .swatches button{padding:5px;background-clip:content-box;box-sizing:border-box;box-shadow:none}
+  .alfred-add .swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--fg)}
+}

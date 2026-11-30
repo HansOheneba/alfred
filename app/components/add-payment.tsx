@@ -46,7 +46,10 @@ export function AddPayment({ currency, today, used = [], methods = [], onSaved }
 export function ChooseSheet({ onClose, onMyself }: { onClose: () => void; onMyself: () => void }) {
   return (
     <Sheet label="Add a transaction" onClose={onClose}>
-      <h2 className="choose-title">Add a transaction</h2>
+      <div className="dialog-head">
+        <h2 className="choose-title">Add a transaction</h2>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+      </div>
       <div className="choose">
         <Link href="/chat" className="option alfred" onClick={onClose}>
           <AlfredAvatar sizeClass="size-12" sizes="48px" loading="eager" />
@@ -141,10 +144,13 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
         <button type="button" aria-pressed={type === "expense"} onClick={() => { setType("expense"); setCategory(""); }}>Spent</button>
         <button type="button" aria-pressed={type === "income"} onClick={() => { setType("income"); setCategory(""); }}>Received</button>
       </div>
-      <label className="amount-input">
-        <span>{currency}</span>
-        <input inputMode="decimal" aria-label="Amount" placeholder="0.00" autoFocus style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
-      </label>
+      <div className="amount-field">
+        <span className="amount-label" aria-hidden="true">Amount</span>
+        <label className="amount-input">
+          <span>{currency}</span>
+          <input inputMode="decimal" aria-label="Amount" placeholder="0.00" autoFocus style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </label>
+      </div>
       <label className="field-block">
         <span>What was it?</span>
         <input value={description} maxLength={200} onChange={(event) => setDescription(event.target.value)} />
@@ -180,7 +186,10 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
           {error === "Couldn’t save" ? <button type="button" disabled={busy} onClick={() => void save()}>Try again</button> : null}
         </div>
       ) : null}
-      <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
+      <div className="actions">
+        <button type="button" className="btn cancel" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
+      </div>
       {making ? (
         <NewCategorySheet
           type={type}
@@ -218,7 +227,10 @@ export function NewCategorySheet({ type, taken, onClose, onAdd, initialName = ""
   const existing = taken.find((item) => item.toLowerCase() === clean.toLowerCase());
   return (
     <Sheet label="New category" onClose={onClose}>
-      <div className="sheet-title"><h2>New category</h2></div>
+      <div className="sheet-title">
+        <h2>New category</h2>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
+      </div>
       <label className="field-block">
         <span>Name</span>
         <span className="name-input">
@@ -238,14 +250,17 @@ export function NewCategorySheet({ type, taken, onClose, onAdd, initialName = ""
           {CATEGORY_TONES.map((item) => <button key={item} type="button" aria-label={item} aria-pressed={tone === item} style={toneStyle(item) as CSSProperties} onClick={() => setTone(item)} />)}
         </div>
       </fieldset>
-      <button
-        type="button"
-        className="btn"
-        disabled={!clean}
-        onClick={() => existing ? onAdd({ name: existing, icon, tone }) : onAdd({ name: clean, icon, tone })}
-      >
-        Add category
-      </button>
+      <div className="actions">
+        <button type="button" className="btn cancel" onClick={onClose}>Cancel</button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!clean}
+          onClick={() => existing ? onAdd({ name: existing, icon, tone }) : onAdd({ name: clean, icon, tone })}
+        >
+          Add category
+        </button>
+      </div>
     </Sheet>
   );
 }

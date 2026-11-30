@@ -8,6 +8,7 @@ import { AuthScreen } from "@/app/components/auth-screen";
 import { Spinner } from "@/app/components/status";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
+import { Icon } from "@/app/onboarding/parts";
 import type { OtpVerifyType } from "@/lib/auth/issue-otp";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
@@ -26,15 +27,21 @@ function isVerifyType(value: string | undefined): value is OtpVerifyType {
   return value === "magiclink" || value === "signup";
 }
 
-export function AuthForm({ mode, returnTo }: { mode: AuthMode; returnTo?: string }) {
+export function AuthForm({ mode, returnTo, preview }: {
+  mode: AuthMode;
+  returnTo?: string;
+  /** For the design preview only: open on a given screen with sample values. */
+  preview?: { screen: Screen; email: string; code: string };
+}) {
   const router = useRouter();
   const signUp = mode === "sign-up";
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const [email, setEmail] = useState(preview?.email ?? "");
+  const [code, setCode] = useState(preview?.code ?? "");
+  const [codeFocused, setCodeFocused] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [method, setMethod] = useState<Method>("code");
-  const [screen, setScreen] = useState<Screen>("credentials");
+  const [screen, setScreen] = useState<Screen>(preview?.screen ?? "credentials");
   const [recovery, setRecovery] = useState(false);
   const [verifyType, setVerifyType] = useState<OtpVerifyType>("magiclink");
   const [error, setError] = useState("");
@@ -158,14 +165,28 @@ export function AuthForm({ mode, returnTo }: { mode: AuthMode; returnTo?: string
   }
 
   const invalid = error ? true : undefined;
+  const changeEmail = () => {
+    setCode("");
+    clearFeedback();
+    setScreen(recovery ? "recover" : "credentials");
+  };
+  // On the web the code shows as one box per digit, with the next one to fill outlined.
+  const boxes = Math.max(6, code.length);
 
   return (
     <AuthScreen mode={mode}>
       <div key={screen} className="auth-swap">
+        {screen === "verify" ? (
+          <button type="button" className="auth-back auth-only-web" disabled={busy} onClick={changeEmail}>
+            <Icon name="caret-left" />
+            Use a different email
+          </button>
+        ) : null}
         <ScreenHeading screen={screen} method={method} recovery={recovery} signUp={signUp} email={email} />
         {screen === "credentials" && !signUp ? <MethodSwitch method={method} disabled={busy} onChange={chooseMethod} /> : null}
         {screen === "verify" ? (
-          <form className="mt-8 flex flex-col gap-5" onSubmit={onVerify} aria-busy={busy}>
+          <form className="auth-form mt-8 flex flex-col gap-5" onSubmit={onVerify} aria-busy={busy}>
+            <div className="auth-code">
             <Field label="Code" hint="From the email Alfred just sent.">
               <input
                 ref={codeRef}
@@ -181,31 +202,32 @@ export function AuthForm({ mode, returnTo }: { mode: AuthMode; returnTo?: string
                 value={code}
                 aria-invalid={invalid}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+                onFocus={() => setCodeFocused(true)}
+                onBlur={() => setCodeFocused(false)}
                 className={`${inputClass} text-center text-lg tabular-nums tracking-[0.18em]`}
               />
             </Field>
+            <div className="auth-digits auth-only-web" aria-hidden="true">
+              {Array.from({ length: boxes }, (_, index) => (
+                <span key={index} className={codeFocused && index === Math.min(code.length, boxes - 1) ? "on" : undefined}>{code[index] ?? ""}</span>
+              ))}
+            </div>
+            </div>
             <Feedback error={error} notice={notice} />
             <button type="submit" disabled={busy} aria-busy={busy} aria-label={signUp ? "Create account" : "Sign in"} className={primaryButtonClass}>
               {busy ? <Spinner className="size-4" /> : signUp ? "Create account" : "Sign in"}
             </button>
-            <div className="flex items-center justify-between gap-4">
+            <div className="auth-links flex items-center justify-between gap-4">
               <QuietButton disabled={busy} onClick={() => void onResend()}>
-                Resend code
+                <Swap phone="Resend code" web="Send a new code" />
               </QuietButton>
-              <QuietButton
-                disabled={busy}
-                onClick={() => {
-                  setCode("");
-                  clearFeedback();
-                  setScreen(recovery ? "recover" : "credentials");
-                }}
-              >
+              <QuietButton className="auth-only-phone" disabled={busy} onClick={changeEmail}>
                 Change email
               </QuietButton>
             </div>
           </form>
         ) : screen === "recover" ? (
-          <form className="mt-8 flex flex-col gap-5" onSubmit={onRequestCode} aria-busy={busy}>
+          <form className="auth-form mt-8 flex flex-col gap-5" onSubmit={onRequestCode} aria-busy={busy}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <Feedback error={error} notice={notice} />
             <button type="submit" disabled={busy} aria-busy={busy} aria-label="Send code" className={primaryButtonClass}>
@@ -224,7 +246,7 @@ export function AuthForm({ mode, returnTo }: { mode: AuthMode; returnTo?: string
             </QuietButton>
           </form>
         ) : method === "password" ? (
-          <form className="mt-8 flex flex-col gap-5" onSubmit={onPassword} aria-busy={busy}>
+          <form className="auth-form mt-8 flex flex-col gap-5" onSubmit={onPassword} aria-busy={busy}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <Field label="Password" hint="At least 8 characters.">
               <div className="relative">
@@ -268,27 +290,27 @@ export function AuthForm({ mode, returnTo }: { mode: AuthMode; returnTo?: string
             </button>
           </form>
         ) : (
-          <form className="mt-8 flex flex-col gap-5" onSubmit={onRequestCode} aria-busy={busy}>
+          <form className="auth-form mt-8 flex flex-col gap-5" onSubmit={onRequestCode} aria-busy={busy}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={busy} aria-busy={busy} aria-label="Send code" className={primaryButtonClass}>
-              {busy ? <Spinner className="size-4" /> : "Send code"}
+            <button type="submit" disabled={busy} aria-busy={busy} aria-label={busy ? "Send code" : undefined} className={primaryButtonClass}>
+              {busy ? <Spinner className="size-4" /> : <Swap phone="Send code" web="Send me a code" />}
             </button>
           </form>
         )}
       </div>
       {signUp ? (
-        <p className="mt-8 text-sm text-muted">
+        <p className={`auth-footer mt-8 text-sm text-muted${screen === "credentials" ? "" : " auth-only-phone"}`}>
           Already have an account?{" "}
           <Link href="/login" className={textLinkClass}>
             Sign in
           </Link>
         </p>
       ) : (
-        <p className="mt-8 text-sm text-muted">
-          Been invited?{" "}
+        <p className={`auth-footer mt-8 text-sm text-muted${screen === "credentials" ? "" : " auth-only-phone"}`}>
+          <Swap phone="Been invited?" web="New to Alfred?" />{" "}
           <Link href="/signup" className={textLinkClass}>
-            Create an account
+            <Swap phone="Create an account" web="Get started" />
           </Link>
         </p>
       )}
@@ -312,8 +334,9 @@ function ScreenHeading({
   if (screen === "verify") {
     return (
       <header>
-        <h1 className={headingClass}>Enter your code</h1>
-        <p className={supportClass}>
+        <h1 className={headingClass}><Swap phone="Enter your code" web="Check your email" /></h1>
+        <p className="auth-sub auth-only-web break-all">{email}</p>
+        <p className={`${supportClass} auth-only-phone`}>
           We sent it to <span className="break-all text-ink">{email}</span>.
           {recovery ? " After you sign in, set a new password in Settings." : signUp ? "" : " It expires shortly."}
         </p>
@@ -346,15 +369,15 @@ function ScreenHeading({
   }
   return (
     <header>
-      <h1 className={headingClass}>Sign in</h1>
-      <p className={supportClass}>We&apos;ll email you a code. No password needed.</p>
+      <h1 className={headingClass}><Swap phone="Sign in" web="Welcome back" /></h1>
+      <p className={`${supportClass} auth-only-phone`}>We&apos;ll email you a code. No password needed.</p>
     </header>
   );
 }
 
 function MethodSwitch({ method, disabled, onChange }: { method: Method; disabled: boolean; onChange: (method: Method) => void }) {
   return (
-    <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-line" role="group" aria-label="Sign-in method">
+    <div className="auth-method mt-6 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-line" role="group" aria-label="Sign-in method">
       <MethodButton pressed={method === "code"} disabled={disabled} onClick={() => onChange("code")}>
         Email code
       </MethodButton>
@@ -412,6 +435,7 @@ function EmailField({
         name="email"
         type="email"
         autoComplete="email"
+        placeholder="you@example.com"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
@@ -427,7 +451,7 @@ function EmailField({
 
 function Feedback({ error, notice }: { error: string; notice: string }) {
   return (
-    <div className="min-h-5" aria-live="polite">
+    <div className="auth-feedback min-h-5" aria-live="polite">
       {error ? (
         <p className="text-sm leading-5 text-danger" role="alert">
           {error}
@@ -441,15 +465,25 @@ function Feedback({ error, notice }: { error: string; notice: string }) {
   );
 }
 
-function QuietButton({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+/** Words that differ between the phone and web designs; only one shows at a time. */
+function Swap({ phone, web }: { phone: string; web: string }) {
   return (
-    <button {...props} type="button" className={quietButtonClass}>
+    <>
+      <span className="auth-only-phone">{phone}</span>
+      <span className="auth-only-web">{web}</span>
+    </>
+  );
+}
+
+function QuietButton({ children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button {...props} type="button" className={className ? `${quietButtonClass} ${className}` : quietButtonClass}>
       {children}
     </button>
   );
 }
 
-const headingClass = "font-display text-[1.65rem] font-medium leading-tight tracking-tight text-ink";
+const headingClass = "auth-heading font-display text-[1.65rem] font-medium leading-tight tracking-tight text-ink";
 const supportClass = "mt-2 text-sm leading-6 text-muted";
 const primaryButtonClass = buttonClassName({ variant: "primary", size: "md", className: "w-full" });
 const quietButtonClass = buttonClassName({ variant: "ghost", size: "sm" });
