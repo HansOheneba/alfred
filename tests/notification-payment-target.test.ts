@@ -1,6 +1,6 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyAccountingState, type AccountingState, type CashMovement } from '@/lib/finance/accounting/types';
 import { ownedPaymentMovement, paymentTargetId, paymentTargetRequest } from '@/lib/notifications/payment-target';
 
@@ -9,6 +9,10 @@ vi.mock('@/app/signed-in',()=>({publicAuthConfigured:()=>true,signedInAccount:mo
 vi.mock('@/lib/finance/accounting/persisted-store',()=>({loadAccountingReadModel:mocks.load}));
 vi.mock('@/app/components/app-shell',()=>({AppShell:({children}:{children:ReactNode})=>createElement('main',null,children),usePrivacyMask:()=>[false]}));
 import AccountsPage from '@/app/accounts/page';
+
+// These cover the Accounts area, which is hidden unless its flag is on.
+beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',target='11111111-1111-4111-8111-111111111111';
 function state():AccountingState{return {...emptyAccountingState(owner),movements:[{id:'bank:'+target,ownerId:owner,accountId:null,direction:'out',status:'review',sourceStatus:'review',

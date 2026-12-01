@@ -34,6 +34,7 @@ import type { Ledger } from "@/lib/web/ledger";
 import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
 
 import "./chat.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 type ServerMessage = {
   id: string;
@@ -842,7 +843,7 @@ export function PaymentReplyContext({ newTopic, pending, busy, onChange }: { new
 
 /** Static setup UI, kept outside the saved conversation log. */
 function ChatGettingStarted() {
-  return <section className="alfred-production-chat-gettingStarted" aria-label="Getting started"><p>Start with an expense or income, or <Link href="/accounts?add=1">add an account <span aria-hidden="true">↗</span></Link>.</p></section>;
+  return <section className="alfred-production-chat-gettingStarted" aria-label="Getting started"><p>{accountsAreaOn() ? <>Start with an expense or income, or <Link href="/accounts?add=1">add an account <span aria-hidden="true">↗</span></Link>.</> : "Start with an expense or income."}</p></section>;
 }
 
 function ChatIcon({ children }: { children: ReactNode }) {

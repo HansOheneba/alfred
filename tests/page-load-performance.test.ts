@@ -116,6 +116,7 @@ async function simulate(route: string, rttMs: number, work: () => Promise<{ shel
 beforeAll(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fictional.invalid");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fictional-public-key");
+  vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on");
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => { throw new Error("Benchmark must never access the network"); });
   io.auth.mockImplementation(async () => { authRequests++; await new Promise(resolve => setTimeout(resolve, rtt)); return signedIn ? { id: OWNER, email: "fictional@example.invalid" } : null; });
   io.query.mockImplementation(async (_settings: unknown, sql: string, values: unknown[] = []) => {

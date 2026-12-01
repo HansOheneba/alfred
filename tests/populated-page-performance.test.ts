@@ -131,7 +131,7 @@ async function runPair(route: string, rttMs: number, read: () => Promise<unknown
   }
 }
 beforeAll(() => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fictional.invalid"); vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fictional-public-key");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fictional.invalid"); vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fictional-public-key"); vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on");
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => { throw new Error("Fictional benchmark must not access the network"); });
   io.auth.mockImplementation(async () => { authRequests++; await new Promise(resolve => setTimeout(resolve, rtt)); return { id: OWNER, email: "fictional@example.invalid" }; });
   io.query.mockImplementation(async (_settings: unknown, sql: string, values: unknown[] = []) => {

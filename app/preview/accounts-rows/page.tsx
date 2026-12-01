@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { automationPreviewAllowed } from "@/lib/preview/access";
 import { RowsPreview } from "./preview";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 export const metadata = { title: "Accounts rows preview · Alfred", robots: { index: false, follow: false } };
 
@@ -12,6 +13,6 @@ export default function AccountsRowsPreviewPage() {
 
 async function LocalPreview() {
   await connection();
-  if (!automationPreviewAllowed(process.env)) notFound();
+  if (!automationPreviewAllowed(process.env) || !accountsAreaOn()) notFound();
   return <RowsPreview />;
 }

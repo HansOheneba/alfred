@@ -19,6 +19,7 @@ import { historyIn, portfolioIn } from "@/lib/investments/shown-currency";
 import { describe } from "./describe";
 import "./investment-empty-state.css";
 import "./invest.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 export type InvestmentsData = {
   portfolio: Portfolio;
@@ -509,7 +510,7 @@ export function InvestmentAssetsSummary({ cash, portfolio, timeZone = "UTC" }: {
         {cash.excludedCount > 0 ? <p>{cash.excludedCount} account{cash.excludedCount === 1 ? " is" : "s are"} excluded or in another currency.</p> : null}
         {cash.accounts.length > 0 ? <details><summary>See included accounts</summary><ul>{cash.accounts.map((account) => <li key={account.id}><div><span>{account.label}</span>{account.reportedAt ? <time dateTime={account.reportedAt}>{stamp.format(new Date(account.reportedAt))}</time> : <small>Current reported balance needed</small>}</div><strong className="amount">{account.balanceMinor === null ? "—" : formatMinor(account.balanceMinor, cash.currency)}</strong></li>)}</ul></details> : null}
         {cash.currency === "USD" && assets.cashMinorGhs !== null && portfolio.usdGhs !== null ? <p>Combined total uses <span className="amount">{money(portfolio.usdGhs, "GHS")}</span> per US$1, the same rate as this portfolio.</p> : null}
-        <Link href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link>
+        {accountsAreaOn() ? <Link href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link> : null}
       </div>
     </div>
     <dl className="alfred-investments-assetsBreakdown">

@@ -6,6 +6,7 @@ import { buttonClassName } from "@/app/components/button-styles";
 import { Dialog } from "@/app/components/ui";
 import { formatMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 /** Uses the existing account snapshot total, never provider balances or income. */
 export function DashboardAccountBalance({ accounting, currency, timeZone = "Africa/Accra" }: { accounting?: Ledger["accounting"]; currency: string; timeZone?: string }) {
@@ -22,7 +23,7 @@ export function DashboardAccountBalance({ accounting, currency, timeZone = "Afri
       {contributing.map(({ account, snapshot }) => <li key={account.id}><div><span>{account.label}</span>{snapshot ? <time dateTime={snapshot.occurredAt}>{stamp.format(new Date(snapshot.occurredAt))}</time> : <p className="text-xs text-muted">Reported balance needed</p>}</div><strong className="tabular-nums">{snapshot ? formatMinor(snapshot.balanceMinor, currency) : "—"}</strong></li>)}
       {contributing.length === 0 ? <li><p className="text-xs text-muted">{accounting?.availability === "ready" ? "No included accounts yet." : "No account balances available."}</p></li> : null}
     </ul>
-    <div className="alfred-ui-balanceFootnote"><p>{note}</p><p>Included cash accounts. Excludes investments and loans.</p><Link href="/accounts" className={buttonClassName({ variant: "ghost", size: "sm", className: "mt-2" })}>Manage accounts ↗</Link></div>
+    <div className="alfred-ui-balanceFootnote"><p>{note}</p><p>Included cash accounts. Excludes investments and loans.</p>{accountsAreaOn() ? <Link href="/accounts" className={buttonClassName({ variant: "ghost", size: "sm", className: "mt-2" })}>Manage accounts ↗</Link> : null}</div>
   </>;
 
   return <section className="alfred-ui-totalBalance alfred-ui-totalBalance--compact" aria-label="Total account balance">

@@ -15,6 +15,7 @@ import { previewLedger as basePreviewLedger, previewName, previewToday } from "@
 
 import { PreviewChatTools, PreviewIcon } from "./preview-shell";
 import "./chat-preview.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 type Fact = { label: string; value: string; tone?: "income" | "expense" };
 type Reply = { title: string; text: string; facts?: Fact[]; points?: { label: string; value: string }[]; note?: string };
@@ -207,7 +208,7 @@ export function ChatPreview() {
         <section className="alfred-chat-snapshot"><h2>Your month at a glance</h2><dl><div><dt>Spent</dt><dd className="tabular-nums alfred-chat-expense">{money(spentMinor)}</dd></div><div><dt>Income</dt><dd className="tabular-nums alfred-chat-income">{money(incomeMinor)}</dd></div><div><dt>Kept</dt><dd className="tabular-nums">{money(incomeMinor - spentMinor)}</dd></div></dl><Link href="/ui-preview">Open Overview <span aria-hidden="true">↗</span></Link></section>
         <section className="alfred-chat-budgetContext"><div><PreviewIcon><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></PreviewIcon><h2>Food budget</h2></div><p><strong>{foodBudget ? Math.round(foodBudget.spentMinor / foodBudget.budgetMinor * 100) : 0}%</strong> used this month</p><div className="alfred-chat-budgetTrack" role="progressbar" aria-label="Food budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={foodBudget ? Math.round(foodBudget.spentMinor / foodBudget.budgetMinor * 100) : 0}><span style={{width:`${foodBudget ? Math.min(100, foodBudget.spentMinor / foodBudget.budgetMinor * 100) : 0}%`}}/></div><p className="alfred-chat-budgetRemaining"><span className="amount">{money(foodBudget?.remainingMinor ?? 0)}</span> left in the saved budget</p></section>
         <section className="alfred-chat-accounts"><h2>Included account balances</h2><ul>{balanceAccounts.map((account) => <li key={account.id}><span>{account.label}</span><strong className="tabular-nums">{money(toMinor(account.balance))}</strong></li>)}</ul><p>{balanceCount} included {balanceCount === 1 ? "account" : "accounts"} · Reported snapshots · Not live</p></section>
-        <Link className="alfred-chat-reviewLink" href="/ui-preview/accounts?tab=needs-attention"><span><strong>{previewLedger.bank.needsLabel.length} {previewLedger.bank.needsLabel.length === 1 ? "payment needs" : "payments need"} a label</strong><small>Give your overview more context</small></span><span aria-hidden="true">↗</span></Link>
+        {accountsAreaOn() ? <Link className="alfred-chat-reviewLink" href="/ui-preview/accounts?tab=needs-attention"><span><strong>{previewLedger.bank.needsLabel.length} {previewLedger.bank.needsLabel.length === 1 ? "payment needs" : "payments need"} a label</strong><small>Give your overview more context</small></span><span aria-hidden="true">↗</span></Link> : null}
       </aside>
     </div>
   </div>;

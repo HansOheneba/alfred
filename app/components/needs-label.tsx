@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Spinner } from "@/app/components/status";
 import { Button, inputClass, sendJson } from "@/app/components/ui";
 import type { LedgerBankItem } from "@/lib/web/ledger";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 // Mirrors OUT_CHOICES and IN_CHOICES in lib/bank/ingest.ts. That module uses
 // node:crypto, so it can't be imported into browser code.
@@ -118,7 +119,7 @@ export function NeedsLabel({ items, compact = false, limit, totalCount = items.l
           <Item key={item.id} item={item} compact={compact} />
         ))}
       </ul>
-      {hidden > 0 ? (
+      {hidden > 0 && accountsAreaOn() ? (
         <Link href="/review" className="mt-2 inline-block text-xs text-accent underline-offset-4 hover:underline">
           Review all {totalCount} →
         </Link>

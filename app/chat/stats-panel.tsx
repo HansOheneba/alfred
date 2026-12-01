@@ -10,6 +10,7 @@ import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
 import { money as formatMoney } from "@/app/components/money-format";
 import { toMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 /** The at-a-glance month beside the chat. */
 export function StatsPanel(props: { context: ChatContext; ledger?: never } | { ledger: Ledger; context?: never }) {
@@ -36,7 +37,7 @@ export function StatsPanel(props: { context: ChatContext; ledger?: never } | { l
     <section className="alfred-production-chat-setupContext" aria-labelledby={`${fillId}-setup-title`}>
       <h2 id={`${fillId}-setup-title`}>Give Alfred a starting point</h2>
       <p>Your balances and spending will appear here as you add accounts and record activity.</p>
-      <Link className="alfred-production-chat-setupPrimary" href="/accounts?add=1">Add your first account <span aria-hidden="true">↗</span></Link>
+      {accountsAreaOn() ? <Link className="alfred-production-chat-setupPrimary" href="/accounts?add=1">Add your first account <span aria-hidden="true">↗</span></Link> : null}
       <Link className="alfred-production-chat-setupLink" href="/dashboard">View your setup checklist <span aria-hidden="true">↗</span></Link>
     </section>
   </div>;
@@ -57,7 +58,7 @@ export function StatsPanel(props: { context: ChatContext; ledger?: never } | { l
         {includedAccounts.length > 0 ? <ul className="alfred-production-chat-balanceList" aria-label="Accounts included in total">{includedAccounts.map(account => <li key={account.id}><div><span>{account.label}</span><strong className="tabular-nums">{account.balanceMinor !== null ? money(account.balanceMinor) : "—"}</strong></div>{account.occurredAt && Number.isFinite(Date.parse(account.occurredAt)) ? <time dateTime={account.occurredAt}>{stamp.format(new Date(account.occurredAt))}</time> : <p>{account.balanceMinor !== null ? "Snapshot time unavailable" : "Reported balance needed"}</p>}</li>)}</ul> : null}
         <p className="alfred-production-chat-contextNote">{balanceNote}</p>
         <p className="alfred-production-chat-contextNote">Cash accounts in {context.currency}. Separate from income or net worth; investments and loans are excluded.</p>
-        <Link className="alfred-production-chat-manageAccounts" href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link>
+        {accountsAreaOn() ? <Link className="alfred-production-chat-manageAccounts" href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link> : null}
       </section>
 
       {context.bank.balances.length > 0 ? <details className="alfred-production-chat-legacySnapshots"><summary>Bank-message snapshots<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><ul className="alfred-production-chat-balanceList">{context.bank.balances.map((item) => <li key={item.source}><div><span>{item.label}</span><strong className="tabular-nums">{formatMoney(toMinor(item.balance), context.currency)}</strong></div>{Number.isFinite(Date.parse(item.at)) ? <time dateTime={item.at}>{stamp.format(new Date(item.at))}</time> : <p>Snapshot time unavailable</p>}</li>)}</ul><p className="alfred-production-chat-contextNote">Provider-level bank-message facts · Not live. These are kept separate from the account total above.</p></details> : null}

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/app/components/app-shell";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { AccountsClient } from "./accounts-client";
@@ -8,9 +8,12 @@ import { type AccountsReadView } from "@/lib/finance/accounting/read-view";
 import { loadAccountsReadView } from "@/lib/finance/accounting/durable-accounts";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 import { paymentTargetRequest } from '@/lib/notifications/payment-target';
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 type PageProps = { searchParams?: Promise<{ payment?: string | string[] }> };
 export default function AccountsPage({ searchParams }: PageProps = {}) {
+  // Hidden for now. Old /accounts?payment=… links move to Chat in the proxy.
+  if (!accountsAreaOn()) notFound();
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return <Suspense fallback={<AppShell current="accounts" name=""><AccountsLoading /></AppShell>}><AccountsScreen searchParams={searchParams} /></Suspense>;
 }

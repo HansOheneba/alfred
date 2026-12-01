@@ -35,6 +35,7 @@ import { DEFAULT_OVERVIEW_VIEW, overviewScrollPosition, overviewViewFromParams, 
 import "./overview-mobile.css";
 import { buildOverviewSummary, type OverviewSummary } from "@/lib/web/overview-summary";
 import type { RemoteOverviewTransactions } from "./overview-transaction-data";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const PRESETS = Object.keys(RANGE_LABELS) as RangePreset[];
 
@@ -129,7 +130,7 @@ export function DashboardClient({ ledger, name, timeZone = "Africa/Accra", initi
         </div>
       </Dialog>
 
-      {ledger.bank.needsLabel.length > 0 ? <div className="alfred-ui-reviewPrompt"><span>Make your overview more complete.</span><Link href="/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", size: "sm" })}>{ledger.bank.needsLabel.length} need{ledger.bank.needsLabel.length === 1 ? "s" : ""} a label <span aria-hidden="true">↗</span></Link></div> : null}
+      {ledger.bank.needsLabel.length > 0 && accountsAreaOn() ? <div className="alfred-ui-reviewPrompt"><span>Make your overview more complete.</span><Link href="/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", size: "sm" })}>{ledger.bank.needsLabel.length} need{ledger.bank.needsLabel.length === 1 ? "s" : ""} a label <span aria-hidden="true">↗</span></Link></div> : null}
 
       {!hasAny ? (
         <EmptyState>

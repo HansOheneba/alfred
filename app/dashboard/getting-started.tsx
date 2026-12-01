@@ -6,17 +6,19 @@ import { getGettingStartedState } from "@/app/components/getting-started-state";
 import { DashboardAccountBalance } from "./account-balance";
 import type { Ledger } from "@/lib/web/ledger";
 import "./getting-started.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const firstTransaction = "/chat?question=" + encodeURIComponent("Help me record my first transaction.");
 
 export function GettingStartedDashboard({ ledger, timeZone, setup }: { ledger: Ledger; name: string; timeZone: string; setup?: ReturnType<typeof getGettingStartedState> }) {
   const state = setup ?? getGettingStartedState(ledger);
   const steps = [
-    { title: "Add your first account", description: state.showBlockedSetup ? "This step is unavailable right now." : "Give your bank, mobile money or cash a place in Alfred.", disabled: state.showBlockedSetup, done: state.hasAccount, href: state.hasAccount ? "/accounts" : "/accounts?add=1", action: state.hasAccount ? "View accounts" : "Add account" },
+    ...(accountsAreaOn() ? [{ title: "Add your first account", description: state.showBlockedSetup ? "This step is unavailable right now." : "Give your bank, mobile money or cash a place in Alfred.", disabled: state.showBlockedSetup, done: state.hasAccount, href: state.hasAccount ? "/accounts" : "/accounts?add=1", action: state.hasAccount ? "View accounts" : "Add account" }] : []),
     { title: "Record a transaction", description: "Tell Alfred what you spent or earned. Review the details before saving.", disabled: false, done: state.hasTransaction, href: firstTransaction, action: "Record a transaction" },
     { title: "Set a budget", description: "Choose a category and a monthly spending limit that works for you.", disabled: false, done: state.hasBudget, href: "/settings#budgets", action: state.hasBudget ? "View budgets" : "Set a budget" },
   ];
   const next = steps.findIndex((step) => !step.done && !step.disabled);
+  const completed = steps.filter((step) => step.done).length;
   return <div className="alfred-getting-started">
     <header className="alfred-getting-started-heading">
       <AlfredAvatar sizeClass="size-12" sizes="48px" />
@@ -25,8 +27,8 @@ export function GettingStartedDashboard({ ledger, timeZone, setup }: { ledger: L
     {state.showBlockedSetup ? <p id="account-setup-unavailable" className="alfred-getting-started-unavailable" role="status">Account setup is temporarily unavailable. Start with a transaction or a budget.</p> : null}
     <div className="alfred-getting-started-layout">
       <section className="alfred-getting-started-checklist" aria-labelledby="getting-started-title">
-        <header><div><h2 id="getting-started-title">Your first steps</h2><p>Start anywhere. Your progress follows what you save.</p></div><span aria-label={`${state.completedCount} of 3 steps complete`}>{state.completedCount} of 3</span></header>
-        <div className="alfred-getting-started-progress" role="progressbar" aria-label="Getting started" aria-valuemin={0} aria-valuemax={3} aria-valuenow={state.completedCount}><span style={{ width: `${state.completedCount / 3 * 100}%` }} /></div>
+        <header><div><h2 id="getting-started-title">Your first steps</h2><p>Start anywhere. Your progress follows what you save.</p></div><span aria-label={`${completed} of ${steps.length} steps complete`}>{completed} of {steps.length}</span></header>
+        <div className="alfred-getting-started-progress" role="progressbar" aria-label="Getting started" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={completed}><span style={{ width: `${completed / steps.length * 100}%` }} /></div>
         <ol>{steps.map((step, index) => <li key={step.title} data-complete={step.done}>
           <span className="alfred-getting-started-step" aria-hidden="true">{step.done ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg> : index + 1}</span>
           <div><h3>{step.title}{step.done ? <span className="sr-only"> — completed</span> : null}</h3><p>{step.description}</p></div>

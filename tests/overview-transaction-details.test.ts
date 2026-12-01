@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isAccountingRow } from "@/app/dashboard/accounting-row-action";
 import { TransactionReceipt, TransactionsTable, transactionDirection } from "@/app/dashboard/transactions-table";
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
@@ -8,6 +8,10 @@ import { AccountingError, emptyAccountingState, type AccountingState, type CashM
 import { accountingReportRows } from "@/lib/finance/accounting/view";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { formatMinor } from "@/lib/finance/money";
+
+// These cover the Accounts area, which is hidden unless its flag is on.
+beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 const OWNER = "fictional-receipt-owner";

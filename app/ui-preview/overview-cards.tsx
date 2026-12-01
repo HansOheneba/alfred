@@ -11,6 +11,7 @@ import { formatMinor, toMinor } from "@/lib/finance/money";
 import type { PreviewAccount } from "@/ui-preview/fixture";
 
 import { PreviewIcon } from "./preview-shell";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const metricIcons: Record<string, ReactNode> = {
   Spent: <path d="M6 18 18 6M6 6h12v12"/>,
@@ -47,7 +48,7 @@ export function AccountBalanceCard({ accounts, currency, totals }: { accounts: P
     <ul className="alfred-ui-accountBreakdown" aria-label="Accounts contributing to total">
       {summary.accounts.map((account) => <li key={account.id}><div><span>{account.label}</span><time dateTime={account.reportedAt}>{stamp.format(new Date(account.reportedAt))} GMT</time></div><strong className="tabular-nums">{formatMinor(toMinor(account.balance), currency)}</strong></li>)}
     </ul>
-    <div className="alfred-ui-balanceFootnote"><p>{summary.totalMinor === null ? "Record a balance for every included account to see the total." : "Latest reported balances · Not live"}</p><p>Included cash accounts. Excludes investments and loans.</p><Link href="/ui-preview/accounts" className={buttonClassName({ variant: "ghost", size: "sm", className: "mt-2" })}>Manage accounts ↗</Link></div>
+    <div className="alfred-ui-balanceFootnote"><p>{summary.totalMinor === null ? "Record a balance for every included account to see the total." : "Latest reported balances · Not live"}</p><p>Included cash accounts. Excludes investments and loans.</p>{accountsAreaOn() ? <Link href="/ui-preview/accounts" className={buttonClassName({ variant: "ghost", size: "sm", className: "mt-2" })}>Manage accounts ↗</Link> : null}</div>
   </section>;
 }
 

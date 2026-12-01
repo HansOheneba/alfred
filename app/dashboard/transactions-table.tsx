@@ -26,6 +26,7 @@ import { useOverviewTransactionPage, type RemoteOverviewTransactions } from "./o
 export { filterOverviewTransactions } from "@/lib/web/overview-transactions";
 
 import "./transactions-table.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const PAGE = 15;
 const MOBILE_RECENT = 6;
@@ -137,7 +138,7 @@ export function TransactionsTable({
           Transactions <span className="font-normal text-muted">· {rangeLabel}</span>
         </span>
       }
-      action={<div className="alfred-transaction-headerActions"><Button size="sm" className="alfred-button--compact alfred-transaction-filterToggle" onClick={openFilters} aria-label={activeFilterCount ? `Filters, ${activeFilterCount} active` : "Filters"} aria-haspopup="dialog"><FilterIcon />Filters{activeFilterCount ? <span className="alfred-transaction-filterCount">{activeFilterCount}</span> : null}</Button><Link href={allHref} aria-label="View all transactions" className={buttonClassName({ variant: "primary", size: "sm", className: "alfred-transaction-viewAll" })}><span className="alfred-transaction-viewAllLabel" aria-hidden="true">View all transactions</span><span className="alfred-transaction-viewAllShort" aria-hidden="true">View all</span></Link></div>}
+      action={<div className="alfred-transaction-headerActions"><Button size="sm" className="alfred-button--compact alfred-transaction-filterToggle" onClick={openFilters} aria-label={activeFilterCount ? `Filters, ${activeFilterCount} active` : "Filters"} aria-haspopup="dialog"><FilterIcon />Filters{activeFilterCount ? <span className="alfred-transaction-filterCount">{activeFilterCount}</span> : null}</Button>{accountsAreaOn() ? <Link href={allHref} aria-label="View all transactions" className={buttonClassName({ variant: "primary", size: "sm", className: "alfred-transaction-viewAll" })}><span className="alfred-transaction-viewAllLabel" aria-hidden="true">View all transactions</span><span className="alfred-transaction-viewAllShort" aria-hidden="true">View all</span></Link> : null}</div>}
     >
 
       {activeFilterCount ? <div className="alfred-transaction-filterChips" aria-label="Active transaction filters">
