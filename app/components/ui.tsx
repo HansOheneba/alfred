@@ -3,6 +3,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { Spinner } from "@/app/components/status";
+import { Icon } from "@/app/onboarding/parts";
 import { buttonClassName, type ButtonSize, type ButtonVariant } from "./button-styles";
 import { Select } from "./select";
 import { requestMutationJson } from "./mutation-request";
@@ -118,7 +119,7 @@ export function Dialog({ open, onClose, title, children, dismissible = true }: {
         <span className="alfred-sheet-handle" data-sheet-handle aria-hidden="true" {...sheetDragProps(dismiss, dismissible)} />
         <header className="alfred-dialog-header" {...sheetDragProps(dismiss, dismissible)}>
           <h2 id={titleId}>{title}</h2>
-          <Button variant="secondary" size="icon" onClick={dismiss} disabled={!dismissible} aria-label="Close dialog"><span aria-hidden="true">×</span></Button>
+          <button type="button" className="alfred-dialog-close" onClick={dismiss} disabled={!dismissible} aria-label="Close"><Icon name="x" /></button>
         </header>
         <div className="alfred-dialog-body">{children}</div>
       </div>

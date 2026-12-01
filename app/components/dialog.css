@@ -39,3 +39,7 @@
 @keyframes alfred-dialog-enter { from { opacity:0; transform:scale(.96); } to { opacity:1; transform:none; } }
 @keyframes alfred-sheet-enter { from { opacity:0; transform:translateY(32px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .alfred-dialog[open] { animation:none; } }
+/* The same round × every sheet closes with. */
+.alfred-dialog-close { display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font-size:20px; cursor:pointer; transition:transform .15s var(--ease-out,ease-out); }
+.alfred-dialog-close:active { transform:scale(.94); }
+.alfred-dialog-close:disabled { opacity:.5; cursor:default; }

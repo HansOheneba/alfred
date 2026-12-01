@@ -15,15 +15,14 @@ import { CheckinTakeover } from "./checkin-takeover";
 import "./app-ui.css";
 import "./header-controls.css";
 
-export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts" | "investments" | "projects" | "review" | "settings";
+export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts" | "investments" | "projects" | "review" | "settings" | "missing";
 
 /** Filled two-tone tab icons from the design file: a solid shape with light cut-in details. */
-const NAV: { section: Section; href: string; label: string; webLabel?: string; icon: { shape: string; cut: string } }[] = [
+const NAV: { section: Section; href: string; label: string; icon: { shape: string; cut: string } }[] = [
   {
     section: "chat",
     href: "/chat",
     label: "Alfred",
-    webLabel: "Tell Alfred",
     icon: {
       shape: "M12 2.5c5.5 0 10 3.9 10 8.8S17.5 20 12 20c-1.2 0-2.4-.2-3.5-.5l-3.7 1.9c-.6.3-1.2-.2-1.1-.8l.6-3.1A8.3 8.3 0 0 1 2 11.3c0-4.9 4.5-8.8 10-8.8",
       cut: "M8.6 9.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4m6.8 0a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4",
@@ -254,7 +253,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
 }) {
   const chat = current === "chat";
   /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
-  const redesigned = current === "dashboard" || current === "activity" || current === "budgets" || current === "investments" || current === "chat" || current === "settings";
+  const redesigned = current === "missing" || current === "dashboard" || current === "activity" || current === "budgets" || current === "investments" || current === "chat" || current === "settings";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);
@@ -269,7 +268,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
           <Link href="/" className="alfred-ui-brand">{redesigned ? <AlfredAvatar sizeClass="alfred-ui-brandMark" sizes="36px" loading="eager" /> : null}<span>Alfred</span></Link>
           {/* Wider screens navigate from the top bar; phones use the bottom tab bar below. */}
           <nav className="alfred-ui-topNav" aria-label="Main">
-            {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item)}<span>{item.webLabel ?? item.label}</span></Link>)}
+            {nav.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item)}<span>{item.label}</span></Link>)}
           </nav>
           <div className="alfred-ui-headerActions">
             {chat ? <ChatContextButton /> : null}

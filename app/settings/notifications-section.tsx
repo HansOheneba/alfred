@@ -160,7 +160,7 @@ function confirmedPreferences(value: unknown): NotificationPreferences {
 export function DiscreetNotificationPreview({ showAmounts = false }: { showAmounts?: boolean }) {
   return <div className="rounded-xl border border-line bg-bg p-4" aria-label="Example lock screen notification">
     <p className="text-xs font-medium text-muted">Alfred <span className="float-right font-normal text-faint">now</span></p>
-    <p className="mt-2 text-sm leading-6 text-ink">{showAmounts ? "Transfer · GH₵1.00 · Hubtel wallet → MTN MoMo." : "There’s a private update for you. Open Alfred to review."}</p>
+    <p className="mt-2 text-sm leading-6 text-ink">{showAmounts ? "Transfer · 1.00 · Your wallet → your bank." : "There’s a private update for you. Open Alfred to review."}</p>
   </div>;
 }
 

@@ -7,7 +7,8 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { NeedsLabel } from "@/app/components/needs-label";
 import { categoryColor } from "@/app/components/ui";
 import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
-import { formatAmount, formatMinor } from "@/lib/finance/money";
+import { money as formatMoney } from "@/app/components/money-format";
+import { toMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
 
 /** The at-a-glance month beside the chat. */
@@ -19,7 +20,7 @@ export function StatsPanel(props: { context: ChatContext; ledger?: never } | { l
   const { spentMinor, incomeMinor: income, categories } = context.month;
   const days = context.month.days.map(day => ({ ...day, value: day.cumulative / 100 }));
   const budgets = context.budgets;
-  const money = (minor: number) => formatMinor(minor, context.currency);
+  const money = (minor: number) => formatMoney(minor, context.currency);
   // The most telling server-computed finding: a repeated spend, then a budget warning, then the biggest shift.
   const highlight = context.highlight;
   const month = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(new Date(`${range.start}T00:00:00Z`));
@@ -59,7 +60,7 @@ export function StatsPanel(props: { context: ChatContext; ledger?: never } | { l
         <Link className="alfred-production-chat-manageAccounts" href="/accounts">Manage accounts <span aria-hidden="true">↗</span></Link>
       </section>
 
-      {context.bank.balances.length > 0 ? <details className="alfred-production-chat-legacySnapshots"><summary>Bank-message snapshots<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><ul className="alfred-production-chat-balanceList">{context.bank.balances.map((item) => <li key={item.source}><div><span>{item.label}</span><strong className="tabular-nums">{formatAmount(item.balance, context.currency)}</strong></div>{Number.isFinite(Date.parse(item.at)) ? <time dateTime={item.at}>{stamp.format(new Date(item.at))}</time> : <p>Snapshot time unavailable</p>}</li>)}</ul><p className="alfred-production-chat-contextNote">Provider-level bank-message facts · Not live. These are kept separate from the account total above.</p></details> : null}
+      {context.bank.balances.length > 0 ? <details className="alfred-production-chat-legacySnapshots"><summary>Bank-message snapshots<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><ul className="alfred-production-chat-balanceList">{context.bank.balances.map((item) => <li key={item.source}><div><span>{item.label}</span><strong className="tabular-nums">{formatMoney(toMinor(item.balance), context.currency)}</strong></div>{Number.isFinite(Date.parse(item.at)) ? <time dateTime={item.at}>{stamp.format(new Date(item.at))}</time> : <p>Snapshot time unavailable</p>}</li>)}</ul><p className="alfred-production-chat-contextNote">Provider-level bank-message facts · Not live. These are kept separate from the account total above.</p></details> : null}
 
       {context.bank.needsLabelCount > 0 ? <section><h2>Needs a label ({context.bank.needsLabelCount})</h2><div className="alfred-production-chat-labelItems"><NeedsLabel compact items={context.bank.needsLabel} limit={3} totalCount={context.bank.needsLabelCount} /></div></section> : null}
 
@@ -70,7 +71,7 @@ export function StatsPanel(props: { context: ChatContext; ledger?: never } | { l
       {budgets.length > 0 ? <section><h2>Budgets</h2><ul className="alfred-production-chat-contextList">{budgets.map((budget) => {
         const used = budget.budgetMinor > 0 ? Math.min(100, budget.spentMinor / budget.budgetMinor * 100) : 0;
         const over = budget.remainingMinor < 0;
-        return <li key={budget.budgetId}><div><span>{budget.category}</span><span className={`tabular-nums ${over ? "is-expense" : ""}`}>{over ? `${formatMinor(-budget.remainingMinor, budget.currency)} over` : `${formatMinor(budget.remainingMinor, budget.currency)} left`}</span></div><div className="alfred-production-chat-contextTrack"><span style={{ width: `${used}%`, background: over ? "var(--danger)" : used >= 80 ? "var(--accent)" : "var(--success)" }} /></div></li>;
+        return <li key={budget.budgetId}><div><span>{budget.category}</span><span className={`tabular-nums ${over ? "is-expense" : ""}`}>{over ? `${formatMoney(-budget.remainingMinor, budget.currency)} over` : `${formatMoney(budget.remainingMinor, budget.currency)} left`}</span></div><div className="alfred-production-chat-contextTrack"><span style={{ width: `${used}%`, background: over ? "var(--danger)" : used >= 80 ? "var(--accent)" : "var(--success)" }} /></div></li>;
       })}</ul></section> : null}
 
       {highlight ? <section className="alfred-production-chat-contextHighlight"><h2>Worth knowing</h2><p>{highlight}</p></section> : null}

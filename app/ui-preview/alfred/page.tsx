@@ -26,7 +26,7 @@ const ledger: Ledger = {
 
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
- *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat. */
+ *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=confirm has a question waiting for Confirm or Cancel. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -44,6 +44,9 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
   ] : state === "budget" ? [
     message("b1", "user", "Budget 300 for food this month", "2026-11-29T08:02:00.000Z"),
     message("b2", "assistant", "Food budget set to GH₵300 for November.", "2026-11-29T08:02:02.000Z", { receipts: [{ transactionId: "b-food", item: "Food budget set to GH₵300 for November", amount: "300.00", currency: "GHS", category: "Food", date: "2026-11", budget: { period: "2026-11", previous: null } }] }),
+  ] : state === "confirm" ? [
+    message("c1", "user", "delete the okada one", "2026-11-29T08:02:00.000Z"),
+    message("c2", "assistant", "Remove Okada (GH₵7.00, 29 Nov 2026)?\nThis removes it from your records and totals.", "2026-11-29T08:02:02.000Z", { actionId: "study-confirm" }),
   ] : state === "problems" ? [
     message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
     message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),

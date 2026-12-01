@@ -90,7 +90,7 @@ describe("undo", () => {
     await save(ctx, { amount: "7.00", category: "Transport", description: "Okada" });
     const reply = await handleAction({ type: "delete_transaction", transaction_id: null, description_query: null, undo_last: true } as never, ctx);
     expect(reply.kind).toBe("confirm");
-    expect(reply.text).toMatch(/^Remove Okada \(GH₵7\.00, .+\)\?$/);
+    expect(reply.text).toMatch(/^Remove Okada \(GH₵7\.00, .+\)\?\nThis removes it from your records and totals\.$/);
   });
 
   it("puts back the entry just removed", async () => {

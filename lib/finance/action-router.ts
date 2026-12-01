@@ -22,6 +22,7 @@ import {
 import { formatMinor, toMinor } from "@/lib/finance/money";
 import { budgetMath } from "@/lib/finance/budgets";
 import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-save";
+import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
 import { chartSummary, drawChart } from "@/lib/finance/charts";
 import { buildInsights } from "@/lib/finance/insights";
 import type { BankBalance } from "@/lib/bank/store";
@@ -1249,7 +1250,7 @@ async function deleteTransaction(
   const target = matches[0];
   return saveConfirmation(
     ctx,
-    `Remove ${target.description} (${formatMoneyAmount(target.amount, target.currency)}, ${formatDisplayDate(target.transactionDate)})?`,
+    `${removeQuestion(`${target.description} (${formatMoneyAmount(target.amount, target.currency)}, ${formatDisplayDate(target.transactionDate)})`)}\n${REMOVE_NOTE}`,
     {
       type: "delete_transaction",
       originUpdateId: String(ctx.updateId),

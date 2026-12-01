@@ -314,7 +314,6 @@ export function BillForm({
   initial,
   currency,
   today,
-  onCancel,
   onSaved,
   onAction,
   onBusyChange,
@@ -415,9 +414,6 @@ export function BillForm({
         </p>
       ) : null}
       <DialogActions className="mt-2">
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          Back
-        </Button>
         <Button type="submit" variant="primary" disabled={busy}>
           {busy ? <><Spinner />Saving…</> : initial.suggestionId ? "Confirm bill" : "Save bill"}
         </Button>

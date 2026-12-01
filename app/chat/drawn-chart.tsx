@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Res
 
 import { categoryColor } from "@/app/components/ui";
 import type { DrawnChart } from "@/lib/finance/charts";
-import { formatMinor } from "@/lib/finance/money";
+import { money as formatMoney } from "@/app/components/money-format";
 import "./drawn-chart.css";
 
 const NEGATIVE = "var(--outgoing)";
@@ -20,7 +20,7 @@ const AXIS = { fill: "var(--muted)", fontSize: 11 };
  * payments behind them, so every figure can be checked in one tap.
  */
 export function DrawnChartView({ chart, onAsk, footer }: { chart: DrawnChart; onAsk?: (text: string) => void; footer?: React.ReactNode }) {
-  const money = (minor: number) => formatMinor(minor, chart.currency);
+  const money = (minor: number) => formatMoney(minor, chart.currency);
   const comparing = chart.previousTotalMinor !== undefined;
   const data = chart.rows.map((row) => ({ ...row, value: row.minor / 100, before: (row.previous ?? 0) / 100 }));
   const ask = (row: { ask?: string } | undefined) => (row?.ask && onAsk ? () => onAsk(row.ask!) : undefined);
