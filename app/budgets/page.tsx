@@ -9,16 +9,17 @@ import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { loadOverview } from "@/lib/web/overview";
 import { BudgetsScreen } from "./budgets";
 
-export default function BudgetsPage() {
+export default function BudgetsPage({ searchParams }: { searchParams: Promise<{ new?: string | string[] }> }) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
     <Suspense fallback={<AppShell current="budgets" name=""><BudgetsSkeleton /></AppShell>}>
-      <Budgets />
+      <Budgets searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Budgets() {
+async function Budgets({ searchParams }: { searchParams: Promise<{ new?: string | string[] }> }) {
+  const startNew = (await searchParams).new === "1";
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
@@ -39,6 +40,7 @@ async function Budgets() {
         today={overview.ledger.today}
         budgets={overview.ledger.budgets}
         used={overview.firstPage.categories}
+        startNew={startNew}
       />
     </AppShell>
   );

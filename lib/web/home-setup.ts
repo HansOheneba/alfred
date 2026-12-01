@@ -1,0 +1,46 @@
+/** Home's first-month checklist: three steps that tick themselves from what's saved. */
+
+export type SetupStep = {
+  key: "earned" | "spent" | "budgeted";
+  label: string;
+  done: boolean;
+  /** Where tapping it goes: Tell Alfred with the words already typed, or a new budget. */
+  href: string;
+};
+
+export type SetupFacts = {
+  /** Every saved payment, any month. */
+  rows: readonly { type: "income" | "expense" }[];
+  budgetCount: number;
+};
+
+export const chatWith = (text: string) => `/chat?question=${encodeURIComponent(text)}`;
+
+export function setupSteps({ rows, budgetCount }: SetupFacts): SetupStep[] {
+  return [
+    { key: "earned", label: "Tell Alfred what you earn", done: rows.some((row) => row.type === "income"), href: chatWith("I get paid ") },
+    { key: "spent", label: "Log your first spend", done: rows.some((row) => row.type === "expense"), href: chatWith("Spent ") },
+    { key: "budgeted", label: "Set a budget", done: budgetCount > 0, href: "/budgets?new=1" },
+  ];
+}
+
+/** The checklist stays until all three are done; then the month's summary takes its place. */
+export const setupDone = (steps: readonly SetupStep[]) => steps.every((step) => step.done);
+
+/** "Hi Ama, let's set up your month", or without a name when there isn't one. */
+export function setupGreeting(name: string): string {
+  const first = name.trim().split(/\s+/)[0];
+  return first ? `Hi ${first}, let's set up your month` : "Let's set up your month";
+}
+
+/** Typical amounts per currency size, so the examples read like real ones wherever someone lives. */
+const LARGE = new Set(["NGN", "KES", "UGX", "TZS", "RWF", "XOF", "XAF", "JPY", "KRW", "INR", "PKR", "LKR", "BDT", "NPR", "IDR", "VND", "PHP", "HUF", "CLP", "COP", "ARS", "ISK", "MWK", "ZMW", "ETB", "CDF", "MMK", "KZT", "IRR", "IQD", "LAK", "KHR", "MNT", "PYG", "SLE", "GNF", "MGA", "BIF", "SOS", "SDG", "SSP", "LBP", "SYP", "UZS", "AMD", "DZD", "RSD", "MKD", "ALL", "JMD", "HTG", "DOP", "TWD", "THB", "RUB", "EGP", "MUR", "AFN", "NIO", "HNL", "CRC"]);
+const ONE_TO_ONE = new Set(["USD", "EUR", "GBP", "CHF", "CAD", "AUD", "NZD", "SGD", "KWD", "BHD", "OMR", "JOD", "PAB", "BSD", "BMD", "KYD", "FJD", "BND", "BWP", "NAD"]);
+
+/** Three things to tap that fill Tell Alfred in: a spend, a payday and a bill, sized for their currency. */
+export function setupExamples(currency: string): string[] {
+  const code = currency.toUpperCase();
+  const [lunch, pay, show] = LARGE.has(code) ? [2_500, 400_000, 4_500] : ONE_TO_ONE.has(code) ? [12, 3_000, 15] : [25, 4_000, 45];
+  const n = (value: number) => value.toLocaleString("en-US");
+  return [`Spent ${n(lunch)} on lunch`, `Got paid ${n(pay)}`, `Netflix ${n(show)}`];
+}

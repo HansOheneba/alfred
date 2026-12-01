@@ -9,7 +9,7 @@ import { AddPayment, PaymentForm, TELL_ALFRED, type PaymentChanges, type Payment
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
-import { dayName, money, shortDate, whole } from "@/app/components/money-format";
+import { dayName, money, shortDate, signed, whole } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
@@ -46,7 +46,7 @@ export function editedRow(row: LedgerRow, changes: { transactionType?: string; a
     paymentMethod: changes.paymentMethod ?? row.paymentMethod,
   };
 }
-const signed = (row: LedgerRow) => (row.type === "income" ? "+" : "−") + money(row.minor, row.currency);
+const signedRow = (row: LedgerRow) => signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
@@ -249,8 +249,8 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
 
       {nothingYet ? null : (
         <div className="month" aria-label="This month">
-          <div><span className="label"><i className="up"><Icon name="caret-up" /></i>In</span><b className="in">+{currency} {whole(month.income)}</b></div>
-          <div><span className="label"><i className="down"><Icon name="caret-down" /></i>Out</span><b className="out">−{currency} {whole(month.spent)}</b></div>
+          <div><span className="label"><i className="up"><Icon name="caret-up" /></i>In</span><b className="in">{signed("+", `${currency} ${whole(month.income)}`)}</b></div>
+          <div><span className="label"><i className="down"><Icon name="caret-down" /></i>Out</span><b className="out">{signed("−", `${currency} ${whole(month.spent)}`)}</b></div>
         </div>
       )}
 
@@ -336,7 +336,7 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
         const name = dayName(day.date, today);
         return (
           <section key={day.date} aria-label={name}>
-            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>{day.net >= 0 ? "+" : "−"}{money(Math.abs(day.net), currency)}</span></header>
+            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>{signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span></header>
             <ul>
               {day.rows.map((row) => {
                 const look = categoryLook(row.category, row.type);
@@ -346,7 +346,7 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
                       <span className="c-what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span>
                       <span className="c-cat">{row.category}</span>
                       <span className="c-date">{shortDate(row.date)}</span>
-                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{signed(row)}</span>
+                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>
                     </button>
                   </li>
                 );
@@ -371,7 +371,7 @@ function Side({ month, current, totals, where, currency }: { month: string; curr
       <section className="card in-out" aria-label={`${monthName(month)} money in and out`}>
         <p>{current ? `${monthName(month)} so far` : monthName(month)}</p>
         <div><i className="up"><Icon name="caret-up" /></i><span><small>Money in</small><b className="in">+{money(totals.income, currency)}</b></span></div>
-        <div><i className="down"><Icon name="caret-down" /></i><span><small>Money out</small><b className="out">−{money(totals.spent, currency)}</b></span></div>
+        <div><i className="down"><Icon name="caret-down" /></i><span><small>Money out</small><b className="out">{signed("−", money(totals.spent, currency))}</b></span></div>
       </section>
       {bars.length ? (
         <section className="card where" aria-labelledby="activity-where">
@@ -399,7 +399,7 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
             <header>
               <h2>{name}</h2>
               {name === "Today" || name === "Yesterday" ? <span className="date">{shortDate(day.date)}</span> : null}
-              <span className="net">{day.net >= 0 ? "+" : "−"}{money(Math.abs(day.net), currency)}</span>
+              <span className="net">{signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span>
             </header>
             <ul className="card">
               {day.rows.map((row) => (
@@ -422,7 +422,7 @@ function Row({ row, sub, onOpen, title }: { row: LedgerRow; sub: string; onOpen:
     <button type="button" className="row" onClick={() => onOpen(row)}>
       <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
       <span className="what"><b>{title ?? (row.description || row.category)}</b><small>{sub}</small></span>
-      <span className={`amt${row.type === "income" ? " in" : ""}`}>{signed(row)}</span>
+      <span className={`amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>
     </button>
   );
 }
@@ -453,7 +453,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log,
           {problem ? <p className="problem" role="alert">{problem}</p> : null}
           <div className="summary">
             <h2>{busy && !list.rows.length ? "Searching…" : matchCount(list.total)}</h2>
-            {!list.nextCursor && list.rows.length ? <span>{total >= 0 ? "+" : "−"}{money(Math.abs(total), currency)}</span> : null}
+            {!list.nextCursor && list.rows.length ? <span>{signed(total >= 0 ? "+" : "−", money(Math.abs(total), currency))}</span> : null}
           </div>
           {list.rows.length ? (
             <ul className="card results">
@@ -511,7 +511,7 @@ function WebSearch({ query, today, onOpen, onChanged }: { query: Query; today: s
           {logging.problem ? <p className="problem" role="alert">{logging.problem}</p> : null}
           <div className="summary">
             <h2>{list ? matchCount(list.total) : "Searching…"}</h2>
-            {list && !list.nextCursor && list.rows.length ? <span>{net >= 0 ? "+" : "−"}{money(Math.abs(net), list.rows[0].currency)}</span> : null}
+            {list && !list.nextCursor && list.rows.length ? <span>{signed(net >= 0 ? "+" : "−", money(Math.abs(net), list.rows[0].currency))}</span> : null}
           </div>
           {list?.rows.length ? (
             <ul>
@@ -522,7 +522,7 @@ function WebSearch({ query, today, onOpen, onChanged }: { query: Query; today: s
                     <button type="button" className="hit" onClick={() => { setOpen(false); onOpen(row); }}>
                       <span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
                       <span className="what"><b><Highlight text={row.description || row.category} term={term} /></b><small>{row.category} · {dayName(row.date, today)}</small></span>
-                      <span className="amt">{signed(row)}</span>
+                      <span className="amt">{signedRow(row)}</span>
                     </button>
                   </li>
                 );
@@ -637,7 +637,7 @@ function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRo
       <div className="hero">
         <span className="big-tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
         <h2>{row.description || row.category}</h2>
-        <p className={`amount${row.type === "income" ? " in" : ""}`}>{signed(row)}</p>
+        <p className={`amount${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</p>
         <p className="when">{dayName(row.date, today)}</p>
       </div>
       <ul className="card list">

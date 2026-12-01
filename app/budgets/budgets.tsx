@@ -9,7 +9,7 @@ import { AddPayment, TELL_ALFRED } from "@/app/components/add-payment";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { dayName, money, plain, whole } from "@/app/components/money-format";
+import { dayName, money, plain, signed, whole } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
@@ -40,14 +40,16 @@ export type BudgetsProps = {
   budgets: LedgerBudget[];
   /** Categories they spend in, most used first, for picking a new budget. */
   used: string[];
+  /** Opened from Home's "Set a budget": start on a new budget. */
+  startNew?: boolean;
 };
 
-export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) {
+export function BudgetsScreen({ currency, today, budgets, used, startNew = false }: BudgetsProps) {
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState<LedgerBudget | null>(null);
-  const [editing, setEditing] = useState<{ budget: LedgerBudget | null } | null>(null);
+  const [editing, setEditing] = useState<{ budget: LedgerBudget | null } | null>(startNew ? { budget: null } : null);
   const first = useMemo(() => budgets.reduce((low, item) => (item.period < low ? item.period : low), thisMonth), [budgets, thisMonth]);
 
   const mine = budgets.filter((item) => item.period === month && item.currency === currency);
@@ -250,7 +252,7 @@ function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerB
             <li key={row.id}>
               <span className="badge-icon" style={toneStyle(budgetLook.tone) as CSSProperties}><Icon name={budgetLook.icon} /></span>
               <span className="what"><b>{row.description || row.category}</b><small>{dayName(row.date, today)}</small></span>
-              <span className="amt">−{money(row.minor, row.currency)}</span>
+              <span className="amt">{signed("−", money(row.minor, row.currency))}</span>
             </li>
           ))}
         </ul>

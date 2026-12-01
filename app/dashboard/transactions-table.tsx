@@ -15,6 +15,7 @@ import { categoryList } from "@/lib/finance/categories";
 import { useCustomCategories } from "@/app/components/category-catalog";
 import { formatDisplayDate } from "@/lib/finance/dates";
 import type { DateRange } from "@/lib/finance/dates";
+import { signed } from "@/app/components/money-format";
 import { formatMinor } from "@/lib/finance/money";
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord } from "@/lib/finance/types";
@@ -184,7 +185,7 @@ export function TransactionsTable({
                     <td className="py-3 pr-3"><button type="button" className="alfred-transaction-desktopDescription" onClick={() => setDetails(row)} aria-label={`Open transaction ${row.description}`} aria-haspopup="dialog"><TransactionDirectionIcon row={row} /><span>{row.description}</span></button></td>
                     <td className="py-3 pr-3 text-muted">{row.category}</td>
                     <td className={`alfred-transaction-desktopAmount is-${transactionDirection(row)} whitespace-nowrap py-3 pr-3 text-right tabular-nums`}>
-                      {transactionDirection(row) === "in" ? "+" : "−"}{formatMinor(Math.abs(row.minor), row.currency)}
+                      {signed(transactionDirection(row) === "in" ? "+" : "−", formatMinor(Math.abs(row.minor), row.currency))}
                     </td>
                     <td className="whitespace-nowrap py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={() => setDetails(row)} aria-label={`View details for ${row.description}`} aria-haspopup="dialog">Details</Button>
@@ -307,7 +308,7 @@ export function TransactionReceipt({ row, timeZone = "UTC", onEdit, onDelete }: 
   return <div className="alfred-transaction-receipt">
     <header className={`alfred-transaction-receiptHero is-${incoming ? "in" : "out"}`}>
       <span>{direction}{kind === "fee" ? " · Fee" : kind === "tax" ? " · Tax" : row.minor < 0 ? " · Adjustment" : ""}</span>
-      <strong className="tabular-nums">{incoming ? "+" : "−"}{formatMinor(Math.abs(row.minor), row.currency)}</strong>
+      <strong className="tabular-nums">{signed(incoming ? "+" : "−", formatMinor(Math.abs(row.minor), row.currency))}</strong>
       <h3>{row.description}</h3>
       <p>{transactionDate(row, timeZone)} · {transactionTime(row, timeZone)}</p>
     </header>
@@ -338,7 +339,7 @@ function TransactionRowContent({ row }: { row: LedgerRow }) {
   return <>
     <TransactionDirectionIcon row={row} />
     <span className="alfred-transaction-description"><span className="alfred-transaction-name">{row.description}</span><span className="alfred-transaction-meta"><span>{row.category}</span><time dateTime={row.date}>{formatDisplayDate(row.date)}</time></span></span>
-    <span className={`alfred-transaction-amount is-${incoming ? "in" : "out"}`}><span className="tabular-nums">{incoming ? "+" : "−"}{formatMinor(Math.abs(row.minor), row.currency)}</span><span>{row.minor < 0 ? "Adjustment" : row.type === "income" ? "Money in" : "Money out"}</span></span>
+    <span className={`alfred-transaction-amount is-${incoming ? "in" : "out"}`}><span className="tabular-nums">{signed(incoming ? "+" : "−", formatMinor(Math.abs(row.minor), row.currency))}</span><span>{row.minor < 0 ? "Adjustment" : row.type === "income" ? "Money in" : "Money out"}</span></span>
     <svg className="alfred-transaction-rowChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
   </>;
 }

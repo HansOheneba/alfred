@@ -5,7 +5,7 @@ import { createContext, useContext, useState, type CSSProperties, type FormEvent
 
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { money as moneyMinor, plain, whole } from "@/app/components/money-format";
+import { money as moneyMinor, plain, signed, whole } from "@/app/components/money-format";
 import { MutationUnconfirmedError, requestMutationJson, requireMutationRecovery } from "@/app/components/mutation-request";
 import { Icon } from "@/app/onboarding/parts";
 import { formatMinor } from "@/lib/finance/money";
@@ -64,9 +64,7 @@ function Gain({ gain, base }: { gain: number | null; base: number | null }) {
   const up = gain >= 0;
   return (
     <span className={`tabular-nums ${up ? "text-income" : "text-outgoing"}`}>
-      {up ? "+" : "−"}
-      {money(Math.abs(gain), unit)} ({up ? "+" : "−"}
-      {Math.abs((gain / base) * 100).toFixed(1)}%)
+      {signed(up ? "+" : "−", money(Math.abs(gain), unit))} ({signed(up ? "+" : "−", `${Math.abs((gain / base) * 100).toFixed(1)}%`)})
     </span>
   );
 }
@@ -174,7 +172,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
             ) : null}
             <div className="stats">
               <div><span>You put in</span><b>{invested === null ? "Not known" : `${unit} ${whole(Math.round(invested * 100))}`}</b></div>
-              <div><span>This month</span><b>{thisMonth > 0 ? "+" : thisMonth < 0 ? "−" : ""}{unit} {whole(Math.round(thisMonth * 100))}</b></div>
+              <div><span>This month</span><b>{thisMonth ? signed(thisMonth > 0 ? "+" : "−", `${unit} ${whole(Math.round(thisMonth * 100))}`) : `${unit} 0`}</b></div>
             </div>
           </section>
 
@@ -220,7 +218,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
                     <span className="worth">
                       <b>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</b>
                       {item.source !== "invested" && item.gainGhs !== null && item.investedGhs !== null && item.investedGhs > 0
-                        ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs), unit)}</small>
+                        ? <small className={item.gainGhs >= 0 ? "up" : "down"}>{signed(item.gainGhs >= 0 ? "+" : "−", cedis(Math.abs(item.gainGhs), unit))}</small>
                         : item.stale ? <small>Out of date</small> : null}
                     </span>
                   </div>
@@ -244,7 +242,7 @@ export function InvestmentsClient({ initial }: { initial: InvestmentsData }) {
 
 /** "38.1k" over each month's bar. */
 const short = (value: number) => (Math.abs(value) >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(Math.round(value)));
-const signedWhole = (value: number, unit: string) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${unit} ${whole(Math.round(Math.abs(value) * 100))}`;
+const signedWhole = (value: number, unit: string) => (value ? signed(value > 0 ? "+" : "−", `${unit} ${whole(Math.round(Math.abs(value) * 100))}`) : `${unit} 0`);
 
 /** The web layout ("Web / Activity · Investments"): a wide hero with the last six months, the investments as a table, and where the money is beside it. */
 function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { portfolio: Portfolio; history: PutInMonth[]; thisMonth: number; maturing: InvestmentView | undefined; spread: { item: InvestmentView; index: number }[] }) {
@@ -297,7 +295,7 @@ function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { p
                   <span>{item.investedGhs === null ? "—" : cedis(item.investedGhs, unit)}</span>
                   <span>{item.value === null ? "No value yet" : cedis(item.value, item.investment.currency)}</span>
                   <span className={item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? (item.gainGhs >= 0 ? "up" : "down") : undefined}>
-                    {item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? `${item.gainGhs >= 0 ? "+" : "−"}${cedis(Math.abs(item.gainGhs), unit)}` : "—"}
+                    {item.source !== "invested" && item.gainGhs !== null && (item.investedGhs ?? 0) > 0 ? signed(item.gainGhs >= 0 ? "+" : "−", cedis(Math.abs(item.gainGhs), unit)) : "—"}
                   </span>
                 </li>
               ))}
@@ -306,7 +304,7 @@ function WebInvestments({ portfolio, history, thisMonth, maturing, spread }: { p
                 <span className="c-what"><b>Total</b><small>{portfolio.items.length === 1 ? "1 investment" : `${portfolio.items.length} investments`}</small></span>
                 <span>{invested === null ? "—" : cedis(invested, unit)}</span>
                 <span>{cedis(portfolio.totalGhs, unit)}</span>
-                <span className={gain === null ? undefined : gain >= 0 ? "up" : "down"}>{gain === null ? "—" : `${gain >= 0 ? "+" : "−"}${cedis(Math.abs(gain), unit)}`}</span>
+                <span className={gain === null ? undefined : gain >= 0 ? "up" : "down"}>{gain === null ? "—" : signed(gain >= 0 ? "+" : "−", cedis(Math.abs(gain), unit))}</span>
               </li>
             </ul>
           </div>
@@ -380,7 +378,7 @@ export function InvestmentCard({ item, onChange, onClose = () => undefined }: { 
         <small className="source">{provenance(item)}</small>
         <dl>
           <div><dt>Put in</dt><dd>{item.investedGhs === null ? "Unknown cost basis" : item.investedGhs > 0 ? cedis(item.investedGhs, unit) : "—"}</dd></div>
-          <div><dt>Gain</dt><dd>{item.source === "invested" || item.gainGhs === null || item.investedGhs === null || item.investedGhs <= 0 ? "—" : <span className={item.gainGhs >= 0 ? "up" : "down"}>{item.gainGhs >= 0 ? "+" : "−"}{cedis(Math.abs(item.gainGhs), unit)} ({Math.abs((item.gainGhs / item.investedGhs) * 100).toFixed(1)}%)</span>}</dd></div>
+          <div><dt>Gain</dt><dd>{item.source === "invested" || item.gainGhs === null || item.investedGhs === null || item.investedGhs <= 0 ? "—" : <span className={item.gainGhs >= 0 ? "up" : "down"}>{signed(item.gainGhs >= 0 ? "+" : "−", cedis(Math.abs(item.gainGhs), unit))} ({Math.abs((item.gainGhs / item.investedGhs) * 100).toFixed(1)}%)</span>}</dd></div>
         </dl>
       </div>
       {editing ? (

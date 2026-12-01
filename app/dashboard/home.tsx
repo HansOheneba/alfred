@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { AddPayment, PaymentForm, TELL_ALFRED } from "@/app/components/add-payment";
+import { AddPayment, PaymentForm } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { money, plain, whole } from "@/app/components/money-format";
-import { NoPaymentsArt } from "@/app/components/no-payments-art";
+import { markFor, money, plain, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
+import { setupDone, setupExamples, setupGreeting, chatWith, type SetupStep } from "@/lib/web/home-setup";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import type { MonthCategories } from "@/lib/web/overview-summary";
 import "./home.css";
@@ -38,10 +38,14 @@ export type HomeProps = {
   hasPayments: boolean;
   /** For people who invest: what their investments are worth now. */
   investments?: HomeInvestments | null;
+  /** The first-month checklist; Home shows it instead of the month's summary until every step is done. */
+  steps?: SetupStep[];
 };
 
-/** Cedi amounts, as the investments side keeps them. */
+/** Investment amounts in `currency`: their own when today's rate is known, otherwise cedis, as the investments side keeps them. */
 export type HomeInvestments = {
+  /** The currency the amounts below are in; cedis when left out. */
+  currency?: string;
   totalGhs: number;
   investedGhs: number | null;
   gainGhs: number | null;
@@ -67,7 +71,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null, steps = [] }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -89,6 +93,11 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
   const spentTotal = slices.reduce((sum, item) => sum + item.minor, 0);
 
   const monthBudgets = budgets.filter((budget) => budget.period === month && budget.currency === currency);
+  const settingUp = steps.length > 0 && !setupDone(steps);
+  const noSpendYet = steps.some((step) => step.key === "spent" && !step.done);
+  // Budgets nobody has spent against yet fit on one line instead of a column of empty bars.
+  const budgetsReady = monthBudgets.length > 0 && monthBudgets.every((budget) => budget.spentMinor === 0);
+  const budgetColumn = monthBudgets.length > 0 && !budgetsReady;
 
   const went = (where: "hero" | "page") => (
     <section className={where === "hero" ? "went in-hero web-only" : "card went phone-only"} aria-labelledby={`home-went-${where}`}>
@@ -106,28 +115,28 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
 
   return (
     <div className="alfred-home">
-      <header className="home-top">
+      {hasPayments ? <header className="home-top">
         <div className="switcher" role="group" aria-label="Month">
           <button type="button" aria-label="Previous month" disabled={month <= first} onClick={() => setMonth(shift(month, -1))}><Icon name="caret-left" /></button>
           <button type="button" className="current" aria-haspopup="dialog" onClick={() => setPicking(true)}>{monthName(month)}</button>
           <button type="button" aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(shift(month, 1))}><Icon name="caret-right" /></button>
         </div>
-      </header>
+      </header> : null}
 
-      <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>
+      {settingUp ? <SetUp name={name} steps={steps} currency={currency} onMyself={() => setAdding(true)} /> : <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>
         <div className="hero-main">
         <div className="left">
           <span className="label">{month === thisMonth ? "Left this month" : `Left in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
-          <span className="amount"><small>{left < 0 ? "−" : ""}{currency}</small> {plain(left)}</span>
+          <span className="amount"><small>{left < 0 ? markFor("−", left) : ""}{currency}</small> {plain(left)}</span>
         </div>
         <div className="flows">
           <div>
             <span className="label"><i><Icon name="caret-up" /></i>Income</span>
-            <span className="value"><small>+{currency}</small> {plain(totals.income)}</span>
+            <span className="value"><small>{markFor("+", totals.income)}{currency}</small> {plain(totals.income)}</span>
           </div>
           <div>
             <span className="label"><i><Icon name="caret-down" /></i>Spent</span>
-            <span className="value"><small>−{currency}</small> {plain(totals.spent)}</span>
+            <span className="value"><small>{markFor("−", totals.spent)}{currency}</small> {plain(totals.spent)}</span>
           </div>
         </div>
         {share !== null ? (
@@ -136,12 +145,14 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
             <span className="label">Spent {share}% of income</span>
           </div>
         ) : null}
-        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{currency === "GHS" ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), "GHS")}</b></span> : null}
+        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{(investments.currency ?? "GHS") === currency ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), investments.currency ?? "GHS")}</b></span> : null}
         </div>
         {spentTotal > 0 ? went("hero") : null}
-      </section>
+      </section>}
 
-      {!hasPayments ? <FirstPayment onMyself={() => setAdding(true)} /> : null}
+      {settingUp && noSpendYet ? <WentPreview /> : null}
+
+      {budgetsReady ? <BudgetsReady budgets={monthBudgets} /> : null}
 
       {spentTotal > 0 ? went("page") : null}
 
@@ -152,8 +163,8 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
         </div>
       ) : null}
 
-      <div className={`bottom-row${monthBudgets.length ? "" : " no-budgets"}`}>
-      {monthBudgets.length ? (
+      <div className={`bottom-row${budgetColumn ? "" : " no-budgets"}`}>
+      {budgetColumn ? (
         <section className="budgets-col" aria-labelledby="home-budgets">
           <div className="section-head"><h2 id="home-budgets">Budgets</h2><Link href="/budgets">All budgets<Icon name="caret-right" /></Link></div>
           <div className="card budgets">
@@ -190,7 +201,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
                   <span className="what"><b>{row.description || row.category}</b><small>{row.category} · {dayLabel(row.date, today)}</small></span>
                   {look.tone === "invest"
                     ? <span className="amt saved">{money(row.minor, row.currency)}<small>Not spending</small></span>
-                    : <span className={`amt${income ? " in" : ""}`}>{income ? "+" : "−"}{money(row.minor, row.currency)}</span>}
+                    : <span className={`amt${income ? " in" : ""}`}>{signed(income ? "+" : "−", money(row.minor, row.currency))}</span>}
                 </li>
               );
             })}
@@ -199,12 +210,14 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
       ) : null}
       </div>
 
-      {investments && investments.items.length ? <Investments value={investments} currency="GHS" /> : null}
+      {investments && investments.items.length ? <Investments value={investments} currency={investments.currency ?? "GHS"} /> : null}
 
-      {/* A new account has no Add transaction on phones; its card offers both ways instead. */}
-      <div className={hasPayments ? "add-slot" : "add-slot web-only"}>
-        <AddPayment />
-      </div>
+      {/* Nothing logged yet: the checklist offers both ways in, so there's no Add transaction. */}
+      {hasPayments ? (
+        <div className="add-slot">
+          <AddPayment />
+        </div>
+      ) : null}
       {adding ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={used} methods={methods} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); router.refresh(); }} /></div> : null}
 
       {picking ? <MonthPicker month={month} first={first} last={thisMonth} onPick={(value) => { setMonth(value); setPicking(false); }} onClose={() => setPicking(false)} /> : null}
@@ -248,7 +261,7 @@ function Compared({ month, currency, monthly, monthCategories, slices }: { month
           const change = row.minor - row.before;
           return (
             <div key={row.label} className="cat" style={toneStyle(row.tone) as CSSProperties}>
-              <div className="name"><i aria-hidden="true" /><span>{row.label}</span><b className={change > 0 ? "up" : change < 0 ? "down" : ""}>{change === 0 ? "Same" : `${change > 0 ? "+" : "−"}${currency} ${whole(change)}`}</b></div>
+              <div className="name"><i aria-hidden="true" /><span>{row.label}</span><b className={change > 0 ? "up" : change < 0 ? "down" : ""}>{change === 0 ? "Same" : signed(change > 0 ? "+" : "−", `${currency} ${whole(change)}`)}</b></div>
               <div className="now-bar" style={{ width: `${(row.minor / most) * 100}%` }} />
               <div className="then-bar" style={{ width: `${(row.before / most) * 100}%` }} />
             </div>
@@ -290,7 +303,7 @@ function LastMonths({ month, currency, monthly }: { month: string; currency: str
             </div>
           ))}
         </div>
-        <div className="average"><span>Average kept each month</span><b className={kept < 0 ? "down" : ""}>{kept < 0 ? "−" : ""}{money(Math.abs(kept), currency)}</b></div>
+        <div className="average"><span>Average kept each month</span><b className={kept < 0 ? "down" : ""}>{kept < 0 ? signed("−", money(Math.abs(kept), currency)) : money(kept, currency)}</b></div>
       </div>
     </section>
   );
@@ -323,7 +336,7 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
               <td><span className="what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span></td>
               <td>{row.category}</td>
               <td>{dayLabel(row.date, today)}</td>
-              <td className={income ? "amt in" : "amt"}>{saved ? <span className="not-spending">Not spending</span> : null}{saved ? "" : income ? "+" : "−"}{money(row.minor, row.currency)}</td>
+              <td className={income ? "amt in" : "amt"}>{saved ? <span className="not-spending">Not spending</span> : null}{saved ? money(row.minor, row.currency) : signed(income ? "+" : "−", money(row.minor, row.currency))}</td>
             </tr>
           );
         })}
@@ -333,12 +346,12 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
 }
 
 /** "Investments": what they're worth, what went in, and each one ("Home · Investor"). */
-/** Investments are valued in cedis, as on Activity, whatever the person's own currency. */
+/** In their own currency at today's rate, as on Activity; in cedis when there's no rate today. */
 function Investments({ value, currency }: { value: HomeInvestments; currency: string }) {
   const growth = value.investedGhs && value.gainGhs !== null ? (value.gainGhs / value.investedGhs) * 100 : null;
   const worth = value.items.filter((item) => (item.valueGhs ?? 0) > 0);
   const shade = (index: number) => ({ opacity: [1, .6, .3][index] ?? .3 }) as CSSProperties;
-  const signed = (ghs: number) => `${ghs < 0 ? "−" : "+"}${money(Math.abs(fromGhs(ghs)), currency)}`;
+  const change = (ghs: number) => signed(ghs < 0 ? "−" : "+", money(Math.abs(fromGhs(ghs)), currency));
   return (
     <section className="investments" aria-labelledby="home-investments">
       <div className="section-head"><h2 id="home-investments">Investments</h2><Link href="/activity?view=investments">See all<Icon name="caret-right" /></Link></div>
@@ -346,11 +359,11 @@ function Investments({ value, currency }: { value: HomeInvestments; currency: st
         <div className="summary">
           <div className="worth">
             <span>Your investments are worth</span>
-            <div><b><small>{currency}</small> {plain(fromGhs(value.totalGhs))}</b>{growth !== null ? <span className={growth < 0 ? "growth down" : "growth"}>{growth < 0 ? "−" : "+"}{Math.abs(growth).toFixed(1)}% all time</span> : null}</div>
+            <div><b><small>{currency}</small> {plain(fromGhs(value.totalGhs))}</b>{growth !== null ? <span className={growth < 0 ? "growth down" : "growth"}>{signed(growth < 0 ? "−" : "+", `${Math.abs(growth).toFixed(1)}%`)} all time</span> : null}</div>
           </div>
           <div className="tiles">
             {value.investedGhs !== null ? <div><span>You put in</span><b>{money(fromGhs(value.investedGhs), currency)}</b></div> : null}
-            {value.gainGhs !== null ? <div><span>Grown by</span><b className={value.gainGhs < 0 ? "down" : "up"}>{signed(value.gainGhs)}</b></div> : null}
+            {value.gainGhs !== null ? <div><span>Grown by</span><b className={value.gainGhs < 0 ? "down" : "up"}>{change(value.gainGhs)}</b></div> : null}
           </div>
           {worth.length ? <div className="allocation" aria-hidden="true">{worth.map((item, index) => <i key={item.id} style={{ ...shade(index), flexGrow: item.valueGhs ?? 0 }} />)}</div> : null}
         </div>
@@ -361,7 +374,7 @@ function Investments({ value, currency }: { value: HomeInvestments; currency: st
               <li key={item.id}>
                 <i aria-hidden="true" style={shade(index)} />
                 <span className="what"><b>{item.name}</b>{item.detail ? <small>{item.detail}</small> : null}</span>
-                <span className="now"><b>{item.valueGhs === null ? "—" : money(fromGhs(item.valueGhs), currency)}</b>{item.gainGhs !== null ? <small className={item.gainGhs < 0 ? "down" : ""}>{signed(item.gainGhs)}</small> : null}</span>
+                <span className="now"><b>{item.valueGhs === null ? "—" : money(fromGhs(item.valueGhs), currency)}</b>{item.gainGhs !== null ? <small className={item.gainGhs < 0 ? "down" : ""}>{change(item.gainGhs)}</small> : null}</span>
               </li>
             ))}
           </ul>
@@ -371,15 +384,58 @@ function Investments({ value, currency }: { value: HomeInvestments; currency: st
   );
 }
 
-function FirstPayment({ onMyself }: { onMyself: () => void }) {
+const STEP_ICON = { earned: "hand-coins", spent: "receipt", budgeted: "chart-pie-slice" } as const;
+
+/** A new account's Home: three steps that tick themselves, and things to say to get going. */
+function SetUp({ name, steps, currency, onMyself }: { name: string; steps: SetupStep[]; currency: string; onMyself: () => void }) {
+  const done = steps.filter((step) => step.done).length;
   return (
-    <section className="card first" aria-labelledby="home-first">
-      <NoPaymentsArt />
-      <h2 id="home-first">Log your first payment</h2>
-      <div className="first-actions">
-        <Link href={TELL_ALFRED} className="btn primary">Tell Alfred</Link>
-        <button type="button" className="btn outline" onClick={onMyself}>Add it myself</button>
+    <section className="setup" aria-labelledby="home-setup">
+      <div className="card setup-card">
+        <div className="setup-head">
+          <h2 id="home-setup">{setupGreeting(name)}</h2>
+          <span className="count">{done} of {steps.length} done</span>
+        </div>
+        <div className="setup-track" aria-hidden="true"><b style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+        <ol className="steps">
+          {steps.map((step) => (
+            <li key={step.key} className={step.done ? "done" : undefined}>
+              <Link href={step.href} className="step">
+                <span className="mark">{step.done ? <Icon name="check" /> : <Icon name={STEP_ICON[step.key]} />}</span>
+                <span className="label">{step.label}</span>
+                {step.done ? <span className="sr-only">Done</span> : <Icon name="caret-right" className="i go" />}
+              </Link>
+              {step.key === "spent" && !step.done ? <button type="button" className="myself" onClick={onMyself}>Add it myself</button> : null}
+            </li>
+          ))}
+        </ol>
       </div>
+      <ul className="examples" aria-label="Things to tell Alfred">
+        {setupExamples(currency).map((text) => (
+          <li key={text}><Link href={chatWith(text)}><Icon name="chat-circle-dots" />{text}</Link></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Before the first spend: a faded look at the card that will show where money goes. */
+function WentPreview() {
+  return (
+    <div className="went-preview" role="note">
+      <div className="bar" aria-hidden="true"><i /><i /><i /><i /></div>
+      <span>Where your money goes shows here after your first spend</span>
+    </div>
+  );
+}
+
+/** Budgets with nothing spent yet, on one line. */
+function BudgetsReady({ budgets }: { budgets: LedgerBudget[] }) {
+  return (
+    <section className="card budgets-ready" aria-label="Budgets">
+      <span className="tile"><Icon name="chart-pie-slice" /></span>
+      <p><b>{budgets.length} {budgets.length === 1 ? "budget" : "budgets"} ready</b><span>{budgets.map((budget) => budget.category).join(", ")}</span></p>
+      <Link href="/budgets">Budgets<Icon name="caret-right" /></Link>
     </section>
   );
 }

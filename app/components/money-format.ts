@@ -1,7 +1,15 @@
-/** "GHS 1,480.00", the way the redesign writes money. */
+/** "GHS 1,480.00", the way the redesign writes money. Zero never gets a minus. */
 export function money(minor: number, currency: string): string {
-  return `${minor < 0 ? "−" : ""}${currency} ${plain(minor)}`;
+  return minor < 0 ? signed("−", `${currency} ${plain(minor)}`) : `${currency} ${plain(minor)}`;
 }
+
+/** A "+" or "−" before an amount as shown, left off when it shows as zero: "GHS 0.00", never "−GHS 0.00". */
+export function signed(sign: "+" | "−", shown: string): string {
+  return /[1-9]/.test(shown) ? `${sign}${shown}` : shown;
+}
+
+/** The sign alone, for layouts that set it apart from the number: "" when the amount shows as zero. */
+export const markFor = (sign: "+" | "−", minor: number) => (/[1-9]/.test(plain(minor)) ? sign : "");
 
 /** The number alone, "1,480.00". */
 export const plain = (minor: number) => (Math.abs(minor) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
