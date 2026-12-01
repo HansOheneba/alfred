@@ -6,7 +6,7 @@ export type SetupStep = {
   key: "earned" | "spent" | "budgeted";
   label: string;
   done: boolean;
-  /** Where tapping it goes: Tell Alfred with the words already typed, or a new budget. */
+  /** Where tapping it goes: Tell Alfred, with the start of the sentence already typed. */
   href: string;
 };
 
@@ -22,7 +22,7 @@ export function setupSteps({ rows, budgetCount }: SetupFacts): SetupStep[] {
   return [
     { key: "earned", label: "Tell Alfred what you earn", done: rows.some((row) => row.type === "income"), href: chatWith("I get paid ") },
     { key: "spent", label: "Log your first spend", done: rows.some((row) => row.type === "expense"), href: chatWith("Spent ") },
-    { key: "budgeted", label: "Set a budget", done: budgetCount > 0, href: "/budgets?new=1" },
+    { key: "budgeted", label: "Set a budget", done: budgetCount > 0, href: chatWith("Budget ") },
   ];
 }
 

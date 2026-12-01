@@ -747,10 +747,8 @@ export function ChatPanel({
           {showWelcome ? <div className="alfred-production-chat-welcome">
             <div className="alfred-production-chat-day"><span>Today</span></div>
             <div className="alfred-production-chat-greeting"><AlfredMark size="size-7" /><p>{name.trim() ? `Hi ${name.trim()}, I’m Alfred.` : "Hi, I’m Alfred."} Tell me what you spend, in your own words.</p></div>
-            <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">
-              {startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}
-            </div>
           </div> : null}
+          {showWelcome ? <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">{startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
           {showFollowUps && !choices.length && !revealing ? <div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           <form key="alfred-composer" className="alfred-production-chat-composer" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); submitText(text); }}>
