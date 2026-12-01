@@ -78,7 +78,7 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         hasPayments={overview.summary.totalRowCount > 0}
         investments={await investments}
         tracked={overview.ledger.tracked ?? []}
-        steps={setupSteps({ rows: overview.ledger.rows, budgetCount: overview.ledger.budgets.length })}
+        steps={setupSteps({ rows: overview.ledger.rows, budgetCount: overview.ledger.budgets.length + (overview.ledger.tracked?.length ?? 0) })}
       />
     </AppShell>
   );
