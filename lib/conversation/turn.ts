@@ -265,6 +265,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       read = `Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`;
       ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(read)));
       agreed = `${asked} ${text}`;
+      // Still a yes with nothing to settle: point that out once, so it becomes what was offered, not a dead end.
+      if (isConfirmation(action)) ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NO_CARD_NOTE})`)));
     }
   }
   // An amount bigger than one payment can hold can't become a card, so the model talks around it instead:
@@ -388,9 +390,12 @@ type Slip = "save" | "figure";
 
 /** Said to the model after a slip. It comes from the app, so the model mustn't answer it as the person. */
 const SLIP_NOTES: Record<Slip, string> = {
-  save: "Note from the app, not the person, who never saw your last reply: it said a payment was or will be recorded, but a chat reply saves nothing. If this message tells you about money spent or received, answer with create_transaction. Otherwise answer without saying anything was or will be recorded.",
+  save: "Note from the app, not the person, who never saw your last reply: it said a payment was or will be recorded, or asked whether to record it, but a chat reply saves nothing and has no Yes/No buttons. If this message tells you about money spent or received, answer with create_transaction; when you'd check first, set explicit to false and the app shows a Yes/No card. Otherwise answer without saying anything was or will be recorded.",
   figure: "Note from the app, not the person, who never saw your last reply: it used a figure that isn't in the records you were shown. For how much was spent (a day, week, month or category) or the biggest expense, use get_spending_summary; for money in, get_income_summary. Never add figures up yourself.",
 };
+
+/** For a yes to an offer in words, read a second time as a yes again: no card is waiting for it. */
+const NO_CARD_NOTE = "Note from the app, not the person: no Yes/No card is waiting, so answer_confirmation does nothing here. Do what Alfred offered with the action that does it, like create_transaction, or answer in chat.";
 
 /** What a chat reply stands on when it isn't saved: plain and true, never a total or a promise. */
 const PLAIN_CHAT: Record<Slip, string> = {
@@ -885,16 +890,50 @@ async function alfredAskedAboutPayment(messages: MessageLog | null | undefined, 
 /** A lookup result line that only says nothing matched. */
 const NOTHING_FOUND = /^(?:0 matching\b.*|No (?:loans|investments|notes)\b.*matching that\.)$/i;
 
-/** A lookup-based reply whose figures all come from the results, or the results themselves when they don't. */
+/** A lookup-based reply whose figures all come from the results, or the results said plainly when they don't. */
 function groundedInLookups(delivery: Delivery, turn: Turn): Delivery {
   if (delivery.kind !== "text") return delivery;
   const results = (turn.found ?? []).flatMap((item) => item.lines);
-  if (keepsFacts(delivery.text, [...results, turn.text, turn.cue.snapshot].join("\n"))) return delivery;
+  // A comparison may give the gap between two totals, their sum, or the change in percent.
+  if (keepsFacts(delivery.text, [...results, derivedFigures(results), turn.text, turn.cue.snapshot].join("\n"))) return delivery;
   logInfo("lookup_reply_rejected", { userId: turn.ctx.profile.profileId });
-  // Two lookups that found nothing say "0 matching transactions." twice; say it once, in plain words.
-  const found = [...new Set(results)].filter((line) => !NOTHING_FOUND.test(line));
-  if (found.length === 0) return { ...delivery, text: "I couldn't find anything like that in your records." };
-  return { ...delivery, text: ["Here's what I found:", ...found.slice(0, 8)].join("\n") };
+  return { ...delivery, text: plainFindings(turn.found ?? []) };
+}
+
+const FIGURE = /\d[\d,]*(?:\.\d+)?/g;
+
+/** Gaps, sums and percent changes between the totals in lookup results, as text keepsFacts can check against. */
+export function derivedFigures(lines: string[]): string {
+  const totals = [...new Set(lines.filter((line) => /^Total /.test(line)).flatMap((line) => (line.match(FIGURE) ?? []).map((value) => Number(value.replace(/,/g, "")))))].slice(0, 20);
+  const out: string[] = [];
+  for (const a of totals) for (const b of totals) {
+    if (a === b) continue;
+    const gap = Math.abs(a - b);
+    out.push(gap.toFixed(2), (a + b).toFixed(2));
+    if (b > 0) {
+      const change = (gap / b) * 100;
+      out.push(String(Math.round(change)), change.toFixed(1));
+    }
+  }
+  return out.join(" ");
+}
+
+/** "1 Nov" for 2026-11-01. */
+function shortDay(day: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : day;
+}
+
+/** Lookup results said in sentences: the totals for each period asked about, never a raw list of rows. */
+export function plainFindings(found: { query: string; lines: string[] }[]): string {
+  const sentences = found.flatMap(({ query, lines }) => {
+    const useful = [...new Set(lines)].filter((line) => !NOTHING_FOUND.test(line));
+    if (!/^transactions\b/.test(query)) return useful.filter((line) => !line.includes(" · ")).slice(0, 4).map((line) => (/[.!?]$/.test(line) ? line : `${line}.`));
+    const range = query.match(/(\S+) to (\S+)$/);
+    const when = range ? (range[1] === "…" ? `Up to ${shortDay(range[2])}` : range[2] === "…" ? `Since ${shortDay(range[1])}` : `From ${shortDay(range[1])} to ${shortDay(range[2])}`) : "Altogether";
+    const totals = useful.filter((line) => /^Total /.test(line)).map((line) => line.replace(/^Total expense: /, "you spent ").replace(/^Total income: /, "you received ").replace(/^Total (\w+): /, "$1 came to "));
+    return [totals.length ? `${when}, ${totals.join(" and ")}.` : `${when}, nothing matched.`];
+  });
+  return sentences.every((line) => /nothing matched\.$/.test(line)) || sentences.length === 0 ? "I couldn't find anything like that in your records." : sentences.join(" ");
 }
 
 /** The same label without the model's free-text extras, which are the part most often not in the person's words. */

@@ -40,11 +40,13 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
   async function run(query: LookupQuery): Promise<string[]> {
     const text = words(query.text);
     if (query.tool === "transactions") {
+      const search = searchOf(text);
       const category = query.category ? await resolveCategory(deps.store, owner, query.category, query.type ?? "expense") ?? query.category : null;
       const rows = (await deps.store.listTransactions(owner))
         .filter((row) => row.userId === owner && row.status === "active" && inRange(row.transactionDate, query)
           && (!query.type || row.type === query.type) && (!category || row.category === category)
-          && (!text || `${row.description} ${row.category} ${row.notes}`.toLowerCase().includes(text)))
+          && (!search.type || row.type === search.type)
+          && search.words.every((word) => `${row.description} ${row.category} ${row.notes}`.toLowerCase().includes(word)))
         .sort((left, right) => right.transactionDate.localeCompare(left.transactionDate));
       const totals = new Map<string, number>();
       for (const row of rows) totals.set(`${row.type} ${row.currency}`, (totals.get(`${row.type} ${row.currency}`) ?? 0) + toMinor(row.amount));
@@ -83,6 +85,24 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
     const lines = [...about.map((item) => item.note), ...people.map((item) => `${item.name}: ${item.note}`)].filter((line) => !text || line.toLowerCase().includes(text));
     return lines.length ? lines.slice(0, SHOWN) : ["No notes matching that."];
   }
+}
+
+/** Words that say which way money went, not what it was: "received" finds money in, whatever its label. */
+const MONEY_IN = /^(?:received|receive|income|incomes|earned|earnings|paid me|money in|came in|inflows?)$/;
+const MONEY_OUT = /^(?:spent|spend|spending|expenses?|paid|bought|money out|went out|outflows?)$/;
+const FILLER = new Set(["money", "the", "a", "an", "for", "from", "on", "at", "in", "to", "of", "my", "i", "me", "and"]);
+
+/** A lookup's text as the words a row must contain, with "received" or "spent" read as which way money went. */
+export function searchOf(text: string): { type: "income" | "expense" | null; words: string[] } {
+  let type: "income" | "expense" | null = null;
+  const phrase = text.replace(/\b(paid me|money in|came in|money out|went out)\b/g, (match) => match.replace(" ", "_"));
+  const words = phrase.split(/[^\p{L}\p{N}_'&.-]+/u).filter(Boolean).filter((word) => {
+    const plain = word.replace("_", " ");
+    if (MONEY_IN.test(plain)) { type = "income"; return false; }
+    if (MONEY_OUT.test(plain)) { type = "expense"; return false; }
+    return !FILLER.has(plain);
+  });
+  return { type, words };
 }
 
 function describe(query: LookupQuery): string {
