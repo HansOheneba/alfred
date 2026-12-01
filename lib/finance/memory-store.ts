@@ -119,6 +119,30 @@ export class MemoryFinanceStore implements FinanceStore {
     return this.categories.filter((item) => item.userId === userId).map(clone);
   }
 
+  async removeCategory(userId: string, categoryId: string, moveTo: string, now: string): Promise<{ moved: number } | null> {
+    const category = this.categories.find((item) => item.userId === userId && item.categoryId === categoryId);
+    if (!category) return null;
+    let moved = 0;
+    for (const row of this.transactions) {
+      if (row.userId !== userId || row.type !== category.type || row.category !== category.name) continue;
+      row.category = moveTo;
+      row.updatedAt = now;
+      moved += 1;
+    }
+    if (category.type === "expense") {
+      const taken = (period: string, currency: string) => this.budgets.some((item) => item.userId === userId && item.category === moveTo && item.period === period && item.currency === currency);
+      this.budgets = this.budgets.filter((item) => {
+        if (item.userId !== userId || item.category !== category.name) return true;
+        if (taken(item.period, item.currency)) return false;
+        item.category = moveTo;
+        item.updatedAt = now;
+        return true;
+      });
+    }
+    this.categories = this.categories.filter((item) => item !== category);
+    return { moved };
+  }
+
   async createCategory(row: NewCategory, budget?: NewBudget): Promise<CategoryRecord> {
     const validated = validateCategoryName(row.name, row.type, this.categories.filter((item) => item.userId === row.userId));
     if (!validated.ok) throw new SheetsError("verify", validated.message);

@@ -12,13 +12,16 @@ import { setHomeScreen } from "@/app/settings/actions";
 import { useDeviceNotifications, type DeviceNotifications } from "@/app/settings/device-notifications";
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
+import { useCustomCategories, useRefreshCategories } from "@/app/components/category-catalog";
+import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
+import type { CategoryRecord } from "@/lib/finance/types";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 
-type Screen = "profile" | "email" | "password" | "currency" | "notifications" | "start-screen" | "appearance" | "delete";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
@@ -109,6 +112,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Your money">
         <Row icon="coins" label="Currency" value={settings.currency} onClick={() => setScreen("currency")} />
+        <Row icon="tag" label="Categories" onClick={() => setScreen("categories")} />
       </Group>
 
       <Group title="Alfred">
@@ -148,6 +152,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       {screen === "currency" ? (
         <CurrencyPage value={settings.currency} onBack={close} onPick={(currency) => save({ currency })} />
       ) : null}
+      {screen === "categories" ? <CategoriesPage onBack={close} /> : null}
       {screen === "notifications" ? (
         <NotificationsPage
           device={device}
@@ -507,6 +512,68 @@ function CurrencyPage({ value, onBack, onPick }: { value: string; onBack: () => 
         />
       ) : <p className="empty">No currency matches “{search.trim()}”.</p>}
       <Problem text={error} />
+    </Page>
+  );
+}
+
+/**
+ * The categories someone made themselves (or Alfred made for them), each removable. Removing one
+ * asks where its payments go: Misc by default, or another category, which is how two are merged.
+ */
+export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void; request?: typeof fetch }) {
+  const custom = useCustomCategories();
+  const refresh = useRefreshCategories();
+  const [removing, setRemoving] = useState<CategoryRecord | null>(null);
+  const [moveTo, setMoveTo] = useState("");
+  const [gone, setGone] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const mine = custom.filter((item) => !gone.includes(item.categoryId));
+  const remove = async () => {
+    if (!removing || busy) return;
+    setBusy(true);
+    setError("");
+    const response = await request("/api/categories", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ categoryId: removing.categoryId, moveTo }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    setBusy(false);
+    if (response?.ok && reply?.ok) {
+      setGone((current) => [...current, removing.categoryId]);
+      setRemoving(null);
+      refresh();
+      return;
+    }
+    setError(reply?.text ?? "Couldn’t remove it");
+  };
+  if (removing) {
+    const title = `Remove ${removing.name}?`;
+    return (
+      <Page label={title} onEscape={() => setRemoving(null)}>
+        <Top title={title} onBack={() => setRemoving(null)} />
+        <section className="group" aria-label="Move its payments to">
+          <h2>Move its payments to</h2>
+          <Radios label="Move its payments to" value={moveTo} disabled={busy} options={mergeTargets(removing, mine).map((name) => ({ value: name, label: name }))} onPick={setMoveTo} />
+        </section>
+        <Problem text={error} />
+        <button type="button" className="btn remove-category" disabled={busy} onClick={() => void remove()}>{busy ? "Removing…" : "Remove category"}</button>
+      </Page>
+    );
+  }
+  return (
+    <Page label="Categories" onEscape={onBack}>
+      <Top title="Categories" onBack={onBack} />
+      {mine.length ? (
+        <ul className="card" aria-label="Your categories">
+          {mine.map((item) => (
+            <li key={item.categoryId}>
+              <button type="button" className="row slim" aria-label={`Remove ${item.name}`} onClick={() => { setRemoving(item); setMoveTo(fallbackCategory(item.type)); setError(""); }}>
+                <span className="label">{item.name}</span>
+                <span className="value">{item.type === "expense" ? "Spending" : "Money in"}</span>
+                <span className="go"><SettingsIcon name="trash" /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="none">No categories of your own yet</p>}
     </Page>
   );
 }

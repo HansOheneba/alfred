@@ -50,6 +50,11 @@ function OwnedCategoryCatalog({ ownerId, refreshKey, children }: { ownerId?: str
   return <CategoryCatalog.Provider value={categories}><RefreshCategories.Provider value={refresh}>{children}</RefreshCategories.Provider></CategoryCatalog.Provider>;
 }
 
+/** Given categories instead of loaded ones, for the design preview. */
+export function FixedCategoryCatalog({ categories, children }: { categories: readonly CategoryRecord[]; children?: ReactNode }) {
+  return <CategoryCatalog.Provider value={categories}>{children}</CategoryCatalog.Provider>;
+}
+
 export function useCustomCategories(): readonly CategoryRecord[] { return useContext(CategoryCatalog); }
 /** Chat refreshes this owner's suggestions after a confirmed write or uncertain legacy outcome. */
 export function useRefreshCategories(): () => void { return useContext(RefreshCategories); }
