@@ -12,7 +12,7 @@ import { chatReadDeadline } from "@/app/chat/read-deadline";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { zonedYmd } from "@/lib/finance/dates";
 
-type ChatSearchParams = Promise<{ question?: string | string[]; payment?: string | string[]; focus?: string | string[] }>;
+type ChatSearchParams = Promise<{ question?: string | string[]; payment?: string | string[]; focus?: string | string[]; from?: string | string[] }>;
 
 export default function ChatPage({ searchParams }: { searchParams: ChatSearchParams }) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
@@ -63,7 +63,7 @@ async function SignedInHome({ searchParams }: { searchParams: ChatSearchParams }
   const name = account.profile.preferredName.trim();
   return (
     <ChatShell key={`${account.userId}:${chatDraftScope(params.question, params.payment)}`} name={name} ownerId={account.userId} contextAvailable>
-      <ChatPanel key={`${account.userId}:${paymentId || question || "conversation"}`} draftScope={chatDraftScope(params.question, params.payment)} initialQuestion={question} ownerId={account.userId} name={name} initialMessages={[]} initialPaymentEntry={params.payment !== undefined && !paymentId ? { state: "unavailable" } : null} initialPaymentTarget={paymentId} financialsEmpty={null} loadInitialThread focusInput={params.focus === "1"} currency={account.profile.currency} today={zonedYmd(new Date(), account.profile.timezone)} />
+      <ChatPanel key={`${account.userId}:${paymentId || question || "conversation"}`} draftScope={chatDraftScope(params.question, params.payment)} initialQuestion={question} ownerId={account.userId} name={name} initialMessages={[]} initialPaymentEntry={params.payment !== undefined && !paymentId ? { state: "unavailable" } : null} initialPaymentTarget={paymentId} financialsEmpty={null} loadInitialThread focusInput={params.focus === "1"} fillMyself={params.from === "activity"} currency={account.profile.currency} today={zonedYmd(new Date(), account.profile.timezone)} />
     </ChatShell>
   );
 }

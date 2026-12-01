@@ -28,14 +28,14 @@ const ledger: Ledger = {
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
  *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=confirm has a question waiting for Confirm or Cancel;
- *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency. */
-export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string }> }) {
+ *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity adds "Fill it in myself". */
+export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string }> }) {
-  const { state, currency: asked } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string }> }) {
+  const { state, currency: asked, from } = await searchParams;
   // ?currency=PLN shows someone who keeps their money in another currency.
   const currency = asked && /^[A-Z]{3}$/.test(asked) ? asked : "GHS";
   // A first chat starts with nothing logged this month.
@@ -70,7 +70,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" currency={currency} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" />
+        <ChatPanel ownerId="study" name="Ama" currency={currency} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={from === "activity"} />
       </ChatShell>
     </ChatDraftProvider>
   );

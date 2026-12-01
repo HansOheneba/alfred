@@ -52,8 +52,10 @@ describe("logging a payment starts in chat", () => {
     expect(markup).not.toContain("Tell Alfred");
   });
 
-  it("chat has a quiet Fill it in myself link under the message box, and it opens the payment form", () => {
-    const panel = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-owner", name: "Sample", initialMessages: [], currency: "PLN", today: "2026-12-01" }));
+  it("chat has a quiet Fill it in myself link under the message box only when opened from Activity, and it opens the payment form", () => {
+    const plain = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-owner", name: "Sample", initialMessages: [], currency: "PLN", today: "2026-12-01" }));
+    expect(plain).not.toContain("Fill it in myself");
+    const panel = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-owner", name: "Sample", initialMessages: [], currency: "PLN", today: "2026-12-01", fillMyself: true }));
     expect(panel).toMatch(/<\/form><button type="button" class="alfred-production-chat-myself"[^>]*>Fill it in myself<\/button>/);
     const closed = renderToStaticMarkup(createElement(FillItInMyself, { currency: "PLN", today: "2026-12-01", onSaved: () => {} }));
     expect(closed).not.toContain('aria-label="New transaction"');

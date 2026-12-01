@@ -146,6 +146,7 @@ export function ChatPanel({
   draftScope,
   requestData = fetch,
   focusInput = false,
+  fillMyself = false,
   today: formToday = "",
 }: {
   ownerId: string;
@@ -170,6 +171,8 @@ export function ChatPanel({
   requestData?: typeof fetch;
   /** Opened from a + or "Set a budget with Alfred": the message box is ready to type in. */
   focusInput?: boolean;
+  /** Opened from Activity's Add transaction: "Fill it in myself" sits under the message box. */
+  fillMyself?: boolean;
   /** Today in their timezone, for "Fill it in myself". */
   today?: string;
 }) {
@@ -761,7 +764,7 @@ export function ChatPanel({
             </div>
             <span id="alfred-compose-hint" className="sr-only">Enter to send · Shift + Enter for a new line</span>
           </form>
-          {profileCurrency ? <FillItInMyself currency={profileCurrency} today={formToday} onSaved={() => { invalidateContext(); refreshThread(); }} /> : null}
+          {fillMyself && profileCurrency ? <FillItInMyself currency={profileCurrency} today={formToday} onSaved={() => { invalidateContext(); refreshThread(); }} /> : null}
           {error && empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
         </div>
       </section>
