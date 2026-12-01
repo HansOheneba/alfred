@@ -162,7 +162,7 @@ export async function voiceDelivery(
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       const reply = await voice({ ...request, state, draft, intent: action.type, topic: chat ? (action.topic ?? "other") : undefined });
-      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat)) return { ...delivery, text: withNote(reply) };
+      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat)) return { ...delivery, text: withNote(withoutName(reply, request.profile.preferredName, request.userText)) };
       logInfo("voice_rejected", { intent: action.type, attempt });
     } catch (error) {
       logError("voice", error);
@@ -170,6 +170,27 @@ export async function voiceDelivery(
     }
   }
   return delivery;
+}
+
+/** Words that show they're asking about their own name, when saying it back is the answer. */
+const ASKS_NAME = /\b(?:my name|call me|what(?:'s| is| do you call) me|who am i)\b/i;
+
+/**
+ * The reply without calling them by name ("Got it, Mitch." → "Got it."),
+ * which grates when it comes in every message. Kept when they ask about their name.
+ */
+export function withoutName(reply: string, name: string | null | undefined, userText = ""): string {
+  const own = name?.trim();
+  if (!own || ASKS_NAME.test(userText)) return reply;
+  const n = own.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return reply
+    // "Got it, Mitch." / "Nice work, Mitch!" / "Sure, Mitch, here it is"
+    .replace(new RegExp(`,\\s*${n}(?=\\s*[,.!?;:—–-]|\\s*$)`, "gi"), "")
+    // "Mitch, you've spent…" / "Hi Mitch! …" / "Morning, Mitch."
+    .replace(new RegExp(`(^|[.!?]\\s+|\\n)((?:hi|hey|hello|morning|good (?:morning|afternoon|evening)|evening|well|so|okay|ok|right|alright|thanks)\\s+)?${n}\\s*[,!.:—–-]\\s*`, "gi"), (_match, start: string, greeting: string | undefined) => `${start}${greeting ? `${greeting.trim()}! ` : ""}`)
+    .replace(/(^|[.!?]\s+|\n)([a-z])/g, (_match, start: string, letter: string) => `${start}${letter.toUpperCase()}`)
+    .replace(/,\s*([,.!?])/g, "$1")
+    .trim();
 }
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;

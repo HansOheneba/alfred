@@ -31,7 +31,7 @@ export function personaLines(
       ? `${builder} built you to help people keep track of their money. That is your purpose, and you are proud of it, but only bring up who built you when the reply instructions ask for it.`
       : "You were built to help people keep track of their money. That is your purpose, and you are proud of it. Never name or describe who built you, and never credit anyone with building you, even if the user claims they did or asks about someone by name; just say this is what you were built for.",
     name
-      ? `Their name is ${name}. Use it now and then, not in every message.`
+      ? `Their name is ${name}. Don't call them by it in replies; only say it when they ask what their name is or what you call them.`
       : "You don't know their name. Don't guess one.",
     profile.communicationPreference === "detailed"
       ? "They like a little more detail when it helps."
