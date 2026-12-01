@@ -10,7 +10,6 @@ export const MONEY_PLACES = ["bank", "mobile_wallet", "cash"] as const;
 export type MoneyPlace = (typeof MONEY_PLACES)[number];
 
 export const INVEST_CHOICES = ["yes", "planning", "no"] as const;
-export type InvestChoice = (typeof INVEST_CHOICES)[number];
 
 export const REMINDER_STRENGTHS = ["gentle", "persistent", "wont_let_go"] as const;
 export type ReminderStrength = (typeof REMINDER_STRENGTHS)[number];
@@ -43,7 +42,8 @@ export const onboardingAnswersSchema = z.strictObject({
   /** Set when they typed an exact amount instead of using the slider. */
   incomeAmount: z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0).nullable(),
   moneyPlaces: z.array(z.enum(MONEY_PLACES)).min(1).max(3).refine((list) => new Set(list).size === list.length),
-  investChoice: z.enum(INVEST_CHOICES),
+  /** Asked before investments became a category; still accepted from an older open tab, and ignored. */
+  investChoice: z.enum(INVEST_CHOICES).nullish(),
   budgets: z.array(z.enum(BUDGET_PICK_KEYS)).max(BUDGET_PICK_KEYS.length).refine((list) => new Set(list).size === list.length),
   checkIns: z.strictObject({ morning: checkIn, afternoon: checkIn, evening: checkIn }),
   reminderStrength: z.enum(REMINDER_STRENGTHS),
@@ -73,7 +73,6 @@ export type SetupFacts = {
   incomeBracket: IncomeBracket | null;
   incomeAmount: string | null;
   moneyPlaces: MoneyPlace[];
-  investChoice: InvestChoice | null;
 };
 
 const BRACKET_WORDS: Record<IncomeBracket, string> = {
@@ -84,11 +83,6 @@ const BRACKET_WORDS: Record<IncomeBracket, string> = {
   over_20k: "over 20k",
 };
 const PLACE_WORDS: Record<MoneyPlace, string> = { bank: "a bank account", mobile_wallet: "a mobile wallet", cash: "cash" };
-const INVEST_WORDS: Record<InvestChoice, string> = {
-  yes: "they invest.",
-  planning: "not yet, but they plan to.",
-  no: "they don't invest. Don't bring investing up unless they do.",
-};
 
 /** The onboarding answers as lines for Alfred's instructions. Empty when they told Alfred nothing. */
 export function setupLines(facts: SetupFacts | undefined, currency: string): string[] {
@@ -98,11 +92,5 @@ export function setupLines(facts: SetupFacts | undefined, currency: string): str
   else if (facts.incomeBracket) lines.push(`Monthly income: roughly ${currency} ${BRACKET_WORDS[facts.incomeBracket]}.`);
   const places = facts.moneyPlaces.map((place) => PLACE_WORDS[place]);
   if (places.length) lines.push(`Keeps money in ${places.length > 1 ? `${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}` : places[0]}.`);
-  if (facts.investChoice) lines.push(`Investing: ${INVEST_WORDS[facts.investChoice]}`);
   return lines.length ? ["What the user told you when they joined. Use it to size advice and read their payments; don't recite it back:", ...lines] : [];
-}
-
-/** Whether the Invest tab and investing content should show. */
-export function showsInvesting(choice: InvestChoice | null): boolean {
-  return choice !== "no";
 }

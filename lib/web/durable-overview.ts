@@ -3,6 +3,7 @@ import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/l
 import { RANGE_LABELS, buildSankeyModel, monthlySeries, presetRange, weeklyPace, type LedgerRow, type RangePreset } from "@/lib/finance/analytics";
 import { addDays } from "@/lib/finance/dates";
 import type { OverviewReport, OverviewSummary } from "./overview-summary";
+import { countsAsSpending } from "@/lib/finance/categories";
 import { overviewYearRange, sortMonthCategories, type MonthCategories } from "./overview-summary";
 import { searchTerms, type OverviewTransactionQuery } from "./overview-transactions";
 
@@ -105,6 +106,6 @@ export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFa
  })) as Record<RangePreset,OverviewReport>;
  const pace=weeklyPace([],today,currency); Object.assign(pace,facts.pace); pace.changePercent=pace.lastWeekSameStretchMinor>0?Math.round(((pace.thisWeekMinor-pace.lastWeekSameStretchMinor)/pace.lastWeekSameStretchMinor)*100):null;
  const monthCategories:MonthCategories={};
- for(const row of facts.categoryMonths)if(row.spent>0)(monthCategories[row.month]??=[]).push({category:row.category,minor:row.spent});
+ for(const row of facts.categoryMonths)if(row.spent>0&&countsAsSpending(row.category))(monthCategories[row.month]??=[]).push({category:row.category,minor:row.spent});
  return {reports,categoryTrends,monthCategories:sortMonthCategories(monthCategories),monthly,pace,totalRowCount:bundle.manifest.ledger.count,currencyRowCount:facts.currencyCount,otherCurrencyCount:bundle.manifest.ledger.count-facts.currencyCount,setup};
 }

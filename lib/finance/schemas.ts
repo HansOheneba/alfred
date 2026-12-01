@@ -3,7 +3,6 @@ import { z } from "zod";
 import { LIMITS } from "@/lib/config";
 import { RELATIVE_PERIODS, isRealDate } from "@/lib/finance/dates";
 import { canonicalizeAmount, toMinor } from "@/lib/finance/money";
-import { INVESTMENT_KINDS } from "@/lib/investments/kinds";
 import { billActionSchemas, billPendingSchemas } from "@/lib/finance/bill-management-schema";
 import { accountActionSchemas, accountPendingSchemas } from "@/lib/accounts/management-schema";
 import { preferenceActionSchemas, preferencePendingSchemas } from "@/lib/accounts/preference-management-schema";
@@ -85,31 +84,10 @@ export const labelAnswerSchema = z.object({
 
 export type LabelAnswer = z.infer<typeof labelAnswerSchema>;
 
-/** A holding: a ticker (VOO, MTNGH) and how many shares or units. */
-const holdingSchema = z.object({
-  symbol: z.string().regex(/^[A-Za-z0-9.:-]{1,16}$/).transform((value) => value.toUpperCase()),
-  quantity: z.number().min(0).max(1_000_000_000),
-});
-
-/** What the person said about an investment; null for anything they didn't say. */
-const investmentFields = {
-  name: z.string().min(1).max(80),
-  provider: z.string().max(80).nullable().optional(),
-  currency: currencySchema.nullable().optional(),
-  /** What it's worth now, in its currency. */
-  value: nonNegativeAmountSchema.nullable().optional(),
-  /** What was in it before, in its currency. */
-  invested_before: nonNegativeAmountSchema.nullable().optional(),
-  principal: amountSchema.nullable().optional(),
-  rate: z.number().min(0).max(200).nullable().optional(),
-  started_on: isoDateSchema.nullable().optional(),
-  matures_on: isoDateSchema.nullable().optional(),
-  holdings: z.array(holdingSchema).max(30).nullable().optional(),
-};
 
 /** One lookup: which records, and what narrows them. Every lookup is scoped to the person asking. */
 export const lookupQuerySchema = z.object({
-  tool: z.enum(["transactions", "bank_payments", "loans", "investments", "notes"]),
+  tool: z.enum(["transactions", "bank_payments", "loans", "notes"]),
   /** Words to match, like a shop, a person or "claude". */
   text: z.string().max(80).nullable().optional(),
   category: z.string().max(40).nullable().optional(),
@@ -192,33 +170,6 @@ export const financeActionSchema = z.discriminatedUnion("type", [
     currency: currencySchema,
     date: isoDateSchema.nullable().optional(),
     note: z.string().max(200).nullable().optional(),
-  }),
-  z.object({
-    type: z.literal("get_investments"),
-    name: z.string().min(1).max(80).nullable().optional(),
-    /** Include cash balances from bank texts, for net worth. */
-    net_worth: z.boolean().nullable().optional(),
-  }),
-  z.object({
-    type: z.literal("add_investment"),
-    ...investmentFields,
-    kind: z.enum(INVESTMENT_KINDS),
-  }),
-  z.object({
-    type: z.literal("update_investment"),
-    ...investmentFields,
-    kind: z.enum(INVESTMENT_KINDS).nullable().optional(),
-    /** True when the person has sold or cashed it all out. */
-    closed: z.boolean().nullable().optional(),
-  }),
-  z.object({
-    type: z.literal("invest_money"),
-    name: z.string().min(1).max(80),
-    amount: amountSchema,
-    currency: currencySchema,
-    /** in: money put into the investment; out: money taken out of it. */
-    direction: z.enum(["in", "out"]),
-    date: isoDateSchema.nullable().optional(),
   }),
   z.object({
     type: z.literal("get_categories"),
@@ -376,8 +327,8 @@ export const proposedLabelSchema = z.discriminatedUnion("kind", [
 
 /** Actions a question may offer: ones that write, with their own checks, never another question. */
 export const OFFERABLE = new Set<FinanceAction["type"]>([
-  "create_transaction", "record_loan", "invest_money", "set_budget", "create_category", "delete_budget", "create_savings_goal", "update_savings_goal",
-  "correct_transaction", "remember_about_me", "remember_person", "add_investment", "update_investment",
+  "create_transaction", "record_loan", "set_budget", "create_category", "delete_budget", "create_savings_goal", "update_savings_goal",
+  "correct_transaction", "remember_about_me", "remember_person",
 ]);
 
 /** The actions a clarifying question offered, valid and safe to do on a yes, or none. */
@@ -577,16 +528,6 @@ export function normalizeModelValue(value: unknown, today?: string): unknown {
   if ("current_amount" in next && next.current_amount != null) {
     next.current_amount =
       canonicalizeAmount(next.current_amount, { allowZero: true }) ?? next.current_amount;
-  }
-  for (const key of ["value", "invested_before", "principal"] as const) {
-    if (key in next && next[key] != null) next[key] = canonicalizeAmount(next[key], { allowZero: key !== "principal" }) ?? next[key];
-  }
-  if (typeof next.rate === "string") next.rate = Number(next.rate.replace("%", ""));
-  if (Array.isArray(next.holdings)) {
-    next.holdings = next.holdings.map((item) => {
-      const holding = asRecord(item);
-      return holding && typeof holding.quantity === "string" ? { ...holding, quantity: Number(holding.quantity.replace(/,/g, "")) } : item;
-    });
   }
   if ("contribution" in next && next.contribution != null) {
     next.contribution = canonicalizeAmount(next.contribution) ?? next.contribution;

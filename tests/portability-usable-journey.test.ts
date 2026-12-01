@@ -8,8 +8,6 @@ import { loadLedger } from "@/lib/web/ledger";
 import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { createSupabaseNotebookStore } from "@/lib/notebook/store";
-import { createSupabaseInvestmentStore } from "@/lib/investments/store";
-import { loadPortfolio } from "@/lib/investments/actions";
 import type { StudioSettings, SupabaseSettings, UserProfile } from "@/lib/config";
 import { journeyArchive, JOURNEY_ACCOUNT_LABELS, retainedReturnArchive } from "./fixtures/portability/journey-archive";
 
@@ -72,5 +70,4 @@ it("a repository-owned finance archive populates the actual Alfred screen stores
   const accounting = await loadAccountingState(settings.supabase, returnOwner);
   expect(accounting.state.movements.some((movement) => movement.sourceMissing)).toBe(false);
   expect(accounting.state.movements.filter((movement) => (movement.taxMinor ?? 0) > 0).map((movement) => (movement.taxMinor ?? 0)).sort((a, b) => a - b)).toEqual([5, 20]);
-  const portfolio = await loadPortfolio(createSupabaseInvestmentStore(settings.supabase), returnOwner, day); expect(portfolio.items).toHaveLength(0);
 }, 30_000);

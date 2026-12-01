@@ -3,33 +3,27 @@
 import { useRouter } from "next/navigation";
 import { cloneElement, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
-import { BUDGET_PICKS, REMINDER_STRENGTHS, trackedCategories, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { BUDGET_PICKS, REMINDER_STRENGTHS, trackedCategories, type BudgetPick, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
 import { Bot, type BotMood } from "./bot";
 import { BudgetPicker, Choices, CurrencyPicker, Icon, IncomePicker, NamePicker, PICK_LOOK, tile, wait, type ChoiceItem, type CurrencyAnswer, type IncomeAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, clock, type Slot } from "./screens";
-import { INVEST_CACHE_PREFIX } from "./invest-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Screen = "welcome" | "chat" | "ready" | "checkins" | "reminders" | "done";
 type Seg = string | { strong: string };
-type Widget = "name" | "currency" | "income" | "places" | "invest" | "budgets";
+type Widget = "name" | "currency" | "income" | "places" | "budgets";
 type Line =
   | { id: number; kind: "alfred"; segs: Seg[] }
   | { id: number; kind: "you"; text: string }
   | { id: number; kind: "typing" }
   | { id: number; kind: "widget"; widget: Widget };
 type NewLine = Line extends infer L ? (L extends Line ? Omit<L, "id"> : never) : never;
-type Answers = { name: string; currency: string; income: IncomeAnswer; places: ChoiceItem<MoneyPlace>[]; invest: InvestChoice; budgets: BudgetPick[] };
+type Answers = { name: string; currency: string; income: IncomeAnswer; places: ChoiceItem<MoneyPlace>[]; budgets: BudgetPick[] };
 
 const PLACES: ChoiceItem<MoneyPlace>[] = [
   { value: "bank", label: "Bank account", icon: "bank", c: "transport" },
   { value: "mobile_wallet", label: "Mobile wallet", sub: "Mobile money or a payment app", icon: "device-mobile", c: "groceries" },
   { value: "cash", label: "Cash", icon: "money", c: "income" },
-];
-const INVEST: ChoiceItem<InvestChoice>[] = [
-  { value: "yes", label: "Yes, I invest", sub: "T-bills, funds, stocks…", icon: "chart-line-up", c: "invest" },
-  { value: "planning", label: "Not yet, but I plan to", icon: "piggy-bank", c: "eating" },
-  { value: "no", label: "No", icon: "hand-coins", c: "data" },
 ];
 const START_SLOTS: Slot[] = [
   { key: "morning", name: "Morning", time: "08:00", on: true },
@@ -50,7 +44,7 @@ const joinList = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).
 class Stopped extends Error {}
 
 /** Questions in the chat, for its progress dots. */
-const QUESTIONS = 6;
+const QUESTIONS = 5;
 
 export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId: string; name: string; currency: string }) {
   const [name, setName] = useState(startName);
@@ -132,11 +126,6 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       await you(places.map((place) => place.label).join(", "));
 
       setStep(5);
-      await say(["Do you have any ", { strong: "investments" }, "?"], 650);
-      const [invest] = await ask<ChoiceItem<InvestChoice>[]>("invest");
-      await you(invest.label);
-
-      setStep(6);
       await say(["Last one. What do you want to keep a budget on?"], 700);
       const budgets = await ask<BudgetPick[]>("budgets");
       await you(budgets.length ? budgets.map((pick) => BUDGET_PICKS[pick].label).join(", ") : "Not now");
@@ -145,7 +134,7 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       await pause(700);
       setHeadMood(null);
 
-      setAnswers({ name: called, currency: chosen.code, income, places, invest: invest.value, budgets });
+      setAnswers({ name: called, currency: chosen.code, income, places, budgets });
       go("ready");
     } catch (stopped) {
       if (!(stopped instanceof Stopped)) throw stopped;
@@ -164,7 +153,6 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       incomeBracket: answers.income.bracket,
       incomeAmount: answers.income.amount,
       moneyPlaces: answers.places.map((place) => place.value),
-      investChoice: answers.invest,
       budgets: answers.budgets,
       checkIns: { morning: slot("morning"), afternoon: slot("afternoon"), evening: slot("evening") },
       reminderStrength: REMINDER_STRENGTHS[level],
@@ -173,7 +161,6 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const result = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string };
       if (!response.ok || !result.ok) throw new Error(result.text || "Alfred couldn't save that. Try again.");
-      try { localStorage.setItem(INVEST_CACHE_PREFIX + ownerId, answers.invest === "no" ? "0" : "1"); } catch { /* storage can be off */ }
       go("done");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't save that. Try again.");
@@ -214,7 +201,6 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
               if (line.widget === "currency") return <CurrencyPicker key={line.id} onDone={done} />;
               if (line.widget === "income") return <IncomePicker key={line.id} currency={money} onLook={(x) => setHeadLook({ x, y: -0.2 })} onDone={done} />;
               if (line.widget === "places") return <Choices key={line.id} items={PLACES} multi onDone={done} />;
-              if (line.widget === "invest") return <Choices key={line.id} items={INVEST} onDone={done} />;
               return <BudgetPicker key={line.id} onDone={done} />;
             })}
           </div>
@@ -342,7 +328,6 @@ function Deck({ answers }: { answers: Answers }) {
       </Card>,
     );
   }
-  if (answers.invest === "yes") cards.push(<Card key="invest" icon="trend-up" c="invest" label="Investments" value="Portfolio tracking on" />);
   return <>{cards.map((card, i) => cloneElement(card, { delay: `${0.35 + i * 0.14}s` }))}</>;
 }
 

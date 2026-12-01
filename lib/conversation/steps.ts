@@ -21,7 +21,7 @@ function periodWords(action: { period?: string | null }): string {
 export function lookupStep(queries: LookupQuery[]): string {
   const first = queries[0];
   const named = queries.length === 1 ? first?.text?.trim() || first?.person?.trim() || first?.category?.trim() : null;
-  const where = { transactions: "your records", bank_payments: "your bank texts", loans: "who owes what", investments: "your investments", notes: "what you've told me" }[first?.tool ?? "transactions"];
+  const where = { transactions: "your records", bank_payments: "your bank texts", loans: "who owes what", notes: "what you've told me" }[first?.tool ?? "transactions"];
   return named ? `Looking up ${named.slice(0, 40)} in ${where}` : `Looking through ${queries.length > 1 ? "your records" : where}`;
 }
 
@@ -35,7 +35,6 @@ export function actionStep(action: FinanceAction): string | null {
     case "get_budget_status": return "Checking your budgets";
     case "get_transaction_history": return "Finding those payments";
     case "show_chart": return "Drawing your chart";
-    case "get_investments": return "Checking your investments";
     case "create_transaction": return "Recording that";
     case "correct_transaction": return "Finding that payment to change";
     case "delete_transaction": return "Finding that payment";
@@ -44,7 +43,6 @@ export function actionStep(action: FinanceAction): string | null {
     case "file_movements": return "Sorting those payments";
     case "ask_next": return "Finding the next one to ask about";
     case "set_budget": case "create_category": case "delete_budget": return "Getting your budget ready";
-    case "invest_money": case "add_investment": case "update_investment": return "Updating your investments";
     default: return null;
   }
 }

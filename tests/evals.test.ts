@@ -27,7 +27,7 @@ describe("eval cases", () => {
 
   it("include the real failures that started this", async () => {
     const ids = (await loadCases()).map((item) => item.id);
-    expect(ids).toEqual(expect.arrayContaining(["george-card-loan", "rent-from-investment", "yes-to-plain-question"]));
+    expect(ids).toEqual(expect.arrayContaining(["george-card-loan", "yes-to-plain-question"]));
   });
 });
 

@@ -64,7 +64,6 @@ export const evalCaseSchema = z.object({
     payments: z.array(paymentSchema).default([]),
     /** A payment alert Alfred sent, asking what this payment was for. */
     notice: z.string().optional(),
-    investments: z.array(z.object({ name: z.string(), kind: z.enum(["us_stocks", "gse_stocks", "tbill", "fixed_deposit", "bond", "mutual_fund", "pension", "crypto", "other"]), investedBefore: amount })).default([]),
     budgets: z.array(z.object({ category: z.string(), amount })).default([]),
     /** Earlier transactions on the books, so questions about older spending have something to find. */
     transactions: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), type: z.enum(["income", "expense"]), amount, category: z.string(), description: z.string() })).default([]),
@@ -79,8 +78,6 @@ export const evalCaseSchema = z.object({
     payments: z.record(z.string(), z.enum(["needs_label", "recorded", "transfer", "lent", "borrowed", "repaid", "paid_back", "skipped", "invested"])).default({}),
     loans: z.array(z.object({ person: z.string(), owed: amount.optional(), owe: amount.optional() })).optional(),
     transactions: z.array(z.object({ type: z.enum(["income", "expense"]).optional(), amount, category: z.string().optional() })).optional(),
-    /** Money into (+) or out of (-) an investment, like { "investment": "Risevest", "amount": "-1500.00" }. */
-    investmentFlows: z.array(z.object({ investment: z.string(), amount: z.string().regex(/^-?\d+\.\d{2}$/) })).optional(),
     /** How Needs attention payments must end up, by description: every one with that description. */
     sorted: z.array(z.object({ description: z.string(), status: z.enum(["confirmed", "excluded", "duplicate", "review", "hold"]), category: z.string().optional() })).optional(),
     /** Budgets that must exist, like { "category": "Shopping", "amount": "2000.00", "period": "2026-11" }. */

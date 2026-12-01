@@ -50,7 +50,6 @@ import { aboutForPrompt, type NotebookStore } from "@/lib/notebook/store";
 import { notesForPrompt, type PeopleStore } from "@/lib/people/store";
 import type { InlineButton } from "@/lib/telegram/client";
 import { localGreeting } from "@/lib/telegram/messages";
-import { KIND_LABELS, type InvestmentStore } from "@/lib/investments/store";
 import { capMinor } from "@/lib/finance/amount-cap";
 import { canonicalizeAmount, overLimitReply, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
@@ -66,8 +65,6 @@ export type TurnDeps = {
   voice?: Voice | null;
   bank?: BankStore | null;
   loans?: LoanStore | null;
-  /** Investments: what the person holds and the money they put in. */
-  investments?: InvestmentStore | null;
   people?: PeopleStore | null;
   notebook?: NotebookStore | null;
 };
@@ -151,7 +148,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
 
   const ingest: IngestDeps | null = deps.bank
-    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, investments: deps.investments ?? null }
+    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
     : null;
   if (!options.newTopic && noticeFocus && ingest && isPaymentSkipRequest(text)) {
     const source = await ingest.bank.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId);
@@ -180,12 +177,11 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
 
   // Waiting payments are part of the conversation, so "Mitch was business" or "who's Mitch?" both work.
-  const [waiting, pending, people, about, investments] = await Promise.all([
+  const [waiting, pending, people, about] = await Promise.all([
     ingest && !options.newTopic ? waitingPayments(ingest, ctx.profile, { currentMessageId }) : Promise.resolve(null),
     noticeFocus === undefined && !options.newTopic ? confirmation.onlyShown ? Promise.resolve(confirmation.pending) : latestOpenPending(ctx.store, ctx.profile.profileId, ctx.now) : Promise.resolve(null),
     notesForPrompt(deps.people, ctx.profile.profileId),
     aboutForPrompt(deps.notebook, ctx.profile.profileId),
-    investmentsForPrompt(deps.investments, ctx.profile.profileId),
   ]);
   // Going through the Accounts page's Needs attention list: the group Alfred just asked about, and the rest.
   const sort = noticeFocus === undefined && !options.newTopic ? await openSortGroups(ctx.sorting, deps.messages, ctx.profile.profileId, options.excludeClientId) : null;
@@ -209,7 +205,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   const proposal = askedAbout ? await openProposalText(deps.messages, ctx, askedAbout.id, options.excludeClientId) : null;
   const remembered = askedAbout && deps.bank ? await rememberedAnswers({ bank: deps.bank, store: ctx.store, loans: deps.loans }, ctx.profile, askedAbout) : [];
   const earlier = noticeFocus?.requiresPurpose ? await saidAboutPayment(deps.messages, ctx.profile.profileId, noticeFocus.bankMessageId, options.excludeClientId) : [];
-  const lookup = createLookup({ store: ctx.store, bank: deps.bank, loans: deps.loans, investments: deps.investments, notebook: deps.notebook, people: deps.people }, ctx.profile);
+  const lookup = createLookup({ store: ctx.store, bank: deps.bank, loans: deps.loans, notebook: deps.notebook, people: deps.people }, ctx.profile);
   const request = (said: string): Parameters<typeof interpretWithContext>[0] => ({
     services: [ctx.bills && "bills", ctx.accountManagement && "accounts", ctx.preferences && "settings"].filter((value): value is string => Boolean(value)),
     text: said,
@@ -225,7 +221,6 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     plainLogs: noticeFocus === undefined,
     people,
     about,
-    investments,
     // Payments waiting, a sort, or wording that may need care go to the stronger model: matching
     // many payments to a loose sentence makes the small one guess, e.g. filing every unnamed
     // payment as "office snacks".
@@ -630,7 +625,7 @@ function purposeQuestionIntro(message: BankMessage, intro: string): string {
 const NOTICE_FINANCIAL_MUTATIONS = new Set<FinanceAction["type"]>([
   "create_bill", "update_bill", "set_bill_active", "delete_bill", "create_account", "update_account",
   "update_profile_settings", "update_reminder_settings", "update_notification_settings",
-  "create_transaction", "record_loan", "add_investment", "update_investment", "invest_money",
+  "create_transaction", "record_loan",
   "set_budget", "create_category", "delete_budget", "create_savings_goal", "update_savings_goal", "correct_transaction", "delete_transaction",
   "ignore_account", "answer_confirmation",
   "ask_next",
@@ -843,12 +838,6 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
 }
 
-/** "Risevest (US stocks, USD)" for each investment, so the model can name the one the user means. */
-async function investmentsForPrompt(store: InvestmentStore | null | undefined, ownerId: string): Promise<string[]> {
-  if (!store) return [];
-  return (await store.list(ownerId)).map((item) => `${item.name} (${KIND_LABELS[item.kind]}, ${item.currency}${item.maturesOn ? `, matures ${item.maturesOn}` : ""})`);
-}
-
 /** The model settling a confirmation with a yes, alone or first among several actions. */
 function isConfirmation(action: InterpretedAction): boolean {
   const first = action.type === "several" ? action.actions[0] : action;
@@ -895,7 +884,7 @@ async function alfredAskedAboutPayment(messages: MessageLog | null | undefined, 
 }
 
 /** A lookup result line that only says nothing matched. */
-const NOTHING_FOUND = /^(?:0 matching\b.*|No (?:loans|investments|notes)\b.*matching that\.)$/i;
+const NOTHING_FOUND = /^(?:0 matching\b.*|No (?:loans|notes)\b.*matching that\.)$/i;
 
 /** A lookup-based reply whose figures all come from the results, or the results said plainly when they don't. */
 function groundedInLookups(delivery: Delivery, turn: Turn): Delivery {

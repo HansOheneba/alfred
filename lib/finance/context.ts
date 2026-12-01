@@ -40,8 +40,6 @@ export async function interpretWithContext(input: {
   people?: string[];
   /** What Alfred has learnt about the user themself. */
   about?: string[];
-  /** The user's investments, one per line. */
-  investments?: string[];
   /** Use the stronger model for this turn. */
   strong?: boolean;
   /** Runs the model's lookups for this person; without it the model answers from what's in its prompt. */
@@ -125,7 +123,6 @@ export async function interpretWithContext(input: {
       waiting: input.waiting,
       people: input.people,
       about: input.about,
-      investments: input.investments,
       strong: input.strong,
       open,
       lookups,

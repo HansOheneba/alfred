@@ -11,7 +11,6 @@ import { canonicalizeAmount, toMinor } from "@/lib/finance/money";
 import { MemorySorter } from "@/lib/conversation/sorting";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 import type { InterpretedAction } from "@/lib/finance/schemas";
-import { MemoryInvestmentStore } from "@/lib/investments/store";
 import { MemoryLearningLog } from "@/lib/learning/log";
 import { MemoryNotebookStore } from "@/lib/notebook/store";
 import { MemoryPeopleStore } from "@/lib/people/store";
@@ -56,7 +55,6 @@ async function world(evalCase: EvalCase, settings: StudioSettings, brain: Brain)
     messages: new MemoryMessageLog(),
     bank,
     loans: new MemoryLoanStore(),
-    investments: new MemoryInvestmentStore(),
     people: new MemoryPeopleStore(),
     notebook,
     learning: new MemoryLearningLog(),
@@ -69,7 +67,7 @@ async function world(evalCase: EvalCase, settings: StudioSettings, brain: Brain)
   };
   const refs = new Map<string, string>();
   for (const text of evalCase.setup.bankTexts) {
-    await ingestBankText({ bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, investments: deps.investments ?? null }, owner, text, { channel: "mac" });
+    await ingestBankText({ bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }, owner, text, { channel: "mac" });
   }
   for (const [index, payment] of evalCase.setup.payments.entries()) {
     const saved = await bank.insertMessage({
@@ -86,9 +84,6 @@ async function world(evalCase: EvalCase, settings: StudioSettings, brain: Brain)
         paymentMethod: "", notes: "", status: "active", updatedAt: payment.occurredAt, sourceUpdateId: `bank:${saved.id}` });
       await bank.updateMessage(OWNER_ID, saved.id, { status: "recorded", transactionId });
     }
-  }
-  for (const investment of evalCase.setup.investments) {
-    await deps.investments!.create(OWNER_ID, { name: investment.name, kind: investment.kind, currency: "GHS", investedBefore: investment.investedBefore });
   }
   for (const [index, row] of evalCase.setup.transactions.entries()) {
     await deps.store.appendTransaction({ transactionId: `7a1b2c3d-8888-4888-8888-${String(index + 1).padStart(12, "0")}`, createdAt: `${row.date}T12:00:00.000Z`, transactionDate: row.date,
@@ -132,18 +127,16 @@ function attentionBooks(evalCase: EvalCase): AccountingState {
 /** Everything a step could change, to tell whether it saved anything. */
 async function snapshot(deps: StudioDeps): Promise<string> {
   const sorted = deps.sorting instanceof MemorySorter ? deps.sorting.state.movements.map((item) => [item.status, item.category]) : [];
-  const [transactions, loans, messages, contributions, notes] = await Promise.all([
+  const [transactions, loans, messages, notes] = await Promise.all([
     deps.store.listTransactions(OWNER_ID),
     deps.loans!.list(OWNER_ID),
     deps.bank!.listMessages(OWNER_ID),
-    deps.investments!.contributions(OWNER_ID),
     deps.notebook!.list(OWNER_ID),
   ]);
   return JSON.stringify([
     transactions.filter((item) => item.status === "active").map((item) => [item.amount, item.category]),
     loans.map((item) => [item.person, item.kind, item.amount]),
     messages.map((item) => [item.id, item.status]),
-    contributions.map((item) => [item.investmentId, item.amount]),
     notes.length,
     sorted,
   ]);
@@ -238,15 +231,6 @@ async function checkFinal(evalCase: EvalCase, deps: StudioDeps, refs: Map<string
       else unmatched.splice(at, 1);
     }
     if (unmatched.length > 0) problems.push(`unexpected transactions: ${unmatched.map((item) => `${item.amount} ${item.category}`).join(", ")}`);
-  }
-  if (final.investmentFlows) {
-    const [investments, flows] = await Promise.all([deps.investments!.list(OWNER_ID), deps.investments!.contributions(OWNER_ID)]);
-    const named = flows.map((flow) => ({ investment: investments.find((item) => item.id === flow.investmentId)?.name ?? "?", amount: canonicalizeAmount(flow.amount.replace(/^-/, "")) ? `${flow.amount.startsWith("-") ? "-" : ""}${canonicalizeAmount(flow.amount.replace(/^-/, ""))}` : flow.amount }));
-    for (const expected of final.investmentFlows) {
-      if (!named.some((flow) => flow.investment.toLowerCase() === expected.investment.toLowerCase() && flow.amount === expected.amount)) {
-        problems.push(`no ${expected.amount} flow for ${expected.investment} (have ${JSON.stringify(named)})`);
-      }
-    }
   }
   if (final.sorted && deps.sorting instanceof MemorySorter) {
     const movements = deps.sorting.state.movements;

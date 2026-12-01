@@ -19,7 +19,6 @@ type AccountRow = {
   income_bracket: SetupFacts["incomeBracket"];
   income_amount: string | null;
   money_places: SetupFacts["moneyPlaces"] | null;
-  invest_choice: SetupFacts["investChoice"];
 };
 
 function linkFrom(row: AccountRow): TelegramLink {
@@ -38,14 +37,13 @@ function linkFrom(row: AccountRow): TelegramLink {
       incomeBracket: row.income_bracket,
       incomeAmount: row.income_amount,
       moneyPlaces: row.money_places ?? [],
-      investChoice: row.invest_choice,
     },
   };
 }
 
 const accountColumns = `p.id, p.preferred_name, p.currency, p.timezone, p.communication_preference,
          t.telegram_user_id::text, t.chat_id::text, t.locked_at, n.tone_note,
-         p.onboarded_at is not null as onboarded, p.income_bracket, p.income_amount::text, p.money_places, p.invest_choice`;
+         p.onboarded_at is not null as onboarded, p.income_bracket, p.income_amount::text, p.money_places`;
 const accountSql = `
   select ${accountColumns}
   from public.profiles p

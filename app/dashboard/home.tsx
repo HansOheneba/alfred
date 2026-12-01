@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { brief, markFor, money, plain, plainBrief, signed, whole } from "@/app/components/money-format";
+import { brief, markFor, money, plainBrief, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
@@ -38,27 +38,13 @@ export type HomeProps = {
   recent: LedgerRow[];
   /** Whether they've logged anything at all. */
   hasPayments: boolean;
-  /** For people who invest: what their investments are worth now. */
-  investments?: HomeInvestments | null;
   /** The first-month checklist; Home shows it instead of the month's summary until every step is done. */
   steps?: SetupStep[];
   /** Categories they keep an eye on with no limit this month. */
   tracked?: Tracked[];
 };
 
-/** Investment amounts in `currency`: their own when today's rate is known, otherwise cedis, as the investments side keeps them. */
-export type HomeInvestments = {
-  /** The currency the amounts below are in; cedis when left out. */
-  currency?: string;
-  totalGhs: number;
-  investedGhs: number | null;
-  gainGhs: number | null;
-  /** Put in so far this month. */
-  thisMonthGhs: number;
-  items: { id: string; name: string; detail: string; valueGhs: number | null; gainGhs: number | null }[];
-};
 
-const fromGhs = (value: number) => Math.round(value * 100);
 
 const shift = (month: string, by: number) => {
   const [year, index] = month.split("-").map(Number);
@@ -75,7 +61,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null, steps = [], tracked = [] }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [] }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -150,7 +136,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
             <span className="label">Spent {share}% of income</span>
           </div>
         ) : null}
-        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{(investments.currency ?? "GHS") === currency ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), investments.currency ?? "GHS")}</b></span> : null}
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>}
@@ -220,7 +205,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
       ) : null}
       </div>
 
-      {investments && investments.items.length ? <Investments value={investments} currency={investments.currency ?? "GHS"} /> : null}
 
       {/* Nothing logged yet: the checklist leads into chat, so there's no Add transaction. */}
       {hasPayments ? (
@@ -354,44 +338,6 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
   );
 }
 
-/** "Investments": what they're worth, what went in, and each one ("Home · Investor"). */
-/** In their own currency at today's rate, as on Activity; in cedis when there's no rate today. */
-function Investments({ value, currency }: { value: HomeInvestments; currency: string }) {
-  const growth = value.investedGhs && value.gainGhs !== null ? (value.gainGhs / value.investedGhs) * 100 : null;
-  const worth = value.items.filter((item) => (item.valueGhs ?? 0) > 0);
-  const shade = (index: number) => ({ opacity: [1, .6, .3][index] ?? .3 }) as CSSProperties;
-  const change = (ghs: number) => signed(ghs < 0 ? "−" : "+", money(Math.abs(fromGhs(ghs)), currency));
-  return (
-    <section className="investments" aria-labelledby="home-investments">
-      <div className="section-head"><h2 id="home-investments">Investments</h2><Link href="/activity?view=investments">See all<Icon name="caret-right" /></Link></div>
-      <div className="card">
-        <div className="summary">
-          <div className="worth">
-            <span>Your investments are worth</span>
-            <div><b><small>{currency}</small> {plain(fromGhs(value.totalGhs))}</b>{growth !== null ? <span className={growth < 0 ? "growth down" : "growth"}>{signed(growth < 0 ? "−" : "+", `${Math.abs(growth).toFixed(1)}%`)} all time</span> : null}</div>
-          </div>
-          <div className="tiles">
-            {value.investedGhs !== null ? <div><span>You put in</span><b>{money(fromGhs(value.investedGhs), currency)}</b></div> : null}
-            {value.gainGhs !== null ? <div><span>Grown by</span><b className={value.gainGhs < 0 ? "down" : "up"}>{change(value.gainGhs)}</b></div> : null}
-          </div>
-          {worth.length ? <div className="allocation" aria-hidden="true">{worth.map((item, index) => <i key={item.id} style={{ ...shade(index), flexGrow: item.valueGhs ?? 0 }} />)}</div> : null}
-        </div>
-        <div className="holdings">
-          <div className="head"><span>Investment</span><span>Worth now · growth</span></div>
-          <ul>
-            {value.items.map((item, index) => (
-              <li key={item.id}>
-                <i aria-hidden="true" style={shade(index)} />
-                <span className="what"><b>{item.name}</b>{item.detail ? <small>{item.detail}</small> : null}</span>
-                <span className="now"><b>{item.valueGhs === null ? "—" : money(fromGhs(item.valueGhs), currency)}</b>{item.gainGhs !== null ? <small className={item.gainGhs < 0 ? "down" : ""}>{change(item.gainGhs)}</small> : null}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 const STEP_ICON = { earned: "hand-coins", spent: "receipt", budgeted: "chart-pie-slice" } as const;
 

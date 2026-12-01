@@ -51,11 +51,6 @@ const ACTION_SHAPES = [
   '{"type":"get_loans","person":null}',
   '{"type":"record_loan","direction":"lent","person":"Kofi","amount":"100.00","currency":"GHS","date":null,"note":null}',
   `{"type":"get_transaction_history",${RANGE},"kind":"spending | income | null","limit":null}`,
-  '{"type":"get_investments","name":null,"net_worth":false}',
-  '{"type":"add_investment","name":"Risevest","kind":"us_stocks","provider":"Risevest","currency":"USD","value":null,"invested_before":null,"principal":null,"rate":null,"started_on":null,"matures_on":null,"holdings":[{"symbol":"VOO","quantity":1.5}]}',
-  '{"type":"update_investment","name":"Databank fund","kind":null,"provider":null,"currency":null,"value":"8400.00","invested_before":null,"principal":null,"rate":null,"started_on":null,"matures_on":null,"holdings":null,"closed":null}',
-  '{"type":"invest_money","name":"T-bill","amount":"500.00","currency":"GHS","direction":"in","date":null}',
-  '{"type":"several","actions":[{"type":"invest_money","name":"Risevest","amount":"1500.00","currency":"GHS","direction":"out","date":null},{"type":"create_transaction","explicit":false,"transactions":[{"transaction_type":"expense","amount":"1500.00","currency":"GHS","category":"Rent & home","description":"Rent paid from Risevest","date":null,"payment_method":null,"notes":null}]}]}',
   '{"type":"set_budget","category":"Food","amount":"800.00","currency":"GHS","period":"YYYY-MM or null"}',
   '{"type":"get_budget_status","category":null,"period":null}',
   '{"type":"get_categories","transaction_type":null}',
@@ -102,8 +97,6 @@ export type SystemPromptInput = {
   /** What the user has told Alfred about people, one "Name: note" per line. */
   people?: string[];
   about?: string[];
-  /** The user's investments, one "Name (kind, currency)" per line. */
-  investments?: string[];
   /** What's open in the conversation: what Alfred just asked, offered, or promised. */
   open?: string[];
   lookups?: { query: string; lines: string[] }[];
@@ -176,14 +169,8 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "remember_about_me when the user tells you a standing fact about themself, like when they're paid. note is the fact in a sentence in the user's own words, like \"I'm paid on the 25th.\" How the user's own accounts work is a standing fact too, like \"My GCB prepaid card is my virtual card; top-ups onto it are my own money\" or \"MTN's Loan Account credit is a loan, and the plain credit beside it is the same money\": save it with remember_about_me alongside the answer, and use your notebook on the user to read their payments before asking. Facts about other people use remember_person. A note never activates a categorization rule. For requested future account/merchant category rules, use clarify directing the user to /rule accounts and /rule help; never save the request as remember_about_me or claim a rule was activated.",
     "get_loans when they ask who owes them money, who they owe, or how much is owed either way with someone; set person when they name someone.",
     "record_loan for loans that didn't come through their bank texts, such as cash: direction lent when they lent someone money, repaid when that person paid them back, borrowed when someone lent the user money (so the user owes them), paid_back when the user paid back money they borrowed. Lending and borrowing are not spending or income.",
-    "Investments are not spending or income. add_investment when the user tells you about one you don't have yet; kind is us_stocks (Risevest, Bamboo, a US broker), gse_stocks (Ghana Stock Exchange shares), tbill, fixed_deposit, bond, mutual_fund (Databank, IC, Fidelity funds), pension (Tier 2 or 3), crypto, or other. Fill only what they said: value is what it's worth now; invested_before is what they had put in before; for a T-bill, fixed deposit or bond, principal, rate (yearly percent), started_on and matures_on (a 91-day T-bill bought today matures 91 days from today); holdings are tickers and how many shares or units. currency is USD for dollar accounts, otherwise null.",
-    "update_investment when they give a new value, holdings, a rate or a maturity for an investment they have, or say they've sold or cashed it out (closed true). A screenshot of an investment app showing its balance is update_investment with that value.",
+    "Investing and saving are payments like any other. Money put into an investment (a T-bill, a fund, shares, Risevest, a pension) is create_transaction, expense, category Investment, described by what it went into; money put aside is category Savings. Money taken out of one is create_transaction, income, category Other. Alfred doesn't keep what an investment is worth or its returns: if they ask, say so in chat and offer to log what they put in.",
     "Names like Claude, ChatGPT, Netflix, Spotify, YouTube Premium, Apple, iCloud, Google One and Starlink are services people subscribe to, not people: paying them is Subscriptions spending.",
-    "invest_money when they say they put money into an investment or took money out, outside their bank texts (direction in or out).",
-    "Paying for something out of savings or an investment is two actions in several, even when they also ask you to check first (\"check if I have 1,500 saved and take the rent from it\"): the investment list below already answers the check, so don't add lookups. invest_money with direction out from that investment (by its name from the list below), and the expense itself. Never say money came from an investment or savings unless invest_money is part of the answer; if they haven't said which investment and they have more than one, use clarify to ask which. With one investment, or one they named, don't ask whether to check: propose both actions with explicit false, so the person sees the exact step and confirms it.",
-    "get_investments when they ask how their investments are doing, what they're worth, their returns, or when something matures; set name when they ask about one. Set net_worth true when they ask for their net worth or everything they have.",
-    "The user's investments:",
-    ...(input.investments?.length ? input.investments : ["None yet."]),
     "get_spending_summary for how much was spent. Use detail total for a total, by_category for a breakdown, largest for the biggest expenses, and comparison to compare with the previous period.",
     "get_income_summary for money received.",
     "show_chart when they ask to see, chart, graph, plot, visualise or show a trend of their money (\"chart my food spending by week\", \"show me where my money went this month\", \"income vs spending over the last 6 months\" is measure net by month). by is what each bar is: category, merchant (where it went), or day, week or month for a trend. Set compare true when they ask to compare with before (\"vs last month\"). Use style only when they name one (pie or donut, line, table). For a span like \"the last 6 months\", set start_date and end_date. Never put figures in the chart yourself; the server works them out.",
@@ -261,7 +248,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     ...(input.open?.length ? input.open : ["Nothing in particular."]),
     ...(input.lookupsLeft === undefined ? [] : [
       input.lookupsLeft > 0
-        ? "Use look_up when the answer depends on records not shown above: older or specific transactions (by shop, person or word), filed or waiting bank payments, what someone owes, investment values, or your notes. Tools: transactions (text matches the description, category or notes; results include totals), bank_payments (text matches who it was to or from), loans (person), investments, notes (text). Don't look up what's already shown. Quote totals from the results instead of adding them up yourself."
+        ? "Use look_up when the answer depends on records not shown above: older or specific transactions (by shop, person or word), filed or waiting bank payments, what someone owes, or your notes. Tools: transactions (text matches the description, category or notes; results include totals), bank_payments (text matches who it was to or from), loans (person), notes (text). Don't look up what's already shown. Quote totals from the results instead of adding them up yourself."
         : "You can't look anything else up now: answer with what you have.",
     ]),
     ...(input.lookups?.length ? ["Your lookups this turn, with results:", ...input.lookups.flatMap((item) => [`${item.query}:`, ...(item.lines.length ? item.lines : ["Nothing matched."])])] : []),
@@ -291,7 +278,7 @@ function waitingLines(waiting: { lines: string[]; current: number } | null | und
     "- action borrowed: money someone lent the user, incoming only, so the user now owes them (\"he gave me a loan\", \"I borrowed it from her\", \"I owe him\"); person is who lent it, or null for the sender.",
     "- action paid_back: the user paying back money they borrowed, outgoing only; person is who they paid, or null for the payee. Only for someone the list says the user owes.",
     "- action own_transfer: the user's own money moving between their own accounts.",
-    "- action investment: money the user put into an investment (outgoing), like Risevest, Bamboo, a T-bill, a fund or a pension, or took out of one (incoming). investment is its name, like \"Risevest\". It isn't spending or income.",
+    "- action investment: money the user put into an investment (outgoing), like Risevest, Bamboo, a T-bill, a fund or a pension, or took out of one (incoming). investment is its name, like \"Risevest\". It is filed under the Investment category.",
     "- action skip: only a positively matched card-hold settlement that is the same payment already counted. Never use skip to dismiss an ordinary unresolved payment notice, even for a small test transfer or a request to skip it; leave it pending and ask what happened instead.",
     "If the user says a payment's account isn't theirs or not to look at that account, use ignore_account instead of label_payments; it skips that account's payments for good.",
     "Include a payment only when the message clearly points at it: by name (nicknames and first names count, like Debby for Deborah), amount, date, network, or words like all, both, the rest. \"Everything to X\" covers every listed payment to X and no one else's.",

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { PreviewDestination, type PreviewDestinationSection } from "../preview-destinations";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 
-const SECTIONS = ["chat", "accounts", "investments", "review", "settings"] as const;
+const SECTIONS = ["chat", "accounts", "review", "settings"] as const;
 type DestinationProps = { params: Promise<{ section: string }> };
 
 export function generateStaticParams() {

@@ -269,7 +269,7 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
     <Page label="Delete all your data?" className="delete-data" onClose={busy ? undefined : onBack}>
       <span className="tile-lg danger" aria-hidden="true"><SettingsIcon name="trash" /></span>
       <h2>Delete all your data?</h2>
-      <p>Every payment, budget, investment and chat with Alfred goes for good, and you start fresh. Your account and settings stay.</p>
+      <p>Every payment, budget and chat with Alfred goes for good, and you start fresh. Your account and settings stay.</p>
       <Problem text={error} />
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>

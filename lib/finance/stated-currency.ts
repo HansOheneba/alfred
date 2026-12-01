@@ -53,8 +53,6 @@ export function wordsForCurrency(text: string, history: { role: string; body: st
   return [text, ...recent.map((item) => item.body)];
 }
 
-/** Investments keep their own currency: a dollar account is in USD whatever the person's currency is. */
-const OWN_CURRENCY = new Set(["add_investment", "update_investment", "invest_money"]);
 
 /**
  * Money the person didn't name a currency for is in their own currency. The
@@ -71,7 +69,7 @@ export function keepToStatedCurrency(action: InterpretedAction, texts: string[],
     if (Array.isArray(value)) return value.map((item) => fix(item, skip));
     if (!value || typeof value !== "object") return value;
     const record = value as Record<string, unknown>;
-    const inside = skip || (typeof record.type === "string" && OWN_CURRENCY.has(record.type));
+    const inside = skip;
     const next: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(record)) next[key] = key === "question" ? item : fix(item, inside);
     const currency = record.currency;
