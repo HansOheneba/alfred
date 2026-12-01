@@ -9,7 +9,7 @@ import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { loadOverview } from "@/lib/web/overview";
 import { BudgetsScreen } from "./budgets";
 
-export default function BudgetsPage({ searchParams }: { searchParams: Promise<{ new?: string | string[] }> }) {
+export default function BudgetsPage({ searchParams }: { searchParams: Promise<{ new?: string | string[]; category?: string | string[]; amount?: string | string[] }> }) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
     <Suspense fallback={<AppShell current="budgets" name=""><BudgetsSkeleton /></AppShell>}>
@@ -18,8 +18,13 @@ export default function BudgetsPage({ searchParams }: { searchParams: Promise<{ 
   );
 }
 
-async function Budgets({ searchParams }: { searchParams: Promise<{ new?: string | string[] }> }) {
-  const startNew = (await searchParams).new === "1";
+async function Budgets({ searchParams }: { searchParams: Promise<{ new?: string | string[]; category?: string | string[]; amount?: string | string[] }> }) {
+  const params = await searchParams;
+  const startNew = params.new === "1";
+  // From a limit offer's "Change" on Home: the category, and the offered amount to start from.
+  const startCategory = typeof params.category === "string" ? params.category.trim().slice(0, 40) : "";
+  const startUnits = typeof params.amount === "string" && /^\d{1,7}$/.test(params.amount) ? Number(params.amount) : 0;
+  const start = startNew && startCategory && startUnits > 0 ? { category: startCategory, minor: startUnits * 100 } : undefined;
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
@@ -41,6 +46,8 @@ async function Budgets({ searchParams }: { searchParams: Promise<{ new?: string 
         budgets={overview.ledger.budgets}
         used={overview.firstPage.categories}
         startNew={startNew}
+        start={start}
+        tracked={overview.ledger.tracked ?? []}
       />
     </AppShell>
   );

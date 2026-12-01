@@ -16,6 +16,8 @@ export type ThreadMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  /** A limit Alfred offered; open while it can still be set from here. */
+  budgetOffer?: ChatMessageRecord["budgetOffer"] & { open: boolean };
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {

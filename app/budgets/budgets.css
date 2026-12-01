@@ -182,3 +182,9 @@
   .alfred-budgets .actions .cancel{order:2;display:grid;place-items:center;height:44px;padding:0 16px 0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;box-sizing:border-box}
   .alfred-budgets .actions .save{order:3;padding:0 16px 0 12px}
 }
+
+/* Tracked categories: cards of their own under the budgets, and in the grid on web. */
+.alfred-budgets .tracked-list{display:flex;flex-direction:column;gap:12px}
+.alfred-budgets .card.list+.tracked-list{margin-top:12px}
+.alfred-budgets .tracked-cell .alfred-tracked{padding:20px;border-radius:24px;box-shadow:var(--card-shadow)}
+@media (min-width:761px){.alfred-budgets .tracked-list{display:none}}

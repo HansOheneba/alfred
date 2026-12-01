@@ -431,3 +431,4 @@
 .alfred-production-chat-receipts { min-width: 0; max-width: 100%; }
 .alfred-production-chat-receiptBudget { min-width: 0; }
 .alfred-production-chat-receiptBudget .alfred-production-chat-receiptText strong { white-space: normal; overflow: visible; }
+.alfred-production-chat-offerSet { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--success); }

@@ -1,3 +1,5 @@
+import { trackedCards, type TrackedCard } from "@/lib/finance/budget-offer";
+import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import type { UserProfile, StudioSettings } from "@/lib/config";
 import { toLedgerRows, type LedgerRow } from "@/lib/finance/analytics";
 import { createSupabaseBillStore, detectRenewalCandidates, upcomingBills, type BillRecord, type RenewalSuggestion, type UpcomingBill } from "@/lib/finance/bills";
@@ -68,6 +70,8 @@ export type Ledger = {
   currency: string;
   rows: LedgerRow[];
   budgets: LedgerBudget[];
+  /** Categories they keep an eye on with no limit this month: what went on each, and a limit to offer when there's enough to go on. */
+  tracked?: TrackedCard[];
   goals: LedgerGoal[];
   /** Server-computed findings for this month, the same ones Alfred narrates in chat. */
   insights: string[];
@@ -96,7 +100,7 @@ export async function loadLedger(profile: UserProfile, settings: StudioSettings)
 export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioSettings, options: { receipts?: boolean } = {}): Promise<{ ledger: Ledger; accounting: AccountingResult }> {
   const store = createSupabaseFinanceStore(settings.supabase);
   const userId = profile.profileId;
-  const [accounting, budgets, goals, bank, loans, bills, pins] = await Promise.all([
+  const [accounting, budgets, goals, bank, loans, bills, pins, tracked] = await Promise.all([
     loadAccountingReadModel(settings.supabase,userId),
     store.listBudgets(userId),
     store.listSavingsGoals(userId),
@@ -105,6 +109,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
     createSupabaseBillStore(settings.supabase).list(userId),
     // A kept chart is extra: if they can't load, the rest of the Overview still does.
     createSupabasePinStore(settings.supabase).list(userId).catch((error: unknown) => (logError("pins_list", error), [])),
+    createSupabaseTrackedStore(settings.supabase).list(userId).catch((error: unknown) => (logError("tracked_list", error), [])),
   ]);
   const transactions=accounting.availability==="ready" ? projectAccountingTransactions(accounting.rawTransactions,accounting.state) : accounting.rawTransactions;
   const accountingView=buildAccountingView(accounting.state,profile.currency);
@@ -114,10 +119,13 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
   const monthStart = `${today.slice(0, 7)}-01`;
   const [year, month] = today.split("-").map(Number);
   const monthEnd = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const ledgerRows = options.receipts === false ? toLedgerRows(transactions) : withLedgerReceipts(toLedgerRows(transactions), accounting.state, userId);
+  const limited = new Set(budgets.filter((budget) => budget.period === today.slice(0, 7) && budget.currency === profile.currency).map((budget) => budget.category));
   return { accounting, ledger: {
     today,
     currency: profile.currency,
-    rows: options.receipts === false ? toLedgerRows(transactions) : withLedgerReceipts(toLedgerRows(transactions), accounting.state, userId),
+    rows: ledgerRows,
+    tracked: trackedCards({ tracked, rows: ledgerRows, limited, currency: profile.currency, today }),
     budgets: budgets
       .map((budget) => ({
         budgetId: budget.budgetId,

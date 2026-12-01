@@ -28,7 +28,12 @@ export type ChatMessageRecord = {
   newTopic?: boolean;
   /** Each payment this reply's turn wrote, read back from the write. */
   receipts?: SaveReceipt[];
+  /** Alfred offering a limit from their real spending, with Set it and Change under it. */
+  budgetOffer?: BudgetOfferNote;
 };
+
+/** A limit offered in chat: the category, and the clean monthly amount in minor units. */
+export type BudgetOfferNote = { category: string; minor: number; currency: string };
 
 export type NewChatMessage = {
   ownerId: string;
@@ -42,6 +47,7 @@ export type NewChatMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: SaveReceipt[];
+  budgetOffer?: BudgetOfferNote;
 };
 
 export interface MessageLog {
@@ -107,6 +113,7 @@ export class MemoryMessageLog implements MessageLog {
       paymentNotice: message.paymentNotice,
       newTopic: message.newTopic,
       receipts: message.receipts?.length ? message.receipts : undefined,
+      budgetOffer: message.budgetOffer,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -126,6 +133,7 @@ export class MemoryMessageLog implements MessageLog {
       paymentNotice: row.paymentNotice,
       newTopic: row.newTopic,
       ...(row.receipts?.length ? { receipts: row.receipts } : {}),
+      budgetOffer: row.budgetOffer,
     };
   }
 }

@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     const settings = getStudioSettings().supabase;
     if ((await openAccount(settings, user)) === "not_invited") return privateJSON({ ok: false, text: NOT_INVITED }, 403);
     const saved = await saveOnboarding({ settings, ownerId: user.id, answers: parsed.data, now: new Date() });
-    return privateJSON({ ok: true, budgets: saved.budgets });
+    return privateJSON({ ok: true, tracked: saved.tracked });
   } catch (error) {
     logError("onboarding_save", error);
     return privateJSON({ ok: false, text: "Alfred couldn't save that. Try again." }, 500);

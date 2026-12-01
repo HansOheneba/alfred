@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { cloneElement, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
-import { BUDGET_PICKS, REMINDER_STRENGTHS, startingBudgets, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { BUDGET_PICKS, REMINDER_STRENGTHS, trackedCategories, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
 import { Bot, type BotMood } from "./bot";
 import { BudgetPicker, Choices, CurrencyPicker, Icon, IncomePicker, PICK_LOOK, tile, wait, type ChoiceItem, type CurrencyAnswer, type IncomeAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, clock, type Slot } from "./screens";
@@ -311,24 +311,21 @@ function Words({ segs }: { segs: Seg[] }) {
   return <>{segs.map((seg, i) => (typeof seg === "string" ? <span key={i}>{words(seg)}</span> : <strong key={i}>{words(seg.strong)}</strong>))}</>;
 }
 
-/** Each budget onboarding will make, with its amount and the first pick that led to it (for its look). */
-export function budgetsToMake(answers: Pick<Answers, "income" | "budgets">): { category: string; amount: string; pick: BudgetPick }[] {
-  return startingBudgets({ incomeBracket: answers.income.bracket, incomeAmount: answers.income.amount, budgets: answers.budgets })
-    .map((budget) => ({ ...budget, pick: answers.budgets.find((pick) => BUDGET_PICKS[pick].category === budget.category)! }));
+/** Each category onboarding will keep track of, with the first pick that led to it (for its look). No amounts: limits only come from them. */
+export function budgetsToMake(answers: Pick<Answers, "budgets">): { category: string; pick: BudgetPick }[] {
+  return trackedCategories(answers.budgets).map((category) => ({ category, pick: answers.budgets.find((pick) => BUDGET_PICKS[pick].category === category)! }));
 }
 
 function Deck({ answers }: { answers: Answers }) {
   const cards: ReactElement<{ delay?: string }>[] = [
-    <Card key="income" icon="chart-line-up" c="income" label="Monthly income" value={answers.income.label}>
-      <p className="note">Alfred sizes your budgets and insights around this.</p>
-    </Card>,
+    <Card key="income" icon="chart-line-up" c="income" label="Monthly income" value={answers.income.label} />,
   ];
-  // The budgets saving will make: picks that share a category (Groceries and Eating out are both Food) become one.
+  // The categories saving will track: picks that share a category (Groceries and Eating out are both Food) become one.
   const budgets = budgetsToMake(answers);
   if (budgets.length) {
     cards.push(
       <Card key="budgets" icon="chart-pie-slice" c="groceries" label="Budgets" value={`${budgets.length} to watch`}>
-        <div className="chips">{budgets.map((budget) => <span key={budget.category} className="chip" style={tile(PICK_LOOK[budget.pick].c)}><Icon name={PICK_LOOK[budget.pick].icon} />{budget.category} · {answers.currency} {Number(budget.amount).toLocaleString()}</span>)}</div>
+        <div className="chips">{budgets.map((budget) => <span key={budget.category} className="chip" style={tile(PICK_LOOK[budget.pick].c)}><Icon name={PICK_LOOK[budget.pick].icon} />{budget.category}</span>)}</div>
       </Card>,
     );
   }

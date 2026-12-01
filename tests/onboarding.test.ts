@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { buildSystemPromptParts } from "@/lib/ai/prompts";
 import type { SupabaseSettings } from "@/lib/config";
-import { bracketFor, onboardingAnswersSchema, setupLines, showsInvesting, startingBudgets, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { bracketFor, onboardingAnswersSchema, setupLines, showsInvesting, trackedCategories, type OnboardingAnswers } from "@/lib/onboarding/answers";
 import { loadOnboardingStatus, saveOnboarding } from "@/lib/onboarding/store";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { reminderText } from "@/lib/reminders/due";
@@ -37,18 +37,11 @@ describe("onboarding answers", () => {
     expect(bracketFor(20000)).toBe("over_20k");
   });
 
-  it("sizes starting budgets from income, adding picks that share a category", () => {
-    // Groceries and eating out both land in Food: 7500 × (0.12 + 0.06) = 1350.
-    expect(startingBudgets(answers())).toEqual([
-      { category: "Food", amount: "1350.00" },
-      { category: "Rent & home", amount: "1880.00" },
-    ]);
-    expect(startingBudgets(answers({ incomeAmount: "3000.00", budgets: ["data"] }))).toEqual([{ category: "Utilities", amount: "90.00" }]);
-    expect(startingBudgets(answers({ budgets: [] }))).toEqual([]);
-  });
-
-  it("never sets a budget below 10", () => {
-    expect(startingBudgets(answers({ incomeAmount: "1.00", budgets: ["data"] }))).toEqual([{ category: "Utilities", amount: "10.00" }]);
+  it("keeps track of the picked categories once each, with no amounts", () => {
+    // Groceries and eating out both land in Food.
+    expect(trackedCategories(answers().budgets)).toEqual(["Food", "Rent & home"]);
+    expect(trackedCategories(["data", "utilities"])).toEqual(["Utilities"]);
+    expect(trackedCategories([])).toEqual([]);
   });
 
   it("accepts a full set of answers and rejects bad ones", () => {
@@ -142,7 +135,7 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     }
   }, 30_000);
   beforeEach(async () => {
-    await db.exec("delete from public.budgets; delete from auth.users where id <> '00000000-0000-4000-8000-0000000000b2'::uuid");
+    await db.exec("delete from public.budgets; delete from public.tracked_categories; delete from auth.users where id <> '00000000-0000-4000-8000-0000000000b2'::uuid");
     await db.query("insert into auth.users(id) values($1::uuid)", [OWNER]);
     await db.query("update public.profiles set currency='GHS', timezone='Africa/Accra', preferred_name='Ama' where id=$1::uuid", [OWNER]);
     mocks.query.mockReset();
@@ -155,15 +148,12 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     expect(await loadOnboardingStatus(settings, OWNER)).toEqual({ onboarded: false, investChoice: null, currency: "GHS" });
   });
 
-  it("saves the profile, check-ins and starting budgets in one statement", async () => {
+  it("saves the profile, check-ins and tracked categories in one statement, with no budget amounts", async () => {
     const now = new Date("2026-11-30T23:30:00Z");
     const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ incomeAmount: "12000.00", incomeBracket: "5k_10k" }), now });
-    // The read of currency and timezone, then the single write.
+    // The read of currency, then the single write.
     expect(mocks.query).toHaveBeenCalledTimes(2);
-    expect(saved.budgets).toEqual([
-      { category: "Food", amount: "2160.00", currency: "GHS" },
-      { category: "Rent & home", amount: "3000.00", currency: "GHS" },
-    ]);
+    expect(saved).toEqual({ tracked: ["Food", "Rent & home"] });
 
     const profile = (await db.query<Record<string, unknown>>("select income_bracket, income_amount::text, money_places, invest_choice, onboarded_at from public.profiles where id=$1::uuid", [OWNER])).rows[0];
     // An exact amount decides the bracket, whatever the slider said.
@@ -173,22 +163,22 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, morning_minute, commute_enabled, commute_minute, evening_enabled, evening_minute, reminder_strength from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
     expect(reminders).toEqual({ morning_enabled: true, morning_minute: 480, commute_enabled: false, commute_minute: 810, evening_enabled: true, evening_minute: 1140, reminder_strength: "wont_let_go" });
 
-    // Budgets land in the month it is where they live.
-    const budgets = (await db.query<{ period: string; category: string; amount: string }>("select period, category, amount::text from public.budgets where owner_id=$1::uuid order by category", [OWNER])).rows;
-    expect(budgets).toEqual([
-      { period: "2026-11", category: "Food", amount: "2160.00" },
-      { period: "2026-11", category: "Rent & home", amount: "3000.00" },
-    ]);
+    // Tracked with no limit: no budget, and so no amount, is made.
+    expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
+    const tracked = (await db.query<{ category: string }>("select category from public.tracked_categories where owner_id=$1::uuid order by category", [OWNER])).rows;
+    expect(tracked).toEqual([{ category: "Food" }, { category: "Rent & home" }]);
   });
 
-  it("keeps a budget they already have and the first onboarding time", async () => {
+  it("leaves a budget they already have alone, and keeps the first onboarding time", async () => {
     const first = new Date("2026-11-29T09:00:00Z");
+    await db.query("insert into public.budgets (budget_id, user_id, owner_id, period, category, amount, currency, created_at, updated_at) values ('existing-rent', $1::text, $1::uuid, '2026-11', 'Rent & home', 999, 'GHS', now(), now())", [OWNER]);
     await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ budgets: ["rent"] }), now: first });
-    await db.query("update public.budgets set amount=999 where owner_id=$1::uuid", [OWNER]);
     await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ budgets: ["rent", "transport"], investChoice: "no" }), now: new Date("2026-11-29T10:00:00Z") });
 
     const budgets = (await db.query<{ category: string; amount: string }>("select category, amount::text from public.budgets where owner_id=$1::uuid order by category", [OWNER])).rows;
-    expect(budgets).toEqual([{ category: "Rent & home", amount: "999.00" }, { category: "Transport", amount: "750.00" }]);
+    expect(budgets).toEqual([{ category: "Rent & home", amount: "999.00" }]);
+    const tracked = (await db.query<{ category: string }>("select category from public.tracked_categories where owner_id=$1::uuid order by category", [OWNER])).rows;
+    expect(tracked).toEqual([{ category: "Rent & home" }, { category: "Transport" }]);
     const profile = (await db.query<{ onboarded_at: Date; invest_choice: string }>("select onboarded_at, invest_choice from public.profiles where id=$1::uuid", [OWNER])).rows[0];
     expect(profile.onboarded_at.toISOString()).toBe(first.toISOString());
     expect(profile.invest_choice).toBe("no");
@@ -199,11 +189,10 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     await expect(db.query("update public.profiles set money_places=array['crypto'] where id=$1::uuid", [OWNER])).rejects.toThrow();
   });
 
-  it("saves the currency they chose first, with their starting budgets in it", async () => {
+  it("saves the currency they chose first", async () => {
     const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ currency: "USD", budgets: ["rent"] }), now: new Date("2026-11-29T09:00:00Z") });
-    expect(saved.budgets).toMatchObject([{ category: "Rent & home", currency: "USD" }]);
+    expect(saved).toEqual({ tracked: ["Rent & home"] });
     expect((await db.query<{ currency: string }>("select currency from public.profiles where id=$1::uuid", [OWNER])).rows[0].currency).toBe("USD");
-    expect((await db.query<{ currency: string }>("select currency from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([{ currency: "USD" }]);
   });
 
   it("gives the profile Alfred loads the onboarding answers", async () => {
