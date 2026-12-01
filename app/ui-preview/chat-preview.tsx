@@ -189,7 +189,7 @@ export function ChatPreview() {
 
         <form key="alfred-preview-composer" ref={composer} className="alfred-chat-composer" onSubmit={submit} data-preview-local-form="true">
           <label className="sr-only" htmlFor="alfred-chat-message">Ask Alfred</label>
-          <textarea ref={input} id="alfred-chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={enter} placeholder="Tell me what happened…" maxLength={1000} rows={1} aria-describedby="alfred-chat-keyboard-hint"/>
+          <textarea ref={input} id="alfred-chat-message" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={enter} placeholder="Tell Alfred about a payment…" maxLength={1000} rows={1} aria-describedby="alfred-chat-keyboard-hint"/>
           <div className="alfred-chat-composerToolbar">
             <div className="alfred-chat-headerTools" role="group" aria-label="Conversation actions">
               <button className={buttonClassName({ variant: "ghost", size: "icon", className: "alfred-chat-contextToggle" })} type="button" aria-label={contextOpen ? "Hide context" : "Show context"} title={contextOpen ? "Hide context" : "Show context"} aria-expanded={contextOpen} aria-controls="alfred-chat-context" onClick={() => setContextOpen((open) => !open)}><PreviewIcon><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M6 8h4m-4 4h4"/></PreviewIcon><span className="sr-only">{contextOpen ? "Hide context" : "Show context"}</span></button>
