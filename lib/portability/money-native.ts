@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { LIMITS } from "@/lib/config";
 import type { ImportArchive } from "./model";
 import type { NativeRestoreSource } from "./native-restoration";
 import type { ExportCoverage } from "./export";
@@ -45,7 +46,7 @@ export function moneyNativeSupplement(archive: ImportArchive): NativeRestoreSour
     // Explicit category limits have identical month/category/currency semantics.
     // Overall limits, income intentions and repeat behavior have no Alfred equivalent.
     for (const [category, amount] of Object.entries(raw.categoryLimits)) {
-      if (!text(category, 40) || !minor(amount, 999_999_999)) { unsupportedBudgets++; continue; }
+      if (!text(category, 40) || !minor(amount, LIMITS.maxMinor)) { unsupportedBudgets++; continue; }
       tables.budgets.push({ budget_id: `money-plan:${month}:${category}`, period: month, category, amount: money(amount), currency: "GHS", created_at: at, updated_at: at });
     }
   }

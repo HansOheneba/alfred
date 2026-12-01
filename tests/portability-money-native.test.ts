@@ -18,7 +18,7 @@ describe("Money Tracker native feature supplement", () => {
   });
   it("retains unrepresentable values in bounded notes and leaves zero-price bills out of active records", () => {
     const input = archive(); const native = input.datasets["moneyTracker.native"] as { planning: { plans: Record<string, { categoryLimits: Record<string, number> }>; overrides: { source: { note: string } } }; bills: { bills: { amount: number }[] } };
-    native.planning.plans["2026-01"].categoryLimits.Food = 100_000_000_000;
+    native.planning.plans["2026-01"].categoryLimits.Food = 1_000_000_000_000_000;
     native.bills.bills[0].amount = 0; native.planning.overrides.source.note = "x".repeat(700);
     const result = moneyNativeSupplement(input)!;
     expect(result.native.tables.budgets).toHaveLength(0); expect(result.native.tables.bills).toHaveLength(0);

@@ -58,15 +58,15 @@ describe("overview create-and-review actions", () => {
     expect(prepareOverviewPlan({ ...budget, period: "2026-12" }, "GHS", [existing])).not.toHaveProperty("review.previousAmount");
   });
 
-  it.each(["0", "-1", "10.001", "10000000", "NaN", "1e3"])("rejects invalid budget amount %s before a write", amount => {
+  it.each(["0", "-1", "10.001", "1000000000000", "NaN", "1e3"])("rejects invalid budget amount %s before a write", amount => {
     expect(prepareOverviewPlan({ ...budget, amount }, "GHS").ok).toBe(false);
   });
 
   it("uses existing amount limits and real calendar schemas for budget and goal dates", () => {
-    expect(prepareOverviewPlan({ ...budget, amount: "9999999.99" }, "GHS").ok).toBe(true);
+    expect(prepareOverviewPlan({ ...budget, amount: "999999999999.99" }, "GHS").ok).toBe(true);
     expect(prepareOverviewPlan({ ...budget, period: "2026-13" }, "GHS").ok).toBe(false);
     expect(prepareOverviewPlan({ ...budget, category: "unsupported category" }, "GHS").ok).toBe(false);
-    for (const patch of [{ name: " " }, { name: "x".repeat(81) }, { targetAmount: "0" }, { targetAmount: "10000000" }, { currentAmount: "-1" }, { currentAmount: "1.001" }, { currentAmount: "10000000" }, { targetDate: "2027-02-29" }]) expect(prepareOverviewPlan({ ...goal, ...patch }, "GHS").ok).toBe(false);
+    for (const patch of [{ name: " " }, { name: "x".repeat(81) }, { targetAmount: "0" }, { targetAmount: "1000000000000" }, { currentAmount: "-1" }, { currentAmount: "1.001" }, { currentAmount: "1000000000000" }, { targetDate: "2027-02-29" }]) expect(prepareOverviewPlan({ ...goal, ...patch }, "GHS").ok).toBe(false);
     expect(prepareOverviewPlan({ ...goal, targetDate: "2028-02-29", currentAmount: "0" }, "GHS").ok).toBe(true);
     expect(prepareOverviewPlan({ ...goal, targetDate: "" }, "GHS").ok).toBe(true);
   });

@@ -1,3 +1,4 @@
+import { LIMITS } from "@/lib/config";
 import type { FinanceStore, NewBudget, NewCategory } from "@/lib/finance/store";
 import type { CategoryRecord } from "@/lib/finance/types";
 export type { CategoryRecord } from "@/lib/finance/types";
@@ -193,6 +194,6 @@ export function validateCategoryName(raw: string, type: TransactionType, custom:
 /** Shared storage guard: a combined write cannot create another owner's or another category's budget. */
 export function validCategoryBudget(row: NewCategory, name: string, budget: NewBudget): boolean {
   return row.type === "expense" && row.userId === budget.userId && budget.category.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase()
-    && /^(?:0|[1-9]\d{0,6})\.\d{2}$/.test(budget.amount) && Number(budget.amount) > 0 && Number(budget.amount) <= 9_999_999.99
+    && /^(?:0|[1-9]\d{0,11})\.\d{2}$/.test(budget.amount) && Number(budget.amount) > 0 && Number(budget.amount) <= LIMITS.maxMinor / 100
     && /^[A-Z]{3}$/.test(budget.currency) && /^\d{4}-(0[1-9]|1[0-2])$/.test(budget.period);
 }

@@ -113,8 +113,8 @@ describe("moving saved money into a new currency", () => {
   });
 
   it("changes nothing when a converted amount would be too large", async () => {
-    // 1 USD = 0.000001 GHS makes the payments far bigger than a payment can hold.
-    const huge = ratesFetch({ USD: 1, GHS: 0.000001 });
+    // 1 USD = 0.000000000001 GHS makes the payments far bigger than a payment can hold.
+    const huge = ratesFetch({ USD: 1, GHS: 0.000000000001 });
     expect(await convertSavedMoney(settings, OWNER, "USD", { fetchImpl: huge, execute })).toEqual({ ok: false, text: "Couldn’t move everything into USD. Nothing was changed." });
     expect(await one("select distinct currency from public.transactions where owner_id=$1::uuid", [OWNER])).toEqual([{ currency: "GHS" }]);
     expect(await one("select distinct currency from public.budgets where owner_id=$1::uuid", [OWNER])).toEqual([{ currency: "GHS" }]);
