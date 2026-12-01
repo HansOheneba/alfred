@@ -336,7 +336,7 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
         const name = dayName(day.date, today);
         return (
           <section key={day.date} aria-label={name}>
-            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>{signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span></header>
+            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>Total {signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span></header>
             <ul>
               {day.rows.map((row) => {
                 const look = categoryLook(row.category, row.type);
@@ -399,7 +399,7 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
             <header>
               <h2>{name}</h2>
               {name === "Today" || name === "Yesterday" ? <span className="date">{shortDate(day.date)}</span> : null}
-              <span className="net">{signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span>
+              <span className="net">Total {signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span>
             </header>
             <ul className="card">
               {day.rows.map((row) => (
