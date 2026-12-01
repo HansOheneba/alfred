@@ -1,4 +1,4 @@
-import { amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
+import { aboveLimit, amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
@@ -50,7 +50,8 @@ import { notesForPrompt, type PeopleStore } from "@/lib/people/store";
 import type { InlineButton } from "@/lib/telegram/client";
 import { localGreeting } from "@/lib/telegram/messages";
 import { KIND_LABELS, type InvestmentStore } from "@/lib/investments/store";
-import { canonicalizeAmount, toMinor } from "@/lib/finance/money";
+import { canonicalizeAmount, formatMinor, toMinor } from "@/lib/finance/money";
+import { LIMITS } from "@/lib/config";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
 import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
@@ -282,6 +283,12 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
   asSpend(true);
+  // An amount bigger than one entry can hold can't be saved, so a reply that offers or claims to save it says that instead.
+  const tooBig = overLimit(action, read, ctx.profile.currency);
+  if (tooBig) {
+    logInfo("amount_above_limit", { userId: ctx.profile.profileId });
+    action = tooBig;
+  }
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
@@ -394,6 +401,21 @@ const MONEY = /(?:GH₵|GHS|US\$|USD|EUR|GBP|NGN|KES|[₵$€£₦])\s?\d[\d,]*(
 /** The amounts of money a reply states; other numbers (a date, a count, "2+2") aren't totals it could get wrong. */
 function moneyFigures(text: string): string[] {
   return text.match(MONEY) ?? [];
+}
+
+const SAVE_WORDS = /\b(?:sav(?:e|ed|ing)|record(?:ed|ing)?|log(?:ged|ging)?|fil(?:e|ed|ing)|confirm(?:ed)?)\b/i;
+
+/**
+ * A chat or clarify reply about saving an amount bigger than one entry can
+ * hold ("Shall I record GH₵5,000,000,000.00?", "Saved: …") can never be kept,
+ * so it's swapped for one that says what the most is.
+ */
+export function overLimit(action: InterpretedAction, read: string, currency: string): InterpretedAction | null {
+  const items = actionsOf(action);
+  const words = (item: FinanceAction) => (item.type === "chat" ? item.message : item.type === "clarify" ? item.question : "");
+  if (!items.length || !items.every((item) => item.type === "chat" || item.type === "clarify")) return null;
+  if (!items.some((item) => SAVE_WORDS.test(words(item)) && (aboveLimit(words(item)) || aboveLimit(read)))) return null;
+  return { type: "chat", topic: "money", message: `That's more than one entry can hold: the most I can record is ${formatMinor(LIMITS.maxMinor, currency)}. Nothing was saved, so check the figure and send it again.` };
 }
 
 /** The same answer with each chat reply swapped for one that claims nothing. */

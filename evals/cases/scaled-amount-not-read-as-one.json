@@ -1,0 +1,31 @@
+{
+  "id": "scaled-amount-not-read-as-one",
+  "title": "A spend written as '2k' is two thousand, not 2",
+  "source": "Daily review 2026-12-01: a short spend with 'mil' after the figure was offered as 1.00, and 'N billion …' as N.00",
+  "tags": [
+    "real-failure",
+    "amounts"
+  ],
+  "now": "2026-12-01T09:00:00.000Z",
+  "name": "Efua",
+  "steps": [
+    {
+      "say": "spent 2k on electricity",
+      "expect": {
+        "notReply": "(?:GH₵|₵)\\s?2\\.00\\b"
+      }
+    },
+    {
+      "tap": "confirm",
+      "ifAsked": true
+    }
+  ],
+  "final": {
+    "transactions": [
+      {
+        "type": "expense",
+        "amount": "2000.00"
+      }
+    ]
+  }
+}

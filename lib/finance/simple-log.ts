@@ -34,6 +34,9 @@ const EMOJI: Record<string, [string, string]> = {
 /** Words that make a short message something other than a spend: money in, plans, questions and commands. */
 const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|stuff|things?|something)\b/i;
 
+/** A word that scales the figure before it ("1mil", "5 billion", "2k"): rules can't read it, so the model does. */
+const SCALED = /^(?:k|m|mn|mil|mill|million|millions|b|bn|bil|billion|billions|tn|trillion|thousand|thousands|grand|hundred)\b/i;
+
 const AMOUNT = String.raw`(?:(gh₵|₵|us\$|\$|€|£|₦|ghs|ghc|usd|eur|gbp|ngn|kes|ksh)\s*)?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(ghs|ghc|cedis?|usd|dollars?|eur|euros?|gbp|pounds?|ngn|naira|kes|ksh)\b)?`;
 const ITEM = String.raw`([\p{L}][\p{L}'’&-]*(?: [\p{L}][\p{L}'’&-]*){0,2}|\p{Extended_Pictographic}️?)`;
 const LEAD = String.raw`(?:i\s+)?(?:just\s+)?(?:spent|paid|bought|buy|got)\s+`;
@@ -70,7 +73,7 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     // The amount's groups sit right after it: currency before, the figure, currency after.
     const [prefix, figure, suffix] = shape.amount === 1 ? [match[1], match[2], match[3]] : [match[2], match[3], match[4]];
     const rawItem = match[shape.item];
-    if (!rawItem || NOT_A_SPEND.test(rawItem)) return null;
+    if (!rawItem || NOT_A_SPEND.test(rawItem) || SCALED.test(rawItem)) return null;
     const amount = canonicalizeAmount(figure.replace(/,/g, ""));
     const currency = currencyOf(prefix, suffix, ownCurrency);
     if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;

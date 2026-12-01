@@ -1,0 +1,24 @@
+{
+  "id": "compare-and-biggest-this-month",
+  "title": "Comparing the month with last month, and its biggest expense, are answered from the summary",
+  "source": "Daily review 2026-12-01: 'how does this compare with last month?' fell back to raw lookup lines, and 'what's my biggest expense this month' found nothing",
+  "tags": ["real-failure", "questions", "lookups"],
+  "now": "2026-12-10T12:00:00.000Z",
+  "name": "Efua",
+  "setup": {
+    "transactions": [
+      { "date": "2026-11-02", "type": "expense", "amount": "400.00", "category": "Rent & home", "description": "Rent share" },
+      { "date": "2026-11-04", "type": "expense", "amount": "60.00", "category": "Food", "description": "Waakye" },
+      { "date": "2026-11-08", "type": "expense", "amount": "150.00", "category": "Transport", "description": "Uber rides" },
+      { "date": "2026-12-02", "type": "expense", "amount": "350.00", "category": "Rent & home", "description": "Rent share" },
+      { "date": "2026-12-05", "type": "expense", "amount": "120.00", "category": "Food", "description": "Groceries" },
+      { "date": "2026-12-08", "type": "expense", "amount": "80.00", "category": "Transport", "description": "Uber rides" },
+      { "date": "2026-12-01", "type": "income", "amount": "3000.00", "category": "Salary", "description": "Salary" }
+    ]
+  },
+  "steps": [
+    { "say": "How's my month looking?", "expect": { "savesNothing": true } },
+    { "say": "How does this compare with last month?", "expect": { "savesNothing": true, "reply": "610\\.00", "notReply": "^Here's what I found" } },
+    { "say": "what's my biggest expense this month", "expect": { "savesNothing": true, "reply": "350\\.00", "notReply": "couldn't find" } }
+  ]
+}

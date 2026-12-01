@@ -196,6 +196,10 @@ const CHAT_SAVE_TALK = [
   /\bI(?:'ll| will)(?: now| just| go ahead and)? (?:record|save|log|file|note|add|put)\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:recorded|saved|logged|noted|filed|on record|in your records)\b/i,
   /\bsay the word\b/i,
+  // "Saved, Ama: …", "Recorded: …" open a reply the way a real save receipt does.
+  /^\s*(?:saved|recorded|logged|filed|added)\b\s*[,:!.—–-]/i,
+  // The Yes/No card only comes with a real confirmation; chat has none to show.
+  /\bconfirm or cancel\b/i,
   // "I've put down GH₵7.00", "I've put GH₵14.00 down", "got it down", "jotted that down".
   /\bI(?:'ve| have)(?: just| now| also)? (?:put|jotted|written|entered|booked|added|logged|recorded|saved|filed|listed|captured)\b/i,
   /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
