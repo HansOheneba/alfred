@@ -186,10 +186,11 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
 
   return (
     <div className="alfred-onboarding">
-      <div className="stage">
+      <div className={`stage${screen === "chat" ? " in-chat" : ""}`}>
+        <div className="brand" aria-hidden="true"><Bot size={32} /><span>Alfred</span></div>
         <Welcome active={screen === "welcome"} className={screenClass("welcome")} onStart={() => void runChat()} />
 
-        <section className={`screen${screenClass("chat")}`} aria-label="Set up with Alfred" {...shown("chat")}>
+        <section className={`screen talk${screenClass("chat")}`} aria-label="Set up with Alfred" {...shown("chat")}>
           <div className="pad-top" />
           <header className="chat-head">
             <div className="who">
@@ -246,7 +247,7 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
           <p style={{ position: "relative" }}>
             {on.length ? `Alfred will check in at ${joinList(on.map((slot) => clock(slot.time)))}. Message Alfred any time.` : "Check-ins are off. Message Alfred any time."}
           </p>
-          <a className="btn light" href="/dashboard" style={{ position: "relative" }}>Go to Home</a>
+          <a className="btn light" href="/chat" style={{ position: "relative" }}>Message Alfred</a>
         </section>
       </div>
     </div>
