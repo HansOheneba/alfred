@@ -52,6 +52,15 @@ describe("logging a payment starts in chat", () => {
     expect(markup).not.toContain("Tell Alfred");
   });
 
+  it("shows Confirm and Cancel only on the newest open card; an older one reads Not saved", () => {
+    const card = (id: string, text: string, actionId: string) => ({ id, role: "assistant" as const, text, channel: "web" as const, createdAt: "2026-12-01T09:55:00.000Z", clientId: null, actionId });
+    const markup = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-owner", name: "Sample", currency: "GHS", today: "2026-12-01",
+      initialMessages: [card("a", "Shall I record GHS 9,999,999.99?", "old"), card("b", "Shall I record GHS 9,000,000.00?", "new")] }));
+    expect(markup.match(/>Confirm<\/button>/g)).toHaveLength(1);
+    expect(markup.indexOf(">Confirm</button>")).toBeGreaterThan(markup.indexOf("9,000,000.00"));
+    expect(markup).toContain("Not saved");
+  });
+
   it("chat has a quiet Fill it in myself link under the message box only when opened from Activity, and it opens the payment form", () => {
     const plain = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-owner", name: "Sample", initialMessages: [], currency: "PLN", today: "2026-12-01" }));
     expect(plain).not.toContain("Fill it in myself");

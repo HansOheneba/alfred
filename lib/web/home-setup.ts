@@ -17,6 +17,16 @@ export type SetupFacts = {
   budgetCount: number;
 };
 
+/**
+ * What the checklist needs from Home's data. Home gets no full list of payments, only each
+ * month's totals for the past year and its latest payments, so it reads both.
+ */
+export function setupRows(monthly: readonly { income: number; spent: number }[], recent: readonly { type: string }[]): SetupFacts["rows"] {
+  const earned = monthly.some((month) => month.income > 0) || recent.some((row) => row.type === "income");
+  const spent = monthly.some((month) => month.spent > 0) || recent.some((row) => row.type === "expense");
+  return [...(earned ? [{ type: "income" as const }] : []), ...(spent ? [{ type: "expense" as const }] : [])];
+}
+
 export const chatWith = (text: string) => `/chat?question=${encodeURIComponent(text)}`;
 
 export function setupSteps({ rows, budgetCount }: SetupFacts): SetupStep[] {

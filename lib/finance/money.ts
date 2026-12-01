@@ -57,3 +57,13 @@ export function formatMinor(minor: number, currency: string): string {
 export function formatAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
+
+/** The largest amount Alfred saves, written out: "999,999,999,999.99". */
+export const MAX_AMOUNT_TEXT = (LIMITS.maxMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** What to tell someone whose amount can't be saved: the limit when it's too big, otherwise how to write one. */
+export function amountProblem(value: unknown): string {
+  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.replace(/[,\s]/g, "") : "";
+  if (/^\d+(?:\.\d{1,2})?$/.test(text) && Number(text) > LIMITS.maxMinor / 100) return `That's more than Alfred can save: the most is ${MAX_AMOUNT_TEXT}.`;
+  return "Enter a positive amount with up to two decimals.";
+}

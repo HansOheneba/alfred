@@ -24,13 +24,35 @@ export function overviewTransactionQueryParams(query: OverviewTransactionQuery):
 /** How a payment method shows when none was recorded; matches the durable display's paymentLabel. */
 export const paymentLabel = (row: Pick<LedgerRow, "paymentMethod">) => row.paymentMethod.trim() || "Manual / cash";
 
+/** Little words people type around a payment ("50 on bolt") that no name needs to contain. */
+const FILLER = new Set(["on", "at", "for", "in", "to", "the", "a", "an", "of", "and", "with", "spent", "spend", "paid", "pay", "bought", "got"]);
+
+/**
+ * Search text as words that must all match. A word matches a payment's name or category; a number also
+ * matches its amount, so "50 on bolt" finds a Bolt payment of 50. Words that are only filler are dropped
+ * unless nothing else is left.
+ */
+export function searchTerms(search: string): { text: string; minor: number | null }[] {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const kept = words.filter((word) => !FILLER.has(word));
+  return (kept.length ? kept : words).map((text) => {
+    const number = text.replace(/,/g, "");
+    return { text, minor: /^\d+(?:\.\d{1,2})?$/.test(number) ? Math.round(Number(number) * 100) : null };
+  });
+}
+
+const matchesTerms = (row: LedgerRow, terms: ReturnType<typeof searchTerms>) => {
+  const name = row.description.toLowerCase(), category = row.category.toLowerCase();
+  return terms.every((term) => name.includes(term.text) || category.includes(term.text) || term.minor === row.minor);
+};
+
 export function filterOverviewTransactions(rows: LedgerRow[], filters: OverviewTransactionFilters, pick: OverviewTransactionPick = {}): LedgerRow[] {
-  const needle = filters.search.trim().toLowerCase();
+  const terms = searchTerms(filters.search);
   const categories = pick.categories?.length ? new Set(pick.categories) : null, paid = pick.paid?.length ? new Set(pick.paid) : null;
   const list = rows.filter(row =>
     (filters.type === "all" || row.type === filters.type) && (filters.category === "all" || row.category === filters.category)
     && (!categories || categories.has(row.category)) && (!paid || paid.has(paymentLabel(row)))
-    && (!needle || row.description.toLowerCase().includes(needle) || row.category.toLowerCase().includes(needle)));
+    && matchesTerms(row, terms));
   return [...list].sort((left, right) => {
     if (filters.sort === "amount-desc") return right.minor - left.minor;
     if (filters.sort === "amount-asc") return left.minor - right.minor;

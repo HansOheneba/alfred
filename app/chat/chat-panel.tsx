@@ -89,7 +89,7 @@ function useOnline(): boolean {
  */
 const noSubscribe = () => () => {};
 /** How long a payment's saved line stays under the reply before it fades away. */
-export const RECEIPT_MS = 8000;
+export const RECEIPT_MS = 12_000;
 /** Older than this when the chat opens, it was saved before: no line at all. */
 const RECEIPT_FRESH_MS = 60_000;
 
@@ -101,14 +101,17 @@ function Receipts({ receipts, at, onUndo, undone = false }: { receipts: NonNulla
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
   const earlier = fades && inBrowser && validTime(at) && openedAt - Date.parse(at) > RECEIPT_FRESH_MS;
   const [phase, setPhase] = useState<"shown" | "leaving" | "gone">("shown");
+  // Pointing at it or tabbing to Undo holds it, so Undo doesn't vanish under the cursor; leaving restarts the wait.
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!fades || earlier || phase !== "shown") return;
+    if (!fades || earlier || phase !== "shown" || held) return;
     const timer = window.setTimeout(() => setPhase("leaving"), RECEIPT_MS);
     return () => window.clearTimeout(timer);
-  }, [fades, earlier, phase]);
+  }, [fades, earlier, phase, held]);
   if (earlier || phase === "gone") return null;
   return (
-    <ul className="alfred-production-chat-receipts" aria-label="Saved" data-leaving={phase === "leaving" || undefined} onAnimationEnd={(event) => { if (phase === "leaving" && event.target === event.currentTarget) setPhase("gone"); }}>
+    <ul className="alfred-production-chat-receipts" aria-label="Saved" data-leaving={phase === "leaving" || undefined}
+      onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} onAnimationEnd={(event) => { if (phase === "leaving" && event.target === event.currentTarget) setPhase("gone"); }}>
       {receipts.map((receipt, index) => (
         <li key={receipt.transactionId} className={receipt.budget ? "alfred-production-chat-receipt alfred-production-chat-receiptBudget" : "alfred-production-chat-receipt"} style={{ animationDelay: `${index * 60}ms` }}>
           <span className="alfred-production-chat-receiptMark"><Icon name={undone ? "x" : "check"} /></span>
@@ -705,6 +708,8 @@ export function ChatPanel({
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
+  // Only the newest open card keeps its buttons: a newer question closes the older one on the server too.
+  const liveActionId = messages.findLast((message) => message.role === "assistant" && message.actionId && !message.settled)?.actionId ?? null;
   const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
 
   return (
@@ -730,7 +735,7 @@ export function ChatPanel({
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
-                    ) : message.actionId && !message.settled ? (
+                    ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
                       <section className="alfred-production-chat-decisionCard" aria-label="Alfred is waiting for your answer">
@@ -743,7 +748,7 @@ export function ChatPanel({
                       </section>
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
-                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
+                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} at={message.createdAt} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}

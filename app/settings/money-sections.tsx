@@ -8,7 +8,7 @@ import { TemporalInput } from "@/app/components/temporal-input";
 import { Select } from "@/app/components/select";
 import { categoryList } from "@/lib/finance/categories";
 import { useCustomCategories } from "@/app/components/category-catalog";
-import { canonicalizeAmount, formatAmount, formatMinor, toMinor } from "@/lib/finance/money";
+import { amountProblem, canonicalizeAmount, formatAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import type { LedgerBudget, LedgerGoal } from "@/lib/web/ledger";
 import type { SettingsBudgets, SettingsGoals } from "@/lib/web/secondary-read-models";
 
@@ -107,7 +107,7 @@ export function BudgetsSection({ ledger }: { ledger: SettingsBudgets }) {
     if (!draft) return;
     const amount = canonicalizeAmount(draft.amount);
     if (!amount) {
-      setDraftError("Enter a positive amount with up to two decimals.");
+      setDraftError(amountProblem(draft.amount));
       return;
     }
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.period)) {

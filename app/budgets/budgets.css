@@ -108,7 +108,7 @@
    panel and editing as a centred dialog. */
 @media (min-width:761px){
   .alfred-budgets{position:relative;gap:32px;max-width:1200px;padding:8px 40px 48px;box-sizing:content-box}
-  .alfred-budgets i.phone,.alfred-budgets .list,.alfred-budgets .section-head>button,.alfred-budgets .section-head>a,.alfred-budgets .back,.alfred-budgets .alfred-add .grab,.alfred-budgets .sheet-title .mid-tile,.alfred-budgets .alfred-add .fab{display:none}
+  .alfred-budgets i.phone,.alfred-budgets .list,.alfred-budgets .section-head>button,.alfred-budgets .section-head>a,.alfred-budgets .back,.alfred-budgets .alfred-add .grab,.alfred-budgets .sheet-title .mid-tile{display:none}
   .alfred-budgets i.web{display:inline}
 
   /* Page header */

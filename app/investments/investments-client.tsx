@@ -364,7 +364,7 @@ export function InvestmentCard({ item, onChange, onClose = () => undefined }: { 
   }
 
   return (
-    <Page label={investment.name}>
+    <Page label={investment.name} onEscape={onClose}>
       <div className="top">
         <button type="button" className="round" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
         {!editing ? <button type="button" className="pill" onClick={() => setEditing(true)}><Icon name="pencil-simple" />Update value</button> : null}

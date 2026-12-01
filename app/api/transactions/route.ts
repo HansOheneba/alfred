@@ -6,7 +6,7 @@ import { writeTransactions } from "@/lib/finance/transactions";
 import { isSaneTransactionDate, zonedYmd } from "@/lib/finance/dates";
 import { newTransactionId } from "@/lib/finance/ids";
 import { amountSchema, isoDateSchema } from "@/lib/finance/schemas";
-import { canonicalizeAmount, toMinor } from "@/lib/finance/money";
+import { amountProblem, canonicalizeAmount, toMinor } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const userId = owner.profile.profileId;
     const amount = canonicalizeAmount(body.amount);
-    if (!amount || !amountSchema.safeParse(amount).success) return fail("Enter a positive amount with up to two decimals.", 400);
+    if (!amount || !amountSchema.safeParse(amount).success) return fail(amountProblem(body.amount), 400);
     const today = zonedYmd(new Date(), owner.profile.timezone);
     const date = body.date ?? today;
     if (!isSaneTransactionDate(date, today)) return fail("That date isn't one Alfred can store.", 400);
@@ -103,7 +103,7 @@ export async function PATCH(request: Request): Promise<Response> {
     const { changes } = body;
     const baseAmount = changes.amount == null ? target.amount : canonicalizeAmount(changes.amount);
     if (!baseAmount || !amountSchema.safeParse(baseAmount).success) {
-      return fail("Enter a positive amount with up to two decimals.", 400);
+      return fail(amountProblem(changes.amount), 400);
     }
     const splitFee = changes.includedFee ? canonicalizeAmount(changes.includedFee) : null;
     if (changes.includedFee && (!splitFee || !amountSchema.safeParse(splitFee).success)) {
