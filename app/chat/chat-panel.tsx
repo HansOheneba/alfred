@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { buttonClassName } from "@/app/components/button-styles";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { setOfferedBudget } from "@/app/components/tracked-card";
+import { dismissOffer, setOfferedBudget } from "@/app/components/tracked-card";
 
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
@@ -24,6 +24,7 @@ import { AlfredMark } from "@/app/components/app-shell";
 import { Icon } from "@/app/onboarding/parts";
 import { FillItInMyself, type SavedPayment } from "@/app/components/add-payment";
 import type { SaveReceipt } from "@/lib/finance/action-router";
+import { simpleLog } from "@/lib/finance/simple-log";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
@@ -140,6 +141,17 @@ function subscribeVisibility(notify: () => void) {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
+/**
+ * Whether chat sends a message by itself when it opens. Only onboarding's first spend does: a short
+ * spend the rules can read (so no link can make Alfred do anything else), and only while the
+ * conversation is still empty, so it can never add to an account that's already in use.
+ */
+export function saysOnOpen(input: { text: string; currency: string; historyLoaded: boolean; sendingAllowed: boolean; messageCount: number }): boolean {
+  const text = input.text.trim();
+  if (!text || text.length > 80 || !input.currency || !input.historyLoaded || !input.sendingAllowed || input.messageCount > 0) return false;
+  return simpleLog(text, input.currency) !== null;
+}
+
 /** Takes back the payments a chat line saved, with the same route Activity uses to remove one. */
 export async function undoPaymentSave(receipts: SaveReceipt[], request: typeof fetch = fetch): Promise<boolean> {
   const results = await Promise.all(receipts.map((receipt) => request("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: receipt.transactionId }) })));
@@ -186,11 +198,14 @@ export function ChatPanel({
   requestData = fetch,
   focusInput = false,
   justSavedIds = [],
+  sayOnOpen = "",
   fillMyself = false,
   today: formToday = "",
 }: {
   ownerId: string;
   name: string;
+  /** Onboarding's one-tap first spend: sent once as their first message, if the conversation is still empty. */
+  sayOnOpen?: string;
   /** For the design preview: replies to treat as saved just now, so their lines count down. */
   justSavedIds?: string[];
   /** Their own currency: for the example to start with, and for "Fill it in myself". */
@@ -738,6 +753,16 @@ export function ChatPanel({
   const historyLoading = !historyLoaded && !sessionChanged && readProgress.history?.state !== "error";
   const sourceReady = paymentEntry?.state === "ready" && paymentEntry.bankMessageId === activePaymentTarget;
   const sendingAllowed = !sessionChanged && chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic);
+  const saidOnOpen = useRef(false);
+  useEffect(() => {
+    if (saidOnOpen.current || !saysOnOpen({ text: sayOnOpen, currency: profileCurrency ?? "", historyLoaded, sendingAllowed, messageCount: messages.length })) return;
+    saidOnOpen.current = true;
+    // Out of the address first, so a reload or the back button never sends it again.
+    try { window.history.replaceState(window.history.state, "", "/chat"); } catch { /* The address just keeps it; the empty-conversation check still holds. */ }
+    submitText(sayOnOpen);
+    // submitText is this render's own; the facts above are what decide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sayOnOpen, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
   const last = visibleMessages.at(-1);
   // Only the newest save can be undone from its line: Undo takes back the entry added last.
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
@@ -1085,24 +1110,29 @@ function serverMessage(message: ServerMessage): ThreadMessage {
   };
 }
 
-/** Alfred's one offer of a limit from their real spending: "Set it" makes it this month's budget, "Change" picks another amount. */
-function BudgetOfferCard({ text, offer }: { text: string; offer: NonNullable<ThreadMessage["budgetOffer"]> }) {
-  const [state, setState] = useState<"open" | "busy" | "set" | "failed">("open");
+/** Alfred's budget suggestion: Set it saves that budget in one tap; Not now puts the offer away for 30 days. */
+export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNullable<ThreadMessage["budgetOffer"]> }) {
+  const [state, setState] = useState<"open" | "busy" | "set" | "declined" | "failed">("open");
   const now = new Date();
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const set = async () => {
     setState("busy");
     setState(await setOfferedBudget(offer.category, offer.minor, month) ? "set" : "failed");
   };
+  const notNow = async () => {
+    setState("busy");
+    setState(await dismissOffer(offer.category) ? "declined" : "failed");
+  };
   if (state === "set") return <div className="alfred-production-chat-bubble"><MessageText text={text} /><p className="alfred-production-chat-offerSet">Budget set</p></div>;
+  if (state === "declined") return <div className="alfred-production-chat-bubble"><MessageText text={text} /></div>;
   return (
-    <section className="alfred-production-chat-decisionCard" aria-label="Alfred is offering a budget">
+    <section className="alfred-production-chat-decisionCard" aria-label="Alfred is suggesting a budget">
       <MessageText text={text} />
       <div className="alfred-production-chat-decisions">
-        <button type="button" disabled={state === "busy"} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void set()}>{state === "busy" ? "Setting…" : "Set it"}</button>
-        <a className={buttonClassName({ variant: "secondary", size: "sm" })} href={`/budgets?new=1&category=${encodeURIComponent(offer.category)}&amount=${Math.round(offer.minor / 100)}`}>Change</a>
+        <button type="button" disabled={state === "busy"} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void set()}>Set it</button>
+        <button type="button" disabled={state === "busy"} className={buttonClassName({ variant: "secondary", size: "sm" })} onClick={() => void notNow()}>Not now</button>
       </div>
-      {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That budget couldn’t be set. Try again.</p> : null}
+      {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
     </section>
   );
 }

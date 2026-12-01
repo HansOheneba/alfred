@@ -9,7 +9,7 @@ import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { zonedYmd } from "@/lib/finance/dates";
 import { loadLedgerSnapshot } from "./ledger";
 import { readDurableTracked } from "./durable-tracked";
-import { trackedCards } from "@/lib/finance/budget-offer";
+import { chosenTracked, trackedCards } from "@/lib/finance/budget-offer";
 import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import { buildOverviewSummary } from "./overview-summary";
 import { filterOverviewTransactions, OVERVIEW_PAGE_SIZE, paymentLabel, overviewTransactionQueryKey, type OverviewTransactionPage, type OverviewTransactionQuery } from "./overview-transactions";
@@ -101,7 +101,7 @@ export async function loadOverview(profile: UserProfile, settings: StudioSetting
         if(!pinned||pinned.token!==bundle.token)throw new DurableDisplayUpdating();
         ledger.pinned=pinned.data;
       }
-      const tracked=await createSupabaseTrackedStore(settings.supabase).list(profile.profileId).catch((error:unknown)=>(logError('tracked_list',error),[]));
+      const tracked=chosenTracked(await createSupabaseTrackedStore(settings.supabase).list(profile.profileId).catch((error:unknown)=>(logError('tracked_list',error),[])));
       if(tracked.length){
         const read=await readDurableTracked(settings.supabase,profile,today,tracked.map(item=>item.category));
         if(!read||read.token!==bundle.token)throw new DurableDisplayUpdating();

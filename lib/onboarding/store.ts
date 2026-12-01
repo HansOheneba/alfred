@@ -42,8 +42,8 @@ export async function saveOnboarding(input: {
     if (!conversion.ok) throw new Error(conversion.text);
     currency = answers.currency;
   }
-  const bracket = answers.incomeAmount ? bracketFor(Number(answers.incomeAmount)) : answers.incomeBracket;
-  const tracked = trackedCategories(answers.budgets);
+  const bracket = answers.incomeAmount ? bracketFor(Number(answers.incomeAmount)) : answers.incomeBracket ?? null;
+  const tracked = trackedCategories(answers.budgets ?? []);
   const stamp = now.toISOString();
   const minute = (value: string) => {
     const parsed = parseMinute(value);
@@ -57,7 +57,9 @@ export async function saveOnboarding(input: {
     `with profile as (
        update public.profiles
           set preferred_name = case when $15::text <> '' then $15::text else preferred_name end,
-              income_bracket = $2, income_amount = $3::numeric, money_places = $4::text[], currency = $13,
+              -- Income and where they keep money are no longer asked: what an earlier onboarding saved stays.
+              income_bracket = coalesce($2, income_bracket), income_amount = coalesce($3::numeric, income_amount),
+              money_places = coalesce($4::text[], money_places), currency = $13,
               onboarded_at = coalesce(onboarded_at, $5::timestamptz), updated_at = $5::timestamptz
         where id = $1
         returning id
@@ -74,7 +76,7 @@ export async function saveOnboarding(input: {
       where exists (select 1 from profile)
      on conflict (owner_id, category) do nothing`,
     [
-      ownerId, bracket, answers.incomeAmount, answers.moneyPlaces, stamp,
+      ownerId, bracket, answers.incomeAmount ?? null, answers.moneyPlaces ?? null, stamp,
       morning.enabled, minute(morning.time), afternoon.enabled, minute(afternoon.time), evening.enabled, minute(evening.time),
       answers.reminderStrength, currency, tracked,
       answers.preferredName?.trim() ?? "",
