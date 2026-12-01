@@ -13,7 +13,7 @@ export function HomeSkeleton() {
           <span className="current"><CurrentMonth /></span>
           <span className="arrow off"><Icon name="caret-right" /></span>
         </div>
-        <span className="add"><Icon name="plus" />Add transaction</span>
+        <span className="add"><Icon name="chat-circle-dots" />Tell Alfred</span>
       </header>
       <div className="block hero-block" />
       <div className="blocks">

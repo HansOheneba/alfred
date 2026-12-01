@@ -239,6 +239,7 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
       messages: (result.messages ?? []).map((message) => present(message)),
       choices: result.choices ?? [],
       ledgerChanged: result.ledgerChanged ?? true,
+      ...(result.settledActionId ? { settledActionId: result.settledActionId } : {}),
     });
   } catch (error) {
     logError("web_chat", error);

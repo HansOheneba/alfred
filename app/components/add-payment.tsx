@@ -1,5 +1,6 @@
 "use client";
 
+import { TELL_ALFRED } from "@/lib/web/tell-alfred";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 
@@ -19,19 +20,17 @@ export type NewCategory = { name: string; icon: CategoryIcon; tone: CategoryStyl
 const SHOWN = 6;
 const WAYS = ["MoMo", "Cash", "Bank", "Card"];
 
-/** Where every + and "Add transaction" goes: chat, with the message box ready to type in. */
-export const TELL_ALFRED = "/chat?focus=1";
-/** From Activity, chat also offers "Fill it in myself" under the message box. */
-export const ADD_FROM_ACTIVITY = "/chat?focus=1&from=activity";
+// These live in a plain module so pages drawn on the server can use them too.
+export { ADD_FROM_ACTIVITY, TELL_ALFRED, backFrom, tellAlfred, type TellAlfredFrom } from "@/lib/web/tell-alfred";
 
 /**
- * The floating "Add transaction" button. It opens chat; filling a payment in by
- * hand is the quiet "Fill it in myself" link under the message box there.
+ * The floating "Tell Alfred" button. Its label and chat icon say where it goes: chat, where a payment is
+ * typed in a few words. Filling one in by hand is "Fill it in myself", under the message box there.
  */
 export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
   return (
     <div className="alfred-add">
-      <Link href={href} className="fab"><Icon name="plus" />Add transaction</Link>
+      <Link href={href} className="fab"><Icon name="chat-circle-dots" />Tell Alfred</Link>
     </div>
   );
 }

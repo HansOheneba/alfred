@@ -14,7 +14,6 @@ export function StudySearch({ rows, currency, children }: { rows: LedgerRow[]; c
       const found = rows.filter((row) => !term || `${row.description} ${row.category}`.toLowerCase().includes(term));
       return { rows: found, total: found.length, nextCursor: null, version: "study", queryKey: term, categories: [], methods: [] };
     },
-    read: async (text) => searchPayment(text, currency),
     log: async (text) => {
       const payment = searchPayment(text, currency);
       if (!payment) throw new Error("That payment could not be saved.");
