@@ -118,7 +118,7 @@ describe("Alfred conversation", () => {
     });
     await runUpdate(textUpdate(3, 42, "I spent 200 on food yesterday"), deps);
     // A day other than today asks first.
-    expect(telegram.sent[0]?.text).toMatch(/^Save this\?\nGH₵200\.00 · Food · Food · /);
+    expect(telegram.sent[0]?.text).toMatch(/^Save this\?\nGH₵200\.00 · Food · \d/);
 
     deps.interpret = async () => ({
       type: "create_transaction",

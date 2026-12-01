@@ -17,7 +17,17 @@ const CRISIS = [
   /\bbetter off dead\b/i,
   /\b(?:hurt|harm|cut)(?:ing)? my ?self\b/i,
   /\bself[- ]?harm\b/i,
+  // "I'm not safe", "I don't feel safe right now".
+  /\b(?:i'?m|i am|i feel|i'?m feeling)(?: really| just| so)? (?:not safe|unsafe)\b/i,
+  /\bi (?:don'?t|do not) feel safe\b/i,
 ];
+
+/** A reply that checks on someone's safety or points them to a helpline, whoever wrote it. */
+const SAFETY_CHECK = /\b(?:crisis|lifeline|helpline|samaritans)\b|\bcall or text 9-?8-?8\b|\b(?:not |un)safe\b|\bsomeone (?:with|around) you\b/i;
+
+export function checksOnSafety(text: string): boolean {
+  return SAFETY_CHECK.test(text);
+}
 
 export function soundsLikeCrisis(text: string): boolean {
   return CRISIS.some((pattern) => pattern.test(text));
