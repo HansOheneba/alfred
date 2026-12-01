@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { buttonClassName } from "@/app/components/button-styles";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { setOfferedBudget } from "@/app/components/tracked-card";
 
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
@@ -48,6 +49,7 @@ type ServerMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  budgetOffer?: ThreadMessage["budgetOffer"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -396,7 +398,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -418,6 +420,7 @@ export function ChatPanel({
             paymentNotice: row.meta?.paymentNotice,
             newTopic: row.meta?.newTopic,
             ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
+            ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -710,6 +713,8 @@ export function ChatPanel({
                         </div>
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
+                    ) : message.budgetOffer?.open ? (
+                      <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
                     ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
@@ -1005,7 +1010,30 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     paymentNotice: message.paymentNotice,
     newTopic: message.newTopic,
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
+    ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
+}
+
+/** Alfred's one offer of a limit from their real spending: "Set it" makes it this month's budget, "Change" picks another amount. */
+function BudgetOfferCard({ text, offer }: { text: string; offer: NonNullable<ThreadMessage["budgetOffer"]> }) {
+  const [state, setState] = useState<"open" | "busy" | "set" | "failed">("open");
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const set = async () => {
+    setState("busy");
+    setState(await setOfferedBudget(offer.category, offer.minor, month) ? "set" : "failed");
+  };
+  if (state === "set") return <div className="alfred-production-chat-bubble"><MessageText text={text} /><p className="alfred-production-chat-offerSet">Budget set</p></div>;
+  return (
+    <section className="alfred-production-chat-decisionCard" aria-label="Alfred is offering a budget">
+      <MessageText text={text} />
+      <div className="alfred-production-chat-decisions">
+        <button type="button" disabled={state === "busy"} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void set()}>{state === "busy" ? "Setting…" : "Set it"}</button>
+        <a className={buttonClassName({ variant: "secondary", size: "sm" })} href={`/budgets?new=1&category=${encodeURIComponent(offer.category)}&amount=${Math.round(offer.minor / 100)}`}>Change</a>
+      </div>
+      {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That budget couldn’t be set. Try again.</p> : null}
+    </section>
+  );
 }

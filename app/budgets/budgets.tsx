@@ -11,9 +11,11 @@ import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { dayName, money, plain, signed, whole } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
+import { TrackedCard } from "@/app/components/tracked-card";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { budgetCategory } from "@/lib/finance/budget-save";
+import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import "./budgets.css";
@@ -42,14 +44,18 @@ export type BudgetsProps = {
   used: string[];
   /** Opened from Home's "Set a budget": start on a new budget. */
   startNew?: boolean;
+  /** With startNew, from a limit offer's "Change": the category and the amount to start from. */
+  start?: { category: string; minor: number };
+  /** Categories they keep an eye on with no limit this month. */
+  tracked?: Tracked[];
 };
 
-export function BudgetsScreen({ currency, today, budgets, used, startNew = false }: BudgetsProps) {
+export function BudgetsScreen({ currency, today, budgets, used, startNew = false, start, tracked = [] }: BudgetsProps) {
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [open, setOpen] = useState<LedgerBudget | null>(null);
-  const [editing, setEditing] = useState<{ budget: LedgerBudget | null } | null>(startNew ? { budget: null } : null);
+  const [editing, setEditing] = useState<{ budget: LedgerBudget | null; start?: { category: string; minor: number } } | null>(startNew ? { budget: null, start } : null);
   const first = useMemo(() => budgets.reduce((low, item) => (item.period < low ? item.period : low), thisMonth), [budgets, thisMonth]);
 
   const mine = budgets.filter((item) => item.period === month && item.currency === currency);
@@ -65,6 +71,9 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
   const sorted = [...mine].sort((a, b) => Number(b.spentMinor > b.budgetMinor) - Number(a.spentMinor > a.budgetMinor) || a.category.localeCompare(b.category));
 
   const saved = () => { setEditing(null); setOpen(null); router.refresh(); };
+  // Tracked categories are this month's: what went on each so far.
+  const watching = month === thisMonth ? tracked.filter((item) => !mine.some((budget) => budget.category === item.category)) : [];
+  const change = (category: string, minor: number) => setEditing({ budget: null, start: { category, minor } });
 
   return (
     <div className="alfred-budgets">
@@ -94,17 +103,25 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
       ) : null}
 
       <section aria-labelledby="budgets-list">
-        {sorted.length ? (
+        {sorted.length || watching.length ? (
           <>
             <div className="section-head">
               <h2 id="budgets-list">Your budgets</h2>
               <Link href={TELL_ALFRED}>Set a budget with Alfred<Icon name="caret-right" /></Link>
             </div>
-            <ul className="card list">
-              {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
-            </ul>
+            {sorted.length ? (
+              <ul className="card list">
+                {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
+              </ul>
+            ) : null}
+            {watching.length ? (
+              <div className="tracked-list">
+                {watching.map((item) => <TrackedCard key={item.category} item={item} currency={currency} month={thisMonth} onChange={change} onSaved={() => router.refresh()} />)}
+              </div>
+            ) : null}
             <ul className="grid">
               {sorted.map((item) => <BudgetCard key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
+              {watching.map((item) => <li key={`tracked-${item.category}`} className="tracked-cell"><TrackedCard item={item} currency={currency} month={thisMonth} onChange={change} onSaved={() => router.refresh()} /></li>)}
               <li><Link href={TELL_ALFRED} className="add-card"><span><Icon name="plus" /></span>Set a budget with Alfred</Link></li>
             </ul>
             <button type="button" className="manual" onClick={() => setEditing({ budget: null })}>Set it manually</button>
@@ -123,7 +140,7 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
       <AddPayment />
       <div className="alfred-add">
         {open ? <BudgetPage budget={open} month={month} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing({ budget: open })} /> : null}
-        {editing ? <BudgetSheet budget={editing.budget} month={month} currency={currency} used={used} taken={mine.map((item) => item.category)} onClose={() => setEditing(null)} onSaved={saved} /> : null}
+        {editing ? <BudgetSheet budget={editing.budget} start={editing.start} month={month} currency={currency} used={used} taken={mine.map((item) => item.category)} onClose={() => setEditing(null)} onSaved={saved} /> : null}
       </div>
     </div>
   );
@@ -262,8 +279,10 @@ function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerB
 }
 
 /** Set a budget's amount for the month, or make a new one. */
-function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }: {
+function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onSaved }: {
   budget: LedgerBudget | null;
+  /** From a limit offer's "Change": the category, and the offered amount to start from. */
+  start?: { category: string; minor: number };
   month: string;
   currency: string;
   used: string[];
@@ -273,8 +292,8 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
 }) {
   const look = useCategoryLook();
   const custom = useCustomCategories();
-  const [category, setCategory] = useState(budget?.category ?? "");
-  const [amount, setAmount] = useState(budget ? plain(budget.budgetMinor).replace(/,/g, "") : "");
+  const [category, setCategory] = useState(budget?.category ?? start?.category ?? "");
+  const [amount, setAmount] = useState(budget ? plain(budget.budgetMinor).replace(/,/g, "") : start ? String(Math.round(start.minor / 100)) : "");
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
@@ -283,7 +302,7 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
     // Spending only: money-in categories never get a budget (the save checks this too).
     return [...new Set([...used, ...own, ...EXPENSE_CATEGORIES])].filter((item) => budgetCategory(item, custom).ok && !taken.includes(item) && item !== "Savings");
   }, [custom, taken, used]);
-  const quick = useMemo(() => quickAmounts(budget?.budgetMinor ?? budget?.spentMinor ?? 0), [budget]);
+  const quick = useMemo(() => quickAmounts(budget?.budgetMinor ?? budget?.spentMinor ?? start?.minor ?? 0), [budget, start]);
   const minor = Math.round(Number(amount.replace(/,/g, "")) * 100);
   const selectedLook = look(category || "Misc");
 
@@ -313,7 +332,7 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
         <h2>{category ? `${category} each month` : "New budget"}</h2>
         <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
-      {!budget ? (
+      {!budget && !start ? (
         <div className="pick">
           {choices.slice(0, 12).map((item) => {
             const itemLook = look(item);

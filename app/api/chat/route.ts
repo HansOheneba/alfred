@@ -21,10 +21,11 @@ import { chatReadDeadline } from "@/app/chat/read-deadline";
 import { paymentLinkId } from "@/app/chat/payment-link";
 import { deliverOwnerMessageNotifications } from "@/lib/notifications/messages";
 import { pushConfiguration } from "@/lib/notifications/push";
+import { openBudgetOffers, postBudgetOffersSafely } from "@/lib/web/chat-budget-offers";
 
 export const maxDuration = 60;
 
-function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false) {
+function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set()) {
   return {
     ...(actionId ? { actionId } : {}),
     ...(cardExpired ? { cardExpired } : {}),
@@ -39,7 +40,16 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     paymentNotice:message.paymentNotice,
     newTopic:message.newTopic,
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
+    ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
   };
+}
+
+/** Set it and Change stay on an offer while it can still be acted on; failing to check never blocks the history. */
+async function openOffers(settings: ReturnType<typeof getStudioSettings>, ownerId: string, history: ChatMessageRecord[]): Promise<Set<string>> {
+  if (!history.some((message) => message.budgetOffer)) return new Set();
+  const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(ownerId).catch(() => null);
+  if (!profile) return new Set();
+  return chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()));
 }
 
 /** Yes and No for every unanswered card survive a reload; failing to look them up never blocks the history. */
@@ -47,10 +57,10 @@ async function openActions(settings: Parameters<typeof createSupabaseFinanceStor
   return chatReadDeadline(openConfirmations(createSupabaseFinanceStore(settings), ownerId, history, new Date()), 2500).catch((error) => (logError("web_chat_open_action", error), new Map<string, string | null>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
-    return present(message, card ?? null, card === null);
+    return present(message, card ?? null, card === null, offersOpen);
   });
 }
 
@@ -86,7 +96,8 @@ export async function GET(request?: Request): Promise<Response> {
     if (part === "history") {
       const history = await chatReadDeadline(createSupabaseMessageLog(settings.supabase).listRecent(user.id, 80), 8000);
       const open = await openActions(settings.supabase, user.id, history);
-      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
+      const offers = await openOffers(settings, user.id, history);
+      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
     }
     if (part === "choices") {
       // No 80-message history or accounting hydration is needed to offer the
@@ -103,19 +114,22 @@ export async function GET(request?: Request): Promise<Response> {
         : [];
       return Response.json({ ok: true, ownerId: user.id, messages: [], choices, choicesUnavailable, part, ...(requestedPayment.length ? { choiceTarget: paymentId, sourceVersion: entry?.state === "ready" ? entry.sourceVersion : null } : {}) }, { headers });
     }
+    const profile = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 8000);
+    // A limit offer that's just been earned goes into the conversation before it's read, once per category.
+    if (profile && !requestedPayment.length) await chatReadDeadline(postBudgetOffersSafely(profile, settings, createSupabaseMessageLog(settings.supabase)), 3000).catch(() => undefined);
     const [recent, paymentEntry] = await Promise.all([
       chatReadDeadline(createSupabaseMessageLog(settings.supabase).listRecent(user.id, 80), 8000),
       requestedPayment.length ? chatReadDeadline(loadPaymentChatEntry(settings.supabase, user.id, requestedPayment.length === 1 ? requestedPayment[0] : requestedPayment), 8000)
         .catch((error) => { logError("web_chat_payment_entry", error); return { state: "unavailable" } as const; }) : Promise.resolve(null),
     ]);
     const history = includePaymentChatEntry(recent, paymentEntry);
-    const profile = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 8000);
     // Buttons are a convenience: the history still loads if they can't be worked out.
     const choices = profile
       ? await chatReadDeadline(openChoices(profile, createStudioDeps(settings), paymentEntry?.state === "ready" ? paymentEntry.message : requestedPayment.length ? undefined : history.at(-1)), 2500).catch((error) => (logError("web_chat_choices", error), []))
       : [];
     const open = await openActions(settings.supabase, user.id, history);
-    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
+    const offers = profile ? await chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>())) : new Set<string>();
+    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
   } catch (error) {
     logError("web_chat_history", error);
     return Response.json({ ok: false, text: userFacingError(error) }, { status: 500, headers });

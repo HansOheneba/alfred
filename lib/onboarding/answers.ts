@@ -6,15 +6,6 @@ import type { ExpenseCategory } from "@/lib/finance/categories";
 export const INCOME_BRACKETS = ["under_2k", "2k_5k", "5k_10k", "10k_20k", "over_20k"] as const;
 export type IncomeBracket = (typeof INCOME_BRACKETS)[number];
 
-/** A typical month for each bracket, used to size starting budgets when no exact amount was typed. */
-const BRACKET_TYPICAL: Record<IncomeBracket, number> = {
-  under_2k: 1500,
-  "2k_5k": 3500,
-  "5k_10k": 7500,
-  "10k_20k": 15000,
-  over_20k: 25000,
-};
-
 export const MONEY_PLACES = ["bank", "mobile_wallet", "cash"] as const;
 export type MoneyPlace = (typeof MONEY_PLACES)[number];
 
@@ -25,18 +16,18 @@ export const REMINDER_STRENGTHS = ["gentle", "persistent", "wont_let_go"] as con
 export type ReminderStrength = (typeof REMINDER_STRENGTHS)[number];
 
 /**
- * What people can pick to keep a budget on, and the built-in category each one
+ * What people can pick to keep an eye on, and the built-in category each one
  * lands in. Groceries and eating out share Food, and data shares Utilities,
  * until the redesign's own category list replaces the built-in one.
  */
 export const BUDGET_PICKS = {
-  groceries: { label: "Groceries", category: "Food", share: 0.12 },
-  transport: { label: "Transport", category: "Transport", share: 0.1 },
-  eating: { label: "Eating out", category: "Food", share: 0.06 },
-  rent: { label: "Rent", category: "Rent & home", share: 0.25 },
-  utilities: { label: "Utilities", category: "Utilities", share: 0.06 },
-  data: { label: "Data & airtime", category: "Utilities", share: 0.03 },
-} as const satisfies Record<string, { label: string; category: ExpenseCategory; share: number }>;
+  groceries: { label: "Groceries", category: "Food" },
+  transport: { label: "Transport", category: "Transport" },
+  eating: { label: "Eating out", category: "Food" },
+  rent: { label: "Rent", category: "Rent & home" },
+  utilities: { label: "Utilities", category: "Utilities" },
+  data: { label: "Data & airtime", category: "Utilities" },
+} as const satisfies Record<string, { label: string; category: ExpenseCategory }>;
 export type BudgetPick = keyof typeof BUDGET_PICKS;
 const BUDGET_PICK_KEYS = Object.keys(BUDGET_PICKS) as [BudgetPick, ...BudgetPick[]];
 
@@ -66,26 +57,12 @@ export function bracketFor(amount: number): IncomeBracket {
   return "over_20k";
 }
 
-/** Rounds to the nearest 10, never below 10. */
-function roundBudget(value: number): number {
-  return Math.max(10, Math.round(value / 10) * 10);
-}
-
 /**
- * Starting monthly budgets for the categories they picked, sized from their income.
- * Picks that share a category add up into one budget.
+ * The categories to keep track of from what they picked, with no limit: a limit
+ * only ever comes from them. Picks that share a category count once.
  */
-export function startingBudgets(answers: Pick<OnboardingAnswers, "incomeBracket" | "incomeAmount" | "budgets">): { category: ExpenseCategory; amount: string }[] {
-  const income = answers.incomeAmount ? Number(answers.incomeAmount) : BRACKET_TYPICAL[answers.incomeBracket];
-  const shares = new Map<ExpenseCategory, number>();
-  for (const pick of answers.budgets) {
-    const { category, share } = BUDGET_PICKS[pick];
-    shares.set(category, (shares.get(category) ?? 0) + share);
-  }
-  return [...shares].map(([category, share]) => ({
-    category,
-    amount: Math.min(roundBudget(income * share), 9_999_999).toFixed(2),
-  }));
+export function trackedCategories(picks: readonly BudgetPick[]): ExpenseCategory[] {
+  return [...new Set(picks.map((pick) => BUDGET_PICKS[pick].category))];
 }
 
 /** What someone told Alfred when they joined, as kept on their profile. */

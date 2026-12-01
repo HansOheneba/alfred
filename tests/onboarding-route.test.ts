@@ -36,14 +36,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.mockResolvedValue(user);
   mocks.openAccount.mockResolvedValue("ready");
-  mocks.save.mockResolvedValue({ budgets: [{ category: "Transport", amount: "350.00", currency: "GHS" }] });
+  mocks.save.mockResolvedValue({ tracked: ["Transport"] });
 });
 
 describe("POST /api/onboarding", () => {
   it("saves valid answers for the signed-in person", async () => {
     const response = await POST(post(body));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, budgets: [{ category: "Transport", amount: "350.00", currency: "GHS" }] });
+    expect(await response.json()).toEqual({ ok: true, tracked: ["Transport"] });
     expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ ownerId: user.id, answers: body }));
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });

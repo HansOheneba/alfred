@@ -23,7 +23,14 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
     budget(3, "2026-11", "Eating out", 40000, 21000),
     budget(4, "2026-11", "Utilities", 30000, 20000),
   ];
-  const budgets = state === "none" ? [] : state === "new" ? october : [...october, ...november];
+  // "starting": what onboarding used to make, limits guessed from income. "tracking": what it makes now.
+  const starting = [budget(21, "2026-11", "Food", 120000, 0), budget(22, "2026-11", "Rent & home", 250000, 0), budget(23, "2026-11", "Transport", 40000, 0)];
+  const budgets = state === "none" || state === "tracking" ? [] : state === "starting" ? starting : state === "new" ? october : [...october, ...november];
+  const tracked = state === "tracking" ? [
+    { category: "Food", spentMinor: 148000, offerMinor: 150000, offerShown: true },
+    { category: "Rent & home", spentMinor: 220000, offerMinor: null, offerShown: false },
+    { category: "Transport", spentMinor: 62000, offerMinor: null, offerShown: false },
+  ] : [];
   return (
     <AppShell current="budgets" name="Ama">
       <BudgetsScreen
@@ -31,6 +38,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         today="2026-11-29"
         budgets={budgets}
         used={["Groceries", "Transport", "Eating out", "Utilities", "Haircuts"]}
+        tracked={tracked}
       />
     </AppShell>
   );

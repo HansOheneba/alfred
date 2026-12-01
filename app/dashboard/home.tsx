@@ -10,6 +10,8 @@ import { toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { markFor, money, plain, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
+import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
+import { TrackedCard } from "@/app/components/tracked-card";
 import { setupDone, setupExamples, setupGreeting, chatWith, type SetupStep } from "@/lib/web/home-setup";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import type { MonthCategories } from "@/lib/web/overview-summary";
@@ -40,6 +42,8 @@ export type HomeProps = {
   investments?: HomeInvestments | null;
   /** The first-month checklist; Home shows it instead of the month's summary until every step is done. */
   steps?: SetupStep[];
+  /** Categories they keep an eye on with no limit this month. */
+  tracked?: Tracked[];
 };
 
 /** Investment amounts in `currency`: their own when today's rate is known, otherwise cedis, as the investments side keeps them. */
@@ -71,7 +75,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null, steps = [] }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, investments = null, steps = [], tracked = [] }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -96,8 +100,12 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
   const settingUp = steps.length > 0 && !setupDone(steps);
   const noSpendYet = steps.some((step) => step.key === "spent" && !step.done);
   // Budgets nobody has spent against yet fit on one line instead of a column of empty bars.
-  const budgetsReady = monthBudgets.length > 0 && monthBudgets.every((budget) => budget.spentMinor === 0);
-  const budgetColumn = monthBudgets.length > 0 && !budgetsReady;
+  const watching = month === thisMonth ? tracked : [];
+  // Budgets and tracked categories nobody has spent on yet fit on one line instead of a column of empty rows.
+  const budgetsReady = monthBudgets.length + watching.length > 0
+    && monthBudgets.every((budget) => budget.spentMinor === 0)
+    && watching.every((item) => item.spentMinor === 0 && !item.offerMinor);
+  const budgetColumn = monthBudgets.length + watching.length > 0 && !budgetsReady;
 
   const went = (where: "hero" | "page") => (
     <section className={where === "hero" ? "went in-hero web-only" : "card went phone-only"} aria-labelledby={`home-went-${where}`}>
@@ -152,7 +160,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
       {settingUp && noSpendYet ? <WentPreview /> : null}
 
-      {budgetsReady ? <BudgetsReady budgets={monthBudgets} /> : null}
+      {budgetsReady ? <BudgetsReady names={[...monthBudgets.map((budget) => budget.category), ...watching.map((item) => item.category)]} /> : null}
 
       {spentTotal > 0 ? went("page") : null}
 
@@ -163,7 +171,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
         </div>
       ) : null}
 
-      <div className={`bottom-row${budgetColumn ? "" : " no-budgets"}`}>
+      <div className={`bottom-row${budgetColumn && recent.length ? "" : " no-budgets"}`}>
       {budgetColumn ? (
         <section className="budgets-col" aria-labelledby="home-budgets">
           <div className="section-head"><h2 id="home-budgets">Budgets</h2><Link href="/budgets">All budgets<Icon name="caret-right" /></Link></div>
@@ -183,6 +191,11 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
                 </div>
               );
             })}
+            {watching.map((item) => (
+              <TrackedCard key={`tracked-${item.category}`} item={item} currency={currency} month={thisMonth} compact
+                onChange={(category, minor) => router.push(`/budgets?new=1&category=${encodeURIComponent(category)}&amount=${Math.round(minor / 100)}`)}
+                onSaved={() => router.refresh()} />
+            ))}
           </div>
         </section>
       ) : null}
@@ -430,11 +443,11 @@ function WentPreview() {
 }
 
 /** Budgets with nothing spent yet, on one line. */
-function BudgetsReady({ budgets }: { budgets: LedgerBudget[] }) {
+function BudgetsReady({ names }: { names: string[] }) {
   return (
     <section className="card budgets-ready" aria-label="Budgets">
       <span className="tile"><Icon name="chart-pie-slice" /></span>
-      <p><b>{budgets.length} {budgets.length === 1 ? "budget" : "budgets"} ready</b><span>{budgets.map((budget) => budget.category).join(", ")}</span></p>
+      <p><b>{names.length} {names.length === 1 ? "budget" : "budgets"} ready</b><span>{names.join(", ")}</span></p>
       <Link href="/budgets">Budgets<Icon name="caret-right" /></Link>
     </section>
   );

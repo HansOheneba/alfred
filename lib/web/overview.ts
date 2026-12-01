@@ -8,6 +8,9 @@ import { loadAccountingReadModel, type AccountingResult } from "@/lib/finance/ac
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { zonedYmd } from "@/lib/finance/dates";
 import { loadLedgerSnapshot } from "./ledger";
+import { readDurableTracked } from "./durable-tracked";
+import { trackedCards } from "@/lib/finance/budget-offer";
+import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import { buildOverviewSummary } from "./overview-summary";
 import { filterOverviewTransactions, OVERVIEW_PAGE_SIZE, paymentLabel, overviewTransactionQueryKey, type OverviewTransactionPage, type OverviewTransactionQuery } from "./overview-transactions";
 import { durableDisplayEnabled, DurableDisplayUpdating, type DurableBundle } from "@/lib/finance/accounting/durable-read";
@@ -98,6 +101,13 @@ export async function loadOverview(profile: UserProfile, settings: StudioSetting
         if(!pinned||pinned.token!==bundle.token)throw new DurableDisplayUpdating();
         ledger.pinned=pinned.data;
       }
+      const tracked=await createSupabaseTrackedStore(settings.supabase).list(profile.profileId).catch((error:unknown)=>(logError('tracked_list',error),[]));
+      if(tracked.length){
+        const read=await readDurableTracked(settings.supabase,profile,today,tracked.map(item=>item.category));
+        if(!read||read.token!==bundle.token)throw new DurableDisplayUpdating();
+        const limited=new Set(ledger.budgets.filter(budget=>budget.period===today.slice(0,7)&&budget.currency===profile.currency).map(budget=>budget.category));
+        ledger.tracked=trackedCards({tracked,rows:read.data.rows,limited,currency:profile.currency,today,firstDate:read.data.first});
+      }else ledger.tracked=[];
       const setup=getGettingStartedState(ledger,{hasTransaction:bundle.manifest.ledger.count>0});
       return {ledger,summary:overviewSummaryFromFacts(bundle,today,profile.currency,setup),firstPage:durableOverviewPage(profile,today,query,{...bundle,data:bundle.data.page})};
     }

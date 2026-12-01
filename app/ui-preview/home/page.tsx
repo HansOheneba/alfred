@@ -5,6 +5,7 @@ import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen } from "@/app/dashboard/home";
 import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
 import type { LedgerRow } from "@/lib/finance/analytics";
+import type { TrackedCard } from "@/lib/finance/budget-offer";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import { setupSteps } from "@/lib/web/home-setup";
 
@@ -21,6 +22,8 @@ export default function HomeStudy({ searchParams }: { searchParams: Promise<{ st
 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const { state } = await searchParams;
+  // "tracking": categories picked at onboarding, a few weeks of spending, one limit offered.
+  if (state === "tracking") return <AppShell current="dashboard" name="Ama"><Tracking /></AppShell>;
   // "new": nothing at all. "starting": budgets from onboarding, nothing logged yet. "started": earned and budgeted, no spend yet.
   const fresh = state === "new" || state === "starting" || state === "started";
   const setUp = state === "starting" || state === "started";
@@ -51,5 +54,31 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         steps={setupSteps({ rows: state === "started" ? [{ type: "income" }] : fresh ? [] : [{ type: "income" }, { type: "expense" }], budgetCount: setUp ? 4 : fresh ? 0 : 3 })}
       />
     </AppShell>
+  );
+}
+
+const tracked: TrackedCard[] = [
+  { category: "Food", spentMinor: 148000, offerMinor: 150000, offerShown: true },
+  { category: "Rent & home", spentMinor: 220000, offerMinor: null, offerShown: false },
+  { category: "Transport", spentMinor: 62000, offerMinor: null, offerShown: false },
+];
+
+/** Picked at onboarding, no limits yet: each category shows what went on it, and Food has enough spending for an offer. */
+function Tracking() {
+  const months = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+  return (
+    <HomeScreen
+      name="Ama"
+      currency="GHS"
+      today="2026-11-29"
+      monthly={months.map((month, i) => (i < 10 ? { month, income: 0, spent: 0 } : { month, income: i === 11 ? 980000 : 900000, spent: i === 11 ? 430000 : 120000 }))}
+      monthCategories={{ "2026-11": [{ category: "Rent & home", minor: 220000 }, { category: "Food", minor: 148000 }, { category: "Transport", minor: 62000 }] }}
+      budgets={[]}
+      tracked={tracked}
+      recent={[row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Food", "Shoprite")]}
+      investments={null}
+      hasPayments
+      steps={[]}
+    />
   );
 }
