@@ -1,4 +1,5 @@
-import { amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
+import { amountOverLimit, amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
+import { LIMITS } from "@/lib/config";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
@@ -50,7 +51,7 @@ import { notesForPrompt, type PeopleStore } from "@/lib/people/store";
 import type { InlineButton } from "@/lib/telegram/client";
 import { localGreeting } from "@/lib/telegram/messages";
 import { KIND_LABELS, type InvestmentStore } from "@/lib/investments/store";
-import { canonicalizeAmount, toMinor } from "@/lib/finance/money";
+import { canonicalizeAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
 import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
@@ -253,6 +254,14 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       agreed = `${asked} ${text}`;
     }
   }
+  // An amount bigger than one payment can hold can't become a card, so the model talks around it instead:
+  // offering to save it, or saying it did. Say plainly why nothing can be saved.
+  const tooBig = noticeFocus === undefined && !waiting?.current && (unread === "invalid" || actionsOf(action).every((item) => item.type === "chat" || item.type === "clarify" || item.type === "answer_confirmation"))
+    ? amountOverLimit(read, LIMITS.maxMinor) : null;
+  if (tooBig !== null) {
+    logInfo("amount_over_limit", { userId: ctx.profile.profileId });
+    return ordinaryReply({ kind: "text", text: overLimitReply(ctx.profile.currency), intent: "chat:over_limit" });
+  }
   // An amount and an item is a spend: it's saved or asked about, never answered as chat. One whose item
   // names a category is saved now; any other gets the slip check's second reading first, then goes on a
   // Yes/No card under Misc, since Alfred can't tell where it belongs.
@@ -357,6 +366,11 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
   }
   return keepNoticeFocus(combine(parts, action));
+}
+
+/** Said when someone gives an amount bigger than one payment can hold. */
+export function overLimitReply(currency: string): string {
+  return `That's more than I can save as one payment: the most is ${formatMinor(LIMITS.maxMinor, currency)}. Nothing was saved. If you meant a smaller amount, send it again.`;
 }
 
 type Slip = "save" | "figure";
@@ -857,13 +871,19 @@ async function alfredAskedAboutPayment(messages: MessageLog | null | undefined, 
   return asked !== -1 && replies.slice(asked + 1).every((item) => !item.newTopic && !/^bank:/.test(item.intent ?? "") && !item.paymentNotice);
 }
 
+/** A lookup result line that only says nothing matched. */
+const NOTHING_FOUND = /^(?:0 matching\b.*|No (?:loans|investments|notes)\b.*matching that\.)$/i;
+
 /** A lookup-based reply whose figures all come from the results, or the results themselves when they don't. */
 function groundedInLookups(delivery: Delivery, turn: Turn): Delivery {
   if (delivery.kind !== "text") return delivery;
   const results = (turn.found ?? []).flatMap((item) => item.lines);
   if (keepsFacts(delivery.text, [...results, turn.text, turn.cue.snapshot].join("\n"))) return delivery;
   logInfo("lookup_reply_rejected", { userId: turn.ctx.profile.profileId });
-  return { ...delivery, text: ["Here's what I found:", ...results.slice(0, 8)].join("\n") };
+  // Two lookups that found nothing say "0 matching transactions." twice; say it once, in plain words.
+  const found = [...new Set(results)].filter((line) => !NOTHING_FOUND.test(line));
+  if (found.length === 0) return { ...delivery, text: "I couldn't find anything like that in your records." };
+  return { ...delivery, text: ["Here's what I found:", ...found.slice(0, 8)].join("\n") };
 }
 
 /** The same label without the model's free-text extras, which are the part most often not in the person's words. */

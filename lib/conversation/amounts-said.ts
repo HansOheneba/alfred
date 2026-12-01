@@ -25,3 +25,22 @@ export function everyAmountSaid(amounts: string[], text: string): boolean {
     return canonical !== null && said.has(canonical);
   });
 }
+
+const WORD_SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, tn: 1e12, trillion: 1e12 };
+/** Words that say money moved or should be written down, so a big number is an amount rather than a phone number or a year. */
+const MONEY_MOVED = /\b(?:receiv\w*|got|earn\w*|paid|pay|spen[dt]\w*|bought|buy|sold|sell|sent|send|income|salary|came in|log|save|record|add|transfer\w*|deposit\w*|withdr[ae]w\w*|cost|lent|borrow\w*)\b/i;
+
+/**
+ * The largest amount a message names when it's more than one payment can hold
+ * (LIMITS.maxMinor), or null. "5 billion", "5bn" and "5,000,000,000" all count; a
+ * number starting with 0 or + is a phone number, not money.
+ */
+export function amountOverLimit(text: string, maxMinor: number): number | null {
+  if (!MONEY_MOVED.test(text)) return null;
+  let largest: number | null = null;
+  for (const match of text.matchAll(/(?<![-−+\d.,])([1-9][\d,]*(?:\.\d+)?)\s*(k|mn?|million|bn?|billion|tn?|trillion|thousand)?(?![\p{L}\d])/giu)) {
+    const value = Number(match[1].replace(/,/g, "")) * (match[2] ? WORD_SCALE[match[2].toLowerCase()] : 1);
+    if (Number.isFinite(value) && Math.round(value * 100) > maxMinor && (largest === null || value > largest)) largest = value;
+  }
+  return largest;
+}
