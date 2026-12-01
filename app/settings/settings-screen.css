@@ -86,6 +86,12 @@
 .alfred-prefs .foot{display:flex;flex-direction:column}
 
 /* Web, from "Web / Settings" and "Web / Settings · Your profile": a 720px column, and the inner screens open as dialogs. */
+.alfred-prefs .search-block{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--muted);font-size:18px;box-sizing:border-box}
+.alfred-prefs .search-block:focus-within{border:2px solid var(--accent);padding-inline:15px}
+.alfred-prefs .search-block input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+.alfred-prefs .search-block input::-webkit-search-cancel-button{display:none}
+.alfred-prefs .row .flag{font-size:20px;line-height:20px;flex:none}
+.alfred-prefs .empty{margin:0;padding:16px 4px;font-size:14px;line-height:20px;color:var(--muted)}
 @media (min-width:761px){
   .alfred-prefs{width:calc(100% - 40px);max-width:720px;gap:32px;padding:32px 0 64px}
   .alfred-prefs>.group{gap:12px}
@@ -114,6 +120,7 @@
   .alfred-prefs .page .photo{justify-content:flex-start}
   .alfred-prefs .page .avatar.big{width:88px;height:88px;font-size:28px;line-height:36px}
   .alfred-prefs .page .field-block input{height:48px;border-radius:14px;font-size:14px;letter-spacing:-.1px}
+  .alfred-prefs .page .search-block{border-radius:14px}.alfred-prefs .page .search-block input{font-size:14px;letter-spacing:-.1px}
   .alfred-prefs .page .card{padding:0 16px;border-radius:16px;box-shadow:none}
   .alfred-prefs .page .row.slim{min-height:48px;padding:14px 0;gap:8px}
   .alfred-prefs .foot{flex-direction:row;justify-content:flex-end;gap:8px}
