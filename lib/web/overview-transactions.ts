@@ -53,10 +53,12 @@ export function filterOverviewTransactions(rows: LedgerRow[], filters: OverviewT
     (filters.type === "all" || row.type === filters.type) && (filters.category === "all" || row.category === filters.category)
     && (!categories || categories.has(row.category)) && (!paid || paid.has(paymentLabel(row)))
     && matchesTerms(row, terms));
+  // Newest first also means the latest-recorded payment of a day comes first; the list arrives oldest-recorded first.
+  const order = new Map(list.map((row, index) => [row, index]));
   return [...list].sort((left, right) => {
     if (filters.sort === "amount-desc") return right.minor - left.minor;
     if (filters.sort === "amount-asc") return left.minor - right.minor;
     const byDate = left.date.localeCompare(right.date);
-    return filters.sort === "date-asc" ? byDate : -byDate;
+    return filters.sort === "date-asc" ? byDate : -byDate || order.get(right)! - order.get(left)!;
   });
 }
