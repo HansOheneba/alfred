@@ -33,16 +33,24 @@ function setup(reply: (request: InterpretRequest) => InterpretedAction) {
 
 const RENT = { type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "1500.00", currency: "GHS", category: "Rent & home", description: "Rent", date: null, payment_method: null, notes: null }] };
 
+const EARLIER_RENT = { ...RENT, transactions: [{ ...RENT.transactions[0], date: "2026-11-01" }] };
+
 describe("a question that offers something", () => {
-  it("shows Yes/No, and a yes does exactly what was offered", async () => {
+  it("a clear spend offered as a question saves straight away, like any clear spend", async () => {
     const state = setup(() => ({ type: "clarify", question: "Shall I record GH₵1,500.00 for rent today?", offer: [RENT] }));
-    const asked = await handleProfileTurn(state.owner, { text: "I paid my rent, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000001" }, state.deps);
-    expect(asked.actionId).toBeTruthy();
-    expect(asked.text).toContain("Shall I record");
-    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
-    await handleProfileTurn(state.owner, { text: "Yes.", clientId: "6f0a3c2e-2222-4222-8222-000000000002" }, state.deps);
+    const saved = await handleProfileTurn(state.owner, { text: "I paid my rent, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000001" }, state.deps);
+    expect(saved.actionId).toBeFalsy();
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ amount: "1500.00", category: "Rent & home" }]);
     expect(state.interpret).toHaveBeenCalledTimes(1);
+  });
+
+  it("an offered spend for another day still shows Yes/No, and a yes does exactly what was offered", async () => {
+    const state = setup(() => ({ type: "clarify", question: "Shall I record GH₵1,500.00 for rent on 1 Nov?", offer: [EARLIER_RENT] }));
+    const asked = await handleProfileTurn(state.owner, { text: "I paid my rent on the 1st, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000011" }, state.deps);
+    expect(asked.actionId).toBeTruthy();
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+    await handleProfileTurn(state.owner, { decision: "confirm", actionId: asked.actionId!, clientId: "confirm-earlier-offer" }, state.deps);
+    expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ category: "Rent & home" }]);
   });
 
   it("doesn't ask a second time when the offered action has its own confirmation", async () => {
@@ -60,8 +68,8 @@ describe("a question that offers something", () => {
   });
 
   it("does nothing on No", async () => {
-    const state = setup(() => ({ type: "clarify", question: "Shall I record GH₵1,500.00 for rent today?", offer: [RENT] }));
-    const asked = await handleProfileTurn(state.owner, { text: "I paid my rent, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000005" }, state.deps);
+    const state = setup(() => ({ type: "clarify", question: "Shall I record GH₵1,500.00 for rent on 1 Nov?", offer: [EARLIER_RENT] }));
+    const asked = await handleProfileTurn(state.owner, { text: "I paid my rent on the 1st, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000005" }, state.deps);
     await handleProfileTurn(state.owner, { decision: "cancel", actionId: asked.actionId!, clientId: "cancel-offer" }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
   });
