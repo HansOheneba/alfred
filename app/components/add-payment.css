@@ -48,8 +48,9 @@
   .alfred-add .option{padding:20px}
 
   /* The form: a 520px card over the scrim instead of a full page */
-  .alfred-add .page{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
-  .alfred-add .page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow);animation:activity-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+  /* .page.page and .page-inner.page-inner outrank form-kit's full-screen rules, which a production build can load after this file. */
+  .alfred-add .page.page{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
+  .alfred-add .page-inner.page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow);animation:activity-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
   .alfred-add .page .top h2{flex:1;min-width:0}
   .alfred-add .page .top .round.big{order:1;width:36px;height:36px;border:0;background:var(--surface-2);font-size:18px}
   .alfred-add .page .segment button{border:1px solid transparent}
