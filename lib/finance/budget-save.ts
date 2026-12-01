@@ -1,7 +1,7 @@
 import type { UserProfile } from "@/lib/config";
 import { normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { zonedYmd } from "@/lib/finance/dates";
-import { canonicalizeAmount } from "@/lib/finance/money";
+import { amountProblem, canonicalizeAmount } from "@/lib/finance/money";
 import { amountSchema, yearMonthSchema } from "@/lib/finance/schemas";
 import { spokenMoney } from "@/lib/finance/spoken-money";
 import type { FinanceStore } from "@/lib/finance/store";
@@ -39,7 +39,7 @@ export async function saveBudgetFor(
   createId: () => string,
 ): Promise<BudgetSaved> {
   const amount = canonicalizeAmount(input.amount);
-  if (!amount || !amountSchema.safeParse(amount).success) return { ok: false, message: "Enter a positive amount with up to two decimals." };
+  if (!amount || !amountSchema.safeParse(amount).success) return { ok: false, message: amountProblem(input.amount) };
   if (!yearMonthSchema.safeParse(input.period).success) return { ok: false, message: "Pick a month for this budget." };
   const userId = profile.profileId;
   const category = budgetCategory(input.category, await readCategories(store, userId));

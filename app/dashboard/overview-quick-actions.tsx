@@ -12,7 +12,7 @@ import { EXPENSE_CATEGORIES, categoryList, normalizeCategory } from "@/lib/finan
 import type { CategoryRecord } from "@/lib/finance/types";
 import { useCustomCategories } from "@/app/components/category-catalog";
 import { formatDisplayDate } from "@/lib/finance/dates";
-import { canonicalizeAmount, formatAmount } from "@/lib/finance/money";
+import { amountProblem, canonicalizeAmount, formatAmount } from "@/lib/finance/money";
 import { amountSchema, isoDateSchema, nonNegativeAmountSchema, yearMonthSchema } from "@/lib/finance/schemas";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import "./overview-quick-actions.css";
@@ -30,7 +30,7 @@ export function prepareOverviewPlan(draft: OverviewPlanDraft, currency: string, 
     const category = normalizeCategory(draft.category, "expense", custom);
     const amount = canonicalizeAmount(draft.amount);
     if (!category) return { ok: false, error: "Choose an expense category." };
-    if (!amount || !amountSchema.safeParse(amount).success) return { ok: false, error: "Enter a positive amount with up to two decimals." };
+    if (!amount || !amountSchema.safeParse(amount).success) return { ok: false, error: amountProblem(draft.amount) };
     if (!yearMonthSchema.safeParse(draft.period).success) return { ok: false, error: "Choose a valid month." };
     const existing = budgets.find(budget => budget.category === category && budget.period === draft.period && budget.currency === currency);
     return { ok: true, review: { kind: "budget", payload: { category, amount, period: draft.period }, ...(existing ? { previousAmount: existing.amount } : {}) } };

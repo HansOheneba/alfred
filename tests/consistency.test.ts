@@ -106,3 +106,13 @@ describe("a page that doesn't exist", () => {
     expect(markup).toMatch(/<a[^>]*href="\/dashboard"[^>]*>Go home<\/a>/);
   });
 });
+
+describe("an amount too big to save", () => {
+  it("names the limit in forms, and keeps the plain hint for anything unreadable", async () => {
+    const { amountProblem } = await import("@/lib/finance/money");
+    expect(amountProblem("10000000000000")).toBe("That's more than Alfred can save: the most is 999,999,999,999.99.");
+    expect(amountProblem("1,000,000,000,000.50")).toContain("999,999,999,999.99");
+    expect(amountProblem("abc")).toBe("Enter a positive amount with up to two decimals.");
+    expect(amountProblem("12.345")).toBe("Enter a positive amount with up to two decimals.");
+  });
+});
