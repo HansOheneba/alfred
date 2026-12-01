@@ -705,6 +705,8 @@ export function ChatPanel({
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
+  // Only the newest open card keeps its buttons: a newer question closes the older one on the server too.
+  const liveActionId = messages.findLast((message) => message.role === "assistant" && message.actionId && !message.settled)?.actionId ?? null;
   const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
 
   return (
@@ -730,7 +732,7 @@ export function ChatPanel({
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
-                    ) : message.actionId && !message.settled ? (
+                    ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
                       <section className="alfred-production-chat-decisionCard" aria-label="Alfred is waiting for your answer">
@@ -743,7 +745,7 @@ export function ChatPanel({
                       </section>
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
-                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
+                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} at={message.createdAt} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
