@@ -15,3 +15,13 @@ export function dropRepeatedName(text: string, name: string | null | undefined, 
     // "Ama, that's saved." → "That's saved."
     .replace(new RegExp(`(^|[.!?]\\s+|\\n)${escape(said)},\\s*(\\p{L})`, "giu"), (_, start: string, letter: string) => start + letter.toUpperCase());
 }
+
+/** A stock opener before the real reply: "Got it, GH₵50.00 is saved." */
+const STOCK_OPENER = /^(?:got it|gotcha|noted|alright|all right|okay|ok|sure thing)\b\s*[,.!:—–-]+\s+(?=\S)/i;
+
+/** The reply without a stock "Got it" opener, so it starts with what happened. A reply that is only "Got it." stays. */
+export function dropStockOpener(text: string): string {
+  if (!STOCK_OPENER.test(text)) return text;
+  const rest = text.replace(STOCK_OPENER, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}

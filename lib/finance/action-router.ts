@@ -124,6 +124,8 @@ export function confirmReason(input: {
 const USUAL_AFTER = 3;
 /** Ten times their biggest earlier payment of that kind. */
 const BIG_FACTOR = 10;
+/** A budget a hundred times their biggest month of spending. */
+const BUDGET_BIG_FACTOR = 100;
 /** With too little history to go on: a million in their currency. */
 const BIG_WITHOUT_HISTORY_MINOR = 100_000_000;
 
@@ -139,6 +141,27 @@ export function unusuallyBig(drafts: TransactionDraft[], saved: TransactionRecor
     if (earlier.length < USUAL_AFTER) return minor >= BIG_WITHOUT_HISTORY_MINOR;
     return minor > Math.max(...earlier) * BIG_FACTOR;
   });
+}
+
+/** The card's question when an amount is far above their usual: the size is the thing to check. */
+const BIG_QUESTION = "That's far more than you usually record. Is the amount right?";
+
+/**
+ * A budget far above what they spend: over a hundred times their biggest month of spending in that currency
+ * (a budget can sensibly be well above a quiet month), or a million or more before there's enough history.
+ * Like a payment, it gets a Yes/No card instead of saving.
+ */
+export function unusuallyBigBudget(amount: string, currency: string, saved: TransactionRecord[]): boolean {
+  const months = new Map<string, number>();
+  let count = 0;
+  for (const row of saved) {
+    if (row.status !== "active" || row.type !== "expense" || row.currency !== currency) continue;
+    count += 1;
+    const month = row.transactionDate.slice(0, 7);
+    months.set(month, (months.get(month) ?? 0) + toMinor(row.amount));
+  }
+  const minor = toMinor(amount);
+  return count < USUAL_AFTER ? minor >= BIG_WITHOUT_HISTORY_MINOR : minor > Math.max(...months.values()) * BUDGET_BIG_FACTOR;
 }
 
 type DeliveryBody =
@@ -468,13 +491,14 @@ async function createTransactions(
   // A save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
   const own = action.explicit ? await listOwn(ctx) : [];
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];
-  const big = action.explicit ? unusuallyBig(drafts, own) : [];
+  // Size is checked whatever else makes it ask, so a slip like an extra zero is always named on the card.
+  const big = unusuallyBig(drafts, action.explicit ? own : await listOwn(ctx));
   const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length, big: big.length });
   normalized.drafts = drafts;
   if (asks) {
     return saveConfirmation(
       ctx,
-      asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts),
+      asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts, big.length > 0),
       {
         type: "create_transaction",
         originUpdateId: String(ctx.updateId),
@@ -1080,6 +1104,14 @@ async function setBudget(
   if (!budgetCategory(action.category, custom).ok && !normalizeCategory(action.category, "income", custom)) {
     return budgetWithNewCategory(action.category, action.amount, period, ctx);
   }
+  // A budget far above what they spend asks first, naming why.
+  const plain = canonicalizeAmount(action.amount);
+  const named = budgetCategory(action.category, custom);
+  if (plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
+    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+      type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
+    });
+  }
   // Saved straight away, the same way the Budgets sheet saves; the line under the reply has Undo.
   const saved = await saveBudgetFor(ctx.store, ctx.profile, { category: action.category, amount: action.amount, period }, ctx.now, ctx.createId);
   if (!saved.ok) return { kind: "text", text: saved.message };
@@ -1094,6 +1126,11 @@ async function budgetWithNewCategory(name: string, amount: string, period: strin
   if (!checked.ok) return { kind: "text", text: checked.message };
   const plain = canonicalizeAmount(amount);
   if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount) };
+  if (unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
+    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+      type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: "expense", budget: { amount: plain, currency: ctx.profile.currency, period },
+    });
+  }
   const timestamp = ctx.now.toISOString();
   const row = { budgetId: ctx.createId(), userId, category: checked.name, amount: plain, currency: ctx.profile.currency, period, createdAt: timestamp, updatedAt: timestamp };
   try {
@@ -1358,8 +1395,8 @@ function paidNote(notes: string): string {
   return paid ? ` (paid ${paid[1]})` : "";
 }
 
-function confirmCreateText(drafts: TransactionDraft[]): string {
-  const lines = [drafts.length === 1 ? "Save this?" : `Save these ${drafts.length} transactions?`];
+function confirmCreateText(drafts: TransactionDraft[], big = false): string {
+  const lines = [big ? BIG_QUESTION : drafts.length === 1 ? "Save this?" : `Save these ${drafts.length} transactions?`];
   drafts.forEach((draft, index) => {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(

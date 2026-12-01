@@ -37,12 +37,12 @@ export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
 }
 
 /** Under chat's message box: the quiet way to fill a payment in by hand, with the same form as editing one. */
-export function FillItInMyself({ currency, today, onSaved, startOpen = false }: { currency: string; today: string; onSaved: () => void; startOpen?: boolean }) {
+export function FillItInMyself({ currency, today, onSaved, startOpen = false }: { currency: string; today: string; onSaved: (saved?: SavedPayment) => void; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <>
       <button type="button" className="alfred-production-chat-myself" aria-haspopup="dialog" onClick={() => setOpen(true)}>Fill it in myself</button>
-      {open ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={[]} methods={[]} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved(); }} /></div> : null}
+      {open ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={[]} methods={[]} onClose={() => setOpen(false)} onSaved={(_changes, saved) => { setOpen(false); onSaved(saved); }} /></div> : null}
     </>
   );
 }
@@ -51,6 +51,9 @@ const requestId = () => crypto.randomUUID();
 
 /** A payment as it is before an edit. */
 export type PaymentStart = { transactionId: string; type: Type; amount: string; description: string; category: string; date: string; paid: string };
+/** A payment the form added, as the server saved it. */
+export type SavedPayment = { transactionId: string; description: string; amount: string; currency: string; category: string; transactionDate: string };
+
 /** What an edit changed, by field name, as /api/transactions PATCH takes it. */
 export type PaymentChanges = Partial<Record<"transactionType" | "amount" | "description" | "category" | "date" | "paymentMethod", string>>;
 
@@ -66,7 +69,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
   used: string[];
   methods: string[];
   onClose: () => void;
-  onSaved: (changes?: PaymentChanges) => void;
+  onSaved: (changes?: PaymentChanges, saved?: SavedPayment) => void;
   /** For the design preview: show the "Couldn't save" state straight away. */
   initialError?: string;
   /** The payment being edited; without it the form adds a new one. */
@@ -131,9 +134,9 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
     setBusy(true);
     setError("");
     const response = await fetch("/api/transactions", request).catch(() => null);
-    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; transaction?: SavedPayment } | null;
     setBusy(false);
-    if (response?.ok && reply?.ok) onSaved(changes);
+    if (response?.ok && reply?.ok) onSaved(changes, reply.transaction);
     // A problem with what they typed gets its own words; anything else can simply be tried again.
     else setError(response?.status === 400 && reply?.text ? reply.text : "Couldn’t save");
   };

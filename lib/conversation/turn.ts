@@ -1,4 +1,4 @@
-import { dropRepeatedName } from "./name-once";
+import { dropRepeatedName, dropStockOpener } from "./name-once";
 import { amountOverLimit, amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
 import { LIMITS } from "@/lib/config";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
@@ -96,7 +96,9 @@ export async function converse(text: string, ctx: ActionContext, deps: TurnDeps,
 }
 
 /** Keeps the person's name out of a reply when Alfred used it in one of its last few. */
-async function withoutRepeatedName(reply: TurnReply, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
+async function withoutRepeatedName(said: TurnReply, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
+  const opened = dropStockOpener(said.text);
+  const reply = opened === said.text ? said : { ...said, text: opened };
   const name = ctx.profile.preferredName?.trim();
   if (!name || !deps.messages || !reply.text.toLowerCase().includes(name.toLowerCase())) return reply;
   const recent = (await deps.messages.listRecent(ctx.profile.profileId, 8))
