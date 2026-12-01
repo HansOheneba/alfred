@@ -84,8 +84,8 @@ function useOnline(): boolean {
 }
 
 /**
- * What a reply saved, read back from the save: a small card per payment, "Okada · GHS 7.00 · Transport",
- * or for a budget one line, "Food budget set to 300 zł for December".
+ * What a reply saved, read back from the save: a small card per payment, "Okada · 7.00 · Transport",
+ * or for a budget one line, "Food budget set to 300 for December".
  */
 function Receipts({ receipts, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void; undone?: boolean }) {
   return (
