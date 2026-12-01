@@ -19,7 +19,7 @@ import {
   type DateRange,
   type RelativePeriod,
 } from "@/lib/finance/dates";
-import { formatMinor, toMinor } from "@/lib/finance/money";
+import { amountProblem, canonicalizeAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import { budgetMath } from "@/lib/finance/budgets";
 import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-save";
 import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
@@ -34,7 +34,7 @@ import type { NotebookStore } from "@/lib/notebook/store";
 import type { PeopleStore } from "@/lib/people/store";
 import { addContribution, matchGoals } from "@/lib/finance/savings";
 import type { FinanceAction, PendingPayload, ProposedLabel } from "@/lib/finance/schemas";
-import { offeredActions, pendingPayloadSchema } from "@/lib/finance/schemas";
+import { amountSchema, offeredActions, pendingPayloadSchema } from "@/lib/finance/schemas";
 import {
   inRange,
   largestExpenses,
@@ -191,6 +191,9 @@ export type BankAccess = {
   waiting?(): Promise<{ direction: "in" | "out"; amount: string; currency: string; occurredAt: string }[]>;
 };
 
+/** What an offer runs straight through, so its own rule decides whether to ask. */
+const SAVED_BY_RULE = new Set<FinanceAction["type"]>(["create_transaction", "set_budget"]);
+
 export async function handleAction(action: FinanceAction, ctx: ActionContext): Promise<Delivery> {
   switch (action.type) {
     case "get_bills": case "create_bill": case "update_bill": case "set_bill_active": case "delete_bill":
@@ -210,6 +213,9 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       const question = safeClarification(action.question);
       // Yes or No can't answer "this or that?", so that kind of question stays plain text.
       if (offered.length === 0 || asksEitherOr(question)) return { kind: "text", text: question };
+      // A spend, money in or a budget follows the same rule however the model put it: saved with Undo when
+      // it's clear, a Yes/No card only for the cases that always ask. A question about it never decides that.
+      if (offered.length === 1 && SAVED_BY_RULE.has(offered[0].type)) return handleAction(offered[0], ctx);
       return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: offered });
     }
     case "chat":
@@ -1069,14 +1075,36 @@ async function setBudget(
 ): Promise<Delivery> {
   const { period } = budgetDefaults(null, action.period, ctx);
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
-  // A budget for a category they don't have yet: offer to make it, in the same card. Money in never gets one.
+  // A budget for a category they don't have yet: Alfred makes the category and saves the budget, like any
+  // other budget, with Undo under it. Money in never gets one.
   if (!budgetCategory(action.category, custom).ok && !normalizeCategory(action.category, "income", custom)) {
-    return createCategory({ type: "create_category", name: action.category, transaction_type: "expense", budget: { amount: action.amount, currency: ctx.profile.currency, period } }, ctx);
+    return budgetWithNewCategory(action.category, action.amount, period, ctx);
   }
   // Saved straight away, the same way the Budgets sheet saves; the line under the reply has Undo.
   const saved = await saveBudgetFor(ctx.store, ctx.profile, { category: action.category, amount: action.amount, period }, ctx.now, ctx.createId);
   if (!saved.ok) return { kind: "text", text: saved.message };
   return { kind: "text", text: `${budgetLine(saved.budget)}.`, receipts: [budgetReceipt(saved.budget, saved.previous)] };
+}
+
+/** A new spending category and its budget, saved together straight away. */
+async function budgetWithNewCategory(name: string, amount: string, period: string, ctx: ActionContext): Promise<Delivery> {
+  if (!ctx.store.createCategory) return { kind: "text", text: "I can't create custom categories with this storage connection." };
+  const userId = ctx.profile.profileId;
+  const checked = validateCategoryName(name, "expense", await readCategories(ctx.store, userId));
+  if (!checked.ok) return { kind: "text", text: checked.message };
+  const plain = canonicalizeAmount(amount);
+  if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount) };
+  const timestamp = ctx.now.toISOString();
+  const row = { budgetId: ctx.createId(), userId, category: checked.name, amount: plain, currency: ctx.profile.currency, period, createdAt: timestamp, updatedAt: timestamp };
+  try {
+    await ctx.store.createCategory({ categoryId: ctx.createId(), userId, name: checked.name, type: "expense", createdAt: timestamp }, row);
+  } catch (error) {
+    if (error instanceof DatabaseError && error.sqlState === "23505") return setBudget({ type: "set_budget", category: checked.name, amount: plain, period }, ctx);
+    throw error;
+  }
+  const budget = (await ctx.store.listBudgets(userId)).find((item) => item.budgetId === row.budgetId);
+  if (!budget) return { kind: "text", text: `${budgetLine(row)}.` };
+  return { kind: "text", text: `${budgetLine(budget)}.`, receipts: [budgetReceipt(budget, null)] };
 }
 
 function monthName(period: string): string {

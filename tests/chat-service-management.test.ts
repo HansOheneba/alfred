@@ -35,7 +35,7 @@ async function confirm(action: FinanceAction, ctx: ActionContext) {
 }
 
 describe("conversational category and budget management", () => {
-  it("offers to create a missing category with the budget in one card, in their currency for this month", async () => {
+  it("makes a missing category and saves its budget straight away, like any budget, in their currency for this month", async () => {
     const { store, ctx } = setup();
     const messages = new MemoryMessageLog();
     const interpret = vi.fn(async (): Promise<FinanceAction> => ({ type: "set_budget", category: "Shopping", amount: "2000.00", currency: null, period: null }));
@@ -46,14 +46,11 @@ describe("conversational category and budget management", () => {
       await messages.append({ ownerId: "42", role: "assistant", body: reply.text, channel: "web", intent: reply.intent });
       return reply;
     }
-    const confirmation = await turn("Set a budget for shopping for 2,000");
-    expect(confirmation.kind).toBe("confirm");
-    expect(confirmation.text).toContain("Create the Shopping expense category");
-    expect(confirmation.text).toContain("GH₵2,000.00 for November 2026");
-    expect(await store.listCategories("42")).toEqual([]);
-    expect(await store.listBudgets("42")).toEqual([]);
-    expect((await turn("yes")).text).toContain("Shopping is an expense category");
-    expect(await store.listCategories("42")).toHaveLength(1);
+    const saved = await turn("Set a budget for shopping for 2,000");
+    expect(saved.kind).toBe("text");
+    expect(saved.text).toBe("Shopping budget set to GH₵2,000 for November.");
+    expect(saved.receipts?.[0]).toMatchObject({ category: "Shopping", budget: { period: "2026-11", previous: null } });
+    expect(await store.listCategories("42")).toMatchObject([{ name: "Shopping", type: "expense" }]);
     expect(await store.listBudgets("42")).toMatchObject([{ category: "Shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }]);
     expect(interpret).toHaveBeenCalledTimes(1);
   });
@@ -158,10 +155,11 @@ describe("conversational category and budget management", () => {
     const status = await handleAction({ type: "get_budget_status", category: "shopping", period: "2026-11" }, ctx);
     expect(status.text).toContain("GH₵1,975.00");
     const other = await handleAction({ type: "set_budget", category: "Shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }, { ...ctx, profile: profile(43) });
-    // Someone else's category isn't theirs: they're offered their own, and nothing is saved yet.
-    expect(other.text).toContain("Create the Shopping expense category");
-    expect(await store.listBudgets("43")).toEqual([]);
-    expect(await store.listCategories("43")).toEqual([]);
+    // Someone else's category isn't theirs: they get their own, made with the budget, and the first person's stays as it was.
+    expect(other.text).toBe("Shopping budget set to GH₵2,000 for November.");
+    expect(await store.listBudgets("43")).toMatchObject([{ category: "Shopping", userId: "43" }]);
+    expect(await store.listCategories("43")).toMatchObject([{ name: "Shopping" }]);
+    expect(await store.listBudgets("42")).toHaveLength(1);
   });
 
   it("saves a budget straight away in their own currency, this month unless they say otherwise, with Undo details", async () => {
