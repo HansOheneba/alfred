@@ -72,7 +72,7 @@ describe("web chat messages", () => {
       calls += 1;
       return { type: "get_spending_summary", period: "this_month", detail: "total" };
     }, store, messages);
-    const turn = { text: "How much have I spent this month?", clientId: "client-turn-01" };
+    const turn = { text: "How much have I spent on food this month?", clientId: "client-turn-01" };
     await handleProfileTurn(profile(), turn, deps);
     await handleProfileTurn(profile(), turn, deps);
     const rows = await messages.listRecent("42", 20);
@@ -85,7 +85,7 @@ describe("web chat messages", () => {
     const optimistic = bubble({
       id: "client-turn-01",
       role: "user",
-      text: "How much have I spent this month?",
+      text: "How much have I spent on food this month?",
       clientId: "client-turn-01",
       status: "sending",
       createdAt: "2026-10-11T17:00:00.000Z",
@@ -93,7 +93,7 @@ describe("web chat messages", () => {
     const savedUser = bubble({
       id: "db-user",
       role: "user",
-      text: "How much have I spent this month?",
+      text: "How much have I spent on food this month?",
       clientId: "client-turn-01",
       createdAt: "2026-10-11T17:00:01.000Z",
     });
@@ -110,11 +110,11 @@ describe("web chat messages", () => {
   });
 
   it("keeps two real submissions of the same text", () => {
-    const first = bubble({ id: "a", role: "user", text: "How much have I spent this month?", clientId: "client-turn-01" });
+    const first = bubble({ id: "a", role: "user", text: "How much have I spent on food this month?", clientId: "client-turn-01" });
     const second = bubble({
       id: "b",
       role: "user",
-      text: "How much have I spent this month?",
+      text: "How much have I spent on food this month?",
       clientId: "client-turn-02",
       createdAt: "2026-10-11T17:05:00.000Z",
     });
@@ -131,14 +131,14 @@ describe("web chat messages", () => {
       if (calls === 1) throw new Error("ledger down");
       return { type: "get_spending_summary", period: "this_month", detail: "total" };
     }, store, messages);
-    const turn = { text: "How much have I spent this month?", clientId: "client-turn-09" };
+    const turn = { text: "How much have I spent on food this month?", clientId: "client-turn-09" };
     await expect(handleProfileTurn(profile(), turn, deps)).rejects.toThrow(/ledger down/);
     expect(await messages.listRecent("42", 10)).toHaveLength(1);
     const retry = await handleProfileTurn(profile(), turn, deps);
     const rows = await messages.listRecent("42", 10);
     expect(rows.map((row) => row.role)).toEqual(["user", "assistant"]);
     expect(retry.messages?.map((row) => row.role)).toEqual(["user", "assistant"]);
-    expect(rows[0]?.body).toBe("How much have I spent this month?");
+    expect(rows[0]?.body).toBe("How much have I spent on food this month?");
     expect(calls).toBe(2);
   });
 
@@ -157,7 +157,7 @@ describe("web chat messages", () => {
       await gate;
       return { type: "help" };
     }, new MemoryFinanceStore(), messages);
-    const turn = { text: "How much have I spent this month?", clientId: "client-turn-03" };
+    const turn = { text: "How much have I spent on food this month?", clientId: "client-turn-03" };
     const first = handleProfileTurn(profile(), turn, deps);
     await startedGate;
     const second = await handleProfileTurn(profile(), turn, deps);
@@ -182,7 +182,7 @@ describe("web chat messages", () => {
         bubble({
           id: "db-user",
           role: "user",
-          text: "How much have I spent this month?",
+          text: "How much have I spent on food this month?",
           clientId: "client-turn-01",
           createdAt: "2026-10-11T17:00:01.000Z",
         }),
@@ -247,7 +247,7 @@ describe("web chat messages", () => {
       }),
     );
     deps.interpret = async () => ({ type: "get_spending_summary", period: "this_month", detail: "total" });
-    await runUpdate(textUpdate(40, 42, "How much have I spent this month?"), deps);
+    await runUpdate(textUpdate(40, 42, "How much have I spent on food this month?"), deps);
     await runUpdate(textUpdate(41, 42, "What have I spent it on?"), deps);
     expect(telegram.sent[0]?.text).toContain("GH₵65.00");
     expect(telegram.sent[1]?.text).toContain("Food: GH₵45.00");
@@ -267,7 +267,7 @@ describe("web chat messages", () => {
     await messages.append({
       ownerId: "42",
       role: "user",
-      body: "How much have I spent this month?",
+      body: "How much have I spent on food this month?",
       channel: "telegram",
     });
     await messages.append({
@@ -288,7 +288,7 @@ describe("web chat messages", () => {
       { text: "What have I spent it on?", clientId: "client-turn-44" },
       deps,
     );
-    expect(seen).toContain("user:How much have I spent this month?");
+    expect(seen).toContain("user:How much have I spent on food this month?");
     expect(seen).toContain("assistant:You've spent GH₵45.00 this month.");
     expect(result.text).toContain("Food");
     expect(await messages.listRecent("42", 10)).toHaveLength(4);

@@ -7,6 +7,9 @@ import type { FinanceStore } from "@/lib/finance/store";
 import type { CategoryRecord, TransactionDraft, TransactionRecord } from "@/lib/finance/types";
 import { userFacingError } from "@/lib/telegram/messages";
 
+/** Names that say nothing about the payment, so the category stands in for them. */
+const VAGUE_DESCRIPTION = /^(?:paid|payment|income|money|expense|spent|spending|spend|got paid|received)$/i;
+
 type AiDraft = Extract<FinanceAction, { type: "create_transaction" }>["transactions"][number];
 
 export function normalizeDrafts(
@@ -34,7 +37,7 @@ export function normalizeDrafts(
       amount: draft.amount,
       currency: draft.currency || profile.currency,
       category,
-      description: draft.description.trim(),
+      description: VAGUE_DESCRIPTION.test(draft.description.trim()) ? category : draft.description.trim(),
       date,
       paymentMethod: draft.payment_method?.trim() ?? "",
       notes: draft.notes?.trim() ?? "",
@@ -156,13 +159,15 @@ export function findCandidates(
       if (byDate !== 0) return byDate;
       return right.createdAt.localeCompare(left.createdAt);
     });
+  // "Undo" means the entry they added last, whatever its date or kind.
+  if (query.undoLast) {
+    const latest = [...sorted]
+      .filter((item) => !query.type || item.type === query.type)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    return latest ? [latest] : [];
+  }
   if (query.transactionId) {
     return sorted.filter((item) => matchesTransactionId(item.transactionId, query.transactionId ?? ""));
-  }
-  if (query.undoLast) {
-    const type = query.type ?? "expense";
-    const latest = sorted.find((item) => item.type === type);
-    return latest ? [latest] : [];
   }
   const needle = query.descriptionQuery?.trim().toLowerCase();
   if (!needle) return [];
@@ -186,6 +191,6 @@ export function describeCandidates(matches: TransactionRecord[]): string {
       `${index + 1}. ${match.transactionDate} · ${match.amount} ${match.currency} · ${match.category} · ${match.description} · ${match.transactionId}`,
     );
   });
-  if (matches.length > 5) lines.push(`${matches.length - 5} more are not shown.`);
+  if (matches.length > 5) lines.push(`${matches.length - 5} more not shown.`);
   return lines.join("\n");
 }
