@@ -40,8 +40,10 @@ export type HomeProps = {
   investments?: HomeInvestments | null;
 };
 
-/** Cedi amounts, as the investments side keeps them. */
+/** Investment amounts in `currency`: their own when today's rate is known, otherwise cedis, as the investments side keeps them. */
 export type HomeInvestments = {
+  /** The currency the amounts below are in; cedis when left out. */
+  currency?: string;
   totalGhs: number;
   investedGhs: number | null;
   gainGhs: number | null;
@@ -136,7 +138,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
             <span className="label">Spent {share}% of income</span>
           </div>
         ) : null}
-        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{currency === "GHS" ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), "GHS")}</b></span> : null}
+        {investments && investments.thisMonthGhs > 0 && month === thisMonth ? <span className="invested"><Icon name="chart-line-up" /><span>Invested</span><b>{(investments.currency ?? "GHS") === currency ? plain(fromGhs(investments.thisMonthGhs)) : money(fromGhs(investments.thisMonthGhs), investments.currency ?? "GHS")}</b></span> : null}
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>
@@ -199,7 +201,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
       ) : null}
       </div>
 
-      {investments && investments.items.length ? <Investments value={investments} currency="GHS" /> : null}
+      {investments && investments.items.length ? <Investments value={investments} currency={investments.currency ?? "GHS"} /> : null}
 
       {/* A new account has no Add transaction on phones; its card offers both ways instead. */}
       <div className={hasPayments ? "add-slot" : "add-slot web-only"}>
@@ -333,7 +335,7 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
 }
 
 /** "Investments": what they're worth, what went in, and each one ("Home · Investor"). */
-/** Investments are valued in cedis, as on Activity, whatever the person's own currency. */
+/** In their own currency at today's rate, as on Activity; in cedis when there's no rate today. */
 function Investments({ value, currency }: { value: HomeInvestments; currency: string }) {
   const growth = value.investedGhs && value.gainGhs !== null ? (value.gainGhs / value.investedGhs) * 100 : null;
   const worth = value.items.filter((item) => (item.valueGhs ?? 0) > 0);

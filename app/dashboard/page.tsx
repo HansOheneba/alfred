@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen, type HomeInvestments } from "@/app/dashboard/home";
+import { portfolioIn } from "@/lib/investments/shown-currency";
 import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
 import { describe } from "@/app/investments/describe";
 import { loadInvestmentsData } from "@/app/investments/load-investments";
@@ -85,13 +86,17 @@ type Ready = Extract<Awaited<ReturnType<typeof signedInAccount>>, { kind: "ready
 async function loadHomeInvestments(account: Ready): Promise<HomeInvestments | null> {
   const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
   if (!showsInvesting(status.investChoice)) return null;
-  const { portfolio, thisMonthGhs } = await loadInvestmentsData(account.profile, account.settings);
-  if (!portfolio.items.length) return null;
+  const { portfolio: saved, thisMonthGhs, perGhs } = await loadInvestmentsData(account.profile, account.settings);
+  if (!saved.items.length) return null;
+  // Shown in their own currency at today's rate, like the Investments page; cedis when there's no rate today.
+  const rate = perGhs ?? null;
+  const portfolio = rate === null ? saved : portfolioIn(saved, rate);
   return {
+    currency: rate === null ? "GHS" : account.profile.currency,
     totalGhs: portfolio.totalGhs,
     investedGhs: portfolio.investedGhs,
     gainGhs: portfolio.gainGhs,
-    thisMonthGhs: thisMonthGhs ?? 0,
+    thisMonthGhs: (thisMonthGhs ?? 0) * (rate ?? 1),
     items: portfolio.items.map((item) => ({ id: item.investment.id, name: item.investment.name, detail: describe(item), valueGhs: item.valueGhs, gainGhs: item.gainGhs })),
   };
 }
