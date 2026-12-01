@@ -19,7 +19,8 @@ import {
   type DateRange,
   type RelativePeriod,
 } from "@/lib/finance/dates";
-import { amountProblem, canonicalizeAmount, formatMinor, toMinor } from "@/lib/finance/money";
+import { overCap } from "@/lib/finance/amount-cap";
+import { amountProblem, canonicalizeAmount, formatMinor, overLimitReply, toMinor } from "@/lib/finance/money";
 import { budgetMath } from "@/lib/finance/budgets";
 import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-save";
 import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
@@ -460,6 +461,9 @@ async function preparedDrafts(action: Extract<FinanceAction, { type: "create_tra
   const stated = normalized.drafts;
   const drafts = await inOwnCurrency(stated, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
   if (!drafts) return { ok: false as const, message: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
+  // Each currency has its own ceiling, so a slip like 5 billion cedis is refused here, whichever way it came in.
+  const tooMuch = drafts.find((draft) => overCap(draft.amount, draft.currency));
+  if (tooMuch) return { ok: false as const, message: overLimitReply(tooMuch.currency) };
   return { ok: true as const, stated, drafts, normalized };
 }
 
@@ -1107,6 +1111,7 @@ async function setBudget(
   // A budget far above what they spend asks first, naming why.
   const plain = canonicalizeAmount(action.amount);
   const named = budgetCategory(action.category, custom);
+  if (plain && overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
   if (plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
     return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
@@ -1125,7 +1130,8 @@ async function budgetWithNewCategory(name: string, amount: string, period: strin
   const checked = validateCategoryName(name, "expense", await readCategories(ctx.store, userId));
   if (!checked.ok) return { kind: "text", text: checked.message };
   const plain = canonicalizeAmount(amount);
-  if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount) };
+  if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount, ctx.profile.currency) };
+  if (overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
   if (unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
     return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: "expense", budget: { amount: plain, currency: ctx.profile.currency, period },
@@ -1401,7 +1407,8 @@ function confirmCreateText(drafts: TransactionDraft[], big = false): string {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(
       // A payment with no name of its own is named after its category: say it once, not "Misc · Misc".
-      [`${prefix}${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
+      // Which way the money went comes first, so a slip between money in and money out is seen before the yes.
+      [`${prefix}${draft.transactionType === "income" ? "Money in" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
         ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
   });

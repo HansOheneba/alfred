@@ -30,7 +30,7 @@ const spend = (amount: string, explicit = true): FinanceAction => ({
 describe("huge amounts", () => {
   it("name their size on the card, even when the card was coming anyway", async () => {
     const ctx = context();
-    const asked = await handleAction(spend("5000000000.00", false), ctx);
+    const asked = await handleAction(spend("500000000.00", false), ctx);
     expect(asked.kind).toBe("confirm");
     expect(asked.text).toMatch(/^That's far more than you usually record\. Is the amount right\?/);
     expect(await ctx.store.listTransactions("42")).toEqual([]);
@@ -38,9 +38,9 @@ describe("huge amounts", () => {
 
   it("a budget far above what they spend asks first, and an ordinary one still saves", async () => {
     const ctx = context();
-    const big = await handleAction({ type: "set_budget", category: "Food", amount: "900000000000.00", currency: null, period: null }, ctx);
+    const big = await handleAction({ type: "set_budget", category: "Food", amount: "900000000.00", currency: null, period: null }, ctx);
     expect(big.kind).toBe("confirm");
-    expect(big.text).toContain("Set the Food budget to GH₵900,000,000,000.00 for December 2026?");
+    expect(big.text).toContain("Set the Food budget to GH₵900,000,000.00 for December 2026?");
     expect(await ctx.store.listBudgets("42")).toEqual([]);
     const usual = await handleAction({ type: "set_budget", category: "Food", amount: "500.00", currency: null, period: null }, ctx);
     expect(usual.kind).toBe("text");
