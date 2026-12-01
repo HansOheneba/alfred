@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { markFor, money, signed } from "@/app/components/money-format";
-import { setupDone, setupExamples, setupGreeting, setupSteps } from "@/lib/web/home-setup";
+import { setupDone, setupExamples, setupGreeting, setupRows, setupSteps } from "@/lib/web/home-setup";
 
 describe("Home setup checklist", () => {
   it("starts with nothing ticked", () => {
@@ -18,6 +18,13 @@ describe("Home setup checklist", () => {
     expect(setupSteps({ rows: [{ type: "income" }], budgetCount: 0 }).map((step) => step.done)).toEqual([true, false, false]);
     expect(setupSteps({ rows: [{ type: "expense" }], budgetCount: 0 }).map((step) => step.done)).toEqual([false, true, false]);
     expect(setupSteps({ rows: [], budgetCount: 2 }).map((step) => step.done)).toEqual([false, false, true]);
+  });
+
+  it("ticks from Home's monthly totals and latest payments, since Home gets no full list", () => {
+    expect(setupRows([{ income: 0, spent: 0 }, { income: 200000, spent: 0 }], [])).toEqual([{ type: "income" }]);
+    expect(setupRows([{ income: 0, spent: 0 }], [{ type: "expense" }])).toEqual([{ type: "expense" }]);
+    expect(setupRows([{ income: 0, spent: 5000 }], [{ type: "income" }]).map((row) => row.type).sort()).toEqual(["expense", "income"]);
+    expect(setupRows([{ income: 0, spent: 0 }], [])).toEqual([]);
   });
 
   it("is done only when all three are", () => {

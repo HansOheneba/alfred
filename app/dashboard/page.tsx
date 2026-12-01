@@ -11,7 +11,7 @@ import { showsInvesting } from "@/lib/onboarding/answers";
 import { loadOnboardingStatus } from "@/lib/onboarding/store";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { loadOverview } from "@/lib/web/overview";
-import { setupSteps } from "@/lib/web/home-setup";
+import { setupRows, setupSteps } from "@/lib/web/home-setup";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 
@@ -78,7 +78,7 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         hasPayments={overview.summary.totalRowCount > 0}
         investments={await investments}
         tracked={overview.ledger.tracked ?? []}
-        steps={setupSteps({ rows: overview.ledger.rows, budgetCount: overview.ledger.budgets.length + (overview.ledger.tracked?.length ?? 0) })}
+        steps={setupSteps({ rows: setupRows(overview.summary.monthly, overview.firstPage.rows), budgetCount: overview.ledger.budgets.length + (overview.ledger.tracked?.length ?? 0) })}
       />
     </AppShell>
   );
