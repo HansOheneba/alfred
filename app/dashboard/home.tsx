@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { AddPayment, PaymentForm } from "@/app/components/add-payment";
+import { AddPayment, PaymentForm, TELL_ALFRED } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { money, plain, whole } from "@/app/components/money-format";
@@ -203,7 +203,7 @@ export function HomeScreen({ currency, today, monthly, monthCategories, budgets,
 
       {/* A new account has no Add transaction on phones; its card offers both ways instead. */}
       <div className={hasPayments ? "add-slot" : "add-slot web-only"}>
-        <AddPayment currency={currency} today={today} used={used} methods={methods} onSaved={() => router.refresh()} />
+        <AddPayment />
       </div>
       {adding ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={used} methods={methods} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); router.refresh(); }} /></div> : null}
 
@@ -377,7 +377,7 @@ function FirstPayment({ onMyself }: { onMyself: () => void }) {
       <NoPaymentsArt />
       <h2 id="home-first">Log your first payment</h2>
       <div className="first-actions">
-        <Link href="/chat" className="btn primary">Tell Alfred</Link>
+        <Link href={TELL_ALFRED} className="btn primary">Tell Alfred</Link>
         <button type="button" className="btn outline" onClick={onMyself}>Add it myself</button>
       </div>
     </section>

@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
-import { AddPayment } from "@/app/components/add-payment";
+import Link from "next/link";
+
+import { AddPayment, TELL_ALFRED } from "@/app/components/add-payment";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
@@ -11,6 +13,7 @@ import { dayName, money, plain, whole } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
+import { budgetCategory } from "@/lib/finance/budget-save";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import "./budgets.css";
@@ -69,7 +72,7 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
           <span className="current">{monthName(month)} {month.slice(0, 4)}</span>
           <button type="button" aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(shift(month, 1))}><Icon name="caret-right" /></button>
         </div>
-        <button type="button" className="new-budget" onClick={() => setEditing({ budget: null })}><Icon name="plus" />New budget</button>
+        <Link href={TELL_ALFRED} className="new-budget"><Icon name="chat-circle-dots" />Set a budget with Alfred</Link>
       </header>
 
       {mine.length ? (
@@ -93,31 +96,33 @@ export function BudgetsScreen({ currency, today, budgets, used }: BudgetsProps) 
           <>
             <div className="section-head">
               <h2 id="budgets-list">Your budgets</h2>
-              <button type="button" onClick={() => setEditing({ budget: null })}>New budget<Icon name="caret-right" /></button>
+              <Link href={TELL_ALFRED}>Set a budget with Alfred<Icon name="caret-right" /></Link>
             </div>
             <ul className="card list">
               {sorted.map((item) => <BudgetRow key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
             </ul>
             <ul className="grid">
               {sorted.map((item) => <BudgetCard key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
-              <li><button type="button" className="add-card" onClick={() => setEditing({ budget: null })}><span><Icon name="plus" /></span>Add a budget</button></li>
+              <li><Link href={TELL_ALFRED} className="add-card"><span><Icon name="plus" /></span>Set a budget with Alfred</Link></li>
             </ul>
+            <button type="button" className="manual" onClick={() => setEditing({ budget: null })}>Set it manually</button>
           </>
         ) : (
           <div className="empty">
             <NoPaymentsArt budgets />
             <h2 id="budgets-list">No budgets for {monthName(month)}</h2>
             {before.length ? <CopyBudgets from={before} month={month} onDone={() => router.refresh()} /> : null}
-            <button type="button" className={before.length ? "btn quiet" : "btn"} onClick={() => setEditing({ budget: null })}>New budget</button>
+            <Link href={TELL_ALFRED} className={before.length ? "btn quiet" : "btn"}>Set a budget with Alfred</Link>
+            <button type="button" className="manual" onClick={() => setEditing({ budget: null })}>Set it manually</button>
           </div>
         )}
       </section>
 
+      <AddPayment />
       <div className="alfred-add">
         {open ? <BudgetPage budget={open} month={month} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing({ budget: open })} /> : null}
         {editing ? <BudgetSheet budget={editing.budget} month={month} currency={currency} used={used} taken={mine.map((item) => item.category)} onClose={() => setEditing(null)} onSaved={saved} /> : null}
       </div>
-      <AddPayment currency={currency} today={today} used={used} onSaved={() => router.refresh()} />
     </div>
   );
 }
@@ -273,7 +278,8 @@ function BudgetSheet({ budget, month, currency, used, taken, onClose, onSaved }:
   const [error, setError] = useState("");
   const choices = useMemo(() => {
     const own = custom.filter((item) => item.type === "expense").map((item) => item.name);
-    return [...new Set([...used, ...own, ...EXPENSE_CATEGORIES])].filter((item) => !taken.includes(item) && item !== "Savings");
+    // Spending only: money-in categories never get a budget (the save checks this too).
+    return [...new Set([...used, ...own, ...EXPENSE_CATEGORIES])].filter((item) => budgetCategory(item, custom).ok && !taken.includes(item) && item !== "Savings");
   }, [custom, taken, used]);
   const quick = useMemo(() => quickAmounts(budget?.budgetMinor ?? budget?.spentMinor ?? 0), [budget]);
   const minor = Math.round(Number(amount.replace(/,/g, "")) * 100);

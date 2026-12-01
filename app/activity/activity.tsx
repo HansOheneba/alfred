@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 
-import { AddPayment, NewCategorySheet, type NewCategory } from "@/app/components/add-payment";
+import { AddPayment, NewCategorySheet, TELL_ALFRED, type NewCategory } from "@/app/components/add-payment";
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
@@ -259,7 +259,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
         <section className="empty" aria-labelledby="activity-empty">
           <NoPaymentsArt />
           <h2 id="activity-empty">No payments yet</h2>
-          <Link href="/chat" className="btn">Add transaction</Link>
+          <Link href={TELL_ALFRED} className="btn">Add transaction</Link>
         </section>
       ) : (
         <>
@@ -294,7 +294,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {busy && list.rows.length ? <p className="loading" role="status">Loading…</p> : null}
 
-      {nothingYet ? <div className="w-only"><AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} /></div> : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} />}
+      {nothingYet ? <div className="w-only"><AddPayment /></div> : <AddPayment />}
 
       {web ? null : filters}
       {toast}

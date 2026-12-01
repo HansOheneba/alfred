@@ -154,7 +154,7 @@ describe("conversational category and budget management", () => {
     await store.appendTransaction(expense({ sourceUpdateId: "fictional:food", transactionId: "8f02f5de-1111-4111-8111-999999999999" }));
     await confirm({ type: "correct_transaction", transaction_id: "8f02f5de-1111-4111-8111-999999999999", changes: { category: "Shopping" } }, ctx);
     expect((await store.listTransactions("42")).find(item => item.sourceUpdateId === "fictional:food")?.category).toBe("Shopping");
-    await confirm({ type: "set_budget", category: "shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }, ctx);
+    await handleAction({ type: "set_budget", category: "shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }, ctx);
     const status = await handleAction({ type: "get_budget_status", category: "shopping", period: "2026-11" }, ctx);
     expect(status.text).toContain("GH₵1,975.00");
     const other = await handleAction({ type: "set_budget", category: "Shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }, { ...ctx, profile: profile(43) });
@@ -164,11 +164,14 @@ describe("conversational category and budget management", () => {
     expect(await store.listCategories("43")).toEqual([]);
   });
 
-  it("fills a missing budget currency or month from their profile and today, and says so before saving", async () => {
+  it("saves a budget straight away in their own currency, this month unless they say otherwise, with Undo details", async () => {
     const { store, ctx } = setup();
-    expect((await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", period: "2026-12" }, ctx)).text).toContain("GH₵2,000.00 for December 2026");
-    expect((await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", currency: "USD" }, ctx)).text).toContain("for November 2026");
-    expect(await store.listBudgets("42")).toEqual([]);
+    const december = await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", period: "2026-12" }, ctx);
+    expect(december.text).toBe("Food budget set to GH₵2,000 for December.");
+    expect(december.receipts?.[0].budget).toEqual({ period: "2026-12", previous: null });
+    // A currency the model guessed doesn't change it: budgets are in the profile's currency.
+    expect((await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", currency: "USD" }, ctx)).text).toBe("Food budget set to GH₵2,000 for November.");
+    expect((await store.listBudgets("42")).map((item) => [item.period, item.currency, item.amount])).toEqual([["2026-12", "GHS", "2000.00"], ["2026-11", "GHS", "2000.00"]]);
   });
 
   it("refuses alias collisions and income-category budgets without writes", async () => {
@@ -180,8 +183,8 @@ describe("conversational category and budget management", () => {
 
   it("removes only an exact budget after confirmation, keeping transactions", async () => {
     const { store, ctx } = setup();
-    await confirm({ type: "set_budget", category: "Food", amount: "800.00", currency: "GHS", period: "2026-11" }, ctx);
-    await confirm({ type: "set_budget", category: "Food", amount: "700.00", currency: "GHS", period: "2026-12" }, ctx);
+    await handleAction({ type: "set_budget", category: "Food", amount: "800.00", currency: "GHS", period: "2026-11" }, ctx);
+    await handleAction({ type: "set_budget", category: "Food", amount: "700.00", currency: "GHS", period: "2026-12" }, ctx);
     await store.appendTransaction(expense());
     expect((await handleAction({ type: "delete_budget", category: "Food" }, ctx)).text).toContain("Which category, month and currency");
     const question = await handleAction({ type: "delete_budget", category: "Food", currency: "GHS", period: "2026-11" }, ctx);
@@ -196,7 +199,7 @@ describe("conversational category and budget management", () => {
 
   it("rejects a budget that changed after the deletion confirmation", async () => {
     const { store, ctx } = setup();
-    await confirm({ type: "set_budget", category: "Food", amount: "800.00", currency: "GHS", period: "2026-11" }, ctx);
+    await handleAction({ type: "set_budget", category: "Food", amount: "800.00", currency: "GHS", period: "2026-11" }, ctx);
     const question = await handleAction({ type: "delete_budget", category: "Food", currency: "GHS", period: "2026-11" }, ctx);
     if (question.kind !== "confirm") throw new Error(question.text);
     const budget = (await store.listBudgets("42"))[0];

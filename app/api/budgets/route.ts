@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { resolveCategory } from "@/lib/finance/categories";
+import { saveBudgetFor } from "@/lib/finance/budget-save";
 import { newTransactionId } from "@/lib/finance/ids";
-import { canonicalizeAmount } from "@/lib/finance/money";
-import { amountSchema, yearMonthSchema } from "@/lib/finance/schemas";
+import { yearMonthSchema } from "@/lib/finance/schemas";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
@@ -21,24 +20,11 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readBody(request, saveBody);
   if (body instanceof Response) return body;
 
-  const amount = canonicalizeAmount(body.amount);
-  if (!amount || !amountSchema.safeParse(amount).success) return fail("Enter a positive amount with up to two decimals.", 400);
-
   try {
-    const category = await resolveCategory(owner.store, owner.profile.profileId, body.category, "expense");
-    if (!category) return fail("Pick one of your expense categories.", 400);
-    const timestamp = new Date().toISOString();
-    const budget = await owner.store.saveBudget({
-      budgetId: newTransactionId(),
-      userId: owner.profile.profileId,
-      period: body.period,
-      category,
-      amount,
-      currency: owner.profile.currency,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    });
-    return Response.json({ ok: true, budget });
+    // The same save chat makes, with the same checks.
+    const saved = await saveBudgetFor(owner.store, owner.profile, body, new Date(), newTransactionId);
+    if (!saved.ok) return fail(saved.message, 400);
+    return Response.json({ ok: true, budget: saved.budget, previous: saved.previous });
   } catch (error) {
     logError("budget_save", error);
     return fail("That budget could not be saved.", 500);

@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 
-import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { categoryLook as baseLook, toneStyle, type CategoryLook } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
@@ -20,47 +19,29 @@ export type NewCategory = { name: string; icon: CategoryIcon; tone: CategoryStyl
 const SHOWN = 6;
 const WAYS = ["MoMo", "Cash", "Bank", "Card"];
 
+/** Where every + and "Add transaction" goes: chat, with the message box ready to type in. */
+export const TELL_ALFRED = "/chat?focus=1";
+
 /**
- * The floating "Add transaction" button and everything behind it: the choice
- * between telling Alfred and filling it in, the form, and making a category.
+ * The floating "Add transaction" button. It opens chat; filling a payment in by
+ * hand is the quiet "Fill it in myself" link under the message box there.
  */
-export function AddPayment({ currency, today, used = [], methods = [], onSaved }: {
-  currency: string;
-  today: string;
-  /** Categories they already use, most used first. */
-  used?: string[];
-  methods?: string[];
-  onSaved: () => void;
-}) {
-  const [step, setStep] = useState<"closed" | "choose" | "form">("closed");
-  const close = useCallback(() => setStep("closed"), []);
+export function AddPayment() {
   return (
     <div className="alfred-add">
-      <button type="button" className="fab" aria-haspopup="dialog" onClick={() => setStep("choose")}><Icon name="plus" />Add transaction</button>
-      {step === "choose" ? <ChooseSheet onClose={close} onMyself={() => setStep("form")} /> : null}
-      {step === "form" ? <PaymentForm currency={currency} today={today} used={used} methods={methods} onClose={close} onSaved={() => { close(); onSaved(); }} /> : null}
+      <Link href={TELL_ALFRED} className="fab"><Icon name="plus" />Add transaction</Link>
     </div>
   );
 }
 
-export function ChooseSheet({ onClose, onMyself }: { onClose: () => void; onMyself: () => void }) {
+/** Under chat's message box: the quiet way to fill a payment in by hand, with the same form as editing one. */
+export function FillItInMyself({ currency, today, onSaved, startOpen = false }: { currency: string; today: string; onSaved: () => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   return (
-    <Sheet label="Add a transaction" onClose={onClose}>
-      <div className="dialog-head">
-        <h2 className="choose-title">Add a transaction</h2>
-        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
-      </div>
-      <div className="choose">
-        <Link href="/chat" className="option alfred" onClick={onClose}>
-          <AlfredAvatar sizeClass="size-12" sizes="48px" loading="eager" />
-          <span>Tell Alfred</span>
-        </Link>
-        <button type="button" className="option myself" onClick={onMyself}>
-          <span className="icon-tile"><Icon name="pencil-simple" /></span>
-          <span>Fill it in myself</span>
-        </button>
-      </div>
-    </Sheet>
+    <>
+      <button type="button" className="alfred-production-chat-myself" aria-haspopup="dialog" onClick={() => setOpen(true)}>Fill it in myself</button>
+      {open ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={[]} methods={[]} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); onSaved(); }} /></div> : null}
+    </>
   );
 }
 

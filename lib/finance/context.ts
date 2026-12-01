@@ -18,6 +18,7 @@ import { conversationalFallback } from "@/lib/telegram/messages";
 import { lookupStep, type Progress } from "@/lib/conversation/steps";
 import { basicQuestion } from "@/lib/finance/basic-questions";
 import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
+import { budgetCommand } from "@/lib/finance/budget-save";
 import { soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { keepToStatedCurrency, wordsForCurrency } from "@/lib/finance/stated-currency";
 
@@ -137,8 +138,11 @@ export async function interpretWithContext(input: {
     const log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
     const question = input.waiting?.current ? null : basicQuestion(input.text);
     const ruled = !question && log?.category ? simpleLogAction(log, log.category) : null;
-    fromRules = Boolean(ruled);
-    const fixed = question ?? ruled;
+    // "Budget 300 for food this month" or "Set transport to 150" is a budget, read without the model too.
+    const budget = input.waiting?.current || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
+    const budgeted = budget ? { type: "set_budget" as const, category: budget.category, amount: budget.amount, currency: input.profile.currency, period: budget.period } : null;
+    fromRules = Boolean(ruled || budgeted);
+    const fixed = question ?? ruled ?? budgeted;
     interpreted = fixed ?? await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
     while (input.lookup && lookedUp < LOOKUP_ROUNDS && lookupsIn(interpreted).length > 0) {
       input.progress?.(lookupStep(lookupsIn(interpreted)));

@@ -224,17 +224,14 @@ describe("webhook route", () => {
     expect(telegram.sent.at(-1)?.text).toContain("Removed");
   });
 
-  it("asks before saving a budget and saves it after Confirm", async () => {
+  it("saves a budget straight away and says so in one line", async () => {
     const { deps, store, telegram } = harness();
     deps.interpret = async () => ({ type: "set_budget", category: "food", amount: "800.00", currency: "GHS", period: "2026-10" });
     await runUpdate(textUpdate(60, 42, "set a food budget of GHS 800 for October 2026"), deps);
-    expect(await store.listBudgets("42")).toHaveLength(0);
-    expect(telegram.sent.at(-1)?.text).toContain("Set a Food budget of GH₵800.00 for October 2026?");
-
-    await runUpdate(textUpdate(61, 42, "yes"), deps);
     const budgets = await store.listBudgets("42");
     expect(budgets).toHaveLength(1);
     expect(budgets[0]).toMatchObject({ category: "Food", amount: "800.00", period: "2026-10" });
+    expect(telegram.sent.at(-1)?.text).toContain("Food budget set to GH₵800 for October");
   });
 });
 

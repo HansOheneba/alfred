@@ -32,7 +32,6 @@ const VOICED: ReadonlySet<FinanceAction["type"]> = new Set([
   "get_financial_overview",
   "get_insights",
   "get_budget_status",
-  "set_budget",
   "create_savings_goal",
   "update_savings_goal",
 ]);
