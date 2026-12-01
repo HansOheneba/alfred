@@ -42,6 +42,8 @@ describe("an amount bigger than one payment can hold", () => {
     expect(amountOverLimit("got 2tn from the sale", LIMITS.maxMinor)).toBe(2e12);
     expect(amountOverLimit("Shall I save PLN 5,000,000,000,000.00 as income?", LIMITS.maxMinor)).toBe(5e12);
     expect(amountOverLimit("received 999,999,999,999.99", LIMITS.maxMinor)).toBeNull();
+    expect(amountOverLimit("budget 5 trillion for rent", LIMITS.maxMinor)).toBe(5e12);
+    expect(amountOverLimit("budget 99999999999 for rent", LIMITS.maxMinor)).toBeNull();
     expect(amountOverLimit("send 50 to 0244123456", LIMITS.maxMinor)).toBeNull();
     expect(amountOverLimit("what is 5 billion in dollars", LIMITS.maxMinor)).toBeNull();
   });

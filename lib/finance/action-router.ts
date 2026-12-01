@@ -91,12 +91,12 @@ export function receiptsOf(saved: TransactionRecord[]): SaveReceipt[] {
 }
 
 /** Why a payment gets a Yes/No card before it's saved; null saves it straight away. */
-export type ConfirmReason = "asked" | "unclear" | "foreign_currency" | "not_today" | "repeat";
+export type ConfirmReason = "asked" | "unclear" | "foreign_currency" | "not_today" | "repeat" | "unusually_big";
 
 /**
  * The one rule for saving a payment without asking. It saves straight away when
  * they typed the amount and named the item, in their own currency, for today,
- * and it isn't one already saved today. Anything else gets a Yes/No card.
+ * and it isn't one already saved today or far bigger than what they usually record. Anything else gets a Yes/No card.
  * `explicit` is false when Alfred worked out an amount itself or couldn't tell
  * what the item was; `alwaysAsk` is for sources that always ask, such as a photo.
  */
@@ -108,13 +108,37 @@ export function confirmReason(input: {
   today: string;
   /** How many of the drafts match a payment already saved that day. */
   repeats: number;
+  /** How many of the drafts are far bigger than what they usually record (see unusuallyBig). */
+  big?: number;
 }): ConfirmReason | null {
   if (input.alwaysAsk) return "asked";
   if (!input.explicit) return "unclear";
   if (input.drafts.some((draft) => draft.currency !== input.ownCurrency)) return "foreign_currency";
   if (input.drafts.some((draft) => draft.date !== input.today)) return "not_today";
   if (input.repeats > 0) return "repeat";
+  if ((input.big ?? 0) > 0) return "unusually_big";
   return null;
+}
+
+/** Below this many earlier payments of a kind, "usual" isn't known yet, so only a very large amount asks. */
+const USUAL_AFTER = 3;
+/** Ten times their biggest earlier payment of that kind. */
+const BIG_FACTOR = 10;
+/** With too little history to go on: a million in their currency. */
+const BIG_WITHOUT_HISTORY_MINOR = 100_000_000;
+
+/**
+ * The drafts far bigger than this person usually records: over ten times their biggest earlier payment of the
+ * same kind and currency, or a million or more before there's enough history. A slip like an extra zero then
+ * gets a Yes/No card instead of saving on its own.
+ */
+export function unusuallyBig(drafts: TransactionDraft[], saved: TransactionRecord[]): TransactionDraft[] {
+  return drafts.filter((draft) => {
+    const minor = toMinor(draft.amount);
+    const earlier = saved.filter((row) => row.status === "active" && row.type === draft.transactionType && row.currency === draft.currency).map((row) => toMinor(row.amount));
+    if (earlier.length < USUAL_AFTER) return minor >= BIG_WITHOUT_HISTORY_MINOR;
+    return minor > Math.max(...earlier) * BIG_FACTOR;
+  });
 }
 
 type DeliveryBody =
@@ -436,8 +460,10 @@ async function createTransactions(
   if (!prepared.ok) return { kind: "text", text: prepared.message };
   const { stated, drafts, normalized } = prepared;
   // A save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
-  const repeats = action.explicit ? alreadySaved(drafts, await listOwn(ctx)) : [];
-  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length });
+  const own = action.explicit ? await listOwn(ctx) : [];
+  const repeats = action.explicit ? alreadySaved(drafts, own) : [];
+  const big = action.explicit ? unusuallyBig(drafts, own) : [];
+  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length, big: big.length });
   normalized.drafts = drafts;
   if (asks) {
     return saveConfirmation(

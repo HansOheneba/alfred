@@ -28,7 +28,7 @@ export function everyAmountSaid(amounts: string[], text: string): boolean {
 
 const WORD_SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, tn: 1e12, trillion: 1e12 };
 /** Words that say money moved or should be written down, so a big number is an amount rather than a phone number or a year. */
-const MONEY_MOVED = /\b(?:receiv\w*|got|earn\w*|paid|pay|spen[dt]\w*|bought|buy|sold|sell|sent|send|income|salary|came in|log|save|record|add|transfer\w*|deposit\w*|withdr[ae]w\w*|cost|lent|borrow\w*)\b/i;
+const MONEY_MOVED = /\b(?:receiv\w*|got|earn\w*|paid|pay|spen[dt]\w*|bought|buy|sold|sell|sent|send|income|salary|came in|log|save|record|add|transfer\w*|deposit\w*|withdr[ae]w\w*|cost|lent|borrow\w*|budget\w*|limit)\b/i;
 
 /**
  * The largest amount a message names when it's more than one payment can hold

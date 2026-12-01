@@ -273,12 +273,11 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     ? amountOverLimit(read, LIMITS.maxMinor) : null;
   if (tooBig !== null) {
     logInfo("amount_over_limit", { userId: ctx.profile.profileId });
-    return ordinaryReply({ kind: "text", text: overLimitReply(ctx.profile.currency), intent: "chat:over_limit" });
+    return ordinaryReply({ kind: "text", text: overLimitReply(ctx.profile.currency, /\bbudget/i.test(text)), intent: "chat:over_limit" });
   }
-  // An amount and an item is a spend: it's saved or asked about, never answered as chat. One whose item
-  // names a category is saved now; any other gets the slip check's second reading first, then goes on a
-  // Yes/No card under Misc, since Alfred can't tell where it belongs.
-  let unclearItem: FinanceAction | null = null;
+  // An amount and an item is a spend: it's saved, never answered as chat. One whose item names a category
+  // is taken now; any other gets the slip check's second reading first, then is saved under Misc like the
+  // model's own Misc saves, so the same kind of message is handled the same way every time.
   const asSpend = (anyItem: boolean): boolean => {
     if (noticeFocus !== undefined || waiting?.current || !actionsOf(action).every((item) => item.type === "chat")) return false;
     const log = simpleLog(text, ctx.profile.currency, categories);
@@ -287,7 +286,6 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     logInfo("chat_was_a_spend", { userId: ctx.profile.profileId });
     action = logged;
     unread = undefined;
-    if (!log.category) unclearItem = logged;
     return true;
   };
   asSpend(false);
@@ -374,7 +372,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   for (const item of actions) {
     // Saves straight away only when every amount is one they typed; after a closed notice it always asks.
     const confirmed = item.type === "create_transaction"
-      ? { ...item, explicit: !allowedIndependent && item !== unclearItem && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
+      ? { ...item, explicit: !allowedIndependent && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
       : item;
     parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
   }
@@ -382,8 +380,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
 }
 
 /** Said when someone gives an amount bigger than one payment can hold. */
-export function overLimitReply(currency: string): string {
-  return `That's more than I can save as one payment: the most is ${formatMinor(LIMITS.maxMinor, currency)}. Nothing was saved. If you meant a smaller amount, send it again.`;
+export function overLimitReply(currency: string, budget = false): string {
+  return `That's more than I can save as ${budget ? "a budget" : "one payment"}: the most is ${formatMinor(LIMITS.maxMinor, currency)}. Nothing was saved. If you meant a smaller amount, send it again.`;
 }
 
 type Slip = "save" | "figure";
