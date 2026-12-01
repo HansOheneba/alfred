@@ -13,6 +13,7 @@ export type SetupStep = {
 export type SetupFacts = {
   /** Every saved payment, any month. */
   rows: readonly { type: "income" | "expense" }[];
+  /** Budgets with a limit and categories tracked without one: either counts as setting a budget. */
   budgetCount: number;
 };
 
@@ -20,7 +21,7 @@ export const chatWith = (text: string) => `/chat?question=${encodeURIComponent(t
 
 export function setupSteps({ rows, budgetCount }: SetupFacts): SetupStep[] {
   return [
-    { key: "earned", label: "Tell Alfred what you earn", done: rows.some((row) => row.type === "income"), href: chatWith("I get paid ") },
+    { key: "earned", label: "Record money you received", done: rows.some((row) => row.type === "income"), href: chatWith("I get paid ") },
     { key: "spent", label: "Log your first spend", done: rows.some((row) => row.type === "expense"), href: chatWith("Spent ") },
     { key: "budgeted", label: "Set a budget", done: budgetCount > 0, href: chatWith("Budget ") },
   ];

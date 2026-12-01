@@ -7,7 +7,7 @@ describe("Home setup checklist", () => {
   it("starts with nothing ticked", () => {
     const steps = setupSteps({ rows: [], budgetCount: 0 });
     expect(steps.map((step) => [step.label, step.done])).toEqual([
-      ["Tell Alfred what you earn", false],
+      ["Record money you received", false],
       ["Log your first spend", false],
       ["Set a budget", false],
     ]);
