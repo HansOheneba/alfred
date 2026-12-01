@@ -196,6 +196,9 @@ const CHAT_SAVE_TALK = [
   /\bI(?:'ll| will)(?: now| just| go ahead and)? (?:record|save|log|file|note|add|put)\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:recorded|saved|logged|noted|filed|on record|in your records)\b/i,
   /\bsay the word\b/i,
+  // "Shall I record GH₵50 for lunch?", "Want me to log it?": an offer in words has no Yes/No card to answer it.
+  /\b(?:shall|should|can|may) I (?:go ahead and |just )?(?:record|save|log|file|note|(?:add|put) (?:it|that|this|them|those|both)\b(?! to (?:your |the )?budget))\b/i,
+  /\b(?:want|like) me to (?:go ahead and |just )?(?:record|save|log|file|note|(?:add|put) (?:it|that|this|them|those|both)\b(?! to (?:your |the )?budget))\b/i,
   // "Saved, Clare: PLN 50.00 came in today", "Done, logged.", "All saved!": a reply that opens by saying it saved.
   /^\W*(?:(?:done|ok(?:ay)?|great|got it|all set|perfect|all)[,.!:—–-]?\s*)?(?:saved|recorded|logged|filed|added)\b/i,
   // "I've put down GH₵7.00", "I've put GH₵14.00 down", "got it down", "jotted that down".

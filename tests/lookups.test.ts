@@ -4,7 +4,9 @@ import { MemoryMessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import { MemoryBankStore } from "@/lib/bank/store";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
+import { keepsFacts } from "@/lib/ai/voice";
 import { createLookup } from "@/lib/conversation/lookups";
+import { derivedFigures, plainFindings } from "@/lib/conversation/turn";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { MemoryLoanStore } from "@/lib/finance/loans";
 import type { InterpretedAction } from "@/lib/finance/schemas";
@@ -29,6 +31,19 @@ async function books() {
 }
 
 describe("lookup tools", () => {
+  it("finds money in by \"received\", even when the row is labelled Income/Other", async () => {
+    const { store, owner } = await books();
+    await store.appendTransaction({
+      transactionId: "7a1b2c3d-9999-4999-8999-000000000050", createdAt: "2026-10-12T12:00:00.000Z", transactionDate: "2026-10-12", userId: owner.profileId, type: "income",
+      amount: "400.00", currency: "GHS", category: "Other", description: "Other", paymentMethod: "", notes: "", status: "active", updatedAt: "2026-10-12T12:00:00.000Z", sourceUpdateId: "t:50",
+    });
+    const [received] = await createLookup({ store }, owner)([{ tool: "transactions", text: "received", from: "2026-10-01", to: "2026-10-31" }]);
+    expect(received.lines[0]).toBe("1 matching transaction.");
+    expect(received.lines).toContain("Total income: GH₵400.00");
+    const [spent] = await createLookup({ store }, owner)([{ tool: "transactions", text: "spent at shoprite", from: "2026-10-01", to: "2026-10-31" }]);
+    expect(spent.lines[0]).toBe("2 matching transactions.");
+  });
+
   it("find older transactions by word and date, with a total, for this person only", async () => {
     const { store, owner } = await books();
     const [result] = await createLookup({ store }, owner)([{ tool: "transactions", text: "shoprite", from: "2026-10-01", to: "2026-10-31" }]);
@@ -68,8 +83,22 @@ describe("a question that needs a lookup", () => {
 
   it("shows the results plainly when the answer invents a figure", async () => {
     const { result } = await play(() => ({ type: "chat", message: "You spent GH₵310.00 at Shoprite in October.", topic: "money" }));
-    expect(result.text).toContain("Here's what I found:");
-    expect(result.text).toContain("Total expense: GH₵282.60");
+    expect(result.text).toBe("From 1 Oct to 31 Oct, you spent GH₵282.60.");
+  });
+
+  it("keeps a comparison's gap and percent change, which come from the totals", () => {
+    const lines = ["3 matching transactions.", "Total expense: GH₵300.00", "2 matching transactions.", "Total expense: GH₵250.00"];
+    const source = [...lines, derivedFigures(lines)].join("\n");
+    expect(keepsFacts("You spent GH₵300.00 this month, GH₵50.00 more than last month's GH₵250.00 (up 20%).", source)).toBe(true);
+    expect(keepsFacts("You spent GH₵70.00 more this month.", source)).toBe(false);
+  });
+
+  it("says a comparison's results in sentences, never as raw rows", () => {
+    const text = plainFindings([
+      { query: "transactions, expense, 2026-11-01 to 2026-11-30", lines: ["1 matching transaction.", "Total expense: GH₵300.00", "2026-11-03 · expense · GH₵300.00 · Food · Lunch"] },
+      { query: "transactions, expense, 2026-10-01 to 2026-10-31", lines: ["0 matching transactions."] },
+    ]);
+    expect(text).toBe("From 1 Nov to 30 Nov, you spent GH₵300.00. From 1 Oct to 31 Oct, nothing matched.");
   });
 
   it("stops looking after two rounds and asks instead", async () => {

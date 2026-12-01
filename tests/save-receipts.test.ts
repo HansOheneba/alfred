@@ -160,7 +160,7 @@ describe("one rule for asking first", () => {
   it("a foreign amount shows what was paid on the card", async () => {
     const { say } = setup();
     const reply = await say("netflix $15");
-    expect(reply.kind).toBe("confirm");
+    expect(reply.kind, reply.text).toBe("confirm");
     expect(reply.text).toContain("(paid USD 15.00)");
   });
 
@@ -185,6 +185,36 @@ describe("undo", () => {
     expect(asked.text).toMatch(/^Remove Airtime \(GH₵5\.00/);
     await decidePending({ decision: "confirm", actionId: (asked as { actionId: string }).actionId, chatId: null }, next());
     expect((await active()).map((row) => row.description).sort()).toEqual(["Okada", "Yam"]);
+  });
+});
+
+describe("asking to save in words", () => {
+  it("counts as a slip, so it is read again into a Yes/No card", () => {
+    for (const text of ["Shall I record GH₵50.00 for lunch?", "Want me to log it?", "Should I add it?"]) expect(talksOfSaving(text), text).toBe(true);
+    for (const text of ["Should I add it to your budget?", "Can I help with anything else?", "Want me to show this month?"]) expect(talksOfSaving(text), text).toBe(false);
+  });
+
+  it("a prose offer becomes a real save on the second reading", async () => {
+    const { say, active } = setup();
+    const interpret = vi.fn(async (): Promise<FinanceAction> => interpret.mock.calls.length === 1
+      ? { type: "chat", message: "Shall I record GH₵50.00 for lunch?", topic: "money" }
+      : { type: "create_transaction", explicit: false, transactions: [{ transaction_type: "expense", amount: "50.00", currency: "GHS", category: "Food", description: "Lunch", date: null, payment_method: null, notes: null }] } as FinanceAction);
+    const reply = await say("lunch was about 50 i think", interpret);
+    expect(interpret).toHaveBeenCalledTimes(2);
+    // The amount was theirs, so it saves; either way the offer in words never reaches them.
+    expect(reply.text).not.toMatch(/Shall I/);
+    expect(await active()).toHaveLength(1);
+  });
+
+  it("a yes after a prose offer does what was offered, not a dead end", async () => {
+    const { say, messages, active } = setup();
+    await messages.append({ ownerId: "42", role: "assistant", body: "Shall I record GH₵50.00 for lunch?" } as never);
+    const interpret = vi.fn(async (): Promise<FinanceAction> => interpret.mock.calls.length < 3
+      ? { type: "answer_confirmation", decision: "confirm" } as FinanceAction
+      : { type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "50.00", currency: "GHS", category: "Food", description: "Lunch", date: null, payment_method: null, notes: null }] } as FinanceAction);
+    const reply = await say("yes", interpret);
+    expect(reply.text).not.toMatch(/nothing waiting/);
+    expect(await active()).toHaveLength(1);
   });
 });
 
