@@ -421,3 +421,11 @@
 @keyframes alfred-receipt-mark { from { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .alfred-production-chat-receipt, .alfred-production-chat-receiptMark { animation: none; } }
 .alfred-production-chat-notSaved { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--muted); }
+
+/* Filling a payment in by hand: a quiet link under the message box */
+.alfred-production-chat-myself { display: block; margin: 8px auto 0; padding: 4px 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.alfred-production-chat-myself:is(:hover, :focus-visible) { color: var(--ink); outline: 0; }
+/* A budget set in chat is one line that may wrap, with Undo beside it */
+.alfred-production-chat-receipts { min-width: 0; max-width: 100%; }
+.alfred-production-chat-receiptBudget { min-width: 0; }
+.alfred-production-chat-receiptBudget .alfred-production-chat-receiptText strong { white-space: normal; overflow: visible; }

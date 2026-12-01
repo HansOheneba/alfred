@@ -703,17 +703,14 @@ describe("leaving a closed payment notice", () => {
     expect(state.interpret.mock.calls[1][0].open?.join(" ")).not.toContain("still open");
   });
 
-  it("uses the normal budget confirmation and confirms the new budget only", async () => {
+  it("saves the new budget straight away and leaves the older confirmation alone", async () => {
     const state = setup(() => budgetAction);
     const target = await state.payment(1, { status: "recorded" });
     await olderConfirmation(state);
     const notice = await state.notice(target, false);
-    const pending = await handleProfileTurn(state.owner, { text: "set my food budget to 500", clientId: "ordinary-budget-request", replyToPayment: notice.paymentNotice }, state.deps);
-    expect(pending.actionId).toBe("synthetic-payment-reply");
-    expect(pending.ledgerChanged).toBe(false);
-    expect(await state.store.listBudgets(state.owner.profileId)).toEqual([]);
-    const yes = await handleProfileTurn(state.owner, { text: "yes", clientId: "ordinary-budget-confirm", replyToPayment: null }, state.deps);
-    expect(yes.ledgerChanged).toBe(true);
+    const saved = await handleProfileTurn(state.owner, { text: "set my food budget to 500", clientId: "ordinary-budget-request", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(saved.actionId).toBeUndefined();
+    expect(saved.ledgerChanged).toBe(true);
     expect(await state.store.listBudgets(state.owner.profileId)).toMatchObject([{ category: "Food", amount: "500.00" }]);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
     expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");

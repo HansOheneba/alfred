@@ -21,6 +21,8 @@ import { ChatSide } from "@/app/chat/chat-side";
 import { dayName, money } from "@/app/components/money-format";
 import { AlfredMark } from "@/app/components/app-shell";
 import { Icon } from "@/app/onboarding/parts";
+import { FillItInMyself } from "@/app/components/add-payment";
+import type { SaveReceipt } from "@/lib/finance/action-router";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
@@ -73,22 +75,38 @@ function useOnline(): boolean {
   }, () => navigator.onLine, () => true);
 }
 
-/** What a reply saved, read back from the save: a small card per payment, "Okada · GHS 7.00 · Transport". */
-function Receipts({ receipts, onUndo }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void }) {
+/**
+ * What a reply saved, read back from the save: a small card per payment, "Okada · GHS 7.00 · Transport",
+ * or for a budget one line, "Food budget set to 300 zł for December".
+ */
+function Receipts({ receipts, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void; undone?: boolean }) {
   return (
     <ul className="alfred-production-chat-receipts" aria-label="Saved">
       {receipts.map((receipt, index) => (
-        <li key={receipt.transactionId} className="alfred-production-chat-receipt" style={{ animationDelay: `${index * 60}ms` }}>
-          <span className="alfred-production-chat-receiptMark"><Icon name="check" /></span>
+        <li key={receipt.transactionId} className={receipt.budget ? "alfred-production-chat-receipt alfred-production-chat-receiptBudget" : "alfred-production-chat-receipt"} style={{ animationDelay: `${index * 60}ms` }}>
+          <span className="alfred-production-chat-receiptMark"><Icon name={undone ? "x" : "check"} /></span>
           <span className="alfred-production-chat-receiptText">
-            <strong>{receipt.item}</strong>
-            <span>{money(Math.round(Number(receipt.amount) * 100), receipt.currency)} · {receipt.category}</span>
+            {receipt.budget ? <strong>{undone ? "Undone" : receipt.item}</strong> : (
+              <>
+                <strong>{receipt.item}</strong>
+                <span>{money(Math.round(Number(receipt.amount) * 100), receipt.currency)} · {receipt.category}</span>
+              </>
+            )}
           </span>
-          {onUndo && index === receipts.length - 1 ? <button type="button" className="alfred-production-chat-receiptUndo" onClick={onUndo}>Undo</button> : null}
+          {onUndo && !undone && index === receipts.length - 1 ? <button type="button" className="alfred-production-chat-receiptUndo" onClick={onUndo}>Undo</button> : null}
         </li>
       ))}
     </ul>
   );
+}
+
+/** Takes back a budget saved in chat: a new one goes, a changed one gets its old amount back. Same routes as the Budgets sheet. */
+export async function undoBudgetSave(receipt: SaveReceipt, request: typeof fetch = fetch): Promise<boolean> {
+  if (!receipt.budget) return false;
+  const response = receipt.budget.previous === null
+    ? await request("/api/budgets", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetId: receipt.transactionId }) })
+    : await request("/api/budgets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ category: receipt.category, amount: receipt.budget.previous, period: receipt.budget.period }) });
+  return response.ok;
 }
 
 /** Wide screens show the month beside the conversation. */
@@ -118,6 +136,9 @@ export function ChatPanel({
   initialPaymentTarget = null,
   draftScope,
   requestData = fetch,
+  focusInput = false,
+  currency = "",
+  today: formToday = "",
 }: {
   ownerId: string;
   name: string;
@@ -137,9 +158,21 @@ export function ChatPanel({
   draftScope?: string;
   /** Explicit transport seam for the guarded, fictional local preview. */
   requestData?: typeof fetch;
+  /** Opened from a + or "Set a budget with Alfred": the message box is ready to type in. */
+  focusInput?: boolean;
+  /** For "Fill it in myself", the payment form under the message box. */
+  currency?: string;
+  today?: string;
 }) {
   const refreshCategories = useRefreshCategories();
   const [text, setText] = useChatDraft(initialQuestion, ownerId, draftScope);
+  // Budget saves taken back from their line, keyed by receipt and message.
+  const [undone, setUndone] = useState<Set<string>>(() => new Set());
+  const undoBudget = useCallback(async (receipt: SaveReceipt, messageId: string) => {
+    if (await undoBudgetSave(receipt, requestData).catch(() => false)) {
+      setUndone((current) => new Set(current).add(receipt.transactionId + messageId));
+    }
+  }, [requestData]);
   const { restore: restoreDraftFocus } = useChatDraftFocus(draftScope);
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
@@ -310,10 +343,10 @@ export function ChatPanel({
   // A dashboard question is a draft, never an automatic financial action or POST.
   useEffect(() => {
     const node = inputRef.current;
-    if (!node || restoreDraftFocus(node) || !initialQuestion) return;
+    if (!node || restoreDraftFocus(node) || !(initialQuestion || focusInput)) return;
     node.focus({ preventScroll: true });
     node.setSelectionRange(node.value.length, node.value.length);
-  }, [initialQuestion, restoreDraftFocus]);
+  }, [initialQuestion, focusInput, restoreDraftFocus]);
 
   useEffect(() => {
     if (paymentEntry?.state !== "ready" || !activePaymentTarget || paymentEntryScrolled.current) return;
@@ -676,8 +709,8 @@ export function ChatPanel({
                         </div>
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
-                    ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
-                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} onUndo={message === lastSaved && !busy ? () => submitText("Undo") : undefined} /> : null}
+                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
+                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
@@ -718,6 +751,7 @@ export function ChatPanel({
             </div>
             <span id="alfred-compose-hint" className="sr-only">Enter to send · Shift + Enter for a new line</span>
           </form>
+          {currency ? <FillItInMyself currency={currency} today={formToday} onSaved={() => { invalidateContext(); refreshThread(); }} /> : null}
           {error && empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
         </div>
       </section>

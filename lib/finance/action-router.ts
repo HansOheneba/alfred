@@ -6,7 +6,7 @@ import { handleAccountManagement, executeAccountManagement, type AccountManageme
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { UserProfile } from "@/lib/config";
-import { categoryList, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
+import { categoryList, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import {
   formatDisplayDate,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/finance/dates";
 import { formatMinor, toMinor } from "@/lib/finance/money";
 import { budgetMath } from "@/lib/finance/budgets";
+import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-save";
 import { chartSummary, drawChart } from "@/lib/finance/charts";
 import { buildInsights } from "@/lib/finance/insights";
 import type { BankBalance } from "@/lib/bank/store";
@@ -49,7 +50,7 @@ import {
   writeTransactions,
 } from "@/lib/finance/transactions";
 import { ratesInto } from "@/lib/money/convert";
-import type { TransactionDraft, TransactionRecord } from "@/lib/finance/types";
+import type { BudgetRecord, TransactionDraft, TransactionRecord } from "@/lib/finance/types";
 import type { InvestmentStore } from "@/lib/investments/store";
 import { addInvestment, getInvestments, investMoney, updateInvestment } from "@/lib/investments/actions";
 import {
@@ -71,7 +72,16 @@ import {
 } from "@/lib/telegram/messages";
 
 /** One payment just written, read back from the write itself, never from a reply's wording. */
-export type SaveReceipt = { transactionId: string; item: string; amount: string; currency: string; category: string; date: string };
+/**
+ * What a save wrote, for the line under the reply. A budget's receipt carries
+ * `budget` (transactionId is its budget id), with the amount it had before so
+ * Undo can put it back, or null when it's new.
+ */
+export type SaveReceipt = { transactionId: string; item: string; amount: string; currency: string; category: string; date: string; budget?: { period: string; previous: string | null } };
+
+function budgetReceipt(budget: BudgetRecord, previous: string | null): SaveReceipt {
+  return { transactionId: budget.budgetId, item: budgetLine(budget), amount: budget.amount, currency: budget.currency, category: budget.category, date: budget.period, budget: { period: budget.period, previous } };
+}
 
 export type Delivery = DeliveryBody & { chart?: ChatChart; receipts?: SaveReceipt[] };
 
@@ -313,20 +323,9 @@ export async function executeConfirmed(
       : "That budget changed or is no longer available. Nothing was removed." };
   }
   if (payload.type === "set_budget") {
-    const category = await resolveCategory(ctx.store, userId, payload.category, "expense");
-    if (!category) return { text: "That expense category is no longer available. Nothing was changed." };
-    const timestamp = ctx.now.toISOString();
-    const saved = await ctx.store.saveBudget({
-      budgetId: ctx.createId(),
-      userId,
-      period: payload.period,
-      category,
-      amount: payload.amount,
-      currency: payload.currency,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    });
-    return { text: `Done. Your ${saved.category} budget for ${monthName(saved.period)} is ${formatMoneyAmount(saved.amount, saved.currency)}.` };
+    const saved = await saveBudgetFor(ctx.store, ctx.profile, { category: payload.category, amount: payload.amount, period: payload.period }, ctx.now, ctx.createId);
+    if (!saved.ok) return { text: `${saved.message} Nothing was changed.` };
+    return { text: `${budgetLine(saved.budget)}.`, receipts: [budgetReceipt(saved.budget, saved.previous)] };
   }
   if (payload.type === "create_savings_goal") {
     const timestamp = ctx.now.toISOString();
@@ -1041,25 +1040,16 @@ async function setBudget(
   action: Extract<FinanceAction, { type: "set_budget" }>,
   ctx: ActionContext,
 ): Promise<Delivery> {
-  const { currency, period } = budgetDefaults(action.currency, action.period, ctx);
-  const category = await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense");
-  // A budget for a category they don't have yet: offer to make it, in the same card.
-  if (!category) return createCategory({ type: "create_category", name: action.category, transaction_type: "expense", budget: { amount: action.amount, currency, period } }, ctx);
-  const existing = (await ctx.store.listBudgets(ctx.profile.profileId)).find(
-    (budget) => budget.period === period && budget.category === category && budget.currency === currency,
-  );
-  const amount = formatMoneyAmount(action.amount, currency);
-  const lines = existing
-    ? [`Change your ${category} budget for ${monthName(period)}?`, `${formatMoneyAmount(existing.amount, existing.currency)} → ${amount}`]
-    : [`Set a ${category} budget of ${amount} for ${monthName(period)}?`];
-  return saveConfirmation(ctx, [...lines, "", "Confirm or cancel."].join("\n"), {
-    type: "set_budget",
-    originUpdateId: String(ctx.updateId),
-    category,
-    amount: action.amount,
-    currency,
-    period,
-  });
+  const { period } = budgetDefaults(null, action.period, ctx);
+  const custom = await readCategories(ctx.store, ctx.profile.profileId);
+  // A budget for a category they don't have yet: offer to make it, in the same card. Money in never gets one.
+  if (!budgetCategory(action.category, custom).ok && !normalizeCategory(action.category, "income", custom)) {
+    return createCategory({ type: "create_category", name: action.category, transaction_type: "expense", budget: { amount: action.amount, currency: ctx.profile.currency, period } }, ctx);
+  }
+  // Saved straight away, the same way the Budgets sheet saves; the line under the reply has Undo.
+  const saved = await saveBudgetFor(ctx.store, ctx.profile, { category: action.category, amount: action.amount, period }, ctx.now, ctx.createId);
+  if (!saved.ok) return { kind: "text", text: saved.message };
+  return { kind: "text", text: `${budgetLine(saved.budget)}.`, receipts: [budgetReceipt(saved.budget, saved.previous)] };
 }
 
 function monthName(period: string): string {

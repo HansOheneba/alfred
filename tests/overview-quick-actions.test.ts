@@ -15,7 +15,7 @@ const existing: LedgerBudget = { budgetId: "sample-budget", category: "Food", pe
 const network = vi.fn(() => { throw new Error("Rendering or reviewing must not save anything"); });
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubGlobal("fetch", network);
-  mocks.requireOwner.mockResolvedValue({ profile: { profileId: "fictional-current-owner", currency: "GHS" }, store: { saveBudget: mocks.saveBudget, appendSavingsGoal: mocks.appendGoal } });
+  mocks.requireOwner.mockResolvedValue({ profile: { profileId: "fictional-current-owner", currency: "GHS" }, store: { saveBudget: mocks.saveBudget, appendSavingsGoal: mocks.appendGoal, listBudgets: async () => [], listCategories: async () => [] } });
   mocks.saveBudget.mockImplementation(async entry => entry);
   mocks.appendGoal.mockImplementation(async entry => entry);
 });
