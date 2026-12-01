@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { markFor, money, signed } from "@/app/components/money-format";
+import { setupDone, setupExamples, setupGreeting, setupSteps } from "@/lib/web/home-setup";
+
+describe("Home setup checklist", () => {
+  it("starts with nothing ticked", () => {
+    const steps = setupSteps({ rows: [], budgetCount: 0 });
+    expect(steps.map((step) => [step.label, step.done])).toEqual([
+      ["Tell Alfred what you earn", false],
+      ["Log your first spend", false],
+      ["Set a budget", false],
+    ]);
+    expect(setupDone(steps)).toBe(false);
+  });
+
+  it("ticks each step from what's saved", () => {
+    expect(setupSteps({ rows: [{ type: "income" }], budgetCount: 0 }).map((step) => step.done)).toEqual([true, false, false]);
+    expect(setupSteps({ rows: [{ type: "expense" }], budgetCount: 0 }).map((step) => step.done)).toEqual([false, true, false]);
+    expect(setupSteps({ rows: [], budgetCount: 2 }).map((step) => step.done)).toEqual([false, false, true]);
+  });
+
+  it("is done only when all three are", () => {
+    expect(setupDone(setupSteps({ rows: [{ type: "income" }, { type: "expense" }], budgetCount: 0 }))).toBe(false);
+    expect(setupDone(setupSteps({ rows: [{ type: "expense" }, { type: "income" }], budgetCount: 1 }))).toBe(true);
+  });
+
+  it("opens Tell Alfred with words typed in, and a new budget", () => {
+    const [earn, spend, budget] = setupSteps({ rows: [], budgetCount: 0 });
+    expect(decodeURIComponent(earn.href)).toBe("/chat?question=I get paid ");
+    expect(decodeURIComponent(spend.href)).toBe("/chat?question=Spent ");
+    expect(budget.href).toBe("/budgets?new=1");
+  });
+
+  it("greets by first name, or without one", () => {
+    expect(setupGreeting("Ama Mensah")).toBe("Hi Ama, let's set up your month");
+    expect(setupGreeting("  ")).toBe("Let's set up your month");
+  });
+
+  it("sizes the examples for the currency", () => {
+    expect(setupExamples("PLN")).toEqual(["Spent 25 on lunch", "Got paid 4,000", "Netflix 45"]);
+    expect(setupExamples("usd")).toEqual(["Spent 12 on lunch", "Got paid 3,000", "Netflix 15"]);
+    expect(setupExamples("NGN")[1]).toBe("Got paid 400,000");
+  });
+});
+
+describe("zero never has a minus", () => {
+  it("money leaves the sign off zero", () => {
+    expect(money(0, "PLN")).toBe("PLN 0.00");
+    expect(money(-0, "PLN")).toBe("PLN 0.00");
+    expect(money(-150, "PLN")).toBe("−PLN 1.50");
+  });
+
+  it("signed and markFor drop the sign when the amount shows as zero", () => {
+    expect(signed("−", money(0, "PLN"))).toBe("PLN 0.00");
+    expect(signed("+", "GHS 0")).toBe("GHS 0");
+    expect(signed("−", "GHS 12.00")).toBe("−GHS 12.00");
+    expect(signed("+", "0.0%")).toBe("0.0%");
+    expect(markFor("−", 0)).toBe("");
+    expect(markFor("−", 0.4)).toBe("");
+    expect(markFor("+", 2500)).toBe("+");
+  });
+});
