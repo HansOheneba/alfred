@@ -176,7 +176,7 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
     case "read_settings": case "update_profile_settings": case "update_reminder_settings": case "update_notification_settings":
       return handlePreferenceManagement(action, ctx);
     case "help":
-      return { kind: "text", text: helpText() };
+      return { kind: "text", text: helpText(ctx.profile) };
     // Lookups are answered inside the turn; one that reaches here found nothing more to do.
     case "look_up":
       return { kind: "text", text: "I couldn't find that in your records. Can you tell me a bit more about what you're looking for?" };

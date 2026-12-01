@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { handleAction } from "@/lib/finance/action-router";
 import type { FinanceAction } from "@/lib/finance/schemas";
-import { WELCOME_TEXT, CAPABILITY_TEXT } from "@/lib/telegram/messages";
+import { CAPABILITY_TEXT } from "@/lib/telegram/messages";
 import { AiError } from "@/lib/errors";
 import { expense, harness, runUpdate, settings, textUpdate, NOW } from "./helpers";
 
@@ -22,10 +22,12 @@ describe("Alfred conversation", () => {
     const { deps, store, telegram, interpret } = harness();
     await runUpdate(textUpdate(1, 42, "/start"), deps);
     await runUpdate(textUpdate(2, 42, "/help"), deps);
-    for (const sent of telegram.sent) {
-      expect(sent.text).toContain("Alfred. I keep track of your money from your MoMo and bank texts");
-      expect(sent.text).toContain("connect your texts in Settings → Bank messages");
-    }
+    const [welcome, help] = telegram.sent.map((sent) => sent.text);
+    expect(welcome).toContain("Good to meet you. I'm Alfred. I keep track of what you spend and earn");
+    expect(welcome).toContain("connect your bank texts in Settings → Bank messages");
+    expect(welcome).toContain("Spent GH₵50 on lunch");
+    expect(help).not.toContain("Good to meet you");
+    expect(help).toContain("Spent GH₵50 on lunch");
     expect(telegram.sent).toHaveLength(2);
     expect(interpret.calls).toBe(0);
     expect(await store.listTransactions("42")).toHaveLength(0);
@@ -37,7 +39,7 @@ describe("Alfred conversation", () => {
   it("welcomes someone saying hello for the first time", async () => {
     const { deps, telegram, interpret } = harness({ messages: new MemoryMessageLog() });
     await runUpdate(textUpdate(49, 42, "Hi"), deps);
-    expect(telegram.sent[0].text).toContain("I keep track of your money");
+    expect(telegram.sent[0].text).toContain("I keep track of what you spend and earn");
     expect(interpret.calls).toBe(0);
   });
 

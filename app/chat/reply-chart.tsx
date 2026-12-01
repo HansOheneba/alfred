@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { DrawnChartView } from "@/app/chat/drawn-chart";
 import { categoryColor } from "@/app/components/ui";
@@ -18,7 +18,7 @@ export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?:
     <figure className="mt-3 rounded-xl border border-line bg-bg/60 p-3" aria-label={`Spending by category: ${summary}`}>
       <div style={{ height: Math.max(items.length * 30, 90) }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={items} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
+          <BarChart data={items} layout="vertical" margin={{ top: 0, right: 104, bottom: 0, left: 0 }}>
             <XAxis type="number" hide />
             <YAxis type="category" dataKey="label" width={92} tickLine={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} />
             <Tooltip
@@ -32,10 +32,12 @@ export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?:
                 return [`${formatMoney(minor, chart.currency)} · ${share}%`, "Spent"];
               }}
             />
-            <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={18}>
+            <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={18} isAnimationActive={false}>
               {items.map((item, index) => (
                 <Cell key={item.label} fill={categoryColor(index)} />
               ))}
+              {/* Drawn at once with the amount at the end of each bar, so it reads without hovering (phones can't hover) and never shows an empty card. */}
+              <LabelList dataKey="minor" position="right" offset={8} formatter={(minor) => formatMoney(Number(minor), chart.currency)} style={{ fill: "var(--ink)", fontSize: 12, fontWeight: 500, fontVariantNumeric: "tabular-nums" }} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

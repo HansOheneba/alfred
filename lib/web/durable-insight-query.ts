@@ -55,7 +55,7 @@ export const DURABLE_INSIGHT_SQL = `with ${DURABLE_FRESH_CTE},
      'insights',jsonb_build_object(
        'ownerId',$1::text,'currency',$3::text,'range',(select value->'range' from options),'today',$4::text,
        'expenseCount',(select count(*) from expenses),'spentMinor',coalesce((select sum(amount_minor) from expenses),0),
-       'incomeMinor',coalesce((select sum(amount_minor) from current where direction='in'),0),
+       'incomeMinor',coalesce((select sum(amount_minor) from current where direction='in'),0),'incomeCount',(select count(*) from current where direction='in'),
        'categories',${array(`select c.category,c.minor,c.count,(select ${expenseFact("r")} from expenses r where r.category=c.category order by r.amount_minor desc,r.transaction_ordinal limit 1) as biggest from category_facts c`)},
        'repeats',${array("select description,count,minor from repeat_groups order by minor desc,first_ordinal limit 2")},
        'fees',jsonb_build_object('count',(select count(*) from expenses where category='Fees'),'minor',coalesce((select sum(amount_minor) from expenses where category='Fees'),0)),
@@ -80,7 +80,7 @@ const range = z.object({ start: day, end: day });
 const expense = z.object({ description: z.string(), minor: money, category: z.string() });
 const budgetSpending = z.object({ period: z.string().regex(/^\d{4}-\d{2}$/), currency, category: z.string(), spentMinor: money });
 const factsSchema = z.object({
-  insights: z.object({ ownerId: z.string(), currency, range, today: day, expenseCount: count, spentMinor: money, incomeMinor: money,
+  insights: z.object({ ownerId: z.string(), currency, range, today: day, expenseCount: count, spentMinor: money, incomeMinor: money, incomeCount: count.optional(),
     categories: z.array(z.object({ category: z.string(), minor: money, count, biggest: expense.nullable() })),
     repeats: z.array(z.object({ description: z.string(), count, minor: money })).max(2),
     fees: z.object({ count, minor: money }), biggest: expense.nullable(), weekend: z.object({ count, minor: money }),

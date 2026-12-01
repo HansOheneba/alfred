@@ -38,7 +38,7 @@ import { commandName, parseCallbackData, type TelegramUpdate } from "@/lib/teleg
 import { interpretWithContext } from "@/lib/finance/context";
 import { converse } from "@/lib/conversation/turn";
 import { welcomeFor } from "@/lib/conversation/welcome";
-import { userFacingError, UNLINKED_TEXT } from "@/lib/telegram/messages";
+import { helpText, userFacingError, UNLINKED_TEXT } from "@/lib/telegram/messages";
 import { createSupabaseInvestmentStore, type InvestmentStore } from "@/lib/investments/store";
 import { ACCOUNT_RULE_INTENT_GUIDANCE, createAccountRuleBotDeps, handleAccountRuleBotCommand, isScopedAccountRuleIntent, type AccountRuleBotDeps } from "@/lib/account-rules/bot-command";
 import { bankTextsOn } from "@/lib/bank/switch";
@@ -127,8 +127,12 @@ async function handleMessage(update: TelegramUpdate, deps: HandlerDeps): Promise
   }
 
   const text = message.text.trim();
-  if (command === "start" || command === "help") {
+  if (command === "start") {
     await deps.telegram.sendMessage(actor.chatId, await welcomeFor(profile, deps.bank));
+    return { httpStatus: 200 };
+  }
+  if (command === "help") {
+    await deps.telegram.sendMessage(actor.chatId, helpText(profile));
     return { httpStatus: 200 };
   }
   if (command === "rule") {

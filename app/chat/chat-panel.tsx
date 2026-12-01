@@ -8,6 +8,7 @@ import { setOfferedBudget } from "@/app/components/tracked-card";
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
+import { exampleSpend } from "@/lib/finance/example-money";
 import { useChatContextController } from "@/app/chat/chat-context-control";
 import { CHAT_CONTEXT_ERROR, CHAT_SESSION_CHANGED, invalidateAfterChatOutcome, loadOwnedChatContext } from "@/app/chat/context-data";
 import { createChatEmptyStatusRefresh } from "@/app/chat/empty-status";
@@ -56,11 +57,15 @@ type ServerMessage = {
 };
 
 /** Ways to start a first chat. The examples go in the message box to change before sending; only the question sends. */
-const STARTERS: Suggestion[] = [
-  { label: "Spent 30 on kenkey", text: "Spent 30 on kenkey", fill: true },
-  { label: "Got paid today", text: "Got paid ", fill: true },
-  { label: "What can you do?", text: "What can you do?" },
-];
+function startersFor(currency: string | undefined): Suggestion[] {
+  // The example is in their own currency; until that's known it goes without one.
+  const spend = currency ? exampleSpend(currency) : "Spent on lunch";
+  return [
+    { label: spend, text: currency ? spend : "Spent ", fill: true },
+    { label: "Got paid today", text: "Got paid ", fill: true },
+    { label: "What can you do?", text: "What can you do?" },
+  ];
+}
 
 
 
@@ -79,8 +84,8 @@ function useOnline(): boolean {
 }
 
 /**
- * What a reply saved, read back from the save: a small card per payment, "Okada · GHS 7.00 · Transport",
- * or for a budget one line, "Food budget set to 300 zł for December".
+ * What a reply saved, read back from the save: a small card per payment, "Okada · 7.00 · Transport",
+ * or for a budget one line, "Food budget set to 300 for December".
  */
 function Receipts({ receipts, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void; undone?: boolean }) {
   return (
@@ -128,6 +133,7 @@ export function resizeChatComposer(node: { value: string; scrollHeight: number; 
 export function ChatPanel({
   ownerId,
   name,
+  currency: profileCurrency,
   initialMessages,
   initialChoices = [],
   loadInitialChoices = false,
@@ -140,11 +146,12 @@ export function ChatPanel({
   draftScope,
   requestData = fetch,
   focusInput = false,
-  currency = "",
   today: formToday = "",
 }: {
   ownerId: string;
   name: string;
+  /** Their own currency: for the example to start with, and for "Fill it in myself". */
+  currency?: string;
   initialMessages: ThreadMessage[];
   /** Answer buttons already supplied by a caller, with deferred refresh for saved bank questions. */
   initialChoices?: ChatChoice[][];
@@ -163,8 +170,7 @@ export function ChatPanel({
   requestData?: typeof fetch;
   /** Opened from a + or "Set a budget with Alfred": the message box is ready to type in. */
   focusInput?: boolean;
-  /** For "Fill it in myself", the payment form under the message box. */
-  currency?: string;
+  /** Today in their timezone, for "Fill it in myself". */
   today?: string;
 }) {
   const refreshCategories = useRefreshCategories();
@@ -742,7 +748,7 @@ export function ChatPanel({
             <div className="alfred-production-chat-day"><span>Today</span></div>
             <div className="alfred-production-chat-greeting"><AlfredMark size="size-7" /><p>{name.trim() ? `Hi ${name.trim()}, I’m Alfred.` : "Hi, I’m Alfred."} Tell me what you spend, in your own words.</p></div>
             <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">
-              {STARTERS.map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}
+              {startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}
             </div>
           </div> : null}
           {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
@@ -757,7 +763,7 @@ export function ChatPanel({
             </div>
             <span id="alfred-compose-hint" className="sr-only">Enter to send · Shift + Enter for a new line</span>
           </form>
-          {currency ? <FillItInMyself currency={currency} today={formToday} onSaved={() => { invalidateContext(); refreshThread(); }} /> : null}
+          {profileCurrency ? <FillItInMyself currency={profileCurrency} today={formToday} onSaved={() => { invalidateContext(); refreshThread(); }} /> : null}
           {error && empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
         </div>
       </section>
