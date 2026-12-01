@@ -39,7 +39,7 @@ describe("a new person's first day, in zloty", () => {
     const say = (text: string) => handleProfileTurn(owner, { text, clientId: `6f0a3c2e-4242-4242-8242-${String(++turn).padStart(12, "0")}` }, deps);
     const active = async () => (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active");
     const replies: string[] = [];
-    const heard = (reply: { text: string }) => { replies.push(reply.text); return reply; };
+    const heard = <T extends { text: string }>(reply: T): T => { replies.push(reply.text); return reply; };
 
     // 1. The five screens send a name, a currency, check-in times and reminder strength: that is a complete finish.
     expect(onboardingAnswersSchema.safeParse({
