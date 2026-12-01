@@ -14,6 +14,14 @@ export const markFor = (sign: "+" | "−", minor: number) => (/[1-9]/.test(plain
 /** The number alone, "1,480.00". */
 export const plain = (minor: number) => (Math.abs(minor) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** The number alone for a big figure in a tight spot: "1,480.00" below a million, "100M" or "5B" from there. */
+export const plainBrief = (minor: number) => (Math.abs(minor) < 100_000_000 ? plain(minor) : compactNumber(minor));
+
+/** Whole units in a tight spot: "9,800" below a million, "25.8M" from there. */
+export const wholeBrief = (minor: number) => (Math.abs(minor) < 100_000_000 ? whole(minor) : compactNumber(minor));
+
+const compactNumber = (minor: number) => (Math.abs(minor) / 100).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
 /** Whole units, "9,800", for summary tiles. */
 export const whole = (minor: number) => Math.round(Math.abs(minor) / 100).toLocaleString("en-US");
 

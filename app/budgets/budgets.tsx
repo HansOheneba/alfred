@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { brief, dayName, money, plain, signed, usedShare, whole } from "@/app/components/money-format";
+import { brief, dayName, money, plain, signed, usedShare, wholeBrief } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { TrackedCard } from "@/app/components/tracked-card";
 import { Icon } from "@/app/onboarding/parts";
@@ -96,7 +96,7 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
           <div className="track"><b style={{ width: `${share}%` }} /></div>
           <div className="stats">
             <div><span>Days left</span><b>{days}</b></div>
-            <div><span><i className="phone">Per day</i><i className="web">You can spend</i></span><b>{days > 0 && left > 0 ? <>{currency} {whole(Math.floor(left / days))}<i className="web"> a day</i></> : "—"}</b></div>
+            <div><span><i className="phone">Per day</i><i className="web">You can spend</i></span><b>{days > 0 && left > 0 ? <>{currency} {wholeBrief(Math.floor(left / days))}<i className="web"> a day</i></> : "—"}</b></div>
             <div><span><i className="phone">Over</i><i className="web">Over budget</i></span><b className={over ? "warn" : undefined}><i className="phone">{over === 1 ? "1 budget" : `${over} budgets`}</i><i className="web">{over ? overNames.join(", ") : "None"}</i></b></div>
           </div>
         </section>

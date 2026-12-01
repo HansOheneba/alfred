@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { brief, markFor, money, plain, signed, whole } from "@/app/components/money-format";
+import { brief, markFor, money, plain, plainBrief, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
@@ -132,16 +132,16 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
         <div className="hero-main">
         <div className="left">
           <span className="label">{month === thisMonth ? "Left this month" : `Left in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
-          <span className="amount"><small>{left < 0 ? markFor("−", left) : ""}{currency}</small> {plain(left)}</span>
+          <span className="amount"><small>{left < 0 ? markFor("−", left) : ""}{currency}</small> {plainBrief(left)}</span>
         </div>
         <div className="flows">
           <div>
             <span className="label"><i><Icon name="caret-up" /></i>Income</span>
-            <span className="value"><small>{markFor("+", totals.income)}{currency}</small> {plain(totals.income)}</span>
+            <span className="value"><small>{markFor("+", totals.income)}{currency}</small> {plainBrief(totals.income)}</span>
           </div>
           <div>
             <span className="label"><i><Icon name="caret-down" /></i>Spent</span>
-            <span className="value"><small>{markFor("−", totals.spent)}{currency}</small> {plain(totals.spent)}</span>
+            <span className="value"><small>{markFor("−", totals.spent)}{currency}</small> {plainBrief(totals.spent)}</span>
           </div>
         </div>
         {share !== null ? (

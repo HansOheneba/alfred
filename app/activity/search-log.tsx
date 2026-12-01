@@ -32,12 +32,16 @@ export function useSearchLog(text: string, onChanged: () => void) {
   const changed = useRef(onChanged);
   useEffect(() => { changed.current = onChanged; }, [onChanged]);
 
+  // Only text with an amount can be a payment, and each text is read once: plain searches never reach the server.
+  const seen = useRef(new Map<string, SearchPayment | null>());
   useEffect(() => {
-    if (!term || term.length > 60) return;
+    if (!term || term.length > 60 || !/\d/.test(term)) return;
     let live = true;
+    const known = seen.current;
     const timer = window.setTimeout(() => {
-      api.read(term).then((payment) => { if (live) setRead({ term, payment }); }, () => { if (live) setRead({ term, payment: null }); });
-    }, 250);
+      if (known.has(term)) { setRead({ term, payment: known.get(term) ?? null }); return; }
+      api.read(term).then((payment) => { known.set(term, payment); if (live) setRead({ term, payment }); }, () => { if (live) setRead({ term, payment: null }); });
+    }, 400);
     return () => { live = false; window.clearTimeout(timer); };
   }, [term, api]);
 

@@ -30,7 +30,7 @@ import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { FinanceStore } from "@/lib/finance/store";
 import { userFacingError } from "@/lib/telegram/messages";
 import type { ConversationContext } from "@/lib/finance/conversation";
-import { clientTurnUpdateId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
+import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import { logError } from "@/lib/log";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
@@ -342,6 +342,21 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   return chatChoices((await currentQuestion(ingest, profile))?.buttons);
 }
 
+const STALE_CARD = "That question was replaced by a newer one, so nothing was saved from it.";
+
+/** True when a card's turn isn't the one behind Alfred's latest message. */
+async function replacedCard(actionId: string, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<boolean> {
+  if (!deps.messages) return false;
+  const last = (await deps.messages.listRecent(ctx.profile.profileId, 8)).filter((item) => !clientId || item.clientId !== clientId).at(-1);
+  if (!last?.clientId || !isClientMessageId(last.clientId)) return false;
+  const pending = await ctx.store.getPendingAction(actionId);
+  if (!pending) return false;
+  try {
+    const origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId;
+    return origin !== undefined && origin !== String(clientTurnUpdateId(last.clientId));
+  } catch { return false; }
+}
+
 async function answerDecision(
   input: { decision: "confirm" | "cancel"; actionId: string },
   ctx: ActionContext,
@@ -350,7 +365,12 @@ async function answerDecision(
   ledgerChanged: () => boolean = () => false,
 ): Promise<StudioResult> {
   ctx.progress?.(input.decision === "confirm" ? "Saving that" : "Cancelling that");
-  const result = await decidePending({ ...input, chatId: String(STUDIO_CHAT_ID) }, ctx);
+  // Only the card on Alfred's last message can still save. An older one, even if the screen still shows its
+  // buttons, is cancelled instead, so a newer card or reply always replaces it.
+  const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx, deps, clientId);
+  const result = stale
+    ? { ...(await decidePending({ decision: "cancel", actionId: input.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx)), text: STALE_CARD }
+    : await decidePending({ ...input, chatId: String(STUDIO_CHAT_ID) }, ctx);
   if (deps.messages) {
     await deps.messages.append({
       ownerId: ctx.profile.profileId,
