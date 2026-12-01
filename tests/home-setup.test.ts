@@ -29,7 +29,7 @@ describe("Home setup checklist", () => {
     const [earn, spend, budget] = setupSteps({ rows: [], budgetCount: 0 });
     expect(decodeURIComponent(earn.href)).toBe("/chat?question=I get paid ");
     expect(decodeURIComponent(spend.href)).toBe("/chat?question=Spent ");
-    expect(decodeURIComponent(budget.href)).toBe("/chat?question=Budget ");
+    expect(decodeURIComponent(budget.href)).toBe("/chat?question=I want to set a budget ");
   });
 
   it("greets by first name, or without one", () => {
