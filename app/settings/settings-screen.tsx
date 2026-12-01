@@ -31,7 +31,7 @@ export const STRENGTHS: { value: ReminderStrength; label: string; detail: string
 
 const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 
-const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Chat" }, { value: "overview", label: "Home" }];
+const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
 
 export function initials(name: string, email: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);

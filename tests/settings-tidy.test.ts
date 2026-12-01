@@ -70,10 +70,10 @@ describe("the Settings rows", () => {
     expect(html).not.toContain('role="switch"');
   });
 
-  it("calls it Start screen, with Chat rather than Alfred", () => {
+  it("calls it Start screen, named Alfred like the tab", () => {
     const html = screen();
     expect(html).toContain(">Start screen<");
-    expect(html).toContain('<span class="value">Chat</span>');
+    expect(html).toContain('<span class="value">Alfred</span>');
     expect(html).not.toContain("Open to");
   });
 
