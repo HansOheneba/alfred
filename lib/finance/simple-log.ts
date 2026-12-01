@@ -91,3 +91,38 @@ export function simpleLogAction(log: SimpleLog, category: string): Extract<Finan
   }));
   return parsed.success && parsed.data.type === "create_transaction" ? parsed.data : null;
 }
+
+/** Money in written the short way: "got paid 3000", "salary 3000", "3000 salary", "received 500". Read by rules, like a short spend. */
+export type SimpleIncome = { item: string; amount: string; currency: string; category: string };
+
+const PAY_WORD = String.raw`(?:i\s+)?(?:just\s+)?(?:got\s+paid|paid\s+me|received|earned|salary|income|wages?|paycheck)`;
+const INCOME_SHAPES = [
+  new RegExp(String.raw`^${PAY_WORD}\s+${AMOUNT}$`, "iu"),
+  new RegExp(String.raw`^${AMOUNT}\s+(salary|income|wages?|paycheck)$`, "iu"),
+];
+
+export function simpleIncome(text: string, ownCurrency: string): SimpleIncome | null {
+  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  if (!said || said.length > 40 || /[?\n;:]/.test(said)) return null;
+  for (const pattern of INCOME_SHAPES) {
+    const match = pattern.exec(said);
+    if (!match) continue;
+    const amount = canonicalizeAmount(match[2].replace(/,/g, ""));
+    const currency = currencyOf(match[1], match[3], ownCurrency);
+    if (!amount || Number(amount) <= 0 || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
+    // Pay, salary and wages are Salary; anything else that came in is Other, as chat files it.
+    const salary = /paid|salary|wage|paycheck/i.test(said);
+    return { item: salary ? "Salary" : "Income", amount, currency, category: salary ? "Salary" : "Other" };
+  }
+  return null;
+}
+
+/** The save money in asks for, through the same path as a short spend. */
+export function simpleIncomeAction(income: SimpleIncome): Extract<FinanceAction, { type: "create_transaction" }> | null {
+  const parsed = parseModelOutput(JSON.stringify({
+    type: "create_transaction",
+    explicit: true,
+    transactions: [{ transaction_type: "income", amount: income.amount, currency: income.currency, category: income.category, description: income.item, date: null, payment_method: null, notes: null }],
+  }));
+  return parsed.success && parsed.data.type === "create_transaction" ? parsed.data : null;
+}

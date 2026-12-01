@@ -14,6 +14,8 @@ import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
+import { useSearchApi } from "./search-api";
+import { askHref, LoggedToast, LogOption, matchCount, useSearchLog } from "./search-log";
 import "./activity.css";
 
 type Show = "all" | "expense" | "income";
@@ -82,11 +84,10 @@ function params(query: Query, cursor: string | null): string {
   return out.toString();
 }
 
-async function fetchPage(query: Query, cursor: string | null): Promise<OverviewTransactionPage> {
-  const response = await fetch(`/api/overview/transactions?${params(query, cursor)}`, { cache: "no-store" });
-  const body = await response.json().catch(() => null) as { ok?: boolean; page?: OverviewTransactionPage; text?: string } | null;
-  if (!response.ok || !body?.ok || !body.page) throw new Error(body?.text || "Your payments could not be loaded.");
-  return body.page;
+/** Payments for a query, from whatever search talks to (the live API, or the design preview's). */
+function usePages() {
+  const api = useSearchApi();
+  return useCallback((query: Query, cursor: string | null): Promise<OverviewTransactionPage> => api.page(params(query, cursor)), [api]);
 }
 
 export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage }) {
@@ -107,6 +108,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const methods = useMemo(() => firstPage.methods ?? [], [firstPage.methods]);
   const request = useRef(0);
   const shown = useRef(query);
+  const fetchPage = usePages();
 
   const reload = useCallback(async (next: Query) => {
     const id = ++request.current;
@@ -120,7 +122,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     } finally {
       if (id === request.current) setBusy(false);
     }
-  }, []);
+  }, [fetchPage]);
 
   // Filters apply at once; typing waits a moment so each key isn't a request.
   useEffect(() => {
@@ -142,7 +144,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     } finally {
       if (id === request.current) setBusy(false);
     }
-  }, [busy, list.nextCursor, query, reload]);
+  }, [busy, list.nextCursor, query, reload, fetchPage]);
 
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -173,6 +175,11 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     router.refresh();
   }, [query, reload, router]);
 
+  // A payment saved or undone from search: bring the list and the month's totals up to date.
+  const refresh = useCallback(() => { void reload(shown.current); router.refresh(); }, [reload, router]);
+  const phoneLog = useSearchLog(searching ? query.search : "", refresh);
+  const toast = phoneLog.logged ? <LoggedToast logged={phoneLog.logged} onUndo={() => void phoneLog.undo()} /> : null;
+
   const filtered = query.categories.length > 0 || query.paid.length > 0;
   const nothingYet = list.total === 0 && query.type === "all" && !filtered && !query.search;
 
@@ -187,8 +194,14 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
           onSearch={(search) => setQuery((current) => ({ ...current, search }))}
           onCancel={() => { setSearching(false); setQuery((current) => ({ ...current, search: "" })); }}
           onOpen={setOpen}
+          log={phoneLog.payment ? <LogOption payment={phoneLog.payment} saving={phoneLog.saving} onLog={async () => {
+            // Saved: back to the list, where the new payment now shows.
+            if (await phoneLog.log()) { setSearching(false); setQuery((current) => ({ ...current, search: "" })); }
+          }} /> : null}
+          problem={phoneLog.problem}
         />
         <div ref={sentinel} />
+        {toast}
         {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
         {editing ? <Edit row={editing} today={today} web={false} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
       </div>
@@ -221,7 +234,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
             <Icon name="magnifying-glass" />
             <span>Search payments or ask Alfred</span>
           </button>
-          <WebSearch query={query} today={today} onOpen={setOpen} />
+          <WebSearch query={query} today={today} onOpen={setOpen} onChanged={refresh} />
           <button ref={filterButton} type="button" className={`round${filtered ? " on" : ""}${filtering && web ? " open" : ""}`} aria-label="Filters" aria-expanded={web ? filtering : undefined} onClick={() => setFiltering((current) => !(web && current))}><Icon name="sliders" /></button>
         </div>
 
@@ -284,6 +297,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       {nothingYet ? <div className="w-only"><AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} /></div> : <AddPayment currency={currency} today={today} used={categories} methods={methods} onSaved={() => changed()} />}
 
       {web ? null : filters}
+      {toast}
       {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
       {editing ? <Edit row={editing} today={today} web={web} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
     </div>
@@ -418,7 +432,7 @@ function Highlight({ text, term }: { text: string; term: string }) {
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
 }
 
-function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { query: Query; list: List; busy: boolean; today: string; onSearch: (value: string) => void; onCancel: () => void; onOpen: (row: LedgerRow) => void }) {
+function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log, problem }: { query: Query; list: List; busy: boolean; today: string; onSearch: (value: string) => void; onCancel: () => void; onOpen: (row: LedgerRow) => void; log: ReactNode; problem: string }) {
   const term = query.search.trim();
   const total = list.rows.reduce((sum, row) => sum + (row.type === "income" ? row.minor : -row.minor), 0);
   const currency = list.rows[0]?.currency ?? "";
@@ -434,8 +448,10 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
       </div>
       {term ? (
         <>
+          {log}
+          {problem ? <p className="problem" role="alert">{problem}</p> : null}
           <div className="summary">
-            <h2>{busy && !list.rows.length ? "Searching…" : `${list.total} ${list.total === 1 ? "payment" : "payments"}`}</h2>
+            <h2>{busy && !list.rows.length ? "Searching…" : matchCount(list.total)}</h2>
             {!list.nextCursor && list.rows.length ? <span>{total >= 0 ? "+" : "−"}{money(Math.abs(total), currency)}</span> : null}
           </div>
           {list.rows.length ? (
@@ -445,7 +461,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
               ))}
             </ul>
           ) : null}
-          <Link className="ask" href={`/chat?question=${encodeURIComponent(`Tell me about my payments for "${term}"`)}`}>
+          <Link className="ask" href={askHref(query.search)}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small static picture of Alfred */}
             <img src="/alfred.png" alt="" />
             <span>Ask Alfred about &quot;{term}&quot;</span>
@@ -458,15 +474,17 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen }: { 
 }
 
 /** The web search: type in the bar and matches drop down under it, leaving the list behind as it was. */
-function WebSearch({ query, today, onOpen }: { query: Query; today: string; onOpen: (row: LedgerRow) => void }) {
+function WebSearch({ query, today, onOpen, onChanged }: { query: Query; today: string; onOpen: (row: LedgerRow) => void; onChanged: () => void }) {
   const categoryLook = useCategoryLook();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<{ term: string; list: List } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const fetchPage = usePages();
   const inside = useMemo(() => [box], []);
   const close = useCallback(() => setOpen(false), []);
   const term = text.trim();
+  const logging = useSearchLog(text, onChanged);
   useDismiss(open && Boolean(term), inside, close);
   useEffect(() => {
     if (!term) return;
@@ -475,7 +493,7 @@ function WebSearch({ query, today, onOpen }: { query: Query; today: string; onOp
       fetchPage({ ...query, search: term }, null).then((page) => { if (live) setFound({ term, list: { rows: page.rows, total: page.total, nextCursor: page.nextCursor } }); }, () => { if (live) setFound(null); });
     }, 250);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [term, query]);
+  }, [term, query, fetchPage]);
   const list = found?.term === term ? found.list : null;
   const net = list ? list.rows.reduce((sum, row) => sum + (row.type === "income" ? row.minor : -row.minor), 0) : 0;
   return (
@@ -486,8 +504,12 @@ function WebSearch({ query, today, onOpen }: { query: Query; today: string; onOp
       </label>
       {open && term ? (
         <div className="results-pop" role="dialog" aria-label="Search results">
+          {logging.payment ? <LogOption payment={logging.payment} saving={logging.saving} onLog={async () => {
+            if (await logging.log()) { setText(""); setOpen(false); }
+          }} /> : null}
+          {logging.problem ? <p className="problem" role="alert">{logging.problem}</p> : null}
           <div className="summary">
-            <h2>{list ? `${list.total} ${list.total === 1 ? "payment" : "payments"}` : "Searching…"}</h2>
+            <h2>{list ? matchCount(list.total) : "Searching…"}</h2>
             {list && !list.nextCursor && list.rows.length ? <span>{net >= 0 ? "+" : "−"}{money(Math.abs(net), list.rows[0].currency)}</span> : null}
           </div>
           {list?.rows.length ? (
@@ -506,13 +528,14 @@ function WebSearch({ query, today, onOpen }: { query: Query; today: string; onOp
               })}
             </ul>
           ) : null}
-          <Link className="ask" href={`/chat?question=${encodeURIComponent(`Tell me about my payments for "${term}"`)}`}>
+          <Link className="ask" href={askHref(text)}>
             <AlfredAvatar sizeClass="size-8" sizes="32px" />
             <span>Ask Alfred about &quot;{term}&quot;</span>
             <Icon name="caret-right" />
           </Link>
         </div>
       ) : null}
+      {logging.logged ? <LoggedToast logged={logging.logged} onUndo={() => void logging.undo()} /> : null}
     </div>
   );
 }
@@ -524,11 +547,12 @@ function Filters({ query, categories, methods, popover, anchor, onClose, onApply
   useDismiss(popover, inside, onClose);
   const [draft, setDraft] = useState<Query>(query);
   const [count, setCount] = useState<number | null>(null);
+  const fetchPage = usePages();
   useEffect(() => {
     let live = true;
     fetchPage(draft, null).then((page) => { if (live) setCount(page.total); }, () => { if (live) setCount(null); });
     return () => { live = false; };
-  }, [draft]);
+  }, [draft, fetchPage]);
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
   const content = (
     <>
