@@ -52,7 +52,7 @@ import type { InlineButton } from "@/lib/telegram/client";
 import { localGreeting } from "@/lib/telegram/messages";
 import { KIND_LABELS, type InvestmentStore } from "@/lib/investments/store";
 import { capMinor } from "@/lib/finance/amount-cap";
-import { canonicalizeAmount, formatMinor, overLimitReply, toMinor } from "@/lib/finance/money";
+import { canonicalizeAmount, overLimitReply, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
 import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";

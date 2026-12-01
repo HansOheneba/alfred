@@ -53,7 +53,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
     message("s1", "user", "yam 14", "2026-11-29T08:02:00.000Z"),
     message("s2", "assistant", "Recorded: GHS 14.00 — Food\nToday · Expense\n\nYour spending for the month is now GHS 5,134.00.", "2026-11-29T08:02:05.000Z", { receipts: [receipt("r1", "Yam", "14.00", "Food")] }),
     message("s3", "user", "okada 7", "2026-11-29T08:30:00.000Z"),
-    // Saved just now, so its line shows and then fades; the earlier one was saved before and has none.
+    // Saved just now, so its line counts down with Undo; the earlier one was saved before and reads Saved.
     message("s4", "assistant", "Recorded: GHS 7.00 — Transport\nToday · Expense\n\nYour spending for the month is now GHS 5,141.00.", new Date().toISOString(), { receipts: [receipt("r2", "Okada", "7.00", "Transport")] }),
   ] : state === "budget" ? [
     message("b1", "user", "Budget 300 for food this month", "2026-11-29T08:02:00.000Z"),
@@ -74,7 +74,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" currency={currency} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={from === "activity"} />
+        <ChatPanel ownerId="study" name="Ama" currency={currency} justSavedIds={state === "saved" ? ["s4"] : []} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={from === "activity"} />
       </ChatShell>
     </ChatDraftProvider>
   );
