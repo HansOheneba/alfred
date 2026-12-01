@@ -5,14 +5,14 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 
 import { DrawnChartView } from "@/app/chat/drawn-chart";
 import { categoryColor } from "@/app/components/ui";
 import type { ChatChart } from "@/lib/accounts/messages";
-import { formatMinor } from "@/lib/finance/money";
+import { money as formatMoney } from "@/app/components/money-format";
 
 /** The chart beside a reply: one Alfred drew on request, or the small one attached to spending and insight replies. */
 export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?: (text: string) => void; footer?: React.ReactNode }) {
   if (chart.kind === "chart") return <DrawnChartView chart={chart} onAsk={onAsk} footer={footer} />;
   const items = chart.items.slice(0, 6).map((item) => ({ ...item, value: item.minor / 100 }));
   const total = chart.items.reduce((sum, item) => sum + item.minor, 0);
-  const summary = items.map((item) => `${item.label} ${formatMinor(item.minor, chart.currency)}`).join(", ");
+  const summary = items.map((item) => `${item.label} ${formatMoney(item.minor, chart.currency)}`).join(", ");
 
   return (
     <figure className="mt-3 rounded-xl border border-line bg-bg/60 p-3" aria-label={`Spending by category: ${summary}`}>
@@ -29,7 +29,7 @@ export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?:
               formatter={(_value, _name, entry) => {
                 const minor = (entry.payload as { minor: number }).minor;
                 const share = total > 0 ? Math.round((minor / total) * 100) : 0;
-                return [`${formatMinor(minor, chart.currency)} · ${share}%`, "Spent"];
+                return [`${formatMoney(minor, chart.currency)} · ${share}%`, "Spent"];
               }}
             />
             <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={18}>

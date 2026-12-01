@@ -75,7 +75,7 @@ describe("shared dialog accessibility and dismissal", () => {
     const screen = mounted(false), dialog = screen.render(true);
     (dialog.props.onCancel as (event: unknown) => void)({ preventDefault: vi.fn() });
     (dialog.props.onClick as (event: unknown) => void)({ target: screen.native, currentTarget: screen.native, clientX: 20, clientY: 20 });
-    const close = nodes(dialog).find(node => node.type === Button)!;
+    const close = nodes(dialog).find(node => node.type === "button" && node.props["aria-label"] === "Close")!;
     expect(close.props.disabled).toBe(true);
     (close.props.onClick as () => void)();
     expect(screen.onClose).not.toHaveBeenCalled();

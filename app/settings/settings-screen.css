@@ -123,3 +123,6 @@
 }
 @keyframes settings-dialog-in{from{opacity:0;transform:scale(.96)}}
 @media (min-width:761px) and (prefers-reduced-motion:reduce){.alfred-prefs .page-inner{animation:none}}
+.alfred-prefs .password-rules{display:flex;flex-direction:column;gap:4px;margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px;line-height:20px}
+.alfred-prefs .password-rules li{display:flex;align-items:center;gap:6px}
+.alfred-prefs .password-rules li.met{color:var(--success)}

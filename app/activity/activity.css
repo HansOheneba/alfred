@@ -107,6 +107,7 @@
 .alfred-activity .list em{display:flex;align-items:center;gap:12px;min-width:0;font-style:normal;color:var(--muted);overflow:hidden;white-space:nowrap}
 .alfred-activity .list .i{font-size:16px;color:var(--faint)}
 .alfred-activity .confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alfred-activity .confirm .remove-note{grid-column:1/-1;margin:0 0 4px;text-align:center;color:var(--muted);font-size:14px;line-height:20px}
 
 /* Pieces that only one layout shows. Wrappers the web needs stay out of the phone's flow. */
 .alfred-activity :is(.toolbar,.days,.actions){display:contents}

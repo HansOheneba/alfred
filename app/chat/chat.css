@@ -72,7 +72,9 @@
 .alfred-chat-answers-chips > .alfred-chat-answer-chip:nth-child(n+8) { --i: 7; }
 @media (prefers-reduced-motion: reduce) { .alfred-production-chat-thinking > .alfred-production-chat-step, .alfred-production-chat-assistantContent > figure, .alfred-production-chat-assistantContent > .alfred-chat-answers, .alfred-chat-answers-chips > .alfred-chat-answer-chip, .alfred-production-chat-error { animation: none; } .alfred-chat-answer-chip:active, .alfred-production-chat-quickActions :is(button,a):active { transform: none; } }
 .alfred-production-chat-error { animation: alfred-shake 300ms var(--ease-out); max-width: 800px; margin: 16px auto 0; padding: 12px; border: 1px solid var(--danger); border-radius: 12px; color: var(--danger); font-size: 14px; line-height: 24px; }
-.alfred-production-chat-followUps { display: flex; gap: 8px; overflow-x: auto; padding: 8px 4px 12px; }
+/* Follow-ups scroll sideways on narrow screens; the right edge fades so a cut-off chip reads as "more this way". */
+.alfred-production-chat-followUps { display: flex; gap: 8px; overflow-x: auto; padding: 8px 32px 12px 4px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.alfred-production-chat-followUps::-webkit-scrollbar { display: none; }
 .alfred-production-chat-followUps button { white-space: nowrap; flex-shrink: 0; }
 /* Tap-to-answer chips inside Alfred's payment question: every option visible, so they wrap rather than scroll. */
 .alfred-chat-answers { display: grid; gap: 10px; margin-top: 16px; }

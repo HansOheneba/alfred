@@ -74,10 +74,10 @@ describe("renewal suggestion confirmation", () => {
     expect(saved).not.toHaveBeenCalled(); expect(screen.field("Expected amount (GHS)").props.value).toBe("80.00"); expect(screen.field("Next payment date").props.value).toBe("2026-11-21");
     expect(text(screen.value)).toContain("Synthetic save failed"); expect(action).toHaveBeenCalledWith(expect.objectContaining({ amount: "80.00", nextDate: "2026-11-21" }));
   });
-  it("groups Back and the primary submit in the shared footer without a redundant Close action", () => {
+  it("keeps only the primary submit in the footer; the sheet closes with its ×", () => {
     const screen = new Screen(() => BillForm({ initial: {}, currency: "GHS", today: "2026-11-04", onCancel: vi.fn(), onSaved: vi.fn() })).render();
     const footer = nodes(screen.value).find(node => node.type === DialogActions)!;
-    expect(nodes(footer).filter(node => node.type === Button).map(node => text(node.props.children as ReactNode))).toEqual(["Back", "Save bill"]);
+    expect(nodes(footer).filter(node => node.type === Button).map(node => text(node.props.children as ReactNode))).toEqual(["Save bill"]);
   });
   it("retains the observed payment amount and date as a read-only reference when the user chooses variable amounts", () => {
     const screen = new Screen(() => BillForm({ initial: { amount: "72.50", nextDate: "2026-11-18", suggestionId: "sample", lastPayment: { amount: "72.50", date: "2026-10-18" } }, currency: "GHS", today: "2026-11-04", onCancel: vi.fn(), onSaved: vi.fn() })).render().change("Expected amount (GHS)", "80.00");

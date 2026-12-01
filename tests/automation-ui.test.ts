@@ -160,7 +160,7 @@ describe("clear inactive defaults and local preview", () => {
   });
   it("shows financial example details only in an explicitly enabled preview", () => {
     const html = renderToStaticMarkup(createElement(DiscreetNotificationPreview, { showAmounts: true }));
-    expect(html).toContain("GH₵1.00");expect(html).toContain("Hubtel wallet → MTN MoMo");
+    expect(html).toContain("Transfer · 1.00");expect(html).not.toMatch(/GH₵|GHS/);
   });
   it("keeps production deployments closed while permitting local and hosted fictional previews", () => {
     expect(localAutomationPreviewAllowed({ NODE_ENV: "production", ALFRED_LOCAL_PREVIEW: "1" })).toBe(false);

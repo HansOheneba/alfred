@@ -431,7 +431,7 @@ function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: ()
   return (
     <Page label={title}>
       <Top title={title} onBack={onBack} />
-      <Secret label="New password" value={password} shown={shown.first} onChange={setPassword} onShow={() => setShown({ ...shown, first: !shown.first })} autoFocus />
+      <Secret label="New password" value={password} shown={shown.first} onChange={setPassword} onShow={() => setShown({ ...shown, first: !shown.first })} autoFocus rules={<PasswordRules password={password} />} />
       <Secret label="Type it again" value={again} shown={shown.second} onChange={setAgain} onShow={() => setShown({ ...shown, second: !shown.second })} />
       <div className="grow" />
       <Problem text={error} />
@@ -440,14 +440,31 @@ function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: ()
   );
 }
 
-function Secret({ label, value, shown, onChange, onShow, autoFocus }: { label: string; value: string; shown: boolean; onChange: (value: string) => void; onShow: () => void; autoFocus?: boolean }) {
+/** What a new password needs, shown under the field from the start and ticked off as it's met. */
+export const PASSWORD_RULES: { text: string; met: (password: string) => boolean }[] = [
+  { text: "At least 8 characters", met: (password) => password.length >= 8 },
+];
+
+export function PasswordRules({ password }: { password: string }) {
+  return (
+    <ul className="password-rules" id="password-rules">
+      {PASSWORD_RULES.map((rule) => {
+        const met = rule.met(password);
+        return <li key={rule.text} className={met ? "met" : undefined}><Icon name={met ? "check" : "info"} />{rule.text}</li>;
+      })}
+    </ul>
+  );
+}
+
+function Secret({ label, value, shown, onChange, onShow, autoFocus, rules }: { label: string; value: string; shown: boolean; onChange: (value: string) => void; onShow: () => void; autoFocus?: boolean; rules?: ReactNode }) {
   return (
     <div className="field-block">
       <span>{label}</span>
       <span className="secret">
-        <input aria-label={label} type={shown ? "text" : "password"} autoComplete="new-password" autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} />
+        <input aria-label={label} aria-describedby={rules ? "password-rules" : undefined} type={shown ? "text" : "password"} autoComplete="new-password" autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} />
         <button type="button" aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} aria-pressed={shown} onClick={onShow}><SettingsIcon name="eye" /></button>
       </span>
+      {rules}
     </div>
   );
 }

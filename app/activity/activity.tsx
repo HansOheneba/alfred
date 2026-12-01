@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 
-import { AddPayment, NewCategorySheet, TELL_ALFRED, type NewCategory } from "@/app/components/add-payment";
+import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
+import { AddPayment, PaymentForm, TELL_ALFRED, type PaymentChanges, type PaymentStart } from "@/app/components/add-payment";
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
@@ -203,7 +204,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
         <div ref={sentinel} />
         {toast}
         {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
-        {editing ? <Edit row={editing} today={today} web={false} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
+        {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
       </div>
     );
   }
@@ -299,7 +300,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       {web ? null : filters}
       {toast}
       {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
-      {editing ? <Edit row={editing} today={today} web={web} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
+      {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
     </div>
   );
 }
@@ -592,6 +593,17 @@ function Filters({ query, categories, methods, popover, anchor, onClose, onApply
   return <Sheet label="Filters" onClose={onClose}>{content}</Sheet>;
 }
 
+/** Asking before a payment is removed, in the same words chat uses. */
+export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; busy: boolean; onRemove: () => void; onKeep: () => void }) {
+  return (
+    <div className="confirm" role="group" aria-label={removeQuestion(name)}>
+      <p className="remove-note">{REMOVE_NOTE}</p>
+      <button type="button" className="btn danger" disabled={busy} onClick={onRemove}>{busy ? "Removing…" : "Remove"}</button>
+      <button type="button" className="btn quiet" disabled={busy} onClick={onKeep}>Keep it</button>
+    </div>
+  );
+}
+
 function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; web: boolean; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
   const categoryLook = useCategoryLook();
   const look = categoryLook(row.category, row.type);
@@ -606,7 +618,7 @@ function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRo
     const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     setBusy(false);
     if (response?.ok && body?.ok) onDeleted();
-    else setError(body?.text || "That payment could not be deleted.");
+    else setError(body?.text || "That payment couldn’t be removed.");
   };
   const lines: [string, ReactNode][] = [
     ["Category", <><span className="mini" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>{row.category}</>],
@@ -639,108 +651,19 @@ function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRo
       {error ? <p className="problem" role="alert">{error}</p> : null}
       {canEdit ? (
         confirm ? (
-          <div className="confirm">
-            <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>{busy ? "Deleting…" : "Delete for good"}</button>
-            <button type="button" className="btn quiet" disabled={busy} onClick={() => setConfirm(false)}>Keep it</button>
-          </div>
-        ) : <button type="button" className="btn outline-danger" onClick={() => setConfirm(true)}>Delete payment</button>
+          <RemoveChoice name={row.description || row.category} busy={busy} onRemove={() => void remove()} onKeep={() => setConfirm(false)} />
+        ) : <button type="button" className="btn outline-danger" onClick={() => setConfirm(true)}>Remove payment</button>
       ) : null}
     </Page>
   );
 }
 
-function Edit({ row, today, web, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; web: boolean; categories: string[]; methods: string[]; onClose: () => void; onSaved: (edited: LedgerRow) => void }) {
-  const categoryLook = useCategoryLook();
-  const [type, setType] = useState(row.type);
-  const [amount, setAmount] = useState((row.minor / 100).toFixed(2));
-  const [description, setDescription] = useState(row.description);
-  const [category, setCategory] = useState(row.category);
-  const [adding, setAdding] = useState(false);
-  const [made, setMade] = useState<NewCategory | null>(null);
-  const [date, setDate] = useState(row.date);
-  const [paid, setPaid] = useState(method(row));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const choices = useMemo(() => [...new Set([...(made ? [made.name] : []), row.category, ...categories])], [categories, made, row.category]);
-  const ways = useMemo(() => [...new Set([method(row), ...methods])], [methods, row]);
-
-  const save = async () => {
-    const changes: Record<string, string> = {};
-    const cleanAmount = amount.replace(/,/g, "").trim();
-    if (type !== row.type) changes.transactionType = type;
-    if (Math.round(Number(cleanAmount) * 100) !== row.minor) changes.amount = cleanAmount;
-    if (description.trim() && description.trim() !== row.description) changes.description = description.trim();
-    if (category.trim() && (category.trim() !== row.category || changes.transactionType)) changes.category = category.trim();
-    const style = made && made.name === changes.category ? { categoryStyle: { icon: made.icon, tone: made.tone } } : {};
-    if (date !== row.date) changes.date = date;
-    if (paid.trim() && paid.trim() !== method(row)) changes.paymentMethod = paid.trim();
-    if (!Object.keys(changes).length) { onClose(); return; }
-    setBusy(true);
-    setError("");
-    const response = await fetch("/api/transactions", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id, changes: { ...changes, ...style } }) }).catch(() => null);
-    const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
-    setBusy(false);
-    if (response?.ok && body?.ok) onSaved(editedRow(row, { ...changes, amount: changes.amount ?? row.amount }));
-    else setError(body?.text || "That change could not be saved.");
-  };
-
+/** Editing uses the same form as adding a payment, filled in with this one. */
+function Edit({ row, today, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; categories: string[]; methods: string[]; onClose: () => void; onSaved: (edited: LedgerRow) => void }) {
+  const start: PaymentStart = { transactionId: row.id, type: row.type === "income" ? "income" : "expense", amount: (row.minor / 100).toFixed(2), description: row.description, category: row.category, date: row.date, paid: method(row) };
   return (
-    <Page label="Edit payment" className="dialog" onClose={web ? onClose : undefined}>
-      <div className="top start">
-        <button type="button" className="round big" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
-        <h2>Edit payment</h2>
-      </div>
-      <div className="segment" role="group" aria-label="Spent or received">
-        <button type="button" aria-pressed={type === "expense"} onClick={() => setType("expense")}>Spent</button>
-        <button type="button" aria-pressed={type === "income"} onClick={() => setType("income")}>Received</button>
-      </div>
-      <span className="field-label w-only">Amount</span>
-      <label className="amount-input">
-        <span>{row.currency}</span>
-        <input inputMode="decimal" aria-label="Amount" style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
-      </label>
-      <label className="field-block">
-        <span>What was it?</span>
-        <input value={description} maxLength={200} onChange={(event) => setDescription(event.target.value)} />
-      </label>
-      <fieldset className="field-block">
-        <legend>Category</legend>
-        <div className="pick">
-          {choices.map((item) => {
-            const look = made?.name === item ? made : categoryLook(item, type);
-            return <button key={item} type="button" className="with-tile" aria-pressed={category === item} onClick={() => setCategory(item)}><span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>{item}</button>;
-          })}
-          <button type="button" className="new" onClick={() => setAdding(true)}><Icon name="plus" />New</button>
-        </div>
-      </fieldset>
-      <div className="pair">
-        <label className="field-block">
-          <span>When</span>
-          <input type="date" value={date} max={today} onChange={(event) => setDate(event.target.value)} />
-        </label>
-        <label className="field-block">
-          <span>Paid with</span>
-          <select value={paid} onChange={(event) => setPaid(event.target.value)}>
-            {ways.map((item) => <option key={item}>{item}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="grow" />
-      {error ? <p className="problem" role="alert">{error}</p> : null}
-      <div className="actions">
-        <button type="button" className="btn ghost w-only" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" disabled={busy || !category.trim()} onClick={() => void save()}>{busy ? "Saving…" : "Save changes"}</button>
-      </div>
-      {adding ? (
-        <div className="alfred-add">
-          <NewCategorySheet
-            type={type}
-            taken={choices}
-            onClose={() => setAdding(false)}
-            onAdd={(item) => { if (!choices.includes(item.name) || made?.name === item.name) setMade(item); setCategory(item.name); setAdding(false); }}
-          />
-        </div>
-      ) : null}
-    </Page>
+    <div className="alfred-add">
+      <PaymentForm currency={row.currency} today={today} used={categories} methods={methods} editing={start} onClose={onClose} onSaved={(changes: PaymentChanges = {}) => onSaved(editedRow(row, { ...changes, amount: changes.amount ?? row.amount }))} />
+    </div>
   );
 }

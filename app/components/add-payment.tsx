@@ -47,28 +47,41 @@ export function FillItInMyself({ currency, today, onSaved, startOpen = false }: 
 
 const requestId = () => crypto.randomUUID();
 
-export function PaymentForm({ currency, today, used, methods, onClose, onSaved, initialError = "" }: {
+/** A payment as it is before an edit. */
+export type PaymentStart = { transactionId: string; type: Type; amount: string; description: string; category: string; date: string; paid: string };
+/** What an edit changed, by field name, as /api/transactions PATCH takes it. */
+export type PaymentChanges = Partial<Record<"transactionType" | "amount" | "description" | "category" | "date" | "paymentMethod", string>>;
+
+/** How a payment was paid, in one order for adding and editing: the usual ways, then their own, then the one it has. */
+export function paymentWays(methods: string[], current?: string): string[] {
+  return [...new Set([...WAYS, ...methods.filter((item) => item !== "Manual / cash"), ...(current ? [current] : [])])];
+}
+
+/** The one payment form, for adding and for editing: the same fields, chips, "Paid with" choices, order and labels. */
+export function PaymentForm({ currency, today, used, methods, onClose, onSaved, initialError = "", editing }: {
   currency: string;
   today: string;
   used: string[];
   methods: string[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (changes?: PaymentChanges) => void;
   /** For the design preview: show the "Couldn't save" state straight away. */
   initialError?: string;
+  /** The payment being edited; without it the form adds a new one. */
+  editing?: PaymentStart;
 }) {
   const custom = useCustomCategories();
   const look = useCategoryLook();
-  const [type, setType] = useState<Type>("expense");
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("");
+  const [type, setType] = useState<Type>(editing?.type ?? "expense");
+  const [amount, setAmount] = useState(editing?.amount ?? "");
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [category, setCategory] = useState(editing?.category ?? "");
   const [made, setMade] = useState<NewCategory[]>([]);
   const [making, setMaking] = useState(false);
   const [more, setMore] = useState(false);
-  const [date, setDate] = useState(today);
-  const ways = useMemo(() => [...new Set([...WAYS, ...methods.filter((item) => item !== "Manual / cash")])], [methods]);
-  const [paid, setPaid] = useState(ways[0]);
+  const [date, setDate] = useState(editing?.date ?? today);
+  const ways = useMemo(() => paymentWays(methods, editing?.paid), [methods, editing?.paid]);
+  const [paid, setPaid] = useState(editing?.paid ?? ways[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
   // One id per form, so pressing Save again after a lost reply can't log the payment twice.
@@ -80,8 +93,9 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
     const fresh = made.map((item) => item.name);
     // Activity's list mixes spending and income names; keep the ones known to be the other kind out.
     const other = new Set<string>([...(type === "expense" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES), ...custom.filter((item) => item.type !== type).map((item) => item.name)]);
-    return [...new Set([...fresh, ...used.filter((item) => !other.has(item) || own.includes(item)), ...own, ...builtIn])];
-  }, [custom, made, type, used]);
+    const current = editing && editing.type === type ? [editing.category] : [];
+    return [...new Set([...fresh, ...current, ...used.filter((item) => !other.has(item) || own.includes(item)), ...own, ...builtIn])];
+  }, [custom, made, type, used, editing]);
   const shown = more ? choices : choices.slice(0, Math.max(SHOWN, choices.indexOf(category) + 1));
 
   const lookOf = (name: string): CategoryLook => {
@@ -94,32 +108,40 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
 
   const save = async () => {
     if (!ready) return;
+    const fresh = made.find((item) => item.name === category);
+    const style = fresh ? { categoryStyle: { icon: fresh.icon, tone: fresh.tone } } : {};
+    const cleanAmount = amount.replace(/,/g, "").trim();
+    let request: RequestInit;
+    let changes: PaymentChanges | undefined;
+    if (editing) {
+      changes = {};
+      if (type !== editing.type) changes.transactionType = type;
+      if (Math.round(Number(cleanAmount) * 100) !== Math.round(Number(editing.amount) * 100)) changes.amount = cleanAmount;
+      if (description.trim() !== editing.description) changes.description = description.trim();
+      if (category !== editing.category || changes.transactionType) changes.category = category;
+      if (date !== editing.date) changes.date = date;
+      if (paid !== editing.paid) changes.paymentMethod = paid;
+      if (!Object.keys(changes).length) { onClose(); return; }
+      request = { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: editing.transactionId, changes: { ...changes, ...(fresh && changes.category === fresh.name ? style : {}) } }) };
+    } else {
+      request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: id, transactionType: type, amount: cleanAmount, description: description.trim(), category, ...style, date, paymentMethod: paid }) };
+    }
     setBusy(true);
     setError("");
-    const fresh = made.find((item) => item.name === category);
-    const body = {
-      requestId: id,
-      transactionType: type,
-      amount: amount.replace(/,/g, "").trim(),
-      description: description.trim(),
-      category,
-      ...(fresh ? { categoryStyle: { icon: fresh.icon, tone: fresh.tone } } : {}),
-      date,
-      paymentMethod: paid,
-    };
-    const response = await fetch("/api/transactions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const response = await fetch("/api/transactions", request).catch(() => null);
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     setBusy(false);
-    if (response?.ok && reply?.ok) onSaved();
+    if (response?.ok && reply?.ok) onSaved(changes);
     // A problem with what they typed gets its own words; anything else can simply be tried again.
     else setError(response?.status === 400 && reply?.text ? reply.text : "Couldn’t save");
   };
 
+  const title = editing ? "Edit payment" : "New transaction";
   return (
-    <Page label="New transaction">
+    <Page label={title}>
       <div className="top start">
         <button type="button" className="round big" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
-        <h2>New transaction</h2>
+        <h2>{title}</h2>
       </div>
       <div className="segment" role="group" aria-label="Spent or received">
         <button type="button" aria-pressed={type === "expense"} onClick={() => { setType("expense"); setCategory(""); }}>Spent</button>
@@ -129,7 +151,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
         <span className="amount-label" aria-hidden="true">Amount</span>
         <label className="amount-input">
           <span>{currency}</span>
-          <input inputMode="decimal" aria-label="Amount" placeholder="0.00" autoFocus style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input inputMode="decimal" aria-label="Amount" placeholder="0.00" autoFocus={!editing} style={{ width: `${Math.max(amount.length, 4)}ch` }} value={amount} onChange={(event) => setAmount(event.target.value)} />
         </label>
       </div>
       <label className="field-block">
@@ -169,7 +191,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
       ) : null}
       <div className="actions">
         <button type="button" className="btn cancel" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
+        <button type="button" className="btn" disabled={busy || !ready} onClick={() => void save()}>{busy ? "Saving…" : editing ? "Save changes" : "Save"}</button>
       </div>
       {making ? (
         <NewCategorySheet
