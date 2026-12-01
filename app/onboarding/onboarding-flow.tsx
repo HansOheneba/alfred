@@ -175,10 +175,11 @@ export function OnboardingFlow({ ownerId, name, currency }: { ownerId: string; n
 
   return (
     <div className="alfred-onboarding">
-      <div className="stage">
+      <div className={`stage${screen === "chat" ? " in-chat" : ""}`}>
+        <div className="brand" aria-hidden="true"><Bot size={32} /><span>Alfred</span></div>
         <Welcome active={screen === "welcome"} className={screenClass("welcome")} onStart={() => void runChat()} />
 
-        <section className={`screen${screenClass("chat")}`} aria-label="Set up with Alfred" {...shown("chat")}>
+        <section className={`screen talk${screenClass("chat")}`} aria-label="Set up with Alfred" {...shown("chat")}>
           <div className="pad-top" />
           <header className="chat-head">
             <div className="who">
