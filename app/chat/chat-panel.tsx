@@ -48,9 +48,9 @@ type ServerMessage = {
   cardExpired?: boolean;
 };
 
-/** Ways to start a first chat. The examples go in the message box to change before sending; only the question sends. */
+/** Ways to start a first chat. The first two start a message to finish; only the question sends. */
 const STARTERS: Suggestion[] = [
-  { label: "Spent 30 on kenkey", text: "Spent 30 on kenkey", fill: true },
+  { label: "Spent today", text: "Spent ", fill: true },
   { label: "Got paid today", text: "Got paid ", fill: true },
   { label: "What can you do?", text: "What can you do?" },
 ];
