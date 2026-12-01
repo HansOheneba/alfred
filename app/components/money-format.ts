@@ -34,3 +34,16 @@ export function dayName(date: string, today: string): string {
   if (date === yesterday.toISOString().slice(0, 10)) return "Yesterday";
   return shortDate(date);
 }
+
+/** "GHS 1,480.00", or "GHS 10M" once an amount reaches a million, for cards too narrow for every digit. */
+export function brief(minor: number, currency: string): string {
+  if (Math.abs(minor) < 100_000_000) return money(minor, currency);
+  const shown = (Math.abs(minor) / 100).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+  return minor < 0 ? `−${currency} ${shown}` : `${currency} ${shown}`;
+}
+
+/** How much of a budget is used, "45%", topping out at "999%+" so a card can always hold it. */
+export function usedShare(spentMinor: number, budgetMinor: number): string {
+  const share = budgetMinor > 0 ? Math.round((spentMinor / budgetMinor) * 100) : 100;
+  return share > 999 ? "999%+" : `${share}%`;
+}

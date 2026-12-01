@@ -9,7 +9,7 @@ import { TELL_ALFRED } from "@/app/components/add-payment";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { dayName, money, plain, signed, whole } from "@/app/components/money-format";
+import { brief, dayName, money, plain, signed, usedShare, whole } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { TrackedCard } from "@/app/components/tracked-card";
 import { Icon } from "@/app/onboarding/parts";
@@ -154,10 +154,10 @@ function BudgetRow({ budget, currency, onOpen }: { budget: LedgerBudget; currenc
         <span className="row">
           <span className="name">{budget.category}</span>
           {over ? <span className="tag">Over budget</span> : null}
-          <span className="state">{over ? `${money(budget.spentMinor - budget.budgetMinor, currency)} over` : `${money(budget.remainingMinor, currency)} left`}</span>
+          <span className="state">{over ? `${brief(budget.spentMinor - budget.budgetMinor, currency)} over` : `${brief(budget.remainingMinor, currency)} left`}</span>
         </span>
         <span className="bar"><b style={{ width: `${fill}%` }} /></span>
-        <span className="of">{money(budget.spentMinor, currency)} of {plain(budget.budgetMinor)}</span>
+        <span className="of">{brief(budget.spentMinor, currency)} of {brief(budget.budgetMinor, "").trim()}</span>
       </button>
     </li>
   );
@@ -173,11 +173,11 @@ function BudgetCard({ budget, currency, onOpen }: { budget: LedgerBudget; curren
       <button type="button" onClick={onOpen}>
         <span className="head">
           <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
-          <span className="name"><b>{budget.category}</b><small>{over ? `${money(budget.spentMinor - budget.budgetMinor, currency)} over` : `${money(budget.remainingMinor, currency)} left`}</small></span>
-          <span className="share">{share}%</span>
+          <span className="name"><b>{budget.category}</b><small>{over ? `${brief(budget.spentMinor - budget.budgetMinor, currency)} over` : `${brief(budget.remainingMinor, currency)} left`}</small></span>
+          <span className="share">{usedShare(budget.spentMinor, budget.budgetMinor)}</span>
         </span>
         <span className="bar"><b style={{ width: `${Math.min(100, share)}%` }} /></span>
-        <span className="of">{money(budget.spentMinor, currency)} of {plain(budget.budgetMinor)}</span>
+        <span className="of">{brief(budget.spentMinor, currency)} of {brief(budget.budgetMinor, "").trim()}</span>
       </button>
     </li>
   );

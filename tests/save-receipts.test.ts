@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { talksOfSaving, voiceDelivery } from "@/lib/ai/voice";
 import { converse } from "@/lib/conversation/turn";
-import { confirmReason, handleAction, type ActionContext } from "@/lib/finance/action-router";
+import { confirmReason, handleAction, unusuallyBig, type ActionContext } from "@/lib/finance/action-router";
+import type { TransactionRecord } from "@/lib/finance/types";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { decidePending } from "@/lib/finance/pending";
 import type { FinanceAction } from "@/lib/finance/schemas";
@@ -100,14 +101,13 @@ describe("a chat answer to a spend", () => {
     expect(await active()).toHaveLength(1);
   });
 
-  it("an item Alfred can't place is asked about, never answered as chat", async () => {
+  it("an item Alfred can't place is saved under Misc, never answered as chat", async () => {
     const { say, active, chatOnly } = setup();
     const reply = await say("gizmo 7");
     expect(chatOnly).toHaveBeenCalled();
-    expect(reply.kind).toBe("confirm");
-    expect(reply.text).toMatch(/^Save this\?\nGH₵7\.00 · Misc · Gizmo · /);
-    expect(reply.receipts).toBeUndefined();
-    expect(await active()).toEqual([]);
+    expect(reply.kind).toBe("text");
+    expect(reply.receipts?.[0]).toMatchObject({ item: "Gizmo", amount: "7.00", category: "Misc" });
+    expect(await active()).toHaveLength(1);
   });
 });
 
@@ -125,6 +125,17 @@ describe("one rule for asking first", () => {
     expect(rule({ drafts: [draft({ date: "2026-11-29" })] })).toBe("not_today");
     expect(rule({ repeats: 1 })).toBe("repeat");
     expect(rule({ alwaysAsk: true })).toBe("asked");
+    expect(rule({ big: 1 })).toBe("unusually_big");
+  });
+
+  it("calls an amount unusually big from their own history", () => {
+    const row = (amount: string) => ({ status: "active", type: "expense", currency: "GHS", amount }) as unknown as TransactionRecord;
+    const spend = (amount: string) => [draft({}), { ...draft(), amount }].slice(1);
+    const usual = [row("40.00"), row("120.00"), row("300.00")];
+    expect(unusuallyBig(spend("2900.00"), usual)).toHaveLength(0);
+    expect(unusuallyBig(spend("3000.01"), usual)).toHaveLength(1);
+    expect(unusuallyBig(spend("999999.99"), [row("5.00")])).toHaveLength(0);
+    expect(unusuallyBig(spend("1000000.00"), [row("5.00")])).toHaveLength(1);
   });
 
   const save = (ctx: ActionContext, over: Partial<{ currency: string; date: string | null; amount: string }> = {}, explicit = true) => handleAction({
