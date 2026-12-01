@@ -4,6 +4,7 @@ import { talksOfSaving } from "@/lib/ai/voice";
 import type { ChatMessageRecord } from "@/lib/accounts/messages";
 import { asksEitherOr, handleAction, justRemoved, type ActionContext } from "@/lib/finance/action-router";
 import { basicQuestion } from "@/lib/finance/basic-questions";
+import { soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { withoutCrisis } from "@/lib/finance/context";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { decidePending } from "@/lib/finance/pending";
@@ -157,5 +158,26 @@ describe("crisis messages in history", () => {
       message("assistant", "Saved tea, GH₵6.00."),
     ]);
     expect(kept.map((item) => item.body)).toEqual(["tea 6", "Saved tea, GH₵6.00."]);
+  });
+
+  it("take every safety check with them, so a later reply doesn't ask again once they're fine", () => {
+    const message = (role: "user" | "assistant", body: string) => ({ id: body, role, body, intent: null }) as unknown as ChatMessageRecord;
+    const kept = withoutCrisis([
+      message("user", "I'm not safe right now"),
+      message("assistant", "I'm really sorry. Please call or text 988, or 911 if you're in danger."),
+      message("user", "Spent 20"),
+      message("assistant", "Mitch, I've noted the $20 spent. But first, you told me earlier you're not safe right now. Have you been able to reach 988?"),
+      message("user", "I'm good."),
+      message("assistant", "Glad to hear it. Is there someone around you right now?"),
+      message("user", "just log it"),
+    ]);
+    expect(kept.map((item) => item.body)).toEqual(["Spent 20", "I'm good.", "just log it"]);
+  });
+});
+
+describe("saying they're not safe", () => {
+  it("gets the helpline straight away", () => {
+    for (const text of ["I'm not safe", "i am not safe right now", "I don't feel safe", "I feel unsafe"]) expect(soundsLikeCrisis(text), text).toBe(true);
+    for (const text of ["is my money safe?", "keep it somewhere safe", "safe 20"]) expect(soundsLikeCrisis(text), text).toBe(false);
   });
 });

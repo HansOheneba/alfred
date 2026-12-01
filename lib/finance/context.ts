@@ -19,7 +19,7 @@ import { lookupStep, type Progress } from "@/lib/conversation/steps";
 import { basicQuestion } from "@/lib/finance/basic-questions";
 import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
 import { budgetCommand } from "@/lib/finance/budget-save";
-import { soundsLikeCrisis } from "@/lib/conversation/crisis";
+import { checksOnSafety, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { keepToStatedCurrency, wordsForCurrency } from "@/lib/finance/stated-currency";
 
 export async function interpretWithContext(input: {
@@ -175,15 +175,16 @@ export async function interpretWithContext(input: {
 }
 
 /**
- * History without a crisis message and the reply to it. That reply came from
- * the app, and leaving it in makes later money replies ask after their safety.
+ * History without a crisis message, the reply to it, or any reply checking on
+ * their safety. Left in, every later reply asks after their safety again, even
+ * once they've said they're fine. What they say now always reaches the model.
  */
 export function withoutCrisis(history: ChatMessageRecord[]): ChatMessageRecord[] {
   const kept: ChatMessageRecord[] = [];
   let skipReply = false;
   for (const item of history) {
     if (item.role === "user" && soundsLikeCrisis(item.body)) { skipReply = true; continue; }
-    if (item.role === "assistant" && (skipReply || item.intent === "chat:crisis")) { skipReply = false; continue; }
+    if (item.role === "assistant" && (skipReply || item.intent === "chat:crisis" || checksOnSafety(item.body))) { skipReply = false; continue; }
     skipReply = false;
     kept.push(item);
   }

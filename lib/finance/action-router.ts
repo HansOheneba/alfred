@@ -1309,7 +1309,9 @@ function confirmCreateText(drafts: TransactionDraft[]): string {
   drafts.forEach((draft, index) => {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(
-      `${prefix}${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)} · ${draft.category} · ${draft.description} · ${formatDisplayDate(draft.date)}`,
+      // A payment with no name of its own is named after its category: say it once, not "Misc · Misc".
+      [`${prefix}${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
+        ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
   });
   lines.push("", "Confirm or cancel.");
