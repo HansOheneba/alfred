@@ -1,3 +1,5 @@
+import { lunchUnits } from "@/lib/finance/example-money";
+
 /** Home's first-month checklist: three steps that tick themselves from what's saved. */
 
 export type SetupStep = {
@@ -40,7 +42,9 @@ const ONE_TO_ONE = new Set(["USD", "EUR", "GBP", "CHF", "CAD", "AUD", "NZD", "SG
 /** Three things to tap that fill Tell Alfred in: a spend, a payday and a bill, sized for their currency. */
 export function setupExamples(currency: string): string[] {
   const code = currency.toUpperCase();
-  const [lunch, pay, show] = LARGE.has(code) ? [2_500, 400_000, 4_500] : ONE_TO_ONE.has(code) ? [12, 3_000, 15] : [25, 4_000, 45];
+  const [pay, show] = LARGE.has(code) ? [400_000, 4_500] : ONE_TO_ONE.has(code) ? [3_000, 15] : [4_000, 45];
+  // Lunch comes from the same table as chat's examples, so Home and chat agree.
+  const lunch = lunchUnits(code);
   const n = (value: number) => value.toLocaleString("en-US");
   return [`Spent ${n(lunch)} on lunch`, `Got paid ${n(pay)}`, `Netflix ${n(show)}`];
 }

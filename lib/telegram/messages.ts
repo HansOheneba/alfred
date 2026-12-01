@@ -2,6 +2,7 @@ import { DASHBOARD_URL } from "@/lib/config";
 import { AuthError, AiError, ConfigError, DatabaseError, SheetsError } from "@/lib/errors";
 import { categoryList } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, formatRange, monthRange, type DateRange } from "@/lib/finance/dates";
+import { exampleSpend } from "@/lib/finance/example-money";
 import { formatMinor, toMinor } from "@/lib/finance/money";
 import type { BudgetRecord, SavingsGoalRecord, TransactionRecord } from "@/lib/finance/types";
 import type { BudgetMath } from "@/lib/finance/budgets";
@@ -11,13 +12,6 @@ export const BALANCE_DISCLAIMER =
 
 export const UNLINKED_TEXT = `This Telegram account isn't linked yet. Sign in at ${DASHBOARD_URL}, save this Telegram ID in Settings, then message me again.`;
 
-export const WELCOME_TEXT = `Good to meet you. I'm Alfred, and I look after the money side of things.
-
-Tell me what you spend or earn and I'll keep the books. Ask me where your money is going and I'll tell you honestly, with a suggestion or two.
-
-Try: 'Spent GH₵200 on food yesterday' or 'Where is my money going this month?'
-
-Your dashboard, with the same records and charts, is at ${DASHBOARD_URL}.`;
 
 /** When the model provider has cut Alfred off (no credit, bad key): not the person's fault, and waiting a minute won't help. */
 export const AI_ACCOUNT_TEXT =
@@ -58,12 +52,12 @@ export function userFacingError(error: unknown): string {
   return "Something went wrong before I could finish. If I didn't confirm a result, it wasn't saved.";
 }
 
-export function welcomeText(): string {
-  return WELCOME_TEXT;
-}
+/** Who the copy is for: examples use their currency. */
+export type CopyFor = { currency: string; preferredName?: string };
 
-export function helpText(): string {
-  return WELCOME_TEXT;
+/** "What can you do?": two short sentences. The suggestion chips under it cover the rest. */
+export function helpText(person: CopyFor): string {
+  return `I keep track of what you spend and earn, and tell you honestly where it's going. Just tell me something like '${exampleSpend(person.currency)}.'`;
 }
 
 export const GREETING_TEXT = "Hey. Tell me what you spent or earned, or ask how the month is looking.";

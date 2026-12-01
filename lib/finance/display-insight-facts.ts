@@ -12,6 +12,8 @@ export type DisplayRepeatFact = { description: string; count: number; minor: num
 export type DisplayInsightFacts = {
   ownerId: string; currency: string; range: DateRange; today: string;
   expenseCount: number; spentMinor: number; incomeMinor: number;
+  /** Money-in payments in the range; absent from facts built before it was added. */
+  incomeCount?: number;
   categories: DisplayCategoryFact[]; repeats: DisplayRepeatFact[];
   fees: { count: number; minor: number }; biggest: DisplayExpenseFact | null;
   weekend: { count: number; minor: number };

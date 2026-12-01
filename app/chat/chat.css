@@ -398,6 +398,7 @@
   .alfred-production-chat-month dt { color:var(--muted); }
   .alfred-production-chat-month dd { margin:0; color:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .alfred-production-chat-month dd.is-income { color:var(--income); }
+  .alfred-production-chat-monthEmpty { padding:20px; color:var(--muted); font-size:14px; line-height:20px; letter-spacing:-.1px; }
   .alfred-production-chat-worth { padding:4px 20px; list-style:none; }
   .alfred-production-chat-worth > li { display:flex; flex-direction:column; gap:2px; padding:14px 0; }
   .alfred-production-chat-worth > li + li { border-top:1px solid var(--line); }

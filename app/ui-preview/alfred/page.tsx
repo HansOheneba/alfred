@@ -8,6 +8,7 @@ import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import type { ThreadMessage } from "@/lib/accounts/thread";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { Ledger, LedgerBudget } from "@/lib/web/ledger";
+import { helpText } from "@/lib/telegram/messages";
 
 const message = (id: string, role: ThreadMessage["role"], text: string, createdAt: string, extra: Partial<ThreadMessage> = {}): ThreadMessage => ({ id, role, text, channel: "web", createdAt, clientId: null, ...extra });
 const row = (id: string, date: string, type: LedgerRow["type"], minor: number, category: string, description: string): LedgerRow =>
@@ -26,17 +27,26 @@ const ledger: Ledger = {
 
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
- *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=confirm has a question waiting for Confirm or Cancel. */
-export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+ *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=confirm has a question waiting for Confirm or Cancel;
+ *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency. */
+export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
-  const state = (await searchParams).state;
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string }> }) {
+  const { state, currency: asked } = await searchParams;
+  // ?currency=PLN shows someone who keeps their money in another currency.
+  const currency = asked && /^[A-Z]{3}$/.test(asked) ? asked : "GHS";
+  // A first chat starts with nothing logged this month.
+  const month: Ledger = state === "new" ? { ...ledger, currency, rows: [], budgets: [] }
+    : { ...ledger, currency, rows: ledger.rows.map((item) => ({ ...item, currency })), budgets: ledger.budgets.map((item) => ({ ...item, currency })) };
   const choices: ChatChoice[][] = state === "problems" ? [[{ label: "GHS 30", choice: "amount:30" }, { label: "GHS 300", choice: "amount:300" }]] : [];
   const receipt = (transactionId: string, item: string, amount: string, category: string) => ({ transactionId, item, amount, currency: "GHS", category, date: "2026-11-29" });
-  const messages = state === "new" ? [] : state === "saved" ? [
+  const messages = state === "help" ? [
+    message("h1", "user", "What can you do?", "2026-11-29T09:12:00.000Z"),
+    message("h2", "assistant", helpText({ currency }), "2026-11-29T09:12:20.000Z"),
+  ] : state === "new" ? [] : state === "saved" ? [
     message("s1", "user", "yam 14", "2026-11-29T08:02:00.000Z"),
     message("s2", "assistant", "Recorded: GHS 14.00 — Food\nToday · Expense\n\nYour spending for the month is now GHS 5,134.00.", "2026-11-29T08:02:05.000Z", { receipts: [receipt("r1", "Yam", "14.00", "Food")] }),
     message("s3", "user", "okada 7", "2026-11-29T08:30:00.000Z"),
@@ -60,7 +70,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" initialMessages={messages} initialChoices={choices} ledger={ledger} financialsEmpty={false} currency="GHS" today="2026-11-29" />
+        <ChatPanel ownerId="study" name="Ama" currency={currency} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" />
       </ChatShell>
     </ChatDraftProvider>
   );

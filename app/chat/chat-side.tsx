@@ -22,16 +22,20 @@ export function worthALook(context: ChatContext): { title: string; detail: strin
 /** Web only, from "Web / Ask Alfred": the month so far and anything worth a look, beside the conversation. */
 export function ChatSide({ context }: { context: ChatContext | null }) {
   if (!context) return <ChatSideSkeleton />;
-  const { incomeMinor, spentMinor } = context.month;
+  const { incomeMinor, spentMinor, count } = context.month;
+  // Older cached contexts have no count; nothing in and nothing out means nothing logged.
+  const empty = count === undefined ? incomeMinor === 0 && spentMinor === 0 : count === 0;
   const items = worthALook(context);
   return (
     <aside className="alfred-production-chat-side" aria-label="Your month">
       <h2>This month so far</h2>
-      <dl className="alfred-production-chat-sideCard alfred-production-chat-month">
-        <div><dt>Money in</dt><dd className="is-income">{money(incomeMinor, context.currency)}</dd></div>
-        <div><dt>Spent</dt><dd>{money(spentMinor, context.currency)}</dd></div>
-        <div><dt>Left</dt><dd>{money(incomeMinor - spentMinor, context.currency)}</dd></div>
-      </dl>
+      {empty
+        ? <p className="alfred-production-chat-sideCard alfred-production-chat-monthEmpty">Nothing logged yet this month.</p>
+        : <dl className="alfred-production-chat-sideCard alfred-production-chat-month">
+          <div><dt>Money in</dt><dd className="is-income">{money(incomeMinor, context.currency)}</dd></div>
+          <div><dt>Spent</dt><dd>{money(spentMinor, context.currency)}</dd></div>
+          <div><dt>Left</dt><dd>{money(incomeMinor - spentMinor, context.currency)}</dd></div>
+        </dl>}
       {items.length ? <>
         <h2>Worth a look</h2>
         <ul className="alfred-production-chat-sideCard alfred-production-chat-worth">

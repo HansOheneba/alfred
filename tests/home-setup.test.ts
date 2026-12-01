@@ -38,7 +38,7 @@ describe("Home setup checklist", () => {
   });
 
   it("sizes the examples for the currency", () => {
-    expect(setupExamples("PLN")).toEqual(["Spent 25 on lunch", "Got paid 4,000", "Netflix 45"]);
+    expect(setupExamples("PLN")).toEqual(["Spent 40 on lunch", "Got paid 4,000", "Netflix 45"]);
     expect(setupExamples("usd")).toEqual(["Spent 12 on lunch", "Got paid 3,000", "Netflix 15"]);
     expect(setupExamples("NGN")[1]).toBe("Got paid 400,000");
   });
