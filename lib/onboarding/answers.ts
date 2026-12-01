@@ -35,6 +35,8 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const checkIn = z.strictObject({ enabled: z.boolean(), time });
 
 export const onboardingAnswersSchema = z.strictObject({
+  /** What Alfred calls them, the first question. Empty or left out when they skip it. */
+  preferredName: z.string().trim().max(80).optional(),
   /** The money they use day to day, the first question. Older clients leave it out. */
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
   incomeBracket: z.enum(INCOME_BRACKETS),

@@ -66,9 +66,12 @@ describe("installed app launch at /", () => {
 describe("signed-in reads", () => {
   it("verifies the session from its claims without an Auth server round trip", async () => {
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email } } });
-    expect(await getAuthUser()).toEqual({ ...user, hasPassword: false });
+    expect(await getAuthUser()).toEqual({ ...user, hasPassword: false, googleFirstName: "" });
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email, user_metadata: { has_password: true } } } });
-    expect(await getAuthUser()).toEqual({ ...user, hasPassword: true });
+    expect(await getAuthUser()).toEqual({ ...user, hasPassword: true, googleFirstName: "" });
+    // A Google sign-up carries its first name, for onboarding's "What should Alfred call you?".
+    mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email, app_metadata: { provider: "google" }, user_metadata: { full_name: "Mitch Ivan" } } } });
+    expect(await getAuthUser()).toEqual({ ...user, hasPassword: false, googleFirstName: "Mitch" });
     mocks.getClaims.mockResolvedValue({ data: null });
     expect(await getAuthUser()).toBeNull();
   });
