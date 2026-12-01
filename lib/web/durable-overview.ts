@@ -4,7 +4,7 @@ import { RANGE_LABELS, buildSankeyModel, monthlySeries, presetRange, weeklyPace,
 import { addDays } from "@/lib/finance/dates";
 import type { OverviewReport, OverviewSummary } from "./overview-summary";
 import { overviewYearRange, sortMonthCategories, type MonthCategories } from "./overview-summary";
-import type { OverviewTransactionQuery } from "./overview-transactions";
+import { searchTerms, type OverviewTransactionQuery } from "./overview-transactions";
 
 const array = (select: string) => `coalesce((select jsonb_agg(to_jsonb(item)) from (${select}) item),'[]'::jsonb)`;
 export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5::jsonb as value), ledger as materialized (
@@ -21,7 +21,8 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
-    and (options.value#>>'{query,search}'='' or position(options.value#>>'{query,search}' in r.payload->>'descriptionSearch')>0 or position(options.value#>>'{query,search}' in r.payload->>'categorySearch')>0)
+    and not exists (select 1 from jsonb_to_recordset(coalesce(options.value#>'{query,terms}','[]'::jsonb)) as term(text text,minor bigint)
+      where position(term.text in r.payload->>'descriptionSearch')=0 and position(term.text in r.payload->>'categorySearch')=0 and r.amount_minor is distinct from term.minor)
 ), selected as (
   select * from matching cross join options order by case options.value#>>'{query,sort}' when 'date-asc' then rank_date_asc when 'date-desc' then rank_date_desc when 'amount-asc' then rank_amount_asc else rank_amount_desc end
   limit 15 offset (select (value->>'offset')::integer from options)
@@ -74,7 +75,7 @@ export type DurableOverviewFacts = {
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
  const periods = (Object.keys(RANGE_LABELS) as RangePreset[]).map(key => ({ key, ...presetRange(key,today) }));
  const pace = weeklyPace([],today,"GHS");
- return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort, categories: query.categories ?? [], paid: query.paid ?? [] }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
+ return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), terms: searchTerms(query.filters.search), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort, categories: query.categories ?? [], paid: query.paid ?? [] }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
 }
 export async function readDurableOverview(settings: SupabaseSettings, profile: UserProfile, today: string, query: OverviewTransactionQuery): Promise<DurableBundle<DurableOverviewFacts> | null> {
  return tryReadDurableBundle<DurableOverviewFacts>(settings,profile.profileId,DURABLE_OVERVIEW_SQL,[profile.currency,today,JSON.stringify(durableOverviewOptions(today,query))]);
