@@ -20,6 +20,7 @@ import { StatsPanel } from "@/app/chat/stats-panel";
 import { ChatSide } from "@/app/chat/chat-side";
 import { dayName, money } from "@/app/components/money-format";
 import { AlfredMark } from "@/app/components/app-shell";
+import { Icon } from "@/app/onboarding/parts";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
@@ -72,14 +73,18 @@ function useOnline(): boolean {
   }, () => navigator.onLine, () => true);
 }
 
-/** What a reply saved, one line each, read back from the save: "Okada · GHS 7.00 · Transport". */
+/** What a reply saved, read back from the save: a small card per payment, "Okada · GHS 7.00 · Transport". */
 function Receipts({ receipts, onUndo }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void }) {
   return (
     <ul className="alfred-production-chat-receipts" aria-label="Saved">
       {receipts.map((receipt, index) => (
-        <li key={receipt.transactionId}>
-          <span>{receipt.item} · {money(Math.round(Number(receipt.amount) * 100), receipt.currency)} · {receipt.category}</span>
-          {onUndo && index === receipts.length - 1 ? <button type="button" onClick={onUndo}>Undo</button> : null}
+        <li key={receipt.transactionId} className="alfred-production-chat-receipt" style={{ animationDelay: `${index * 60}ms` }}>
+          <span className="alfred-production-chat-receiptMark"><Icon name="check" /></span>
+          <span className="alfred-production-chat-receiptText">
+            <strong>{receipt.item}</strong>
+            <span>{money(Math.round(Number(receipt.amount) * 100), receipt.currency)} · {receipt.category}</span>
+          </span>
+          {onUndo && index === receipts.length - 1 ? <button type="button" className="alfred-production-chat-receiptUndo" onClick={onUndo}>Undo</button> : null}
         </li>
       ))}
     </ul>

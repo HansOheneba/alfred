@@ -405,8 +405,19 @@
   /* The month is beside the conversation, so there's no Context button in the top bar */
   .alfred-app.alfred-app-redesign .alfred-headerContext.alfred-button { display:none; }
 }
-.alfred-production-chat-receipts { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.alfred-production-chat-receipts li { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.alfred-production-chat-receipts button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
-.alfred-production-chat-receipts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* What a reply saved: a toast-like card per payment, under the reply. */
+.alfred-production-chat-receipts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.alfred-production-chat-receipt { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; min-width: 240px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 24px -12px rgba(20, 14, 48, .22), 0 1px 2px rgba(20, 14, 48, .06); box-sizing: border-box; animation: alfred-receipt-in .42s var(--ease-out) both; }
+.alfred-production-chat-receiptMark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--success); color: var(--surface); font-size: 16px; animation: alfred-receipt-mark .5s var(--ease-out) .12s both; }
+.alfred-production-chat-receiptMark svg { width: 16px; height: 16px; }
+.alfred-production-chat-receiptText { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.alfred-production-chat-receiptText strong { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alfred-production-chat-receiptText span { font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alfred-production-chat-receiptUndo { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.alfred-production-chat-receiptUndo:hover { background: color-mix(in srgb, var(--accent) 16%, var(--accent-soft)); }
+.alfred-production-chat-receiptUndo:active { transform: scale(.96); }
+.alfred-production-chat-receiptUndo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes alfred-receipt-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes alfred-receipt-mark { from { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .alfred-production-chat-receipt, .alfred-production-chat-receiptMark { animation: none; } }
 .alfred-production-chat-notSaved { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--muted); }
