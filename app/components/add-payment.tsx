@@ -140,7 +140,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
 
   const title = editing ? "Edit payment" : "New transaction";
   return (
-    <Page label={title}>
+    <Page label={title} onEscape={onClose}>
       <div className="top start">
         <button type="button" className="round big" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
         <h2>{title}</h2>

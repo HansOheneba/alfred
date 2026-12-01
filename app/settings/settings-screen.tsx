@@ -294,7 +294,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
   const [error, setError] = useState("");
   const changed = name.trim() !== savedName && name.trim().length > 0;
   return (
-    <Page label="Your profile">
+    <Page label="Your profile" onEscape={onBack}>
       <Top title="Your profile" onBack={onBack} />
       <div className="photo"><span className="avatar big" aria-hidden="true">{initials(name, email)}</span></div>
       <label className="field-block">
@@ -368,7 +368,7 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
 
   const waiting = sentTo !== "" && sentTo === clean;
   return (
-    <Page label="Change email">
+    <Page label="Change email" onEscape={onBack}>
       <Top title="Change email" onBack={onBack} />
       <label className="field-block">
         <span>New email</span>
@@ -433,7 +433,7 @@ function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: ()
   };
 
   return (
-    <Page label={title}>
+    <Page label={title} onEscape={onBack}>
       <Top title={title} onBack={onBack} />
       <Secret label="New password" value={password} shown={shown.first} onChange={setPassword} onShow={() => setShown({ ...shown, first: !shown.first })} autoFocus rules={<PasswordRules password={password} />} />
       <Secret label="Type it again" value={again} shown={shown.second} onChange={setAgain} onShow={() => setShown({ ...shown, second: !shown.second })} />
@@ -482,7 +482,7 @@ function CurrencyPage({ value, onBack, onPick }: { value: string; onBack: () => 
   const codes = search.trim() ? findCurrencies(all, search, 8) : [...new Set([picked, ...CURRENCIES])];
   const options = codes.map((code) => ({ value: code, label: capitalised(currencyName(code)), detail: code, lead: flagFor(code) ?? undefined }));
   return (
-    <Page label="Currency">
+    <Page label="Currency" onEscape={onBack}>
       <Top title="Currency" onBack={onBack} />
       <label className="search-block">
         <Icon name="magnifying-glass" />
@@ -521,7 +521,7 @@ function ChoicePage<T extends string>({ title, value, options, onBack, onPick }:
   const [picked, setPicked] = useState(value);
   const [error, setError] = useState("");
   return (
-    <Page label={title}>
+    <Page label={title} onEscape={onBack}>
       <Top title={title} onBack={onBack} />
       <Radios
         label={title}
@@ -618,7 +618,7 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
   };
 
   return (
-    <Page label="Notifications">
+    <Page label="Notifications" onEscape={onBack}>
       <Top title="Notifications" onBack={onBack} />
       <ul className="card">
         <li className="row">
