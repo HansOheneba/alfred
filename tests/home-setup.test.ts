@@ -25,11 +25,11 @@ describe("Home setup checklist", () => {
     expect(setupDone(setupSteps({ rows: [{ type: "expense" }, { type: "income" }], budgetCount: 1 }))).toBe(true);
   });
 
-  it("opens Tell Alfred with words typed in, and a new budget", () => {
+  it("opens Tell Alfred with words typed in for every step, a budget too", () => {
     const [earn, spend, budget] = setupSteps({ rows: [], budgetCount: 0 });
     expect(decodeURIComponent(earn.href)).toBe("/chat?question=I get paid ");
     expect(decodeURIComponent(spend.href)).toBe("/chat?question=Spent ");
-    expect(budget.href).toBe("/budgets?new=1");
+    expect(decodeURIComponent(budget.href)).toBe("/chat?question=Budget ");
   });
 
   it("greets by first name, or without one", () => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
@@ -12,6 +12,7 @@ import { setHomeScreen } from "@/app/settings/actions";
 import { useDeviceNotifications, type DeviceNotifications } from "@/app/settings/device-notifications";
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
+import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
@@ -19,10 +20,8 @@ import "./settings-screen.css";
 
 type Screen = "profile" | "email" | "password" | "currency" | "notifications" | "start-screen" | "appearance" | "delete";
 
-const CURRENCIES = [
-  ["GHS", "Ghana cedi"], ["USD", "US dollar"], ["EUR", "Euro"], ["GBP", "British pound"],
-  ["NGN", "Nigerian naira"], ["KES", "Kenyan shilling"], ["ZAR", "South African rand"], ["CAD", "Canadian dollar"],
-] as const;
+/** The currencies listed before any search; any other is a search away. */
+const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
 
 export const STRENGTHS: { value: ReminderStrength; label: string; detail: string }[] = [
   { value: "gentle", label: "Gentle", detail: "Once" },
@@ -147,13 +146,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
       {screen === "password" ? <PasswordPage adding={!hasPassword} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
       {screen === "currency" ? (
-        <ChoicePage
-          title="Currency"
-          value={settings.currency}
-          options={[...new Set([settings.currency, ...CURRENCIES.map(([code]) => code)])].map((code) => ({ value: code, label: CURRENCIES.find(([item]) => item === code)?.[1] ?? code, detail: code }))}
-          onBack={close}
-          onPick={(currency) => save({ currency })}
-        />
+        <CurrencyPage value={settings.currency} onBack={close} onPick={(currency) => save({ currency })} />
       ) : null}
       {screen === "notifications" ? (
         <NotificationsPage
@@ -480,6 +473,44 @@ function Secret({ label, value, shown, onChange, onShow, autoFocus, rules }: { l
   );
 }
 
+/** Currency: the usual few with their flags, and a search across every currency, as in onboarding. */
+function CurrencyPage({ value, onBack, onPick }: { value: string; onBack: () => void; onPick: (value: string) => Promise<string> }) {
+  const [picked, setPicked] = useState(value);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const all = useMemo(() => allCurrencies(CURRENCIES), []);
+  const codes = search.trim() ? findCurrencies(all, search, 8) : [...new Set([picked, ...CURRENCIES])];
+  const options = codes.map((code) => ({ value: code, label: capitalised(currencyName(code)), detail: code, lead: flagFor(code) ?? undefined }));
+  return (
+    <Page label="Currency">
+      <Top title="Currency" onBack={onBack} />
+      <label className="search-block">
+        <Icon name="magnifying-glass" />
+        <input type="search" value={search} placeholder="Search currencies" aria-label="Search currencies" autoComplete="off" onChange={(event) => setSearch(event.target.value)} />
+      </label>
+      {options.length ? (
+        <Radios
+          label="Currency"
+          value={picked}
+          options={options}
+          onPick={async (next) => {
+            const before = picked;
+            setPicked(next);
+            setSearch("");
+            setError("");
+            const problem = await onPick(next);
+            if (problem) {
+              setPicked(before);
+              setError(problem);
+            }
+          }}
+        />
+      ) : <p className="empty">No currency matches “{search.trim()}”.</p>}
+      <Problem text={error} />
+    </Page>
+  );
+}
+
 function ChoicePage<T extends string>({ title, value, options, onBack, onPick }: {
   title: string;
   value: T;
@@ -512,13 +543,14 @@ function ChoicePage<T extends string>({ title, value, options, onBack, onPick }:
   );
 }
 
-function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: { value: T; label: string; detail?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
+function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: { value: T; label: string; detail?: string; lead?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
   return (
     <ul className="card" role="radiogroup" aria-label={label}>
       {options.map((option) => (
         <li key={option.value}>
           <button type="button" className="row slim" role="radio" aria-checked={option.value === value} disabled={disabled} onClick={() => onPick(option.value)}>
             <span className="radio" aria-hidden="true" />
+            {option.lead ? <span className="flag" aria-hidden="true">{option.lead}</span> : null}
             <span className="label">{option.label}</span>
             {option.detail ? <span className="value">{option.detail}</span> : null}
           </button>

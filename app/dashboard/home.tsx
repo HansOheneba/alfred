@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import { AddPayment, PaymentForm } from "@/app/components/add-payment";
+import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { markFor, money, plain, signed, whole } from "@/app/components/money-format";
@@ -82,9 +82,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
   const first = monthly[0]?.month ?? thisMonth;
   const [month, setMonth] = useState(thisMonth);
   const [picking, setPicking] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const used = (monthCategories[thisMonth] ?? []).map((item) => item.category);
-  const methods = [...new Set(recent.map((row) => row.paymentMethod.trim()).filter(Boolean))];
 
   const totals = monthly.find((item) => item.month === month) ?? { income: 0, spent: 0 };
   const left = totals.income - totals.spent;
@@ -131,7 +128,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
         </div>
       </header> : null}
 
-      {settingUp ? <SetUp name={name} steps={steps} currency={currency} onMyself={() => setAdding(true)} /> : <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>
+      {settingUp ? <SetUp name={name} steps={steps} currency={currency} /> : <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>
         <div className="hero-main">
         <div className="left">
           <span className="label">{month === thisMonth ? "Left this month" : `Left in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
@@ -225,13 +222,12 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
       {investments && investments.items.length ? <Investments value={investments} currency={investments.currency ?? "GHS"} /> : null}
 
-      {/* Nothing logged yet: the checklist offers both ways in, so there's no Add transaction. */}
+      {/* Nothing logged yet: the checklist leads into chat, so there's no Add transaction. */}
       {hasPayments ? (
         <div className="add-slot">
           <AddPayment />
         </div>
       ) : null}
-      {adding ? <div className="alfred-add"><PaymentForm currency={currency} today={today} used={used} methods={methods} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); router.refresh(); }} /></div> : null}
 
       {picking ? <MonthPicker month={month} first={first} last={thisMonth} onPick={(value) => { setMonth(value); setPicking(false); }} onClose={() => setPicking(false)} /> : null}
     </div>
@@ -400,7 +396,7 @@ function Investments({ value, currency }: { value: HomeInvestments; currency: st
 const STEP_ICON = { earned: "hand-coins", spent: "receipt", budgeted: "chart-pie-slice" } as const;
 
 /** A new account's Home: three steps that tick themselves, and things to say to get going. */
-function SetUp({ name, steps, currency, onMyself }: { name: string; steps: SetupStep[]; currency: string; onMyself: () => void }) {
+function SetUp({ name, steps, currency }: { name: string; steps: SetupStep[]; currency: string }) {
   const done = steps.filter((step) => step.done).length;
   return (
     <section className="setup" aria-labelledby="home-setup">
@@ -418,7 +414,6 @@ function SetUp({ name, steps, currency, onMyself }: { name: string; steps: Setup
                 <span className="label">{step.label}</span>
                 {step.done ? <span className="sr-only">Done</span> : <Icon name="caret-right" className="i go" />}
               </Link>
-              {step.key === "spent" && !step.done ? <button type="button" className="myself" onClick={onMyself}>Add it myself</button> : null}
             </li>
           ))}
         </ol>

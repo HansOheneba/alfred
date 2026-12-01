@@ -21,15 +21,17 @@ const WAYS = ["MoMo", "Cash", "Bank", "Card"];
 
 /** Where every + and "Add transaction" goes: chat, with the message box ready to type in. */
 export const TELL_ALFRED = "/chat?focus=1";
+/** From Activity, chat also offers "Fill it in myself" under the message box. */
+export const ADD_FROM_ACTIVITY = "/chat?focus=1&from=activity";
 
 /**
  * The floating "Add transaction" button. It opens chat; filling a payment in by
  * hand is the quiet "Fill it in myself" link under the message box there.
  */
-export function AddPayment() {
+export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
   return (
     <div className="alfred-add">
-      <Link href={TELL_ALFRED} className="fab"><Icon name="plus" />Add transaction</Link>
+      <Link href={href} className="fab"><Icon name="plus" />Add transaction</Link>
     </div>
   );
 }

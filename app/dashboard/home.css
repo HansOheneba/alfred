@@ -304,8 +304,6 @@
 .alfred-home .step .go{font-size:18px;color:var(--faint,var(--muted))}
 .alfred-home .steps .done .mark{background:var(--success);color:var(--surface)}
 .alfred-home .steps .done .label{color:var(--muted)}
-.alfred-home .steps .myself{flex:none;height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong);color:var(--ink);font:inherit;font-size:12px;line-height:16px;font-weight:500;cursor:pointer;transition:transform .15s var(--ease-out,ease-out)}
-.alfred-home .steps .myself:active{transform:scale(.96)}
 .alfred-home .examples{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .alfred-home .examples a{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border-radius:999px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-size:13px;line-height:16px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background .2s,transform .15s var(--ease-out,ease-out)}
 .alfred-home .examples a .i{font-size:16px;color:var(--accent)}
@@ -330,4 +328,3 @@
   .alfred-home .budgets-ready{padding:14px 20px}
 }
 @media (prefers-reduced-motion:reduce){.alfred-home .setup-track b,.alfred-home .step .mark{transition:none}}
-@media (max-width:760px){.alfred-home .steps li:has(.myself) .go{display:none}}

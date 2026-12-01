@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 
 import { BUDGET_PICKS, INCOME_BRACKETS, bracketFor, type BudgetPick, type IncomeBracket } from "@/lib/onboarding/answers";
 import { ICONS, type IconName } from "./icons";
+import { allCurrencies, capitalised, currencyName, flagFor } from "@/lib/finance/currency-names";
 
 export type Cat = "groceries" | "transport" | "eating" | "rent" | "utilities" | "data" | "income" | "invest" | "other";
 
@@ -75,25 +76,6 @@ export type CurrencyAnswer = { code: string; label: string };
 /** The first few people in Alfred use most; any other currency is a search away. */
 const COMMON_CURRENCIES = ["USD", "GHS", "NGN"];
 
-/** The flag of the country a currency belongs to: its code starts with the country's letters (USD is US, GHS is GH). Shared currencies such as XOF have none. */
-function flagFor(code: string): string | null {
-  if (!/^[A-Z]{3}$/.test(code) || code.startsWith("X")) return null;
-  return String.fromCodePoint(...[...code.slice(0, 2)].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
-}
-
-/** The names Alfred uses elsewhere, as in Settings. */
-const OWN_NAMES: Record<string, string> = { GHS: "Ghana cedi", USD: "US dollar", NGN: "Nigerian naira", KES: "Kenyan shilling", GBP: "British pound", EUR: "Euro" };
-
-function currencyName(code: string): string {
-  if (OWN_NAMES[code]) return OWN_NAMES[code];
-  let name = code;
-  try { name = new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code; } catch { /* keep the code */ }
-  // "South African Rand" reads as "South African rand", like "US dollar".
-  const words = name.split(" ");
-  if (words.length > 1 && /^[A-Z][a-z]+$/.test(words[words.length - 1])) words[words.length - 1] = words[words.length - 1].toLowerCase();
-  return words.join(" ");
-}
-const capitalised = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
 /** "First, which money do you use day to day?" ("Onboarding v2 / 0b Currency"). */
 export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) => void }) {
@@ -103,8 +85,7 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
   const { phase, leave } = useLeave(onDone);
   const locked = phase !== "";
   const all = useMemo(() => {
-    const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : COMMON_CURRENCIES;
-    return codes.map((code) => ({ code, name: capitalised(currencyName(code)) }));
+    return allCurrencies(COMMON_CURRENCIES).map((code) => ({ code, name: capitalised(currencyName(code)) }));
   }, []);
   const term = find.trim().toLowerCase();
   const found = term ? all.filter((item) => item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term)).slice(0, 6) : [];
