@@ -74,7 +74,7 @@ export async function interpretWithContext(input: {
   const cue: ChatCue = {
     offTopicTurn: offTopicStreak(ownHistory) + 1,
     history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: item.body.slice(0, 400) })),
-    snapshot: snapshotLine(reporting, input.profile, input.now),
+    snapshot: snapshotLine(reporting, input.profile, input.now, input.text),
     attention: reporting.attention,
   };
   let interpreted: InterpretedAction;
@@ -183,7 +183,15 @@ export function offTopicStreak(history: ChatMessageRecord[]): number {
   return streak;
 }
 
-function snapshotLine({ transactions, attention }: { transactions: TransactionRecord[]; attention: AttentionSummary | null }, profile: UserProfile, now: Date): string {
+/** Words that mean the person is asking about their accounts or what's left to do, so the Needs attention count is worth saying. */
+const ACCOUNTS_ASK = /\b(?:accounts?|attention|balances?|sort(?:ed|ing)?|to-?do|anything (?:else|left)|what(?:'s| is) (?:left|pending|waiting)|needs? (?:doing|me|sorting))\b/i;
+
+/** Whether this message asks about accounts or what's left to do. Otherwise the Needs attention count stays out of chat, so it isn't repeated every reply. */
+export function asksAboutAccounts(text: string): boolean {
+  return ACCOUNTS_ASK.test(text);
+}
+
+function snapshotLine({ transactions, attention }: { transactions: TransactionRecord[]; attention: AttentionSummary | null }, profile: UserProfile, now: Date, text = ""): string {
   const today = zonedYmd(now, profile.timezone);
   const expenses = transactions.filter(
     (item) => item.status === "active" && item.type === "expense" && item.currency === profile.currency,
@@ -194,7 +202,7 @@ function snapshotLine({ transactions, attention }: { transactions: TransactionRe
   const todayText = todayRows.length
     ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses`
     : "nothing logged today yet";
-  return `Today: ${todayText}. This month so far: ${formatMinor(sum(month), profile.currency)} spent.${attention ? ` ${attentionLine(attention)}` : ""}`;
+  return `Today: ${todayText}. This month so far: ${formatMinor(sum(month), profile.currency)} spent.${attention && asksAboutAccounts(text) ? ` ${attentionLine(attention)}` : ""}`;
 }
 
 /** What the Accounts page lists under Needs attention, in words Alfred can repeat. */

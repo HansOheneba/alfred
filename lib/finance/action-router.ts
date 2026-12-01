@@ -371,11 +371,13 @@ async function createTransactions(
   const drafts = await inOwnCurrency(normalized.drafts, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
   if (!drafts) return { kind: "text", text: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
   normalized.drafts = drafts;
-  const needsConfirm = ctx.confirmTransactions === "always" || !action.explicit;
+  // A straight save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
+  const repeats = action.explicit ? alreadySaved(normalized.drafts, await listOwn(ctx)) : [];
+  const needsConfirm = ctx.confirmTransactions === "always" || !action.explicit || repeats.length > 0;
   if (needsConfirm) {
     return saveConfirmation(
       ctx,
-      confirmCreateText(normalized.drafts),
+      repeats.length > 0 ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts),
       {
         type: "create_transaction",
         originUpdateId: String(ctx.updateId),
@@ -713,8 +715,9 @@ async function overview(
   }
   const balances = await bankBalanceLines(ctx);
   if (balances.length > 0) {
-    lines.push("", balances[0]?.startsWith("Latest provider message snapshots") ? "Balances from your latest bank texts:" : "Reported account balances:", ...balances);
-    lines.push("", "The totals come from recorded transactions; the balances come from your bank texts.");
+    const fromTexts = balances[0]?.startsWith("Latest provider message snapshots");
+    lines.push("", fromTexts ? "Balances from your latest bank texts:" : "Account balances:", ...balances);
+    lines.push("", fromTexts ? "The totals come from recorded transactions; the balances come from your bank texts." : "The totals come from recorded transactions; the balances are the ones your accounts last showed.");
   } else lines.push("", BALANCE_DISCLAIMER);
   const chart = categoryChart(expenses, ctx.profile.currency);
   return chart ? { kind: "text", text: lines.join("\n"), chart } : { kind: "text", text: lines.join("\n") };
@@ -770,9 +773,10 @@ async function history(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const resolved = resolveRange(action, today);
   if (!resolved.ok) return { kind: "text", text: resolved.message };
-  const type = undefined;
+  const type = action.kind === "spending" ? "expense" as const : action.kind === "income" ? "income" as const : undefined;
   const category = action.category
-    ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense") ?? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "income")
+    ? (type !== "income" ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense") : null)
+      ?? (type !== "expense" ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "income") : null)
     : null;
   if (action.category && !category) {
     return { kind: "text", text: "I don't know that category for income or expenses." };
@@ -785,10 +789,11 @@ async function history(
   }).sort((left, right) => right.transactionDate.localeCompare(left.transactionDate) || right.createdAt.localeCompare(left.createdAt));
   const limit = action.limit ?? 10;
   const shown = rows.slice(0, limit);
+  const noun = type === "expense" ? "spending" : type === "income" ? "income" : "transactions";
   if (shown.length === 0) {
-    return { kind: "text", text: `No recorded transactions from ${formatRangeLabel(resolved.range)}.` };
+    return { kind: "text", text: `No recorded ${noun} from ${formatRangeLabel(resolved.range)}.` };
   }
-  const lines = [`Transactions (${formatRangeLabel(resolved.range)}):`];
+  const lines = [`${type === "expense" ? "Spending" : type === "income" ? "Income" : "Transactions"} (${formatRangeLabel(resolved.range)}):`];
   shown.forEach((item, index) => lines.push(`${index + 1}. ${oneLine(item)}`));
   if (rows.length > shown.length) lines.push(`${rows.length - shown.length} more are not shown.`);
   return { kind: "text", text: lines.join("\n") };
@@ -1216,6 +1221,25 @@ function confirmCreateText(drafts: TransactionDraft[]): string {
   });
   lines.push("", "Confirm or cancel.");
   return lines.join("\n");
+}
+
+/** Saved payments each draft repeats: same day, type, amount, currency and description. */
+export function alreadySaved(drafts: TransactionDraft[], saved: TransactionRecord[]): TransactionRecord[] {
+  const same = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase();
+  const found = new Map<string, TransactionRecord>();
+  for (const draft of drafts) {
+    const match = saved.find((row) => row.status === "active" && row.type === draft.transactionType && row.transactionDate === draft.date
+      && row.currency === draft.currency && toMinor(row.amount) === toMinor(draft.amount)
+      && same(row.description, draft.description));
+    if (match) found.set(match.transactionId, match);
+  }
+  return [...found.values()];
+}
+
+function confirmRepeatText(drafts: TransactionDraft[], repeats: TransactionRecord[]): string {
+  const line = (row: TransactionRecord) => `${formatMoneyAmount(row.amount, row.currency)} · ${row.category} · ${row.description} · ${formatDisplayDate(row.transactionDate)}`;
+  if (drafts.length === 1) return [`You already have this saved:`, line(repeats[0]), "", "Save it again?"].join("\n");
+  return [`Already saved:`, ...repeats.map((row) => `- ${line(row)}`), "", confirmCreateText(drafts)].join("\n");
 }
 
 export async function saveConfirmation(

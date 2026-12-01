@@ -31,6 +31,7 @@ import {
   askedGroupId, describeGroup, fileAndAskNext, groundedOutcome, groupLines, groupQuestion, nextGroup, outcomeWords, SKIP_GROUP, SORT_QUESTION, sortIntent,
   type MovementSorter, type SortGroup, type SortOutcome,
 } from "@/lib/conversation/sorting";
+import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
@@ -96,6 +97,8 @@ type TurnSeen = { actions: string[]; model: string | null };
 async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, options: TurnOptions, seen: TurnSeen): Promise<TurnReply> {
   const step = stepper(ctx.progress);
   step("Reading your message");
+  // Someone who may be in crisis gets a helpline at once, never a model's guess.
+  if (soundsLikeCrisis(text)) return { kind: "text", text: crisisReply(ctx.profile.currency), intent: "chat:crisis" };
   const noticeFocus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, options);
   const closedNotice = Boolean(noticeFocus && !noticeFocus.requiresPurpose);
   const closedSource = closedNotice && noticeFocus ? await deps.bank?.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId) : null;

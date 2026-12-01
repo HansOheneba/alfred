@@ -81,7 +81,7 @@ class ExistingNotificationConnection extends Error {
   }
 }
 
-function usesServerKey(subscription: Subscription, publicKey: string): boolean {
+export function usesServerKey(subscription: Subscription, publicKey: string): boolean {
   const existing = subscription.options?.applicationServerKey;
   if (!existing) return false;
   const expected = publicKeyBytes(publicKey), actual = new Uint8Array(existing);
@@ -123,7 +123,7 @@ export async function connectNotificationDevice(publicKey: string, actions: Noti
 class NotificationRecoveryUnavailable extends Error {
   constructor(){super("Device notifications aren’t ready yet. Your chat choices still work.");}
 }
-async function sendNotificationJson(path: string, method: string, body: unknown, expectedOwner: string) {
+export async function sendNotificationJson(path: string, method: string, body: unknown, expectedOwner: string) {
   const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json", "x-alfred-owner": expectedOwner }, body: JSON.stringify(body) });
   const payload = await response.json().catch(() => null) as { ok?: boolean; deviceId?: string; ownerId?: string; preferences?: unknown; recoveryReady?: boolean } | null;
   if (!response.ok && payload?.recoveryReady === false) throw new NotificationRecoveryUnavailable();
@@ -131,14 +131,14 @@ async function sendNotificationJson(path: string, method: string, body: unknown,
   return payload;
 }
 type DevicePushManager = BrowserRegistration["pushManager"];
-function hostPushManager(): DevicePushManager | undefined {
+export function hostPushManager(): DevicePushManager | undefined {
   return (window as Window & { pushManager?: DevicePushManager }).pushManager;
 }
-function browserCanNotify(): boolean {
+export function browserCanNotify(): boolean {
   return typeof window !== "undefined" && window.isSecureContext && "Notification" in window &&
     (!!hostPushManager() || ("serviceWorker" in navigator && "PushManager" in window));
 }
-async function existingPushManager(): Promise<DevicePushManager | undefined> {
+export async function existingPushManager(): Promise<DevicePushManager | undefined> {
   return hostPushManager() ?? (await navigator.serviceWorker.getRegistration("/"))?.pushManager;
 }
 function confirmedPreferences(value: unknown): NotificationPreferences {

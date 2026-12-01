@@ -132,6 +132,8 @@ export const financeActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("get_transaction_history"),
     ...rangeFields,
+    /** spending for money out only ("my last 5 spends"), income for money in only; null for both. */
+    kind: z.enum(["spending", "income"]).nullable().optional(),
     limit: z.number().int().min(1).max(LIMITS.maxHistory).nullable().optional(),
   }),
   z.object({

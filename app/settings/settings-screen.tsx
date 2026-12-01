@@ -9,6 +9,7 @@ import { Page } from "@/app/components/form-kit";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
 import { setHomeScreen } from "@/app/settings/actions";
+import { useDeviceNotifications } from "@/app/settings/device-notifications";
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
@@ -59,6 +60,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [alertsError, setAlertsError] = useState("");
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
   const [appearance, setAppearance] = useAppearanceChoice();
+  const device = useDeviceNotifications();
 
   /** Saves the whole settings row with a change, the way the server expects it. */
   const save = async (change: Partial<AccountSettings>): Promise<string> => {
@@ -114,9 +116,14 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
           <span className="label" id="budget-alerts-label">Budget alerts</span>
           <button type="button" role="switch" aria-labelledby="budget-alerts-label" aria-checked={budgetAlerts} className="switch-button" onClick={() => void switchBudgetAlerts()}><span className="switch" aria-hidden="true" /></button>
         </li>
+        <li className="row">
+          <Tile tone="other"><SettingsIcon name="bell-ringing" /></Tile>
+          <span className="label" id="device-notifications-label">Notifications</span>
+          <button type="button" role="switch" aria-labelledby="device-notifications-label" aria-checked={device.on} aria-busy={device.busy} className="switch-button" onClick={() => void device.toggle()}><span className="switch" aria-hidden="true" /></button>
+        </li>
         <Row icon="device-mobile" tone="transport" label="Telegram" href="/settings/telegram" />
       </Group>
-      <Problem text={alertsError} />
+      <Problem text={alertsError || device.error} />
 
       <Group title="App">
         <Row icon="house" tone="invest" label="Open to" value={HOMES.find((item) => item.value === home)?.label} onClick={() => setScreen("open-to")} />
