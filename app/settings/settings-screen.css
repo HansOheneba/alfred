@@ -86,7 +86,7 @@
 
 .alfred-prefs .search-block{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--muted);font-size:18px;box-sizing:border-box}
 .alfred-prefs .search-block:focus-within{border:2px solid var(--accent);padding-inline:15px}
-.alfred-prefs .search-block input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+.alfred-prefs .search-block input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
 .alfred-prefs .search-block input::-webkit-search-cancel-button{display:none}
 .alfred-prefs .row .flag{font-size:20px;line-height:20px;flex:none}
 .alfred-prefs .empty{margin:0;padding:16px 4px;font-size:14px;line-height:20px;color:var(--muted)}

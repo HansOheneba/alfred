@@ -87,9 +87,28 @@ function useOnline(): boolean {
  * What a reply saved, read back from the save: a small card per payment, "Okada · 7.00 · Transport",
  * or for a budget one line, "Food budget set to 300 for December".
  */
-function Receipts({ receipts, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void; undone?: boolean }) {
+const noSubscribe = () => () => {};
+/** How long a payment's saved line stays under the reply before it fades away. */
+export const RECEIPT_MS = 8000;
+/** Older than this when the chat opens, it was saved before: no line at all. */
+const RECEIPT_FRESH_MS = 60_000;
+
+function Receipts({ receipts, at, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; at: string; onUndo?: () => void; undone?: boolean }) {
+  // Budgets keep their line: it stands in for the reply. Payments and income fade once seen.
+  const fades = !receipts.some((receipt) => receipt.budget);
+  const [openedAt] = useState(() => Date.now());
+  // The page from the server shows every line; once in the browser, earlier saves drop theirs.
+  const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const earlier = fades && inBrowser && validTime(at) && openedAt - Date.parse(at) > RECEIPT_FRESH_MS;
+  const [phase, setPhase] = useState<"shown" | "leaving" | "gone">("shown");
+  useEffect(() => {
+    if (!fades || earlier || phase !== "shown") return;
+    const timer = window.setTimeout(() => setPhase("leaving"), RECEIPT_MS);
+    return () => window.clearTimeout(timer);
+  }, [fades, earlier, phase]);
+  if (earlier || phase === "gone") return null;
   return (
-    <ul className="alfred-production-chat-receipts" aria-label="Saved">
+    <ul className="alfred-production-chat-receipts" aria-label="Saved" data-leaving={phase === "leaving" || undefined} onAnimationEnd={(event) => { if (phase === "leaving" && event.target === event.currentTarget) setPhase("gone"); }}>
       {receipts.map((receipt, index) => (
         <li key={receipt.transactionId} className={receipt.budget ? "alfred-production-chat-receipt alfred-production-chat-receiptBudget" : "alfred-production-chat-receipt"} style={{ animationDelay: `${index * 60}ms` }}>
           <span className="alfred-production-chat-receiptMark"><Icon name={undone ? "x" : "check"} /></span>
@@ -725,7 +744,7 @@ export function ChatPanel({
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
                     ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
-                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
+                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} at={message.createdAt} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={message === lastSaved && !busy ? () => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : submitText("Undo")) : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}

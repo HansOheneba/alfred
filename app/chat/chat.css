@@ -411,6 +411,9 @@
 }
 /* What a reply saved: a toast-like card per payment, under the reply. */
 .alfred-production-chat-receipts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.alfred-production-chat-receipts[data-leaving] { animation: alfred-receipt-out .32s var(--ease-out) both; pointer-events: none; }
+@keyframes alfred-receipt-out { to { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .alfred-production-chat-receipts[data-leaving] { animation-duration: .01s; } }
 .alfred-production-chat-receipt { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; min-width: 240px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 24px -12px rgba(20, 14, 48, .22), 0 1px 2px rgba(20, 14, 48, .06); box-sizing: border-box; animation: alfred-receipt-in .42s var(--ease-out) both; }
 .alfred-production-chat-receiptMark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--success); color: var(--surface); font-size: 16px; animation: alfred-receipt-mark .5s var(--ease-out) .12s both; }
 .alfred-production-chat-receiptMark svg { width: 16px; height: 16px; }
