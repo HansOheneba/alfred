@@ -1,6 +1,6 @@
 import { LIMITS } from "@/lib/config";
 
-const POSITIVE_AMOUNT = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,2})?$/;
+const POSITIVE_AMOUNT = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 
 export function toMinor(amount: string): number {
   const negative = amount.startsWith("-");

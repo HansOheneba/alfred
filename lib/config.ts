@@ -12,7 +12,8 @@ export const LIMITS = {
   maxTransactionsPerMessage: 10,
   maxHistory: 20,
   recentContext: 8,
-  maxMinor: 999_999_999,
+  /** The most one payment, budget or goal can be, in minor units: 999,999,999,999.99, as the database allows. */
+  maxMinor: 99_999_999_999_999,
 } as const;
 
 export const DEFAULT_TIMEZONE = "Africa/Accra";

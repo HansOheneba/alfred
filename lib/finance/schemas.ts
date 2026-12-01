@@ -10,7 +10,7 @@ import { preferenceActionSchemas, preferencePendingSchemas } from "@/lib/account
 
 export const amountSchema = z
   .string()
-  .regex(/^(?:0|[1-9]\d{0,6})\.\d{2}$/)
+  .regex(/^(?:0|[1-9]\d{0,11})\.\d{2}$/)
   .refine((value) => {
     const minor = toMinor(value);
     return minor > 0 && minor <= LIMITS.maxMinor;
@@ -18,7 +18,7 @@ export const amountSchema = z
 
 export const nonNegativeAmountSchema = z
   .string()
-  .regex(/^(?:0|[1-9]\d{0,6})\.\d{2}$/)
+  .regex(/^(?:0|[1-9]\d{0,11})\.\d{2}$/)
   .refine((value) => {
     const minor = toMinor(value);
     return minor >= 0 && minor <= LIMITS.maxMinor;

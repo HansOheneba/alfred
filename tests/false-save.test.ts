@@ -38,10 +38,10 @@ function setup() {
 
 describe("an amount bigger than one payment can hold", () => {
   it("reads words, shorthand and digits, and leaves phone numbers alone", () => {
-    expect(amountOverLimit("received 5 billion today", LIMITS.maxMinor)).toBe(5e9);
-    expect(amountOverLimit("got 12m from the sale", LIMITS.maxMinor)).toBe(12e6);
-    expect(amountOverLimit("Shall I save PLN 5,000,000,000.00 as income?", LIMITS.maxMinor)).toBe(5e9);
-    expect(amountOverLimit("received 9,999,999.99", LIMITS.maxMinor)).toBeNull();
+    expect(amountOverLimit("received 5 trillion today", LIMITS.maxMinor)).toBe(5e12);
+    expect(amountOverLimit("got 2tn from the sale", LIMITS.maxMinor)).toBe(2e12);
+    expect(amountOverLimit("Shall I save PLN 5,000,000,000,000.00 as income?", LIMITS.maxMinor)).toBe(5e12);
+    expect(amountOverLimit("received 999,999,999,999.99", LIMITS.maxMinor)).toBeNull();
     expect(amountOverLimit("send 50 to 0244123456", LIMITS.maxMinor)).toBeNull();
     expect(amountOverLimit("what is 5 billion in dollars", LIMITS.maxMinor)).toBeNull();
   });
@@ -50,9 +50,9 @@ describe("an amount bigger than one payment can hold", () => {
     const { store, say } = setup();
     // The model's create_transaction fails the amount schema, so its reply comes back unreadable.
     const interpret = vi.fn(async (): Promise<InterpretedAction> => { throw new AiError("invalid", "amount too large"); });
-    const reply = await say("received 5 billion today", interpret);
+    const reply = await say("received 5 trillion today", interpret);
     expect(reply.kind).toBe("text");
-    expect(reply.text).toMatch(/PLN\s9,999,999\.99/);
+    expect(reply.text).toMatch(/PLN\s999,999,999,999\.99/);
     expect(reply.text).toContain("Nothing was saved");
     expect(reply.text).not.toMatch(/confirmation/i);
     expect(await store.listPendingActions("42")).toHaveLength(0);
@@ -60,16 +60,16 @@ describe("an amount bigger than one payment can hold", () => {
 
   it("never offers a Confirm or cancel question with no card behind it", async () => {
     const { say } = setup();
-    const interpret = vi.fn(async (): Promise<InterpretedAction> => ({ type: "chat", message: "Shall I save PLN 5,000,000,000.00 as income for today? Confirm or cancel.", topic: "money" }));
-    const reply = await say("received 5 billion today", interpret);
+    const interpret = vi.fn(async (): Promise<InterpretedAction> => ({ type: "chat", message: "Shall I save PLN 5,000,000,000,000.00 as income for today? Confirm or cancel.", topic: "money" }));
+    const reply = await say("received 5 trillion today", interpret);
     expect(reply.text).not.toContain("Confirm or cancel");
     expect(reply.text).toContain("Nothing was saved");
   });
 
   it("doesn't say Saved to a typed yes after that question", async () => {
     const { store, messages, owner, say } = setup();
-    await messages.append({ ownerId: owner.profileId, role: "user", body: "received 5 billion today", channel: "web" });
-    await messages.append({ ownerId: owner.profileId, role: "assistant", body: "Shall I save PLN 5,000,000,000.00 as income for today? Confirm or cancel.", channel: "web" });
+    await messages.append({ ownerId: owner.profileId, role: "user", body: "received 5 trillion today", channel: "web" });
+    await messages.append({ ownerId: owner.profileId, role: "assistant", body: "Shall I save PLN 5,000,000,000,000.00 as income for today? Confirm or cancel.", channel: "web" });
     const interpret = vi.fn(async (request: InterpretRequest): Promise<InterpretedAction> => request.text.startsWith("Yes, go ahead")
       ? { type: "chat", message: "Saved, Clare: PLN 5,000,000,000.00 came in today as income. That's a big one, so do double-check the amount against your bank.", topic: "money" }
       : { type: "answer_confirmation", decision: "confirm" });

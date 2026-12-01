@@ -5,7 +5,7 @@ import { isRealDate } from "@/lib/finance/dates";
 import { toMinor } from "@/lib/finance/money";
 
 // Independent primitives keep these fragments safe to import into the shared action schemas.
-const amount = z.string().regex(/^(?:0|[1-9]\d{0,6})\.\d{2}$/).refine(value => toMinor(value) > 0 && toMinor(value) <= LIMITS.maxMinor);
+const amount = z.string().regex(/^(?:0|[1-9]\d{0,11})\.\d{2}$/).refine(value => toMinor(value) > 0 && toMinor(value) <= LIMITS.maxMinor);
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate);
 const cadence = z.enum(["once", "weekly", "monthly", "yearly"]);
