@@ -30,6 +30,6 @@ async function SignedInOnboarding() {
     );
   }
   const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
-  if (status.onboarded) redirect("/dashboard");
+  if (status.onboarded) redirect("/chat");
   return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim() || account.googleFirstName || ""} currency={account.profile.currency} />;
 }

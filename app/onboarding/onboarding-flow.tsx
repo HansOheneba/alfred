@@ -247,7 +247,7 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
           <p style={{ position: "relative" }}>
             {on.length ? `Alfred will check in at ${joinList(on.map((slot) => clock(slot.time)))}. Message Alfred any time.` : "Check-ins are off. Message Alfred any time."}
           </p>
-          <a className="btn light" href="/dashboard" style={{ position: "relative" }}>Go to Home</a>
+          <a className="btn light" href="/chat" style={{ position: "relative" }}>Message Alfred</a>
         </section>
       </div>
     </div>
