@@ -1,3 +1,4 @@
+import { dropRepeatedName } from "./name-once";
 import { amountOverLimit, amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
 import { LIMITS } from "@/lib/config";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
@@ -85,12 +86,24 @@ type TurnOptions = { channel: Channel; excludeClientId?: string | null; replyToP
 export async function converse(text: string, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
   const started = Date.now();
   const seen: TurnSeen = { actions: [], model: null };
-  const reply = await converseTurn(text, ctx, deps, options, seen);
+  const said = await converseTurn(text, ctx, deps, options, seen);
+  const reply = await withoutRepeatedName(said, ctx, deps, options);
   await remember(ctx.learning, (log) => log.trace({
     ownerId: ctx.profile.profileId, channel: options.channel === "telegram" ? "telegram" : "web", actions: seen.actions, model: seen.model,
     latencyMs: Date.now() - started, intent: reply.intent ?? null, proposed: reply.kind === "confirm", refused: /haven't changed this payment|couldn't tell which/i.test(reply.text),
   }));
   return reply;
+}
+
+/** Keeps the person's name out of a reply when Alfred used it in one of its last few. */
+async function withoutRepeatedName(reply: TurnReply, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
+  const name = ctx.profile.preferredName?.trim();
+  if (!name || !deps.messages || !reply.text.toLowerCase().includes(name.toLowerCase())) return reply;
+  const recent = (await deps.messages.listRecent(ctx.profile.profileId, 8))
+    .filter((item) => item.role === "assistant" && (!options.excludeClientId || item.clientId !== options.excludeClientId))
+    .slice(-3).map((item) => item.body);
+  const text = dropRepeatedName(reply.text, name, recent);
+  return text === reply.text ? reply : { ...reply, text };
 }
 
 /** What the model was asked and chose on this turn, for its trace. */
