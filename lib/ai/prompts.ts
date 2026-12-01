@@ -261,7 +261,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     ...(input.open?.length ? input.open : ["Nothing in particular."]),
     ...(input.lookupsLeft === undefined ? [] : [
       input.lookupsLeft > 0
-        ? "Use look_up when the answer depends on records not shown above: older or specific transactions (by shop, person or word), filed or waiting bank payments, what someone owes, investment values, or your notes. Tools: transactions (text matches the description, category or notes; results include totals), bank_payments (text matches who it was to or from), loans (person), investments, notes (text). Don't look up what's already shown. Quote totals from the results instead of adding them up yourself."
+        ? "Use look_up when the answer depends on records not shown above: older or specific transactions (by shop, person or word), filed or waiting bank payments, what someone owes, investment values, or your notes. Tools: transactions (text matches the description, category or notes; results include totals), bank_payments (text matches who it was to or from), loans (person), investments, notes (text). Don't look up what's already shown. Quote totals from the results instead of adding them up yourself. Two questions are not lookups: the biggest expense of a period, and all spending this period against the one before (\"compare with last month\"). Answer those with get_spending_summary, detail largest or comparison."
         : "You can't look anything else up now: answer with what you have.",
     ]),
     ...(input.lookups?.length ? ["Your lookups this turn, with results:", ...input.lookups.flatMap((item) => [`${item.query}:`, ...(item.lines.length ? item.lines : ["Nothing matched."])])] : []),
