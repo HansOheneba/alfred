@@ -89,7 +89,7 @@ function useOnline(): boolean {
  */
 const noSubscribe = () => () => {};
 /** How long a payment's saved line stays under the reply before it fades away. */
-export const RECEIPT_MS = 8000;
+export const RECEIPT_MS = 12_000;
 /** Older than this when the chat opens, it was saved before: no line at all. */
 const RECEIPT_FRESH_MS = 60_000;
 
@@ -101,14 +101,17 @@ function Receipts({ receipts, at, onUndo, undone = false }: { receipts: NonNulla
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
   const earlier = fades && inBrowser && validTime(at) && openedAt - Date.parse(at) > RECEIPT_FRESH_MS;
   const [phase, setPhase] = useState<"shown" | "leaving" | "gone">("shown");
+  // Pointing at it or tabbing to Undo holds it, so Undo doesn't vanish under the cursor; leaving restarts the wait.
+  const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!fades || earlier || phase !== "shown") return;
+    if (!fades || earlier || phase !== "shown" || held) return;
     const timer = window.setTimeout(() => setPhase("leaving"), RECEIPT_MS);
     return () => window.clearTimeout(timer);
-  }, [fades, earlier, phase]);
+  }, [fades, earlier, phase, held]);
   if (earlier || phase === "gone") return null;
   return (
-    <ul className="alfred-production-chat-receipts" aria-label="Saved" data-leaving={phase === "leaving" || undefined} onAnimationEnd={(event) => { if (phase === "leaving" && event.target === event.currentTarget) setPhase("gone"); }}>
+    <ul className="alfred-production-chat-receipts" aria-label="Saved" data-leaving={phase === "leaving" || undefined}
+      onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)} onAnimationEnd={(event) => { if (phase === "leaving" && event.target === event.currentTarget) setPhase("gone"); }}>
       {receipts.map((receipt, index) => (
         <li key={receipt.transactionId} className={receipt.budget ? "alfred-production-chat-receipt alfred-production-chat-receiptBudget" : "alfred-production-chat-receipt"} style={{ animationDelay: `${index * 60}ms` }}>
           <span className="alfred-production-chat-receiptMark"><Icon name={undone ? "x" : "check"} /></span>
