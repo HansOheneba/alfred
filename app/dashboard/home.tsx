@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { markFor, money, plain, signed, whole } from "@/app/components/money-format";
+import { brief, markFor, money, plain, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
@@ -181,10 +181,10 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
                   <div className="row">
                     <span className="name">{budget.category}</span>
                     {over ? <span className="badge">Over budget</span> : null}
-                    <span className="state">{over ? `${money(budget.spentMinor - budget.budgetMinor, currency)} over` : `${money(budget.remainingMinor, currency)} left`}</span>
+                    <span className="state">{over ? `${brief(budget.spentMinor - budget.budgetMinor, currency)} over` : `${brief(budget.remainingMinor, currency)} left`}</span>
                   </div>
                   <div className="track"><b style={{ width: `${fill}%` }} /></div>
-                  <span className="of">{money(budget.spentMinor, currency)} of {plain(budget.budgetMinor)}</span>
+                  <span className="of">{brief(budget.spentMinor, currency)} of {brief(budget.budgetMinor, "").trim()}</span>
                 </div>
               );
             })}
