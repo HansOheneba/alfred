@@ -32,7 +32,7 @@ import {
   type MovementSorter, type SortGroup, type SortOutcome,
 } from "@/lib/conversation/sorting";
 import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
-import { attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
+import { asksAboutAccounts, attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
 import { answerTypedDecision, decidePending, latestOpenPending, typedDecision } from "@/lib/finance/pending";
@@ -763,10 +763,12 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
 /** What's true right now, so the voice never contradicts it ("the books are quiet" with payments waiting). */
 function stateLines(turn: Turn): string[] {
   const count = turn.waiting?.all.length ?? 0;
+  // Bank texts and the Accounts list only come up when there's something waiting or they ask, so replies don't keep repeating them.
+  const asked = asksAboutAccounts(turn.text);
   return [
-    count > 0 ? `${count === 1 ? "One payment from their bank texts is" : `${count} payments from their bank texts are`} waiting for them to say what ${count === 1 ? "it was" : "they were"}.` : "No payments from their bank texts are waiting for a label.",
+    ...(count > 0 ? [`${count === 1 ? "One payment from their bank texts is" : `${count} payments from their bank texts are`} waiting for them to say what ${count === 1 ? "it was" : "they were"}.`] : []),
     // The Accounts page's own list, so "nothing waiting" never reads as "everything is categorised".
-    ...(turn.cue.attention ? [attentionLine(turn.cue.attention)] : []),
+    ...(turn.cue.attention && asked ? [attentionLine(turn.cue.attention)] : []),
     ...turn.open,
   ];
 }

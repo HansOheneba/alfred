@@ -170,7 +170,7 @@ describe("Alfred conversation", () => {
       return total;
     };
 
-    await runUpdate(textUpdate(5, 42, "How much have I spent last month?"), deps);
+    await runUpdate(textUpdate(5, 42, "How much did I spend in September?"), deps);
     await runUpdate(textUpdate(6, 42, "What else have I spent money on?"), deps);
     const total = telegram.sent[0]?.text ?? "";
     const breakdown = telegram.sent[1]?.text ?? "";

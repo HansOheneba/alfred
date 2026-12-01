@@ -139,7 +139,8 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       // A question that offers something specific carries it, so a yes does exactly that.
       const offered = offeredActions(action.offer);
       const question = safeClarification(action.question);
-      if (offered.length === 0) return { kind: "text", text: question };
+      // Yes or No can't answer "this or that?", so that kind of question stays plain text.
+      if (offered.length === 0 || asksEitherOr(question)) return { kind: "text", text: question };
       return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: offered });
     }
     case "chat":
@@ -403,8 +404,11 @@ async function loggedReply(
   if (result.succeeded.length === 0) return formatWriteResult(result);
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const lines = [formatSaved(result.succeeded, today)];
-  if (result.succeeded.some((item) => item.type === "expense")) {
-    const month = await monthSpendLine(ctx, today);
+  const spent = result.succeeded.filter((item) => item.type === "expense");
+  if (spent.length) {
+    // Quote the month the payments went into, which isn't this month when they were back-dated.
+    const months = [...new Set(spent.map((item) => item.transactionDate.slice(0, 7)))];
+    const month = await monthSpendLine(ctx, months.length === 1 ? `${months[0]}-01` : today, months.length === 1 && months[0] !== today.slice(0, 7));
     if (month) lines.push("", month);
   }
   if (result.failed.length > 0) {
@@ -414,7 +418,7 @@ async function loggedReply(
   return lines.join("\n");
 }
 
-async function monthSpendLine(ctx: ActionContext, today: string): Promise<string | null> {
+async function monthSpendLine(ctx: ActionContext, today: string, named = false): Promise<string | null> {
   try {
     const year = Number(today.slice(0, 4));
     const month = Number(today.slice(5, 7));
@@ -426,7 +430,8 @@ async function monthSpendLine(ctx: ActionContext, today: string): Promise<string
     });
     const spent = totalsByCurrency(expenses).find((item) => item.currency === ctx.profile.currency);
     if (!spent) return null;
-    return `Your spending for the month is now ${formatMinor(spent.minor, spent.currency)}.`;
+    const label = named ? new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-GB", { month: "long", timeZone: "UTC" }) : "the month";
+    return `Your spending for ${label} is now ${formatMinor(spent.minor, spent.currency)}.`;
   } catch {
     return null;
   }
@@ -795,7 +800,7 @@ async function history(
   }
   const lines = [`${type === "expense" ? "Spending" : type === "income" ? "Income" : "Transactions"} (${formatRangeLabel(resolved.range)}):`];
   shown.forEach((item, index) => lines.push(`${index + 1}. ${oneLine(item)}`));
-  if (rows.length > shown.length) lines.push(`${rows.length - shown.length} more are not shown.`);
+  if (rows.length > shown.length) lines.push(`${rows.length - shown.length} more not shown.`);
   return { kind: "text", text: lines.join("\n") };
 }
 
@@ -1171,7 +1176,16 @@ async function deleteTransaction(
   action: Extract<FinanceAction, { type: "delete_transaction" }>,
   ctx: ActionContext,
 ): Promise<Delivery> {
-  const matches = findCandidates(await listOwn(ctx), {
+  const own = await listOwn(ctx);
+  // Right after removing an entry, "undo" puts it back rather than removing another.
+  if (action.undo_last) {
+    const removed = justRemoved(own, ctx.now);
+    if (removed) {
+      await ctx.store.updateTransaction(ctx.profile.profileId, removed.transactionId, { status: "active" });
+      return { kind: "text", text: `Put back ${removed.description} (${formatMoneyAmount(removed.amount, removed.currency)}, ${formatDisplayDate(removed.transactionDate)}).` };
+    }
+  }
+  const matches = findCandidates(own, {
     transactionId: action.transaction_id,
     descriptionQuery: action.description_query,
     undoLast: action.undo_last,
@@ -1181,15 +1195,33 @@ async function deleteTransaction(
   const target = matches[0];
   return saveConfirmation(
     ctx,
-    ["Delete this transaction?", oneLine(target), "", "This keeps the row but removes it from totals.", "Confirm or cancel."].join(
-      "\n",
-    ),
+    `Remove ${target.description} (${formatMoneyAmount(target.amount, target.currency)}, ${formatDisplayDate(target.transactionDate)})?`,
     {
       type: "delete_transaction",
       originUpdateId: String(ctx.updateId),
       transactionId: target.transactionId,
     },
   );
+}
+
+/** Whether a question asks them to pick between things, which Yes or No can't answer. */
+export function asksEitherOr(question: string): boolean {
+  return /\bor\b(?!\s+not\b)/i.test(question);
+}
+
+/** How long after removing an entry "undo" still means put it back. */
+const RESTORE_WINDOW_MS = 30 * 60 * 1000;
+
+/** The entry they removed last, when removing it was the newest change in the last half hour. */
+export function justRemoved(transactions: TransactionRecord[], now: Date): TransactionRecord | null {
+  const removed = transactions
+    .filter((item) => item.status === "deleted")
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+  if (!removed) return null;
+  const at = Date.parse(removed.updatedAt);
+  if (!Number.isFinite(at) || now.getTime() - at > RESTORE_WINDOW_MS || at > now.getTime() + 60_000) return null;
+  const newer = transactions.some((item) => item.status === "active" && (item.createdAt > removed.updatedAt || item.updatedAt > removed.updatedAt));
+  return newer ? null : removed;
 }
 
 function describeChanges(

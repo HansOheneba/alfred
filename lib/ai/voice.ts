@@ -195,6 +195,10 @@ const CHAT_SAVE_TALK = [
   /\bI(?:'ll| will)(?: now| just| go ahead and)? (?:record|save|log|file|note|add|put)\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:recorded|saved|logged|noted|filed|on record|in your records)\b/i,
   /\bsay the word\b/i,
+  // "I've put down GH₵7.00", "I've put GH₵14.00 down", "got it down", "jotted that down".
+  /\bI(?:'ve| have)(?: just| now| also)? (?:put|jotted|written|entered|booked|added|logged|recorded|saved|filed|listed|captured)\b/i,
+  /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
+  /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
 
 /** True when a chat reply says money was, is or will be saved. Only an action saves anything. */

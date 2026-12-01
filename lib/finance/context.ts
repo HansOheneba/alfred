@@ -16,6 +16,8 @@ import { logError } from "@/lib/log";
 import type { TransactionRecord } from "@/lib/finance/types";
 import { conversationalFallback } from "@/lib/telegram/messages";
 import { lookupStep, type Progress } from "@/lib/conversation/steps";
+import { basicQuestion } from "@/lib/finance/basic-questions";
+import { soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { keepToStatedCurrency, wordsForCurrency } from "@/lib/finance/stated-currency";
 
 export async function interpretWithContext(input: {
@@ -70,7 +72,9 @@ export async function interpretWithContext(input: {
     }));
   // Deterministic private payment notices are not an extra source of model
   // history. The normal, user-requested ledger context remains unchanged.
-  const ownHistory = history.filter((item) => !item.paymentNotice && !isPaymentNoticeIntent(item.intent) && (!input.excludeClientId || item.clientId !== input.excludeClientId));
+  const ownHistory = withoutCrisis(history.filter((item) => !item.paymentNotice && !isPaymentNoticeIntent(item.intent) && (!input.excludeClientId || item.clientId !== input.excludeClientId)));
+  // Budgets are set month by month; only this month's are the ones they have now.
+  const thisMonth = zonedYmd(input.now, input.profile.timezone).slice(0, 7);
   const cue: ChatCue = {
     offTopicTurn: offTopicStreak(ownHistory) + 1,
     history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: item.body.slice(0, 400) })),
@@ -97,7 +101,7 @@ export async function interpretWithContext(input: {
       telegramUserId: input.profile.telegramUserId,
       channel: input.channel,
       categories,
-      budgets: budgets.slice(0, 12).map((item) => ({
+      budgets: budgets.filter((item) => item.period === thisMonth).slice(0, 12).map((item) => ({
         period: item.period,
         category: item.category,
         amount: item.amount,
@@ -124,7 +128,9 @@ export async function interpretWithContext(input: {
     });
     // The model may look records up before it answers: at most two rounds, then it answers with what it has.
     let lookups: { query: string; lines: string[] }[] = [];
-    interpreted = await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
+    // Everyday questions with one right answer skip the model, unless they may be answering about a bank payment.
+    const fixed = input.waiting?.current ? null : basicQuestion(input.text);
+    interpreted = fixed ?? await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
     while (input.lookup && lookedUp < LOOKUP_ROUNDS && lookupsIn(interpreted).length > 0) {
       input.progress?.(lookupStep(lookupsIn(interpreted)));
       lookups = [...lookups, ...(await input.lookup(lookupsIn(interpreted)))];
@@ -152,6 +158,22 @@ export async function interpretWithContext(input: {
   // Their own words decide the currency: this message, or the last couple they sent just before it.
   const action = keepToStatedCurrency(followed, wordsForCurrency(input.text, ownHistory, input.now), input.profile.currency);
   return { action, context, cue, lookedUp, found };
+}
+
+/**
+ * History without a crisis message and the reply to it. That reply came from
+ * the app, and leaving it in makes later money replies ask after their safety.
+ */
+export function withoutCrisis(history: ChatMessageRecord[]): ChatMessageRecord[] {
+  const kept: ChatMessageRecord[] = [];
+  let skipReply = false;
+  for (const item of history) {
+    if (item.role === "user" && soundsLikeCrisis(item.body)) { skipReply = true; continue; }
+    if (item.role === "assistant" && (skipReply || item.intent === "chat:crisis")) { skipReply = false; continue; }
+    skipReply = false;
+    kept.push(item);
+  }
+  return kept;
 }
 
 /** Lookup rounds a turn may take before the model has to answer. */
