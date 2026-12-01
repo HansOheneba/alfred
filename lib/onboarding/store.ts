@@ -56,7 +56,8 @@ export async function saveOnboarding(input: {
     input.settings,
     `with profile as (
        update public.profiles
-          set income_bracket = $2, income_amount = $3::numeric, money_places = $4::text[], invest_choice = $5, currency = $14,
+          set preferred_name = case when $16::text <> '' then $16::text else preferred_name end,
+              income_bracket = $2, income_amount = $3::numeric, money_places = $4::text[], invest_choice = $5, currency = $14,
               onboarded_at = coalesce(onboarded_at, $6::timestamptz), updated_at = $6::timestamptz
         where id = $1
         returning id
@@ -76,6 +77,7 @@ export async function saveOnboarding(input: {
       ownerId, bracket, answers.incomeAmount, answers.moneyPlaces, answers.investChoice, stamp,
       morning.enabled, minute(morning.time), afternoon.enabled, minute(afternoon.time), evening.enabled, minute(evening.time),
       answers.reminderStrength, currency, tracked,
+      answers.preferredName?.trim() ?? "",
     ],
   );
   return { tracked };

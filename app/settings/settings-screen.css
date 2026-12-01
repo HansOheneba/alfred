@@ -26,7 +26,6 @@
 .alfred-prefs .row .label{flex:1;min-width:0;font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-prefs .row .value{font-size:14px;line-height:20px;color:var(--muted);letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
 .alfred-prefs .row .chev{font-size:16px;color:var(--faint)}
-.alfred-prefs .row.out .label{color:var(--outgoing)}
 .alfred-prefs .tile-lg{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;font-size:20px;flex:none}
 .alfred-prefs .tile-lg.groceries{background:var(--cat-groceries-bg);color:var(--cat-groceries)}
 .alfred-prefs .tile-lg.transport{background:var(--cat-transport-bg);color:var(--cat-transport)}
@@ -126,3 +125,14 @@
 .alfred-prefs .password-rules{display:flex;flex-direction:column;gap:4px;margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px;line-height:20px}
 .alfred-prefs .password-rules li{display:flex;align-items:center;gap:6px}
 .alfred-prefs .password-rules li.met{color:var(--success)}
+
+/* Row icons: plain, in the secondary text colour, no coloured squares. */
+.alfred-prefs .glyph{display:grid;place-items:center;width:24px;height:36px;font-size:22px;color:var(--muted);flex:none}
+.alfred-prefs .row.danger .glyph{color:var(--danger)}
+
+/* Notifications: with this device off, the options below can't do anything, so they're greyed out. */
+.alfred-prefs .options{display:flex;flex-direction:column;gap:24px;transition:opacity .2s}
+.alfred-prefs .options.off{opacity:.45}
+.alfred-prefs .options.off :is(button,input,label){pointer-events:none}
+.alfred-prefs .note{margin-top:-12px;font-size:13px;line-height:18px;color:var(--muted)}
+@media (min-width:761px){.alfred-prefs .me .profile.unnamed .who b{color:var(--accent)}}

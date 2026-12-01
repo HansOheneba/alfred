@@ -269,3 +269,29 @@ export function BudgetPicker({ onDone }: { onDone: (picks: BudgetPick[]) => void
     </div>
   );
 }
+
+/** "What should Alfred call you?": one field, filled in from Google when they signed up with it, and a way to skip. */
+export function NamePicker({ initial, onDone }: { initial: string; onDone: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  const [gone, setGone] = useState(false);
+  const finish = async (value: string) => {
+    setGone(true);
+    await wait(320);
+    onDone(value.trim());
+  };
+  return (
+    <form
+      className={`choices name-field${gone ? " gone" : ""}`}
+      onSubmit={(event) => { event.preventDefault(); if (name.trim() && !gone) void finish(name); }}
+    >
+      <label className="name-input">
+        <span className="sr-only">Your name</span>
+        <input autoFocus value={name} maxLength={80} autoComplete="given-name" autoCapitalize="words" placeholder="Your name" onChange={(event) => setName(event.target.value)} />
+      </label>
+      <div className="foot">
+        <button type="button" className="skip" disabled={gone} onClick={() => void finish("")}>Skip</button>
+        <button type="submit" className="btn primary" disabled={!name.trim() || gone}>Continue</button>
+      </div>
+    </form>
+  );
+}

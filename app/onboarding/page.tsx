@@ -31,5 +31,5 @@ async function SignedInOnboarding() {
   }
   const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
   if (status.onboarded) redirect("/dashboard");
-  return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim()} currency={account.profile.currency} />;
+  return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim() || account.googleFirstName || ""} currency={account.profile.currency} />;
 }

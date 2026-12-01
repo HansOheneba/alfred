@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
+import { googleFirstName } from "@/lib/onboarding/first-name";
 
 export async function createSupabaseServerClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -38,5 +39,10 @@ export async function getAuthUser() {
   if (!claims?.sub) return null;
   const metadata = claims.user_metadata as { has_password?: unknown } | undefined;
   // Set when they save a password in Settings, so the profile can say "Change" rather than "Add a password".
-  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null, hasPassword: metadata?.has_password === true };
+  return {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : null,
+    hasPassword: metadata?.has_password === true,
+    googleFirstName: googleFirstName(claims.app_metadata, claims.user_metadata),
+  };
 }

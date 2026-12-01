@@ -10,6 +10,7 @@ import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
+import { telegramSettingsOn } from "@/lib/web/telegram-flag";
 
 export default function SettingsPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
@@ -57,6 +58,7 @@ async function SettingsContent() {
         strength={strength}
         budgetAlerts={budgetAlerts}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
+        telegram={telegramSettingsOn()}
       />
     </AppShell>
   );

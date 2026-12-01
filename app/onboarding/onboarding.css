@@ -312,3 +312,12 @@
 .alfred-onboarding.alfred-takeover .btn{width:min(320px,100%)}
 .alfred-onboarding.alfred-takeover .btn.go{background:#fff;color:var(--hero)}
 .alfred-onboarding.alfred-takeover .btn.quiet{height:48px;background:rgba(255,255,255,.14);color:#fff}
+/* "What should Alfred call you?" */
+.alfred-onboarding .choices.name-field{display:flex;flex-direction:column}
+.alfred-onboarding .name-input{display:block;padding:12px 12px 0}
+.alfred-onboarding .name-input input{width:100%;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:17px;line-height:24px;outline:none;transition:border-color .2s,box-shadow .2s}
+.alfred-onboarding .name-input input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.alfred-onboarding .choices.name-field .foot{display:flex;align-items:center;gap:12px;border-top:0}
+.alfred-onboarding .choices.name-field .foot .btn{flex:1}
+.alfred-onboarding .choices.name-field .skip{flex:none;padding:0 12px;height:48px;border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.alfred-onboarding .choices.name-field .skip:hover{color:var(--ink)}
