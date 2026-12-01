@@ -222,7 +222,7 @@ describe("Alfred conversation", () => {
     expect((await store.listTransactions("42")).every((item) => item.amount !== "55.00")).toBe(true);
 
     const single = harness();
-    await single.store.appendTransaction(expense());
+    await single.store.appendTransaction(expense({ transactionDate: "2026-10-10" }));
     single.deps.interpret = async () => ({
       type: "correct_transaction",
       transaction_id: null,
