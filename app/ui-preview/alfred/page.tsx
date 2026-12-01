@@ -25,7 +25,8 @@ const ledger: Ledger = {
 };
 
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
- *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send. */
+ *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
+ *  ?state=saved shows the line under each save. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -34,7 +35,13 @@ export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const state = (await searchParams).state;
   const choices: ChatChoice[][] = state === "problems" ? [[{ label: "GHS 30", choice: "amount:30" }, { label: "GHS 300", choice: "amount:300" }]] : [];
-  const messages = state === "new" ? [] : state === "problems" ? [
+  const receipt = (transactionId: string, item: string, amount: string, category: string) => ({ transactionId, item, amount, currency: "GHS", category, date: "2026-11-29" });
+  const messages = state === "new" ? [] : state === "saved" ? [
+    message("s1", "user", "yam 14", "2026-11-29T08:02:00.000Z"),
+    message("s2", "assistant", "Recorded: GHS 14.00 — Food\nToday · Expense\n\nYour spending for the month is now GHS 5,134.00.", "2026-11-29T08:02:05.000Z", { receipts: [receipt("r1", "Yam", "14.00", "Food")] }),
+    message("s3", "user", "okada 7", "2026-11-29T08:30:00.000Z"),
+    message("s4", "assistant", "Recorded: GHS 7.00 — Transport\nToday · Expense\n\nYour spending for the month is now GHS 5,141.00.", "2026-11-29T08:30:05.000Z", { receipts: [receipt("r2", "Okada", "7.00", "Transport")] }),
+  ] : state === "problems" ? [
     message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
     message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),
     message("p3", "user", "bolt home 52", "2026-11-29T18:42:00.000Z", { clientId: "study-failed", status: "failed" }),

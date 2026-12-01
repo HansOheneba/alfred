@@ -70,7 +70,41 @@ import {
   unknownCategoryMessage,
 } from "@/lib/telegram/messages";
 
-export type Delivery = DeliveryBody & { chart?: ChatChart };
+/** One payment just written, read back from the write itself, never from a reply's wording. */
+export type SaveReceipt = { transactionId: string; item: string; amount: string; currency: string; category: string; date: string };
+
+export type Delivery = DeliveryBody & { chart?: ChatChart; receipts?: SaveReceipt[] };
+
+export function receiptsOf(saved: TransactionRecord[]): SaveReceipt[] {
+  return saved.map((row) => ({ transactionId: row.transactionId, item: row.description, amount: row.amount, currency: row.currency, category: row.category, date: row.transactionDate }));
+}
+
+/** Why a payment gets a Yes/No card before it's saved; null saves it straight away. */
+export type ConfirmReason = "asked" | "unclear" | "foreign_currency" | "not_today" | "repeat";
+
+/**
+ * The one rule for saving a payment without asking. It saves straight away when
+ * they typed the amount and named the item, in their own currency, for today,
+ * and it isn't one already saved today. Anything else gets a Yes/No card.
+ * `explicit` is false when Alfred worked out an amount itself or couldn't tell
+ * what the item was; `alwaysAsk` is for sources that always ask, such as a photo.
+ */
+export function confirmReason(input: {
+  explicit: boolean;
+  alwaysAsk: boolean;
+  drafts: TransactionDraft[];
+  ownCurrency: string;
+  today: string;
+  /** How many of the drafts match a payment already saved that day. */
+  repeats: number;
+}): ConfirmReason | null {
+  if (input.alwaysAsk) return "asked";
+  if (!input.explicit) return "unclear";
+  if (input.drafts.some((draft) => draft.currency !== input.ownCurrency)) return "foreign_currency";
+  if (input.drafts.some((draft) => draft.date !== input.today)) return "not_today";
+  if (input.repeats > 0) return "repeat";
+  return null;
+}
 
 type DeliveryBody =
   | { kind: "text"; text: string; context?: ConversationContext }
@@ -205,7 +239,7 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
 export async function executeConfirmed(
   payload: PendingPayload,
   ctx: ActionContext,
-): Promise<{ text: string; context?: ConversationContext }> {
+): Promise<{ text: string; context?: ConversationContext; receipts?: SaveReceipt[] }> {
   const userId = ctx.profile.profileId;
   if (payload.type === "create_bill" || payload.type === "update_bill" || payload.type === "set_bill_active" || payload.type === "delete_bill") return executeBillManagement(payload, ctx);
   if (payload.type === "create_account" || payload.type === "update_account") return executeAccountManagement(payload, ctx);
@@ -225,7 +259,7 @@ export async function executeConfirmed(
       createId: ctx.createId,
       now: ctx.now,
     });
-    return { text: await loggedReply(ctx, result), context: savedContext(ctx, result.succeeded) };
+    return { text: await loggedReply(ctx, result), context: savedContext(ctx, result.succeeded), receipts: receiptsOf(result.succeeded) };
   }
   if (payload.type === "record_loan") {
     if (!ctx.loans) return { text: "I can't track loans right now. Nothing was saved." };
@@ -369,16 +403,18 @@ async function createTransactions(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const normalized = normalizeDrafts(action.transactions, ctx.profile, today, await readCategories(ctx.store, ctx.profile.profileId));
   if (!normalized.ok) return { kind: "text", text: normalized.message };
-  const drafts = await inOwnCurrency(normalized.drafts, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
+  // The currency they paid in, before it's turned into theirs at today's rate.
+  const stated = normalized.drafts;
+  const drafts = await inOwnCurrency(stated, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
   if (!drafts) return { kind: "text", text: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
+  // A save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
+  const repeats = action.explicit ? alreadySaved(drafts, await listOwn(ctx)) : [];
+  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length });
   normalized.drafts = drafts;
-  // A straight save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
-  const repeats = action.explicit ? alreadySaved(normalized.drafts, await listOwn(ctx)) : [];
-  const needsConfirm = ctx.confirmTransactions === "always" || !action.explicit || repeats.length > 0;
-  if (needsConfirm) {
+  if (asks) {
     return saveConfirmation(
       ctx,
-      repeats.length > 0 ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts),
+      asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts),
       {
         type: "create_transaction",
         originUpdateId: String(ctx.updateId),
@@ -394,7 +430,7 @@ async function createTransactions(
     createId: ctx.createId,
     now: ctx.now,
   });
-  return { kind: "text", text: await loggedReply(ctx, result), context: savedContext(ctx, result.succeeded) };
+  return { kind: "text", text: await loggedReply(ctx, result), context: savedContext(ctx, result.succeeded), receipts: receiptsOf(result.succeeded) };
 }
 
 async function loggedReply(
@@ -1243,12 +1279,18 @@ function describeChanges(
   return lines.join("\n");
 }
 
+/** "(paid USD 15.00)" for a payment made in another currency, kept in the note when it was converted. */
+function paidNote(notes: string): string {
+  const paid = /Paid ([A-Z]{3} [\d.]+)/.exec(notes);
+  return paid ? ` (paid ${paid[1]})` : "";
+}
+
 function confirmCreateText(drafts: TransactionDraft[]): string {
   const lines = [drafts.length === 1 ? "Save this?" : `Save these ${drafts.length} transactions?`];
   drafts.forEach((draft, index) => {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(
-      `${prefix}${formatMoneyAmount(draft.amount, draft.currency)} · ${draft.category} · ${draft.description} · ${formatDisplayDate(draft.date)}`,
+      `${prefix}${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)} · ${draft.category} · ${draft.description} · ${formatDisplayDate(draft.date)}`,
     );
   });
   lines.push("", "Confirm or cancel.");

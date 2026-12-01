@@ -277,6 +277,7 @@ async function answerText(
       ledgerChanged: ledgerChanged(),
       paymentNotice: delivery.paymentNotice,
       newTopic: delivery.newTopic,
+      receipts: delivery.receipts,
     });
   }
   const messages =
@@ -365,6 +366,7 @@ async function answerDecision(
       channel: "web",
       clientId,
       ledgerChanged: ledgerChanged(),
+      receipts: result.receipts,
     });
   }
   const messages =

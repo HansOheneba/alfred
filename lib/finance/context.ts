@@ -17,6 +17,7 @@ import type { TransactionRecord } from "@/lib/finance/types";
 import { conversationalFallback } from "@/lib/telegram/messages";
 import { lookupStep, type Progress } from "@/lib/conversation/steps";
 import { basicQuestion } from "@/lib/finance/basic-questions";
+import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
 import { soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { keepToStatedCurrency, wordsForCurrency } from "@/lib/finance/stated-currency";
 
@@ -32,6 +33,8 @@ export async function interpretWithContext(input: {
   channel: Channel;
   /** Bank payments waiting for a label, which the user may be answering about. */
   waiting?: { lines: string[]; current: number } | null;
+  /** False while a bank payment notice is in focus: a reply there is read with that payment in mind. */
+  plainLogs?: boolean;
   /** What the user has told Alfred about people. */
   people?: string[];
   /** What Alfred has learnt about the user themself. */
@@ -83,6 +86,7 @@ export async function interpretWithContext(input: {
   };
   let interpreted: InterpretedAction;
   let lookedUp = 0;
+  let fromRules = false;
   let found: { query: string; lines: string[] }[] = [];
   try {
     const open = input.open?.(ownHistory);
@@ -128,8 +132,13 @@ export async function interpretWithContext(input: {
     });
     // The model may look records up before it answers: at most two rounds, then it answers with what it has.
     let lookups: { query: string; lines: string[] }[] = [];
-    // Everyday questions with one right answer skip the model, unless they may be answering about a bank payment.
-    const fixed = input.waiting?.current ? null : basicQuestion(input.text);
+    // Everyday questions with one right answer, and short spends whose item names a category ("okada 7"),
+    // skip the model, unless they may be answering about a bank payment.
+    const log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
+    const question = input.waiting?.current ? null : basicQuestion(input.text);
+    const ruled = !question && log?.category ? simpleLogAction(log, log.category) : null;
+    fromRules = Boolean(ruled);
+    const fixed = question ?? ruled;
     interpreted = fixed ?? await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
     while (input.lookup && lookedUp < LOOKUP_ROUNDS && lookupsIn(interpreted).length > 0) {
       input.progress?.(lookupStep(lookupsIn(interpreted)));
@@ -156,7 +165,8 @@ export async function interpretWithContext(input: {
   }
   const followed = interpreted.type === "several" ? interpreted : applyFollowUp(input.text, interpreted, context, categories);
   // Their own words decide the currency: this message, or the last couple they sent just before it.
-  const action = keepToStatedCurrency(followed, wordsForCurrency(input.text, ownHistory, input.now), input.profile.currency);
+  // A short spend read by rules already took its currency from their words ("netflix $15" is dollars).
+  const action = fromRules ? followed : keepToStatedCurrency(followed, wordsForCurrency(input.text, ownHistory, input.now), input.profile.currency);
   return { action, context, cue, lookedUp, found };
 }
 

@@ -1,9 +1,12 @@
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
-import { executeConfirmed, handleAction, type ActionContext } from "@/lib/finance/action-router";
+import { executeConfirmed, handleAction, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { offeredActions, pendingPayloadSchema, type FinanceAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import { remember } from "@/lib/learning/log";
+
+/** How a confirmation settled, with a receipt for each payment it wrote. */
+export type Settled = { text: string; context?: ConversationContext; receipts?: SaveReceipt[] };
 
 export type Decision = "confirm" | "cancel";
 
@@ -33,7 +36,7 @@ export async function latestOpenPending(store: FinanceStore, userId: string, now
 export async function decidePending(
   input: { decision: Decision; actionId: string; chatId: string | null },
   ctx: ActionContext,
-): Promise<{ text: string; context?: ConversationContext }> {
+): Promise<Settled> {
   const pending = await ctx.store.getPendingAction(input.actionId);
   if (!pending || pending.userId !== ctx.profile.profileId || (input.chatId !== null && pending.chatId !== input.chatId)) {
     return { text: "That confirmation isn't for this chat." };
@@ -77,7 +80,7 @@ export async function decidePending(
     }
     const confirmed = await executeConfirmed(payload.data, ctx);
     await ctx.store.updatePendingAction(pending.actionId, { status: "completed" });
-    return { text: confirmed.text, context: confirmed.context };
+    return { text: confirmed.text, context: confirmed.context, ...(confirmed.receipts?.length ? { receipts: confirmed.receipts } : {}) };
   } catch (error) {
     // A failed save mustn't leave the confirmation stuck half-done, where a second
     // Yes finds nothing. One write that failed saved nothing, so its Yes can be
@@ -124,29 +127,32 @@ export async function openConfirmationFor(store: FinanceStore, ownerId: string, 
  * Does what a question offered, now that the person said yes to it. The yes
  * covers the action's own confirmation, so it isn't asked a second time.
  */
-async function doOffer(actions: FinanceAction[], ctx: ActionContext, chatId: string): Promise<{ text: string; context?: ConversationContext }> {
+async function doOffer(actions: FinanceAction[], ctx: ActionContext, chatId: string): Promise<Settled> {
   if (actions.length === 0) return { text: "That offer is no longer valid. Nothing was changed." };
   const lines: string[] = [];
+  const receipts: SaveReceipt[] = [];
   let context: ConversationContext | undefined;
   for (const action of actions) {
     const delivery = await handleAction(action.type === "create_transaction" ? { ...action, explicit: true } : action, ctx);
     if (delivery.kind === "confirm") {
       const settled = await decidePending({ decision: "confirm", actionId: delivery.actionId, chatId }, ctx);
       lines.push(settled.text);
+      receipts.push(...(settled.receipts ?? []));
       context = settled.context ?? context;
     } else {
       lines.push(delivery.text);
+      receipts.push(...(delivery.receipts ?? []));
       context = delivery.context ?? context;
     }
   }
-  return { text: lines.join("\n\n"), context };
+  return { text: lines.join("\n\n"), context, ...(receipts.length ? { receipts } : {}) };
 }
 
 /** Answers a typed yes or no when a confirmation is open; otherwise returns null. */
 export async function answerTypedDecision(
   text: string,
   ctx: ActionContext,
-): Promise<{ text: string; context?: ConversationContext } | null> {
+): Promise<Settled | null> {
   const decision = typedDecision(text);
   if (!decision) return null;
   const open = await latestOpenPending(ctx.store, ctx.profile.profileId, ctx.now);

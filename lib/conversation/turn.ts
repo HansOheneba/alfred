@@ -33,6 +33,7 @@ import {
 } from "@/lib/conversation/sorting";
 import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { asksAboutAccounts, attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
+import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
 import { answerTypedDecision, decidePending, latestOpenPending, typedDecision } from "@/lib/finance/pending";
@@ -123,7 +124,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ? decision && confirmation.pending ? await decidePending({ decision, actionId: confirmation.pending.actionId, chatId: String(ctx.chatId) }, ctx) : null
       : await answerTypedDecision(text, ctx)
     : null;
-  if (settled) return ordinaryReply({ kind: "text", text: settled.text, context: settled.context });
+  if (settled) return ordinaryReply({ kind: "text", text: settled.text, context: settled.context, receipts: settled.receipts });
   // A "yes" to Alfred's reading of this payment confirms that reading only.
   if (noticeFocus?.requiresPurpose && decision && !options.newTopic) {
     const proposal = await openLabelProposal(ctx, noticeFocus.bankMessageId);
@@ -205,6 +206,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     excludeClientId: options.excludeClientId,
     channel: options.channel,
     waiting: waiting ? { lines: waiting.lines, current: waiting.currentNumber } : null,
+    plainLogs: noticeFocus === undefined,
     people,
     about,
     investments,
@@ -251,6 +253,22 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       agreed = `${asked} ${text}`;
     }
   }
+  // An amount and an item is a spend: it's saved or asked about, never answered as chat. One whose item
+  // names a category is saved now; any other gets the slip check's second reading first, then goes on a
+  // Yes/No card under Misc, since Alfred can't tell where it belongs.
+  let unclearItem: FinanceAction | null = null;
+  const asSpend = (anyItem: boolean): boolean => {
+    if (noticeFocus !== undefined || waiting?.current || !actionsOf(action).every((item) => item.type === "chat")) return false;
+    const log = simpleLog(text, ctx.profile.currency, categories);
+    const logged = log && (log.category || anyItem) ? simpleLogAction(log, log.category ?? "Misc") : null;
+    if (!log || !logged) return false;
+    logInfo("chat_was_a_spend", { userId: ctx.profile.profileId });
+    action = logged;
+    unread = undefined;
+    if (!log.category) unclearItem = logged;
+    return true;
+  };
+  asSpend(false);
   // A chat reply can't save anything or work out a total, so one that says a payment was or will be
   // saved, or quotes a figure from nowhere, gets one more reading with that pointed out. Only these
   // slips cost the extra call; if the second reading slips too, the reply says so plainly instead.
@@ -263,6 +281,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     // An answer from lookups that still slips is shown as the results themselves further on.
     if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
+  asSpend(true);
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
@@ -333,7 +352,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   for (const item of actions) {
     // Saves straight away only when every amount is one they typed; after a closed notice it always asks.
     const confirmed = item.type === "create_transaction"
-      ? { ...item, explicit: !allowedIndependent && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
+      ? { ...item, explicit: !allowedIndependent && item !== unclearItem && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
       : item;
     parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
   }
@@ -744,7 +763,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   if (action.type === "answer_confirmation") {
     if (!turn.pending) return { kind: "text", text: "There's nothing waiting for a yes or no right now. What would you like me to do?", intent: "answer_confirmation" };
     const decided = await decidePending({ decision: action.decision, actionId: turn.pending, chatId: null }, ctx);
-    return { kind: "text", text: decided.text, context: decided.context, intent: "answer_confirmation" };
+    return { kind: "text", text: decided.text, context: decided.context, receipts: decided.receipts, intent: "answer_confirmation" };
   }
   const delivery = await handleAction(action, { ...ctx, conversation: turn.context });
   // An answer built from lookups is kept as the model wrote it: the voice only sees the snapshot and would undo it.
@@ -781,9 +800,10 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const buttons = [...parts].reverse().find((part) => part.buttons?.length)?.buttons;
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
+  const receipts = parts.flatMap((part) => part.receipts ?? []);
   const intent = action.type === "several" ? action.actions.map((item) => intentOf(item)).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
-  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(buttons ? { buttons } : {}), intent };
+  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
 }
 
 /** "Risevest (US stocks, USD)" for each investment, so the model can name the one the user means. */

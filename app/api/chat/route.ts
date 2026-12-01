@@ -38,6 +38,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ledgerChanged: message.ledgerChanged,
     paymentNotice:message.paymentNotice,
     newTopic:message.newTopic,
+    ...(message.receipts?.length ? { receipts: message.receipts } : {}),
   };
 }
 

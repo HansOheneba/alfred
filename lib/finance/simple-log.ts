@@ -1,0 +1,93 @@
+import { normalizeCategory } from "@/lib/finance/categories";
+import { canonicalizeAmount } from "@/lib/finance/money";
+import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
+import type { CategoryRecord } from "@/lib/finance/types";
+
+/**
+ * A spend written the short way: an amount and what it was for, in either
+ * order, with an optional currency or emoji ("okada 7", "7 okada", "🍔 30",
+ * "GH₵20 airtime", "netflix $15", "spent 30 on lunch"). These are read by rules,
+ * without the model, so they're saved the same way every time.
+ */
+export type SimpleLog = {
+  /** What it was for, as they wrote it (an emoji becomes its name). */
+  item: string;
+  amount: string;
+  currency: string;
+  /** The category the item belongs to, or null when nothing matches it. */
+  category: string | null;
+};
+
+const SYMBOLS: Record<string, string> = { "gh₵": "GHS", "₵": "GHS", ghc: "GHS", cedi: "GHS", cedis: "GHS", $: "USD", "us$": "USD", dollar: "USD", dollars: "USD", "€": "EUR", euro: "EUR", euros: "EUR", "£": "GBP", pound: "GBP", pounds: "GBP", "₦": "NGN", naira: "NGN", ksh: "KES" };
+
+/** Food, rides and bills people send as a picture. */
+const EMOJI: Record<string, [string, string]> = {
+  "🍔": ["Burger", "Food"], "🍕": ["Pizza", "Food"], "🍗": ["Chicken", "Food"], "🍚": ["Rice", "Food"], "🍛": ["Rice", "Food"],
+  "🍜": ["Noodles", "Food"], "🍞": ["Bread", "Food"], "🍟": ["Fries", "Food"], "🍳": ["Eggs", "Food"], "🥘": ["Food", "Food"],
+  "🍲": ["Food", "Food"], "🥗": ["Salad", "Food"], "🍱": ["Food", "Food"], "🌯": ["Shawarma", "Food"], "🍌": ["Plantain", "Food"],
+  "☕": ["Coffee", "Food"], "🥤": ["Drink", "Food"], "🛒": ["Groceries", "Food"], "🍺": ["Drinks", "Social"], "🍻": ["Drinks", "Social"],
+  "🚕": ["Taxi", "Transport"], "🚖": ["Taxi", "Transport"], "🚌": ["Bus", "Transport"], "🚗": ["Ride", "Transport"], "⛽": ["Fuel", "Transport"],
+  "🛵": ["Okada", "Transport"], "🏍️": ["Okada", "Transport"], "📱": ["Airtime", "Utilities"], "💡": ["Electricity", "Utilities"], "💊": ["Medicine", "Personal"],
+  "💇": ["Haircut", "Personal"], "👕": ["Clothes", "Personal"], "🎬": ["Cinema", "Social"],
+};
+
+/** Words that make a short message something other than a spend: money in, plans, questions and commands. */
+const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|stuff|things?|something)\b/i;
+
+const AMOUNT = String.raw`(?:(gh₵|₵|us\$|\$|€|£|₦|ghs|ghc|usd|eur|gbp|ngn|kes|ksh)\s*)?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(ghs|ghc|cedis?|usd|dollars?|eur|euros?|gbp|pounds?|ngn|naira|kes|ksh)\b)?`;
+const ITEM = String.raw`([\p{L}][\p{L}'’&-]*(?: [\p{L}][\p{L}'’&-]*){0,2}|\p{Extended_Pictographic}️?)`;
+const LEAD = String.raw`(?:i\s+)?(?:just\s+)?(?:spent|paid|bought|buy|got)\s+`;
+
+const SHAPES: { pattern: RegExp; item: number; amount: number }[] = [
+  // "okada 7", "netflix $15", "spent 30 on lunch" is below.
+  { pattern: new RegExp(String.raw`^(?:${LEAD})?${ITEM}\s*(?:for\s+)?${AMOUNT}$`, "iu"), item: 1, amount: 2 },
+  // "7 okada", "GH₵20 airtime", "spent 30 on lunch", "paid 20 for airtime".
+  { pattern: new RegExp(String.raw`^(?:${LEAD})?${AMOUNT}\s*(?:on\s+|for\s+)?${ITEM}$`, "iu"), item: 4, amount: 1 },
+];
+
+function currencyOf(prefix: string | undefined, suffix: string | undefined, own: string): string | null {
+  const read = (value: string | undefined) => (value ? SYMBOLS[value.toLowerCase()] ?? value.toUpperCase() : undefined);
+  const before = read(prefix), after = read(suffix);
+  if (before && after && before !== after) return null;
+  return before ?? after ?? own;
+}
+
+/** The single category a short item names, from their own categories first, then Alfred's words for each. */
+function categoryFor(item: string, custom: readonly CategoryRecord[]): string | null {
+  const whole = normalizeCategory(item, "expense", custom);
+  if (whole) return whole;
+  const found = new Set(item.split(/\s+/).map((word) => normalizeCategory(word, "expense", custom)).filter((name): name is string => Boolean(name)));
+  return found.size === 1 ? [...found][0] : null;
+}
+
+/** Reads a short spend, or null when the message is anything else. */
+export function simpleLog(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SimpleLog | null {
+  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  if (!said || said.length > 60 || /[?\n;:]/.test(said)) return null;
+  for (const shape of SHAPES) {
+    const match = shape.pattern.exec(said);
+    if (!match) continue;
+    // The amount's groups sit right after it: currency before, the figure, currency after.
+    const [prefix, figure, suffix] = shape.amount === 1 ? [match[1], match[2], match[3]] : [match[2], match[3], match[4]];
+    const rawItem = match[shape.item];
+    if (!rawItem || NOT_A_SPEND.test(rawItem)) return null;
+    const amount = canonicalizeAmount(figure.replace(/,/g, ""));
+    const currency = currencyOf(prefix, suffix, ownCurrency);
+    if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
+    const emoji = EMOJI[rawItem.replace(/️$/, "")] ?? EMOJI[rawItem];
+    if (/\p{Extended_Pictographic}/u.test(rawItem) && !emoji) return null;
+    const item = emoji ? emoji[0] : rawItem.charAt(0).toUpperCase() + rawItem.slice(1);
+    return { item, amount, currency, category: emoji ? emoji[1] : categoryFor(rawItem, custom) };
+  }
+  return null;
+}
+
+/** The save a short spend asks for, sent through the same path as the model's. */
+export function simpleLogAction(log: SimpleLog, category: string): Extract<FinanceAction, { type: "create_transaction" }> | null {
+  const parsed = parseModelOutput(JSON.stringify({
+    type: "create_transaction",
+    explicit: true,
+    transactions: [{ transaction_type: "expense", amount: log.amount, currency: log.currency, category, description: log.item, date: null, payment_method: null, notes: null }],
+  }));
+  return parsed.success && parsed.data.type === "create_transaction" ? parsed.data : null;
+}

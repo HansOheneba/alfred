@@ -1,3 +1,4 @@
+import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 
 export type ChatChannel = "web" | "telegram";
@@ -25,6 +26,8 @@ export type ChatMessageRecord = {
   ledgerChanged?: boolean;
   paymentNotice?: {bankMessageId:string;requiresPurpose:boolean};
   newTopic?: boolean;
+  /** Each payment this reply's turn wrote, read back from the write. */
+  receipts?: SaveReceipt[];
 };
 
 export type NewChatMessage = {
@@ -38,6 +41,7 @@ export type NewChatMessage = {
   ledgerChanged?: boolean;
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
+  receipts?: SaveReceipt[];
 };
 
 export interface MessageLog {
@@ -102,6 +106,7 @@ export class MemoryMessageLog implements MessageLog {
       ledgerChanged: message.ledgerChanged,
       paymentNotice: message.paymentNotice,
       newTopic: message.newTopic,
+      receipts: message.receipts?.length ? message.receipts : undefined,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -120,6 +125,7 @@ export class MemoryMessageLog implements MessageLog {
       ledgerChanged: row.ledgerChanged,
       paymentNotice: row.paymentNotice,
       newTopic: row.newTopic,
+      ...(row.receipts?.length ? { receipts: row.receipts } : {}),
     };
   }
 }

@@ -15,6 +15,7 @@ export type ThreadMessage = {
   chart?: ChatChart | null;
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
+  receipts?: ChatMessageRecord["receipts"];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
@@ -29,6 +30,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     chart: record.chart ?? null,
     paymentNotice: record.paymentNotice,
     newTopic: record.newTopic,
+    ...(record.receipts?.length ? { receipts: record.receipts } : {}),
   };
 }
 

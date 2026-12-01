@@ -41,7 +41,8 @@ describe("telegram handler", () => {
     const update = textUpdate(20, 42, "I spent GH₵45 on lunch");
     await runUpdate(update, deps);
     await runUpdate(update, deps);
-    expect(interpret.calls).toBe(1);
+    // A short spend is read by rules, so the model isn't asked at all.
+    expect(interpret.calls).toBe(0);
     const rows = await store.listTransactions("42");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.category).toBe("Food");

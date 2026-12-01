@@ -1,0 +1,202 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { MemoryMessageLog } from "@/lib/accounts/messages";
+import { talksOfSaving, voiceDelivery } from "@/lib/ai/voice";
+import { converse } from "@/lib/conversation/turn";
+import { confirmReason, handleAction, type ActionContext } from "@/lib/finance/action-router";
+import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
+import type { FinanceAction } from "@/lib/finance/schemas";
+import { simpleLog } from "@/lib/finance/simple-log";
+import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
+import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
+import { profile } from "./helpers";
+
+const START = new Date("2026-11-30T12:00:00.000Z");
+const TODAY = "2026-11-30";
+
+function setup(currency = "GHS") {
+  const store = new MemoryFinanceStore();
+  const messages = new MemoryMessageLog();
+  let sequence = 0;
+  let turn = 0;
+  const base: ActionContext = {
+    profile: profile(42, { currency }), store, now: START, updateId: 1, chatId: 0,
+    confirmTransactions: "auto", pendingTtlMs: 900_000,
+    createId: () => `8f02f5de-1111-4111-8111-${String(++sequence).padStart(12, "0")}`,
+    createActionId: () => `action${++sequence}`,
+    rates: async () => ({ USD: 15.5, GHS: 1 / 15.5 }),
+  };
+  // Every message is its own turn, a minute after the one before.
+  const next = (): ActionContext => {
+    turn += 1;
+    return { ...base, updateId: turn, now: new Date(START.getTime() + turn * 60_000) };
+  };
+  const chatOnly = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Nice one.", topic: "money" }));
+  const say = (text: string, interpret = chatOnly) => converse(text, next(), { store, messages, interpret, createId: base.createId }, { channel: "web" });
+  const active = async () => (await store.listTransactions("42")).filter((row) => row.status === "active");
+  return { store, messages, say, next, active, chatOnly };
+}
+
+describe("short spends are saved by rules", () => {
+  it.each([
+    ["okada 7", "Okada", "7.00", "Transport"],
+    ["yam 14", "Yam", "14.00", "Food"],
+    ["7 okada", "Okada", "7.00", "Transport"],
+    ["🍔 30", "Burger", "30.00", "Food"],
+    ["GH₵20 airtime", "Airtime", "20.00", "Utilities"],
+  ])("%s saves one row, and the receipt is that row", async (text, item, amount, category) => {
+    const { say, active, chatOnly } = setup();
+    const reply = await say(text);
+    const rows = await active();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ description: item, amount, category, currency: "GHS", transactionDate: TODAY });
+    expect(reply.receipts).toEqual([{ transactionId: rows[0].transactionId, item, amount, currency: "GHS", category, date: TODAY }]);
+    expect(chatOnly).not.toHaveBeenCalled();
+  });
+
+  it("netflix $15 saves straight away when dollars are their own currency", async () => {
+    const { say, active } = setup("USD");
+    const reply = await say("netflix $15");
+    const rows = await active();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ description: "Netflix", amount: "15.00", currency: "USD", category: "Subscriptions" });
+    expect(reply.receipts?.[0]?.transactionId).toBe(rows[0].transactionId);
+  });
+
+  it("keeps the receipt with the stored reply, so it shows again after a reload", async () => {
+    const store = new MemoryFinanceStore();
+    const messages = new MemoryMessageLog();
+    let id = 0;
+    const deps: StudioDeps = {
+      settings: {
+        ai: { apiKey: "synthetic-only", model: "synthetic-only", strongModel: "synthetic-only" },
+        google: null,
+        supabase: { projectRef: ALFRED_SUPABASE_PROJECT_REF, host: ALFRED_SUPABASE_HOST, user: ALFRED_SUPABASE_USER, database: "postgres", password: "synthetic-only" },
+        authorizedUserIds: [42], currency: "GHS", timezone: "Africa/Accra", confirmTransactions: "auto",
+      },
+      store, messages, now: () => START,
+      interpret: async () => ({ type: "chat", message: "Synthetic reply." }),
+      createId: () => `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}`,
+      createActionId: () => "synthetic-action-1",
+    };
+    const result = await handleProfileTurn(profile(), { text: "okada 7", clientId: "synthetic-receipt-turn" }, deps);
+    const [row] = await store.listTransactions("42");
+    const stored = (await messages.listRecent("42", 5)).find((message) => message.role === "assistant");
+    expect(stored?.receipts).toEqual([{ transactionId: row.transactionId, item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: TODAY }]);
+    expect(result.messages?.find((message) => message.role === "assistant")?.receipts).toEqual(stored?.receipts);
+  });
+
+  it("leaves money in, budgets and questions to the model", () => {
+    for (const text of ["salary 3000", "budget 500", "last 5", "how much today", "okada 7 and yam 14"]) expect(simpleLog(text, "GHS"), text).toBeNull();
+  });
+});
+
+describe("a chat answer to a spend", () => {
+  it("okada 7 still saves when the model would have chatted", async () => {
+    const { say, active } = setup();
+    const reply = await say("okada 7");
+    expect(reply.kind).toBe("text");
+    expect(await active()).toHaveLength(1);
+  });
+
+  it("an item Alfred can't place is asked about, never answered as chat", async () => {
+    const { say, active, chatOnly } = setup();
+    const reply = await say("gizmo 7");
+    expect(chatOnly).toHaveBeenCalled();
+    expect(reply.kind).toBe("confirm");
+    expect(reply.text).toMatch(/^Save this\?\nGH₵7\.00 · Misc · Gizmo · /);
+    expect(reply.receipts).toBeUndefined();
+    expect(await active()).toEqual([]);
+  });
+});
+
+describe("one rule for asking first", () => {
+  const draft = (over: Partial<{ currency: string; date: string }> = {}) => ({ transactionType: "expense" as const, amount: "7.00", currency: "GHS", category: "Transport", description: "Okada", date: TODAY, paymentMethod: "", notes: "", ...over });
+  const rule = (over: Partial<Parameters<typeof confirmReason>[0]> = {}) => confirmReason({ explicit: true, alwaysAsk: false, drafts: [draft()], ownCurrency: "GHS", today: TODAY, repeats: 0, ...over });
+
+  it("saves a clear spend in their currency, for today, that isn't a repeat", () => {
+    expect(rule()).toBeNull();
+  });
+
+  it("asks for an amount Alfred worked out, another currency, another day, a repeat, or an unclear item", () => {
+    expect(rule({ explicit: false })).toBe("unclear");
+    expect(rule({ drafts: [draft({ currency: "USD" })] })).toBe("foreign_currency");
+    expect(rule({ drafts: [draft({ date: "2026-11-29" })] })).toBe("not_today");
+    expect(rule({ repeats: 1 })).toBe("repeat");
+    expect(rule({ alwaysAsk: true })).toBe("asked");
+  });
+
+  const save = (ctx: ActionContext, over: Partial<{ currency: string; date: string | null; amount: string }> = {}, explicit = true) => handleAction({
+    type: "create_transaction", explicit,
+    transactions: [{ transaction_type: "expense", amount: over.amount ?? "7.00", currency: over.currency ?? "GHS", category: "Transport", description: "Okada", date: over.date ?? null, payment_method: null, notes: null }],
+  } as FinanceAction, ctx);
+
+  it("each case to ask gets a Yes/No card and writes nothing", async () => {
+    const { next, active } = setup();
+    expect((await save(next(), { currency: "USD" })).kind).toBe("confirm");
+    expect((await save(next(), { date: "2026-11-29" })).kind).toBe("confirm");
+    expect((await save(next(), {}, false)).kind).toBe("confirm");
+    expect(await active()).toEqual([]);
+    const first = await save(next());
+    expect(first.kind).toBe("text");
+    const repeat = await save(next());
+    expect(repeat.kind).toBe("confirm");
+    expect(repeat.text).toMatch(/^You already have this saved/);
+    expect(await active()).toHaveLength(1);
+  });
+
+  it("a foreign amount shows what was paid on the card", async () => {
+    const { say } = setup();
+    const reply = await say("netflix $15");
+    expect(reply.kind).toBe("confirm");
+    expect(reply.text).toContain("(paid USD 15.00)");
+  });
+
+  it("a Yes on the card saves the row and returns its receipt", async () => {
+    const { next, active } = setup();
+    const ctx = next();
+    const asked = await save(ctx, { date: "2026-11-29" });
+    const settled = await decidePending({ decision: "confirm", actionId: (asked as { actionId: string }).actionId, chatId: null }, ctx);
+    const [row] = await active();
+    expect(settled.receipts).toEqual([{ transactionId: row.transactionId, item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: "2026-11-29" }]);
+  });
+});
+
+describe("undo", () => {
+  it("after three spends takes back the third", async () => {
+    const { say, next, active } = setup();
+    await say("okada 7");
+    await say("yam 14");
+    await say("airtime 5");
+    const asked = await say("undo");
+    expect(asked.kind).toBe("confirm");
+    expect(asked.text).toMatch(/^Remove Airtime \(GH₵5\.00/);
+    await decidePending({ decision: "confirm", actionId: (asked as { actionId: string }).actionId, chatId: null }, next());
+    expect((await active()).map((row) => row.description).sort()).toEqual(["Okada", "Yam"]);
+  });
+});
+
+describe("saying something was saved", () => {
+  const putDown = vi.fn(async () => "I've put down Okada, GH₵7.00 under Transport.");
+  const action = { type: "create_transaction", explicit: true, transactions: [] } as unknown as FinanceAction;
+  const request = { userText: "okada 7", profile: profile(), channel: "web" as const };
+
+  it("only happens when a row was written in that turn", async () => {
+    const nothing = await voiceDelivery(putDown, action, { kind: "text", text: "I couldn’t get today’s rate into GHS, so I didn’t save that." }, request);
+    expect(talksOfSaving(nothing.text)).toBe(false);
+    const written = await voiceDelivery(putDown, action, {
+      kind: "text", text: "Recorded: GH₵7.00 — Transport",
+      receipts: [{ transactionId: "t1", item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: TODAY }],
+    }, request);
+    expect(written.text).toBe("I've put down Okada, GH₵7.00 under Transport.");
+  });
+
+  it("a chat reply never claims a save", async () => {
+    const { store, messages, next } = setup();
+    const interpret = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Lovely.", topic: "other" }));
+    const reply = await converse("I'm feeling good today", next(), { store, messages, interpret, voice: putDown, createId: () => "x" }, { channel: "web" });
+    expect(talksOfSaving(reply.text)).toBe(false);
+    expect(reply.receipts).toBeUndefined();
+  });
+});
