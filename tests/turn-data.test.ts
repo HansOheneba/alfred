@@ -160,7 +160,8 @@ describe("web chat refresh outcomes", () => {
     expect(first.ledgerChanged).toBe(true); expect(replay.ledgerChanged).toBe(true);
     expect(first.messages?.find(row => row.role === "assistant")?.ledgerChanged).toBe(true);
     expect(await store.listTransactions("42")).toHaveLength(1);
-    expect(interpret).toHaveBeenCalledTimes(1);
+    // A short spend is read by rules, so the model isn't asked.
+    expect(interpret).not.toHaveBeenCalled();
   });
 
   it("refreshes after recovering a failed turn whose finance write committed before message saving failed", async () => {

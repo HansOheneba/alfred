@@ -18,7 +18,7 @@ import { KeepChartButton } from "@/app/chat/keep-chart";
 import { readTurnResponse, revealedWords, TURN_STREAM } from "@/app/chat/turn-stream";
 import { StatsPanel } from "@/app/chat/stats-panel";
 import { ChatSide } from "@/app/chat/chat-side";
-import { dayName } from "@/app/components/money-format";
+import { dayName, money } from "@/app/components/money-format";
 import { AlfredMark } from "@/app/components/app-shell";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
@@ -43,6 +43,7 @@ type ServerMessage = {
   ledgerChanged?: boolean;
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
+  receipts?: ChatMessageRecord["receipts"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -69,6 +70,20 @@ function useOnline(): boolean {
     window.addEventListener("online", change); window.addEventListener("offline", change);
     return () => { window.removeEventListener("online", change); window.removeEventListener("offline", change); };
   }, () => navigator.onLine, () => true);
+}
+
+/** What a reply saved, one line each, read back from the save: "Okada · GHS 7.00 · Transport". */
+function Receipts({ receipts, onUndo }: { receipts: NonNullable<ThreadMessage["receipts"]>; onUndo?: () => void }) {
+  return (
+    <ul className="alfred-production-chat-receipts" aria-label="Saved">
+      {receipts.map((receipt, index) => (
+        <li key={receipt.transactionId}>
+          <span>{receipt.item} · {money(Math.round(Number(receipt.amount) * 100), receipt.currency)} · {receipt.category}</span>
+          {onUndo && index === receipts.length - 1 ? <button type="button" onClick={onUndo}>Undo</button> : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Wide screens show the month beside the conversation. */
@@ -342,7 +357,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -363,6 +378,7 @@ export function ChatPanel({
             chart: row.meta?.chart ?? null,
             paymentNotice: row.meta?.paymentNotice,
             newTopic: row.meta?.newTopic,
+            ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -614,6 +630,8 @@ export function ChatPanel({
   const sourceReady = paymentEntry?.state === "ready" && paymentEntry.bankMessageId === activePaymentTarget;
   const sendingAllowed = !sessionChanged && chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic);
   const last = visibleMessages.at(-1);
+  // Only the newest save can be undone from its line: Undo takes back the entry added last.
+  const lastSaved = [...visibleMessages].reverse().find((message) => message.role === "assistant" && message.receipts?.length);
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
@@ -654,6 +672,7 @@ export function ChatPanel({
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
                     ) : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{message.cardExpired && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
+                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} onUndo={message === lastSaved && !busy ? () => submitText("Undo") : undefined} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} footer={message.chart.kind === "chart" ? <KeepChartButton chart={message.chart} /> : undefined} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
@@ -946,6 +965,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     chart: message.chart ?? null,
     paymentNotice: message.paymentNotice,
     newTopic: message.newTopic,
+    ...(message.receipts?.length ? { receipts: message.receipts } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };

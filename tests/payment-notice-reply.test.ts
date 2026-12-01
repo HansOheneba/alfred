@@ -894,7 +894,7 @@ describe('outgoing notice duplicate-expense barrier',()=>{
  it('permits a separately requested expense after an explicit new-topic boundary',async()=>{
   const state=setup(()=>action),captured=await state.payment(1,{direction:'out',status:'recorded'});await state.notice(captured,false);
   const reply=await handleProfileTurn(state.owner,{text:'I spent 30 on lunch',clientId:'outgoing-new-topic-expense',newTopic:true,replyToPayment:null},state.deps);
-  expect(reply.ledgerChanged).toBe(true);expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{type:'expense',amount:'30.00',description:'lunch'}]);expect(reply.messages?.find(row=>row.role==='assistant')?.paymentNotice).toBeUndefined();
+  expect(reply.ledgerChanged).toBe(true);expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{type:'expense',amount:'30.00',description:'Lunch'}]);expect(reply.messages?.find(row=>row.role==='assistant')?.paymentNotice).toBeUndefined();
  });
 });
 

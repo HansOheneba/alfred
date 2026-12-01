@@ -6,6 +6,7 @@ import { asksEitherOr, handleAction, justRemoved, type ActionContext } from "@/l
 import { basicQuestion } from "@/lib/finance/basic-questions";
 import { withoutCrisis } from "@/lib/finance/context";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import { findCandidates, normalizeDrafts } from "@/lib/finance/transactions";
 import type { TransactionRecord } from "@/lib/finance/types";
 
@@ -128,7 +129,9 @@ describe("either/or questions", () => {
 describe("saving back-dated payments", () => {
   it("quotes the month they went into", async () => {
     const { ctx } = setup(new Date("2026-12-01T09:00:00Z"));
-    const reply = await save(ctx, { amount: "40.00", category: "Food", description: "Waakye", date: "2026-11-28" });
+    const asked = await save(ctx, { amount: "40.00", category: "Food", description: "Waakye", date: "2026-11-28" });
+    expect(asked.kind).toBe("confirm");
+    const reply = await decidePending({ decision: "confirm", actionId: (asked as { actionId: string }).actionId, chatId: null }, ctx);
     expect(reply.text).toContain("Your spending for November is now GH₵40.00.");
     ctx.updateId = 2;
     const today = await save(ctx, { amount: "5.00", category: "Food", description: "Tea" });

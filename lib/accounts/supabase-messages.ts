@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"] } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -27,6 +27,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     ledgerChanged: row.meta?.ledgerChanged,
     paymentNotice:row.meta?.paymentNotice,
     newTopic:row.meta?.newTopic,
+    ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
   };
 }
 
@@ -69,7 +70,8 @@ async function insertMessage(settings: SupabaseSettings, message: NewChatMessage
   const body = message.body.slice(0, 4000);
   const clientId = message.clientId ?? null;
   const intent = message.intent ?? null;
-  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}) }) : null;
+  const receipts = message.receipts?.length ? message.receipts : null;
+  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}) }) : null;
   if (clientId) {
     const rows = await query<MessageRow>(
       settings,

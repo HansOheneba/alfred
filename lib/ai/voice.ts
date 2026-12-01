@@ -162,7 +162,9 @@ export async function voiceDelivery(
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       const reply = await voice({ ...request, state, draft, intent: action.type, topic: chat ? (action.topic ?? "other") : undefined });
-      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat)) return { ...delivery, text: withNote(reply) };
+      // A save reply may only say something was saved when this turn wrote it.
+      const unsaved = action.type === "create_transaction" && !delivery.receipts?.length && talksOfSaving(reply);
+      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat) && !unsaved) return { ...delivery, text: withNote(reply) };
       logInfo("voice_rejected", { intent: action.type, attempt });
     } catch (error) {
       logError("voice", error);
