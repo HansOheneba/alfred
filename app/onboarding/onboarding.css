@@ -2,7 +2,6 @@
 .alfred-onboarding{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);--aurora-o:.07;--aurora-blend:normal;position:fixed;inset:0;background:var(--surface);color:var(--ink);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
 :root[data-theme="dark"] .alfred-onboarding{--aurora-o:.10}
 .alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
-@media (min-width:640px){.alfred-onboarding{background:var(--bg);display:grid;place-items:center;padding:16px}.alfred-onboarding .stage{width:390px;height:min(844px,calc(100dvh - 32px));border-radius:44px;background:var(--surface);box-shadow:0 24px 60px -32px rgba(20,14,48,.16),0 0 0 1px var(--line)}}
 .alfred-onboarding button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .alfred-onboarding button:focus-visible,.alfred-onboarding input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .alfred-onboarding svg.i{width:1em;height:1em;display:block;flex:none}
@@ -321,3 +320,16 @@
 .alfred-onboarding .choices.name-field .foot .btn{flex:1}
 .alfred-onboarding .choices.name-field .skip{flex:none;padding:0 12px;height:48px;border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
 .alfred-onboarding .choices.name-field .skip:hover{color:var(--ink)}
+
+/* Web: the whole window, Alfred in the corner, the chat in a 640px column and the other screens in a 390px one. */
+.alfred-onboarding .brand{display:none}
+@media (min-width:640px){
+  .alfred-onboarding .stage{max-width:none}
+  .alfred-onboarding .brand{display:flex;align-items:center;gap:10px;position:absolute;top:24px;left:40px;z-index:2;font-weight:700;font-size:24px;line-height:32px;transition:opacity .4s var(--out)}
+  .alfred-onboarding .stage.in-chat .brand{opacity:0;pointer-events:none}
+  .alfred-onboarding .screen{inset:max(16px,calc((100% - 844px) / 2)) max(16px,calc((100% - 390px) / 2))}
+  .alfred-onboarding .screen.talk{inset:40px max(16px,calc((100% - 640px) / 2)) 0}
+  .alfred-onboarding .screen .pad-top{display:none}
+  .alfred-onboarding .aurora,.alfred-onboarding .ready .glow{display:none}
+  .alfred-onboarding .welcome{background:none}
+}
