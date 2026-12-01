@@ -62,8 +62,13 @@ export function welcomeText(): string {
   return WELCOME_TEXT;
 }
 
+/** The answer to "what can you do?": no link to the app, since it is asked from inside the app as often as from Telegram. */
+export const HELP_TEXT = `I keep track of your money for you. Tell me what you spend or earn and I'll write it down. Ask where your money is going and I'll tell you honestly, with a suggestion or two.
+
+Try "Spent 20 on lunch yesterday" or "Where is my money going this month?"`;
+
 export function helpText(): string {
-  return WELCOME_TEXT;
+  return HELP_TEXT;
 }
 
 export const GREETING_TEXT = "Hey. Tell me what you spent or earned, or ask how the month is looking.";
