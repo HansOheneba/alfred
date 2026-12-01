@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import Link from "next/link";
 
-import { AddPayment, TELL_ALFRED } from "@/app/components/add-payment";
+import { TELL_ALFRED } from "@/app/components/add-payment";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
@@ -137,7 +137,6 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
         )}
       </section>
 
-      <AddPayment />
       <div className="alfred-add">
         {open ? <BudgetPage budget={open} month={month} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing({ budget: open })} /> : null}
         {editing ? <BudgetSheet budget={editing.budget} start={editing.start} month={month} currency={currency} used={used} taken={mine.map((item) => item.category)} onClose={() => setEditing(null)} onSaved={saved} /> : null}
