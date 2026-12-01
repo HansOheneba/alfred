@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { PreviewDestination, type PreviewDestinationSection } from "../preview-destinations";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const SECTIONS = ["chat", "accounts", "investments", "review", "settings"] as const;
 type DestinationProps = { params: Promise<{ section: string }> };
@@ -12,6 +13,7 @@ export function generateStaticParams() {
 
 async function DestinationContent({ params }: DestinationProps) {
   const { section } = await params;
+  if ((section === "accounts" || section === "review") && !accountsAreaOn()) notFound();
   if (section === "review") redirect("/ui-preview/accounts?tab=needs-attention");
   if (section === "notebook") redirect("/ui-preview/chat");
   if (!(SECTIONS as readonly string[]).includes(section)) notFound();

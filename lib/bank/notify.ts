@@ -10,6 +10,7 @@ import { formatAmount } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 import type { InlineButton, TelegramSender } from "@/lib/telegram/client";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 /** Alfred holds questions overnight, 10pm to 7am in the person's own timezone. */
 export function isQuietHours(now: Date, timeZone: string): boolean {
@@ -96,7 +97,7 @@ export function labelButtons(message: BankMessage, ownerName = "", options: { se
 
 /** A row with a link to the review page, for when several payments are waiting. */
 export function reviewRow(waiting: number): InlineButton[][] {
-  return waiting > 1 ? [[{ text: `Review all ${waiting} on the web`, url: `${DASHBOARD_URL}/review` }]] : [];
+  return waiting > 1 && accountsAreaOn() ? [[{ text: `Review all ${waiting} on the web`, url: `${DASHBOARD_URL}/review` }]] : [];
 }
 
 export function parseLabelCallback(data: string): { messageId: string; code: string } | null {

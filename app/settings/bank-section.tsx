@@ -10,6 +10,7 @@ import { buttonClassName } from "@/app/components/button-styles";
 import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } from "@/app/components/ui";
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const noSubscribe = () => () => {};
 
@@ -304,7 +305,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
       <Card
         title={`Needs a label${bank.needsLabel.length ? ` (${bank.needsLabel.length})` : ""}`}
         action={
-          bank.needsLabel.length > 1 ? (
+          bank.needsLabel.length > 1 && accountsAreaOn() ? (
             <Link href="/review" className={buttonClassName({ variant: "ghost", size: "sm" })}>
               Label several at once →
             </Link>

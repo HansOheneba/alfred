@@ -11,6 +11,10 @@ import { emptyAccountingState } from "@/lib/finance/accounting/types";
 import type { StudioSettings } from "@/lib/config";
 import { expense, profile } from "./helpers";
 
+// These cover the Accounts area, which is hidden unless its flag is on.
+beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
 const mocks = vi.hoisted(() => ({ snapshot: vi.fn(), accounting: vi.fn(), budgets: vi.fn(), goals: vi.fn(), messages: vi.fn(), metadata: vi.fn(), insightFacts: vi.fn(), planning: vi.fn() }));
 vi.mock("@/lib/web/ledger", () => ({ loadLedgerSnapshot: mocks.snapshot }));
 vi.mock("@/lib/finance/accounting/persisted-store", () => ({ loadAccountingReadModel: mocks.accounting }));

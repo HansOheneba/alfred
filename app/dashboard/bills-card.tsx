@@ -15,6 +15,7 @@ import { renewalSuggestionBillDraft } from "@/lib/finance/bill-renewals";
 import { formatDisplayDate, isRealDate } from "@/lib/finance/dates";
 import { canonicalizeAmount, formatAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import "./bills-card.css";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 export type { BillAction } from "@/lib/finance/bill-schedule";
 
@@ -184,7 +185,7 @@ export function BillsCard({
         </div>
       )}
 
-      {showCategoryLink ? <Link href="/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", className: "mt-4 w-full justify-between" })}><span>Missing a category? Categorise an incoming payment</span><span aria-hidden="true">↗</span></Link> : null}
+      {showCategoryLink && accountsAreaOn() ? <Link href="/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", className: "mt-4 w-full justify-between" })}><span>Missing a category? Categorise an incoming payment</span><span aria-hidden="true">↗</span></Link> : null}
 
       <Dialog
         open={open}

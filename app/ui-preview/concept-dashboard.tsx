@@ -34,6 +34,7 @@ import { formatMinor, toMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
 import type { PreviewAccount } from "@/ui-preview/fixture";
 import { AccountBalanceCard, MonthlyInsights, SummaryMetric as Stat } from "./overview-cards";
+import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 const PRESETS = Object.keys(RANGE_LABELS) as RangePreset[];
 
@@ -126,7 +127,7 @@ export function ConceptDashboardClient({ ledger, name, balanceAccounts, balanceT
         </div>
       </div>
 
-      {ledger.bank.needsLabel.length > 0 ? <div className="alfred-ui-reviewPrompt"><span>Make your overview more complete.</span><Link href="/ui-preview/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", size: "sm" })}>{ledger.bank.needsLabel.length} need{ledger.bank.needsLabel.length === 1 ? "s" : ""} a label <span aria-hidden="true">↗</span></Link></div> : null}
+      {ledger.bank.needsLabel.length > 0 && accountsAreaOn() ? <div className="alfred-ui-reviewPrompt"><span>Make your overview more complete.</span><Link href="/ui-preview/accounts?tab=needs-attention" className={buttonClassName({ variant: "ghost", size: "sm" })}>{ledger.bank.needsLabel.length} need{ledger.bank.needsLabel.length === 1 ? "s" : ""} a label <span aria-hidden="true">↗</span></Link></div> : null}
 
       {!hasAny ? (
         <EmptyState>
