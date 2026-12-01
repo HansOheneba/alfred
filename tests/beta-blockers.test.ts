@@ -132,3 +132,25 @@ describe("the most one payment can be depends on the currency", () => {
     expect(amountProblem("200000000", "USD")).toBe("That's more than Alfred can save: the most is 100,000,000.00.");
   });
 });
+
+describe("the database must hold every amount the app accepts", () => {
+  it("passes with the migrations applied and fails when an amount column is still the old width", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { AMOUNT_WIDTH_READY_SQL } = await import("@/lib/supabase/finance-capabilities");
+    const db = new PGlite();
+    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+    for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d+\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
+    expect((await db.query<{ ready: boolean }>(AMOUNT_WIDTH_READY_SQL)).rows[0].ready).toBe(true);
+    await db.exec("alter table public.budgets alter column amount type numeric(12,2)");
+    expect((await db.query<{ ready: boolean }>(AMOUNT_WIDTH_READY_SQL)).rows[0].ready).toBe(false);
+    await db.close();
+  }, 60_000);
+
+  it("turns a narrow database into a failing health check, and an unreachable one into unknown", async () => {
+    const { amountWidth } = await import("@/lib/supabase/finance-capabilities");
+    expect(await amountWidth(async () => true)).toBe("ok");
+    expect(await amountWidth(async () => false)).toBe("narrow");
+    expect(await amountWidth(async () => { throw new Error("no database"); })).toBe("unknown");
+  });
+});

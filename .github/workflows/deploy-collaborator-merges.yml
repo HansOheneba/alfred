@@ -74,5 +74,13 @@ jobs:
             exit 1
           fi
           echo "$SITE is up."
+          # The app accepts amounts up to 999,999,999,999.99. If the database can't hold that
+          # (the numeric(14,2) migration is missing), the health check answers 503.
+          health=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$SITE/api/health")
+          if [ "$health" != "200" ]; then
+            echo "::error::$SITE/api/health answered $health. The database may be missing the amount-width migration (supabase/migrations/20261201150000_raise_amount_cap.sql)."
+            exit 1
+          fi
+          echo "The database holds every amount the app accepts."
         env:
           SITE: https://alfred.designtechie.com
