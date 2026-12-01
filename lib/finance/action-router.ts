@@ -396,17 +396,45 @@ export async function executeConfirmed(
   };
 }
 
+type SaveContext = Pick<ActionContext, "store" | "profile" | "now" | "rates" | "createId">;
+
+/** A save as chat makes it: their categories, and their currency at today's rate. */
+async function preparedDrafts(action: Extract<FinanceAction, { type: "create_transaction" }>, ctx: Omit<SaveContext, "createId">) {
+  const today = zonedYmd(ctx.now, ctx.profile.timezone);
+  const normalized = normalizeDrafts(action.transactions, ctx.profile, today, await readCategories(ctx.store, ctx.profile.profileId));
+  if (!normalized.ok) return { ok: false as const, message: normalized.message };
+  // The currency they paid in, before it's turned into theirs at today's rate.
+  const stated = normalized.drafts;
+  const drafts = await inOwnCurrency(stated, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
+  if (!drafts) return { ok: false as const, message: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
+  return { ok: true as const, stated, drafts, normalized };
+}
+
+/**
+ * Saves a payment someone has already said yes to by tapping it, such as
+ * "Log 50 on Bolt" in Activity's search: chat's own path, without a Yes/No card.
+ * `sourcePrefix` makes a retried tap save once.
+ */
+export async function saveConfirmedNow(
+  action: Extract<FinanceAction, { type: "create_transaction" }>,
+  ctx: SaveContext,
+  sourcePrefix: string,
+): Promise<{ ok: true; saved: TransactionRecord[] } | { ok: false; message: string }> {
+  const prepared = await preparedDrafts(action, ctx);
+  if (!prepared.ok) return prepared;
+  const result = await writeTransactions({ store: ctx.store, userId: ctx.profile.profileId, drafts: prepared.drafts, sourcePrefix, createId: ctx.createId, now: ctx.now });
+  if (!result.succeeded.length) return { ok: false, message: result.failed[0]?.message ?? "That payment could not be saved." };
+  return { ok: true, saved: result.succeeded };
+}
+
 async function createTransactions(
   action: Extract<FinanceAction, { type: "create_transaction" }>,
   ctx: ActionContext,
 ): Promise<Delivery> {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
-  const normalized = normalizeDrafts(action.transactions, ctx.profile, today, await readCategories(ctx.store, ctx.profile.profileId));
-  if (!normalized.ok) return { kind: "text", text: normalized.message };
-  // The currency they paid in, before it's turned into theirs at today's rate.
-  const stated = normalized.drafts;
-  const drafts = await inOwnCurrency(stated, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
-  if (!drafts) return { kind: "text", text: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
+  const prepared = await preparedDrafts(action, ctx);
+  if (!prepared.ok) return { kind: "text", text: prepared.message };
+  const { stated, drafts, normalized } = prepared;
   // A save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
   const repeats = action.explicit ? alreadySaved(drafts, await listOwn(ctx)) : [];
   const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length });

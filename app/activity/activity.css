@@ -65,6 +65,25 @@
 .alfred-activity .ask span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-activity .ask .i{font-size:16px;color:var(--muted)}
 
+/* A payment typed into search: one tap logs it */
+.alfred-activity .log-option{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px 10px 10px;border:0;border-radius:20px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.1px;text-align:left;cursor:pointer;transition:transform .15s var(--ease-out,ease-out),background .15s var(--ease-out,ease-out)}
+.alfred-activity .log-option:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 16%,var(--accent-soft));outline:0}
+.alfred-activity .log-option:active{transform:scale(.98)}
+.alfred-activity .log-option[aria-busy=true]{opacity:.6;cursor:default}
+.alfred-activity .log-mark{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:18px}
+.alfred-activity .log-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alfred-activity .log-tag{flex:none;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+
+/* Saved from search: a toast with Undo, above the tab bar */
+.alfred-activity .logged-toast{position:fixed;z-index:60;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 24px -12px rgba(20,14,48,.22),0 1px 2px rgba(20,14,48,.06);transform:translateX(-50%);animation:activity-toast-in .32s var(--ease-out,ease-out) both}
+.alfred-activity .logged-mark{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:999px;background:var(--success);color:var(--surface);font-size:16px}
+.alfred-activity .logged-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.alfred-activity .logged-toast button{flex:none;height:32px;padding:0 14px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.alfred-activity .logged-toast button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 16%,var(--accent-soft));outline:0}
+@keyframes activity-toast-in{from{opacity:0;transform:translate(-50%,8px) scale(.97)}}
+@media (min-width:761px){.alfred-activity .logged-toast{bottom:32px}}
+@media (prefers-reduced-motion:reduce){.alfred-activity .logged-toast{animation:none}}
+
 /* Nothing logged */
 .alfred-activity .empty{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:24px}
 .alfred-activity .empty.small{padding-top:48px}

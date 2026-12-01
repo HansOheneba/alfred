@@ -1,0 +1,34 @@
+import { simpleIncome, simpleIncomeAction, simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
+import type { FinanceAction } from "@/lib/finance/schemas";
+import type { CategoryRecord } from "@/lib/finance/types";
+
+/** A payment that search text describes, read by chat's own rules. */
+export type SearchPayment = { type: "income" | "expense"; item: string; amount: string; currency: string; category: string };
+
+/**
+ * What Activity's search can offer to log: only a clear amount with a clear
+ * item (a spend whose category chat's rules know) or clear money in. Anything
+ * unsure stays a search.
+ */
+export function searchPayment(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SearchPayment | null {
+  const income = simpleIncome(text, ownCurrency);
+  if (income) return { type: "income", ...income };
+  const spend = simpleLog(text, ownCurrency, custom);
+  if (!spend?.category) return null;
+  return { type: "expense", item: spend.item, amount: spend.amount, currency: spend.currency, category: spend.category };
+}
+
+/** The same create_transaction chat would send for it. */
+export function searchPaymentAction(payment: SearchPayment): Extract<FinanceAction, { type: "create_transaction" }> | null {
+  return payment.type === "income"
+    ? simpleIncomeAction(payment)
+    : simpleLogAction({ item: payment.item, amount: payment.amount, currency: payment.currency, category: payment.category }, payment.category);
+}
+
+/** "Log 50 on Bolt" or "Log 3000 income": the amount as typed, without a currency. */
+export function logLabel(payment: SearchPayment): string {
+  const value = Number(payment.amount);
+  const cents = Number.isInteger(value) ? 0 : 2;
+  const figure = value.toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents });
+  return payment.type === "income" ? `Log ${figure} income` : `Log ${figure} on ${payment.item}`;
+}
