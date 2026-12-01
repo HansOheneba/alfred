@@ -84,6 +84,7 @@ describe("a chat reply that opens with Saved", () => {
   it("counts as talk of saving", () => {
     expect(talksOfSaving("Saved, Clare: PLN 50.00 came in today as income.")).toBe(true);
     expect(talksOfSaving("Done, logged.")).toBe(true);
+    expect(talksOfSaving("Mitch, I've noted the $20 spent. But first, I want to check on you.")).toBe(true);
     expect(talksOfSaving("All saved!")).toBe(true);
     expect(talksOfSaving("Savings are a good idea.")).toBe(false);
   });

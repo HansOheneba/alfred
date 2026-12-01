@@ -200,6 +200,8 @@ const CHAT_SAVE_TALK = [
   /^\W*(?:(?:done|ok(?:ay)?|great|got it|all set|perfect|all)[,.!:—–-]?\s*)?(?:saved|recorded|logged|filed|added)\b/i,
   // "I've put down GH₵7.00", "I've put GH₵14.00 down", "got it down", "jotted that down".
   /\bI(?:'ve| have)(?: just| now| also)? (?:put|jotted|written|entered|booked|added|logged|recorded|saved|filed|listed|captured)\b/i,
+  // "I've noted the $20 spent", but not "I've noted you feel stressed".
+  /\bI(?:'ve| have)(?: just| now| also)? noted\b(?:[^.!?\n]|\.(?=\d)){0,20}?(?:[$€£₵₦]|\b[A-Z]{3}\b|\d)/,
   /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
