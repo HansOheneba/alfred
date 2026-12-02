@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 
+import { announceLedgerChange } from "@/app/components/ledger-events";
+
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 
 /** A payment saved from search, for its confirmation and Undo. */
@@ -23,7 +25,7 @@ async function json<T>(response: Response, fallback: string): Promise<T> {
 export const liveSearchApi: SearchApi = {
   page: async (params) => (await json<{ page: OverviewTransactionPage }>(await fetch(`/api/overview/transactions?${params}`, { cache: "no-store" }), "Your payments could not be loaded.")).page,
   log: async (text, requestId) => (await json<{ payment: LoggedPayment }>(await fetch("/api/activity/log", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, requestId }) }), "That payment could not be saved.")).payment,
-  undo: async (transactionId) => { await json(await fetch("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) }), "That payment could not be removed."); },
+  undo: async (transactionId) => { await json(await fetch("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) }), "That payment could not be removed."); announceLedgerChange(); },
 };
 
 export const SearchApiContext = createContext<SearchApi>(liveSearchApi);

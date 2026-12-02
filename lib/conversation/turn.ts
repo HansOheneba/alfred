@@ -3,7 +3,7 @@ import { amountOverLimit, amountsSaid, everyAmountSaid } from "@/lib/conversatio
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
-import { asksForConfirm, intentOf, keepsFacts, nowLine, talksOfSaving, voiceDelivery, type Voice } from "@/lib/ai/voice";
+import { asksForConfirm, claimsSaved, intentOf, keepsFacts, nowLine, talksOfSaving, voiceDelivery, type Voice } from "@/lib/ai/voice";
 import type { IngestDeps } from "@/lib/bank/ingest";
 import {
   applyResolved,
@@ -34,7 +34,7 @@ import {
 } from "@/lib/conversation/sorting";
 import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { asksAboutAccounts, attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
-import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
+import { simpleLog, simpleLogAction, type SimpleLog } from "@/lib/finance/simple-log";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
 import { answerTypedDecision, decidePending, latestOpenPending, typedDecision } from "@/lib/finance/pending";
@@ -45,7 +45,7 @@ import { createLookup } from "@/lib/conversation/lookups";
 import { actionStep, stepper } from "@/lib/conversation/steps";
 import { rememberedAnswers } from "@/lib/conversation/remembered";
 import { remember } from "@/lib/learning/log";
-import { logInfo } from "@/lib/log";
+import { logError, logInfo } from "@/lib/log";
 import { aboutForPrompt, type NotebookStore } from "@/lib/notebook/store";
 import { notesForPrompt, type PeopleStore } from "@/lib/people/store";
 import type { InlineButton } from "@/lib/telegram/client";
@@ -281,10 +281,14 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // An amount and an item is a spend: it's saved, never answered as chat. One whose item names a category
   // is taken now; any other gets the slip check's second reading first, then is saved under Misc like the
   // model's own Misc saves, so the same kind of message is handled the same way every time.
+  // "spent 18 on QA r12 undo" says plainly it's a spend, so no other reading of it (an undo, a delete) wins.
+  const named = noticeFocus === undefined && !waiting?.current ? simpleLog(text, ctx.profile.currency, categories) : null;
+  if (named?.named) action = withoutUndo(action);
   const asSpend = (anyItem: boolean): boolean => {
-    if (noticeFocus !== undefined || waiting?.current || !onlyWords(action)) return false;
+    if (noticeFocus !== undefined || waiting?.current) return false;
+    if (!onlyWords(action) && !(named?.named && !actionsOf(action).some((item) => item.type === "create_transaction"))) return false;
     const log = simpleLog(text, ctx.profile.currency, categories);
-    const logged = log && (log.category || anyItem) ? simpleLogAction(log, log.category ?? "Misc") : null;
+    const logged = log && (log.category || anyItem || log.named && !onlyWords(action)) ? simpleLogAction(log, log.category ?? "Misc") : null;
     if (!log || !logged) return false;
     logInfo("chat_was_a_spend", { userId: ctx.profile.profileId });
     action = logged;
@@ -305,6 +309,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
   asSpend(true);
+  // A spend said plainly keeps its whole name: "QA r12 maybe sanity" is saved as that, never cut short.
+  if (named?.named) action = withFullName(action, named);
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
@@ -377,9 +383,25 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     const confirmed = item.type === "create_transaction"
       ? { ...item, explicit: !allowedIndependent && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
       : item;
-    parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort }));
+    parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort, unread }));
   }
-  return keepNoticeFocus(combine(parts, action));
+  return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId));
+}
+
+/** Said in place of a reply that claimed a save the database never confirmed. */
+export const UNCONFIRMED_SAVE = "I didn't save that: nothing was written to your records. Send it again and I'll try once more.";
+
+/**
+ * Alfred may only say saved, logged or added when this turn wrote the rows: their receipts come back
+ * with the reply. A chat, a question or a save that claims one without them is an error, so it's
+ * logged and the person hears plainly that nothing was saved.
+ */
+export function onlyTrueSaves(reply: TurnReply, actions: FinanceAction[], userId: string): TurnReply {
+  if (reply.kind !== "text" || reply.receipts?.length || !claimsSaved(reply.text)) return reply;
+  if (!actions.length || !actions.every((item) => item.type === "chat" || item.type === "clarify" || item.type === "create_transaction")) return reply;
+  logError("false_save_claim", new Error(`A ${actions.map((item) => item.type).join("+")} reply said it saved, but no row was written.`));
+  logInfo("false_save_claim", { userId });
+  return { ...reply, text: UNCONFIRMED_SAVE };
 }
 
 export { overLimitReply };
@@ -424,6 +446,21 @@ const MONEY = /(?:GH₵|GHS|US\$|USD|EUR|GBP|NGN|KES|[₵$€£₦])\s?\d[\d,]*(
 /** The amounts of money a reply states; other numbers (a date, a count, "2+2") aren't totals it could get wrong. */
 function moneyFigures(text: string): string[] {
   return text.match(MONEY) ?? [];
+}
+
+/** The answer without any undo, delete or correction: a message saying plainly it's a spend asks for none. */
+function withoutUndo(action: InterpretedAction): InterpretedAction {
+  const kept = actionsOf(action).filter((item) => item.type !== "delete_transaction" && item.type !== "correct_transaction");
+  if (kept.length === actionsOf(action).length) return action;
+  return kept.length > 1 ? { type: "several", actions: kept } : kept[0] ?? { type: "chat", message: "", topic: "money" };
+}
+
+/** The model's save of a plainly said spend, with the name as they wrote it in place of a shortened one. */
+function withFullName(action: InterpretedAction, log: SimpleLog): InterpretedAction {
+  if (action.type !== "create_transaction" || action.transactions.length !== 1) return action;
+  const [draft] = action.transactions;
+  if (draft.transaction_type !== "expense" || canonicalizeAmount(draft.amount) !== log.amount) return action;
+  return { ...action, transactions: [{ ...draft, description: log.item }] };
 }
 
 /** True when the answer is only words: chat, or a question that offers nothing to say yes to. */
@@ -687,6 +724,8 @@ type Turn = {
   found?: { query: string; lines: string[] }[];
   /** The Needs attention groups, while Alfred is going through them. */
   sort?: SortState | null;
+  /** The model's reply couldn't be used, so the action is a stock fallback that is shown as written. */
+  unread?: "invalid" | "outage" | "account";
 };
 
 type SortState = { groups: SortGroup[]; asked: SortGroup | null; numbered: SortGroup[]; lines: string[] };
@@ -804,6 +843,8 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   const delivery = await handleAction(action, { ...ctx, conversation: turn.context });
   // An answer built from lookups is kept as the model wrote it: the voice only sees the snapshot and would undo it.
   // Every figure in it must come from the results; if not, the results are shown plainly instead.
+  // A stock fallback is never reworded: reworded, it read as "I'm sorry, I can't reply to that just now".
+  if (turn.unread) return { ...delivery, intent: intentOf(action) };
   if (!turn.lookedUp && turn.deps.voice) ctx.progress?.("Putting it into words");
   const voiced = turn.lookedUp ? groundedInLookups(delivery, turn) : await voiceDelivery(turn.deps.voice, action, delivery, {
     userText: turn.text,

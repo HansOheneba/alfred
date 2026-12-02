@@ -15,11 +15,11 @@ describe("investments are a category", () => {
     expect(normalizeCategory("savings", "expense")).toBe("Savings");
   });
 
-  it("is money out that isn't spending: no budget, and savings still can have one", () => {
+  it("is money out that isn't spending, like savings: neither gets a budget", () => {
     expect(countsAsSpending("Investment")).toBe(false);
-    expect(countsAsSpending("Savings")).toBe(true);
-    expect(budgetCategory("Investment", [])).toEqual({ ok: false, message: "Investing isn't spending, so it doesn't get a budget. Pick a spending category." });
-    expect(budgetCategory("Savings", [])).toEqual({ ok: true, name: "Savings" });
+    expect(countsAsSpending("Savings")).toBe(false);
+    expect(budgetCategory("Investment", [])).toEqual({ ok: false, message: "Investment isn't spending, so it doesn't get a budget. Pick a spending category." });
+    expect(budgetCategory("Savings", [])).toEqual({ ok: false, message: "Savings isn't spending, so it doesn't get a budget. Pick a spending category." });
   });
 
   it("has no investment actions or lookup left for the model to pick", () => {

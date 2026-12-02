@@ -13,6 +13,7 @@ import type { Progress } from "@/lib/conversation/steps";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { logError } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
+import { asksMerchant } from "@/lib/finance/merchants";
 import { createStudioDeps, handleProfileTurn, openChoices } from "@/lib/studio/handle";
 import { getAuthUser } from "@/lib/supabase/session";
 import { userFacingError } from "@/lib/telegram/messages";
@@ -65,6 +66,7 @@ function presentAll(history: ChatMessageRecord[], cards: Map<string, string | nu
 /** Match openChoices' message gate before asking the browser for another authenticated read. */
 function needsAnswerChoices(last: ChatMessageRecord | undefined): boolean {
   if (last?.role !== "assistant") return false;
+  if (asksMerchant(last.body)) return true;
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) return last.paymentNotice?.requiresPurpose === true;
   return last.intent?.startsWith("bank:") === true;
 }

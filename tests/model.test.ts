@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { chatCompletion, interpretMessage } from "@/lib/ai/model";
 import { buildSystemPrompt, buildSystemPromptParts } from "@/lib/ai/prompts";
-import { AiError } from "@/lib/errors";
 import { parseModelOutput } from "@/lib/finance/schemas";
 import { typedDecision } from "@/lib/finance/pending";
 
@@ -159,11 +158,22 @@ describe("Claude client", () => {
     await expect(interpretMessage(settings, { ...request, strong: true }, fetchImpl as typeof fetch)).rejects.toMatchObject({ code: "timeout" });
   });
 
-  it("does not retry a rate limit", async () => {
+  it("tries a rate limit once more after a pause, then gives up with the cause", async () => {
     const fetchImpl = vi.fn(async () => apiError(429));
-    await expect(interpretMessage(settings, request, fetchImpl as typeof fetch)).rejects.toBeInstanceOf(AiError);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await expect(interpretMessage(settings, request, fetchImpl as typeof fetch)).rejects.toMatchObject({ code: "rate_limit" });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+
+  it("answers after a rate limit passes, without the person resending", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(apiError(429)).mockResolvedValueOnce(claudeReply(JSON.stringify({ type: "help" })));
+    expect((await interpretMessage(settings, request, fetchImpl as typeof fetch)).type).toBe("help");
+  });
+
+  it("backs off twice on an overloaded everyday model before giving up", async () => {
+    const fetchImpl = vi.fn(async () => apiError(529, "Overloaded"));
+    await expect(interpretMessage(settings, request, fetchImpl as typeof fetch)).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  }, 10_000);
 
   it("keeps the API key out of the prompt", () => {
     const prompt = buildSystemPrompt({
@@ -210,10 +220,16 @@ describe("Claude client", () => {
     expect(retry.messages[2].content).toContain("don't apologise");
   });
 
-  it("still gives up after two replies in plain words", async () => {
+  it("still gives up after plain words three times: twice, then once more fresh after a pause", async () => {
     const fetchImpl = vi.fn(async () => claudeReply("Just words."));
     await expect(interpretMessage(settings, request, fetchImpl as typeof fetch)).rejects.toMatchObject({ code: "invalid" });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("answers when the fresh try after two plain-word replies comes back as JSON", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(claudeReply("Just words.")).mockResolvedValueOnce(claudeReply("Still words."))
+      .mockResolvedValueOnce(claudeReply(JSON.stringify({ type: "help" })));
+    expect((await interpretMessage(settings, request, fetchImpl as typeof fetch)).type).toBe("help");
   });
 
   it("sends images as base64 image blocks", async () => {
