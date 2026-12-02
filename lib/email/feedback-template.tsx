@@ -1,6 +1,6 @@
-import { Link, Text } from "@react-email/components";
+import { Text } from "@react-email/components";
 
-import { AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
+import { AlfredEmailFrame, EmailAddress, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
 /** What the team's feedback email shows: what it's about, who sent it, their words, and the details for tracing it. */
 export type FeedbackEmailView = {
@@ -55,7 +55,7 @@ export function FeedbackEmail({ view }: { view: FeedbackEmailView }) {
                 <td style={{ padding: "10px 0", borderTop: `1px solid ${color.line}`, verticalAlign: "top" }}>
                   {label === "From" && view.email ? (
                     <Text style={text({ fontSize: "13px", lineHeight: "18px", color: color.ink, wordBreak: "break-all" })}>
-                      {view.who} (<Link href={`mailto:${view.email}`} style={{ color: color.accent, textDecoration: "none" }}>{view.email}</Link>)
+                      {view.who} (<EmailAddress address={view.email} colour={color.accent} />)
                     </Text>
                   ) : (
                     <Text style={text({ fontSize: "13px", lineHeight: "18px", color: color.ink, wordBreak: "break-all" })}>{value}</Text>

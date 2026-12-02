@@ -2,7 +2,7 @@ import { Link, Text } from "@react-email/components";
 import type { ReactNode } from "react";
 
 import { APP_URL, SITE_URL } from "@/lib/config";
-import { AlfredEmailFrame, EmailButton, keepColour, StayWhite, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
+import { AlfredEmailFrame, EmailAddress, EmailButton, keepColour, StayWhite, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
 export const INVITE_EMAIL_SUBJECT = "You’re in: your Alfred invite";
 
@@ -81,7 +81,7 @@ export function InviteEmail({ email }: { email: string }) {
     >
       <EmailSection center>
         <Text style={text({ fontSize: "16px", lineHeight: "24px", color: color.soft })}>Create your account with</Text>
-        <Text style={text({ margin: "2px 0 0", fontSize: "16px", lineHeight: "24px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}>{email}</Text>
+        <Text style={text({ margin: "2px 0 0", fontSize: "16px", lineHeight: "24px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}><EmailAddress address={email} colour={color.ink} /></Text>
         <EmailButton href={SIGN_UP_URL}>Open Alfred</EmailButton>
       </EmailSection>
 
