@@ -10,7 +10,6 @@ import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
 import { Icon } from "@/app/onboarding/parts";
 import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
-import type { OtpVerifyType } from "@/lib/auth/issue-otp";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
 
@@ -18,15 +17,15 @@ type AuthMode = "sign-in" | "sign-up";
 type Method = "code" | "password";
 type Screen = "credentials" | "verify";
 
+/** Back to the waitlist invite the team member opened, or a payment link from a notification; anything else goes home. */
+export function signInReturn(value: unknown): string {
+  return typeof value === "string" && /^\/invite\/[0-9a-f]{64}$/.test(value) ? value : paymentSignInReturn(value);
+}
+
 type OtpResponse = {
   ok?: boolean;
   text?: string;
-  verifyType?: OtpVerifyType;
 };
-
-function isVerifyType(value: string | undefined): value is OtpVerifyType {
-  return value === "magiclink" || value === "signup";
-}
 
 /**
  * Sign in and Create an account, from Figma "Sign in · Email", "Sign in · Password",
@@ -47,7 +46,6 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [showPassword, setShowPassword] = useState(false);
   const [method, setMethod] = useState<Method>(preview?.method ?? "code");
   const [screen, setScreen] = useState<Screen>(preview?.screen ?? "credentials");
-  const [verifyType, setVerifyType] = useState<OtpVerifyType>("magiclink");
   const [typedError, setError] = useState("");
   // Back from Google with a problem: the callback says which in the address.
   const returned = useSyncExternalStore(noSubscribe, returnedError, () => null);
@@ -76,27 +74,25 @@ export function AuthForm({ mode, returnTo, preview }: {
     setNotice("");
   }
 
-  async function issueCode(): Promise<OtpVerifyType | null> {
+  async function issueCode(): Promise<boolean> {
     const response = await fetch("/api/auth/otp", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, mode }),
     });
     const body = (await response.json()) as OtpResponse;
-    if (!response.ok || !body.ok || !isVerifyType(body.verifyType)) {
+    if (!response.ok || !body.ok) {
       setError(body.text || "Alfred could not send that code.");
-      return null;
+      return false;
     }
-    return body.verifyType;
+    return true;
   }
 
   async function sendCode() {
     setBusy(true);
     clearFeedback();
     try {
-      const issued = await issueCode();
-      if (!issued) return;
-      setVerifyType(issued);
+      if (!(await issueCode())) return;
       setCode("");
       setScreen("verify");
     } catch {
@@ -115,9 +111,7 @@ export function AuthForm({ mode, returnTo, preview }: {
     setBusy(true);
     clearFeedback();
     try {
-      const issued = await issueCode();
-      if (!issued) return;
-      setVerifyType(issued);
+      if (!(await issueCode())) return;
       setCode("");
       setNotice("A new code is on its way.");
       codeRef.current?.focus();
@@ -134,12 +128,12 @@ export function AuthForm({ mode, returnTo, preview }: {
     clearFeedback();
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error: verifyError } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: verifyType });
+      const { error: verifyError } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: "email" });
       if (verifyError) {
         setError(verifyError.message);
         return;
       }
-      router.push(paymentSignInReturn(returnTo));
+      router.push(signInReturn(returnTo));
       router.refresh();
     } catch {
       setError("Alfred could not reach the sign-in service.");
@@ -159,7 +153,7 @@ export function AuthForm({ mode, returnTo, preview }: {
         setError(signInError.message);
         return;
       }
-      router.push(paymentSignInReturn(returnTo));
+      router.push(signInReturn(returnTo));
       router.refresh();
     } catch {
       setError("Alfred could not reach the sign-in service.");

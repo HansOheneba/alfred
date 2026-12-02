@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -71,11 +73,42 @@ describe("loadReminderStrength", () => {
 });
 
 describe("POST /api/account/email", () => {
-  it("emails a code to the new address only", async () => {
+  const hash = (code: string) => createHash("sha256").update(`${user.id}:${code}`).digest("hex");
+  const waiting = (code: string, extra: Partial<{ attempts: number; expired: boolean }> = {}) =>
+    mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/^\s*select code_hash/.test(sql) ? [{ code_hash: hash(code), attempts: 0, expired: false, ...extra }] : []));
+
+  it("first sends a code to the current address, never the new one", async () => {
+    mocks.query.mockResolvedValue([]);
     const response = await postEmail(post("/api/account/email", { email: " New@Example.invalid " }));
-    expect(await response.json()).toEqual({ ok: true });
+    expect(await response.json()).toEqual({ ok: true, step: "current" });
+    expect(mocks.generateLink).not.toHaveBeenCalled();
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ to: user.email, text: expect.stringMatching(/^\d{6}$/) }));
+    const saved = mocks.query.mock.calls.find(([, sql]) => /insert into public\.email_change_requests/.test(String(sql)))!;
+    expect(saved[2]).toEqual([user.id, "new@example.invalid", expect.not.stringMatching(/^\d{6}$/), expect.any(Number)]);
+  });
+
+  it("with the current inbox's code, emails the new address and tells the current one", async () => {
+    waiting("135790");
+    const response = await postEmail(post("/api/account/email", { email: "new@example.invalid", code: "135790" }));
+    expect(await response.json()).toEqual({ ok: true, step: "new" });
     expect(mocks.generateLink).toHaveBeenCalledWith({ type: "email_change_new", email: user.email, newEmail: "new@example.invalid" });
     expect(mocks.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ to: "new@example.invalid", text: "481920" }));
+    expect(mocks.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ to: user.email, subject: "Your Alfred email is changing" }));
+  });
+
+  it("won't send to the new address on a session alone: a wrong, used up or expired code stops it", async () => {
+    waiting("135790");
+    expect((await postEmail(post("/api/account/email", { email: "new@example.invalid", code: "000000" }))).status).toBe(400);
+    expect(mocks.query.mock.calls.some(([, sql]) => /attempts = attempts \+ 1/.test(String(sql)))).toBe(true);
+    waiting("135790", { attempts: 5 });
+    expect((await postEmail(post("/api/account/email", { email: "new@example.invalid", code: "135790" }))).status).toBe(400);
+    waiting("135790", { expired: true });
+    expect((await postEmail(post("/api/account/email", { email: "new@example.invalid", code: "135790" }))).status).toBe(400);
+    mocks.query.mockResolvedValue([]);
+    expect((await postEmail(post("/api/account/email", { email: "other@example.invalid", code: "135790" }))).status).toBe(400);
+    expect((await postEmail(post("/api/account/email", { email: "new@example.invalid", code: "12ab" }))).status).toBe(400);
+    expect(mocks.generateLink).not.toHaveBeenCalled();
   });
 
   it("refuses a bad address, the same address, or too many asks", async () => {
@@ -87,8 +120,9 @@ describe("POST /api/account/email", () => {
   });
 
   it("says when another account already has the address", async () => {
+    waiting("135790");
     mocks.generateLink.mockResolvedValue({ data: null, error: { message: "A user with this email address has already been registered" } });
-    const response = await postEmail(post("/api/account/email", { email: "taken@example.invalid" }));
+    const response = await postEmail(post("/api/account/email", { email: "taken@example.invalid", code: "135790" }));
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ ok: false, text: "Another account uses that email." });
     expect(mocks.send).not.toHaveBeenCalled();

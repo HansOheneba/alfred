@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   allow: vi.fn(),
+  gate: vi.fn(),
 }));
+vi.mock("@/lib/waitlist/team-gate", () => ({ teamGate: mocks.gate }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ host: "db.example" }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
@@ -23,6 +25,7 @@ beforeEach(() => {
   vi.stubEnv("RESEND_API_KEY", "test-key");
   vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
   mocks.allow.mockResolvedValue(true);
+  mocks.gate.mockResolvedValue("member");
 });
 
 describe("invite links", () => {
@@ -79,6 +82,14 @@ describe("Send invite", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
     expect(await sendInvite(TOKEN)).toEqual({ kind: "not_emailed", email: "ama@example.com" });
     fetchSpy.mockRestore();
+  });
+
+  it("only works for a signed-in team member, so a forwarded alert can't let anyone in", async () => {
+    for (const gate of ["signed_out", "not_member"]) {
+      mocks.gate.mockResolvedValueOnce(gate);
+      expect(await sendInvite(TOKEN)).toEqual({ kind: "error", text: "This invite link doesn’t work." });
+    }
+    expect(mocks.query).not.toHaveBeenCalled();
   });
 
   it("turns away a made-up link without touching the database", async () => {

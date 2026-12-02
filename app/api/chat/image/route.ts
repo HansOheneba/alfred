@@ -65,7 +65,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     // A receipt or anything else: Alfred reads the text like a message, and always confirms before saving.
-    const deps = createStudioDeps({ ...settings, confirmTransactions: "always" });
+    const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true });
     const result = await handleProfileTurn(profile, { text: `📷 Screenshot\n${read.text}`.slice(0, LIMITS.maxUserTextChars), clientId }, deps);
     return Response.json({ ok: true, text: result.text, actionId: result.actionId ?? null, messages: (result.messages ?? []).map(present), ledgerChanged: result.ledgerChanged ?? true });
   } catch (error) {
