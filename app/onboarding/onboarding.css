@@ -334,3 +334,50 @@
   .alfred-onboarding .aurora,.alfred-onboarding .ready .glow{display:none}
   .alfred-onboarding .welcome{background:none}
 }
+
+/* Wide web: two columns. The picture sits in a panel on the left; the question, its answers and the button on the right. */
+.alfred-onboarding .talk-art{display:none}
+@media (min-width:1024px){
+  .alfred-onboarding .stage.in-chat .brand{opacity:1}
+  .alfred-onboarding .screen,.alfred-onboarding .screen.talk{inset:96px max(40px,calc((100% - 1360px) / 2)) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);grid-template-rows:1fr auto auto auto 1fr;column-gap:clamp(48px,6vw,96px);align-items:start;padding:0;text-align:left;overflow:visible}
+  .alfred-onboarding .screen::before{content:"";grid-column:1;grid-row:1/-1;align-self:stretch;background:var(--surface-2);border-radius:32px}
+  .alfred-onboarding .screen::after{content:"";grid-column:2;grid-row:1}
+  .alfred-onboarding .screen > *,.alfred-onboarding .screen .scroll > *{grid-column:2;min-width:0}
+  .alfred-onboarding .screen .scroll{display:contents}
+  .alfred-onboarding .screen .art{grid-column:1;grid-row:1/-1;align-self:center;justify-self:center;z-index:1}
+
+  /* Welcome and the chat: Alfred in rings, larger */
+  .alfred-onboarding .welcome .hero.art,.alfred-onboarding .screen .talk-art{display:grid;place-items:center;align-self:stretch;justify-self:stretch;position:relative;min-height:0}
+  .alfred-onboarding .talk-art .rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+  .alfred-onboarding .talk-art .rings i{grid-area:1/1;border-radius:50%}
+  .alfred-onboarding .welcome .rings i,.alfred-onboarding .talk-art .rings i{border:1px solid var(--line-strong)}
+  .alfred-onboarding .welcome .rings i:first-child,.alfred-onboarding .talk-art .rings i:first-child{width:520px;height:520px;opacity:.6}
+  .alfred-onboarding .welcome .rings i:last-child,.alfred-onboarding .talk-art .rings i:last-child{width:420px;height:420px}
+  .alfred-onboarding .welcome .hero .alfred,.alfred-onboarding .talk-art .alfred{--s:300px !important}
+  .alfred-onboarding .welcome .copy{padding:0;gap:12px}
+  .alfred-onboarding .welcome h1{font-size:48px;line-height:56px;letter-spacing:-1px}
+  .alfred-onboarding .welcome .copy p{font-size:20px;line-height:28px}
+  .alfred-onboarding .welcome .actions{padding:32px 0 0}
+
+  /* The chat fills the right column; its progress moves to the top corner */
+  .alfred-onboarding .talk .thread{grid-row:1/-1;align-self:center;max-height:100%;flex:none;padding:8px 0 8px}
+  .alfred-onboarding .talk .chat-head{position:absolute;top:-62px;right:0;padding:0}
+  .alfred-onboarding .talk .chat-head .who{display:none}
+  .alfred-onboarding .msg-a{max-width:420px}
+
+  /* Check-ins and reminders: the preview large on the left */
+  .alfred-onboarding .checkins h2,.alfred-onboarding .reminders h2,.alfred-onboarding .done h2{font-size:40px;line-height:48px;letter-spacing:-.02em;margin:0 0 24px}
+  .alfred-onboarding .sky.art{width:min(560px,calc(100% - 64px));height:min(460px,calc(100% - 64px))}
+  .alfred-onboarding .sky .notif{left:20px;right:20px;top:20px;padding:14px 16px}
+  .alfred-onboarding .sky .notif .t{font-size:14px;line-height:20px}
+  .alfred-onboarding .sky .notif .b{font-size:17px;line-height:24px}
+  .alfred-onboarding .lockprev.art{width:min(560px,calc(100% - 64px));height:min(400px,calc(100% - 64px));border-radius:32px;padding-top:32px}
+  .alfred-onboarding .times,.alfred-onboarding .levels{margin-top:0}
+  .alfred-onboarding .checkins .actions,.alfred-onboarding .reminders .actions{padding:24px 0 0}
+
+  /* First spend: Alfred on the left, the one-tap spend on the right */
+  .alfred-onboarding .done{justify-content:initial;align-items:start;row-gap:0}
+  .alfred-onboarding .done .art .alfred{--s:260px !important}
+  .alfred-onboarding .done .btn{width:100%}
+  .alfred-onboarding .done .btn.quiet-light{margin-top:4px}
+}

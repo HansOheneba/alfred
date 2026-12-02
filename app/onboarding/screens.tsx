@@ -126,7 +126,7 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
       <div className="pad-top" />
       <div className="scroll">
         <h2>When should I check in?</h2>
-        <div className="sky" ref={sky}>
+        <div className="sky art" ref={sky}>
           <div className="layer dawn" /><div className="layer day" /><div className="layer dusk" /><div className="layer stars" />
           <svg className="arc" viewBox="0 0 350 180" aria-hidden="true" ref={arc}>
             <path d="M20 178 A155 155 0 0 1 330 178" fill="none" stroke="rgba(255,255,255,.7)" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
@@ -180,7 +180,7 @@ export function RemindersScreen({ active, level, onLevel, saving, error, onFinis
       <div className="pad-top" />
       <div className="scroll">
         <h2>If you forget to log, how hard should Alfred push?</h2>
-        <div className={`lockprev lv${level}`} aria-hidden="true">
+        <div className={`lockprev art lv${level}`} aria-hidden="true">
           <div className="day">{today}</div>
           <div className="clock">8:31</div>
           <div className="lp-stack">
