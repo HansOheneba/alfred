@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/app/onboarding/parts";
-import { logLabel, type SearchPayment } from "@/lib/finance/search-payment";
+import { useCustomCategories } from "@/app/components/category-catalog";
+import { logLabel, searchPayment, type SearchPayment } from "@/lib/finance/search-payment";
+import type { CategoryRecord } from "@/lib/finance/types";
 import { spokenMoney } from "@/lib/finance/spoken-money";
 import { useSearchApi, type LoggedPayment } from "./search-api";
 
@@ -15,37 +17,30 @@ export const askHref = (text: string) => `/chat?question=${encodeURIComponent(te
 
 export { spokenMoney };
 
+/** The payment a search text describes, or null: nothing over 60 characters, nothing without an amount. */
+export function readSearchPayment(term: string, currency: string, custom: readonly CategoryRecord[] = []): SearchPayment | null {
+  return term && term.length <= 60 && /\d/.test(term) ? searchPayment(term, currency, custom) : null;
+}
+
 /** The toast line after a save: "Logged 50 zł · Transport". */
 export const loggedLine = (payment: Pick<LoggedPayment, "amount" | "currency" | "category">) => `Logged ${spokenMoney(payment.amount, payment.currency)} · ${payment.category}`;
 
 /**
- * Reads the search text as a payment (rules only, no model call) and saves it on a tap.
+ * Reads the search text as a payment, right here in the browser with chat's own rules: typing a
+ * search never calls the server. Only tapping "Log …" does, to save it.
  * `onChanged` runs after a save or an undo so the list can catch up.
  */
-export function useSearchLog(text: string, onChanged: () => void) {
+export function useSearchLog(text: string, onChanged: () => void, currency: string) {
   const api = useSearchApi();
+  const custom = useCustomCategories();
   const term = text.trim();
-  const [read, setRead] = useState<{ term: string; payment: SearchPayment | null } | null>(null);
   const [logged, setLogged] = useState<LoggedPayment | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const changed = useRef(onChanged);
   useEffect(() => { changed.current = onChanged; }, [onChanged]);
 
-  // Only text with an amount can be a payment, and each text is read once: plain searches never reach the server.
-  const seen = useRef(new Map<string, SearchPayment | null>());
-  useEffect(() => {
-    if (!term || term.length > 60 || !/\d/.test(term)) return;
-    let live = true;
-    const known = seen.current;
-    const timer = window.setTimeout(() => {
-      if (known.has(term)) { setRead({ term, payment: known.get(term) ?? null }); return; }
-      api.read(term).then((payment) => { known.set(term, payment); if (live) setRead({ term, payment }); }, () => { if (live) setRead({ term, payment: null }); });
-    }, 400);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [term, api]);
-
-  const payment = read?.term === term ? read.payment : null;
+  const payment = useMemo(() => readSearchPayment(term, currency, custom), [term, currency, custom]);
 
   /** Saves the payment; true when it saved. */
   const log = useCallback(async (): Promise<boolean> => {
@@ -95,6 +90,16 @@ export function LogOption({ payment, saving, onLog }: { payment: SearchPayment; 
       <span className="log-text">{logLabel(payment)}</span>
       <span className="log-tag">{payment.category}</span>
     </button>
+  );
+}
+
+/** "Saved · Lunch · GHS 15.00": a save or a change made by hand, said once on the screen that now shows it. */
+export function SavedToast({ text }: { text: string }) {
+  return (
+    <div className="logged-toast plain" role="status">
+      <span className="logged-mark"><Icon name="check" /></span>
+      <span className="logged-text">{text}</span>
+    </div>
   );
 }
 

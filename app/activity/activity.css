@@ -48,6 +48,8 @@
 .alfred-activity .what b,.alfred-activity .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-activity .what b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
 .alfred-activity .what small{font-size:12px;line-height:16px;color:var(--muted)}
+/* Beside a very long amount the category line wraps instead of being cut ("Misc · Manual /…"). */
+.alfred-activity .days .what small{overflow:visible;white-space:normal;overflow-wrap:anywhere}
 .alfred-activity .what mark{background:none;color:var(--accent)}
 .alfred-activity .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-activity .amt.in{color:var(--income)}
@@ -229,3 +231,6 @@
   .alfred-activity .page.dialog .actions .btn{padding:0 16px}
   .alfred-activity .page.dialog .btn.ghost{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
 }
+
+/* "Saved": the same floating line as a logged payment, with nothing to tap. */
+.alfred-activity .logged-toast.plain{padding-right:16px}

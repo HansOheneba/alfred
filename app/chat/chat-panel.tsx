@@ -8,7 +8,8 @@ import { dismissOffer, setOfferedBudget } from "@/app/components/tracked-card";
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
-import { exampleSpend } from "@/lib/finance/example-money";
+import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
+import { rememberSaved } from "@/lib/web/just-saved";
 import { useChatContextController } from "@/app/chat/chat-context-control";
 import { CHAT_CONTEXT_ERROR, CHAT_SESSION_CHANGED, invalidateAfterChatOutcome, loadOwnedChatContext } from "@/app/chat/context-data";
 import { createChatEmptyStatusRefresh } from "@/app/chat/empty-status";
@@ -50,6 +51,7 @@ type ServerMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  receiptsGone?: boolean;
   budgetOffer?: ThreadMessage["budgetOffer"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
@@ -102,6 +104,15 @@ export function receiptPhase(input: { live: boolean; ended: boolean; undone: boo
   return input.live && !input.ended ? "counting" : "saved";
 }
 
+/**
+ * A line reads as taken back when Undo was tapped on it in this visit, or when the conversation was
+ * read again and its payments were gone: undone earlier, or removed in Activity.
+ */
+export function lineUndone(message: Pick<ThreadMessage, "id" | "receipts" | "receiptsGone">, undone: ReadonlySet<string>): boolean {
+  const last = message.receipts?.at(-1);
+  return message.receiptsGone === true || (last !== undefined && undone.has(last.transactionId + message.id));
+}
+
 function Receipts({ receipts, live, busy = false, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; live: boolean; busy?: boolean; onUndo: () => void; undone?: boolean }) {
   const [ended, setEnded] = useState(false);
   // Pointing at it, touching it or tabbing to Undo holds the countdown, and so does the app going to the background.
@@ -139,6 +150,11 @@ function Receipts({ receipts, live, busy = false, onUndo, undone = false }: { re
 function subscribeVisibility(notify: () => void) {
   document.addEventListener("visibilitychange", notify);
   return () => document.removeEventListener("visibilitychange", notify);
+}
+
+/** True when this turn answered the card with this id: by its button, or by a typed yes or no. */
+export function isSettledBy(cardId: string | null | undefined, pressed: unknown, typed: string | null | undefined): boolean {
+  return Boolean(cardId) && (cardId === pressed || cardId === typed);
 }
 
 /**
@@ -199,11 +215,14 @@ export function ChatPanel({
   focusInput = false,
   justSavedIds = [],
   sayOnOpen = "",
+  backTo = null,
   fillMyself = false,
   today: formToday = "",
 }: {
   ownerId: string;
   name: string;
+  /** Opened from a tab's "Tell Alfred" button: after a save, the way back to that tab. */
+  backTo?: { href: string; label: string } | null;
   /** Onboarding's one-tap first spend: sent once as their first message, if the conversation is still empty. */
   sayOnOpen?: string;
   /** For the design preview: replies to treat as saved just now, so their lines count down. */
@@ -228,7 +247,7 @@ export function ChatPanel({
   requestData?: typeof fetch;
   /** Opened from a + or "Set a budget with Alfred": the message box is ready to type in. */
   focusInput?: boolean;
-  /** Opened from Activity's Add transaction: "Fill it in myself" sits under the message box. */
+  /** Opened from a tab's "Tell Alfred" button: "Fill it in myself" sits under the message box. */
   fillMyself?: boolean;
   /** Today in their timezone, for "Fill it in myself". */
   today?: string;
@@ -247,7 +266,10 @@ export function ChatPanel({
   // Saves that arrived in this visit: only their lines count down with Undo.
   const [justSaved, setJustSaved] = useState<Set<string>>(() => new Set(justSavedIds));
   const showHandSaved = useCallback((saved?: SavedPayment) => {
-    if (saved) setHandSaved({ receipt: { transactionId: saved.transactionId, item: saved.description, amount: saved.amount, currency: saved.currency, category: saved.category, date: saved.transactionDate }, at: new Date().toISOString() });
+    if (!saved) return;
+    setHandSaved({ receipt: { transactionId: saved.transactionId, item: saved.description, amount: saved.amount, currency: saved.currency, category: saved.category, date: saved.transactionDate }, at: new Date().toISOString() });
+    // The tab they go back to says it too, so a save made by hand is never only a line in chat.
+    rememberSaved(typeof window === "undefined" ? undefined : window.sessionStorage, { item: saved.description, amount: saved.amount, currency: saved.currency, category: saved.category });
   }, []);
   // A payment's Undo takes back exactly the payments on that line, however many saves came after it.
   const undoPayments = useCallback(async (receipts: SaveReceipt[], messageId: string) => {
@@ -606,6 +628,7 @@ export function ChatPanel({
         choices?: ChatChoice[][];
         ledgerChanged?: boolean;
         sessionChanged?: boolean;
+        settledActionId?: string;
       }>(response, setStep);
       if (payload.sessionChanged) {
         sessionRejected = true;
@@ -635,7 +658,8 @@ export function ChatPanel({
       setMessages((current) =>
         mergeThread(
           current.map((message) =>
-            body.actionId && message.actionId === body.actionId ? { ...message, settled: true } : message,
+            // A card is answered by its button or by a typed yes or no. Either way it's settled, never "Not saved".
+            isSettledBy(message.actionId, body.actionId, payload.settledActionId) ? { ...message, settled: true } : message,
           ),
           incoming,
         ),
@@ -811,7 +835,7 @@ export function ChatPanel({
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
                     ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
-                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
+                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
@@ -825,6 +849,7 @@ export function ChatPanel({
                 </article>
               )])}
               {handSaved && !busy ? <Receipts receipts={[handSaved.receipt]} live undone={undone.has(handSaved.receipt.transactionId + "hand")} onUndo={() => void undoPayments([handSaved.receipt], "hand")} /> : null}
+              {backTo && !busy && (handSaved || justSaved.size > 0) ? <a className="alfred-production-chat-back" href={backTo.href}>{backTo.label}</a> : null}
               {busy ? <div className="alfred-production-chat-thinking" role="status" aria-label={step ? `Alfred is ${step.charAt(0).toLowerCase()}${step.slice(1)}` : "Alfred is thinking"}><AlfredMark size="size-6" /><span aria-hidden="true"><i className="alfred-dot" /><i className="alfred-dot" /><i className="alfred-dot" /></span>{step ? <span key={step} className="alfred-production-chat-step" aria-hidden="true">{step}…</span> : null}</div> : null}
             </div>
           ) : null}
@@ -845,7 +870,7 @@ export function ChatPanel({
             <label className="sr-only" htmlFor="alfred-message">Message Alfred</label>
             <div className="alfred-production-chat-composerRow">
               <button className={buttonClassName({ variant: "ghost", size: "icon" })} type="button" disabled={busy || !sendingAllowed} onClick={() => fileRef.current?.click()} aria-label="Attach a screenshot" title="Attach a screenshot"><ChatIcon><path d="M12 5v14M5 12h14" /></ChatIcon></button>
-              <textarea ref={inputRef} id="alfred-message" value={text} maxLength={2000} rows={1} placeholder="Tell Alfred about a payment…" aria-describedby="alfred-compose-hint" enterKeyHint="send" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+              <textarea ref={inputRef} id="alfred-message" value={text} maxLength={2000} rows={1} placeholder={focusInput && profileCurrency ? exampleHint(profileCurrency) : "Tell Alfred about a payment…"} aria-describedby="alfred-compose-hint" enterKeyHint="send" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadImage(file); }} />
               <button type="submit" disabled={busy || !sendingAllowed || text.trim().length === 0} aria-label="Send" className={buttonClassName({ variant: "primary", size: "icon", className: "alfred-production-chat-send" })}><span className="sr-only">Send</span><ChatIcon><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" /></ChatIcon></button>
             </div>
@@ -1104,6 +1129,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     paymentNotice: message.paymentNotice,
     newTopic: message.newTopic,
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
+    ...(message.receiptsGone ? { receiptsGone: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),

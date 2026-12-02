@@ -52,6 +52,8 @@ export type StudioResult = {
   /** Answer buttons for the payment Alfred just asked about. */
   choices?: ChatChoice[][];
   ledgerChanged?: boolean;
+  /** The Yes/No card a typed yes or no answered in this turn. */
+  settledActionId?: string;
 };
 
 export type StudioDeps = {
@@ -280,7 +282,7 @@ async function answerText(
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return delivery.kind === "confirm"
     ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages }
-    : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons) };
+    : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
 }
 
 function ingestFor(deps: StudioDeps, now: Date): IngestDeps | null {

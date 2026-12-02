@@ -443,3 +443,8 @@
 .alfred-production-chat-receiptBudget { min-width: 0; }
 .alfred-production-chat-receiptBudget .alfred-production-chat-receiptText strong { white-space: normal; overflow: visible; }
 .alfred-production-chat-offerSet { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--success); }
+
+/* After a save from a tab's "Tell Alfred" button: the way back to that tab. */
+.alfred-production-chat-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; }
+.alfred-production-chat-back:hover { background: var(--accent-soft); }
+.alfred-production-chat-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

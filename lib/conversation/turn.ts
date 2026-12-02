@@ -70,7 +70,11 @@ export type TurnDeps = {
 };
 
 /** Alfred's reply to one message, with buttons for Telegram and the intent stored with it. */
-export type TurnReply = Delivery & { intent?: string; buttons?: InlineButton[][]; paymentNotice?: ChatMessageRecord["paymentNotice"]; newTopic?: boolean };
+export type TurnReply = Delivery & {
+  intent?: string; buttons?: InlineButton[][]; paymentNotice?: ChatMessageRecord["paymentNotice"]; newTopic?: boolean;
+  /** The Yes/No card a typed yes or no just answered, so the screen stops showing it as open or as "Not saved". */
+  settledActionId?: string;
+};
 
 type TurnOptions = { channel: Channel; excludeClientId?: string | null; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean };
 
@@ -137,7 +141,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ? decision && confirmation.pending ? await decidePending({ decision, actionId: confirmation.pending.actionId, chatId: String(ctx.chatId) }, ctx) : null
       : await answerTypedDecision(text, ctx)
     : null;
-  if (settled) return ordinaryReply({ kind: "text", text: settled.text, context: settled.context, receipts: settled.receipts });
+  if (settled) return ordinaryReply({ kind: "text", text: settled.text, context: settled.context, receipts: settled.receipts, ...(confirmation.onlyShown && confirmation.pending ? { settledActionId: confirmation.pending.actionId } : {}) });
   // A "yes" to Alfred's reading of this payment confirms that reading only.
   if (noticeFocus?.requiresPurpose && decision && !options.newTopic) {
     const proposal = await openLabelProposal(ctx, noticeFocus.bankMessageId);

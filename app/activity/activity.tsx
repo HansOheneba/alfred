@@ -1,5 +1,6 @@
 "use client";
 
+import { takeSaved, type JustSaved } from "@/lib/web/just-saved";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -9,14 +10,14 @@ import { ADD_FROM_ACTIVITY, AddPayment, PaymentForm, type PaymentChanges, type P
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
-import { dayName, money, shortDate, signed, whole } from "@/app/components/money-format";
+import { dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 import { useSearchApi } from "./search-api";
-import { askHref, LoggedToast, LogOption, matchCount, useSearchLog } from "./search-log";
+import { askHref, LoggedToast, SavedToast, LogOption, matchCount, useSearchLog } from "./search-log";
 import "./activity.css";
 
 type Show = "all" | "expense" | "income";
@@ -90,6 +91,11 @@ function usePages() {
   const api = useSearchApi();
   return useCallback((query: Query, cursor: string | null): Promise<OverviewTransactionPage> => api.page(params(query, cursor)), [api]);
 }
+
+/** How long "Saved" stays on screen. */
+const SAVED_NOTE_MS = 6_000;
+/** "Saved · Lunch · GHS 15.00". */
+export const savedLine = (saved: Pick<JustSaved, "item" | "amount" | "currency">) => `Saved · ${saved.item} · ${money(Math.round(Number(saved.amount) * 100), saved.currency)}`;
 
 export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage }) {
   const router = useRouter();
@@ -167,9 +173,26 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const filterButton = useRef<HTMLButtonElement>(null);
   const closeFilters = useCallback(() => setFiltering(false), []);
 
+  // A save or change made by hand is said once, here, where the payment now shows.
+  const [savedNote, setSavedNote] = useState("");
+  useEffect(() => {
+    // Read once the page is showing: the browser's storage isn't there while the server draws it.
+    const timer = window.setTimeout(() => {
+      const saved = takeSaved(window.sessionStorage);
+      if (saved) setSavedNote(savedLine(saved));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!savedNote) return;
+    const timer = window.setTimeout(() => setSavedNote(""), SAVED_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [savedNote]);
+
   const changed = useCallback((edited?: LedgerRow) => {
     setOpen(null);
     setEditing(null);
+    if (edited) setSavedNote("Changes saved");
     // An edit shows at once; the reload below then brings totals and order up to date.
     if (edited) setList((current) => ({ ...current, rows: current.rows.map((row) => (row.id === edited.id ? edited : row)) }));
     void reload(query);
@@ -178,8 +201,8 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
 
   // A payment saved or undone from search: bring the list and the month's totals up to date.
   const refresh = useCallback(() => { void reload(shown.current); router.refresh(); }, [reload, router]);
-  const phoneLog = useSearchLog(searching ? query.search : "", refresh);
-  const toast = phoneLog.logged ? <LoggedToast logged={phoneLog.logged} onUndo={() => void phoneLog.undo()} /> : null;
+  const phoneLog = useSearchLog(searching ? query.search : "", refresh, currency);
+  const toast = phoneLog.logged ? <LoggedToast logged={phoneLog.logged} onUndo={() => void phoneLog.undo()} /> : savedNote ? <SavedToast text={savedNote} /> : null;
 
   const filtered = query.categories.length > 0 || query.paid.length > 0;
   const nothingYet = list.total === 0 && query.type === "all" && !filtered && !query.search;
@@ -235,7 +258,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
             <Icon name="magnifying-glass" />
             <span>Search payments or ask Alfred</span>
           </button>
-          <WebSearch query={query} today={today} onOpen={setOpen} onChanged={refresh} />
+          <WebSearch currency={currency} query={query} today={today} onOpen={setOpen} onChanged={refresh} />
           <button ref={filterButton} type="button" className={`round${filtered ? " on" : ""}${filtering && web ? " open" : ""}`} aria-label="Filters" aria-expanded={web ? filtering : undefined} onClick={() => setFiltering((current) => !(web && current))}><Icon name="sliders" /></button>
         </div>
 
@@ -249,8 +272,8 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
 
       {nothingYet ? null : (
         <div className="month" aria-label="This month">
-          <div><span className="label"><i className="up"><Icon name="caret-up" /></i>In</span><b className="in">{signed("+", `${currency} ${whole(month.income)}`)}</b></div>
-          <div><span className="label"><i className="down"><Icon name="caret-down" /></i>Out</span><b className="out">{signed("−", `${currency} ${whole(month.spent)}`)}</b></div>
+          <div><span className="label"><i className="up"><Icon name="caret-up" /></i>In</span><b className="in">{signed("+", `${currency} ${wholeBrief(month.income)}`)}</b></div>
+          <div><span className="label"><i className="down"><Icon name="caret-down" /></i>Out</span><b className="out">{signed("−", `${currency} ${wholeBrief(month.spent)}`)}</b></div>
         </div>
       )}
 
@@ -260,7 +283,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
         <section className="empty" aria-labelledby="activity-empty">
           <NoPaymentsArt />
           <h2 id="activity-empty">No payments yet</h2>
-          <Link href={ADD_FROM_ACTIVITY} className="btn">Add transaction</Link>
+          <Link href={ADD_FROM_ACTIVITY} className="btn">Tell Alfred</Link>
         </section>
       ) : (
         <>
@@ -475,7 +498,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log,
 }
 
 /** The web search: type in the bar and matches drop down under it, leaving the list behind as it was. */
-function WebSearch({ query, today, onOpen, onChanged }: { query: Query; today: string; onOpen: (row: LedgerRow) => void; onChanged: () => void }) {
+function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query; today: string; currency: string; onOpen: (row: LedgerRow) => void; onChanged: () => void }) {
   const categoryLook = useCategoryLook();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -485,7 +508,7 @@ function WebSearch({ query, today, onOpen, onChanged }: { query: Query; today: s
   const inside = useMemo(() => [box], []);
   const close = useCallback(() => setOpen(false), []);
   const term = text.trim();
-  const logging = useSearchLog(text, onChanged);
+  const logging = useSearchLog(text, onChanged, currency);
   useDismiss(open && Boolean(term), inside, close);
   useEffect(() => {
     if (!term) return;
@@ -604,7 +627,7 @@ export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; b
   );
 }
 
-function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; web: boolean; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
+export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; web: boolean; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
   const categoryLook = useCategoryLook();
   const look = categoryLook(row.category, row.type);
   const [confirm, setConfirm] = useState(false);
@@ -627,7 +650,8 @@ function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRo
     ["Name", row.description || row.category],
   ];
   return (
-    <Page label={row.description || row.category} className="drawer" onClose={web ? onClose : undefined}>
+    // On the web a click beside the panel closes it; on a phone it fills the screen, so only Back and Escape do.
+    <Page label={row.description || row.category} className="drawer" onClose={web ? onClose : undefined} onEscape={onClose}>
       <div className="top">
         <h2 className="w-only">Payment</h2>
         <button type="button" className="round m-only" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>

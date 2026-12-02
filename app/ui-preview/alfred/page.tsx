@@ -1,3 +1,4 @@
+import { backFrom } from "@/lib/web/tell-alfred";
 import { suggestionText } from "@/lib/finance/budget-offer";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -30,7 +31,7 @@ const ledger: Ledger = {
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
  *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=suggest shows Alfred suggesting a budget; ?state=confirm has a question waiting for Confirm or Cancel;
- *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity adds "Fill it in myself". */
+ *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity (or home, budgets) is chat opened from that tab's Tell Alfred button. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -80,7 +81,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" currency={currency} justSavedIds={state === "saved" ? ["s4"] : []} sayOnOpen={say ?? ""} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={from === "activity"} />
+        <ChatPanel ownerId="study" name="Ama" currency={currency} justSavedIds={state === "saved" ? ["s4"] : []} sayOnOpen={say ?? ""} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={backFrom(from) !== null} backTo={backFrom(from)} focusInput={backFrom(from) !== null} />
       </ChatShell>
     </ChatDraftProvider>
   );

@@ -102,9 +102,9 @@ export function budgetOfferDeps(profile: UserProfile, settings: StudioSettings, 
   };
 }
 
-/** For the chat read: never lets an offer problem keep the conversation from loading. */
-export async function postBudgetOffersSafely(profile: UserProfile, settings: StudioSettings, log: MessageLog): Promise<void> {
-  await postBudgetOffers(profile, budgetOfferDeps(profile, settings, log)).catch((error) => logError("budget_offer_post", error));
+/** For the chat read: never lets an offer problem keep the conversation from loading. Says how many it posted. */
+export async function postBudgetOffersSafely(profile: UserProfile, settings: StudioSettings, log: MessageLog): Promise<number> {
+  return postBudgetOffers(profile, budgetOfferDeps(profile, settings, log)).catch((error) => (logError("budget_offer_post", error), 0));
 }
 
 /**
