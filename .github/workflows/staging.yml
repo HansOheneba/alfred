@@ -1,0 +1,172 @@
+name: Deploy staging
+
+# Staging is a copy of Alfred with its own database (Supabase project
+# "Alfred staging") and its own addresses, so changes can be tried without
+# touching real people's money. Staging always has everything main has, and
+# can have more: things being tried before they reach main. So every merge to
+# main is merged into the `staging` branch (never put over it), and that merged
+# code is what deploys. If the merge conflicts, this stops and says so, and
+# staging stays as it was until someone merges main into it by hand. To try
+# something, push it to the `staging` branch. Each run brings the staging
+# database up to date and puts the code on alfred-staging.designtechie.com and
+# app.alfred-staging.designtechie.com.
+#
+# Staging's addresses sit outside alfred.designtechie.com on purpose: the live
+# sign-in cookie covers every address under that name.
+#
+# Vercel's own Git build of the `staging` branch is switched off in vercel.json:
+# it would use the preview settings, which point at the live database, and
+# Vercel would hand it the staging addresses.
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+# write: to merge main into the staging branch. A push made with this run's
+# token starts no new run, so this run deploys the merged code itself.
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: true
+
+env:
+  VERCEL_SCOPE: hansohenebas-projects
+  VERCEL_PROJECT: alfred-9qcb
+  STAGING_SUPABASE_URL: https://ernvtfhwxttnrqfgxsnc.supabase.co
+  # A publishable key is public by design; it is in every page the browser loads.
+  STAGING_SUPABASE_PUBLISHABLE_KEY: sb_publishable_X_lwApjQR95fRNkSLVGebw_sX96taRM
+  STAGING_APP_URL: https://app.alfred-staging.designtechie.com
+  STAGING_SITE_URL: https://alfred-staging.designtechie.com
+
+jobs:
+  deploy:
+    name: Update the staging database and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          STAGING_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SERVICE_ROLE_KEY }}
+        run: |
+          missing=""
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
+          [ -z "$STAGING_DB_PASSWORD" ] && missing="$missing STAGING_DB_PASSWORD"
+          [ -z "$STAGING_SERVICE_ROLE_KEY" ] && missing="$missing STAGING_SERVICE_ROLE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these to this repository's Actions secrets:$missing (the staging ones come from the Alfred staging project in Supabase)."
+            exit 1
+          fi
+
+      # Always the staging branch, with main merged in when main is what changed.
+      - uses: actions/checkout@v7
+        with:
+          ref: staging
+          fetch-depth: 0
+
+      - name: Merge main into staging
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if ! git merge --no-edit origin/main; then
+            git merge --abort
+            echo "::error::Main doesn't merge cleanly into staging. Merge main into the staging branch by hand, fix the conflicts and push; staging is unchanged until then."
+            exit 1
+          fi
+          git push origin HEAD:staging
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      # Only ever the staging database: the URL is fixed above, not read from Vercel.
+      - name: Bring the staging database up to date
+        env:
+          SUPABASE_URL: ${{ env.STAGING_SUPABASE_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+        run: npm run db:migrate
+
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@68.0.0
+
+      - name: Link the project
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+
+      # A preview deploy, with every database setting swapped for staging's, at
+      # build time (the browser's copy) and at run time (the server's). The CLI
+      # reads the commit author from .git, which would bring back the Hobby
+      # author check, so .git goes first.
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          STAGING_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          rm -rf .git
+          public=(
+            "SUPABASE_URL=$STAGING_SUPABASE_URL"
+            "NEXT_PUBLIC_SUPABASE_URL=$STAGING_SUPABASE_URL"
+            "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$STAGING_SUPABASE_PUBLISHABLE_KEY"
+            "NEXT_PUBLIC_SUPABASE_ANON_KEY=$STAGING_SUPABASE_PUBLISHABLE_KEY"
+            "NEXT_PUBLIC_ALFRED_APP_URL=$STAGING_APP_URL"
+            "NEXT_PUBLIC_ALFRED_SITE_URL=$STAGING_SITE_URL"
+          )
+          private=(
+            "SUPABASE_DB_PASSWORD=$STAGING_DB_PASSWORD"
+            "SUPABASE_SERVICE_ROLE_KEY=$STAGING_SERVICE_ROLE_KEY"
+            "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
+          )
+          args=()
+          for pair in "${public[@]}"; do args+=(--build-env "$pair" --env "$pair"); done
+          for pair in "${private[@]}"; do args+=(--build-env "$pair" --env "$pair"); done
+          url=$(vercel deploy --yes --token "$VERCEL_TOKEN" "${args[@]}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed the staging branch (after a push to ${GITHUB_REF_NAME}): $url"
+
+      - name: Point the staging addresses at it
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          for address in "${STAGING_SITE_URL#https://}" "${STAGING_APP_URL#https://}"; do
+            vercel alias set "$URL" "$address" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+          done
+
+      # Vercel keeps staging behind its sign-in; the project's bypass secret
+      # (the one in the staging secret link) lets the check through. Signed
+      # out, the chat API answers 401, and the health check answers 200 only
+      # when the database is reachable and up to date.
+      - name: Check staging
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          bypass=$(curl --silent --fail --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT?slug=$VERCEL_SCOPE" \
+            | jq -r '.protectionBypass // {} | to_entries[] | select(.value.scope == "automation-bypass") | .key' | head -n 1)
+          if [ -z "$bypass" ]; then
+            echo "::error::The Vercel project has no Protection Bypass for Automation secret, so staging can't be checked."
+            exit 1
+          fi
+          echo "::add-mask::$bypass"
+          sleep 15
+          get() { curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 --header "x-vercel-protection-bypass: $bypass" "$1"; }
+          chat=$(get "$STAGING_APP_URL/api/chat")
+          health=$(get "$STAGING_APP_URL/api/health")
+          website=$(get "$STAGING_SITE_URL/")
+          if [ "$chat" != "401" ] || [ "$health" != "200" ] || [ "$website" != "200" ]; then
+            echo "::error::Staging answered chat $chat, health $health, website $website; expected 401, 200 and 200."
+            exit 1
+          fi
+          echo "Staging is up on $STAGING_SITE_URL and $STAGING_APP_URL."
