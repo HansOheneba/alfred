@@ -2,11 +2,13 @@ name: Deploy staging
 
 # Staging is a copy of Alfred with its own database (Supabase project
 # "Alfred staging") and its own addresses, so changes can be tried without
-# touching real people's money. Every merge to main lands on staging too, so
-# staging always has what production has. To try something before it merges,
-# push it to the `staging` branch or run this by hand on its branch; the next
-# merge to main puts staging back in step. Each run brings the staging database
-# up to date and puts that code on alfred-staging.designtechie.com and
+# touching real people's money. Staging always has everything main has, and
+# can have more: things being tried before they reach main. So every merge to
+# main is merged into the `staging` branch (never put over it), and that merged
+# code is what deploys. If the merge conflicts, this stops and says so, and
+# staging stays as it was until someone merges main into it by hand. To try
+# something, push it to the `staging` branch. Each run brings the staging
+# database up to date and puts the code on alfred-staging.designtechie.com and
 # app.alfred-staging.designtechie.com.
 #
 # Staging's addresses sit outside alfred.designtechie.com on purpose: the live
@@ -20,8 +22,10 @@ on:
     branches: [main, staging]
   workflow_dispatch:
 
+# write: to merge main into the staging branch. A push made with this run's
+# token starts no new run, so this run deploys the merged code itself.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: deploy-staging
@@ -57,7 +61,24 @@ jobs:
             exit 1
           fi
 
+      # Always the staging branch, with main merged in when main is what changed.
       - uses: actions/checkout@v7
+        with:
+          ref: staging
+          fetch-depth: 0
+
+      - name: Merge main into staging
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if ! git merge --no-edit origin/main; then
+            git merge --abort
+            echo "::error::Main doesn't merge cleanly into staging. Merge main into the staging branch by hand, fix the conflicts and push; staging is unchanged until then."
+            exit 1
+          fi
+          git push origin HEAD:staging
 
       - uses: actions/setup-node@v7
         with:
@@ -112,7 +133,7 @@ jobs:
           for pair in "${private[@]}"; do args+=(--build-env "$pair" --env "$pair"); done
           url=$(vercel deploy --yes --token "$VERCEL_TOKEN" "${args[@]}")
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}: $url"
+          echo "Deployed the staging branch (after a push to ${GITHUB_REF_NAME}): $url"
 
       - name: Point the staging addresses at it
         env:
