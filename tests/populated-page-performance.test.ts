@@ -20,23 +20,17 @@ vi.mock("@/app/chat/chat-shell", () => ({ ChatShell: ({ children }: { children: 
 vi.mock("@/app/chat/chat-draft", () => ({ ChatDraftProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/app/chat/chat-loading", () => ({ ChatLoadingState: () => null }));
 vi.mock("@/app/auth-form", () => ({ AuthForm: (props: { mode: string }) => { io.display(`auth:${props.mode}`, props); return null; } }));
-vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => null, InvestmentsSkeleton: () => null, SettingsSkeleton: () => null }));
-vi.mock("@/app/components/tab-skeletons", () => ({ PaymentsSkeleton: () => null, InvestmentsSkeleton: () => null, BudgetsSkeleton: () => null, SettingsSkeleton: () => null, ChatSideSkeleton: () => null }));
+vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => null, SettingsSkeleton: () => null }));
+vi.mock("@/app/components/tab-skeletons", () => ({ PaymentsSkeleton: () => null, BudgetsSkeleton: () => null, SettingsSkeleton: () => null, ChatSideSkeleton: () => null }));
 vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, AccountsErrorState: () => null }));
 vi.mock("@/app/chat/chat-panel", () => ({ ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
 vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
-// The switch is a client component; the walk only needs both sides it holds.
 vi.mock("@/app/activity/activity", () => ({ ActivityScreen: () => null }));
-vi.mock("@/app/activity/activity-switch", () => ({ ActivityTabs: (props: { payments: unknown; investments: unknown }) => [props.payments, props.investments] }));
-vi.mock("@/app/investments/investments-client", () => ({ InvestmentsClient: (props: unknown) => { io.display("investments", props); return null; } }));
 vi.mock("@/app/settings/settings-view", () => ({ SettingsView: (props: unknown) => { io.display("settings", props); return null; } }));
 
 import DashboardPage from "@/app/dashboard/page";
 import AccountsPage from "@/app/accounts/page";
-import ActivityPage from "@/app/activity/page";
-// Investments live under Activity now, behind its Payments | Investments switch.
-const InvestmentsPage = () => ActivityPage({ searchParams: Promise.resolve({ view: "investments" }) });
 import { GET as contextGet } from "@/app/api/chat/context/route";
 import { GET as settingsGet } from "@/app/api/settings/ledger/route";
 import { resetSchemaReadyCache } from "@/lib/supabase/finance-capabilities";
@@ -65,7 +59,6 @@ function source(sql: string) {
   if (sql.includes("to_regclass")) return "schema-readiness";
   if (sql.includes("alfred_accounting_source_version")) return "accounting-source-version";
   if (sql.includes(") as token") && sql.includes("as account_names")) return "ledger-bank-metadata";
-  if (sql.includes(") as investments") && sql.includes("as contributions")) return "investment-portfolio-inputs";
   return sql.match(/(?:from|join)\s+public\.([a-z_]+)/i)?.[1] ?? "other-select";
 }
 function fixtureRows(sql: string, values: unknown[]) {
@@ -74,7 +67,6 @@ function fixtureRows(sql: string, values: unknown[]) {
   if (sql.includes("to_regclass")) return [{ ready: true, portability_ready: true, receipts_ready: true, provider_summaries_ready: true }];
   if (sql.includes("alfred_accounting_source_version")) return [{ version: "fictional-stable-source-version" }];
   if (sql.includes(") as token") && sql.includes("as account_names")) return [{ token: null, account_names: "", balances: [] }];
-  if (sql.includes(") as investments") && sql.includes("as contributions")) return [{ investments: [], holdings: [], values: [], contributions: [] }];
   if (/from public\.profiles p/i.test(sql)) return [profile];
   if (/from public\.accounting_states/i.test(sql)) return stateRows;
   if (/from public\.transactions/i.test(sql)) return rawRows;
@@ -159,7 +151,7 @@ afterAll(async () => {
 });
 describe("fictional populated page and resource source-read benchmark", () => {
   for (const rttMs of [0, 100]) {
-    for (const [route, page, view] of [["/dashboard", DashboardPage, "dashboard"], ["/accounts", AccountsPage, "accounts"], ["/activity?view=investments", InvestmentsPage, "investments"]] as const) {
+    for (const [route, page, view] of [["/dashboard", DashboardPage, "dashboard"], ["/accounts", AccountsPage, "accounts"]] as const) {
       it(`${route} with ${rttMs}ms synthetic RTT`, async () => {
         const read = async () => { await walk(page()); expect(io.display).toHaveBeenCalledWith(view, expect.anything()); const props = io.display.mock.calls.find(call => call[0] === view)![1];
           if (view === "accounts") {

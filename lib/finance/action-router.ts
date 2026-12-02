@@ -53,8 +53,6 @@ import {
 } from "@/lib/finance/transactions";
 import { ratesInto } from "@/lib/money/convert";
 import type { BudgetRecord, TransactionDraft, TransactionRecord } from "@/lib/finance/types";
-import type { InvestmentStore } from "@/lib/investments/store";
-import { addInvestment, getInvestments, investMoney, updateInvestment } from "@/lib/investments/actions";
 import {
   BALANCE_DISCLAIMER,
   formatBudgetLine,
@@ -187,8 +185,6 @@ export type ActionContext = {
   loans?: LoanStore | null;
   /** Today's exchange rates (tests pass their own); defaults to the live rates. */
   rates?: (target: string, sources: string[]) => Promise<Record<string, number> | null>;
-  /** Investments: what the person holds and the money they put in. */
-  investments?: InvestmentStore | null;
   /** What the person told Alfred about people. */
   people?: PeopleStore | null;
   /** Everyone named in the person's bank texts, so "Grace" can mean Grace Oppong. */
@@ -256,14 +252,6 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       return overview(action, ctx);
     case "get_insights":
       return insights(action, ctx);
-    case "get_investments":
-      return getInvestments(action, ctx);
-    case "add_investment":
-      return addInvestment(action, ctx);
-    case "update_investment":
-      return updateInvestment(action, ctx);
-    case "invest_money":
-      return investMoney(action, ctx);
     case "remember_person":
       return rememberPerson(action, ctx);
     case "ignore_account":
@@ -1105,7 +1093,10 @@ async function setBudget(
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
   // A budget for a category they don't have yet: Alfred makes the category and saves the budget, like any
   // other budget, with Undo under it. Money in never gets one.
-  if (!budgetCategory(action.category, custom).ok && !normalizeCategory(action.category, "income", custom)) {
+  const asked = budgetCategory(action.category, custom);
+  // Investing isn't spending: it has a category but never a budget.
+  if (!asked.ok && normalizeCategory(action.category, "expense", custom)) return { kind: "text", text: asked.message };
+  if (!asked.ok && !normalizeCategory(action.category, "income", custom)) {
     return budgetWithNewCategory(action.category, action.amount, period, ctx);
   }
   // A budget far above what they spend asks first, naming why.

@@ -10,6 +10,7 @@ export const EXPENSE_CATEGORIES = [
   "Rent & home",
   "Subscriptions",
   "Savings",
+  "Investment",
   "Emergencies",
   "People",
   "Personal",
@@ -20,6 +21,16 @@ export const EXPENSE_CATEGORIES = [
 ] as const;
 
 export const INCOME_CATEGORIES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
+
+/**
+ * Money out that isn't spending. Investing shows in Activity and in money out like any payment, but
+ * it's left out of "Where it went" and can't have a budget, so a month of investing doesn't read as
+ * a month of overspending.
+ */
+const NOT_SPENDING = new Set<string>(["Investment"]);
+export function countsAsSpending(category: string): boolean {
+  return !NOT_SPENDING.has(category);
+}
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];
@@ -101,6 +112,20 @@ const EXPENSE_ALIASES: Record<string, ExpenseCategory> = {
   repayment: "Loan repayment",
   savings: "Savings",
   save: "Savings",
+  investment: "Investment",
+  investments: "Investment",
+  invest: "Investment",
+  invested: "Investment",
+  investing: "Investment",
+  "t-bill": "Investment",
+  "t-bills": "Investment",
+  tbill: "Investment",
+  "treasury bill": "Investment",
+  "treasury bills": "Investment",
+  shares: "Investment",
+  stocks: "Investment",
+  "mutual fund": "Investment",
+  pension: "Investment",
   emergencies: "Emergencies",
   emergency: "Emergencies",
   people: "People",

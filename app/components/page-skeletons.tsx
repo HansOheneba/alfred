@@ -66,11 +66,3 @@ export function SettingsSectionSkeleton({ title }: { title: string }) {
   </LoadingFrame>;
 }
 
-export function InvestmentsSkeleton() {
-  return <LoadingFrame label="Loading your investments" className="alfred-loading-investments">
-    <LoadingHeading title="Investments" action />
-    <div className="alfred-loading-card alfred-loading-investmentSummary"><div><Skeleton className="alfred-loading-label" /><Skeleton className="alfred-loading-value" /><Skeleton className="alfred-loading-copy" /></div><div className="alfred-loading-investmentFacts"><Skeleton /><Skeleton /></div></div>
-    <div className="alfred-loading-investmentGrid"><div className="alfred-loading-card"><Skeleton className="alfred-loading-label" /><Skeleton className="alfred-loading-chart" /></div><div className="alfred-loading-card"><Skeleton className="alfred-loading-label" /><RowsPlaceholder count={3} /></div></div>
-    <div className="alfred-loading-investmentGrid">{[0, 1].map(index => <div className="alfred-loading-card" key={index}><Skeleton className="alfred-loading-label" /><Skeleton className="alfred-loading-value" /><Skeleton className="alfred-loading-copy" /></div>)}</div>
-  </LoadingFrame>;
-}

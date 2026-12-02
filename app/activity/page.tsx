@@ -2,52 +2,33 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
-import { InvestmentsSkeleton, PaymentsSkeleton } from "@/app/components/tab-skeletons";
-import { InvestmentsClient } from "@/app/investments/investments-client";
-import { loadInvestmentsData } from "@/app/investments/load-investments";
+import { PaymentsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
-import { showsInvesting } from "@/lib/onboarding/answers";
-import { loadOnboardingStatus } from "@/lib/onboarding/store";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { loadOverview } from "@/lib/web/overview";
 import { ActivityScreen } from "./activity";
-import { ActivityTabs } from "./activity-switch";
 
-type Search = Promise<{ view?: string }>;
 
-export default function ActivityPage({ searchParams }: { searchParams: Search }) {
+export default function ActivityPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
     <Suspense fallback={<AppShell current="activity" name=""><PaymentsSkeleton /></AppShell>}>
-      <Activity searchParams={searchParams} />
+      <Activity />
     </Suspense>
   );
 }
 
-async function Activity({ searchParams }: { searchParams: Search }) {
+async function Activity() {
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
     return <AppShell current="activity" name=""><p className="alfred-ui-dashboard text-sm text-danger" role="alert">{account.message}</p></AppShell>;
   }
   const name = account.profile.preferredName.trim();
-  // People who said they don't invest only ever see their payments.
-  const [{ view: asked }, investing] = await Promise.all([
-    searchParams,
-    loadOnboardingStatus(account.settings.supabase, account.userId).then((status) => showsInvesting(status.investChoice), () => true),
-  ]);
-  const payments = <Suspense fallback={<PaymentsSkeleton />}><Payments account={account} /></Suspense>;
   return (
     <AppShell current="activity" ownerId={account.userId} name={name}>
-      {investing ? (
-        // Both sides stream in together, so switching never waits on a page load.
-        <ActivityTabs
-          initial={asked === "investments" ? "investments" : "payments"}
-          payments={payments}
-          investments={<Suspense fallback={<InvestmentsSkeleton />}><Investments account={account} /></Suspense>}
-        />
-      ) : payments}
+      <Suspense fallback={<PaymentsSkeleton />}><Payments account={account} /></Suspense>
     </AppShell>
   );
 }
@@ -79,12 +60,3 @@ async function Payments({ account }: { account: Ready }) {
   );
 }
 
-async function Investments({ account }: { account: Ready }) {
-  let data: Awaited<ReturnType<typeof loadInvestmentsData>>;
-  try {
-    data = await loadInvestmentsData(account.profile, account.settings);
-  } catch (error) {
-    return <Problem message={error instanceof Error ? error.message : "Alfred could not load your investments."} retry="/activity?view=investments" />;
-  }
-  return <InvestmentsClient initial={data} />;
-}

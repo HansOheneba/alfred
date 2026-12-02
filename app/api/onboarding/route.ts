@@ -3,17 +3,17 @@ import { NOT_INVITED } from "@/lib/auth/invites";
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
-import { onboardingAnswersSchema, showsInvesting } from "@/lib/onboarding/answers";
+import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { loadOnboardingStatus, saveOnboarding } from "@/lib/onboarding/store";
 import { getAuthUser } from "@/lib/supabase/session";
 
-/** Whether onboarding is done and whether investing shows; the tab bar reads this. */
+/** Whether onboarding is done; the tab bar reads this. */
 export async function GET(): Promise<Response> {
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
   try {
     const status = await loadOnboardingStatus(getStudioSettings().supabase, user.id);
-    return privateJSON({ ok: true, onboarded: status.onboarded, investing: showsInvesting(status.investChoice) });
+    return privateJSON({ ok: true, onboarded: status.onboarded });
   } catch (error) {
     logError("onboarding_status", error);
     return privateJSON({ ok: false }, 500);

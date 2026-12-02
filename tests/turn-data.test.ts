@@ -8,7 +8,6 @@ import { trackTurnData } from "@/lib/conversation/turn-data";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import type { InterpretedAction } from "@/lib/finance/schemas";
-import { MemoryInvestmentStore } from "@/lib/investments/store";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { expense, NOW, profile } from "./helpers";
 
@@ -127,15 +126,6 @@ describe("request-scoped turn read snapshots", () => {
     expect(await store.listTransactions("42")).toHaveLength(1);
   });
 
-  it("does not flag an empty investment update that does not perform a write", async () => {
-    const investments = new MemoryInvestmentStore();
-    const investment = await investments.create("42", { name: "Fictional fund", kind: "mutual_fund" });
-    const tracked = trackTurnData(deps(undefined, { investments }));
-    const before = await investments.list("42");
-    await tracked.deps.investments!.update("42", investment.id, {});
-    expect(await investments.list("42")).toEqual(before);
-    expect(tracked.changed()).toBe(false);
-  });
 });
 
 describe("web chat refresh outcomes", () => {

@@ -9,10 +9,6 @@ import { planNativeRestoration } from "@/lib/portability/native-restoration";
 import type { AlfredNativeExport } from "@/lib/portability/export";
 import { BrowserPreferenceReceiptView, BrowserPreferenceReview } from "@/app/settings/browser-preference-summary";
 import { DEFAULT_BROWSER_PREFERENCES, planBrowserPreferences } from "@/lib/portability/browser-preferences";
-import { InvestmentCard, InvestmentsClient } from "@/app/investments/investments-client";
-import { valuePortfolio } from "@/lib/investments/value";
-import type { Investment } from "@/lib/investments/store";
-import { includedAccountCash } from "@/lib/finance/accounting/cash-summary";
 
 function summary(): NativeImportSummary {
   return {
@@ -113,21 +109,5 @@ describe("imported device preferences and investment presentation", () => {
     const browser = renderToStaticMarkup(createElement(BrowserPreferenceReceiptView, { receipt: { status: "partial", changes: [], warnings: ["localStorage cookie device journal could not be saved safely."], undoBlocked: true } }));
     for (const technical of ["alfred.native", "profile.account_names", "profile.timezone", "00000000-0000", "localStorage", "cookie", "journal", "JSON", "schema"]) expect(markup + browser).not.toContain(technical);
     expect(browser).toContain("Your later changes are kept");
-  });
-
-  it("keeps reported investment value visible without inventing a cost basis or gain", () => {
-    const investment: Investment = { id: "00000000-0000-4000-8000-000000000001", ownerId: "synthetic", name: "Fictional imported fund", kind: "mutual_fund", provider: "Synthetic", currency: "GHS", investedBefore: "0.00", importCostBasisUnknown: true, importNotificationsPaused: true, principal: null, rate: null, startedOn: null, maturesOn: null, remindedAt: null, payeeKey: null, status: "active" };
-    const portfolio = valuePortfolio({ investments: [investment], holdings: [], contributions: [], prices: [], today: "2026-11-02", values: [{ investmentId: investment.id, value: "1120.00", asOf: "2026-11-01T00:00:00.000Z", source: "reported" }] });
-    expect(portfolio.investedGhs).toBeNull();
-    expect(portfolio.gainGhs).toBeNull();
-    const markup = renderToStaticMarkup(createElement(InvestmentsClient, { initial: { portfolio, cash: includedAccountCash(null, "GHS"), contributions: [] } }));
-    expect(markup).toContain("1,120");
-    expect(markup).toContain("Not known");
-    expect(markup).not.toContain("since you started");
-    const detail = renderToStaticMarkup(createElement(InvestmentCard, { item: portfolio.items[0], onChange: () => undefined }));
-    expect(detail).toContain("Unknown cost basis");
-    expect(detail).toContain("Notices paused after import");
-    expect(detail).toContain("Review import receipt");
-    for (const html of [markup, detail]) { expect(html).not.toContain("NaN"); expect(html).not.toContain("Infinity"); }
   });
 });

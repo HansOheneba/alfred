@@ -34,7 +34,6 @@ import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type Chat
 import { logError } from "@/lib/log";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
-import { createSupabaseInvestmentStore, type InvestmentStore } from "@/lib/investments/store";
 import { ACCOUNT_RULE_INTENT_GUIDANCE, createAccountRuleBotDeps, handleAccountRuleBotCommand, isAccountRuleCommand, isScopedAccountRuleIntent, type AccountRuleBotDeps } from "@/lib/account-rules/bot-command";
 import { bankTextsOn } from "@/lib/bank/switch";
 
@@ -70,8 +69,6 @@ export type StudioDeps = {
   voice?: Voice | null;
   bank?: BankStore | null;
   loans?: LoanStore | null;
-  /** Investments: what the person holds and the money they put in. */
-  investments?: InvestmentStore | null;
   people?: PeopleStore | null;
   /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
@@ -164,7 +161,6 @@ export async function handleProfileTurn(
     createId: deps.createId,
     createActionId: deps.createActionId,
     loans: deps.loans ?? null,
-    investments: deps.investments ?? null,
     people: deps.people ?? null,
     payeeNames: deps.bank ? () => payeeNamesFrom(deps.bank!, profile.profileId) : undefined,
     bank: deps.bank ? bankAccess(deps.bank, deps.notebook, profile.profileId) : null,
@@ -289,7 +285,7 @@ async function answerText(
 
 function ingestFor(deps: StudioDeps, now: Date): IngestDeps | null {
   return deps.bank
-    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, investments: deps.investments ?? null }
+    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
     : null;
 }
 
@@ -414,7 +410,6 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     voice: createVoice(settings.ai),
     bank: bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: createSupabaseLoanStore(settings.supabase),
-    investments: createSupabaseInvestmentStore(settings.supabase),
     people: createSupabasePeopleStore(settings.supabase),
     notebook: createSupabaseNotebookStore(settings.supabase),
     learning: createSupabaseLearningLog(settings.supabase),
