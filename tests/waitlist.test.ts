@@ -58,11 +58,11 @@ describe("waitlist alert", () => {
     turnOnEmail();
     const response = await POST(post({ email: "Sam@Gmail.com" }));
     expect(await response.json()).toEqual({ ok: true, status: "joined" });
-    expect(mocks.after).toHaveBeenCalledTimes(1);
+    expect(mocks.after).toHaveBeenCalledTimes(2);
 
     mocks.query.mockResolvedValueOnce(rows);
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
-    await mocks.after.mock.calls[0][0]();
+    await mocks.after.mock.calls[1][0]();
     expect(mocks.query).toHaveBeenLastCalledWith({ host: "db.example" }, WAITING_LIST, []);
     const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
     expect(body.to).toEqual(["team@example.com", "other@example.com"]);
@@ -77,6 +77,26 @@ describe("waitlist alert", () => {
     expect(body.text).toContain(`Let them in: https://app.alfred.designtechie.com/invite/${TOKEN}`);
     expect(body.text).toContain(`ama@example.com (joined 30 Nov)\nLet them in: https://app.alfred.designtechie.com/invite/${OTHER}`);
     fetchSpy.mockRestore();
+  });
+
+  it("emails the person that they're on the list", async () => {
+    turnOnEmail();
+    await POST(post({ email: "Sam@Gmail.com" }));
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    await mocks.after.mock.calls[0][0]();
+    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(body.to).toEqual(["sam@gmail.com"]);
+    expect(body.subject).toBe("You’re on the Alfred waitlist");
+    expect(body.text).toContain("we’ll email you here when your spot is ready");
+    expect(body.reply_to).toBeUndefined();
+    fetchSpy.mockRestore();
+  });
+
+  it("still tells the person when the team list isn't set", async () => {
+    turnOnEmail();
+    vi.stubEnv("FEEDBACK_EMAIL_TO", "");
+    await POST(post({ email: "sam@gmail.com" }));
+    expect(mocks.after).toHaveBeenCalledTimes(1);
   });
 
   it("sends nothing for someone already on the list", async () => {
