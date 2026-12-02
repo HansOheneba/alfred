@@ -4,6 +4,7 @@ import { categoryList } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, formatRange, monthRange, type DateRange } from "@/lib/finance/dates";
 import { exampleSpend } from "@/lib/finance/example-money";
 import { formatMinor, toMinor } from "@/lib/finance/money";
+import { hasNoReadableAmount } from "@/lib/finance/word-amounts";
 import type { BudgetRecord, SavingsGoalRecord, TransactionRecord } from "@/lib/finance/types";
 import type { BudgetMath } from "@/lib/finance/budgets";
 
@@ -77,7 +78,11 @@ export function looksLikeTransaction(text: string): boolean {
   return /\d|\b(spent|spend|spending|paid|received|earned|income|expense|budget|saved)\b|gh[c₵]|ghs|₵/i.test(text);
 }
 
-export function conversationalFallback(text: string): string {
+export function conversationalFallback(text: string, currency: string): string {
+  // "Spent loads on lunch": everything but the amount was clear, so say that's what to fix.
+  if (looksLikeTransaction(text) && hasNoReadableAmount(text)) {
+    return `I couldn't read the amount. Write it with a number, like "${exampleSpend(currency)}".`;
+  }
   if (looksLikeTransaction(text)) {
     return "I couldn't read that reliably. Please rephrase with the amount and what it was for.";
   }

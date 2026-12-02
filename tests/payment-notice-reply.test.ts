@@ -255,6 +255,8 @@ describe("replying to a proactive payment-purpose question", () => {
 
   it.each([
     ["I spent 30 on lunch", "30.00", "GHS", "lunch"],
+    // An amount in words reads as the numeral it names.
+    ["I spent thirty on lunch", "30.00", "GHS", "lunch"],
     ["I just spent GHS 30.50 on lunch", "30.50", "GHS", "lunch"],
     // Kept in their own currency at today's rate, with what was paid in the note.
     ["I spent 30 USD on transport", "360.00", "GHS", "transport"],
@@ -281,7 +283,7 @@ describe("replying to a proactive payment-purpose question", () => {
     expect(state.interpret).not.toHaveBeenCalled();
   });
 
-  it.each(["that was salary", "I spent 30 on maybe lunch", "I spent 30 on lunch and transport", "I spent thirty on lunch", "I spent 30 on school fees"])("does not broaden the natural new-expense escape to unclear or different requests (%s)", async text => {
+  it.each(["that was salary", "I spent 30 on maybe lunch", "I spent 30 on lunch and transport", "I spent 30 on school fees"])("does not broaden the natural new-expense escape to unclear or different requests (%s)", async text => {
     const state = setup(() => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "income", amount: "125.00", currency: "GHS", category: "Salary", description: "Invented salary", date: "2026-11-03", payment_method: "", notes: "" }] }));
     const target = await state.payment(1, { status: "recorded" });
     await state.notice(target, false);

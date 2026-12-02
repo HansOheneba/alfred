@@ -156,7 +156,7 @@ export async function interpretWithContext(input: {
   } catch (error) {
     if (error instanceof AiError && error.code === "invalid") {
       logError("interpret_unread", error);
-      return { action: { type: "chat", message: conversationalFallback(input.text) }, context, cue, unread: "invalid" };
+      return { action: { type: "chat", message: conversationalFallback(input.text, input.profile.currency) }, context, cue, unread: "invalid" };
     }
     // "spent 18 on QA r12 undo" says everything needed to save it, so a model that's down or slow
     // doesn't stop it: it's saved by rule under Misc (or the card asks first, when it's big).
@@ -168,7 +168,7 @@ export async function interpretWithContext(input: {
     // While a payment question is open, its buttons still work without the model, so the turn can carry on.
     if (error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "account") && input.waiting?.current) {
       logError("interpret_outage", error);
-      return { action: { type: "chat", message: conversationalFallback(input.text) }, context, cue, unread: error.code === "account" ? "account" : "outage" };
+      return { action: { type: "chat", message: conversationalFallback(input.text, input.profile.currency) }, context, cue, unread: error.code === "account" ? "account" : "outage" };
     }
     throw error;
   }
