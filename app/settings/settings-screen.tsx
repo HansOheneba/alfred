@@ -488,23 +488,42 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
 
 function EmailPage({ current, onBack, onChanged }: { current: string; onBack: () => void; onChanged: (email: string) => void }) {
   const [email, setEmail] = useState("");
+  // The new email a code was sent for, and whose inbox it went to: the current one first, then the new one.
   const [sentTo, setSentTo] = useState("");
+  const [step, setStep] = useState<"current" | "new">("current");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const clean = email.trim().toLowerCase();
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && clean !== current.toLowerCase();
 
+  const ask = async (body: { email: string; code?: string }) => {
+    const response = await fetch("/api/account/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; step?: string } | null;
+    return response?.ok && reply?.ok ? { ok: true as const, step: reply.step } : { ok: false as const, text: reply?.text };
+  };
+
   const send = async () => {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/account/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: clean }) }).catch(() => null);
-    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    const reply = await ask({ email: clean });
     setBusy(false);
-    if (response?.ok && reply?.ok) {
+    if (reply.ok) {
       setSentTo(clean);
+      setStep("current");
       setCode("");
-    } else setError(reply?.text ?? "Couldn’t send a code");
+    } else setError(reply.text ?? "Couldn’t send a code");
+  };
+
+  const confirmCurrent = async () => {
+    setBusy(true);
+    setError("");
+    const reply = await ask({ email: sentTo, code });
+    setBusy(false);
+    if (reply.ok && reply.step === "new") {
+      setStep("new");
+      setCode("");
+    } else setError(reply.ok ? "Couldn’t send a code" : reply.text ?? "Couldn’t send a code");
   };
 
   const confirm = async () => {
@@ -531,16 +550,18 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
       </label>
       {waiting ? (
         <div className="field-block">
-          <span id="code-label">Code from your new email</span>
-          <CodeBoxes value={code} onChange={setCode} labelledBy="code-label" />
+          <span id="code-label">{step === "current" ? `Code from ${current}` : "Code from your new email"}</span>
+          <CodeBoxes key={step} value={code} onChange={setCode} labelledBy="code-label" />
           <button type="button" className="link" disabled={busy} onClick={() => void send()}>Send a new code</button>
         </div>
       ) : null}
       <div className="grow" />
       <Problem text={error} />
-      {waiting
-        ? <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>
-        : <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>}
+      {!waiting
+        ? <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>
+        : step === "current"
+          ? <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirmCurrent()}>{busy ? "Checking…" : "Continue"}</button>
+          : <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>}
     </Page>
   );
 }

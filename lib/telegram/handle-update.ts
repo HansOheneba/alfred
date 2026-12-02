@@ -191,7 +191,7 @@ async function handlePhoto(
     });
     // A screenshot is read as one request; anything it suggests is confirmed first.
     const first = actionsOf(action)[0];
-    const delivery = await handleAction(first, { ...ctx, confirmTransactions: "always", conversation: context });
+    const delivery = await handleAction(first, { ...ctx, confirmTransactions: "always", fromScreenshot: true, conversation: context });
     return { ...delivery, intent: intentOf(first) };
   });
 }

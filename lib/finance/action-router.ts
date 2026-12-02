@@ -178,6 +178,8 @@ export type ActionContext = {
   updateId: number;
   chatId: number;
   confirmTransactions: "auto" | "always";
+  /** The turn is text read from a screenshot, which could carry words someone else wrote. */
+  fromScreenshot?: boolean;
   pendingTtlMs: number;
   createId: () => string;
   createActionId: () => string;
@@ -986,8 +988,22 @@ async function knownName(name: string, ctx: ActionContext): Promise<string> {
   return findPerson(candidates, name)?.name ?? name.trim().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
 
+/**
+ * A note read from a screenshot is asked about first: the picture could carry
+ * text someone else wrote, and notes shape every later reply. A Yes runs it again
+ * outside the screenshot, so it saves.
+ */
+function askBeforeNoting(action: Extract<FinanceAction, { type: "remember_person" | "remember_about_me" }>, ctx: ActionContext): Promise<Delivery> | null {
+  if (!ctx.fromScreenshot) return null;
+  const note = action.note.replace(/[.!\s]+$/, "");
+  const question = action.type === "remember_person" ? `Save this note about ${action.name}? “${note}”` : `Save this to your notebook? “${note}”`;
+  return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: [action] });
+}
+
 async function rememberPerson(action: Extract<FinanceAction, { type: "remember_person" }>, ctx: ActionContext): Promise<Delivery> {
   if (!ctx.people) return { kind: "text", text: "I can't keep notes about people right now." };
+  const ask = askBeforeNoting(action, ctx);
+  if (ask) return ask;
   const saved = await ctx.people.save(ctx.profile.profileId, { name: await knownName(action.name, ctx), note: action.note });
   return { kind: "text", text: `Noted. ${saved.name}: ${saved.note.replace(/[.!\s]+$/, "")}. I'll keep that in mind when their payments come in.` };
 }
@@ -1006,6 +1022,8 @@ async function ignoreAccountAction(action: Extract<FinanceAction, { type: "ignor
 
 async function rememberAboutMe(action: Extract<FinanceAction, { type: "remember_about_me" }>, ctx: ActionContext): Promise<Delivery> {
   if (!ctx.notebook) return { kind: "text", text: "I can't keep notes right now." };
+  const ask = askBeforeNoting(action, ctx);
+  if (ask) return ask;
   const saved = await ctx.notebook.add(ctx.profile.profileId, { note: action.note });
   return { kind: "text", text: `Noted in your notebook: “${saved.note.replace(/[.!\s]+$/, "")}”. You can see and edit it on the Notebook page.` };
 }
