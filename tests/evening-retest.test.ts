@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { MemoryMessageLog } from "@/lib/accounts/messages";
-import { canStillUndo, undoPaymentSave, UNDO_MS } from "@/app/chat/chat-panel";
+import { receiptPhase, undoPaymentSave, UNDO_MS } from "@/app/chat/chat-panel";
 import { plainBrief, wholeBrief } from "@/app/components/money-format";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { handleAction, unusuallyBigBudget, type ActionContext } from "@/lib/finance/action-router";
@@ -30,7 +30,7 @@ const spend = (amount: string, explicit = true): FinanceAction => ({
 describe("huge amounts", () => {
   it("name their size on the card, even when the card was coming anyway", async () => {
     const ctx = context();
-    const asked = await handleAction(spend("5000000000.00", false), ctx);
+    const asked = await handleAction(spend("500000000.00", false), ctx);
     expect(asked.kind).toBe("confirm");
     expect(asked.text).toMatch(/^That's far more than you usually record\. Is the amount right\?/);
     expect(await ctx.store.listTransactions("42")).toEqual([]);
@@ -38,9 +38,9 @@ describe("huge amounts", () => {
 
   it("a budget far above what they spend asks first, and an ordinary one still saves", async () => {
     const ctx = context();
-    const big = await handleAction({ type: "set_budget", category: "Food", amount: "900000000000.00", currency: null, period: null }, ctx);
+    const big = await handleAction({ type: "set_budget", category: "Food", amount: "900000000.00", currency: null, period: null }, ctx);
     expect(big.kind).toBe("confirm");
-    expect(big.text).toContain("Set the Food budget to GH₵900,000,000,000.00 for December 2026?");
+    expect(big.text).toContain("Set the Food budget to GH₵900,000,000.00 for December 2026?");
     expect(await ctx.store.listBudgets("42")).toEqual([]);
     const usual = await handleAction({ type: "set_budget", category: "Food", amount: "500.00", currency: null, period: null }, ctx);
     expect(usual.kind).toBe("text");
@@ -95,12 +95,22 @@ describe("big figures in tight spots", () => {
 });
 
 describe("Undo on a saved line", () => {
-  it("stays for half an hour and takes back exactly that line's payments", async () => {
-    const at = "2026-12-01T17:00:00.000Z";
-    expect(canStillUndo(at, Date.parse(at) + UNDO_MS)).toBe(true);
-    expect(canStillUndo(at, Date.parse(at) + UNDO_MS + 1)).toBe(false);
+  it("shows for 8 seconds on a save made in this visit, then settles to Saved", () => {
+    expect(UNDO_MS).toBe(8_000);
+    expect(receiptPhase({ live: true, ended: false, undone: false })).toBe("counting");
+    expect(receiptPhase({ live: true, ended: true, undone: false })).toBe("saved");
+    // After a reload the line is from an earlier visit: no Undo, whatever happened to the row since.
+    expect(receiptPhase({ live: false, ended: false, undone: false })).toBe("saved");
+    expect(receiptPhase({ live: true, ended: false, undone: true })).toBe("undone");
+  });
+
+  it("takes back exactly that line's payments, and a row already removed in Activity counts as undone", async () => {
     const request = vi.fn(async () => new Response("{}", { status: 200 }));
     expect(await undoPaymentSave([{ transactionId: "t1", item: "Lunch", amount: "20.00", currency: "GHS", category: "Food", date: "2026-12-01" }], request as unknown as typeof fetch)).toBe(true);
     expect(request).toHaveBeenCalledWith("/api/transactions", expect.objectContaining({ method: "DELETE", body: JSON.stringify({ transactionId: "t1" }) }));
+    const gone = vi.fn(async () => new Response("{}", { status: 404 }));
+    expect(await undoPaymentSave([{ transactionId: "t1", item: "Lunch", amount: "20.00", currency: "GHS", category: "Food", date: "2026-12-01" }], gone as unknown as typeof fetch)).toBe(true);
+    const failed = vi.fn(async () => new Response("{}", { status: 500 }));
+    expect(await undoPaymentSave([{ transactionId: "t1", item: "Lunch", amount: "20.00", currency: "GHS", category: "Food", date: "2026-12-01" }], failed as unknown as typeof fetch)).toBe(false);
   });
 });

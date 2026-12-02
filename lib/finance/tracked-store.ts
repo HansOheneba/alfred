@@ -10,6 +10,8 @@ export type TrackedStore = {
   dismiss(ownerId: string, category: string, at: Date): Promise<boolean>;
   /** Claims the one chat offer for each category; returns the ones claimed now. */
   claimChatOffers(ownerId: string, categories: string[], at: Date): Promise<string[]>;
+  /** Stops keeping track of a category that was removed. */
+  forget(ownerId: string, category: string): Promise<void>;
 };
 
 export class MemoryTrackedStore implements TrackedStore {
@@ -27,6 +29,9 @@ export class MemoryTrackedStore implements TrackedStore {
     const claimed = this.items.filter((item) => item.ownerId === ownerId && categories.includes(item.category) && item.offerShownAt === null);
     for (const item of claimed) item.offerShownAt = at.toISOString();
     return claimed.map((item) => item.category);
+  }
+  async forget(ownerId: string, category: string) {
+    this.items = this.items.filter((item) => !(item.ownerId === ownerId && item.category === category));
   }
 }
 
@@ -54,6 +59,10 @@ export function createSupabaseTrackedStore(settings: SupabaseSettings): TrackedS
       // One statement, so two open tabs never both post the same offer.
       const rows = await query<{ category: string }>(settings, "update public.tracked_categories set offer_shown_at=$3::timestamptz where owner_id=$1::uuid and category = any($2::text[]) and offer_shown_at is null returning category", [ownerId, categories, at.toISOString()]);
       return rows.map((row) => row.category).sort();
+    },
+    async forget(ownerId, category) {
+      try { await query(settings, "delete from public.tracked_categories where owner_id=$1::uuid and category=$2", [ownerId, category]); }
+      catch (error) { if (!missingTable(error)) throw error; }
     },
   };
 }

@@ -54,7 +54,7 @@ describe("an amount bigger than one payment can hold", () => {
     const interpret = vi.fn(async (): Promise<InterpretedAction> => { throw new AiError("invalid", "amount too large"); });
     const reply = await say("received 5 trillion today", interpret);
     expect(reply.kind).toBe("text");
-    expect(reply.text).toMatch(/PLN\s999,999,999,999\.99/);
+    expect(reply.text).toMatch(/PLN\s100,000,000\.00/);
     expect(reply.text).toContain("Nothing was saved");
     expect(reply.text).not.toMatch(/confirmation/i);
     expect(await store.listPendingActions("42")).toHaveLength(0);

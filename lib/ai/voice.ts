@@ -209,6 +209,14 @@ const CHAT_SAVE_TALK = [
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
 
+/** A reply that writes out a Yes/No card in words: "Confirm or cancel.", "Reply confirm to save it". Only a real card has the buttons. */
+const CARD_IN_WORDS = /\bconfirm or cancel\b|\b(?:reply|say|type|tap|send)\s+(?:with\s+)?["“'‘]?(?:confirm|yes)\b/i;
+
+/** True when a reply asks for a yes or a confirm in words, which no button and no typed yes can answer. */
+export function asksForConfirm(text: string): boolean {
+  return CARD_IN_WORDS.test(text);
+}
+
 /** True when a chat reply says money was, is or will be saved. Only an action saves anything. */
 export function talksOfSaving(text: string): boolean {
   return CHAT_SAVE_TALK.some((pattern) => pattern.test(text));

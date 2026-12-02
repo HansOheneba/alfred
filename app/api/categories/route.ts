@@ -1,6 +1,10 @@
+import { z } from "zod";
+
 import { readCategories } from "@/lib/finance/categories";
+import { removeCategoryFor } from "@/lib/finance/category-remove";
+import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import { logError } from "@/lib/log";
-import { fail, requireOwner } from "@/lib/web/api";
+import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 /** The signed-in owner's reusable categories; financial mutations stay in the confirmed chat flow. */
 export async function GET(): Promise<Response> {
@@ -13,5 +17,25 @@ export async function GET(): Promise<Response> {
   } catch (error) {
     logError("category_list", error);
     return fail("Your categories could not be loaded.", 500);
+  }
+}
+
+const removeBody = z.object({ categoryId: z.string().min(1).max(80), moveTo: z.string().min(1).max(40).nullish() }).strict();
+
+/** Removes one of the owner's own categories; its payments move to `moveTo`, or to Misc (Other for money in). */
+export async function DELETE(request: Request): Promise<Response> {
+  const owner = await requireOwner();
+  if (owner instanceof Response) return owner;
+  const body = await readBody(request, removeBody);
+  if (body instanceof Response) return body;
+  try {
+    const removed = await removeCategoryFor(owner.store, owner.profile, body, new Date());
+    if (!removed.ok) return fail(removed.message, removed.status);
+    // Tracking is a nicety: a leftover row must never undo a category that is already gone.
+    await createSupabaseTrackedStore(owner.settings.supabase).forget(owner.profile.profileId, removed.name).catch((error) => logError("category_untrack", error));
+    return Response.json({ ok: true, name: removed.name, movedTo: removed.movedTo, moved: removed.moved });
+  } catch (error) {
+    logError("category_remove", error);
+    return fail("That category could not be removed.", 500);
   }
 }

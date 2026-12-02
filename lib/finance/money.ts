@@ -1,4 +1,5 @@
 import { LIMITS } from "@/lib/config";
+import { capMinor, capText, overCap } from "@/lib/finance/amount-cap";
 
 const POSITIVE_AMOUNT = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 
@@ -58,12 +59,20 @@ export function formatAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
 
-/** The largest amount Alfred saves, written out: "999,999,999,999.99". */
+/** The largest amount the database holds, written out: "999,999,999,999.99". */
 export const MAX_AMOUNT_TEXT = (LIMITS.maxMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** What to tell someone whose amount can't be saved: the limit when it's too big, otherwise how to write one. */
-export function amountProblem(value: unknown): string {
+/**
+ * What to tell someone whose amount can't be saved: the limit when it's too big, otherwise how to write one.
+ * With a currency, the limit is that currency's own (see amount-cap).
+ */
+export function amountProblem(value: unknown, currency?: string | null): string {
   const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.replace(/[,\s]/g, "") : "";
-  if (/^\d+(?:\.\d{1,2})?$/.test(text) && Number(text) > LIMITS.maxMinor / 100) return `That's more than Alfred can save: the most is ${MAX_AMOUNT_TEXT}.`;
+  if (/^\d+(?:\.\d{1,2})?$/.test(text) && overCap(text, currency)) return `That's more than Alfred can save: the most is ${capText(currency)}.`;
   return "Enter a positive amount with up to two decimals.";
+}
+
+/** Said in chat when an amount is over the currency's limit: nothing is saved, and the limit is named. */
+export function overLimitReply(currency: string, budget = false): string {
+  return `That's more than I can save as ${budget ? "a budget" : "one payment"}: the most is ${formatMinor(capMinor(currency), currency)}. Nothing was saved. If you meant a smaller amount, send it again.`;
 }

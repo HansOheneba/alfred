@@ -313,6 +313,28 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
         [userId])).map(categoryFrom);
     },
 
+    async removeCategory(userId, categoryId, moveTo, now) {
+      if (!await categoriesReady()) return null;
+      // One statement, so the category never goes while its payments or budgets still carry its name.
+      const rows = await query<{ moved: string }>(settings, `with gone as (
+          delete from public.custom_categories where owner_id=$1::uuid and category_id=$2 returning name, type
+        ), moved as (
+          update public.transactions t set category=$3, updated_at=$4::timestamptz from gone
+          where coalesce(t.owner_id::text, t.user_id)=$1::uuid::text and t.type=gone.type and t.category=gone.name returning t.id
+        ), dropped as (
+          delete from public.budgets b using gone
+          where gone.type='expense' and b.owner_id=$1::uuid and b.category=gone.name
+            and exists(select 1 from public.budgets kept where kept.owner_id=$1::uuid and kept.category=$3 and kept.period=b.period and kept.currency=b.currency)
+          returning b.id
+        ), carried as (
+          update public.budgets b set category=$3, updated_at=$4::timestamptz from gone
+          where gone.type='expense' and b.owner_id=$1::uuid and b.category=gone.name
+            and not exists(select 1 from public.budgets kept where kept.owner_id=$1::uuid and kept.category=$3 and kept.period=b.period and kept.currency=b.currency)
+          returning b.id
+        ) select (select count(*) from moved)::text as moved from gone`, [userId, categoryId, moveTo, now]);
+      return rows[0] ? { moved: Number(rows[0].moved) } : null;
+    },
+
     async createCategory(row, budget) {
       const validated = validateCategoryName(row.name, row.type);
       if (!validated.ok) throw new DatabaseError(validated.message);
