@@ -118,7 +118,8 @@ describe("owner-stamped private Chat history and payment choices", () => {
     const response = await GET(new Request("https://fictional.example/api/chat?part=history"));
     expect(await response.json()).toMatchObject({ ok: true, part: "history", messages: [{ id: message.id }] });
     expect(mocks.history).toHaveBeenCalledExactlyOnceWith(ownerId, 80);
-    expect(mocks.paymentEntry).not.toHaveBeenCalled(); expect(mocks.profile).not.toHaveBeenCalled(); expect(mocks.choices).not.toHaveBeenCalled();
+    // The profile is read once, for a budget suggestion that may have just been earned; nothing else is repeated.
+    expect(mocks.paymentEntry).not.toHaveBeenCalled(); expect(mocks.profile).toHaveBeenCalledExactlyOnceWith(ownerId); expect(mocks.choices).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -134,7 +135,7 @@ describe("owner-stamped private Chat history and payment choices", () => {
     const response = await GET(new Request("https://fictional.example/api/chat?part=history"));
     expect(await response.json()).toMatchObject({ ok: true, ownerId, part: "history", choicesNeeded });
     expect(mocks.history).toHaveBeenCalledExactlyOnceWith(ownerId, 80);
-    expect(mocks.profile).not.toHaveBeenCalled(); expect(mocks.choices).not.toHaveBeenCalled();
+    expect(mocks.profile).toHaveBeenCalledExactlyOnceWith(ownerId); expect(mocks.choices).not.toHaveBeenCalled();
   });
 
   it("loads current selected choices without repeating 80-message history or transfer augmentation", async () => {

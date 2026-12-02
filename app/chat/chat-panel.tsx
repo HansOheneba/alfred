@@ -51,6 +51,7 @@ type ServerMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  receiptsGone?: boolean;
   budgetOffer?: ThreadMessage["budgetOffer"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
@@ -101,6 +102,15 @@ export type ReceiptPhase = "counting" | "saved" | "undone";
 export function receiptPhase(input: { live: boolean; ended: boolean; undone: boolean }): ReceiptPhase {
   if (input.undone) return "undone";
   return input.live && !input.ended ? "counting" : "saved";
+}
+
+/**
+ * A line reads as taken back when Undo was tapped on it in this visit, or when the conversation was
+ * read again and its payments were gone: undone earlier, or removed in Activity.
+ */
+export function lineUndone(message: Pick<ThreadMessage, "id" | "receipts" | "receiptsGone">, undone: ReadonlySet<string>): boolean {
+  const last = message.receipts?.at(-1);
+  return message.receiptsGone === true || (last !== undefined && undone.has(last.transactionId + message.id));
 }
 
 function Receipts({ receipts, live, busy = false, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; live: boolean; busy?: boolean; onUndo: () => void; undone?: boolean }) {
@@ -825,7 +835,7 @@ export function ChatPanel({
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
                     ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
-                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={undone.has(message.receipts.at(-1)!.transactionId + message.id)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
+                    {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
@@ -1119,6 +1129,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     paymentNotice: message.paymentNotice,
     newTopic: message.newTopic,
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
+    ...(message.receiptsGone ? { receiptsGone: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
