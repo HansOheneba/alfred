@@ -67,7 +67,9 @@ export async function POST(request: Request): Promise<Response> {
     logError("otp_generate", error);
     return Response.json({ ok: false, text: "Alfred could not send that code." }, { status: 500 });
   }
-  if (!issued.ok) return Response.json(issued, { status: 400 });
+  // Same answer as a sent code, so the sign-in screen never says whether an email uses Alfred.
+  if (!issued.ok && issued.noAccount) return Response.json({ ok: true, verifyType: "magiclink" satisfies OtpVerifyType });
+  if (!issued.ok) return Response.json({ ok: false, text: issued.text }, { status: 400 });
 
   let message: Awaited<ReturnType<typeof otpEmail>>;
   try {

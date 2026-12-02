@@ -5,8 +5,12 @@ import { HOME_COOKIE, HOME_PATHS, readHome } from "@/lib/web/home";
 import { hiddenAccountsRedirect } from "@/lib/web/hidden-accounts";
 import { moveOffOldAddress } from "@/lib/web/old-address";
 import { authCookieDomain, routeByHost } from "@/lib/web/hosts";
+import { isCrossSiteWrite } from "@/lib/web/cross-site";
 
 export async function proxy(request: NextRequest) {
+  if (isCrossSiteWrite(request)) {
+    return NextResponse.json({ ok: false, text: "Use Alfred from its own page." }, { status: 403, headers: { "cache-control": "no-store" } });
+  }
   // These three read-only fictional pages need no account session. Keep their
   // hosted previews free of auth refreshes while real routes retain this proxy.
   if (automationPreviewBypassesAuth(request.nextUrl.pathname, request.method, process.env)) return NextResponse.next();

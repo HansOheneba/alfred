@@ -295,7 +295,7 @@ async function withClaim(
   }
   if (claim.kind === "replay") {
     const pendingId = claim.pendingActionId;
-    const pending = pendingId ? await store.getPendingAction(pendingId) : null;
+    const pending = pendingId ? await store.getPendingAction(pendingId, profile.profileId) : null;
     const stillPending =
       pending?.status === "pending" &&
       pending.userId === profile.profileId &&

@@ -4,12 +4,15 @@ import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/h
 import { isReminderStrength, saveReminderStrength } from "@/lib/reminders/strength-store";
 import { saveBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { getAuthUser } from "@/lib/supabase/session";
+import { notInvitedResponse } from "@/lib/web/invited";
 
 /** Changes how hard check-ins push (gentle, persistent or won't let go), or turns budget alerts on or off. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false, text: "Sign in to change reminders." }, 401);
+  const refused = await notInvitedResponse(user);
+  if (refused) return refused;
   let json: unknown;
   try {
     json = await notificationJSON(request);

@@ -14,6 +14,8 @@ type IssuedOtp = {
 type OtpFailure = {
   ok: false;
   text: string;
+  /** Sign-in for an email with no account. The route answers as if a code went, so nobody can check who uses Alfred. */
+  noAccount?: true;
 };
 
 export function publicOtpError(mode: OtpMode, message: string): string {
@@ -22,7 +24,7 @@ export function publicOtpError(mode: OtpMode, message: string): string {
   if (mode === "sign-up" && (lower.includes("already") || lower.includes("registered"))) {
     return "That email already has an account. Sign in instead.";
   }
-  if (mode === "sign-in" && (lower.includes("not found") || lower.includes("unable to find"))) {
+  if (mode === "sign-in" && isMissingAccount(message)) {
     return "No Alfred account uses that email.";
   }
   return "Alfred could not send that code.";
@@ -40,7 +42,8 @@ export async function createEmailOtp(
 
   const firstMessage = first.error?.message ?? "Alfred could not create a code.";
   if (mode !== "sign-up" || !isExistingAccount(firstMessage)) {
-    return { ok: false, text: publicOtpError(mode, firstMessage) };
+    const text = publicOtpError(mode, firstMessage);
+    return mode === "sign-in" && isMissingAccount(firstMessage) ? { ok: false, text, noAccount: true } : { ok: false, text };
   }
 
   const second = await generate(linkParams("sign-in", email));
@@ -67,6 +70,11 @@ function issued(code: string, verificationType: string): IssuedOtp | OtpFailure 
     return { ok: false, text: "Alfred could not send that code." };
   }
   return { ok: true, code, verifyType: verificationType };
+}
+
+function isMissingAccount(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes("not found") || lower.includes("unable to find");
 }
 
 function isExistingAccount(message: string): boolean {

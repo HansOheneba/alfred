@@ -128,7 +128,7 @@ export async function handleProfileTurn(
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(profile.profileId, clientId)) : [];
   if (claim.kind === "replay") {
     const pendingId = claim.pendingActionId;
-    const pending = pendingId ? await deps.store.getPendingAction(pendingId) : null;
+    const pending = pendingId ? await deps.store.getPendingAction(pendingId, profile.profileId) : null;
     const stillPending =
       pending?.status === "pending" &&
       pending.userId === profile.profileId &&
@@ -330,7 +330,7 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
  * category" lists their spending categories to pick from, each saving the same way.
  */
 async function answerMerchant(picked: { actionId: string; category: string }, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false): Promise<StudioResult> {
-  const pending = await ctx.store.getPendingAction(picked.actionId);
+  const pending = await ctx.store.getPendingAction(picked.actionId, ctx.profile.profileId);
   const payload = pending?.userId === ctx.profile.profileId && pending.actionType === "create_transaction" && pending.status === "pending"
     ? pendingPayloadSchema.safeParse((() => { try { return JSON.parse(pending.payloadJson) as unknown; } catch { return null; } })()) : null;
   const drafts = payload?.success && payload.data.type === "create_transaction" ? payload.data.transactions : null;
@@ -352,7 +352,7 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
     else {
       ctx.progress?.("Saving that");
       const filed = drafts.map((draft) => (draft.transactionType === "expense" ? { ...draft, category } : draft));
-      await ctx.store.updatePendingAction(pending.actionId, { payloadJson: JSON.stringify({ ...JSON.parse(pending.payloadJson), transactions: filed }) });
+      await ctx.store.updatePendingAction(pending.actionId, { payloadJson: JSON.stringify({ ...JSON.parse(pending.payloadJson), transactions: filed }) }, ctx.profile.profileId);
       result = await decidePending({ decision: "confirm", actionId: pending.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx);
     }
   }
@@ -395,7 +395,7 @@ async function replacedCard(actionId: string, ctx: ActionContext, deps: StudioDe
   if (!deps.messages) return false;
   const last = (await deps.messages.listRecent(ctx.profile.profileId, 8)).filter((item) => !clientId || item.clientId !== clientId).at(-1);
   if (!last?.clientId || !isClientMessageId(last.clientId)) return false;
-  const pending = await ctx.store.getPendingAction(actionId);
+  const pending = await ctx.store.getPendingAction(actionId, ctx.profile.profileId);
   if (!pending) return false;
   try {
     const origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId;

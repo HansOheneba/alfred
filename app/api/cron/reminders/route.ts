@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { askHeldQuestions } from "@/lib/bank/notify";
@@ -16,7 +18,10 @@ export const maxDuration = 60;
 
 export async function GET(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  const supplied = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret ?? ""}`);
+  // Constant-time, like the other scheduled routes, so timing gives nothing away.
+  if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return Response.json({ ok: false }, { status: 401 });
   }
   try {

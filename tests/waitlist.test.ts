@@ -54,6 +54,19 @@ describe("waitlist alert", () => {
     { email: "ama@example.com", invite_token: OTHER, created_at: "2026-11-30T09:00:00Z", total: 2 },
   ];
 
+  it("sends no more emails once the day's ceiling is reached, but still adds the person", async () => {
+    turnOnEmail();
+    const response = await POST(post({ email: "Sam@Gmail.com" }));
+    expect(await response.json()).toEqual({ ok: true, status: "joined" });
+    mocks.allow.mockResolvedValue(false);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    await mocks.after.mock.calls[0][0]();
+    await mocks.after.mock.calls[1][0]();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mocks.allow.mock.calls.map(([bucket]) => bucket)).toEqual(expect.arrayContaining(["waitlist-confirmations", "waitlist-team-alerts"]));
+    fetchSpy.mockRestore();
+  });
+
   it("emails the team everyone still waiting, each with their own Let them in", async () => {
     turnOnEmail();
     const response = await POST(post({ email: "Sam@Gmail.com" }));
@@ -194,7 +207,7 @@ describe("POST /api/waitlist", () => {
   it("keeps raw addresses out of the rate-limit key", async () => {
     await POST(post({ email: "sam@gmail.com" }, "203.0.113.7"));
     const bucket = mocks.allow.mock.calls[0][0] as string;
-    expect(bucket).toMatch(/^waitlist:[0-9a-f]{4}$/);
+    expect(bucket).toMatch(/^waitlist:[0-9a-f]{16}$/);
     expect(bucket).not.toContain("203.0.113.7");
   });
 

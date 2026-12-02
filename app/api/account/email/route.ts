@@ -6,6 +6,7 @@ import { logError } from "@/lib/log";
 import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { getAuthUser } from "@/lib/supabase/session";
+import { notInvitedResponse } from "@/lib/web/invited";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -18,6 +19,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change your email from the Alfred page." }, 403);
   const user = await getAuthUser();
   if (!user?.email) return privateJSON({ ok: false, text: "Sign in to change your email." }, 401);
+  const refused = await notInvitedResponse(user);
+  if (refused) return refused;
   let json: unknown;
   try {
     json = await notificationJSON(request);
