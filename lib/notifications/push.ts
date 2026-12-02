@@ -85,11 +85,11 @@ export async function validateSubscription(input: unknown, now = Date.now()): Pr
   return { endpoint: value.endpoint, expirationTime: value.expirationTime as number | null | undefined ?? null, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
 const copy: Record<PushKind, { title: string; body: string; path: string }> = {
-  payment: { title: "Alfred", body: "There’s a private update for you. Open Alfred to review.", path: "/chat" },
-  bill: { title: "Alfred", body: "A private reminder is ready. Open Alfred to review.", path: "/dashboard" },
-  weekly: { title: "Alfred", body: "Your private overview is ready. Open Alfred to review.", path: "/dashboard" },
-  test: { title: "Alfred", body: "This is a test notification from Alfred.", path: "/settings" },
-  message: { title: "Alfred", body: "Alfred sent you a message. Open Chat to read it.", path: "/chat" },
+  payment: { title: "Payment", body: "There’s a private update for you. Open Alfred to review.", path: "/chat" },
+  bill: { title: "Reminder", body: "A private reminder is ready. Open Alfred to review.", path: "/dashboard" },
+  weekly: { title: "Weekly overview", body: "Your private overview is ready. Open Alfred to review.", path: "/dashboard" },
+  test: { title: "Test", body: "This is a test notification from Alfred.", path: "/settings" },
+  message: { title: "New message", body: "Alfred sent you a message. Open Chat to read it.", path: "/chat" },
 };
 /** Payment numbers are explicitly requested; the locator still resolves under the signed-in owner. */
 export function notificationPayload(kind: PushKind, targetId?: string, details?: PaymentPushDetails, suppliedMessage?: MessagePush) {
@@ -166,21 +166,23 @@ export async function sendWebPush(
 }
 
 /** Check-in text is server-written; still, only plain short text goes in a push. */
-export function checkinPayload(text: string) {
+export function checkinPayload(text: string, title = "Check-in") {
   const clean = text.trim();
   if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid check-in text.");
+  if (!title || title.length > 40 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(title)) throw new Error("Invalid check-in title.");
   return {
     web_push: 8030,
     kind: "checkin" as const,
-    checkin: { text: clean },
-    notification: { title: "Alfred", body: clean, navigate: DASHBOARD_URL + "/chat", silent: false, tag: "alfred-checkin" },
+    checkin: { text: clean, title },
+    // iPhone adds "from Alfred" under the title, so the title says what this is instead.
+    notification: { title, body: clean, navigate: DASHBOARD_URL + "/chat", silent: false, tag: "alfred-checkin" },
   };
 }
 
 /** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
-export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch): Promise<Response> {
+export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string): Promise<Response> {
   // The next round replaces it within 15 minutes, so an older one is never worth delivering.
-  return sendPlainPush(subscription, config, () => checkinPayload(text), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
+  return sendPlainPush(subscription, config, () => checkinPayload(text, title), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
 }
 
 /** A budget alert is server-written plain text, one per budget and kind. */
@@ -192,7 +194,7 @@ export function budgetAlertPayload(text: string, budgetId: string) {
     web_push: 8030,
     kind: "budget" as const,
     budget: { text: clean, id: budgetId },
-    notification: { title: "Alfred", body: clean, navigate: DASHBOARD_URL + "/budgets", silent: false, tag: `alfred-budget-${budgetId}` },
+    notification: { title: "Budget", body: clean, navigate: DASHBOARD_URL + "/budgets", silent: false, tag: `alfred-budget-${budgetId}` },
   };
 }
 

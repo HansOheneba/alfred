@@ -1,13 +1,13 @@
 'use strict';
 // Push-only worker. No fetch handler, authenticated response cache or offline data.
 const notices = {
-  payment: { body: 'There’s a private update for you. Open Alfred to review.', path: '/chat' },
-  bill: { body: 'A private reminder is ready. Open Alfred to review.', path: '/dashboard' },
-  weekly: { body: 'Your private overview is ready. Open Alfred to review.', path: '/dashboard' },
-  test: { body: 'This is a test notification from Alfred.', path: '/settings' },
-  message: { body: 'Alfred sent you a message. Open Chat to read it.', path: '/chat' },
-  checkin: { body: 'What did you spend today?', path: '/chat' },
-  budget: { body: 'One of your budgets is nearly used up.', path: '/budgets' },
+  payment: { title: 'Payment', body: 'There’s a private update for you. Open Alfred to review.', path: '/chat' },
+  bill: { title: 'Reminder', body: 'A private reminder is ready. Open Alfred to review.', path: '/dashboard' },
+  weekly: { title: 'Weekly overview', body: 'Your private overview is ready. Open Alfred to review.', path: '/dashboard' },
+  test: { title: 'Test', body: 'This is a test notification from Alfred.', path: '/settings' },
+  message: { title: 'New message', body: 'Alfred sent you a message. Open Chat to read it.', path: '/chat' },
+  checkin: { title: 'Check-in', body: 'What did you spend today?', path: '/chat' },
+  budget: { title: 'Budget', body: 'One of your budgets is nearly used up.', path: '/budgets' },
 };
 function plainText(text) {
   return typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? text.trim() : null;
@@ -54,7 +54,7 @@ self.addEventListener('push', event => {
   // Only the structured, server-selected preview is eligible for financial copy.
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
-  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, budget = null;
+  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, budget = null;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -63,7 +63,7 @@ self.addEventListener('push', event => {
       const text = supplied.message.text;
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
     }
-    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') checkin = plainText(supplied.checkin.text);
+    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') { checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; }
     if (supplied.kind === 'budget' && supplied.budget && typeof supplied.budget === 'object') {
       const id = typeof supplied.budget.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(supplied.budget.id) ? supplied.budget.id : null;
       budget = { id, text: plainText(supplied.budget.text) };
@@ -81,7 +81,7 @@ self.addEventListener('push', event => {
   const notice = notices[kind];
   if (kind === 'checkin') {
     // Each round replaces the last and buzzes again, and stays until they act on it.
-    event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification('Alfred', {
+    event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification(checkinTitle || notice.title, {
       body: checkin || notice.body, data: { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
       actions: [{ action: 'log', title: 'Log spending' }, { action: 'nothing', title: 'Nothing to log' }],
     })]));
@@ -89,12 +89,12 @@ self.addEventListener('push', event => {
   }
   if (kind === 'budget') {
     // One per budget and kind: nearly used up, then over.
-    event.waitUntil(self.registration.showNotification('Alfred', {
+    event.waitUntil(self.registration.showNotification(notice.title, {
       body: budget?.text || notice.body, data: { kind }, tag: budget?.id ? 'alfred-budget-' + budget.id : 'alfred-budget',
     }));
     return;
   }
-  event.waitUntil(self.registration.showNotification('Alfred', {
+  event.waitUntil(self.registration.showNotification(notice.title, {
     body: message?.text || payment || notice.body, data: { kind, ...(targetId ? { targetId } : {}) },
     // A retry replaces this payment's notice, without replacing a different payment.
     ...(message ? { tag: 'alfred-message-' + message.id } : targetId ? { tag: 'alfred-payment-' + targetId } : kind !== 'payment' ? { tag: 'alfred-' + kind } : {}),
