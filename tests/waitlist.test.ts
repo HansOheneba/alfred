@@ -19,7 +19,10 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
 
 import { POST } from "@/app/api/waitlist/route";
 import { buildWaitlistEmail, emailWaitlistJoin } from "@/lib/waitlist/email";
+import { FIND_BY_TOKEN, INVITED_FROM_WAITLIST, isInviteToken, LEAVE_WAITLIST, MARK_INVITED } from "@/lib/waitlist/invite";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
+
+const TOKEN = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 const post = (body: unknown, ip = "203.0.113.7") =>
   new Request("https://alfred.example/api/waitlist", {
@@ -32,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.settings.mockReturnValue({ host: "db.example" });
   mocks.allow.mockResolvedValue(true);
-  mocks.query.mockResolvedValue([{ email: "sam@gmail.com" }]);
+  mocks.query.mockResolvedValue([{ invite_token: TOKEN }]);
   vi.stubEnv("RESEND_API_KEY", "");
   vi.stubEnv("RESEND_FROM_EMAIL", "");
   vi.stubEnv("FEEDBACK_EMAIL_TO", "");
@@ -59,6 +62,8 @@ describe("waitlist alert", () => {
     expect(body.reply_to).toBe("sam@gmail.com");
     expect(body.subject).toBe("Waitlist: sam@gmail.com joined");
     expect(body.text).toContain("12 people on the waitlist");
+    expect(body.text).toContain(`Let them in: https://app.alfred.designtechie.com/invite/${TOKEN}`);
+    expect(body.html).toContain(`href="https://app.alfred.designtechie.com/invite/${TOKEN}"`);
     fetchSpy.mockRestore();
   });
 
@@ -77,7 +82,7 @@ describe("waitlist alert", () => {
 
   it("still sends when the count can't be read", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    const result = await emailWaitlistJoin({ apiKey: "k", from: "Alfred <a@example.com>" }, ["team@example.com"], { email: "sam@gmail.com", joinedAt: new Date("2026-12-02T10:05:00Z"), waiting: null }, fetcher);
+    const result = await emailWaitlistJoin({ apiKey: "k", from: "Alfred <a@example.com>" }, ["team@example.com"], { email: "sam@gmail.com", token: TOKEN, joinedAt: new Date("2026-12-02T10:05:00Z"), waiting: null }, fetcher);
     expect(result.ok).toBe(true);
     const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
     expect(body.text).toContain("Joined: 2026-12-02 10:05 UTC");
@@ -85,7 +90,7 @@ describe("waitlist alert", () => {
   });
 
   it("escapes the address in the html", () => {
-    const { html } = buildWaitlistEmail({ email: "a<b>@x.com", joinedAt: new Date(), waiting: 1 });
+    const { html } = buildWaitlistEmail({ email: "a<b>@x.com", token: TOKEN, joinedAt: new Date(), waiting: 1 });
     expect(html).toContain("a&#60;b&#62;@x.com");
     expect(html).toContain("1 person on the waitlist");
   });
@@ -105,8 +110,8 @@ describe("waitlist email", () => {
   });
 
   it("says joined for a new email and already for a repeat", async () => {
-    await expect(joinWaitlist("sam@gmail.com", async () => true)).resolves.toEqual({ status: "joined" });
-    await expect(joinWaitlist("sam@gmail.com", async () => false)).resolves.toEqual({ status: "already" });
+    await expect(joinWaitlist("sam@gmail.com", async () => TOKEN)).resolves.toEqual({ status: "joined", token: TOKEN });
+    await expect(joinWaitlist("sam@gmail.com", async () => null)).resolves.toEqual({ status: "already" });
   });
 });
 
@@ -114,7 +119,9 @@ describe("POST /api/waitlist", () => {
   it("saves a new email", async () => {
     const response = await POST(post({ email: " Sam@Gmail.com " }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, status: "joined" });
+    const body = await response.json();
+    expect(body).toEqual({ ok: true, status: "joined" });
+    expect(JSON.stringify(body)).not.toContain(TOKEN);
     expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, INSERT_WAITLIST_EMAIL, ["sam@gmail.com"]);
   });
 
@@ -169,17 +176,36 @@ describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral Postgre
     db = new PGlite();
     await db.exec("create role anon; create role authenticated;");
     await db.exec(readFileSync(resolve("supabase/migrations/20261202120000_waitlist.sql"), "utf8"));
+    await db.exec(readFileSync(resolve("supabase/migrations/20261202140000_waitlist_invites.sql"), "utf8"));
   }, 30_000);
   afterAll(async () => { await db?.close(); });
 
   it("stores an email once", async () => {
-    expect((await db.query(INSERT_WAITLIST_EMAIL, ["sam@gmail.com"])).rows).toHaveLength(1);
+    const first = (await db.query<{ invite_token: string }>(INSERT_WAITLIST_EMAIL, ["sam@gmail.com"])).rows;
+    expect(first).toHaveLength(1);
+    expect(isInviteToken(first[0].invite_token)).toBe(true);
     expect((await db.query(INSERT_WAITLIST_EMAIL, ["sam@gmail.com"])).rows).toHaveLength(0);
     expect((await db.query("select count(*)::int as n from public.waitlist")).rows[0]).toEqual({ n: 1 });
   });
 
   it("refuses mixed-case emails, so lookups stay exact", async () => {
     await expect(db.query(INSERT_WAITLIST_EMAIL, ["Sam@Gmail.com"])).rejects.toThrow();
+  });
+
+  it("gives each email its own link, invites once, and lets go after sign-up", async () => {
+    const [ama] = (await db.query<{ invite_token: string }>(INSERT_WAITLIST_EMAIL, ["ama@example.com"])).rows;
+    const [kofi] = (await db.query<{ invite_token: string }>(INSERT_WAITLIST_EMAIL, ["kofi@example.com"])).rows;
+    expect(ama.invite_token).not.toBe(kofi.invite_token);
+    expect((await db.query(INVITED_FROM_WAITLIST, ["ama@example.com"])).rows).toHaveLength(0);
+    expect((await db.query(FIND_BY_TOKEN, [ama.invite_token])).rows[0]).toMatchObject({ email: "ama@example.com", invited_at: null });
+
+    expect((await db.query(MARK_INVITED, [ama.invite_token])).rows).toEqual([{ email: "ama@example.com" }]);
+    expect((await db.query(MARK_INVITED, [ama.invite_token])).rows).toEqual([]);
+    expect((await db.query(INVITED_FROM_WAITLIST, ["ama@example.com"])).rows).toHaveLength(1);
+    expect((await db.query(INVITED_FROM_WAITLIST, ["kofi@example.com"])).rows).toHaveLength(0);
+
+    await db.query(LEAVE_WAITLIST, ["ama@example.com"]);
+    expect((await db.query(FIND_BY_TOKEN, [ama.invite_token])).rows).toEqual([]);
   });
 
   it("gives the browser roles no access", async () => {

@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  query: vi.fn(),
+  allow: vi.fn(),
+}));
+vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
+vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ host: "db.example" }) }));
+vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
+vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = mocks.allow; } }));
+
+import { sendInvite } from "@/app/invite/[token]/actions";
+import { POST as requestCode } from "@/app/api/auth/otp/route";
+import { findAnyInvite, NOT_INVITED } from "@/lib/auth/invites";
+import { buildYoureInEmail, FIND_BY_TOKEN, inviteLink, INVITED_FROM_WAITLIST, isInviteToken, MARK_INVITED } from "@/lib/waitlist/invite";
+
+const TOKEN = "b".repeat(64);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  vi.stubEnv("RESEND_API_KEY", "test-key");
+  vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
+  vi.stubEnv("ALFRED_INVITES", "listed@example.com:12345");
+  mocks.allow.mockResolvedValue(true);
+});
+
+describe("invite links", () => {
+  it("only accepts the tokens the waitlist makes", () => {
+    expect(isInviteToken(TOKEN)).toBe(true);
+    for (const value of ["", "b".repeat(63), "B".repeat(64), `${"b".repeat(63)}g`, "../signup"]) expect(isInviteToken(value)).toBe(false);
+    expect(inviteLink(TOKEN)).toBe(`https://app.alfred.designtechie.com/invite/${TOKEN}`);
+  });
+
+  it("reads and marks by token, never by email", () => {
+    expect(FIND_BY_TOKEN).toMatch(/where invite_token = \$1/);
+    expect(MARK_INVITED).toMatch(/where invite_token = \$1 and invited_at is null/);
+  });
+
+  it("sends a You're in email that opens sign-up", () => {
+    const email = buildYoureInEmail();
+    expect(email.subject).toBe("You’re in: your Alfred invite");
+    expect(email.html).toContain('href="https://app.alfred.designtechie.com/signup"');
+    expect(email.html).toContain("Open Alfred");
+    expect(email.text).toContain("https://app.alfred.designtechie.com/signup");
+  });
+});
+
+describe("Send invite", () => {
+  it("lets them in and emails them once", async () => {
+    mocks.query.mockResolvedValueOnce([{ email: "ama@example.com" }]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    expect(await sendInvite(TOKEN)).toEqual({ kind: "sent", email: "ama@example.com" });
+    expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, MARK_INVITED, [TOKEN]);
+    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(body.to).toEqual(["ama@example.com"]);
+    expect(body.subject).toBe("You’re in: your Alfred invite");
+
+    fetchSpy.mockClear();
+    mocks.query.mockResolvedValueOnce([]);
+    expect(await sendInvite(TOKEN)).toEqual({ kind: "already" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("still lets them in when the email fails, and says so", async () => {
+    mocks.query.mockResolvedValueOnce([{ email: "ama@example.com" }]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
+    expect(await sendInvite(TOKEN)).toEqual({ kind: "not_emailed", email: "ama@example.com" });
+    fetchSpy.mockRestore();
+  });
+
+  it("turns away a made-up link without touching the database", async () => {
+    expect(await sendInvite("nope")).toEqual({ kind: "error", text: "This invite link doesn’t work." });
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it("hides database errors", async () => {
+    mocks.query.mockRejectedValueOnce(new Error("connection refused at db.internal"));
+    const result = await sendInvite(TOKEN);
+    expect(result.kind).toBe("error");
+    expect(JSON.stringify(result)).not.toContain("db.internal");
+  });
+});
+
+describe("who may sign up", () => {
+  it("lets in ALFRED_INVITES without asking the waitlist, keeping the Telegram ID", async () => {
+    const lookup = vi.fn();
+    expect(await findAnyInvite("Listed@Example.com", lookup)).toEqual({ email: "listed@example.com", telegramUserId: 12345 });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("lets in someone invited from the waitlist", async () => {
+    const lookup = vi.fn().mockResolvedValue(true);
+    expect(await findAnyInvite(" Ama@Example.com ", lookup)).toEqual({ email: "ama@example.com", telegramUserId: null, fromWaitlist: true });
+    expect(lookup).toHaveBeenCalledWith("ama@example.com");
+  });
+
+  it("keeps out everyone else", async () => {
+    expect(await findAnyInvite("someone@example.com", async () => false)).toBeNull();
+    expect(await findAnyInvite(null, async () => true)).toBeNull();
+  });
+
+  const signUp = (email: string) =>
+    requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, mode: "sign-up" }) }));
+
+  it("sends no sign-up code to someone not invited", async () => {
+    mocks.query.mockResolvedValueOnce([]);
+    const response = await signUp("someone@example.com");
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, text: NOT_INVITED });
+    expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, INVITED_FROM_WAITLIST, ["someone@example.com"]);
+  });
+
+  it("gets past the invite check for someone invited from the waitlist", async () => {
+    mocks.query.mockResolvedValueOnce([{ "?column?": 1 }]);
+    const response = await signUp("ama@example.com");
+    // Past the invite check; sign-in itself isn't configured in this test.
+    expect(response.status).not.toBe(403);
+  });
+
+  it("fails closed when the waitlist can't be read", async () => {
+    mocks.query.mockRejectedValueOnce(new Error("down"));
+    const response = await signUp("ama@example.com");
+    expect(response.status).toBe(500);
+  });
+});

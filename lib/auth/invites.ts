@@ -8,7 +8,7 @@
  *
  *   ALFRED_INVITES=friend@example.com:546068741,other@example.com
  */
-export type Invite = { email: string; telegramUserId: number | null };
+export type Invite = { email: string; telegramUserId: number | null; fromWaitlist?: true };
 
 const EMAIL = /^[^\s@:,]+@[^\s@:,]+\.[^\s@:,]+$/;
 
@@ -32,3 +32,17 @@ export function findInvite(email: string | null | undefined, value = process.env
 }
 
 export const NOT_INVITED = "Alfred is invite-only for now. Ask the person who invited you to add this email.";
+
+/** Checks the waitlist for an email the team let in. */
+export type WaitlistInviteLookup = (email: string) => Promise<boolean>;
+
+/**
+ * Who may sign up: an email on ALFRED_INVITES, or one the team let in from
+ * the waitlist. Returns the invite, with a Telegram ID only from ALFRED_INVITES.
+ */
+export async function findAnyInvite(email: string | null | undefined, invitedFromWaitlist: WaitlistInviteLookup, value = process.env.ALFRED_INVITES): Promise<Invite | null> {
+  const listed = findInvite(email, value);
+  if (listed || !email) return listed;
+  const clean = email.trim().toLowerCase();
+  return (await invitedFromWaitlist(clean)) ? { email: clean, telegramUserId: null, fromWaitlist: true } : null;
+}

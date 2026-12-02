@@ -72,10 +72,23 @@ describe("existing account loading avoids provisioning roundtrips", () => {
 
 describe("new account invite and Telegram behavior remains intact", () => {
   it("does not provision a new uninvited account", async () => {
-    mocks.query.mockResolvedValueOnce([]);
+    mocks.query.mockResolvedValue([]);
     expect(await openAccount(settings, user)).toBe("not_invited");
-    expect(mocks.query).toHaveBeenCalledTimes(1);
-    expect(mocks.query.mock.calls[0][1]).not.toMatch(/\binsert\b/i);
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    for (const call of mocks.query.mock.calls) expect(call[1]).not.toMatch(/\b(?:insert|update|delete)\b/i);
+    expect(mocks.query.mock.calls[1][1]).toMatch(/from public\.waitlist where email = \$1 and invited_at is not null/i);
+    expect(mocks.query.mock.calls[1][2]).toEqual([user.email.toLowerCase()]);
+  });
+
+  it("provisions someone let in from the waitlist, then takes them off it", async () => {
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ "?column?": 1 }]);
+    mocks.query.mockResolvedValue([]);
+    expect(await openAccount(settings, user)).toBe("ready");
+    expect(mocks.query).toHaveBeenCalledTimes(7);
+    expectOwnedRepair(mocks.query.mock.calls.slice(2, 6));
+    const [, leaveSql, leaveValues] = mocks.query.mock.calls[6];
+    expect(leaveSql).toMatch(/delete from public\.waitlist where email = \$1/i);
+    expect(leaveValues).toEqual([user.email.toLowerCase()]);
   });
 
   it("still provisions all companion rows for a new invited account without a Telegram binding", async () => {
@@ -219,8 +232,9 @@ describe("account read paths on an ephemeral synthetic PostgreSQL", () => {
   it("rejects an uninvited absent owner without provisioning", async () => {
     const absent = "00000000-0000-4000-8000-000000000003";
     expect(await openOwnerProfile(settings, { id: absent, email: "not-invited@example.invalid" })).toBe("not_invited");
-    expect(mocks.query).toHaveBeenCalledTimes(1);
-    expect(mocks.query.mock.calls[0][1]).not.toMatch(/\b(?:insert|update|delete)\b/i);
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(mocks.query.mock.calls[1][1]).toMatch(/from public\.waitlist/i);
+    for (const call of mocks.query.mock.calls) expect(call[1]).not.toMatch(/\b(?:insert|update|delete)\b/i);
   });
 
   it("detects an actually missing conversation and repairs all companions without overwriting profile preferences", async () => {

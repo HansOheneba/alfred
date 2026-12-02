@@ -98,7 +98,8 @@ describe("signed-in reads", () => {
     mocks.query.mockResolvedValue([]);
     mocks.loadOwnerWithReadiness.mockResolvedValue(null);
     expect(await openOwnerProfile(settings, user)).toBe("not_invited");
-    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.query).toHaveBeenCalledTimes(1);
+    expect(mocks.query.mock.calls[0][1]).toMatch(/from public\.waitlist/i);
     expect(mocks.loadOwner).not.toHaveBeenCalled();
   });
 
