@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
+import { checkCurrentCode, emailChangeNotice, startEmailChange } from "@/lib/accounts/email-change";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
@@ -12,8 +13,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WINDOW_MS = 15 * 60 * 1000;
 
 /**
- * Sends a 6-digit code to a new email address. The browser then confirms it with
- * `verifyOtp({ type: "email_change" })`, which moves the account to that address.
+ * Changing the email takes two codes. With only `email`, a code goes to the
+ * current address. With `email` and that `code`, a second code goes to the new
+ * address and the current one is told; the browser then confirms the second code
+ * with `verifyOtp({ type: "email_change" })`, which moves the account.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change your email from the Alfred page." }, 403);
@@ -29,6 +32,9 @@ export async function POST(request: Request): Promise<Response> {
   }
   const raw = (json as { email?: unknown } | null)?.email;
   const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  const rawCode = (json as { code?: unknown } | null)?.code;
+  const currentCode = typeof rawCode === "string" && /^\d{6}$/.test(rawCode.trim()) ? rawCode.trim() : null;
+  if (rawCode !== undefined && !currentCode) return privateJSON({ ok: false, text: "That code didn’t work. Check it or send a new one." }, 400);
   if (!EMAIL.test(email) || email.length > 320) return privateJSON({ ok: false, text: "Enter a valid email address." }, 400);
   if (email === user.email.toLowerCase()) return privateJSON({ ok: false, text: "That’s already your email." }, 400);
 
@@ -38,11 +44,36 @@ export async function POST(request: Request): Promise<Response> {
   if (!resend || !url || !serviceRole) return privateJSON({ ok: false, text: "Email codes aren’t set up yet." }, 503);
 
   try {
-    const allowed = await new DbRateLimiter(getDatabaseSettings(), 5, WINDOW_MS).allow(`email-change:${user.id}`, Date.now());
+    const allowed = await new DbRateLimiter(getDatabaseSettings(), 10, WINDOW_MS).allow(`email-change:${user.id}`, Date.now());
     if (!allowed) return privateJSON({ ok: false, text: "Wait a few minutes before asking for another code." }, 429);
   } catch (error) {
     logError("email_change_rate_limit", error);
     return privateJSON({ ok: false, text: "Couldn’t send a code." }, 500);
+  }
+
+  const settings = getDatabaseSettings();
+  if (!currentCode) {
+    try {
+      const code = await startEmailChange(settings, user.id, email);
+      const sent = await sendResendEmail(resend, { to: user.email, ...(await otpEmail(code)) });
+      if (!sent.ok) {
+        logError("email_change_current_send", new Error(sent.message));
+        return privateJSON({ ok: false, text: "Couldn’t send a code." }, 502);
+      }
+    } catch (error) {
+      logError("email_change_current", error);
+      return privateJSON({ ok: false, text: "Couldn’t send a code." }, 500);
+    }
+    return privateJSON({ ok: true, step: "current" });
+  }
+
+  try {
+    const checked = await checkCurrentCode(settings, user.id, email, currentCode);
+    if (checked === "wrong") return privateJSON({ ok: false, text: "That code didn’t work. Check it or send a new one." }, 400);
+    if (checked === "expired") return privateJSON({ ok: false, text: "That code has run out. Send a new one." }, 400);
+  } catch (error) {
+    logError("email_change_current_check", error);
+    return privateJSON({ ok: false, text: "Couldn’t check that code." }, 500);
   }
 
   const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -70,5 +101,9 @@ export async function POST(request: Request): Promise<Response> {
     logError("email_change_send", error);
     return privateJSON({ ok: false, text: "Couldn’t send a code." }, 502);
   }
-  return privateJSON({ ok: true });
+  // The current address hears about it, so a change they didn't ask for doesn't go unnoticed.
+  await sendResendEmail(resend, { to: user.email, ...emailChangeNotice(email) })
+    .then((sent) => { if (!sent.ok) logError("email_change_notice", new Error(sent.message)); })
+    .catch((error: unknown) => logError("email_change_notice", error));
+  return privateJSON({ ok: true, step: "new" });
 }

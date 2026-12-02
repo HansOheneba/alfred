@@ -27,6 +27,13 @@ async function main(): Promise<void> {
   const db = getStudioSettings().supabase;
 
   for (const person of PEOPLE) {
+    // The database only lets invited emails get a sign-in user.
+    await query(
+      db,
+      `insert into public.waitlist (email, invited_at) values ($1, now())
+       on conflict (email) do update set invited_at = coalesce(public.waitlist.invited_at, now())`,
+      [person.email],
+    );
     const created = await admin.auth.admin.createUser({
       email: person.email,
       email_confirm: true,

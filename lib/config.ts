@@ -84,6 +84,8 @@ export type StudioSettings = {
   timezone: string;
   currency: string;
   confirmTransactions: "auto" | "always";
+  /** The turn is text read from a screenshot, which could carry words someone else wrote. */
+  fromScreenshot?: boolean;
 };
 
 export type CommunicationPreference = "concise" | "detailed";

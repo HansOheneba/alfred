@@ -5,6 +5,7 @@ import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 import { emailInvite, isInviteToken, MARK_INVITED } from "@/lib/waitlist/invite";
+import { teamGate } from "@/lib/waitlist/team-gate";
 
 export type InviteResult =
   | { kind: "sent"; email: string }
@@ -15,6 +16,12 @@ export type InviteResult =
 /** Lets the person in and emails them, once. Pressing it again sends nothing. */
 export async function sendInvite(token: string): Promise<InviteResult> {
   if (!isInviteToken(token)) return { kind: "error", text: "This invite link doesn’t work." };
+  try {
+    if (await teamGate() !== "member") return { kind: "error", text: "This invite link doesn’t work." };
+  } catch (error) {
+    logError("waitlist_invite_gate", error);
+    return { kind: "error", text: "That didn’t go through. Try again in a minute." };
+  }
   let email: string | undefined;
   try {
     const rows = await query<{ email: string }>(getDatabaseSettings(), MARK_INVITED, [token]);

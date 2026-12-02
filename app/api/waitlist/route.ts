@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { isIP } from "node:net";
 
 import { after } from "next/server";
 
@@ -8,6 +6,7 @@ import { readResendConfig } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { readFeedbackRecipients } from "@/lib/feedback/email";
 import { logError } from "@/lib/log";
+import { callerBucket } from "@/lib/security/caller";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { emailWaitlistJoin, WAITING_LIST, type WaitingRow } from "@/lib/waitlist/email";
@@ -38,14 +37,6 @@ async function underDailyCap(settings: ReturnType<typeof getDatabaseSettings>, b
   }
 }
 
-/** A short hash of the caller's address, so no raw IP is stored and the buckets stay bounded. */
-function callerBucket(request: Request): string {
-  const forwarded = request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-forwarded-for") ?? "";
-  const candidate = forwarded.length > 256 ? "" : forwarded.split(",", 1)[0].trim();
-  const address = isIP(candidate) ? candidate.toLowerCase() : "unknown";
-  return `waitlist:${createHash("sha256").update(address).digest("hex").slice(0, 16)}`;
-}
-
 export async function POST(request: Request): Promise<Response> {
   let body: unknown;
   try {
@@ -58,7 +49,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const settings = getDatabaseSettings();
-    const allowed = await new DbRateLimiter(settings, TRIES_PER_WINDOW, WINDOW_MS).allow(callerBucket(request), Date.now());
+    const allowed = await new DbRateLimiter(settings, TRIES_PER_WINDOW, WINDOW_MS).allow(callerBucket(request, "waitlist"), Date.now());
     if (!allowed) {
       return Response.json({ ok: false, text: "Too many tries. Wait a few minutes, then try again." }, { status: 429 });
     }

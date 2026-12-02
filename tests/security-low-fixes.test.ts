@@ -47,7 +47,7 @@ describe("signing in with an email that has no account", () => {
 
   it("is answered the same way as a sent code", async () => {
     const route = await readFile("app/api/auth/otp/route.ts", "utf8");
-    expect(route).toMatch(/issued\.noAccount\) return Response\.json\(\{ ok: true, verifyType: "magiclink"/);
+    expect(route).toMatch(/issued\.noAccount\) return Response\.json\(SENT\)/);
   });
 });
 
