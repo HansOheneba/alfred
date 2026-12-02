@@ -4,6 +4,7 @@ import { automationPreviewBypassesAuth } from "@/lib/preview/access";
 import { HOME_COOKIE, HOME_PATHS, readHome } from "@/lib/web/home";
 import { hiddenAccountsRedirect } from "@/lib/web/hidden-accounts";
 import { moveOffOldAddress } from "@/lib/web/old-address";
+import { authCookieDomain, routeByHost } from "@/lib/web/hosts";
 
 export async function proxy(request: NextRequest) {
   // These three read-only fictional pages need no account session. Keep their
@@ -11,6 +12,8 @@ export async function proxy(request: NextRequest) {
   if (automationPreviewBypassesAuth(request.nextUrl.pathname, request.method, process.env)) return NextResponse.next();
   const moved = moveOffOldAddress(request);
   if (moved) return moved;
+  const routed = routeByHost(request);
+  if (routed) return routed;
   const hidden = hiddenAccountsRedirect(request);
   if (hidden) return hidden;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -19,6 +22,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: { domain: authCookieDomain(request.headers.get("host")) },
     cookies: {
       getAll() {
         return request.cookies.getAll();
