@@ -4,6 +4,7 @@ import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { HeroChat } from "./hero-chat";
 import { HERO_CHAT_SCRIPT } from "./hero-chat-script";
 import { AlfredBubble, CategoryBadge, Logo, PaymentRow, SiteIcon, WhereItWent, YouBubble, type MonthSlice, type SiteIconName } from "./parts";
+import { MemberActions } from "./member-actions";
 import { WaitlistForm } from "./waitlist-form";
 import { APP_URL } from "@/lib/config";
 import "./beta.css";
@@ -38,9 +39,9 @@ const FAQ = [
   { q: "Can I delete my data?", a: "Yes. You can delete everything you’ve logged from Settings at any time, and it’s gone for good." },
 ];
 
-/** Opens the app. Shown in place of the email field to someone already signed in. */
-function OpenAlfred({ className = "beta-button" }: { className?: string }) {
-  return <a className={className} href={`${APP_URL}/`}>Open Alfred</a>;
+/** Opens the app, in the top bar for someone already signed in. */
+function OpenAlfred() {
+  return <a className="beta-button" href={`${APP_URL}/`}>Open Alfred</a>;
 }
 
 /** The beta website. `member`: they already have Alfred, so there's nothing to join. */
@@ -61,7 +62,7 @@ export function BetaSite({ member }: { member: boolean }) {
               Text what<br /> you spent. <span>See where<br /> it went.</span>
             </h1>
             <p className="beta-lead">Type a payment the way you’d text a friend. Alfred logs it, sorts it and adds it to your month, in your own currency. No bank login.</p>
-            {member ? <div id="join"><OpenAlfred className="beta-button beta-button-large" /></div> : <WaitlistForm id="join" />}
+            {member ? <MemberActions id="join" /> : <WaitlistForm id="join" />}
           </div>
           <HeroChat />
         </section>
@@ -191,7 +192,7 @@ export function BetaSite({ member }: { member: boolean }) {
             {member ? (
               <>
                 <h2 className="beta-h2">You’re in</h2>
-                <OpenAlfred className="beta-button beta-button-large" />
+                <MemberActions />
               </>
             ) : (
               <>
