@@ -18,10 +18,15 @@ export const LIMITS = {
 
 export const DEFAULT_TIMEZONE = "Africa/Accra";
 export const DEFAULT_CURRENCY = "GHS";
-/** The app: sign-in, chat and everything signed in. */
-export const APP_URL = "https://app.alfred.designtechie.com";
-/** The website: the beta page, Privacy and Terms. Its /api keeps answering older callers. */
-export const SITE_URL = "https://alfred.designtechie.com";
+/** An https origin from the environment, or the live address. Staging sets its own; nothing else does. */
+function origin(value: string | undefined, live: string): string {
+  return value && /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value) ? value : live;
+}
+
+/** The app: sign-in, chat and everything signed in. Staging sets NEXT_PUBLIC_ALFRED_APP_URL. */
+export const APP_URL = origin(process.env.NEXT_PUBLIC_ALFRED_APP_URL, "https://app.alfred.designtechie.com");
+/** The website: the beta page, Privacy and Terms. Its /api keeps answering older callers. Staging sets NEXT_PUBLIC_ALFRED_SITE_URL. */
+export const SITE_URL = origin(process.env.NEXT_PUBLIC_ALFRED_SITE_URL, "https://alfred.designtechie.com");
 /** Where links into the app point. */
 export const DASHBOARD_URL = APP_URL;
 
@@ -41,14 +46,20 @@ export type ModelSettings = {
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 export const DEFAULT_STRONG_MODEL = "claude-sonnet-5-5";
 
+/** The live database. */
 export const ALFRED_SUPABASE_PROJECT_REF = "jcenaxceqynywmottkxu";
+/** The staging database: the same structure with test data only. Both sit behind the same pooler. */
+export const ALFRED_STAGING_PROJECT_REF = "ernvtfhwxttnrqfgxsnc";
+/** The only databases Alfred will connect to; SUPABASE_URL picks one. */
+export const ALFRED_SUPABASE_PROJECT_REFS = [ALFRED_SUPABASE_PROJECT_REF, ALFRED_STAGING_PROJECT_REF] as const;
+export type AlfredProjectRef = (typeof ALFRED_SUPABASE_PROJECT_REFS)[number];
 export const ALFRED_SUPABASE_HOST = "aws-0-eu-west-1.pooler.supabase.com";
 export const ALFRED_SUPABASE_USER = "postgres.jcenaxceqynywmottkxu";
 
 export type SupabaseSettings = {
-  projectRef: typeof ALFRED_SUPABASE_PROJECT_REF;
+  projectRef: AlfredProjectRef;
   host: typeof ALFRED_SUPABASE_HOST;
-  user: typeof ALFRED_SUPABASE_USER;
+  user: `postgres.${AlfredProjectRef}`;
   database: "postgres";
   password: string;
 };
