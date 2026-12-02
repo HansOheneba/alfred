@@ -151,10 +151,11 @@ describe("one rule for asking first", () => {
     expect(await active()).toEqual([]);
     const first = await save(next());
     expect(first.kind).toBe("text");
+    // The same payment again is saved too, with a note: a second okada is never lost to a question.
     const repeat = await save(next());
-    expect(repeat.kind).toBe("confirm");
-    expect(repeat.text).toMatch(/^You already have this saved/);
-    expect(await active()).toHaveLength(1);
+    expect(repeat.kind).toBe("text");
+    expect(repeat.text).toContain("You'd already saved one like this today");
+    expect(await active()).toHaveLength(2);
   });
 
   it("a foreign amount shows what was paid on the card", async () => {

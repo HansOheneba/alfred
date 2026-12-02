@@ -21,10 +21,12 @@ import { createPaymentResolutionDeps, type PaymentResolutionDeps } from "@/lib/b
 import { answerPaymentResolution } from "@/lib/bank/payment-resolution-conversation";
 import { chatChoices, type ChatChoice } from "@/lib/accounts/chat-choices";
 import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
-import { type ActionContext } from "@/lib/finance/action-router";
-import { decidePending } from "@/lib/finance/pending";
+import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
+import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
+import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { newActionId, newTransactionId } from "@/lib/finance/ids";
-import type { InterpretedAction } from "@/lib/finance/schemas";
+import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/schemas";
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
 import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { FinanceStore } from "@/lib/finance/store";
@@ -281,7 +283,7 @@ async function answerText(
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return delivery.kind === "confirm"
-    ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages }
+    ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages, ...(delivery.buttons ? { choices: chatChoices(delivery.buttons) } : {}) }
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
 }
 
@@ -293,6 +295,8 @@ function ingestFor(deps: StudioDeps, now: Date): IngestDeps | null {
 
 /** A tapped answer button: files the payment without a model call, then asks the next one. */
 async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null): Promise<StudioResult> {
+  const merchant = parseMerchantChoice(choice);
+  if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
   ctx.progress?.("Filing that payment");
   const ingest = ingestFor(deps, ctx.now);
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
@@ -321,6 +325,45 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
 }
 
+/**
+ * A tap on "Bolt → Transport?": saves the payment under that category, which Bolt then keeps. "Another
+ * category" lists their spending categories to pick from, each saving the same way.
+ */
+async function answerMerchant(picked: { actionId: string; category: string }, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false): Promise<StudioResult> {
+  const pending = await ctx.store.getPendingAction(picked.actionId);
+  const payload = pending?.userId === ctx.profile.profileId && pending.actionType === "create_transaction" && pending.status === "pending"
+    ? pendingPayloadSchema.safeParse((() => { try { return JSON.parse(pending.payloadJson) as unknown; } catch { return null; } })()) : null;
+  const drafts = payload?.success && payload.data.type === "create_transaction" ? payload.data.transactions : null;
+  const custom = await readCategories(ctx.store, ctx.profile.profileId);
+  const name = drafts?.find((draft) => draft.transactionType === "expense")?.description ?? "That payment";
+  let said: string, result: { text: string; receipts?: SaveReceipt[]; choices?: ChatChoice[][] };
+  if (!pending || !drafts) {
+    said = picked.category === ANOTHER_CATEGORY ? "Another category" : picked.category;
+    result = { text: "That question is closed. Nothing was saved from it." };
+  } else if (picked.category === ANOTHER_CATEGORY) {
+    said = "Another category";
+    const options = categoryList("expense", custom).filter(countsAsSpending);
+    const buttons = Array.from({ length: Math.ceil(options.length / 3) }, (_, row) => options.slice(row * 3, row * 3 + 3).map((category) => ({ text: category, callbackData: merchantChoice(pending.actionId, category) })));
+    result = { text: `Which category does ${name} go under?`, choices: chatChoices(buttons) };
+  } else {
+    const category = normalizeCategory(picked.category, "expense", custom);
+    said = category ?? picked.category;
+    if (!category) result = { text: "Pick one of your spending categories. Nothing was saved yet." };
+    else {
+      ctx.progress?.("Saving that");
+      const filed = drafts.map((draft) => (draft.transactionType === "expense" ? { ...draft, category } : draft));
+      await ctx.store.updatePendingAction(pending.actionId, { payloadJson: JSON.stringify({ ...JSON.parse(pending.payloadJson), transactions: filed }) });
+      result = await decidePending({ decision: "confirm", actionId: pending.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx);
+    }
+  }
+  if (deps.messages) {
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId });
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: result.text, channel: "web", clientId, intent: "create_transaction", ledgerChanged: ledgerChanged(), receipts: result.receipts });
+  }
+  const messages = clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+  return { text: result.text, messages, choices: result.choices ?? [] };
+}
+
 /** A failed submission keeps the target stored with its first user message. */
 async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: string | undefined, requested: ChatMessageRecord["paymentNotice"] | null | undefined): Promise<ChatMessageRecord["paymentNotice"] | null> {
   const saved = clientId && deps.messages ? (await deps.messages.listByClientId(ownerId, clientId)).find((item) => item.role === "user") : undefined;
@@ -330,6 +373,11 @@ async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: str
 
 /** Answer buttons for the payment still being asked about, when the chat ends on that question. */
 export async function openChoices(profile: UserProfile, deps: StudioDeps, last: ChatMessageRecord | undefined): Promise<ChatChoice[][]> {
+  // "Bolt → Transport?" keeps its Another category tap while its card is open.
+  if (last?.role === "assistant" && asksMerchant(last.body)) {
+    const open = await openConfirmationFor(deps.store, profile.profileId, last, deps.now());
+    return open ? chatChoices(anotherCategoryButtons(open)) : [];
+  }
   const ingest = ingestFor(deps, deps.now());
   if (!ingest || last?.role !== "assistant") return [];
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) {

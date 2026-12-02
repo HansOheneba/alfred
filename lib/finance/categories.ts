@@ -23,11 +23,11 @@ export const EXPENSE_CATEGORIES = [
 export const INCOME_CATEGORIES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
 
 /**
- * Money out that isn't spending. Investing shows in Activity and in money out like any payment, but
- * it's left out of "Where it went" and can't have a budget, so a month of investing doesn't read as
- * a month of overspending.
+ * Money out that isn't spending: putting money aside or investing it. Both show in Activity and in
+ * money out like any payment, but they're left out of "Where it went" on Activity and Home, and can't
+ * have a budget, so a month of saving doesn't read as a month of overspending.
  */
-const NOT_SPENDING = new Set<string>(["Investment"]);
+const NOT_SPENDING = new Set<string>(["Savings", "Investment"]);
 export function countsAsSpending(category: string): boolean {
   return !NOT_SPENDING.has(category);
 }
@@ -71,7 +71,7 @@ const EXPENSE_ALIASES: Record<string, ExpenseCategory> = {
   sobolo: "Food",
   transport: "Transport",
   uber: "Transport",
-  bolt: "Transport",
+  yango: "Transport",
   trotro: "Transport",
   taxi: "Transport",
   fuel: "Transport",
@@ -123,7 +123,12 @@ const EXPENSE_ALIASES: Record<string, ExpenseCategory> = {
   "treasury bill": "Investment",
   "treasury bills": "Investment",
   shares: "Investment",
+  share: "Investment",
   stocks: "Investment",
+  stock: "Investment",
+  equities: "Investment",
+  bonds: "Investment",
+  etf: "Investment",
   "mutual fund": "Investment",
   pension: "Investment",
   emergencies: "Emergencies",
@@ -187,6 +192,15 @@ export function normalizeCategory(raw: string, type: TransactionType, custom: re
     return canonicalMatch(key, EXPENSE_CATEGORIES) ?? EXPENSE_ALIASES[key] ?? null;
   }
   return canonicalMatch(key, INCOME_CATEGORIES) ?? INCOME_ALIASES[key] ?? null;
+}
+
+/**
+ * The one category a longer name's words point to: "MTN shares" is Investment. Null when no word
+ * names one, or they name different ones, so a made-up name never turns into a category by accident.
+ */
+export function categoryInWords(raw: string, type: TransactionType, custom: readonly CategoryRecord[] = []): string | null {
+  const found = new Set((raw.toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) ?? []).map((word) => normalizeCategory(word, type, custom)).filter((name): name is string => Boolean(name) && name !== "Misc" && name !== "Other"));
+  return found.size === 1 ? [...found][0] : null;
 }
 
 export function categoryList(type: TransactionType, custom: readonly CategoryRecord[] = []): readonly string[] {

@@ -87,6 +87,7 @@ export async function interpretWithContext(input: {
   let lookedUp = 0;
   let fromRules = false;
   let found: { query: string; lines: string[] }[] = [];
+  let log: ReturnType<typeof simpleLog> = null;
   try {
     const open = input.open?.(ownHistory);
     const ask = (lookups: { query: string; lines: string[] }[], lookupsLeft: number | undefined) => input.interpret({
@@ -132,7 +133,7 @@ export async function interpretWithContext(input: {
     let lookups: { query: string; lines: string[] }[] = [];
     // Everyday questions with one right answer, and short spends whose item names a category ("okada 7"),
     // skip the model, unless they may be answering about a bank payment.
-    const log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
+    log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
     const question = input.waiting?.current ? null : basicQuestion(input.text);
     const ruled = !question && log?.category ? simpleLogAction(log, log.category) : null;
     // "Budget 300 for food this month" or "Set transport to 150" is a budget, read without the model too.
@@ -156,6 +157,13 @@ export async function interpretWithContext(input: {
     if (error instanceof AiError && error.code === "invalid") {
       logError("interpret_unread", error);
       return { action: { type: "chat", message: conversationalFallback(input.text) }, context, cue, unread: "invalid" };
+    }
+    // "spent 18 on QA r12 undo" says everything needed to save it, so a model that's down or slow
+    // doesn't stop it: it's saved by rule under Misc (or the card asks first, when it's big).
+    const ruled = log?.named && error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "rate_limit") ? simpleLogAction(log, log.category ?? "Misc") : null;
+    if (ruled) {
+      logError("interpret_outage_ruled", error);
+      return { action: ruled, context, cue };
     }
     // While a payment question is open, its buttons still work without the model, so the turn can carry on.
     if (error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "account") && input.waiting?.current) {

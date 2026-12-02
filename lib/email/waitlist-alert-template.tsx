@@ -1,7 +1,7 @@
 import { Link, Text } from "@react-email/components";
 
 import { SITE_URL } from "@/lib/config";
-import { AlfredEmailFrame, emailColor as color, EmailSection, emailText as text, keepColour, renderEmail, StayWhite } from "@/lib/email/frame";
+import { AlfredEmailFrame, EmailAddress, emailColor as color, EmailSection, emailText as text, keepColour, renderEmail, StayWhite } from "@/lib/email/frame";
 
 /** Someone on the waitlist who hasn't been let in yet. */
 export type WaitingPerson = { email: string; inviteUrl: string; joinedAt: Date };
@@ -64,7 +64,7 @@ function Row({ person, highlight }: { person: WaitingPerson; highlight?: boolean
   return (
     <tr>
       <td style={{ padding: "12px 0", borderTop: `1px solid ${color.line}`, verticalAlign: "middle" }}>
-        <Text style={text({ fontSize: "15px", lineHeight: "21px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}>{person.email}</Text>
+        <Text style={text({ fontSize: "15px", lineHeight: "21px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}><EmailAddress address={person.email} colour={color.ink} /></Text>
         <Text style={text({ margin: "2px 0 0", fontSize: "13px", lineHeight: "18px", color: highlight ? color.accent : color.muted })}>
           {highlight ? "Just joined" : `Joined ${day(person.joinedAt)}`}
         </Text>
@@ -84,7 +84,7 @@ export function WaitlistAlertEmail({ alert }: { alert: WaitlistAlert }) {
       preview={`${alert.joined.email} joined. ${alert.total !== null ? `${people(alert.total)} waiting.` : ""}`.trim()}
       title={waitlistAlertSubject(alert)}
       heading="New on the waitlist"
-      subheading={alert.joined.email}
+      subheading={<EmailAddress address={alert.joined.email} colour={color.onAccentSoft} />}
       footnote={
         <>
           Sent to the Alfred team when someone joins the waitlist at{" "}

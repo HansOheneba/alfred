@@ -61,8 +61,8 @@ describe("budgets are for spending", () => {
   it("refuses every income category and takes every spending one", () => {
     // "Other" names both kinds, so it is left to spending.
     for (const name of INCOME_CATEGORIES.filter((item) => item !== "Other")) expect(budgetCategory(name, []).ok, name).toBe(false);
-    // Investing is money out that isn't spending, so it's the one built-in that takes no budget.
-    for (const name of EXPENSE_CATEGORIES) expect(budgetCategory(name, []).ok, name).toBe(name !== "Investment");
+    // Saving and investing are money out that isn't spending, so they're the built-ins that take no budget.
+    for (const name of EXPENSE_CATEGORIES) expect(budgetCategory(name, []).ok, name).toBe(name !== "Investment" && name !== "Savings");
   });
 });
 
@@ -78,12 +78,12 @@ describe("removing a payment", () => {
       createActionId: () => `action${++sequence}`,
       rates: async () => ({ PLN: 1 }),
     });
-    const remove = vi.fn(async (): Promise<FinanceAction> => ({ type: "delete_transaction", transaction_id: null, description_query: "bolt", undo_last: false }));
+    const remove = vi.fn(async (): Promise<FinanceAction> => ({ type: "delete_transaction", transaction_id: null, description_query: "uber", undo_last: false }));
     const deps = { store, messages: new MemoryMessageLog(), createId: () => `id-${++sequence}` };
-    await converse("bolt 12", ctx(), { ...deps, interpret: vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Sure.", topic: "money" })) }, { channel: "web" });
-    const asked = await converse("delete the bolt one", ctx(), { ...deps, interpret: remove }, { channel: "web" });
+    await converse("uber 12", ctx(), { ...deps, interpret: vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Sure.", topic: "money" })) }, { channel: "web" });
+    const asked = await converse("delete the uber one", ctx(), { ...deps, interpret: remove }, { channel: "web" });
     expect(asked.kind).toBe("confirm");
-    expect(asked.text).toMatch(/^Remove Bolt \(/);
+    expect(asked.text).toMatch(/^Remove Uber \(/);
     expect(asked.text).toContain(REMOVE_NOTE);
 
     const activity = renderToStaticMarkup(createElement(RemoveChoice, { name: "Bolt", busy: false, onRemove: () => {}, onKeep: () => {} }));

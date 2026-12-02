@@ -1,5 +1,6 @@
 "use client";
 
+import { announceLedgerChange } from "@/app/components/ledger-events";
 import { TELL_ALFRED } from "@/lib/web/tell-alfred";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
@@ -135,7 +136,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
     const response = await fetch("/api/transactions", request).catch(() => null);
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; transaction?: SavedPayment } | null;
     setBusy(false);
-    if (response?.ok && reply?.ok) onSaved(changes, reply.transaction);
+    if (response?.ok && reply?.ok) { announceLedgerChange(); onSaved(changes, reply.transaction); }
     // A problem with what they typed gets its own words; anything else can simply be tried again.
     else setError(response?.status === 400 && reply?.text ? reply.text : "Couldn’t save");
   };
