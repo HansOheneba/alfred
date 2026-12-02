@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
@@ -17,11 +17,13 @@ import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
 import type { CategoryRecord } from "@/lib/finance/types";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
+import { MAX_SCREENSHOTS, type FeedbackKind } from "@/lib/feedback/send";
+import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "feedback";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
@@ -127,6 +129,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Your data">
         <Row own="download" label="Download my data" href="/api/export" download />
+        <Row icon="info" label="Help and feedback" onClick={() => setScreen("feedback")} />
         <li>
           <form action="/api/sign-out" method="post">
             <button type="submit" className="row">
@@ -143,6 +146,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         </li>
       </Group>
       {screen === "delete" ? <DeleteDataPage onBack={close} /> : null}
+      {screen === "feedback" ? <FeedbackPage onBack={close} /> : null}
 
       {screen === "profile" ? (
         <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
@@ -274,6 +278,154 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
         <button type="button" className="btn go" onClick={() => void remove()} disabled={busy}>{busy ? "Deleting…" : "Delete everything"}</button>
+      </div>
+    </Page>
+  );
+}
+
+const FEEDBACK_KINDS: { value: FeedbackKind; label: string }[] = [
+  { value: "broke", label: "Something broke" },
+  { value: "confusing", label: "Confusing" },
+  { value: "idea", label: "An idea" },
+];
+const FEEDBACK_FAILED = "That didn’t go through. Try again.";
+
+type Shot = { id: number; blob: Blob; url: string };
+
+/** "Help and feedback": what happened, what it's about and up to three screenshots ("Mobile / Help and feedback" frames). */
+export function FeedbackPage({ onBack, request = fetch }: { onBack: () => void; request?: typeof fetch }) {
+  const [kind, setKind] = useState<FeedbackKind | null>(null);
+  const [body, setBody] = useState("");
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [sent, setSent] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const nextId = useRef(1);
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => { for (const url of urls.current) URL.revokeObjectURL(url); }, []);
+
+  const add = async (files: File[]) => {
+    setError("");
+    setAdding(true);
+    const room = MAX_SCREENSHOTS - shots.length;
+    const added: Shot[] = [];
+    let unreadable = false;
+    for (const file of files.slice(0, room)) {
+      const blob = await shrinkScreenshot(file);
+      if (!blob) { unreadable = true; continue; }
+      const url = URL.createObjectURL(blob);
+      urls.current.push(url);
+      added.push({ id: nextId.current++, blob, url });
+    }
+    setShots((current) => [...current, ...added].slice(0, MAX_SCREENSHOTS));
+    setAdding(false);
+    if (unreadable) setError("That picture couldn’t be added. Try a screenshot instead.");
+    else if (files.length > room) setError(`Add up to ${MAX_SCREENSHOTS} screenshots.`);
+  };
+
+  const remove = (id: number) => {
+    setError("");
+    setShots((current) => current.filter((shot) => {
+      if (shot.id !== id) return true;
+      URL.revokeObjectURL(shot.url);
+      return false;
+    }));
+  };
+
+  const send = async () => {
+    setBusy(true);
+    setError("");
+    const form = new FormData();
+    if (kind) form.set("kind", kind);
+    form.set("body", body.trim());
+    shots.forEach((shot, index) => form.append("screenshot", shot.blob, `screenshot-${index + 1}.jpg`));
+    const response = await request("/api/feedback", { method: "POST", body: form }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    setBusy(false);
+    if (response?.ok && reply?.ok) {
+      setSent(true);
+      return;
+    }
+    setFailed(true);
+    setError(reply?.text || FEEDBACK_FAILED);
+  };
+
+  if (sent) {
+    return (
+      <Page label="Help and feedback" onEscape={onBack}>
+        <Top title="Help and feedback" onBack={onBack} />
+        <div className="grow" />
+        <div className="feedback-sent" role="status">
+          <span className="tick" aria-hidden="true"><Icon name="check" /></span>
+          <h3>Sent. Thank you!</h3>
+        </div>
+        <div className="grow" />
+        <div className="foot">
+          <button type="button" className="btn" autoFocus onClick={onBack}>Done</button>
+        </div>
+      </Page>
+    );
+  }
+
+  return (
+    <Page label="Help and feedback" onEscape={onBack}>
+      <Top title="Help and feedback" onBack={onBack} />
+      <div className="field-block">
+        <span id="feedback-kind">What’s it about</span>
+        <div className="kinds" role="radiogroup" aria-labelledby="feedback-kind">
+          {FEEDBACK_KINDS.map((option) => (
+            <button key={option.value} type="button" className="kind" role="radio" aria-checked={kind === option.value} onClick={() => setKind(kind === option.value ? null : option.value)}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="field-block">
+        <span>What happened</span>
+        <textarea className="feedback-text" value={body} maxLength={4000} rows={5} placeholder="Tell us what you saw" onChange={(event) => setBody(event.target.value)} />
+      </label>
+      <div className="field-block">
+        <span id="feedback-shots">Screenshots</span>
+        <ul className="shots" aria-labelledby="feedback-shots">
+          {shots.map((shot, index) => (
+            <li key={shot.id} className="shot">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of a picture that hasn't been uploaded */}
+              <img src={shot.url} alt={`Screenshot ${index + 1}`} />
+              <button type="button" className="remove" aria-label={`Remove screenshot ${index + 1}`} onClick={() => remove(shot.id)}><Icon name="x" /></button>
+            </li>
+          ))}
+          {shots.length < MAX_SCREENSHOTS ? (
+            <li>
+              <button type="button" className="add-shot" disabled={adding} onClick={() => picker.current?.click()}>
+                <Icon name="plus" />
+                <span>Add</span>
+              </button>
+            </li>
+          ) : null}
+        </ul>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            if (files.length) void add(files);
+          }}
+        />
+      </div>
+      <div className="grow" />
+      <Problem text={error} />
+      <div className="foot">
+        <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
+        <button type="button" className="btn" disabled={busy || adding || !body.trim()} onClick={() => void send()}>
+          {busy ? "Sending…" : failed ? "Try again" : "Send"}
+        </button>
       </div>
     </Page>
   );

@@ -32,9 +32,12 @@ export function otpEmail(code: string): Promise<EmailContent> {
   return buildOtpMessage(code);
 }
 
+/** A file sent with the email: its name and its bytes in base64. */
+export type EmailAttachment = { filename: string; content: string };
+
 export async function sendResendEmail(
   config: ResendConfig,
-  input: EmailContent & { to: string },
+  input: EmailContent & { to: string | string[]; replyTo?: string; attachments?: EmailAttachment[] },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   let response: Response;
@@ -47,10 +50,12 @@ export async function sendResendEmail(
       },
       body: JSON.stringify({
         from: config.from,
-        to: [input.to],
+        to: Array.isArray(input.to) ? input.to : [input.to],
         subject: input.subject,
         text: input.text,
         html: input.html,
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
