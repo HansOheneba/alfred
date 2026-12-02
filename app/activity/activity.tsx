@@ -458,7 +458,7 @@ function Highlight({ text, term }: { text: string; term: string }) {
 
 function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log, problem }: { query: Query; list: List; busy: boolean; today: string; onSearch: (value: string) => void; onCancel: () => void; onOpen: (row: LedgerRow) => void; log: ReactNode; problem: string }) {
   const term = query.search.trim();
-  const total = list.rows.reduce((sum, row) => sum + (row.type === "income" ? row.minor : -row.minor), 0);
+  const total = dayNet(list.rows);
   const currency = list.rows[0]?.currency ?? "";
   return (
     <>
@@ -519,7 +519,7 @@ function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query
     return () => { live = false; window.clearTimeout(timer); };
   }, [term, query, fetchPage]);
   const list = found?.term === term ? found.list : null;
-  const net = list ? list.rows.reduce((sum, row) => sum + (row.type === "income" ? row.minor : -row.minor), 0) : 0;
+  const net = list ? dayNet(list.rows) : 0;
   return (
     <div ref={box} className="web-search w-only">
       <label className={`field${text ? " live" : ""}`}>

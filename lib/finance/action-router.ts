@@ -914,6 +914,7 @@ async function history(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const resolved = resolveRange(action, today);
   if (!resolved.ok) return { kind: "text", text: resolved.message };
+  // "Spending" leaves out money put aside, unless a category such as Savings is named (see inRange).
   const type = action.kind === "spending" ? "expense" as const : action.kind === "income" ? "income" as const : undefined;
   const category = action.category
     ? (type !== "income" ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense") : null)
@@ -926,7 +927,7 @@ async function history(
     userId: ctx.profile.profileId,
     range: resolved.range,
     category: category ?? undefined,
-    type,
+    type: type === "expense" ? "spending" : type,
   }).sort((left, right) => right.transactionDate.localeCompare(left.transactionDate) || right.createdAt.localeCompare(left.createdAt));
   const limit = action.limit ?? 10;
   const shown = rows.slice(0, limit);

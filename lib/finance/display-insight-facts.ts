@@ -15,8 +15,12 @@ export type DisplayInsightFacts = {
   expenseCount: number; spentMinor: number; incomeMinor: number;
   /** Put into Savings this period: money out, but not spending. */
   savedMinor: number;
+  /** Put into Investment this period: money out, but not spending. */
+  investedMinor?: number;
   /** Money-in payments in the range; absent from facts built before it was added. */
   incomeCount?: number;
+  /** Payments put aside (Savings, Investment) in the range; absent from facts built before it was added. */
+  putAsideCount?: number;
   categories: DisplayCategoryFact[]; repeats: DisplayRepeatFact[];
   fees: { count: number; minor: number }; biggest: DisplayExpenseFact | null;
   weekend: { count: number; minor: number };
@@ -78,6 +82,7 @@ export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): 
   return {
     ownerId, currency, range, today, expenseCount: expenses.length, spentMinor: sum(expenses), incomeMinor: sum(income),
     savedMinor: sum(inRange(own.filter(row => row.type === "expense" && row.category === "Savings"), range)),
+    investedMinor: sum(inRange(own.filter(row => row.type === "expense" && row.category === "Investment"), range)),
     categories: categories(expenses), repeats: [...repeats.values()].filter(group => group.count >= 3).sort((left, right) => right.minor - left.minor).slice(0, 2),
     fees: { count: fees.length, minor: sum(fees) }, biggest: biggest(expenses), weekend: { count: weekend.length, minor: sum(weekend) },
     previous: { count: prior.length, minor: sum(prior), categories: categories(prior).map(({ category, minor }) => ({ category, minor })) },
@@ -136,6 +141,8 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
   lines.push(...ideas.slice(0, 2));
   const savings = facts.savedMinor ?? 0;
   if (savings > 0) lines.push(`Put into savings: ${money(savings)}.`);
+  const invested = facts.investedMinor ?? 0;
+  if (invested > 0) lines.push(`Invested: ${money(invested)}.`);
   for (const budget of budgets.filter(row => row.period === range.start.slice(0, 7) && row.currency === currency)) {
     const spentMinor = facts.budgetSpending.find(row => row.ownerId === budget.userId && row.period === budget.period && row.currency === budget.currency && row.category === budget.category)?.spentMinor ?? 0;
     const budgetMinor = toMinor(budget.amount), remaining = budgetMinor - spentMinor;

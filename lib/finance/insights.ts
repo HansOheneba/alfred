@@ -97,6 +97,8 @@ export function buildInsights(input: InsightInput): string[] {
 
   const saved = sum(inRange(own, { userId, range, type: "spending", category: "Savings" }));
   if (saved > 0) lines.push(`Put into savings: ${money(saved)}.`);
+  const invested = sum(inRange(own, { userId, range, type: "spending", category: "Investment" }));
+  if (invested > 0) lines.push(`Invested: ${money(invested)}.`);
 
   const month = range.start.slice(0, 7);
   for (const budget of input.budgets.filter((item) => item.period === month && item.currency === currency)) {

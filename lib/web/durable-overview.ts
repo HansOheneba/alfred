@@ -3,7 +3,7 @@ import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/l
 import { RANGE_LABELS, buildSankeyModel, monthlySeries, presetRange, weeklyPace, type LedgerRow, type RangePreset } from "@/lib/finance/analytics";
 import { addDays } from "@/lib/finance/dates";
 import type { OverviewReport, OverviewSummary } from "./overview-summary";
-import { SPENDING_SQL, countsAsSpending } from "@/lib/finance/categories";
+import { SPENDING_SQL, countsAsSpending, spendingSql } from "@/lib/finance/categories";
 import { overviewYearRange, sortMonthCategories, type MonthCategories } from "./overview-summary";
 import { searchTerms, type OverviewTransactionQuery } from "./overview-transactions";
 
@@ -18,7 +18,8 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
 ), matching as materialized (
   select r.* from own r cross join options join periods p on p.key=options.value#>>'{query,preset}'
   where r.date>=p.start::text and r.date<=p.end::text
-    and (options.value#>>'{query,type}'='all' or r.direction=case when options.value#>>'{query,type}'='expense' then 'out' else 'in' end)
+    and (options.value#>>'{query,type}'='all' or options.value#>>'{query,type}'='income' and r.direction='in'
+      or options.value#>>'{query,type}'='expense' and case when options.value#>>'{query,category}'='all' then ${spendingSql("r.")} else r.direction='out' end)
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
