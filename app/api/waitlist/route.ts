@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
+import { after } from "next/server";
+
+import { readResendConfig } from "@/lib/email/resend";
+
 import { getDatabaseSettings } from "@/lib/env";
+import { readFeedbackRecipients } from "@/lib/feedback/email";
 import { logError } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
+import { COUNT_WAITLIST, emailWaitlistJoin } from "@/lib/waitlist/email";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -40,6 +46,20 @@ export async function POST(request: Request): Promise<Response> {
       const rows = await query<{ email: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
       return rows.length > 0;
     });
+    // The team hears about each new person by email, after the page already says they're on the list.
+    const resend = readResendConfig();
+    const to = readFeedbackRecipients();
+    if (result.status === "joined" && resend && to.length) {
+      const joinedAt = new Date();
+      after(async () => {
+        const waiting = await query<{ count: number }>(settings, COUNT_WAITLIST, [])
+          .then((rows) => rows[0]?.count ?? null)
+          .catch(() => null);
+        const sent = await emailWaitlistJoin(resend, to, { email, joinedAt, waiting })
+          .catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
+        if (!sent.ok) logError("waitlist_email", new Error(sent.message));
+      });
+    }
     return Response.json({ ok: true, status: result.status });
   } catch (error) {
     logError("waitlist_join", error);
