@@ -27,9 +27,13 @@ export function buildInsights(input: InsightInput): string[] {
   const income = inRange(own, { userId, range, type: "income" });
   const money = (minor: number) => formatMinor(minor, currency);
   const lines: string[] = [];
+  // Money put aside is never spending, but it's still worth saying, even in a month with no spending.
+  const saved = sum(inRange(own, { userId, range, type: "spending", category: "Savings" }));
+  const invested = sum(inRange(own, { userId, range, type: "spending", category: "Investment" }));
+  const putAside = [...(saved > 0 ? [`Put into savings: ${money(saved)}.`] : []), ...(invested > 0 ? [`Invested: ${money(invested)}.`] : [])];
 
   if (expenses.length === 0) {
-    lines.push("No expenses are recorded for this period yet, so there is no pattern to read.");
+    lines.push("No expenses are recorded for this period yet, so there is no pattern to read.", ...putAside);
     return lines;
   }
 
@@ -95,10 +99,7 @@ export function buildInsights(input: InsightInput): string[] {
 
   lines.push(...ideas({ expenses, categories, repeats, spent, money }));
 
-  const saved = sum(inRange(own, { userId, range, type: "spending", category: "Savings" }));
-  if (saved > 0) lines.push(`Put into savings: ${money(saved)}.`);
-  const invested = sum(inRange(own, { userId, range, type: "spending", category: "Investment" }));
-  if (invested > 0) lines.push(`Invested: ${money(invested)}.`);
+  lines.push(...putAside);
 
   const month = range.start.slice(0, 7);
   for (const budget of input.budgets.filter((item) => item.period === month && item.currency === currency)) {

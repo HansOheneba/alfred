@@ -25,7 +25,7 @@ type Show = "all" | "expense" | "income";
 type Query = { type: Show; categories: string[]; paid: string[]; search: string };
 type List = { rows: LedgerRow[]; total: number; nextCursor: string | null };
 /** One month's money in and out, in minor units, keyed "YYYY-MM". */
-export type ActivityMonth = { month: string; income: number; spent: number };
+export type ActivityMonth = { month: string; income: number; spent: number; aside?: number };
 /** Spending by category for each month, biggest first, keyed "YYYY-MM". */
 export type ActivityWhere = Record<string, { category: string; minor: number }[]>;
 
@@ -103,7 +103,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const web = useWeb();
   const thisMonth = today.slice(0, 7);
   const [shownMonth, setShownMonth] = useState(thisMonth);
-  const firstMonth = months.find((item) => item.income || item.spent)?.month ?? thisMonth;
+  const firstMonth = months.find((item) => item.income || item.spent || item.aside)?.month ?? thisMonth;
   const [query, setQuery] = useState<Query>(EMPTY);
   const [list, setList] = useState<List>({ rows: firstPage.rows, total: firstPage.total, nextCursor: firstPage.nextCursor });
   const [busy, setBusy] = useState(false);

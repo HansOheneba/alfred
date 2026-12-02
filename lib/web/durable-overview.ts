@@ -59,7 +59,7 @@ select case when fresh.publication is null then null else jsonb_build_object('to
    ${array("select (extract(isodow from date::date)-1)::integer as weekday,sum(amount_minor)::bigint as minor from ranged where key=p.key and "+SPENDING_SQL+" group by 1")} as weekdays,
    ${array("select category,label,minor,count,first_ordinal as ordinal from descriptions where key=p.key and rank<=6 order by minor desc,first_ordinal")} as descriptions
  from periods p`)},
- 'months',${array("select substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where "+SPENDING_SQL+"),0)::bigint as spent,coalesce(sum(amount_minor) filter(where direction='in'),0)::bigint as income from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by substring(date,1,7)")},
+ 'months',${array("select substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where "+SPENDING_SQL+"),0)::bigint as spent,coalesce(sum(amount_minor) filter(where direction='in'),0)::bigint as income,coalesce(sum(amount_minor) filter(where direction='out' and not "+SPENDING_SQL+"),0)::bigint as aside from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by substring(date,1,7)")},
  'categoryMonths',${array("select category,substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where direction='out'),0)::bigint as spent from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by category,substring(date,1,7)")},
  'allCategories',${array("select category,min(ordinal) as ordinal from own group by category order by min(ordinal)")},
  'pace',jsonb_build_object('thisWeekMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,weekStart}' and date<=$4::text),0),'lastWeekSameStretchMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,lastStart}' and date<=options.value#>>'{pace,lastEnd}'),0))
@@ -71,7 +71,7 @@ export type DurableOverviewFacts = {
  periods: { key: RangePreset; range: { start: string; end: string }; previous: { start: string; end: string }; spent: number; earned: number; previousSpent: number; previousEarned: number;
    categories: CategoryFact[]; accounts: { account: string; minor: number; count: number }[]; days: { date: string; minor: number }[]; weekdays: { weekday: number; minor: number }[];
    descriptions: { category: string; label: string; minor: number; count: number; ordinal: number }[] }[];
- months: { month: string; spent: number; income: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; allCategories: { category: string; ordinal: number }[];
+ months: { month: string; spent: number; income: number; aside: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; allCategories: { category: string; ordinal: number }[];
  pace: { thisWeekMinor: number; lastWeekSameStretchMinor: number };
 };
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
@@ -90,7 +90,7 @@ export async function readDurableOverviewPage(settings: SupabaseSettings, profil
 export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFacts>, today: string, currency: string, setup: OverviewSummary["setup"]): OverviewSummary {
  const facts=bundle.data, year=overviewYearRange(today), frames=monthlySeries([],year,currency);
  const byMonth=new Map(facts.months.map(row=>[row.month,row]));
- const monthly=frames.map(frame=>({...frame,spent:byMonth.get(frame.month)?.spent??0,income:byMonth.get(frame.month)?.income??0}));
+ const monthly=frames.map(frame=>({...frame,spent:byMonth.get(frame.month)?.spent??0,income:byMonth.get(frame.month)?.income??0,aside:byMonth.get(frame.month)?.aside??0}));
  const categoryTrends=Object.fromEntries(facts.allCategories.map(({category})=>[category,frames.slice(-6).map(frame=>({label:frame.label,spent:facts.categoryMonths.find(row=>row.category===category&&row.month===frame.month)?.spent??0}))]));
  const reports=Object.fromEntries(facts.periods.map(fact=>{
    const categories=fact.categories.filter(row=>row.direction==='out'&&countsAsSpending(row.category)).map(({category,minor,count})=>({category,minor,count})).sort((a,b)=>b.minor-a.minor||a.category.localeCompare(b.category));

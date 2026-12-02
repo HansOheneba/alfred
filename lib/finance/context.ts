@@ -240,10 +240,13 @@ function snapshotLine({ transactions, attention }: { transactions: TransactionRe
   );
   const sum = (rows: TransactionRecord[]) => rows.reduce((total, item) => total + toMinor(item.amount), 0);
   const todayRows = expenses.filter((item) => item.transactionDate === today);
+  // Money put aside today was logged, but it isn't spending.
+  const asideToday = sum(transactions.filter((item) => item.status === "active" && item.type === "expense" && !isSpending(item) && item.currency === profile.currency && item.transactionDate === today));
+  const aside = asideToday > 0 ? `${formatMinor(asideToday, profile.currency)} put aside today` : "";
   const month = expenses.filter((item) => item.transactionDate.startsWith(today.slice(0, 7)));
   const todayText = todayRows.length
-    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses`
-    : "nothing logged today yet";
+    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses${aside ? `, and ${aside}` : ""}`
+    : aside ? `nothing spent today yet, ${aside}` : "nothing logged today yet";
   return `Today: ${todayText}. This month so far: ${formatMinor(sum(month), profile.currency)} spent.${attention && asksAboutAccounts(text) ? ` ${attentionLine(attention)}` : ""}`;
 }
 

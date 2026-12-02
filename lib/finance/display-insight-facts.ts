@@ -90,13 +90,19 @@ export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): 
   };
 }
 
+/** Money put aside is never spending, but it's still worth saying. */
+function putAsideLines(facts: Pick<DisplayInsightFacts, "savedMinor" | "investedMinor">, money: (minor: number) => string): string[] {
+  const savings = facts.savedMinor ?? 0, invested = facts.investedMinor ?? 0;
+  return [...(savings > 0 ? [`Put into savings: ${money(savings)}.`] : []), ...(invested > 0 ? [`Invested: ${money(invested)}.`] : [])];
+}
+
 const percent = (part: number, whole: number) => whole <= 0 ? "0%" : `${Math.round(part / whole * 100)}%`;
 
 /** Preserve the existing server-authored wording while combining fresh budget definitions at read time. */
 export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: BudgetRecord[]): string[] {
   const { currency, range, today, spentMinor: spent, incomeMinor: earned } = facts;
   const money = (minor: number) => formatMinor(minor, currency), lines: string[] = [];
-  if (facts.expenseCount === 0) return ["No expenses are recorded for this period yet, so there is no pattern to read."];
+  if (facts.expenseCount === 0) return ["No expenses are recorded for this period yet, so there is no pattern to read.", ...putAsideLines(facts, money)];
   lines.push(`Total spent: ${money(spent)} across ${facts.expenseCount} expenses.`);
   if (earned > 0) {
     const kept = earned - spent;
@@ -139,10 +145,7 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
   if (second && second.category === "Transport" && second.minor * 5 >= spent) ideas.push(`Idea: Transport came to ${money(second.minor)}. Planning or sharing a few trips a week is usually the easiest cut there.`);
   else if (repeats[0] && repeats[0].count >= 3) ideas.push(`Idea: ${repeats[0].description} came up ${repeats[0].count} times. Halving that would save about ${money(Math.round(repeats[0].minor / 2))}.`);
   lines.push(...ideas.slice(0, 2));
-  const savings = facts.savedMinor ?? 0;
-  if (savings > 0) lines.push(`Put into savings: ${money(savings)}.`);
-  const invested = facts.investedMinor ?? 0;
-  if (invested > 0) lines.push(`Invested: ${money(invested)}.`);
+  lines.push(...putAsideLines(facts, money));
   for (const budget of budgets.filter(row => row.period === range.start.slice(0, 7) && row.currency === currency)) {
     const spentMinor = facts.budgetSpending.find(row => row.ownerId === budget.userId && row.period === budget.period && row.currency === budget.currency && row.category === budget.category)?.spentMinor ?? 0;
     const budgetMinor = toMinor(budget.amount), remaining = budgetMinor - spentMinor;

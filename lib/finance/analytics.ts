@@ -134,12 +134,12 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /** Spending and income per calendar month across a range. */
 export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: string) {
-  const series: { month: string; label: string; spent: number; income: number }[] = [];
+  const series: { month: string; label: string; spent: number; income: number; aside: number }[] = [];
   let cursor = range.start.slice(0, 7);
   const last = range.end.slice(0, 7);
   while (cursor <= last) {
     const [year, month] = cursor.split("-").map(Number);
-    series.push({ month: cursor, label: `${MONTHS[month - 1]}${year !== Number(last.slice(0, 4)) ? ` ${String(year).slice(2)}` : ""}`, spent: 0, income: 0 });
+    series.push({ month: cursor, label: `${MONTHS[month - 1]}${year !== Number(last.slice(0, 4)) ? ` ${String(year).slice(2)}` : ""}`, spent: 0, income: 0, aside: 0 });
     const next = new Date(Date.UTC(year, month, 1));
     cursor = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
   }
@@ -150,6 +150,7 @@ export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: str
     if (!bucket) continue;
     if (row.type === "income") bucket.income += row.minor;
     else if (isSpending(row)) bucket.spent += row.minor;
+    else bucket.aside += row.minor;
   }
   return series;
 }
