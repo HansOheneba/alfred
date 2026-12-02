@@ -11,6 +11,7 @@ import { logError } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { emailWaitlistJoin, WAITING_LIST, type WaitingRow } from "@/lib/waitlist/email";
+import { emailOnTheList } from "@/lib/waitlist/on-the-list";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -46,8 +47,16 @@ export async function POST(request: Request): Promise<Response> {
       const rows = await query<{ invite_token: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
       return rows[0]?.invite_token ?? null;
     });
-    // The team hears about each new person by email, after the page already says they're on the list.
     const resend = readResendConfig();
+    // The person gets an email saying they're on the list, after the page already says so.
+    if (result.status === "joined" && resend) {
+      after(async () => {
+        const sent = await emailOnTheList(resend, email)
+          .catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
+        if (!sent.ok) logError("waitlist_confirmation_email", new Error(sent.message));
+      });
+    }
+    // The team hears about each new person by email too.
     const to = readFeedbackRecipients();
     if (result.status === "joined" && resend && to.length) {
       const token = result.token;
