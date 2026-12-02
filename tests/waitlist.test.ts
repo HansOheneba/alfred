@@ -18,7 +18,7 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
 }));
 
 import { POST } from "@/app/api/waitlist/route";
-import { buildWaitlistEmail, emailWaitlistJoin } from "@/lib/waitlist/email";
+import { emailWaitlistJoin, WAITING_LIST } from "@/lib/waitlist/email";
 import { FIND_BY_TOKEN, INVITED_FROM_WAITLIST, isInviteToken, LEAVE_WAITLIST, MARK_INVITED } from "@/lib/waitlist/invite";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 
@@ -48,22 +48,34 @@ describe("waitlist alert", () => {
     vi.stubEnv("FEEDBACK_EMAIL_TO", "team@example.com, other@example.com");
   };
 
-  it("emails the team when someone new joins, with how many are waiting", async () => {
+  const OTHER = "c".repeat(64);
+  const rows = [
+    { email: "sam@gmail.com", invite_token: TOKEN, created_at: "2026-12-02T10:05:00Z", total: 2 },
+    { email: "ama@example.com", invite_token: OTHER, created_at: "2026-11-30T09:00:00Z", total: 2 },
+  ];
+
+  it("emails the team everyone still waiting, each with their own Let them in", async () => {
     turnOnEmail();
     const response = await POST(post({ email: "Sam@Gmail.com" }));
     expect(await response.json()).toEqual({ ok: true, status: "joined" });
     expect(mocks.after).toHaveBeenCalledTimes(1);
 
-    mocks.query.mockResolvedValueOnce([{ count: 12 }]);
+    mocks.query.mockResolvedValueOnce(rows);
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await mocks.after.mock.calls[0][0]();
+    expect(mocks.query).toHaveBeenLastCalledWith({ host: "db.example" }, WAITING_LIST, []);
     const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
     expect(body.to).toEqual(["team@example.com", "other@example.com"]);
     expect(body.reply_to).toBe("sam@gmail.com");
     expect(body.subject).toBe("Waitlist: sam@gmail.com joined");
-    expect(body.text).toContain("12 people on the waitlist");
-    expect(body.text).toContain(`Let them in: https://app.alfred.designtechie.com/invite/${TOKEN}`);
+    expect(body.html).toContain("2 people waiting");
+    expect(body.html).toContain("Just joined");
+    expect(body.html).toContain("ama@example.com");
+    expect(body.html).toContain("Joined 30 Nov");
     expect(body.html).toContain(`href="https://app.alfred.designtechie.com/invite/${TOKEN}"`);
+    expect(body.html).toContain(`href="https://app.alfred.designtechie.com/invite/${OTHER}"`);
+    expect(body.text).toContain(`Let them in: https://app.alfred.designtechie.com/invite/${TOKEN}`);
+    expect(body.text).toContain(`ama@example.com (joined 30 Nov)\nLet them in: https://app.alfred.designtechie.com/invite/${OTHER}`);
     fetchSpy.mockRestore();
   });
 
@@ -80,19 +92,28 @@ describe("waitlist alert", () => {
     expect(mocks.after).not.toHaveBeenCalled();
   });
 
-  it("still sends when the count can't be read", async () => {
+  it("still sends the new person when the list can't be read", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    const result = await emailWaitlistJoin({ apiKey: "k", from: "Alfred <a@example.com>" }, ["team@example.com"], { email: "sam@gmail.com", token: TOKEN, joinedAt: new Date("2026-12-02T10:05:00Z"), waiting: null }, fetcher);
+    const result = await emailWaitlistJoin({ apiKey: "k", from: "Alfred <a@example.com>" }, ["team@example.com"], { email: "sam@gmail.com", token: TOKEN, joinedAt: new Date("2026-12-02T10:05:00Z") }, null, fetcher);
     expect(result.ok).toBe(true);
     const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
     expect(body.text).toContain("Joined: 2026-12-02 10:05 UTC");
-    expect(body.text).not.toContain("on the waitlist");
+    expect(body.text).not.toContain("waiting");
+    expect(body.html).toContain(`href="https://app.alfred.designtechie.com/invite/${TOKEN}"`);
   });
 
-  it("escapes the address in the html", () => {
-    const { html } = buildWaitlistEmail({ email: "a<b>@x.com", token: TOKEN, joinedAt: new Date(), waiting: 1 });
-    expect(html).toContain("a&#60;b&#62;@x.com");
-    expect(html).toContain("1 person on the waitlist");
+  it("says how many more when the list is cut short, and escapes addresses", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    await emailWaitlistJoin({ apiKey: "k", from: "Alfred <a@example.com>" }, ["team@example.com"], { email: "a<b>@x.com", token: TOKEN, joinedAt: new Date() }, [{ email: "a<b>@x.com", invite_token: TOKEN, created_at: new Date(), total: 60 }], fetcher);
+    const body = JSON.parse(String(fetcher.mock.calls[0][1].body));
+    expect(body.html).not.toContain("a<b>@x.com");
+    expect(body.html).toContain("60 people waiting");
+    expect(body.html).toMatch(/and (<!-- -->)?59(<!-- -->)? more/);
+  });
+
+  it("lists only people not yet invited, newest first", () => {
+    expect(WAITING_LIST).toMatch(/where invited_at is null/);
+    expect(WAITING_LIST).toMatch(/order by created_at desc limit 50/);
   });
 });
 
@@ -206,6 +227,15 @@ describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral Postgre
 
     await db.query(LEAVE_WAITLIST, ["ama@example.com"]);
     expect((await db.query(FIND_BY_TOKEN, [ama.invite_token])).rows).toEqual([]);
+  });
+
+  it("lists who is still waiting, newest first, with the total", async () => {
+    await db.exec("delete from public.waitlist");
+    await db.query("insert into public.waitlist (email, created_at) values ('old@example.com', now() - interval '2 days'), ('new@example.com', now()), ('in@example.com', now() - interval '1 day')");
+    await db.query("update public.waitlist set invited_at = now() where email = 'in@example.com'");
+    const rows = (await db.query<{ email: string; total: number }>(WAITING_LIST)).rows;
+    expect(rows.map((row) => row.email)).toEqual(["new@example.com", "old@example.com"]);
+    expect(rows.every((row) => row.total === 2)).toBe(true);
   });
 
   it("gives the browser roles no access", async () => {
