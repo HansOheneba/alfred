@@ -1,12 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { findInvite, NOT_INVITED } from "@/lib/auth/invites";
+import { findAnyInvite, NOT_INVITED } from "@/lib/auth/invites";
 import { createEmailOtp, type OtpVerifyType } from "@/lib/auth/issue-otp";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
+import { query } from "@/lib/supabase/connection";
+import { INVITED_FROM_WAITLIST } from "@/lib/waitlist/invite";
 
 const requestBody = z.object({
   email: z.string().trim().toLowerCase().max(320),
@@ -28,8 +30,15 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false, text: "Enter a valid email address." }, { status: 400 });
   }
 
-  if (parsed.data.mode === "sign-up" && !findInvite(parsed.data.email)) {
-    return Response.json({ ok: false, text: NOT_INVITED }, { status: 403 });
+  if (parsed.data.mode === "sign-up") {
+    let invited: boolean;
+    try {
+      invited = Boolean(await findAnyInvite(parsed.data.email, async (email) => (await query(getDatabaseSettings(), INVITED_FROM_WAITLIST, [email])).length > 0));
+    } catch (error) {
+      logError("otp_invite_check", error);
+      return Response.json({ ok: false, text: "Alfred could not send that code." }, { status: 500 });
+    }
+    if (!invited) return Response.json({ ok: false, text: NOT_INVITED }, { status: 403 });
   }
 
   const resend = readResendConfig();

@@ -43,19 +43,20 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ ok: false, text: "Too many tries. Wait a few minutes, then try again." }, { status: 429 });
     }
     const result = await joinWaitlist(email, async (value) => {
-      const rows = await query<{ email: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
-      return rows.length > 0;
+      const rows = await query<{ invite_token: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
+      return rows[0]?.invite_token ?? null;
     });
     // The team hears about each new person by email, after the page already says they're on the list.
     const resend = readResendConfig();
     const to = readFeedbackRecipients();
     if (result.status === "joined" && resend && to.length) {
+      const token = result.token;
       const joinedAt = new Date();
       after(async () => {
         const waiting = await query<{ count: number }>(settings, COUNT_WAITLIST, [])
           .then((rows) => rows[0]?.count ?? null)
           .catch(() => null);
-        const sent = await emailWaitlistJoin(resend, to, { email, joinedAt, waiting })
+        const sent = await emailWaitlistJoin(resend, to, { email, token, joinedAt, waiting })
           .catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
         if (!sent.ok) logError("waitlist_email", new Error(sent.message));
       });
