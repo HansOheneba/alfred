@@ -12,7 +12,8 @@ vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = 
 import { sendInvite } from "@/app/invite/[token]/actions";
 import { POST as requestCode } from "@/app/api/auth/otp/route";
 import { findAnyInvite, NOT_INVITED } from "@/lib/auth/invites";
-import { buildYoureInEmail, FIND_BY_TOKEN, inviteLink, INVITED_FROM_WAITLIST, isInviteToken, MARK_INVITED } from "@/lib/waitlist/invite";
+import { buildInviteMessage } from "@/lib/email/invite-template";
+import { FIND_BY_TOKEN, inviteLink, INVITED_FROM_WAITLIST, isInviteToken, MARK_INVITED } from "@/lib/waitlist/invite";
 
 const TOKEN = "b".repeat(64);
 
@@ -37,12 +38,22 @@ describe("invite links", () => {
     expect(MARK_INVITED).toMatch(/where invite_token = \$1 and invited_at is null/);
   });
 
-  it("sends a You're in email that opens sign-up", () => {
-    const email = buildYoureInEmail();
+  it("sends a designed You're in email that opens sign-up", async () => {
+    const email = await buildInviteMessage("ama@example.com");
     expect(email.subject).toBe("You’re in: your Alfred invite");
     expect(email.html).toContain('href="https://app.alfred.designtechie.com/signup"');
     expect(email.html).toContain("Open Alfred");
+    expect(email.html).toContain("https://app.alfred.designtechie.com/email/alfred.png");
+    expect(email.html).toContain("ama@example.com");
+    expect(email.html).toContain("Spent 40 on lunch");
+    expect(email.html).not.toMatch(/<!--(?!\[if)/);
+    expect(email.text).toContain("Create your account with ama@example.com:");
     expect(email.text).toContain("https://app.alfred.designtechie.com/signup");
+  });
+
+  it("escapes the address", async () => {
+    const email = await buildInviteMessage("a<b>@example.com");
+    expect(email.html).not.toContain("a<b>@example.com");
   });
 });
 
@@ -55,6 +66,7 @@ describe("Send invite", () => {
     const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
     expect(body.to).toEqual(["ama@example.com"]);
     expect(body.subject).toBe("You’re in: your Alfred invite");
+    expect(body.html).toContain("ama@example.com");
 
     fetchSpy.mockClear();
     mocks.query.mockResolvedValueOnce([]);
