@@ -11,6 +11,10 @@ name: Deploy staging
 #
 # Staging's addresses sit outside alfred.designtechie.com on purpose: the live
 # sign-in cookie covers every address under that name.
+#
+# Vercel's own Git build of the `staging` branch is switched off in vercel.json:
+# it would use the preview settings, which point at the live database, and
+# Vercel would hand it the staging addresses.
 on:
   push:
     branches: [main, staging]
