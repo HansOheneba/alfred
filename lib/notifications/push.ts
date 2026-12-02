@@ -166,23 +166,24 @@ export async function sendWebPush(
 }
 
 /** Check-in text is server-written; still, only plain short text goes in a push. */
-export function checkinPayload(text: string, title = "Check-in") {
+/** `open` (Won't let go) makes a tap open the full-screen check-in instead of Chat. */
+export function checkinPayload(text: string, title = "Check-in", open = false) {
   const clean = text.trim();
   if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid check-in text.");
   if (!title || title.length > 40 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(title)) throw new Error("Invalid check-in title.");
   return {
     web_push: 8030,
     kind: "checkin" as const,
-    checkin: { text: clean, title },
+    checkin: open ? { text: clean, title, open: true } : { text: clean, title },
     // iPhone adds "from Alfred" under the title, so the title says what this is instead.
-    notification: { title, body: clean, navigate: DASHBOARD_URL + "/chat", silent: false, tag: "alfred-checkin" },
+    notification: { title, body: clean, navigate: DASHBOARD_URL + (open ? "/chat?checkin=open" : "/chat"), silent: false, tag: "alfred-checkin" },
   };
 }
 
 /** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
-export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string): Promise<Response> {
+export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string, open = false): Promise<Response> {
   // The next round replaces it within 15 minutes, so an older one is never worth delivering.
-  return sendPlainPush(subscription, config, () => checkinPayload(text, title), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
+  return sendPlainPush(subscription, config, () => checkinPayload(text, title, open), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
 }
 
 /** A budget alert is server-written plain text, one per budget and kind. */

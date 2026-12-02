@@ -17,6 +17,15 @@ const badge = (on: boolean) => {
 };
 
 /**
+ * Whether to take over the screen. A tap on a Won't let go notification always
+ * shows it, even if they put it aside earlier in this visit.
+ */
+export function takeoverFor(pending: Pending | null, state: { seen: boolean; fromNotification: boolean }): Pending | null {
+  if (pending?.strength !== "wont_let_go") return null;
+  return state.fromNotification || !state.seen ? pending : null;
+}
+
+/**
  * Keeps the home-screen badge in step with unanswered check-ins, and for people
  * who chose "won't let go", takes over the screen at the check-in's time until
  * they log, write to Alfred or say there's nothing to log.
@@ -29,8 +38,16 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   useEffect(() => {
     if (!ownerId) return;
     let live = true;
+    // Opened from a Won't let go notification: show it right away, then tidy the address.
+    let fromNotification = new URLSearchParams(window.location.search).get("checkin") === "open";
+    const tidyAddress = () => {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has("checkin")) return;
+      url.searchParams.delete("checkin");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    };
     const check = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (!fromNotification && document.visibilityState !== "visible") return;
       try {
         const response = await fetch("/api/checkins", { cache: "no-store" });
         if (!response.ok) return;
@@ -38,8 +55,13 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
         if (!live || !body.ok) return;
         badge(Boolean(body.pending));
         let seen = false;
-        try { seen = Boolean(body.pending && sessionStorage.getItem(seenKey(ownerId, body.pending))); } catch { /* Show it. */ }
-        setPending(body.pending?.strength === "wont_let_go" && !seen ? body.pending : null);
+        try {
+          // A tap on the notification brings it back until they answer it.
+          if (fromNotification && body.pending) sessionStorage.removeItem(seenKey(ownerId, body.pending));
+          seen = Boolean(body.pending && sessionStorage.getItem(seenKey(ownerId, body.pending)));
+        } catch { /* Show it. */ }
+        setPending(takeoverFor(body.pending ?? null, { seen, fromNotification }));
+        if (fromNotification) { fromNotification = false; tidyAddress(); }
       } catch { /* Offline: try again next time the app comes forward. */ }
     };
     void check();

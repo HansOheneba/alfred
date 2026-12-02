@@ -54,7 +54,7 @@ self.addEventListener('push', event => {
   // Only the structured, server-selected preview is eligible for financial copy.
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
-  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, budget = null;
+  let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, checkinOpen = false, budget = null;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -63,7 +63,7 @@ self.addEventListener('push', event => {
       const text = supplied.message.text;
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
     }
-    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') { checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; }
+    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') { checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; checkinOpen = supplied.checkin.open === true; }
     if (supplied.kind === 'budget' && supplied.budget && typeof supplied.budget === 'object') {
       const id = typeof supplied.budget.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(supplied.budget.id) ? supplied.budget.id : null;
       budget = { id, text: plainText(supplied.budget.text) };
@@ -82,7 +82,7 @@ self.addEventListener('push', event => {
   if (kind === 'checkin') {
     // Each round replaces the last and buzzes again, and stays until they act on it.
     event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification(checkinTitle || notice.title, {
-      body: checkin || notice.body, data: { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
+      body: checkin || notice.body, data: checkinOpen ? { kind, open: true } : { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
       actions: [{ action: 'log', title: 'Log spending' }, { action: 'nothing', title: 'Nothing to log' }],
     })]));
     return;
@@ -109,7 +109,8 @@ self.addEventListener('notificationclick', event => {
     }).then(response => { if (response.ok) return setBadge(false); }, () => {}));
     return;
   }
-  const target = noticePath(kind, event.notification.data?.targetId);
+  // Won't let go: a tap opens the full-screen check-in, which they must answer.
+  const target = kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId);
   event.waitUntil((async () => {
     const href = new URL(target, self.location.origin).href;
     let windows = [];
