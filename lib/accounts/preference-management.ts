@@ -14,6 +14,9 @@ import {
   type NotificationPreferenceSnapshot,
 } from "./preference-management-schema";
 import { convertSavedMoney } from "@/lib/money/convert";
+import { minuteFits } from "@/lib/reminders/slot-range";
+
+const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
 
 export type { PreferenceAction, PreferencePending } from "./preference-management-schema";
 export type PreferenceManagementStore = {
@@ -182,6 +185,8 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
       for (const key of ["morningTime", "commuteTime", "eveningTime"] as const) if (changes[key] !== undefined) {
         const time = normaliseReminderTime(changes[key]);
         if (!time) return { kind: "text", text: `What exact time should I use for ${labels[key].toLowerCase()}? Please say AM or PM, or use 24-hour HH:MM. Nothing was changed.` };
+        const slot = key === "morningTime" ? "morning" : key === "commuteTime" ? "commute" : "evening";
+        if (!minuteFits(slot, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)))) return { kind: "text", text: `${SLOT_HOURS[slot]} Nothing was changed.` };
         changes[key] = time;
       }
       const expected = await store.readReminders(ownerId);

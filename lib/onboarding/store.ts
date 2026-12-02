@@ -3,6 +3,7 @@ import { parseMinute } from "@/lib/accounts/settings-store";
 import { convertSavedMoney } from "@/lib/money/convert";
 import { query } from "@/lib/supabase/connection";
 import { bracketFor, trackedCategories, type OnboardingAnswers } from "./answers";
+import { minuteFits, type SlotKey } from "@/lib/reminders/slot-range";
 
 export type OnboardingStatus = { onboarded: boolean; currency: string };
 
@@ -45,9 +46,9 @@ export async function saveOnboarding(input: {
   const bracket = answers.incomeAmount ? bracketFor(Number(answers.incomeAmount)) : answers.incomeBracket ?? null;
   const tracked = trackedCategories(answers.budgets ?? []);
   const stamp = now.toISOString();
-  const minute = (value: string) => {
+  const minute = (value: string, slot: SlotKey) => {
     const parsed = parseMinute(value);
-    if (parsed === null) throw new Error("Choose a valid check-in time.");
+    if (parsed === null || !minuteFits(slot, parsed)) throw new Error("Choose a valid check-in time.");
     return parsed;
   };
   const { morning, afternoon, evening } = answers.checkIns;
@@ -77,7 +78,7 @@ export async function saveOnboarding(input: {
      on conflict (owner_id, category) do nothing`,
     [
       ownerId, bracket, answers.incomeAmount ?? null, answers.moneyPlaces ?? null, stamp,
-      morning.enabled, minute(morning.time), afternoon.enabled, minute(afternoon.time), evening.enabled, minute(evening.time),
+      morning.enabled, minute(morning.time, "morning"), afternoon.enabled, minute(afternoon.time, "commute"), evening.enabled, minute(evening.time, "evening"),
       answers.reminderStrength, currency, tracked,
       answers.preferredName?.trim() ?? "",
     ],

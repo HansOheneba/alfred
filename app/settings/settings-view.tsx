@@ -21,6 +21,7 @@ import type { HomeScreen } from "@/lib/web/home";
 import type { Ledger } from "@/lib/web/ledger";
 import type { SettingsBudgets, SettingsGoals, SettingsBank } from "@/lib/web/secondary-read-models";
 import { useOwnedSettingsData } from "@/app/settings/lazy-settings-data";
+import { fitTime, timeBounds, type SlotKey } from "@/lib/reminders/slot-range";
 
 const TIMEZONES = [
   "Africa/Accra",
@@ -243,7 +244,8 @@ export function SettingsView({
                   enabled={form.morningEnabled}
                   time={form.morningTime}
                   onEnabled={(value) => update("morningEnabled", value)}
-                  onTime={(value) => update("morningTime", value)}
+                  onTime={(value) => update("morningTime", fitTime("morning", value))}
+                  slot="morning"
                 />
                 <Reminder
                   label="Commute"
@@ -251,7 +253,8 @@ export function SettingsView({
                   enabled={form.commuteEnabled}
                   time={form.commuteTime}
                   onEnabled={(value) => update("commuteEnabled", value)}
-                  onTime={(value) => update("commuteTime", value)}
+                  onTime={(value) => update("commuteTime", fitTime("commute", value))}
+                  slot="commute"
                 />
                 <Reminder
                   label="Evening review"
@@ -259,7 +262,8 @@ export function SettingsView({
                   enabled={form.eveningEnabled}
                   time={form.eveningTime}
                   onEnabled={(value) => update("eveningEnabled", value)}
-                  onTime={(value) => update("eveningTime", value)}
+                  onTime={(value) => update("eveningTime", fitTime("evening", value))}
+                  slot="evening"
                 />
               </div>
               {saveBar}
@@ -334,6 +338,7 @@ function Reminder({
   description,
   enabled,
   time,
+  slot,
   onEnabled,
   onTime,
 }: {
@@ -341,6 +346,7 @@ function Reminder({
   description: string;
   enabled: boolean;
   time: string;
+  slot: SlotKey;
   onEnabled: (value: boolean) => void;
   onTime: (value: string) => void;
 }) {
@@ -375,6 +381,7 @@ function Reminder({
         type="time"
         value={time}
         disabled={!enabled}
+        {...timeBounds(slot)}
         onChange={(event) => onTime(event.target.value)}
         style={{ width: "8rem", flexShrink: 0 }}
       />

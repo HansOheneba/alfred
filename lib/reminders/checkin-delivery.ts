@@ -2,6 +2,7 @@ import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
 import { sendCheckinPush, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
+import { fitMinute } from "@/lib/reminders/slot-range";
 import { checkinText, dueCheckin, localMinute, slotClock, SLOT_NAMES, type CheckinChannel, type CheckinOwner, type DueCheckin } from "@/lib/reminders/checkins";
 import type { ReminderKind } from "@/lib/reminders/due";
 import { query } from "@/lib/supabase/connection";
@@ -32,9 +33,10 @@ const ownerFrom = (row: OwnerRow, senders: CheckinSenders): CheckinOwner => ({
   timezone: row.timezone,
   strength: row.reminder_strength,
   slots: [
-    { slot: "morning", enabled: row.morning_enabled, minute: row.morning_minute },
-    { slot: "commute", enabled: row.commute_enabled, minute: row.commute_minute },
-    { slot: "evening", enabled: row.evening_enabled, minute: row.evening_minute },
+    // A time saved outside its part of the day (an old 8:30 afternoon) goes out at the nearest time inside it.
+    { slot: "morning", enabled: row.morning_enabled, minute: fitMinute("morning", row.morning_minute) },
+    { slot: "commute", enabled: row.commute_enabled, minute: fitMinute("commute", row.commute_minute) },
+    { slot: "evening", enabled: row.evening_enabled, minute: fitMinute("evening", row.evening_minute) },
   ],
   chatId: senders.telegram && row.chat_id ? Number(row.chat_id) : null,
   hasPush: Boolean(senders.push) && row.has_push,
@@ -176,4 +178,9 @@ export async function nothingToLog(settings: SupabaseSettings, ownerId: string, 
     "insert into public.checkin_nothing_logged (owner_id, local_date, slot) values ($1::uuid, $2::date, $3) on conflict (owner_id, local_date, slot) do nothing",
     [ownerId, date, latest.slot],
   );
+}
+
+/** For tests: how a saved row becomes the times Alfred sends at. */
+export function checkinOwnerForTest(minutes: { morning_minute: number; commute_minute: number; evening_minute: number }): CheckinOwner {
+  return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", reminder_strength: "persistent", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
 }

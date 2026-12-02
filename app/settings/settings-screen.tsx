@@ -22,6 +22,7 @@ import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
+import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
 type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "feedback";
 
@@ -780,9 +781,9 @@ function Radios<T extends string>({ label, value, options, onPick, disabled = fa
 }
 
 const CHECK_INS = [
-  { key: "morning", label: "Morning", enabled: "morningEnabled", time: "morningTime", icon: "sun-horizon" },
-  { key: "afternoon", label: "Afternoon", enabled: "commuteEnabled", time: "commuteTime", icon: "sun" },
-  { key: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime", icon: "moon-stars" },
+  { key: "morning", slot: "morning", label: "Morning", enabled: "morningEnabled", time: "morningTime", icon: "sun-horizon" },
+  { key: "afternoon", slot: "commute", label: "Afternoon", enabled: "commuteEnabled", time: "commuteTime", icon: "sun" },
+  { key: "evening", slot: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime", icon: "moon-stars" },
 ] as const;
 
 /** "19:00" as "7:00 PM". */
@@ -872,7 +873,7 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
                   <span className="label" id={`${item.key}-label`}>{item.label}</span>
                   <label className="time">
                     <span>{clock(times[item.time])}</span>
-                    <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: event.target.value }); }} />
+                    <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
                   </label>
                 </span>
                 <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled] && !off} disabled={off} className="switch-button" onClick={() => void change({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>

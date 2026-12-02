@@ -105,13 +105,13 @@ describe("confirmed preference management", () => {
       expect(result.text).toContain("AM or PM");
     }
     expect(await ctx.store.listPendingActions(OWNER)).toEqual([]);
-    const result = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { morningEnabled: true, morningTime: "8 pm" } }, ctx);
+    const result = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { eveningEnabled: true, eveningTime: "9 pm" } }, ctx);
     expect(result.kind).toBe("confirm");
-    expect(result.text).toContain('Morning time: "08:00" → "20:00"');
+    expect(result.text).toContain('Evening time: "20:00" → "21:00"');
     expect(result.text).toContain("Africa/Accra");
     expect(result.text).toContain("does not guarantee delivery");
     expect((await executePreferenceManagement(await pending(ctx), ctx)).text).toContain("Saved those check-in preferences");
-    expect((await preferences.readReminders(OWNER)).values).toEqual({ ...initialReminders, morningEnabled: true, morningTime: "20:00" });
+    expect((await preferences.readReminders(OWNER)).values).toEqual({ ...initialReminders, eveningEnabled: true, eveningTime: "21:00" });
     expect(normaliseReminderTime("12 am")).toBe("00:00");
     expect(normaliseReminderTime("12 pm")).toBe("12:00");
   });
