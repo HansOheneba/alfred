@@ -2,7 +2,7 @@ import { Link, Text } from "@react-email/components";
 import type { ReactNode } from "react";
 
 import { APP_URL, SITE_URL } from "@/lib/config";
-import { AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
+import { AlfredEmailFrame, EmailButton, keepColour, StayWhite, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
 export const INVITE_EMAIL_SUBJECT = "You’re in: your Alfred invite";
 
@@ -48,11 +48,12 @@ function Bubble({ mine, children }: { mine: boolean; children: ReactNode }) {
                   <td
                     style={{
                       backgroundColor: mine ? color.accent : color.paper,
+                      backgroundImage: mine ? keepColour(color.accent) : undefined,
                       borderRadius: mine ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
                       padding: "10px 14px",
                     }}
                   >
-                    <Text style={text({ fontSize: "15px", lineHeight: "21px", color: mine ? color.onAccent : color.ink })}>{children}</Text>
+                    <Text style={text({ fontSize: "15px", lineHeight: "21px", color: mine ? color.onAccent : color.ink })}>{mine ? <StayWhite>{children}</StayWhite> : children}</Text>
                   </td>
                 </tr>
               </tbody>

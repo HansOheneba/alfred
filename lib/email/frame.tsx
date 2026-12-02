@@ -26,6 +26,26 @@ export const emailColor = {
   onAccentSoft: "#e4dafb",
 } as const;
 
+/**
+ * Gmail's dark mode flips plain colours (purple turns pale) but leaves
+ * background images alone, so purple surfaces also carry it as a one-colour gradient.
+ */
+export const keepColour = (colour: string) => `linear-gradient(${colour}, ${colour})`;
+
+/**
+ * Keeps white text white in Gmail's dark mode. Gmail flips the text colour;
+ * these two blend layers flip it back. Only Gmail matches the `u + .body` rule.
+ */
+export function StayWhite({ children }: { children: ReactNode }) {
+  return (
+    <span className="gmail-screen" style={{ display: "inline" }}>
+      <span className="gmail-difference" style={{ display: "inline" }}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
 export const emailText = (style: CSSProperties): CSSProperties => ({ margin: 0, fontFamily: emailFont, ...style });
 
 /** A padded block inside the card. Phones get narrower side padding. */
@@ -46,6 +66,7 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
         display: "inline-block",
         marginTop: "24px",
         backgroundColor: emailColor.accent,
+        backgroundImage: keepColour(emailColor.accent),
         color: emailColor.onAccent,
         fontFamily: emailFont,
         fontSize: "16px",
@@ -56,7 +77,7 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
         textDecoration: "none",
       }}
     >
-      {children}
+      <StayWhite>{children}</StayWhite>
     </Button>
   );
 }
@@ -85,6 +106,8 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
         <meta name="supported-color-schemes" content="light" />
         <title>{title}</title>
         <style>{`
+          u + .body .gmail-screen { background: #000000; mix-blend-mode: screen; }
+          u + .body .gmail-difference { background: #000000; mix-blend-mode: difference; }
           @media only screen and (max-width: 480px) {
             .alfred-hero { padding: 40px 20px 36px !important; }
             .alfred-inner { padding-left: 20px !important; padding-right: 20px !important; }
@@ -92,7 +115,7 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
           }
         `}</style>
       </Head>
-      <Body style={{ margin: 0, padding: "32px 12px", backgroundColor: color.page }}>
+      <Body className="body" style={{ margin: 0, padding: "32px 12px", backgroundColor: color.page }}>
         <Preview>{preview}</Preview>
         <Container style={{ maxWidth: "520px", width: "100%", margin: "0 auto" }}>
           <Section style={{ backgroundColor: color.paper, borderRadius: "28px", overflow: "hidden", border: `1px solid ${color.line}` }}>
@@ -117,10 +140,10 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
                 </tbody>
               </table>
               <Heading as="h1" className="alfred-title" style={emailText({ margin: "24px 0 0", fontSize: "34px", lineHeight: "40px", fontWeight: 700, color: color.onAccent })}>
-                {heading}
+                <StayWhite>{heading}</StayWhite>
               </Heading>
               {subheading ? (
-                <Text style={emailText({ margin: "10px 0 0", fontSize: "17px", lineHeight: "25px", color: color.onAccentSoft })}>{subheading}</Text>
+                <Text style={emailText({ margin: "10px 0 0", fontSize: "17px", lineHeight: "25px", color: color.onAccentSoft })}><StayWhite>{subheading}</StayWhite></Text>
               ) : null}
             </Section>
 
