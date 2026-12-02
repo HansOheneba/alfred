@@ -24,7 +24,7 @@ describe("Alfred conversation", () => {
     await runUpdate(textUpdate(2, 42, "/help"), deps);
     const [welcome, help] = telegram.sent.map((sent) => sent.text);
     expect(welcome).toContain("Good to meet you. I'm Alfred. I keep track of what you spend and earn");
-    expect(welcome).toContain("connect your bank texts in Settings → Bank messages");
+    expect(welcome).not.toContain("Bank messages");
     expect(welcome).toContain("Spent GH₵50 on lunch");
     expect(help).not.toContain("Good to meet you");
     expect(help).toContain("Spent GH₵50 on lunch");
