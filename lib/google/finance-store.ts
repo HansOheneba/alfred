@@ -554,13 +554,13 @@ export function createGoogleFinanceStore(input: {
         });
       });
     },
-    getPendingAction(actionId) {
+    getPendingAction(actionId, ownerId) {
       return enqueue(async () => {
         await ensureReadyUnqueued();
         const rows = await readSheet("pending");
         for (const row of rows) {
           const [id, userId, chatId, actionType, payloadJson, status, expiresAt, createdAt] = row.cells;
-          if (id !== actionId || !isPendingStatus(status)) continue;
+          if (id !== actionId || !isPendingStatus(status) || (ownerId !== undefined && userId !== ownerId)) continue;
           const record: PendingActionRecord = {
             actionId: id,
             userId,
@@ -594,11 +594,11 @@ export function createGoogleFinanceStore(input: {
         return { ...row, rowNumber };
       });
     },
-    updatePendingAction(actionId, patch) {
+    updatePendingAction(actionId, patch, ownerId) {
       return enqueue(async () => {
         await ensureReadyUnqueued();
         const rows = await readSheet("pending");
-        const current = rows.find((row) => row.cells[0] === actionId);
+        const current = rows.find((row) => row.cells[0] === actionId && (ownerId === undefined || row.cells[1] === ownerId));
         if (!current || !isPendingStatus(current.cells[5] ?? "")) {
           throw new SheetsError("missing_row", "Pending action was not found.");
         }

@@ -529,12 +529,13 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       return rows.map(pendingFrom);
     },
 
-    async getPendingAction(actionId) {
+    async getPendingAction(actionId, ownerId) {
       const rows = await query<PendingRow>(
         settings,
         `select id, action_id, coalesce(owner_id::text, user_id) as user_id, chat_id, action_type, payload_json, status, expires_at, created_at
-         from public.pending_actions where action_id = $1`,
-        [actionId],
+         from public.pending_actions
+         where action_id = $1 and ($2::text is null or coalesce(owner_id::text, user_id) = $2::text)`,
+        [actionId, ownerId ?? null],
       );
       return rows[0] ? pendingFrom(rows[0]) : null;
     },
@@ -553,12 +554,13 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       return { ...row, rowNumber: Number(id) };
     },
 
-    async updatePendingAction(actionId, patch) {
+    async updatePendingAction(actionId, patch, ownerId) {
       const current = await query<PendingRow>(
         settings,
         `select id, action_id, coalesce(owner_id::text, user_id) as user_id, chat_id, action_type, payload_json, status, expires_at, created_at
-         from public.pending_actions where action_id = $1`,
-        [actionId],
+         from public.pending_actions
+         where action_id = $1 and ($2::text is null or coalesce(owner_id::text, user_id) = $2::text)`,
+        [actionId, ownerId ?? null],
       );
       const row = current[0];
       if (!row) throw new SheetsError("missing_row", "Pending action was not found.");
@@ -567,8 +569,8 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       next.payloadJson = patch.payloadJson ?? next.payloadJson;
       await query(
         settings,
-        "update public.pending_actions set status = $2, payload_json = $3 where action_id = $1",
-        [actionId, next.status, next.payloadJson],
+        "update public.pending_actions set status = $2, payload_json = $3 where id = $1",
+        [row.id, next.status, next.payloadJson],
       );
       return next;
     },

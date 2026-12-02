@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null) }));
+vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: mocks.refused }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
@@ -41,6 +42,14 @@ describe("/api/checkins", () => {
     expect((await POST(post({ answer: "everything" }))).status).toBe(400);
     mocks.user.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
+    expect(mocks.quiet).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone signed in who was never invited", async () => {
+    mocks.user.mockResolvedValue({ id: "00000000-0000-4000-8000-000000000009" });
+    mocks.refused.mockResolvedValueOnce(Response.json({ ok: false }, { status: 403 }));
+    const response = await POST(new Request("https://alfred.test/api/checkins", { method: "POST", headers: { origin: "https://alfred.test", "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing" }) }));
+    expect(response.status).toBe(403);
     expect(mocks.quiet).not.toHaveBeenCalled();
   });
 });

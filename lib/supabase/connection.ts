@@ -4,6 +4,7 @@ import { Pool, types, type PoolClient, type QueryResultRow } from "pg";
 
 import { ALFRED_SUPABASE_HOST, type SupabaseSettings } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
+import { SUPABASE_ROOT_CA } from "@/lib/supabase/root-ca";
 
 types.setTypeParser(1082, (value) => value);
 
@@ -70,7 +71,8 @@ function poolFor(settings: SupabaseSettings, address: string, port: number): Poo
     // queue. The outer bound below keeps new connection attempts at two seconds,
     // while a healthy saturated pool can use the full acquisition budget.
     connectionTimeoutMillis: ACQUISITION_BUDGET_MS,
-    ssl: { rejectUnauthorized: false, servername: settings.host },
+    // Connects by IP address, so the certificate is checked against the pooler's name.
+    ssl: { ca: SUPABASE_ROOT_CA, rejectUnauthorized: true, servername: settings.host },
   });
   const entry: PoolEntry = { pool, settings: { ...settings }, address, port, retired: false, acquiredClients: new Set() };
   // totalCount includes clients whose handshake has not finished. Only acquire

@@ -115,9 +115,9 @@ export async function proposeLabels(ctx: ActionContext, proposals: Proposal[], p
   for (const message of usable) {
     const earlier = await openLabelProposal(ctx, message.message.id);
     if (!earlier) continue;
-    await ctx.store.updatePendingAction(earlier.actionId, { status: "cancelled" });
+    await ctx.store.updatePendingAction(earlier.actionId, { status: "cancelled" }, ctx.profile.profileId);
     // The person changed Alfred's reading: the old one and what replaced it are a lesson.
-    const before = await ctx.store.getPendingAction(earlier.actionId);
+    const before = await ctx.store.getPendingAction(earlier.actionId, ctx.profile.profileId);
     let proposed: unknown = [];
     try { proposed = (JSON.parse(before?.payloadJson ?? "{}") as { items?: unknown }).items ?? []; } catch { proposed = []; }
     await remember(ctx.learning, (log) => log.correction({ ownerId: profile.profileId, bankMessageId: message.message.id, kind: "edit", userText: said, proposed, final: items }));
