@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   allow: vi.fn(),
 }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
+vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: async () => null }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }), getDatabaseSettings: () => ({}) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));

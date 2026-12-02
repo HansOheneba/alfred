@@ -37,13 +37,13 @@ export async function decidePending(
   input: { decision: Decision; actionId: string; chatId: string | null },
   ctx: ActionContext,
 ): Promise<Settled> {
-  const pending = await ctx.store.getPendingAction(input.actionId);
+  const pending = await ctx.store.getPendingAction(input.actionId, ctx.profile.profileId);
   if (!pending || pending.userId !== ctx.profile.profileId || (input.chatId !== null && pending.chatId !== input.chatId)) {
     return { text: "That confirmation isn't for this chat." };
   }
   if (pending.actionType === "account_rule_command") return { text: `Account rules require their explicit command. Use /rule confirm ${pending.actionId} or /rule cancel ${pending.actionId} in the original chat.` };
   if (Date.parse(pending.expiresAt) <= ctx.now.getTime() && pending.status === "pending") {
-    await ctx.store.updatePendingAction(pending.actionId, { status: "expired" });
+    await ctx.store.updatePendingAction(pending.actionId, { status: "expired" }, ctx.profile.profileId);
     return { text: "That confirmation expired. Send the request again. Nothing was changed." };
   }
   if (pending.status === "completed") return { text: "That was already confirmed." };
@@ -63,23 +63,23 @@ export async function decidePending(
       kind: input.decision === "confirm" ? "yes" : "reject", userText: null, proposed: items, final: input.decision === "confirm" ? items : null }));
   }
   if (input.decision === "cancel") {
-    await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" });
+    await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" }, ctx.profile.profileId);
     return { text: "Cancelled. Nothing was changed." };
   }
   const payload = pendingPayloadSchema.safeParse(raw);
   if (!payload.success || payload.data.type !== pending.actionType) {
-    await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" });
+    await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" }, ctx.profile.profileId);
     return { text: "That confirmation is no longer valid. Nothing was changed." };
   }
-  await ctx.store.updatePendingAction(pending.actionId, { status: "processing" });
+  await ctx.store.updatePendingAction(pending.actionId, { status: "processing" }, ctx.profile.profileId);
   try {
     if (payload.data.type === "offer") {
       const done = await doOffer(offeredActions(payload.data.actions), ctx, String(pending.chatId));
-      await ctx.store.updatePendingAction(pending.actionId, { status: "completed" });
+      await ctx.store.updatePendingAction(pending.actionId, { status: "completed" }, ctx.profile.profileId);
       return done;
     }
     const confirmed = await executeConfirmed(payload.data, ctx);
-    await ctx.store.updatePendingAction(pending.actionId, { status: "completed" });
+    await ctx.store.updatePendingAction(pending.actionId, { status: "completed" }, ctx.profile.profileId);
     return { text: confirmed.text, context: confirmed.context, ...(confirmed.receipts?.length ? { receipts: confirmed.receipts } : {}) };
   } catch (error) {
     // A failed save mustn't leave the confirmation stuck half-done, where a second
@@ -87,7 +87,7 @@ export async function decidePending(
     // tried again. An offer's own confirmation is the one left open instead, and
     // filing several payments may have saved some, so those are closed.
     const retry = payload.data.type !== "offer" && payload.data.type !== "label_payments";
-    await ctx.store.updatePendingAction(pending.actionId, { status: retry ? "pending" : "cancelled" }).catch(() => undefined);
+    await ctx.store.updatePendingAction(pending.actionId, { status: retry ? "pending" : "cancelled" }, ctx.profile.profileId).catch(() => undefined);
     throw error;
   }
 }

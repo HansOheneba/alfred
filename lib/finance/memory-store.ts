@@ -211,8 +211,8 @@ export class MemoryFinanceStore implements FinanceStore {
     return this.pending.filter((item) => item.userId === userId).map(clone);
   }
 
-  async getPendingAction(actionId: string): Promise<PendingActionRecord | null> {
-    const record = this.pending.find((item) => item.actionId === actionId);
+  async getPendingAction(actionId: string, ownerId?: string): Promise<PendingActionRecord | null> {
+    const record = this.pending.find((item) => item.actionId === actionId && (ownerId === undefined || item.userId === ownerId));
     return record ? clone(record) : null;
   }
 
@@ -225,8 +225,9 @@ export class MemoryFinanceStore implements FinanceStore {
   async updatePendingAction(
     actionId: string,
     patch: Partial<Pick<PendingActionRecord, "status" | "payloadJson">>,
+    ownerId?: string,
   ): Promise<PendingActionRecord> {
-    const record = this.pending.find((item) => item.actionId === actionId);
+    const record = this.pending.find((item) => item.actionId === actionId && (ownerId === undefined || item.userId === ownerId));
     if (!record) throw new SheetsError("missing_row", "Pending action was not found.");
     Object.assign(record, patch);
     return clone(record);

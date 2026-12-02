@@ -69,11 +69,13 @@ export interface FinanceStore {
     >,
   ): Promise<SavingsGoalRecord>;
   listPendingActions(userId: string): Promise<PendingActionRecord[]>;
-  getPendingAction(actionId: string): Promise<PendingActionRecord | null>;
+  /** With ownerId, only that person's action is found; every app caller passes it. */
+  getPendingAction(actionId: string, ownerId?: string): Promise<PendingActionRecord | null>;
   appendPendingAction(row: NewPendingAction): Promise<PendingActionRecord>;
   updatePendingAction(
     actionId: string,
     patch: Partial<Pick<PendingActionRecord, "status" | "payloadJson">>,
+    ownerId?: string,
   ): Promise<PendingActionRecord>;
 }
 
