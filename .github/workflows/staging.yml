@@ -116,14 +116,27 @@ jobs:
             vercel alias set "$URL" "$address" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
           done
 
-      # Signed out, the chat API answers 401, and the health check answers 200
-      # only when the database is reachable and up to date.
+      # Vercel keeps staging behind its sign-in; the project's bypass secret
+      # (the one in the staging secret link) lets the check through. Signed
+      # out, the chat API answers 401, and the health check answers 200 only
+      # when the database is reachable and up to date.
       - name: Check staging
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
+          bypass=$(curl --silent --fail --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT?slug=$VERCEL_SCOPE" \
+            | jq -r '.protectionBypass // {} | to_entries[] | select(.value.scope == "automation-bypass") | .key' | head -n 1)
+          if [ -z "$bypass" ]; then
+            echo "::error::The Vercel project has no Protection Bypass for Automation secret, so staging can't be checked."
+            exit 1
+          fi
+          echo "::add-mask::$bypass"
           sleep 15
-          chat=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$STAGING_APP_URL/api/chat")
-          health=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$STAGING_APP_URL/api/health")
-          website=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$STAGING_SITE_URL/")
+          get() { curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 --header "x-vercel-protection-bypass: $bypass" "$1"; }
+          chat=$(get "$STAGING_APP_URL/api/chat")
+          health=$(get "$STAGING_APP_URL/api/health")
+          website=$(get "$STAGING_SITE_URL/")
           if [ "$chat" != "401" ] || [ "$health" != "200" ] || [ "$website" != "200" ]; then
             echo "::error::Staging answered chat $chat, health $health, website $website; expected 401, 200 and 200."
             exit 1
