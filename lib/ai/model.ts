@@ -5,7 +5,7 @@ import { buildSystemPromptParts, type RecentTransaction } from "@/lib/ai/prompts
 import { LIMITS, type ModelSettings } from "@/lib/config";
 import { alertOperator } from "@/lib/ai/operator-alert";
 import { AiError } from "@/lib/errors";
-import { logError } from "@/lib/log";
+import { logError, logInfo } from "@/lib/log";
 import type { CategoryRecord } from "@/lib/finance/types";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { zonedYmd } from "@/lib/finance/dates";
@@ -83,8 +83,10 @@ export async function interpretMessage(
   const messages: ChatMessage[] = [{ role: "system", content: stable }, { role: "system", content: perTurn }, ...conversationTurns(request.history ?? []), { role: "user", content: userText }];
   let first = "";
   let words = "";
+  const switching = turnSettings.model !== settings.model;
   try {
-    first = await complete(turnSettings, messages, {}, fetchImpl);
+    // A brief overload or rate limit is tried again after a pause, so the person never has to resend.
+    first = await withBackoff(() => complete(turnSettings, messages, {}, fetchImpl), turnSettings.model, switching);
   } catch (error) {
     if (outage(error)) return afterOutage(error, settings, turnSettings, messages, today, fetchImpl);
     if (!(error instanceof AiError) || error.code !== "invalid") throw error;
@@ -116,9 +118,15 @@ export async function interpretMessage(
   const retry = await attempt(turnSettings, retryMessages, {}, today, fetchImpl, complete);
   if (retry.success) return retry.data;
   // A last try on the everyday model, when this turn asked for a different one.
-  if (turnSettings.model !== settings.model) {
+  if (switching) {
     const fallback = await attempt(settings, messages, {}, today, fetchImpl, complete);
     if (fallback.success) return fallback.data;
+  } else if (words) {
+    // Plain words twice is usually a passing slip: one fresh try after a pause, from the person's own message.
+    logInfo("ai_retry", { code: "plain_words", attempt: 2, model: settings.model });
+    await pause(OUTAGE_PAUSE_MS);
+    const fresh = await attempt(settings, messages, {}, today, fetchImpl, complete);
+    if (fresh.success) return fresh.data;
   }
   // The schema issue (field paths and messages, never the user's words) is what the logs need to explain a fallback.
   throw new AiError("invalid", `Claude returned an invalid finance action (${retry.issue}).`);
@@ -145,14 +153,44 @@ function outage(error: unknown): error is AiError {
 /** A pause before retrying a model that just failed, long enough for a brief overload to pass. */
 export const OUTAGE_PAUSE_MS = 800;
 
+/** The pauses before each retry of a model that's overloaded or down: about 0.8s, then 2s. */
+export const BACKOFF_MS = [OUTAGE_PAUSE_MS, 2_000];
+
+/** A rate limit is tried once more, after a longer pause. */
+export const RATE_LIMIT_PAUSE_MS = 1_500;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Runs a model call, trying again with growing pauses when it fails for a reason that passes: an overload
+ * or outage (twice, unless the turn can move to the everyday model instead) or a rate limit (once). Each
+ * retry is logged with its cause. A timeout isn't retried: it has already used most of the time a reply has.
+ */
+async function withBackoff<T>(call: () => Promise<T>, model: string, switching: boolean): Promise<T> {
+  let unavailable = 0, limited = 0;
+  for (;;) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof AiError)) throw error;
+      const wait = error.code === "rate_limit" && limited < 1 ? RATE_LIMIT_PAUSE_MS
+        : error.code === "unavailable" && !switching && unavailable < BACKOFF_MS.length ? BACKOFF_MS[unavailable] : null;
+      if (wait === null) throw error;
+      if (error.code === "rate_limit") limited += 1; else unavailable += 1;
+      logInfo("ai_retry", { code: error.code, attempt: limited + unavailable + 1, model, cause: error.message });
+      await pause(wait);
+    }
+  }
+}
+
 /** How long a second try may take, so both fit in one request with time left for the reply. */
 const SECOND_TRY_MS = 15_000;
 
 /**
- * One more try after Claude failed or timed out: on the everyday model when
- * the turn asked for a stronger one, otherwise the same model after a short
- * pause. A timeout on the everyday model already used most of the time
- * budget, so it isn't retried.
+ * After Claude failed or timed out: one more try on the everyday model when
+ * the turn asked for a stronger one. The everyday model was already retried
+ * with backoff, and a timeout on it used most of the time budget, so it gives up
+ * there with the cause logged.
  */
 async function afterOutage(
   error: AiError,
@@ -163,8 +201,11 @@ async function afterOutage(
   fetchImpl: typeof fetch,
 ): Promise<InterpretedAction> {
   const switching = turnSettings.model !== settings.model;
-  if (!switching && error.code === "timeout") throw error;
-  if (!switching) await new Promise((resolve) => setTimeout(resolve, OUTAGE_PAUSE_MS));
+  // The same model was already tried again with backoff; only a move to the everyday model is left.
+  if (!switching) {
+    logError("ai_gave_up", error);
+    throw error;
+  }
   const retry = await attempt(settings, messages, { timeoutMs: SECOND_TRY_MS }, today, fetchImpl);
   if (retry.success) return retry.data;
   throw new AiError("invalid", `Claude returned an invalid finance action (${retry.issue}).`);

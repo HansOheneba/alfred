@@ -206,6 +206,8 @@ const CHAT_SAVE_TALK = [
   // "I've noted the $20 spent", but not "I've noted you feel stressed".
   /\bI(?:'ve| have)(?: just| now| also)? noted\b(?:[^.!?\n]|\.(?=\d)){0,20}?(?:[$€£₵₦]|\b[A-Z]{3}\b|\d)/,
   /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
+  // "Got your lunch down again", "got the GH₵11 down".
+  /\bgot (?:your|the|my|both|all)\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
 
@@ -220,6 +222,17 @@ export function asksForConfirm(text: string): boolean {
 /** True when a chat reply says money was, is or will be saved. Only an action saves anything. */
 export function talksOfSaving(text: string): boolean {
   return CHAT_SAVE_TALK.some((pattern) => pattern.test(text));
+}
+
+/** A sentence that says something wasn't saved: "Nothing was saved.", "I couldn't save that". */
+const NEGATED = /\b(?:nothing|not|never|no longer|n't|couldn['’]t|didn['’]t|wasn['’]t|haven['’]t|isn['’]t|cannot|can['’]t|unable)\b|n['’]t\b/i;
+
+/**
+ * True when a reply tells the person something was saved, logged or added. Sentences that say
+ * it wasn't ("Nothing was saved") don't count; a question offering to save does.
+ */
+export function claimsSaved(text: string): boolean {
+  return text.split(/(?<=[.!?])\s+|\n+/).some((sentence) => !NEGATED.test(sentence) && talksOfSaving(sentence));
 }
 
 /**

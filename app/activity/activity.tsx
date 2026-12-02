@@ -10,7 +10,8 @@ import { ADD_FROM_ACTIVITY, AddPayment, PaymentForm, type PaymentChanges, type P
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
-import { dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
+import { announceLedgerChange } from "@/app/components/ledger-events";
+import { brief, dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
@@ -359,7 +360,7 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
         const name = dayName(day.date, today);
         return (
           <section key={day.date} aria-label={name}>
-            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>Total {signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span></header>
+            <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>Total {signed(day.net >= 0 ? "+" : "−", brief(Math.abs(day.net), currency))}</span></header>
             <ul>
               {day.rows.map((row) => {
                 const look = categoryLook(row.category, row.type);
@@ -393,15 +394,15 @@ function Side({ month, current, totals, where, currency }: { month: string; curr
     <aside className="side">
       <section className="card in-out" aria-label={`${monthName(month)} money in and out`}>
         <p>{current ? `${monthName(month)} so far` : monthName(month)}</p>
-        <div><i className="up"><Icon name="caret-up" /></i><span><small>Money in</small><b className="in">+{money(totals.income, currency)}</b></span></div>
-        <div><i className="down"><Icon name="caret-down" /></i><span><small>Money out</small><b className="out">{signed("−", money(totals.spent, currency))}</b></span></div>
+        <div><i className="up"><Icon name="caret-up" /></i><span><small>Money in</small><b className="in">{signed("+", brief(totals.income, currency))}</b></span></div>
+        <div><i className="down"><Icon name="caret-down" /></i><span><small>Money out</small><b className="out">{signed("−", brief(totals.spent, currency))}</b></span></div>
       </section>
       {bars.length ? (
         <section className="card where" aria-labelledby="activity-where">
           <h3 id="activity-where">Where it went</h3>
           {bars.map((item) => (
             <div key={item.category} className="bar" style={toneStyle(item.tone) as CSSProperties}>
-              <span><span>{item.category}</span><b>{money(item.minor, currency)}</b></span>
+              <span><span>{item.category}</span><b>{brief(item.minor, currency)}</b></span>
               <i><b style={{ width: `${(item.minor / biggest) * 100}%` }} /></i>
             </div>
           ))}
@@ -422,7 +423,7 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
             <header>
               <h2>{name}</h2>
               {name === "Today" || name === "Yesterday" ? <span className="date">{shortDate(day.date)}</span> : null}
-              <span className="net">Total {signed(day.net >= 0 ? "+" : "−", money(Math.abs(day.net), currency))}</span>
+              <span className="net">Total {signed(day.net >= 0 ? "+" : "−", brief(Math.abs(day.net), currency))}</span>
             </header>
             <ul className="card">
               {day.rows.map((row) => (
@@ -640,7 +641,7 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: L
     const response = await fetch("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id }) }).catch(() => null);
     const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     setBusy(false);
-    if (response?.ok && body?.ok) onDeleted();
+    if (response?.ok && body?.ok) { announceLedgerChange(); onDeleted(); }
     else setError(body?.text || "That payment couldn’t be removed.");
   };
   const lines: [string, ReactNode][] = [

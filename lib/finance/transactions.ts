@@ -1,5 +1,5 @@
 import type { UserProfile } from "@/lib/config";
-import { normalizeCategory, validateCategoryName } from "@/lib/finance/categories";
+import { categoryInWords, normalizeCategory, readCategories, validateCategoryName } from "@/lib/finance/categories";
 import { isSaneTransactionDate } from "@/lib/finance/dates";
 import { pickCategory } from "@/lib/finance/pick-category";
 import type { FinanceAction } from "@/lib/finance/schemas";
@@ -22,7 +22,7 @@ export function normalizeDrafts(
   for (const draft of drafts) {
     const owned = custom.filter(item => item.userId === profile.profileId);
     // A kind of spending that fits none of their categories gets its own; it's made when the payment is saved.
-    const known = normalizeCategory(draft.category, draft.transaction_type, owned);
+    const known = normalizeCategory(draft.category, draft.transaction_type, owned) ?? categoryInWords(draft.category, draft.transaction_type, owned);
     const otherKind = known ? undefined : owned.find((item) => item.type !== draft.transaction_type && item.name.toLowerCase() === draft.category.trim().toLowerCase());
     if (otherKind) return { ok: false, message: `${otherKind.name} is one of your ${otherKind.type === "income" ? "income" : "spending"} categories.` };
     const fresh = known ? null : validateCategoryName(draft.category, draft.transaction_type, owned);
@@ -95,7 +95,12 @@ export async function writeTransactions(input: {
         continue;
       }
       // Built-in categories need no lookup; anything else is found or made first.
+      // A name with a known word in it ("MTN shares") goes under that word's category instead of becoming a new one.
       let category = normalizeCategory(draft.category, draft.transactionType);
+      if (!category) {
+        const custom = await readCategories(input.store, input.userId);
+        category = normalizeCategory(draft.category, draft.transactionType, custom) ?? categoryInWords(draft.category, draft.transactionType, custom);
+      }
       if (!category) {
         const picked = await pickCategory({ store: input.store, userId: input.userId, raw: draft.category, type: draft.transactionType, createId: input.createId, now: input.now });
         if (!picked.ok) {

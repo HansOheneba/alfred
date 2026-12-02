@@ -5,6 +5,8 @@ import { handleBillManagement, executeBillManagement } from "@/lib/finance/bill-
 import { handleAccountManagement, executeAccountManagement, type AccountManagementStore } from "@/lib/accounts/management";
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
+import type { InlineButton } from "@/lib/telegram/client";
+import { askedMerchant, merchantQuestion, rememberedCategory } from "@/lib/finance/merchants";
 import type { UserProfile } from "@/lib/config";
 import { categoryList, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
@@ -62,7 +64,6 @@ import {
   formatMoneyLines,
   formatRangeLabel,
   formatSaved,
-  formatWriteResult,
   helpText,
   oneLine,
   safeChatReply,
@@ -83,7 +84,7 @@ function budgetReceipt(budget: BudgetRecord, previous: string | null): SaveRecei
   return { transactionId: budget.budgetId, item: budgetLine(budget), amount: budget.amount, currency: budget.currency, category: budget.category, date: budget.period, budget: { period: budget.period, previous } };
 }
 
-export type Delivery = DeliveryBody & { chart?: ChatChart; receipts?: SaveReceipt[] };
+export type Delivery = DeliveryBody & { chart?: ChatChart; receipts?: SaveReceipt[]; buttons?: InlineButton[][] };
 
 export function receiptsOf(saved: TransactionRecord[]): SaveReceipt[] {
   return saved.map((row) => ({ transactionId: row.transactionId, item: row.description, amount: row.amount, currency: row.currency, category: row.category, date: row.transactionDate }));
@@ -477,16 +478,32 @@ async function createTransactions(
   ctx: ActionContext,
 ): Promise<Delivery> {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
-  const prepared = await preparedDrafts(action, ctx);
+  const own = await listOwn(ctx);
+  // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
+  // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
+  const merchants = action.transactions.map((draft) => draft.transaction_type === "expense" ? askedMerchant(draft.description, draft.category) : null);
+  const remembered = merchants.map((merchant) => merchant ? rememberedCategory(merchant, own) : null);
+  const filed = { ...action, transactions: action.transactions.map((draft, index) => {
+    const merchant = merchants[index];
+    return merchant ? { ...draft, category: remembered[index] ?? merchant.likely } : draft;
+  }) };
+  const unasked = merchants.findIndex((merchant, index) => merchant && !remembered[index]);
+  const prepared = await preparedDrafts(filed, ctx);
   if (!prepared.ok) return { kind: "text", text: prepared.message };
   const { stated, drafts, normalized } = prepared;
-  // A save that matches one already saved the same day asks first, so a resent message doesn't count it twice.
-  const own = action.explicit ? await listOwn(ctx) : [];
+  // The same payment again on the same day is saved like any other, with a note and Undo, so a second
+  // lunch is never lost to a question; a resent message is already caught by its message id.
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];
   // Size is checked whatever else makes it ask, so a slip like an extra zero is always named on the card.
-  const big = unusuallyBig(drafts, action.explicit ? own : await listOwn(ctx));
-  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: repeats.length, big: big.length });
+  const big = unusuallyBig(drafts, own);
+  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: 0, big: big.length });
   normalized.drafts = drafts;
+  if (unasked !== -1 && !asks) {
+    const merchant = merchants[unasked]!;
+    const card = await saveConfirmation(ctx, `${merchant.name} → ${merchant.likely}?`, { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: normalized.drafts });
+    if (card.kind !== "confirm") return card;
+    return { kind: "text", ...merchantQuestion(merchant, card.actionId) };
+  }
   if (asks) {
     return saveConfirmation(
       ctx,
@@ -506,14 +523,19 @@ async function createTransactions(
     createId: ctx.createId,
     now: ctx.now,
   });
-  return { kind: "text", text: await loggedReply(ctx, result), context: savedContext(ctx, result.succeeded), receipts: receiptsOf(result.succeeded) };
+  const again = repeats.length && result.succeeded.length ? `\n\nYou'd already saved ${repeats.length === 1 ? "one like this" : "these"} today, so this is ${repeats.length === 1 ? "another" : "another set"}. Tap Undo if it was sent twice.` : "";
+  return { kind: "text", text: `${await loggedReply(ctx, result)}${again}`, context: savedContext(ctx, result.succeeded), receipts: receiptsOf(result.succeeded) };
 }
 
 async function loggedReply(
   ctx: ActionContext,
   result: { succeeded: TransactionRecord[]; failed: { description: string; message: string }[] },
 ): Promise<string> {
-  if (result.succeeded.length === 0) return formatWriteResult(result);
+  // Nothing written: say so plainly, with the reason, and offer to try again. Never a saved line.
+  if (result.succeeded.length === 0) {
+    const reason = result.failed[0]?.message.replace(/\s*(?:Nothing was (?:saved|changed)\.?)\s*$/i, "").trim();
+    return [`I couldn't save that${reason ? `: ${reason.replace(/\.$/, "")}` : ""}. Nothing was saved. Send it again and I'll try once more.`].join("");
+  }
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const lines = [formatSaved(result.succeeded, today)];
   const spent = result.succeeded.filter((item) => item.type === "expense");

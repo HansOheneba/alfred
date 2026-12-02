@@ -42,13 +42,14 @@ describe("last spends", () => {
 });
 
 describe("duplicate entries", () => {
-  it("asks before saving the same payment twice on one day", async () => {
+  it("saves the same payment twice on one day, noting it's another one", async () => {
     const { ctx, store } = setup();
     await save(ctx, { amount: "85.00", category: "Groceries", description: "Groceries" });
-    const again = await save(ctx, { amount: "85.00", category: "Groceries", description: "Groceries" });
-    expect(again.text).toContain("You already have this saved");
-    expect(again.text).toContain("Save it again?");
-    expect((await store.listTransactions("owner")).length).toBe(1);
+    const again = await save({ ...ctx, updateId: ctx.updateId + 1 }, { amount: "85.00", category: "Groceries", description: "Groceries" });
+    expect(again.kind).toBe("text");
+    expect(again.text).toContain("You'd already saved one like this today");
+    expect(again.receipts).toHaveLength(1);
+    expect((await store.listTransactions("owner")).length).toBe(2);
   });
 
   it("only counts the same day, amount, type and description", () => {

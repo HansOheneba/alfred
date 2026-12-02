@@ -35,6 +35,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { CHAT_REFRESH_EVENT, chatIsReadable, publishChatRead } from "@/app/chat/message-alerts";
 import type { Ledger } from "@/lib/web/ledger";
 import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
+import { onLedgerChange } from "@/app/components/ledger-events";
 
 import "./chat.css";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
@@ -399,6 +400,10 @@ export function ChatPanel({
     invalidateAfterChatOutcome(ledgerChanged, invalidateContext, refreshCategories);
     void emptyStatus.refresh(ledgerChanged);
   }, [invalidateContext, emptyStatus, refreshCategories]);
+  const afterOutcomeRef = useRef(afterOutcome);
+  useEffect(() => { afterOutcomeRef.current = afterOutcome; }, [afterOutcome]);
+  // A payment added, changed or removed from Activity leaves this month's totals stale, even while this screen is kept.
+  useEffect(() => onLedgerChange(() => afterOutcomeRef.current(true)), []);
 
   const publishThread = useCallback((payload: ThreadRefreshPayload) => {
     if (payload.paymentEntry !== undefined) publishPaymentEntry(payload.paymentEntry);

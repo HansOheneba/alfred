@@ -28,7 +28,9 @@ export const chatDecisionSchema = z
 /** A tapped answer button under a bank payment question. */
 export const chatChoiceSchema = z
   .object({
-    choice: z.string().regex(/^b:[0-9a-f-]{36}:(?:c\d|t|s|r|l|b|p|i)$/i),
+    choice: z.string().regex(/^b:[0-9a-f-]{36}:(?:c\d|t|s|r|l|b|p|i)$/i)
+      // Which category a merchant goes under: "m:<card>:Transport", or "*" for the full list.
+      .or(z.string().regex(/^m:[A-Za-z0-9_-]{1,80}:(?:\*|[\p{L}\p{N}][\p{L}\p{N} &'’().,/-]{0,39})$/iu)),
     clientId,
     replyToPayment,
   })
