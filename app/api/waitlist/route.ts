@@ -10,7 +10,7 @@ import { readFeedbackRecipients } from "@/lib/feedback/email";
 import { logError } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
-import { COUNT_WAITLIST, emailWaitlistJoin } from "@/lib/waitlist/email";
+import { emailWaitlistJoin, WAITING_LIST, type WaitingRow } from "@/lib/waitlist/email";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -53,10 +53,8 @@ export async function POST(request: Request): Promise<Response> {
       const token = result.token;
       const joinedAt = new Date();
       after(async () => {
-        const waiting = await query<{ count: number }>(settings, COUNT_WAITLIST, [])
-          .then((rows) => rows[0]?.count ?? null)
-          .catch(() => null);
-        const sent = await emailWaitlistJoin(resend, to, { email, token, joinedAt, waiting })
+        const waiting = await query<WaitingRow>(settings, WAITING_LIST, []).catch(() => null);
+        const sent = await emailWaitlistJoin(resend, to, { email, token, joinedAt }, waiting)
           .catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
         if (!sent.ok) logError("waitlist_email", new Error(sent.message));
       });
