@@ -154,7 +154,7 @@ describe("a vague word that isn't the only clue never asks", () => {
   });
 
   it.each([
-    ["chocolate bar 5", "Chocolate bar", "Food", "bar 20"],
+    ["I bought a chocolate bar for 5 at the mall", "Chocolate bar", "Food", "bar 20"],
     ["barber shop 30", "Barber shop", "Personal", "shop 20"],
     ["phone shop 400", "Phone shop", "Personal", "shop 20"],
     ["phone from the shop 900", "Phone from the shop", "Personal", "shop 20"],

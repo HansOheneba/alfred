@@ -87,7 +87,7 @@ type TurnOptions = { channel: Channel; excludeClientId?: string | null; replyToP
 export async function converse(text: string, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
   const started = Date.now();
   const seen: TurnSeen = { actions: [], model: null };
-  const said = await converseTurn(text, ctx, deps, options, seen);
+  const said = await converseTurn(text, { ...ctx, said: text }, deps, options, seen);
   const reply = await withoutRepeatedName(said, ctx, deps, options);
   await remember(ctx.learning, (log) => log.trace({
     ownerId: ctx.profile.profileId, channel: options.channel === "telegram" ? "telegram" : "web", actions: seen.actions, model: seen.model,

@@ -6,7 +6,7 @@ import { handleAccountManagement, executeAccountManagement, type AccountManageme
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
-import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory } from "@/lib/finance/merchants";
+import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
 import type { UserProfile } from "@/lib/config";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
@@ -180,6 +180,8 @@ export type ActionContext = {
   confirmTransactions: "auto" | "always";
   /** The turn is text read from a screenshot, which could carry words someone else wrote. */
   fromScreenshot?: boolean;
+  /** What they wrote this turn, so a vague word asks only when it's their only clue. */
+  said?: string;
   pendingTtlMs: number;
   createId: () => string;
   createActionId: () => string;
@@ -483,8 +485,12 @@ async function createTransactions(
   const own = await listOwn(ctx);
   // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
   // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
-  const merchants = action.transactions.map((draft) => draft.transaction_type === "expense" ? askedMerchant(draft.description, draft.category) : null);
-  const remembered = merchants.map((merchant) => merchant ? rememberedCategory(merchant, own) : null);
+  // A vague word ("bar 20") asks the same way when it's the only clue.
+  const custom = await readCategories(ctx.store, ctx.profile.profileId);
+  const merchants = action.transactions.map((draft) => draft.transaction_type !== "expense" ? null
+    : askedMerchant(draft.description, draft.category) ?? vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
+  const pending = merchants.some(Boolean) ? await ctx.store.listPendingActions(ctx.profile.profileId) : [];
+  const remembered = merchants.map((merchant) => merchant ? rememberedCategory(merchant, own, pending) : null);
   const filed = { ...action, transactions: action.transactions.map((draft, index) => {
     const merchant = merchants[index];
     return merchant ? { ...draft, category: remembered[index] ?? merchant.likely } : draft;
@@ -500,21 +506,20 @@ async function createTransactions(
   const big = unusuallyBig(drafts, own);
   const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: 0, big: big.length });
   normalized.drafts = drafts;
-  if (unasked !== -1 && !asks) {
-    const merchant = merchants[unasked]!;
-    const card = await saveConfirmation(ctx, merchantQuestion(merchant), { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: normalized.drafts });
-    return card.kind === "confirm" ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
-  }
-  if (asks) {
-    return saveConfirmation(
+  // A card shown for another reason (another currency, another day) still asks it, on its first line.
+  const question = unasked === -1 ? null : merchantQuestion(merchants[unasked]!);
+  if (question || asks) {
+    const card = await saveConfirmation(
       ctx,
-      asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts, big.length > 0),
+      !asks ? question! : asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts, big.length > 0, question),
       {
         type: "create_transaction",
         originUpdateId: String(ctx.updateId),
         transactions: normalized.drafts,
+        ...(question ? { asked: unasked } : {}),
       },
     );
+    return question && card.kind === "confirm" ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
   }
   const result = await writeTransactions({
     store: ctx.store,
@@ -1432,8 +1437,9 @@ function paidNote(notes: string): string {
   return paid ? ` (paid ${paid[1]})` : "";
 }
 
-function confirmCreateText(drafts: TransactionDraft[], big = false): string {
-  const lines = [big ? BIG_QUESTION : drafts.length === 1 ? "Save this?" : `Save these ${drafts.length} transactions?`];
+function confirmCreateText(drafts: TransactionDraft[], big = false, question: string | null = null): string {
+  const lines = big ? [BIG_QUESTION] : question ? [] : [drafts.length === 1 ? "Save this?" : `Save these ${drafts.length} transactions?`];
+  if (question) lines.unshift(question);
   drafts.forEach((draft, index) => {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(

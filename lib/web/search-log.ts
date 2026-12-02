@@ -3,6 +3,7 @@ import { z } from "zod";
 import { saveConfirmedNow } from "@/lib/finance/action-router";
 import { readCategories } from "@/lib/finance/categories";
 import { newTransactionId } from "@/lib/finance/ids";
+import { rememberedCategory } from "@/lib/finance/merchants";
 import { searchPayment, searchPaymentAction } from "@/lib/finance/search-payment";
 import { logError } from "@/lib/log";
 import { fail, type Owner } from "@/lib/web/api";
@@ -16,7 +17,8 @@ export const searchLogBody = z.union([
 export async function handleSearchLog(owner: Pick<Owner, "profile" | "store">, input: z.infer<typeof searchLogBody>, now = new Date(), createId: () => string = newTransactionId): Promise<Response> {
   try {
     const userId = owner.profile.profileId;
-    const payment = searchPayment(input.text, owner.profile.currency, await readCategories(owner.store, userId));
+    const [custom, rows, pending] = await Promise.all([readCategories(owner.store, userId), owner.store.listTransactions(userId), owner.store.listPendingActions(userId)]);
+    const payment = searchPayment(input.text, owner.profile.currency, custom, (word) => rememberedCategory(word, rows, pending));
     if ("preview" in input) return Response.json({ ok: true, payment });
     const action = payment ? searchPaymentAction(payment) : null;
     if (!payment || !action) return fail("That doesn't read as a payment. Add an amount and what it was for.", 400);

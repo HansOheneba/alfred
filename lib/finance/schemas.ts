@@ -364,6 +364,8 @@ export const pendingPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("create_transaction"),
     originUpdateId: z.string().regex(/^\d+$/),
     transactions: z.array(strictDraftSchema).min(1).max(LIMITS.maxTransactionsPerMessage),
+    /** The payment the card asks "Bar → Social?" about: the one its answer files, and remembers. */
+    asked: z.number().int().min(0).max(LIMITS.maxTransactionsPerMessage - 1).optional(),
   }),
   z.object({
     type: z.literal("delete_transaction"),
