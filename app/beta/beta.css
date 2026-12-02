@@ -595,3 +595,22 @@
 @media (prefers-reduced-motion: reduce) {
   .beta-hero-thread.is-playing > .beta-beat, .beta-done { animation: none; }
 }
+
+/* Privacy and Terms: one readable column in the site's type */
+.beta-legal { padding-block: 56px 32px; }
+.beta-legal article { max-width: 720px; }
+.beta-legal-updated { margin-top: 16px; font-size: 14px; line-height: 20px; color: var(--faint); }
+.beta-legal-intro { margin-top: 32px; font-size: 19px; line-height: 30px; color: var(--muted); }
+.beta-legal section { margin-top: 48px; }
+.beta-legal h2 { font-size: 24px; line-height: 32px; font-weight: 590; letter-spacing: -0.025em; }
+.beta-legal section p, .beta-legal section ul { margin-top: 12px; font-size: 16px; line-height: 26px; color: var(--muted); }
+.beta-legal section ul { display: flex; flex-direction: column; gap: 10px; padding-left: 20px; list-style: disc; }
+.beta-legal section li::marker { color: var(--faint); }
+.beta-legal b { font-weight: 590; color: var(--ink); }
+.beta-legal section a, .beta-legal-intro a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .beta-legal { padding-block: 32px 16px; }
+  .beta-legal section { margin-top: 36px; }
+  .beta-legal h2 { font-size: 20px; line-height: 28px; }
+}
+.beta-legal + .beta-footer { padding-top: 40px; }
