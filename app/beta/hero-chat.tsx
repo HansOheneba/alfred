@@ -35,9 +35,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", () => { window.clearTimeout(timer); reject(new Error("stopped")); }, { once: true });
   });
 
-/** Runs before first paint: when motion is allowed, the thread starts hidden instead of flashing the full chat. */
-export const HERO_CHAT_SCRIPT = `try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.betaAnim="1"}catch(e){}`;
-
 export function HeroChat() {
   const frame = useRef<HTMLElement>(null);
   // Starts with the whole conversation, so the page reads fully before scripts run and for reduced motion.

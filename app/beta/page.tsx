@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
-import { HERO_CHAT_SCRIPT, HeroChat } from "./hero-chat";
+import { HeroChat } from "./hero-chat";
+import { HERO_CHAT_SCRIPT } from "./hero-chat-script";
 import { AlfredBubble, CategoryBadge, Logo, PaymentRow, SiteIcon, WhereItWent, YouBubble, type MonthSlice, type SiteIconName } from "./parts";
 import { WaitlistForm } from "./waitlist-form";
 import "./beta.css";
