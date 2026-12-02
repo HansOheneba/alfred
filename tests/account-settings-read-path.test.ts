@@ -17,7 +17,7 @@ const completeAccount = () => ({ id: OWNER, telegram_ready: true, conversation_r
 const settingsRow = () => ({
   preferred_name: "Fictional reviewer", currency: "GHS", timezone: "Africa/Accra", communication_preference: "detailed",
   financial_goals: "A fictional savings goal", telegram_user_id: String(TELEGRAM), locked_at: new Date("2026-01-01T12:00:00Z"),
-  morning_enabled: true, commute_enabled: false, evening_enabled: true, morning_minute: 485, commute_minute: 540, evening_minute: 1200,
+  morning_enabled: true, commute_enabled: false, evening_enabled: true, morning_minute: 485, commute_minute: 780, evening_minute: 1200,
 });
 
 function expectOwnedRepair(calls: unknown[][]) {
@@ -123,7 +123,7 @@ describe("account settings read first and repair only missing companion rows", (
     expect(await loadAccountSettings(settings, OWNER)).toEqual({
       preferredName: "Fictional reviewer", currency: "GHS", timezone: "Africa/Accra", communicationPreference: "detailed",
       financialGoals: "A fictional savings goal", telegramUserId: String(TELEGRAM), telegramLocked: true,
-      morningEnabled: true, commuteEnabled: false, eveningEnabled: true, morningTime: "08:05", commuteTime: "09:00", eveningTime: "20:00",
+      morningEnabled: true, commuteEnabled: false, eveningEnabled: true, morningTime: "08:05", commuteTime: "13:00", eveningTime: "20:00",
     });
     expect(mocks.query).toHaveBeenCalledTimes(1);
     expect(mocks.query.mock.calls[0][1]).toMatch(/join public\.conversations\s+c\s+on\s+c\.owner_id\s*=\s*p\.id/i);

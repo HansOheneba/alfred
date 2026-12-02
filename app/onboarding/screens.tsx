@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bot } from "./bot";
 import { Icon, iconMarkup, reducedMotion, tile, type Cat } from "./parts";
 import type { IconName } from "./icons";
+import { fitTime, timeBounds, type SlotKey as RangeSlot } from "@/lib/reminders/slot-range";
+
+const SLOT_KEY: Record<string, RangeSlot> = { morning: "morning", afternoon: "commute", evening: "evening" };
 
 export type SlotKey = "morning" | "afternoon" | "evening";
 export type Slot = { key: SlotKey; name: string; time: string; on: boolean };
@@ -149,7 +152,7 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
             <div key={slot.key} className={`trow${slot.on ? "" : " offrow"}`} style={{ animationDelay: `${i * 70}ms` }}>
               <span className="tile" style={tile(SLOT_LOOK[slot.key].c)}><Icon name={SLOT_LOOK[slot.key].icon} /></span>
               <span className="n">{slot.name}</span>
-              <input type="time" value={slot.time} aria-label={`${slot.name} time`} onChange={(event) => { if (event.target.value) select(i, update(i, { time: event.target.value })); }} />
+              <input type="time" value={slot.time} aria-label={`${slot.name} time`} {...timeBounds(SLOT_KEY[slot.key])} onChange={(event) => { if (event.target.value) select(i, update(i, { time: fitTime(SLOT_KEY[slot.key], event.target.value) })); }} />
               <button type="button" className="tog" role="switch" aria-checked={slot.on} aria-label={`${slot.name} check-in`} onClick={() => update(i, { on: !slot.on })} />
             </div>
           ))}

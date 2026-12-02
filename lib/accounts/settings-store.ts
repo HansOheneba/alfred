@@ -6,6 +6,7 @@ import { parseTelegramUserId } from "@/lib/accounts/directory";
 import { findInvite } from "@/lib/auth/invites";
 import { query } from "@/lib/supabase/connection";
 import { convertSavedMoney } from "@/lib/money/convert";
+import { fitMinute, minuteFits, type SlotKey } from "@/lib/reminders/slot-range";
 
 export type AccountSettings = {
   preferredName: string;
@@ -43,6 +44,19 @@ export function formatMinute(minute: number): string {
   const hour = Math.floor(minute / 60);
   const rest = minute % 60;
   return `${String(hour).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+}
+
+/** What Settings shows: a time saved outside its part of the day shows as the nearest time inside it. */
+export function formatSlotMinute(slot: SlotKey, minute: number): string {
+  return formatMinute(fitMinute(slot, minute));
+}
+
+/** The three times as minutes, or null when one is unreadable or outside its part of the day. */
+export function slotMinutes(next: Pick<AccountSettings, "morningTime" | "commuteTime" | "eveningTime">): { morning: number; commute: number; evening: number } | null {
+  const morning = parseMinute(next.morningTime), commute = parseMinute(next.commuteTime), evening = parseMinute(next.eveningTime);
+  if (morning == null || commute == null || evening == null) return null;
+  if (!minuteFits("morning", morning) || !minuteFits("commute", commute) || !minuteFits("evening", evening)) return null;
+  return { morning, commute, evening };
 }
 
 export function parseMinute(value: string): number | null {
@@ -167,9 +181,9 @@ export async function loadAccountSettings(settings: SupabaseSettings, ownerId: s
     morningEnabled: row.morning_enabled,
     commuteEnabled: row.commute_enabled,
     eveningEnabled: row.evening_enabled,
-    morningTime: formatMinute(row.morning_minute),
-    commuteTime: formatMinute(row.commute_minute),
-    eveningTime: formatMinute(row.evening_minute),
+    morningTime: formatSlotMinute("morning", row.morning_minute),
+    commuteTime: formatSlotMinute("commute", row.commute_minute),
+    eveningTime: formatSlotMinute("evening", row.evening_minute),
   };
 }
 
@@ -178,12 +192,9 @@ export async function saveAccountSettings(
   ownerId: string,
   next: AccountSettings,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const morning = parseMinute(next.morningTime);
-  const commute = parseMinute(next.commuteTime);
-  const evening = parseMinute(next.eveningTime);
-  if (morning == null || commute == null || evening == null) {
-    return { ok: false, message: "Reminder times must use HH:MM." };
-  }
+  const minutes = slotMinutes(next);
+  if (!minutes) return { ok: false, message: "Morning is before noon, afternoon is 12 to 4 PM, and evening is after 5 PM." };
+  const { morning, commute, evening } = minutes;
   const current = await loadAccountSettings(settings, ownerId);
   const submitted = next.telegramUserId.trim();
   if (current.telegramLocked && submitted !== current.telegramUserId) {
