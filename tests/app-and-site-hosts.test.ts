@@ -40,13 +40,22 @@ describe("the website and the app on their own addresses", () => {
     expect((await visit("/settings", SITE, { method: "POST" })).headers.get("location")).toBeNull();
   });
 
-  it("takes someone signed in to the app, still signed in", async () => {
+  it("shows someone signed in the website too, and shares their sign-in with the app", async () => {
     const response = await visit("/", SITE, { cookie: `${SESSION}=base64-token; other=1` });
-    expect(response.headers.get("location")).toBe(`https://${APP}/`);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBe(`https://${SITE}/beta/member`);
     const set = response.headers.getSetCookie();
     expect(set).toContain(`${SESSION}=; Path=/; Max-Age=0; SameSite=Lax; Secure`);
     expect(set).toContain(`${SESSION}=base64-token; Domain=.${SITE}; Path=/; Max-Age=34560000; SameSite=Lax; Secure`);
     expect(set.some((line) => line.startsWith("other="))).toBe(false);
+    expect((await visit("/beta/member", SITE)).headers.get("location")).toBe(`https://${SITE}/`);
+    expect((await visit("/beta/member", APP)).headers.get("location")).toBe(`https://${SITE}/`);
+  });
+
+  it("takes someone signed in to the app from any app page, still signed in", async () => {
+    const response = await visit("/chat", SITE, { cookie: `${SESSION}=base64-token` });
+    expect(response.headers.get("location")).toBe(`https://${APP}/chat`);
+    expect(response.headers.getSetCookie()).toContain(`${SESSION}=base64-token; Domain=.${SITE}; Path=/; Max-Age=34560000; SameSite=Lax; Secure`);
   });
 
   it("sends /beta on the app to the website and leaves app pages alone", async () => {

@@ -66,6 +66,14 @@
 .beta-button:hover { background: var(--accent-strong); }
 .beta-button:active { transform: scale(0.97); }
 .beta-button:disabled { opacity: 0.7; cursor: default; }
+/* Open Alfred, in place of the email field for someone signed in. */
+.beta-member { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; max-width: 480px; }
+.beta-member-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.beta-button-large { height: 52px; padding: 0 28px; font-size: 16px; }
+.beta-button-secondary { background: var(--surface-2); color: var(--ink); }
+.beta-button-secondary:hover { background: var(--surface); }
+.beta-band .beta-button-secondary { background: color-mix(in srgb, var(--hero-ink) 14%, transparent); color: var(--hero-ink); }
+.beta-band .beta-button-secondary:hover { background: color-mix(in srgb, var(--hero-ink) 22%, transparent); }
 .beta :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .beta-logo {
