@@ -143,6 +143,21 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     ]);
   });
 
+  it("has Won't let go notifications open the full-screen check-in, every round", async () => {
+    await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
+    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
+    expect(push).toHaveBeenCalledTimes(2);
+    for (const call of push.mock.calls) expect(call[5]).toBe(true);
+  });
+
+  it("has Persistent notifications open Chat, as before", async () => {
+    await db.query("update public.reminder_preferences set reminder_strength='persistent' where owner_id=$1::uuid", [OWNER]);
+    await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
+    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
+    expect(push).toHaveBeenCalledTimes(2);
+    for (const call of push.mock.calls) expect(call[5]).toBe(false);
+  });
+
   it("stops once they log something after the check-in", async () => {
     await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
     expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?", strength: "wont_let_go" });
