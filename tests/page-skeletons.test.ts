@@ -1,14 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AccountsSkeleton, DashboardSkeleton, InvestmentsSkeleton, SettingsSectionSkeleton, SettingsSkeleton } from "@/app/components/page-skeletons";
+import { AccountsSkeleton, DashboardSkeleton, SettingsSectionSkeleton, SettingsSkeleton } from "@/app/components/page-skeletons";
 
 describe("financial page loading states", () => {
   it.each([
     ["overview", DashboardSkeleton],
     ["accounts", AccountsSkeleton],
     ["settings", SettingsSkeleton],
-    ["investments", InvestmentsSkeleton],
   ] as const)("keeps %s loading distinct from saved financial data or an actionable form", (_name, Component) => {
     const markup = renderToStaticMarkup(createElement(Component));
     expect(markup).toContain('role="status"');

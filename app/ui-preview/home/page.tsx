@@ -42,14 +42,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         }}
         budgets={setUp ? [budget("Food", 0, 120000), budget("Rent & home", 0, 250000), budget("Transport", 0, 40000), budget("Utilities", 0, 30000)] : fresh ? [] : [budget("Transport", 62000, 50000), budget("Food", 148000, 180000), budget("Eating out", 41000, 60000)]}
         recent={fresh ? [] : [row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("3", "2026-11-27", "expense", 100000, "Investment", "Databank MFund"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Utilities", "ECG prepaid"), row("6", "2026-11-25", "expense", 8500, "Eating out", "Chop Bar Osu")]}
-        investments={state === "investor" ? {
-          totalGhs: 46210, investedGhs: 40000, gainGhs: 6210, thisMonthGhs: 1000,
-          items: [
-            { id: "t", name: "Treasury bills", detail: "91-day · Government of Ghana", valueGhs: 20600, gainGhs: 1600 },
-            { id: "d", name: "Databank MFund", detail: "Unit trust", valueGhs: 15340, gainGhs: 2340 },
-            { id: "m", name: "MTN Ghana", detail: "GSE · 4,100 shares", valueGhs: 10270, gainGhs: 2270 },
-          ],
-        } : null}
         hasPayments={state === "started" || !fresh}
         steps={setupSteps({ rows: state === "started" ? [{ type: "income" }] : fresh ? [] : [{ type: "income" }, { type: "expense" }], budgetCount: setUp ? 4 : fresh ? 0 : 3 })}
       />
@@ -76,7 +68,6 @@ function Tracking() {
       budgets={[]}
       tracked={tracked}
       recent={[row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Food", "Shoprite")]}
-      investments={null}
       hasPayments
       steps={[]}
     />

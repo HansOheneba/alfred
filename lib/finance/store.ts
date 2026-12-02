@@ -50,6 +50,12 @@ export interface FinanceStore {
   listCategories?(userId: string): Promise<CategoryRecord[]>;
   /** Creates the category and optional first budget atomically; duplicate names reuse the category, but an existing budget rejects the whole write. */
   createCategory?(row: NewCategory, budget?: NewBudget): Promise<CategoryRecord>;
+  /**
+   * Removes one of the person's own categories in a single step. Its payments move to `moveTo`;
+   * each of its budgets moves there too unless that category already has one for the month.
+   * Returns how many payments moved, or null when the category wasn't theirs.
+   */
+  removeCategory?(userId: string, categoryId: string, moveTo: string, now: string): Promise<{ moved: number } | null>;
   saveBudget(row: NewBudget): Promise<BudgetRecord>;
   /** Removes one of the user's budgets. Returns false when it wasn't found. */
   deleteBudget(userId: string, budgetId: string, expected?: BudgetSnapshot): Promise<boolean>;

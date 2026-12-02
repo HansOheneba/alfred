@@ -5,7 +5,6 @@ import { loanBalances, type LoanStore } from "@/lib/finance/loans";
 import { formatAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import type { LookupQuery } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
-import type { InvestmentStore } from "@/lib/investments/store";
 import type { NotebookStore } from "@/lib/notebook/store";
 import type { PeopleStore } from "@/lib/people/store";
 
@@ -14,7 +13,6 @@ export type LookupDeps = {
   store: FinanceStore;
   bank?: BankStore | null;
   loans?: LoanStore | null;
-  investments?: InvestmentStore | null;
   notebook?: NotebookStore | null;
   people?: PeopleStore | null;
 };
@@ -70,16 +68,6 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
       const balances = loanBalances(await deps.loans.list(owner)).filter((item) => !person || item.person.toLowerCase().includes(person));
       if (balances.length === 0) return ["No loans recorded with anyone matching that."];
       return balances.map((item) => `${item.person}: owes you ${formatAmount(item.owed, item.currency)}; you owe them ${formatAmount(item.owe, item.currency)}`);
-    }
-    if (query.tool === "investments") {
-      if (!deps.investments) return ["Investments aren't available."];
-      const [list, values] = await Promise.all([deps.investments.list(owner), deps.investments.latestValues(owner)]);
-      const shown = list.filter((item) => !text || item.name.toLowerCase().includes(text));
-      if (shown.length === 0) return ["No investments matching that."];
-      return shown.map((item) => {
-        const value = values.filter((entry) => entry.investmentId === item.id).sort((left, right) => right.asOf.localeCompare(left.asOf))[0];
-        return `${item.name} (${item.kind}, ${item.currency}): ${formatAmount(item.investedBefore, item.currency)} put in before tracking${value ? `; latest value ${formatAmount(value.value, item.currency)} on ${value.asOf.slice(0, 10)}` : ""}`;
-      });
     }
     const [about, people] = await Promise.all([deps.notebook?.list(owner) ?? [], deps.people?.list(owner) ?? []]);
     const lines = [...about.map((item) => item.note), ...people.map((item) => `${item.name}: ${item.note}`)].filter((line) => !text || line.toLowerCase().includes(text));

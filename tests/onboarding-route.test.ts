@@ -72,11 +72,11 @@ describe("POST /api/onboarding", () => {
 });
 
 describe("GET /api/onboarding", () => {
-  it("tells the tab bar whether to show investing", async () => {
-    mocks.status.mockResolvedValueOnce({ onboarded: true, investChoice: "no", currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true, investing: false });
-    mocks.status.mockResolvedValueOnce({ onboarded: false, investChoice: null, currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: false, investing: true });
+  it("tells the tab bar whether onboarding is done, and nothing about investing", async () => {
+    mocks.status.mockResolvedValueOnce({ onboarded: true, currency: "GHS" });
+    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true });
+    mocks.status.mockResolvedValueOnce({ onboarded: false, currency: "GHS" });
+    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: false });
     mocks.user.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
   });

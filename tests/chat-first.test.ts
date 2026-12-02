@@ -43,13 +43,13 @@ function chat() {
 }
 
 describe("logging a payment starts in chat", () => {
-  it("+ opens chat with the message box focused, with no chooser in between", () => {
+  it("the button opens chat with the message box focused, with no chooser in between", () => {
     const markup = renderToStaticMarkup(createElement(AddPayment));
-    expect(TELL_ALFRED).toBe("/chat?focus=1");
-    expect(markup).toContain(`href="/chat?focus=1"`);
-    expect(markup).toContain("Add transaction");
-    expect(markup).not.toContain("Add a transaction");
-    expect(markup).not.toContain("Tell Alfred");
+    expect(TELL_ALFRED).toBe("/chat?focus=1&from=home");
+    expect(markup).toContain(`href="/chat?focus=1&amp;from=home"`);
+    // It is labelled for where it goes, so landing in chat is expected.
+    expect(markup).toContain("Tell Alfred");
+    expect(markup).not.toContain("Add transaction");
   });
 
   it("shows Confirm and Cancel only on the newest open card; an older one reads Not saved", () => {

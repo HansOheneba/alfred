@@ -39,5 +39,8 @@ export function exampleAmount(units: number, currency: string): string {
 /** A typical small purchase in that currency, in whole units. */
 export const lunchUnits = (currency: string) => LUNCH[currency.toUpperCase()] ?? DEFAULT_LUNCH;
 
+/** What to type, shown in the empty message box: "e.g. 40 on lunch". Just the number, the way people type it. */
+export const exampleHint = (currency: string) => `e.g. ${lunchUnits(currency).toLocaleString("en-US")} on lunch`;
+
 /** "Spent 40 zł on lunch". */
 export const exampleSpend = (currency: string) => `Spent ${exampleAmount(lunchUnits(currency), currency)} on lunch`;

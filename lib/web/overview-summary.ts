@@ -1,3 +1,4 @@
+import { countsAsSpending } from "@/lib/finance/categories";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import {
   RANGE_LABELS, accountTotals, buildSankeyModel, categoryTotals, dailySeries, inRows,
@@ -24,7 +25,8 @@ export function buildOverviewSummary(ledger: Ledger) {
   const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, monthlySeries(group, yearRange, currency).slice(-6).map(item => ({ label: item.label, spent: item.spent }))]));
   const monthCategories: MonthCategories = {};
   for (const row of rows) {
-    if (row.type !== "expense" || row.date < yearRange.start || row.date > yearRange.end) continue;
+    // Investing is money out, but it isn't where the month's spending went.
+    if (row.type !== "expense" || row.date < yearRange.start || row.date > yearRange.end || !countsAsSpending(row.category)) continue;
     const month = row.date.slice(0, 7), list = monthCategories[month] ??= [];
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });

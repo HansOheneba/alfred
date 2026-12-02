@@ -144,3 +144,9 @@
 .alfred-prefs .options.off :is(button,input,label){pointer-events:none}
 .alfred-prefs .note{margin-top:-12px;font-size:13px;line-height:18px;color:var(--muted)}
 @media (min-width:761px){.alfred-prefs .me .profile.unnamed .who b{color:var(--accent)}}
+
+/* Categories: the person's own, each removable. */
+.alfred-prefs .page .none{margin:8px 4px;font-size:15px;line-height:22px;color:var(--muted)}
+.alfred-prefs .page .row .go .i,.alfred-prefs .page .row .go svg{width:20px;height:20px;color:var(--muted)}
+.alfred-prefs .page .btn.remove-category{align-self:stretch;margin-top:8px;background:var(--danger);color:var(--surface)}
+.alfred-prefs .page .btn.remove-category:disabled{opacity:.6}

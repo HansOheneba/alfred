@@ -1,6 +1,7 @@
 import type { UserProfile } from "@/lib/config";
-import { normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { zonedYmd } from "@/lib/finance/dates";
+import { overCap } from "@/lib/finance/amount-cap";
 import { amountProblem, canonicalizeAmount } from "@/lib/finance/money";
 import { amountSchema, yearMonthSchema } from "@/lib/finance/schemas";
 import { spokenMoney } from "@/lib/finance/spoken-money";
@@ -20,6 +21,7 @@ export const budgetLine = (budget: Pick<BudgetRecord, "category" | "amount" | "c
 /** A budget's category: one of their spending categories, never money in. */
 export function budgetCategory(raw: string, custom: readonly CategoryRecord[]): { ok: true; name: string } | { ok: false; message: string } {
   const name = normalizeCategory(raw, "expense", custom);
+  if (name && !countsAsSpending(name)) return { ok: false, message: "Investing isn't spending, so it doesn't get a budget. Pick a spending category." };
   if (name) return { ok: true, name };
   const income = normalizeCategory(raw, "income", custom);
   if (income) return { ok: false, message: `Budgets are for spending, and ${income} is money coming in. Pick a spending category.` };
@@ -39,7 +41,7 @@ export async function saveBudgetFor(
   createId: () => string,
 ): Promise<BudgetSaved> {
   const amount = canonicalizeAmount(input.amount);
-  if (!amount || !amountSchema.safeParse(amount).success) return { ok: false, message: amountProblem(input.amount) };
+  if (!amount || !amountSchema.safeParse(amount).success || overCap(amount, profile.currency)) return { ok: false, message: amountProblem(input.amount, profile.currency) };
   if (!yearMonthSchema.safeParse(input.period).success) return { ok: false, message: "Pick a month for this budget." };
   const userId = profile.profileId;
   const category = budgetCategory(input.category, await readCategories(store, userId));

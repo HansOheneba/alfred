@@ -1,7 +1,10 @@
+import { exampleAmount } from "@/lib/finance/example-money";
+
 /**
- * Budgets start as spending trackers. Once a tracked category has enough real
- * spending behind it, Alfred offers one limit, sized from that spending: never
- * guessed from income, and never set until they say so.
+ * Budgets come from real spending. Once a category has enough payments behind it, Alfred offers
+ * one monthly budget for it, sized from that spending: never guessed from income, and never set
+ * until they say so. Categories someone picked to keep track of show as cards on Budgets;
+ * categories Alfred noticed on its own are only ever offered in chat.
  */
 
 /** A category they keep an eye on, with no limit of its own unless a budget exists. */
@@ -11,15 +14,29 @@ export type TrackedCategory = {
   offerShownAt: string | null;
   /** When they said not now. */
   offerDismissedAt: string | null;
+  /** True when Alfred started watching it for a suggestion; it has no card on Budgets or Home. */
+  suggested?: boolean;
 };
+
+/** The categories they chose to keep track of themselves: the ones Budgets and Home show as cards. */
+export const chosenTracked = <T extends { suggested?: boolean }>(tracked: readonly T[]): T[] => tracked.filter((item) => !item.suggested);
+
+/** Money out that a monthly budget makes no sense for. */
+export const NOT_SUGGESTED = ["Investment", "Savings", "Misc", "Fees", "Loan repayment"];
+/** Whether Alfred may suggest a budget for a category on its own. */
+export const suggestable = (category: string) => !NOT_SUGGESTED.includes(category);
 
 /** The payments the offer reads: amounts in minor units. */
 export type OfferRow = { date: string; type: "income" | "expense"; category: string; minor: number; currency: string };
 
-/** At least this many days between their first saved payment and today. */
-export const OFFER_MIN_DAYS = 14;
-/** At least this many spends in the category over the days counted. */
+/** About a week of logging: this many days between their first saved payment and today... */
+export const OFFER_MIN_DAYS = 7;
+/** ...with at least this many spends in the category. */
 export const OFFER_MIN_SPENDS = 3;
+/** Or enough entries in the category on their own, however new the account. */
+export const OFFER_ENOUGH_SPENDS = 5;
+/** The fewest days a monthly figure is worked out over, so a busy first day isn't multiplied by thirty. */
+const OFFER_MIN_WINDOW_DAYS = 7;
 /** After a "not now", the offer stays away this long. */
 export const OFFER_QUIET_DAYS = 30;
 /** The most recent days the monthly figure is worked out from. */
@@ -63,11 +80,11 @@ export function budgetOffer(input: {
   const first = input.firstDate ?? mine.reduce<string | null>((low, row) => (low === null || row.date < low ? row.date : low), null);
   if (!first) return null;
   const days = dayNumber(today) - dayNumber(first);
-  if (days < OFFER_MIN_DAYS) return null;
-  const window = Math.min(OFFER_WINDOW_DAYS, days);
+  const window = Math.min(OFFER_WINDOW_DAYS, Math.max(OFFER_MIN_WINDOW_DAYS, days));
   const from = dayNumber(today) - window;
   const spends = mine.filter((row) => row.type === "expense" && row.category === tracked.category && dayNumber(row.date) > from && row.minor > 0);
-  if (spends.length < OFFER_MIN_SPENDS) return null;
+  // After about a week of logging, three spends are enough; before that, a category needs five of its own.
+  if (spends.length < (days >= OFFER_MIN_DAYS ? OFFER_MIN_SPENDS : OFFER_ENOUGH_SPENDS)) return null;
   const total = spends.reduce((sum, row) => sum + row.minor, 0);
   return cleanAmount((total / window) * MONTH_DAYS);
 }
@@ -79,8 +96,27 @@ export const offerAmount = (minor: number, currency: string) => `${currency} ${M
 export const offerText = (category: string, minor: number, currency: string) =>
   `You spend about ${offerAmount(minor, currency)} a month on ${category}. Make that your budget?`;
 
+/** What went on a category in the last seven days, today included. */
+export function weekSpend(rows: readonly OfferRow[], category: string, currency: string, today: string): number {
+  const from = dayNumber(today) - 7;
+  return rows
+    .filter((row) => row.type === "expense" && row.category === category && row.currency === currency && row.date <= today && dayNumber(row.date) > from && row.minor > 0)
+    .reduce((sum, row) => sum + row.minor, 0);
+}
+
+/**
+ * Alfred's suggestion in chat, in the person's own currency: "You've spent GH₵850 on food this week.
+ * Want a monthly food budget of GH₵3,500?" Without a week's figure it only asks.
+ */
+export function suggestionText(category: string, monthlyMinor: number, currency: string, weekMinor = 0): string {
+  const name = category.toLowerCase();
+  const amount = (minor: number) => exampleAmount(Math.round(minor / 100), currency);
+  const asked = `Want a monthly ${name} budget of ${amount(monthlyMinor)}?`;
+  return weekMinor > 0 ? `You've spent ${amount(weekMinor)} on ${name} this week. ${asked}` : asked;
+}
+
 /** What one tracked category shows: what went on it this month, and a limit to offer if there's one. */
-export type TrackedCard = { category: string; spentMinor: number; offerMinor: number | null; offerShown: boolean };
+export type TrackedCard = { category: string; spentMinor: number; offerMinor: number | null; offerShown: boolean; /** What went on it in the last seven days, for the chat suggestion. */ weekMinor?: number };
 
 /** Tracked categories with no limit this month, as cards. Ones with a budget show as budgets instead. */
 export function trackedCards(input: {
@@ -103,6 +139,7 @@ export function trackedCards(input: {
         .reduce((sum, row) => sum + row.minor, 0),
       offerMinor: budgetOffer({ tracked: item, rows: input.rows, currency: input.currency, today: input.today, hasLimit: false, firstDate: input.firstDate }),
       offerShown: item.offerShownAt !== null,
+      weekMinor: weekSpend(input.rows, item.category, input.currency, input.today),
     }))
     .sort((a, b) => a.category.localeCompare(b.category));
 }

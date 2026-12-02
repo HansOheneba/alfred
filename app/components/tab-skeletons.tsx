@@ -1,6 +1,5 @@
 import { LoadingWait } from "@/app/components/loading-wait";
 import "@/app/activity/activity.css";
-import "@/app/investments/invest.css";
 import "@/app/budgets/budgets.css";
 import "@/app/settings/settings-screen.css";
 import "./tab-skeletons.css";
@@ -25,19 +24,6 @@ export function PaymentsSkeleton() {
       <Block kind="row" />
       <Block kind="label" />
       <Block kind="row" />
-    </LoadingWait>
-  );
-}
-
-export function InvestmentsSkeleton() {
-  return (
-    <LoadingWait label="Loading your investments" className="alfred-invest tab-loading tab-loading-invest">
-      <div className="tab-row head w-only"><Block kind="pill switch-row" /></div>
-      <Block kind="hero" />
-      <Block kind="label" />
-      <Block kind="card" />
-      <Block kind="label" />
-      <Block kind="card tall" />
     </LoadingWait>
   );
 }

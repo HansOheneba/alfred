@@ -15,7 +15,7 @@ import { CheckinTakeover } from "./checkin-takeover";
 import "./app-ui.css";
 import "./header-controls.css";
 
-export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts" | "investments" | "projects" | "review" | "settings" | "missing";
+export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts" | "projects" | "review" | "settings" | "missing";
 
 /** Filled two-tone tab icons from the design file: a solid shape with light cut-in details. */
 const NAV: { section: Section; href: string; label: string; icon: { shape: string; cut: string } }[] = [
@@ -253,7 +253,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
 }) {
   const chat = current === "chat";
   /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
-  const redesigned = current === "missing" || current === "dashboard" || current === "activity" || current === "budgets" || current === "investments" || current === "chat" || current === "settings";
+  const redesigned = current === "missing" || current === "dashboard" || current === "activity" || current === "budgets" || current === "chat" || current === "settings";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
   const messages = useMessageAlerts(ownerId, current);

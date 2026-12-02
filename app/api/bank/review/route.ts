@@ -6,7 +6,6 @@ import { createSupabaseLoanStore } from "@/lib/finance/loans";
 import { newTransactionId } from "@/lib/finance/ids";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
-import { createSupabaseInvestmentStore } from "@/lib/investments/store";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 /** How long the review page's "Undo" can reverse the last batch, matching "undo" in chat. */
@@ -41,7 +40,6 @@ export async function POST(request: Request): Promise<Response> {
     bank: createSupabaseBankStore(owner.settings.supabase),
     ledger: owner.store,
     loans: createSupabaseLoanStore(owner.settings.supabase),
-    investments: createSupabaseInvestmentStore(owner.settings.supabase),
     now,
     createId: newTransactionId,
   };

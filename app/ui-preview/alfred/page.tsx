@@ -1,3 +1,5 @@
+import { backFrom } from "@/lib/web/tell-alfred";
+import { suggestionText } from "@/lib/finance/budget-offer";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -28,15 +30,15 @@ const ledger: Ledger = {
 
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
- *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=confirm has a question waiting for Confirm or Cancel;
- *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity adds "Fill it in myself". */
-export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string }> }) {
+ *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=suggest shows Alfred suggesting a budget; ?state=confirm has a question waiting for Confirm or Cancel;
+ *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity (or home, budgets) is chat opened from that tab's Tell Alfred button. */
+export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string }> }) {
-  const { state, currency: asked, from } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
+  const { state, currency: asked, from, say } = await searchParams;
   // "Saved just now" needs the time of the request.
   await connection();
   // ?currency=PLN shows someone who keeps their money in another currency.
@@ -53,11 +55,16 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
     message("s1", "user", "yam 14", "2026-11-29T08:02:00.000Z"),
     message("s2", "assistant", "Recorded: GHS 14.00 — Food\nToday · Expense\n\nYour spending for the month is now GHS 5,134.00.", "2026-11-29T08:02:05.000Z", { receipts: [receipt("r1", "Yam", "14.00", "Food")] }),
     message("s3", "user", "okada 7", "2026-11-29T08:30:00.000Z"),
-    // Saved just now, so its line shows and then fades; the earlier one was saved before and has none.
+    // Saved just now, so its line counts down with Undo; the earlier one was saved before and reads Saved.
     message("s4", "assistant", "Recorded: GHS 7.00 — Transport\nToday · Expense\n\nYour spending for the month is now GHS 5,141.00.", new Date().toISOString(), { receipts: [receipt("r2", "Okada", "7.00", "Transport")] }),
   ] : state === "budget" ? [
     message("b1", "user", "Budget 300 for food this month", "2026-11-29T08:02:00.000Z"),
     message("b2", "assistant", "Food budget set to GH₵300 for November.", "2026-11-29T08:02:02.000Z", { receipts: [{ transactionId: "b-food", item: "Food budget set to GH₵300 for November", amount: "300.00", currency: "GHS", category: "Food", date: "2026-11", budget: { period: "2026-11", previous: null } }] }),
+  ] : state === "suggest" ? [
+    message("g1", "user", "lunch 45", "2026-11-29T08:02:00.000Z"),
+    message("g2", "assistant", "Recorded: GHS 45.00 — Food\nToday · Expense", "2026-11-29T08:02:02.000Z"),
+    // Alfred's budget suggestion from a week of real spending, in their currency.
+    message("g3", "assistant", suggestionText("Food", 350_000, currency, 85_000), "2026-11-29T08:02:05.000Z", { budgetOffer: { category: "Food", minor: 350_000, currency, open: true } }),
   ] : state === "confirm" ? [
     message("c1", "user", "delete the okada one", "2026-11-29T08:02:00.000Z"),
     message("c2", "assistant", "Remove Okada (GH₵7.00, 29 Nov 2026)?\nThis removes it from your records and totals.", "2026-11-29T08:02:02.000Z", { actionId: "study-confirm" }),
@@ -74,7 +81,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   return (
     <ChatDraftProvider>
       <ChatShell name="Ama">
-        <ChatPanel ownerId="study" name="Ama" currency={currency} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={from === "activity"} />
+        <ChatPanel ownerId="study" name="Ama" currency={currency} justSavedIds={state === "saved" ? ["s4"] : []} sayOnOpen={say ?? ""} initialMessages={messages} initialChoices={choices} ledger={month} financialsEmpty={false} today="2026-11-29" fillMyself={backFrom(from) !== null} backTo={backFrom(from)} focusInput={backFrom(from) !== null} />
       </ChatShell>
     </ChatDraftProvider>
   );

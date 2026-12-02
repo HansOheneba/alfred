@@ -3,15 +3,13 @@
 import { createContext, useContext } from "react";
 
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
-import type { SearchPayment } from "@/lib/finance/search-payment";
 
 /** A payment saved from search, for its confirmation and Undo. */
 export type LoggedPayment = { transactionId: string; type: "income" | "expense"; item: string; amount: string; currency: string; category: string };
 
-/** What Activity's search talks to: payments that match, a payment the text describes, and saving or undoing one. */
+/** What Activity's search talks to: payments that match, and saving or undoing one. Reading the text as a payment needs no call. */
 export type SearchApi = {
   page(params: string): Promise<OverviewTransactionPage>;
-  read(text: string): Promise<SearchPayment | null>;
   log(text: string, requestId: string): Promise<LoggedPayment>;
   undo(transactionId: string): Promise<void>;
 };
@@ -24,7 +22,6 @@ async function json<T>(response: Response, fallback: string): Promise<T> {
 
 export const liveSearchApi: SearchApi = {
   page: async (params) => (await json<{ page: OverviewTransactionPage }>(await fetch(`/api/overview/transactions?${params}`, { cache: "no-store" }), "Your payments could not be loaded.")).page,
-  read: async (text) => (await json<{ payment: SearchPayment | null }>(await fetch("/api/activity/log", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, preview: true }) }), "")).payment,
   log: async (text, requestId) => (await json<{ payment: LoggedPayment }>(await fetch("/api/activity/log", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, requestId }) }), "That payment could not be saved.")).payment,
   undo: async (transactionId) => { await json(await fetch("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) }), "That payment could not be removed."); },
 };

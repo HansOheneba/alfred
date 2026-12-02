@@ -35,13 +35,10 @@ describe("keeping money in their own currency", () => {
     expect(fixed).toMatchObject({ type: "clarify", question: "Was the US$100.00 income, and where did it come from?", offer: [{ transactions: [{ currency: "USD" }] }] });
   });
 
-  it("fixes each of several actions and leaves investments in their own currency", () => {
-    const several = { type: "several", actions: [
-      { type: "invest_money", name: "Risevest", amount: "50.00", currency: "USD", direction: "in", date: null },
-      income("GHS"),
-    ] } as InterpretedAction;
-    expect(keepToStatedCurrency(several, ["Put 50 in Risevest and got 100"], "GHS")).toEqual(several);
-    expect(keepToStatedCurrency(several, ["Put 50 in Risevest and got 100"], "EUR")).toMatchObject({ actions: [{ currency: "USD" }, { transactions: [{ currency: "EUR" }] }] });
+  it("fixes each of several actions", () => {
+    const several = { type: "several", actions: [income("GHS"), income("GHS")] } as InterpretedAction;
+    expect(keepToStatedCurrency(several, ["Got 100 and then 100 more"], "GHS")).toEqual(several);
+    expect(keepToStatedCurrency(several, ["Got 100 and then 100 more"], "EUR")).toMatchObject({ actions: [{ transactions: [{ currency: "EUR" }] }, { transactions: [{ currency: "EUR" }] }] });
   });
 
   it("leaves actions without money alone", () => {

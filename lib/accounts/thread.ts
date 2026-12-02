@@ -16,6 +16,8 @@ export type ThreadMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  /** Every payment on the saved line has since been undone or removed, so the line says so. */
+  receiptsGone?: boolean;
   /** A limit Alfred offered; open while it can still be set from here. */
   budgetOffer?: ChatMessageRecord["budgetOffer"] & { open: boolean };
 };

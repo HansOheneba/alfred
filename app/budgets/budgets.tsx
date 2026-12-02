@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
+import { AddPayment, tellAlfred } from "@/app/components/add-payment";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { brief, dayName, money, plain, signed, usedShare, wholeBrief } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
@@ -137,6 +138,8 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
         )}
       </section>
 
+      {/* On a phone the floating button is on every tab. On the web this page's header already has its own way into chat. */}
+      <div className="phone-add"><AddPayment href={tellAlfred("budgets")} /></div>
       <div className="alfred-add">
         {open ? <BudgetPage budget={open} month={month} today={today} onClose={() => setOpen(null)} onEdit={() => setEditing({ budget: open })} /> : null}
         {editing ? <BudgetSheet budget={editing.budget} start={editing.start} month={month} currency={currency} used={used} taken={mine.map((item) => item.category)} onClose={() => setEditing(null)} onSaved={saved} /> : null}

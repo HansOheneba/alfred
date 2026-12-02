@@ -29,6 +29,9 @@ export function setupRows(monthly: readonly { income: number; spent: number }[],
 
 export const chatWith = (text: string) => `/chat?question=${encodeURIComponent(text)}`;
 
+/** Opens chat and sends this as their first message there, once: onboarding's one-tap first spend. */
+export const firstSpendHref = (text: string) => `/chat?say=${encodeURIComponent(text)}`;
+
 /** Every "Set a budget" that goes to chat starts the message, so it's clear what to say next. */
 export const SET_BUDGET_IN_CHAT = chatWith("I want to set a budget ");
 

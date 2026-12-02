@@ -61,7 +61,8 @@ describe("budgets are for spending", () => {
   it("refuses every income category and takes every spending one", () => {
     // "Other" names both kinds, so it is left to spending.
     for (const name of INCOME_CATEGORIES.filter((item) => item !== "Other")) expect(budgetCategory(name, []).ok, name).toBe(false);
-    for (const name of EXPENSE_CATEGORIES) expect(budgetCategory(name, []).ok, name).toBe(true);
+    // Investing is money out that isn't spending, so it's the one built-in that takes no budget.
+    for (const name of EXPENSE_CATEGORIES) expect(budgetCategory(name, []).ok, name).toBe(name !== "Investment");
   });
 });
 

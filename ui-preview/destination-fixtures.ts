@@ -1,56 +1,10 @@
-import type { InvestmentsData } from "@/app/investments/investments-client";
 import type { AboutNote } from "@/lib/notebook/store";
 import type { KnownPerson } from "@/lib/web/people";
 import type { ReviewItem } from "@/lib/web/review";
-import { accountBalances } from "@/lib/finance/accounting/accounts";
-import { includedAccountCash } from "@/lib/finance/accounting/cash-summary";
-import { previewAccountingFixture } from "./accounting-fixture";
 
-import { previewLedger, previewToday } from "./fixture";
+import { previewLedger } from "./fixture";
 
 /** Artificial companion data for navigating the local UI study. Never seed it. */
-export const previewInvestments: InvestmentsData = {
-  cash: includedAccountCash({ availability: "ready", balances: accountBalances(previewAccountingFixture, previewLedger.currency) }, previewLedger.currency),
-  timeZone: "Africa/Accra",
-  portfolio: {
-    totalGhs: 5230,
-    investedGhs: 5000,
-    gainGhs: 230,
-    usdGhs: null,
-    unconverted: [],
-    byKind: [{ kind: "tbill", label: "T-bill", valueGhs: 5230 }],
-    items: [{
-      investment: {
-        id: "demo-investment-tbill",
-        ownerId: "00000000-0000-4000-8000-000000000001",
-        name: "91-day Treasury bill",
-        kind: "tbill",
-        provider: "Example investment provider",
-        currency: "GHS",
-        investedBefore: "5000.00",
-        principal: "5000.00",
-        rate: null,
-        startedOn: "2026-08-15",
-        maturesOn: "2026-11-14",
-        remindedAt: null,
-        payeeKey: null,
-        status: "active",
-      },
-      kindLabel: "T-bill",
-      value: 5230,
-      valueGhs: 5230,
-      source: "reported",
-      asOf: previewToday,
-      stale: false,
-      investedGhs: 5000,
-      gainGhs: 230,
-      holdings: [],
-      maturity: { date: "2026-11-14", daysLeft: 21, valueAtMaturity: null },
-    }],
-  },
-  contributions: [],
-};
-
 export const previewReview: ReviewItem[] = previewLedger.bank.needsLabel.map((item) => ({
   id: item.id,
   direction: item.direction,

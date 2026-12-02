@@ -3,7 +3,6 @@ import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
-import { createSupabaseInvestmentStore } from "@/lib/investments/store";
 import { createSupabaseBankStore, hashIngestToken, type BankMessage } from "@/lib/bank/store";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { newTransactionId } from "@/lib/finance/ids";
@@ -38,7 +37,6 @@ export async function ingestBankMessages(
     bank: createSupabaseBankStore(settings),
     ledger: createSupabaseFinanceStore(settings),
     loans: createSupabaseLoanStore(settings),
-    investments: createSupabaseInvestmentStore(settings),
     now: new Date(),
     createId: newTransactionId,
     readUnknown: unknownReader(),

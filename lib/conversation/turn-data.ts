@@ -43,7 +43,6 @@ export function trackTurnData(deps: StudioDeps) {
       preferences: deps.preferences ? observe(deps.preferences, "preferences", ["updateProfile", "updateReminders", "updateNotifications"], ["readProfile", "readReminders", "readNotifications"]) : deps.preferences,
       bank: deps.bank ? observe(deps.bank, "bank", ["insertMessage", "updateMessage", "correctDate", "saveRule", "deleteRule", "addAccountName"]) : deps.bank,
       loans: deps.loans ? observe(deps.loans, "loans", ["add", "remove"], ["list"]) : deps.loans,
-      investments: deps.investments ? observe(deps.investments, "investments", ["create", "update", "setHoldings", "addValue", "addContribution", "removeContribution"]) : deps.investments,
       // A note tied to an account can hide that account's balances from the ledger.
       notebook: deps.notebook ? {
         ...deps.notebook,

@@ -1,4 +1,4 @@
-import { trackedCards, type TrackedCard } from "@/lib/finance/budget-offer";
+import { chosenTracked, trackedCards, type TrackedCard } from "@/lib/finance/budget-offer";
 import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import type { UserProfile, StudioSettings } from "@/lib/config";
 import { toLedgerRows, type LedgerRow } from "@/lib/finance/analytics";
@@ -125,7 +125,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
     today,
     currency: profile.currency,
     rows: ledgerRows,
-    tracked: trackedCards({ tracked, rows: ledgerRows, limited, currency: profile.currency, today }),
+    tracked: trackedCards({ tracked: chosenTracked(tracked), rows: ledgerRows, limited, currency: profile.currency, today }),
     budgets: budgets
       .map((budget) => ({
         budgetId: budget.budgetId,

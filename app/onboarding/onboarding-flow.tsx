@@ -1,60 +1,47 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { cloneElement, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { BUDGET_PICKS, REMINDER_STRENGTHS, trackedCategories, type BudgetPick, type InvestChoice, type MoneyPlace, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { REMINDER_STRENGTHS, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import { firstSpendHref, setupExamples } from "@/lib/web/home-setup";
 import { Bot, type BotMood } from "./bot";
-import { BudgetPicker, Choices, CurrencyPicker, Icon, IncomePicker, NamePicker, PICK_LOOK, tile, wait, type ChoiceItem, type CurrencyAnswer, type IncomeAnswer } from "./parts";
-import { CheckinsScreen, RemindersScreen, clock, type Slot } from "./screens";
-import { INVEST_CACHE_PREFIX } from "./invest-cache";
+import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
+import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-type Screen = "welcome" | "chat" | "ready" | "checkins" | "reminders" | "done";
+/** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. */
+export type Screen = "welcome" | "chat" | "checkins" | "reminders" | "first";
 type Seg = string | { strong: string };
-type Widget = "name" | "currency" | "income" | "places" | "invest" | "budgets";
+type Widget = "name" | "currency";
 type Line =
   | { id: number; kind: "alfred"; segs: Seg[] }
   | { id: number; kind: "you"; text: string }
   | { id: number; kind: "typing" }
   | { id: number; kind: "widget"; widget: Widget };
 type NewLine = Line extends infer L ? (L extends Line ? Omit<L, "id"> : never) : never;
-type Answers = { name: string; currency: string; income: IncomeAnswer; places: ChoiceItem<MoneyPlace>[]; invest: InvestChoice; budgets: BudgetPick[] };
+type Answers = { name: string; currency: string };
 
-const PLACES: ChoiceItem<MoneyPlace>[] = [
-  { value: "bank", label: "Bank account", icon: "bank", c: "transport" },
-  { value: "mobile_wallet", label: "Mobile wallet", sub: "Mobile money or a payment app", icon: "device-mobile", c: "groceries" },
-  { value: "cash", label: "Cash", icon: "money", c: "income" },
-];
-const INVEST: ChoiceItem<InvestChoice>[] = [
-  { value: "yes", label: "Yes, I invest", sub: "T-bills, funds, stocks…", icon: "chart-line-up", c: "invest" },
-  { value: "planning", label: "Not yet, but I plan to", icon: "piggy-bank", c: "eating" },
-  { value: "no", label: "No", icon: "hand-coins", c: "data" },
-];
 const START_SLOTS: Slot[] = [
   { key: "morning", name: "Morning", time: "08:00", on: true },
   { key: "afternoon", name: "Afternoon", time: "13:00", on: true },
   { key: "evening", name: "Evening", time: "19:00", on: true },
 ];
-/** Confetti on the ready screen, placed as in the design: x and y on a 390-wide screen, size, colour, angle. */
-const CONFETTI: [number, number, number, number, string, number][] = [
-  [70, 70, 6, 12, "data", 20], [110, 40, 8, 8, "invest", -30], [300, 60, 8, 8, "groceries", 40], [330, 110, 6, 12, "transport", -15],
-  [52, 140, 8, 8, "eating", 60], [280, 150, 8, 8, "utilities", 25], [150, 30, 6, 12, "data", 10], [245, 28, 8, 8, "invest", -45],
-  [90, 190, 8, 8, "groceries", 35], [310, 195, 6, 12, "transport", -20], [30, 95, 8, 8, "eating", 15], [360, 150, 8, 8, "utilities", 50],
-  [200, 18, 6, 12, "data", -10], [128, 170, 8, 8, "invest", 70],
-];
-
-const joinList = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0] ?? "");
-
 /** Thrown into the chat script when the screen goes away, so it stops quietly. */
 class Stopped extends Error {}
 
 /** Questions in the chat, for its progress dots. */
-const QUESTIONS = 6;
+const QUESTIONS = 2;
 
-export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId: string; name: string; currency: string }) {
+export function OnboardingFlow({ name: startName, currency, start = "welcome" }: {
+  ownerId: string;
+  name: string;
+  currency: string;
+  /** For the design preview: open on a later screen. */
+  start?: Screen;
+}) {
   const [name, setName] = useState(startName);
-  const [screen, setScreen] = useState<Screen>("welcome");
+  const [screen, setScreen] = useState<Screen>(start);
   const [seen, setSeen] = useState<Screen[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [typing, setTyping] = useState(false);
@@ -109,7 +96,7 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
     go("chat");
     try {
       await pause(500);
-      await say(["Hi, I'm Alfred. A few quick questions and you're set."], 700);
+      await say(["Hi, I'm Alfred. Two quick questions and you're set."], 700);
       await say(["First, what should Alfred ", { strong: "call you" }, "?"], 600);
       const called = await ask<string>("name");
       await you(called || "Skip");
@@ -121,32 +108,8 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       await you(chosen.label);
       setMoney(chosen.code);
 
-      setStep(3);
-      await say(["Roughly how much comes in ", { strong: "each month" }, "?"], 600);
-      const income = await ask<IncomeAnswer>("income");
-      await you(income.label);
-
-      setStep(4);
-      await say(["Nice. Where do you keep your money?"], 700);
-      const places = await ask<ChoiceItem<MoneyPlace>[]>("places");
-      await you(places.map((place) => place.label).join(", "));
-
-      setStep(5);
-      await say(["Do you have any ", { strong: "investments" }, "?"], 650);
-      const [invest] = await ask<ChoiceItem<InvestChoice>[]>("invest");
-      await you(invest.label);
-
-      setStep(6);
-      await say(["Last one. What do you want to keep a budget on?"], 700);
-      const budgets = await ask<BudgetPick[]>("budgets");
-      await you(budgets.length ? budgets.map((pick) => BUDGET_PICKS[pick].label).join(", ") : "Not now");
-      setHeadMood("happy");
-      await say(["Perfect. Give me a second…"], 500);
-      await pause(700);
-      setHeadMood(null);
-
-      setAnswers({ name: called, currency: chosen.code, income, places, invest: invest.value, budgets });
-      go("ready");
+      setAnswers({ name: called, currency: chosen.code });
+      go("checkins");
     } catch (stopped) {
       if (!(stopped instanceof Stopped)) throw stopped;
     }
@@ -161,11 +124,6 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
     const body: OnboardingAnswers = {
       preferredName: answers.name,
       currency: answers.currency,
-      incomeBracket: answers.income.bracket,
-      incomeAmount: answers.income.amount,
-      moneyPlaces: answers.places.map((place) => place.value),
-      investChoice: answers.invest,
-      budgets: answers.budgets,
       checkIns: { morning: slot("morning"), afternoon: slot("afternoon"), evening: slot("evening") },
       reminderStrength: REMINDER_STRENGTHS[level],
     };
@@ -173,8 +131,7 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
       const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const result = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string };
       if (!response.ok || !result.ok) throw new Error(result.text || "Alfred couldn't save that. Try again.");
-      try { localStorage.setItem(INVEST_CACHE_PREFIX + ownerId, answers.invest === "no" ? "0" : "1"); } catch { /* storage can be off */ }
-      go("done");
+      go("first");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't save that. Try again.");
     } finally {
@@ -182,7 +139,8 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
     }
   };
 
-  const on = slots.filter((slot) => slot.on).sort((a, b) => a.time.localeCompare(b.time));
+  // One tap logs a first spend sized for their currency, in chat, where its saved line and Undo show.
+  const firstSpend = setupExamples(money)[0];
 
   return (
     <div className="alfred-onboarding">
@@ -211,43 +169,20 @@ export function OnboardingFlow({ ownerId, name: startName, currency }: { ownerId
               if (line.kind === "alfred") return <div key={line.id} className="msg-a"><Words segs={line.segs} /></div>;
               const done = (value: unknown) => answer.current?.(value);
               if (line.widget === "name") return <NamePicker key={line.id} initial={startName} onDone={done} />;
-              if (line.widget === "currency") return <CurrencyPicker key={line.id} onDone={done} />;
-              if (line.widget === "income") return <IncomePicker key={line.id} currency={money} onLook={(x) => setHeadLook({ x, y: -0.2 })} onDone={done} />;
-              if (line.widget === "places") return <Choices key={line.id} items={PLACES} multi onDone={done} />;
-              if (line.widget === "invest") return <Choices key={line.id} items={INVEST} onDone={done} />;
-              return <BudgetPicker key={line.id} onDone={done} />;
+              return <CurrencyPicker key={line.id} onDone={done} />;
             })}
           </div>
-        </section>
-
-        <section className={`screen ready${screenClass("ready")}${screen === "ready" ? " go" : ""}`} aria-label="Your Alfred" {...shown("ready")}>
-          <div className="glow" aria-hidden="true"><b /><b /></div>
-          <div className="pad-top" />
-          <div className="confetti" aria-hidden="true">
-            {CONFETTI.map(([x, y, w, h, c, turn], i) => (
-              <i key={i} style={{ left: `${(x / 390) * 100}%`, top: y, width: w, height: h, background: `var(--cat-${c})`, "--turn": `${turn}deg`, animationDelay: `${0.1 + (i % 7) * 0.06}s` } as CSSProperties} />
-            ))}
-          </div>
-          <div className="top">
-            {screen === "ready" ? <Cheer size={120} float /> : null}
-            <h2>Your Alfred is ready</h2>
-            <p className="sub">Built from your answers.</p>
-          </div>
-          <div className="deck">{answers ? <Deck answers={answers} /> : null}</div>
-          <div className="actions"><button type="button" className="btn primary" onClick={() => go("checkins")}>Choose check-in times</button></div>
         </section>
 
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
         <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
 
-        <section className={`screen done${screenClass("done")}`} aria-label="All set" {...shown("done")}>
+        <section className={`screen done${screenClass("first")}`} aria-label="Log your first spend" {...shown("first")}>
           <div className="aurora" aria-hidden="true"><b /><b /><b /></div>
-          <div style={{ position: "relative" }}>{screen === "done" ? <Cheer size={170} float shadow /> : null}</div>
-          <h2 style={{ position: "relative" }}>{on.length ? `See you at ${clock(on[0].time).replace(":00", "")}` : "You're all set"}</h2>
-          <p style={{ position: "relative" }}>
-            {on.length ? `Alfred will check in at ${joinList(on.map((slot) => clock(slot.time)))}. Message Alfred any time.` : "Check-ins are off. Message Alfred any time."}
-          </p>
-          <a className="btn light" href="/chat" style={{ position: "relative" }}>Message Alfred</a>
+          <div style={{ position: "relative" }}>{screen === "first" ? <Cheer size={170} float shadow /> : null}</div>
+          <h2 style={{ position: "relative" }}>Log your first spend</h2>
+          <a className="btn light" href={firstSpendHref(firstSpend)} style={{ position: "relative" }}>{firstSpend}</a>
+          <a className="btn quiet-light" href="/chat" style={{ position: "relative" }}>Not now</a>
         </section>
       </div>
     </div>
@@ -322,38 +257,4 @@ function Words({ segs }: { segs: Seg[] }) {
   let index = 0;
   const words = (text: string) => text.split(/(\s+)/).filter(Boolean).map((part, i) => (/^\s+$/.test(part) ? " " : <span key={i} className="w" style={{ animationDelay: `${index++ * 28}ms` }}>{part}</span>));
   return <>{segs.map((seg, i) => (typeof seg === "string" ? <span key={i}>{words(seg)}</span> : <strong key={i}>{words(seg.strong)}</strong>))}</>;
-}
-
-/** Each category onboarding will keep track of, with the first pick that led to it (for its look). No amounts: limits only come from them. */
-export function budgetsToMake(answers: Pick<Answers, "budgets">): { category: string; pick: BudgetPick }[] {
-  return trackedCategories(answers.budgets).map((category) => ({ category, pick: answers.budgets.find((pick) => BUDGET_PICKS[pick].category === category)! }));
-}
-
-function Deck({ answers }: { answers: Answers }) {
-  const cards: ReactElement<{ delay?: string }>[] = [
-    <Card key="income" icon="chart-line-up" c="income" label="Monthly income" value={answers.income.label} />,
-  ];
-  // The categories saving will track: picks that share a category (Groceries and Eating out are both Food) become one.
-  const budgets = budgetsToMake(answers);
-  if (budgets.length) {
-    cards.push(
-      <Card key="budgets" icon="chart-pie-slice" c="groceries" label="Budgets" value={`${budgets.length} to watch`}>
-        <div className="chips">{budgets.map((budget) => <span key={budget.category} className="chip" style={tile(PICK_LOOK[budget.pick].c)}><Icon name={PICK_LOOK[budget.pick].icon} />{budget.category}</span>)}</div>
-      </Card>,
-    );
-  }
-  if (answers.invest === "yes") cards.push(<Card key="invest" icon="trend-up" c="invest" label="Investments" value="Portfolio tracking on" />);
-  return <>{cards.map((card, i) => cloneElement(card, { delay: `${0.35 + i * 0.14}s` }))}</>;
-}
-
-function Card({ icon, c, label, value, delay, children }: { icon: Parameters<typeof Icon>[0]["name"]; c: Parameters<typeof tile>[0]; label: string; value: string; delay?: string; children?: ReactNode }) {
-  return (
-    <div className="card" style={{ animationDelay: delay }}>
-      <div className="hd">
-        <span className="tile" style={tile(c)}><Icon name={icon} /></span>
-        <div><div className="k">{label}</div><div className="v">{value}</div></div>
-      </div>
-      {children}
-    </div>
-  );
 }

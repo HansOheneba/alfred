@@ -33,21 +33,33 @@ export type LedgerReceipt = {
   sourceMissing: boolean;
 };
 
+/** When a payment was recorded, for ordering; a time that can't be read sorts as the same moment. */
+const recordedAt = (value: string) => { const time = Date.parse(value); return Number.isNaN(time) ? 0 : time; };
+
+/**
+ * Newest day first. Within a day the rows stay in the order they were recorded, oldest first; a list
+ * that shows newest first turns that round. Ids are random, so they say nothing about order.
+ */
 export function toLedgerRows(transactions: TransactionRecord[]): LedgerRow[] {
   return transactions
     .filter((item) => item.status === "active")
-    .map((item) => ({
-      id: item.transactionId,
-      date: item.transactionDate,
-      type: item.type,
-      minor: toMinor(item.amount),
-      amount: item.amount,
-      currency: item.currency,
-      category: item.category,
-      description: item.description,
-      paymentMethod: item.paymentMethod?.trim() || "Manual / cash",
+    .map((item, index) => ({
+      at: recordedAt(item.createdAt),
+      index,
+      row: {
+        id: item.transactionId,
+        date: item.transactionDate,
+        type: item.type,
+        minor: toMinor(item.amount),
+        amount: item.amount,
+        currency: item.currency,
+        category: item.category,
+        description: item.description,
+        paymentMethod: item.paymentMethod?.trim() || "Manual / cash",
+      },
     }))
-    .sort((left, right) => right.date.localeCompare(left.date) || left.id.localeCompare(right.id));
+    .sort((left, right) => right.row.date.localeCompare(left.row.date) || left.at - right.at || left.index - right.index)
+    .map((item) => item.row);
 }
 
 export type RangePreset = "this_month" | "last_month" | "last_3_months" | "last_6_months" | "this_year" | "all";

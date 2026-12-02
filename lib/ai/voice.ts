@@ -113,7 +113,7 @@ export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = f
       "The server has already worked out the facts below from the user's stored records. Rewrite them as your reply to the user's message.",
       "Every number, amount, percentage, and date you mention must appear exactly as written in the facts. Do not calculate, round, estimate, or add any new figure.",
       "You may leave out minor facts, but never change their meaning, and never claim something was saved, changed, or deleted unless the facts say so.",
-      "Only describe what the facts cover. Never say something isn't recorded, doesn't exist, or can't be done because these facts don't mention it: other replies in the same message may show it. Alfred can record money taken out of an investment to pay for something.",
+      "Only describe what the facts cover. Never say something isn't recorded, doesn't exist, or can't be done because these facts don't mention it: other replies in the same message may show it.",
       "If they asked for tips or how to spend less, lead with the ideas in the facts, then the figures that back them up.",
       request.intent === "get_insights" || request.intent === "get_financial_overview"
         ? "This is an insight request. Say plainly what takes most of their money, point out any pattern in the facts, and offer one or two practical, kind suggestions for improvement drawn from those facts."
@@ -208,6 +208,14 @@ const CHAT_SAVE_TALK = [
   /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
+
+/** A reply that writes out a Yes/No card in words: "Confirm or cancel.", "Reply confirm to save it". Only a real card has the buttons. */
+const CARD_IN_WORDS = /\bconfirm or cancel\b|\b(?:reply|say|type|tap|send)\s+(?:with\s+)?["“'‘]?(?:confirm|yes)\b/i;
+
+/** True when a reply asks for a yes or a confirm in words, which no button and no typed yes can answer. */
+export function asksForConfirm(text: string): boolean {
+  return CARD_IN_WORDS.test(text);
+}
 
 /** True when a chat reply says money was, is or will be saved. Only an action saves anything. */
 export function talksOfSaving(text: string): boolean {
