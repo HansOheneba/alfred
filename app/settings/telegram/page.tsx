@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
@@ -10,8 +10,10 @@ import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/
 import { SettingsView } from "@/app/settings/settings-view";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
+import { telegramSettingsOn } from "@/lib/web/telegram-flag";
 
 export default function TelegramSettingsPage() {
+  if (!telegramSettingsOn()) notFound();
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
 
   return (
