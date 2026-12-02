@@ -39,7 +39,11 @@ export async function claimUpdate(
   await store.ensureReady();
   const updateId = String(input.updateId);
   const token = input.newToken?.() ?? randomUUID();
-  const rows = await store.findProcessedUpdates(updateId);
+  // Web turns are keyed by a short hash of the message id, so two people can
+  // share an update id. Only this person's rows count; anyone else's reply
+  // must never be replayed to them.
+  const ownRows = async () => (await store.findProcessedUpdates(updateId)).filter((row) => row.userId === input.userId);
+  const rows = await ownRows();
 
   const completed = rows.find((row) => row.status === "completed");
   if (completed) return replay(completed);
@@ -63,9 +67,9 @@ export async function claimUpdate(
       status: "processing",
       processedAt: input.now.toISOString(),
       resultReference: nextReference,
-      userId: reusable.userId || input.userId,
+      userId: input.userId,
     });
-    const again = (await store.findProcessedUpdates(updateId)).find((row) => row.rowNumber === reusable.rowNumber);
+    const again = (await ownRows()).find((row) => row.rowNumber === reusable.rowNumber);
     const ref = parseRef(again?.resultReference ?? "");
     if (!again || again.status !== "processing" || ref.claimToken !== token) {
       return { kind: "lost_race" };
@@ -80,7 +84,7 @@ export async function claimUpdate(
     resultReference: JSON.stringify({ claimToken: token }),
     processedAt: input.now.toISOString(),
   });
-  const contenders = (await store.findProcessedUpdates(updateId))
+  const contenders = (await ownRows())
     .filter((row) => row.status === "processing" || row.status === "completed")
     .sort((left, right) => left.rowNumber - right.rowNumber);
   const winner = contenders[0];
