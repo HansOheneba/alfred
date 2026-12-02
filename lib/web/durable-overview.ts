@@ -19,7 +19,7 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
   select r.* from own r cross join options join periods p on p.key=options.value#>>'{query,preset}'
   where r.date>=p.start::text and r.date<=p.end::text
     and (options.value#>>'{query,type}'='all' or options.value#>>'{query,type}'='income' and r.direction='in'
-      or options.value#>>'{query,type}'='expense' and case when options.value#>>'{query,category}'='all' then ${spendingSql("r.")} else r.direction='out' end)
+      or options.value#>>'{query,type}'='expense' and case when options.value#>>'{query,category}'='all' and jsonb_array_length(options.value#>'{query,categories}')=0 then ${spendingSql("r.")} else r.direction='out' end)
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
