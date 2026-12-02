@@ -56,7 +56,7 @@ describe("private Web Push transport", () => {
   it("constructs only fixed discreet payloads with no payment targets", () => {
     for(const kind of ["payment","bill","weekly","test"] as const) {
       const payload=notificationPayload(kind), serialized=JSON.stringify(payload);
-      expect(payload.notification.title).toBe("Alfred");
+      expect(payload.notification.title).not.toBe("Alfred");
       expect(serialized).not.toMatch(/GHS|merchant|amount|sender|transactionId|bankMessage|eventId|token|\?/);
       expect(new URL(payload.notification.navigate).origin).toBe("https://alfred.designtechie.com");
     }

@@ -80,7 +80,7 @@ async function claim(settings: SupabaseSettings, due: DueCheckin, channel: Check
   return rows[0]?.id ?? null;
 }
 
-async function sendPush(settings: SupabaseSettings, ownerId: string, text: string, push: NonNullable<CheckinSenders["push"]>, now: Date): Promise<boolean> {
+async function sendPush(settings: SupabaseSettings, ownerId: string, text: string, title: string, push: NonNullable<CheckinSenders["push"]>, now: Date): Promise<boolean> {
   const subscriptions = await query<{ id: string; subscription: PushSubscriptionRecord }>(
     settings,
     "select id::text, subscription from public.push_subscriptions where owner_id = $1::uuid and (expires_at is null or expires_at > $2::timestamptz)",
@@ -88,7 +88,7 @@ async function sendPush(settings: SupabaseSettings, ownerId: string, text: strin
   );
   const send = push.send ?? sendCheckinPush;
   const results = await Promise.allSettled(subscriptions.map(async (item) => {
-    const response = await send(item.subscription, push.config, text);
+    const response = await send(item.subscription, push.config, text, undefined, title);
     // The device unsubscribed; stop sending to it.
     if (response.status === 404 || response.status === 410) {
       await query(settings, "delete from public.push_subscriptions where owner_id = $1::uuid and id = $2::uuid", [ownerId, item.id]);
@@ -119,7 +119,7 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
         if (!claimed) continue;
         let delivered = false;
         try {
-          if (channel === "push" && senders.push) delivered = await sendPush(settings, owner.ownerId, text, senders.push, now);
+          if (channel === "push" && senders.push) delivered = await sendPush(settings, owner.ownerId, text, SLOT_NAMES[due.slot], senders.push, now);
           if (channel === "telegram" && senders.telegram && owner.chatId !== null) { await senders.telegram(owner.chatId, text); delivered = true; }
         } catch (error) {
           logError(`checkin_${channel}`, error);
