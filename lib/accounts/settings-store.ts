@@ -3,7 +3,7 @@ import type { CommunicationPreference, UserProfile } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { parseTelegramUserId } from "@/lib/accounts/directory";
-import { findAnyInvite } from "@/lib/auth/invites";
+import { findInvite } from "@/lib/auth/invites";
 import { INVITED_FROM_WAITLIST, LEAVE_WAITLIST } from "@/lib/waitlist/invite";
 import { query } from "@/lib/supabase/connection";
 import { convertSavedMoney } from "@/lib/money/convert";
@@ -98,12 +98,11 @@ export async function openAccount(
 }
 
 async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: string; email?: string | null }): Promise<"ready" | "not_invited"> {
-  const invite = await findAnyInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
+  const invite = await findInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
   if (!invite) return "not_invited";
   await ensureAccount(settings, user.id);
-  if (invite.telegramUserId) await createSupabaseAccountDirectory(settings).updateTelegramId(user.id, invite.telegramUserId);
   // They're in now, so their email comes off the waitlist.
-  if (invite.fromWaitlist) await query(settings, LEAVE_WAITLIST, [invite.email]).catch(() => undefined);
+  await query(settings, LEAVE_WAITLIST, [invite.email]).catch(() => undefined);
   return "ready";
 }
 
