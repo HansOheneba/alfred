@@ -18,7 +18,12 @@ export const LIMITS = {
 
 export const DEFAULT_TIMEZONE = "Africa/Accra";
 export const DEFAULT_CURRENCY = "GHS";
-export const DASHBOARD_URL = "https://alfred.designtechie.com";
+/** The app: sign-in, chat and everything signed in. */
+export const APP_URL = "https://app.alfred.designtechie.com";
+/** The website: the beta page, Privacy and Terms. Its /api keeps answering older callers. */
+export const SITE_URL = "https://alfred.designtechie.com";
+/** Where links into the app point. */
+export const DASHBOARD_URL = APP_URL;
 
 export type GoogleSettings = {
   clientEmail: string;

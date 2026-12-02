@@ -16,7 +16,7 @@ vi.mock("@/lib/accounts/supabase-directory", () => ({
 }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { getClaims: mocks.getClaims } }) }));
 vi.mock("next/cache", () => ({ io: async () => undefined }));
-vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
+vi.mock("next/headers", () => ({ cookies: mocks.cookies, headers: async () => new Headers({ host: "localhost" }) }));
 
 import { openOwnerProfile } from "@/lib/accounts/settings-store";
 import { getAuthUser } from "@/lib/supabase/session";

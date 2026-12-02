@@ -82,5 +82,14 @@ jobs:
             exit 1
           fi
           echo "The database holds every amount the app accepts."
+          # The website's address shows the beta page and sends app pages on to the app.
+          website=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$WEBSITE/")
+          moved=$(curl --silent --output /dev/null --write-out "%{http_code} %{redirect_url}" --max-time 30 "$WEBSITE/chat")
+          if [ "$website" != "200" ] || [ "$moved" != "307 $SITE/chat" ]; then
+            echo "::error::$WEBSITE/ answered $website and $WEBSITE/chat answered $moved; expected 200 and a 307 to $SITE/chat."
+            exit 1
+          fi
+          echo "$WEBSITE shows the website and sends app pages to $SITE."
         env:
-          SITE: https://alfred.designtechie.com
+          SITE: https://app.alfred.designtechie.com
+          WEBSITE: https://alfred.designtechie.com
