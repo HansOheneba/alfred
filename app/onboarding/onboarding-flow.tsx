@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { REMINDER_STRENGTHS, type OnboardingAnswers } from "@/lib/onboarding/answers";
 import { firstSpendHref, setupExamples } from "@/lib/web/home-setup";
@@ -9,9 +9,11 @@ import { Bot, type BotMood } from "./bot";
 import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { homeScreenGuide, phoneBrowser, type HomeScreenGuide, type PhoneBrowser } from "@/lib/web/home-screen";
+import { HomeScreenScreen } from "./home-screen";
 
-/** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. */
-export type Screen = "welcome" | "chat" | "checkins" | "reminders" | "first";
+/** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. On a phone, adding Alfred to the home screen comes before the first spend. */
+export type Screen = "welcome" | "chat" | "checkins" | "reminders" | "home" | "first";
 type Seg = string | { strong: string };
 type Widget = "name" | "currency";
 type Line =
@@ -30,15 +32,23 @@ const START_SLOTS: Slot[] = [
 /** Thrown into the chat script when the screen goes away, so it stops quietly. */
 class Stopped extends Error {}
 
+const noSubscription = () => () => {};
+const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
+  userAgent: navigator.userAgent,
+  standalone: matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true,
+});
+
 /** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
-export function OnboardingFlow({ name: startName, currency, start = "welcome" }: {
+export function OnboardingFlow({ name: startName, currency, start = "welcome", browser }: {
   ownerId: string;
   name: string;
   currency: string;
   /** For the design preview: open on a later screen. */
   start?: Screen;
+  /** For the design preview: show the home screen steps for this browser instead of the one in use. */
+  browser?: PhoneBrowser;
 }) {
   const [name, setName] = useState(startName);
   const [screen, setScreen] = useState<Screen>(start);
@@ -54,6 +64,12 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
   const [level, setLevel] = useState(2);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Only a phone that isn't already running Alfred from its home screen gets the steps.
+  const found = useSyncExternalStore(noSubscription, readPhoneBrowser, () => null);
+  const guide = useMemo<HomeScreenGuide | null>(() => {
+    const shown = browser ?? found;
+    return shown ? homeScreenGuide(shown, typeof navigator === "undefined" ? "" : navigator.userAgent) : null;
+  }, [browser, found]);
 
   const nextId = useRef(0);
   const live = useRef(true);
@@ -61,6 +77,7 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
   const thread = useRef<HTMLDivElement>(null);
 
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+
   useEffect(() => {
     const el = thread.current;
     if (el) requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
@@ -131,13 +148,18 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
       const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const result = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string };
       if (!response.ok || !result.ok) throw new Error(result.text || "Alfred couldn't save that. Try again.");
-      go("first");
+      go(guide ? "home" : "first");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't save that. Try again.");
     } finally {
       setSaving(false);
     }
   };
+
+  const toFirst = useCallback(() => {
+    setSeen((list) => (list.includes("home") ? list : [...list, "home"]));
+    setScreen("first");
+  }, []);
 
   // One tap logs a first spend sized for their currency, in chat, where its saved line and Undo show.
   const firstSpend = setupExamples(money)[0];
@@ -180,6 +202,8 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
 
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
         <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
+
+        <HomeScreenScreen active={screen === "home"} guide={guide} onNext={toFirst} />
 
         <section className={`screen done${screenClass("first")}`} aria-label="Log your first spend" {...shown("first")}>
           <div className="aurora" aria-hidden="true"><b /><b /><b /></div>

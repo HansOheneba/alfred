@@ -294,6 +294,62 @@
 .alfred-onboarding .reminders .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
 .alfred-onboarding .reminders .actions .btn{width:100%}
 
+/* ---------- Home screen (phones only) ---------- */
+.alfred-onboarding .homescreen .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
+.alfred-onboarding .homescreen h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px;text-wrap:balance}
+.alfred-onboarding .homescreen .actions{display:grid;gap:4px;padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.alfred-onboarding .homescreen .actions .btn.primary{width:100%}
+.alfred-onboarding .hsprev{position:relative;height:260px;border-radius:24px;background:var(--hero);overflow:hidden}
+.alfred-onboarding .hs-phone{position:absolute;left:50%;top:20px;bottom:20px;width:204px;margin-left:-102px;border-radius:28px;background:var(--surface);overflow:hidden;box-shadow:0 0 0 5px rgba(255,255,255,.14),0 18px 40px -12px rgba(10,5,40,.5)}
+.alfred-onboarding .hs-bar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:6px;padding:8px 10px;z-index:3;background:var(--surface)}
+.alfred-onboarding .bar-top .hs-bar{top:0;padding-top:12px}
+.alfred-onboarding .bar-bottom .hs-bar{bottom:0;padding-bottom:12px}
+.alfred-onboarding .hs-url{flex:1;height:26px;border-radius:99px;background:var(--surface-2);font-size:11px;font-weight:600;color:var(--muted);display:grid;place-items:center;line-height:14px}
+.alfred-onboarding .hs-btn{position:relative;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--ink);transition:background .3s,color .3s}
+.alfred-onboarding .hs-btn::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--accent);opacity:0}
+.alfred-onboarding .ph0 .hs-btn{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .ph0 .hs-btn::after{animation:hs-ping 1.1s var(--out) .25s infinite}
+@keyframes hs-ping{0%{opacity:.9;transform:scale(.85)}100%{opacity:0;transform:scale(1.5)}}
+.alfred-onboarding .hs-page{position:absolute;inset:52px 14px 52px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.alfred-onboarding .hs-page i{display:block;height:22px;border-radius:12px;background:var(--surface-2);width:78%}
+.alfred-onboarding .hs-page i.short{width:52%}
+.alfred-onboarding .hs-page .hs-u{align-self:flex-end;width:56%;background:var(--accent);opacity:.85}
+.alfred-onboarding .hs-menu{position:absolute;z-index:4;display:grid;gap:4px;padding:8px;background:var(--surface);box-shadow:0 10px 30px -8px rgba(28,26,43,.3),0 0 0 1px var(--line);opacity:0;transition:opacity .35s var(--out),transform .45s var(--spring);pointer-events:none}
+.alfred-onboarding .bar-bottom .hs-menu{left:0;right:0;bottom:0;border-radius:20px 20px 0 0;padding-bottom:18px;transform:translateY(100%)}
+.alfred-onboarding .bar-top .hs-menu{top:44px;right:8px;width:158px;border-radius:16px;transform:scale(.6);transform-origin:top right}
+.alfred-onboarding .ph1 .hs-menu{opacity:1;transform:none}
+.alfred-onboarding .hs-row{display:flex;align-items:center;gap:6px;height:28px;border-radius:10px;background:var(--surface-2)}
+.alfred-onboarding i.hs-row{opacity:.7}
+.alfred-onboarding .hs-row.on{padding:0 8px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;line-height:14px;white-space:nowrap}
+.alfred-onboarding .hs-row.on .i{font-size:15px}
+.alfred-onboarding .ph1 .hs-row.on{animation:hs-press .5s var(--spring) .9s}
+@keyframes hs-press{40%{transform:scale(.94)}}
+.alfred-onboarding .hs-confirm{position:absolute;z-index:5;left:16px;right:16px;top:50%;display:grid;justify-items:center;gap:6px;padding:16px 12px 12px;border-radius:20px;background:var(--surface);box-shadow:0 14px 36px -10px rgba(28,26,43,.35),0 0 0 1px var(--line);opacity:0;transform:translateY(-40%) scale(.9);transition:opacity .3s var(--out),transform .45s var(--spring);pointer-events:none}
+.alfred-onboarding .ph2 .hs-confirm{opacity:1;transform:translateY(-50%)}
+.alfred-onboarding .hs-confirm img{width:44px;height:44px;border-radius:11px;box-shadow:0 0 0 1px var(--line)}
+.alfred-onboarding .hs-name{font-size:13px;font-weight:700;line-height:18px}
+.alfred-onboarding .hs-go{margin-top:4px;padding:6px 22px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;line-height:16px}
+.alfred-onboarding .ph2 .hs-go{animation:hs-press .5s var(--spring) .9s}
+.alfred-onboarding .hs-home{position:absolute;inset:0;z-index:6;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:start;gap:14px 12px;padding:30px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--hero) 70%,#000) 0%,var(--hero) 55%,color-mix(in srgb,var(--accent) 60%,var(--hero)) 100%);opacity:0;transition:opacity .4s var(--out);pointer-events:none}
+.alfred-onboarding .ph3 .hs-home{opacity:1}
+.alfred-onboarding .hs-home i{aspect-ratio:1;border-radius:11px;background:rgba(255,255,255,.16)}
+.alfred-onboarding .hs-app{display:grid;justify-items:center;gap:4px;transform:scale(0)}
+.alfred-onboarding .ph3 .hs-app{animation:hs-pop .6s var(--spring) .35s forwards}
+@keyframes hs-pop{to{transform:none}}
+.alfred-onboarding .hs-app img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:11px;background:#fff}
+.alfred-onboarding .hs-app b{font-size:9px;font-weight:600;color:#fff;line-height:11px}
+.alfred-onboarding .hs-steps{list-style:none;margin:14px 0 0;padding:4px 14px;background:var(--surface);border:1px solid var(--line);border-radius:24px}
+.alfred-onboarding .hs-steps li{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);color:var(--muted);font-size:16px;line-height:24px;transition:color .3s}
+.alfred-onboarding .hs-steps li:first-child{border-top:0}
+.alfred-onboarding .hs-steps strong{font-weight:600;color:var(--ink)}
+.alfred-onboarding .hs-num{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:13px;font-weight:700;line-height:1;background:var(--surface-2);color:var(--muted);transition:background .3s,color .3s}
+.alfred-onboarding .hs-t{flex:1;min-width:0}
+.alfred-onboarding .hs-i{font-size:22px;color:var(--faint);transition:color .3s}
+.alfred-onboarding .hs-steps li.on{color:var(--ink)}
+.alfred-onboarding .hs-steps li.on .hs-num{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .hs-steps li.on .hs-i{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.alfred-onboarding .hsprev *{animation:none !important;transition:none !important}.alfred-onboarding .ph3 .hs-app{transform:none}}
+
 /* ---------- Done ---------- */
 .alfred-onboarding .done{background:var(--surface);color:var(--ink);align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
 .alfred-onboarding .done h2{font-family:var(--font-sans);font-weight:700;font-size:24px;margin:18px 0 4px;letter-spacing:-.02em;line-height:32px}
