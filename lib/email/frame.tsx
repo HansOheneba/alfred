@@ -1,4 +1,4 @@
-import { Body, Button, Container, Head, Heading, Html, Img, Preview, Section, Text } from "@react-email/components";
+import { Body, Button, Container, Head, Heading, Html, Img, Link, Preview, Section, Text } from "@react-email/components";
 import { render } from "@react-email/render";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
@@ -35,14 +35,29 @@ export const keepColour = (colour: string) => `linear-gradient(${colour}, ${colo
 /**
  * Keeps white text white in Gmail's dark mode. Gmail flips the text colour;
  * these two blend layers flip it back. Only Gmail matches the `u + .body` rule.
+ * The layers must be exactly the same size: as plain inline spans their edges
+ * drifted apart in Gmail on iPhone and showed as white lines above and below
+ * the words. An inline-block with a block inside gives both the same box.
  */
 export function StayWhite({ children }: { children: ReactNode }) {
   return (
-    <span className="gmail-screen" style={{ display: "inline" }}>
-      <span className="gmail-difference" style={{ display: "inline" }}>
+    <span className="gmail-screen" style={{ display: "inline-block", verticalAlign: "top" }}>
+      <span className="gmail-difference" style={{ display: "block" }}>
         {children}
       </span>
     </span>
+  );
+}
+
+/**
+ * An email address shown as text. Gmail turns bare addresses into its own blue
+ * links (and splits ones with a + in them), so it gets a quiet link of our own.
+ */
+export function EmailAddress({ address, colour }: { address: string; colour: string }) {
+  return (
+    <Link href={`mailto:${address}`} style={{ color: colour, textDecoration: "none" }}>
+      {address}
+    </Link>
   );
 }
 
@@ -90,7 +105,7 @@ export type AlfredEmailFrameProps = {
   /** Big white heading in the purple band. */
   heading: string;
   /** One short line under the heading. */
-  subheading?: string;
+  subheading?: ReactNode;
   /** Small print at the bottom: why they're getting this email. */
   footnote?: ReactNode;
   children: ReactNode;

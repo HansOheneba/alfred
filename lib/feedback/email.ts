@@ -1,4 +1,5 @@
 import { sendResendEmail, type EmailAttachment, type EmailContent, type ResendConfig } from "@/lib/email/resend";
+import { renderFeedbackEmail } from "@/lib/email/feedback-template";
 import type { FeedbackKind } from "@/lib/feedback/send";
 
 /**
@@ -32,9 +33,7 @@ export function readFeedbackRecipients(value = process.env.FEEDBACK_EMAIL_TO): s
   return (value ?? "").split(",").map((item) => item.trim().toLowerCase()).filter((item) => ADDRESS.test(item)).slice(0, 5);
 }
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
-
-export function buildFeedbackEmail(feedback: FeedbackEmail): EmailContent & { attachments: EmailAttachment[] } {
+export async function buildFeedbackEmail(feedback: FeedbackEmail): Promise<EmailContent & { attachments: EmailAttachment[] }> {
   const kind = feedback.kind ? KIND_LABELS[feedback.kind] : "Feedback";
   const who = feedback.name.trim() || feedback.email || "Someone";
   const oneLine = feedback.body.replace(/\s+/g, " ");
@@ -49,6 +48,7 @@ export function buildFeedbackEmail(feedback: FeedbackEmail): EmailContent & { at
     ["Account", feedback.ownerId],
     ["Feedback id", feedback.id],
   ];
+  const subject = `${kind}: ${preview}`;
 
   const text = [
     `${kind} from ${who}`,
@@ -60,19 +60,10 @@ export function buildFeedbackEmail(feedback: FeedbackEmail): EmailContent & { at
     ...details.map(([label, value]) => `${label}: ${value}`),
   ].join("\n");
 
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4fa;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;color:#1d1c27">
-<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e4ef;border-radius:20px;padding:24px">
-<p style="margin:0 0 4px;font-size:12px;font-weight:600;color:#6941c6">${escape(kind)}</p>
-<h1 style="margin:0 0 16px;font-size:20px;line-height:28px">From ${escape(who)}</h1>
-<p style="margin:0 0 16px;font-size:15px;line-height:22px;white-space:pre-wrap">${escape(feedback.body)}</p>
-<p style="margin:0 0 16px;font-size:13px;color:#736d7d">${escape(pictures)}</p>
-<table style="font-size:12px;line-height:18px;color:#736d7d;border-collapse:collapse">${details
-    .map(([label, value]) => `<tr><td style="padding:2px 12px 2px 0;vertical-align:top;white-space:nowrap">${escape(label)}</td><td style="padding:2px 0;word-break:break-all">${escape(value)}</td></tr>`)
-    .join("")}</table>
-</div></body></html>`;
+  const html = await renderFeedbackEmail({ kind, who, email: feedback.email, body: feedback.body, pictures, details, subject, preview: oneLine.slice(0, 140) });
 
   return {
-    subject: `${kind}: ${preview}`,
+    subject,
     text,
     html,
     attachments: feedback.screenshots.map((bytes, index) => ({ filename: `screenshot-${index + 1}.jpg`, content: Buffer.from(bytes).toString("base64") })),
@@ -81,5 +72,5 @@ export function buildFeedbackEmail(feedback: FeedbackEmail): EmailContent & { at
 
 /** Sends the email; a failure is reported back, never thrown, because the feedback is already saved. */
 export async function emailFeedback(config: ResendConfig, to: string[], feedback: FeedbackEmail, fetchImpl: typeof fetch = fetch) {
-  return sendResendEmail(config, { to, replyTo: feedback.email ?? undefined, ...buildFeedbackEmail(feedback) }, fetchImpl);
+  return sendResendEmail(config, { to, replyTo: feedback.email ?? undefined, ...(await buildFeedbackEmail(feedback)) }, fetchImpl);
 }
