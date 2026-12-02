@@ -1,4 +1,5 @@
 import { normalizeCategory } from "@/lib/finance/categories";
+import { askedMerchant } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -16,6 +17,8 @@ export type SimpleLog = {
   currency: string;
   /** The category the item belongs to, or null when nothing matches it. */
   category: string | null;
+  /** Said plainly as a spend ("spent 30 on …"), so the whole name after "on" is the item, commands and all. */
+  named?: boolean;
 };
 
 const SYMBOLS: Record<string, string> = { "gh₵": "GHS", "₵": "GHS", ghc: "GHS", cedi: "GHS", cedis: "GHS", $: "USD", "us$": "USD", dollar: "USD", dollars: "USD", "€": "EUR", euro: "EUR", euros: "EUR", "£": "GBP", pound: "GBP", pounds: "GBP", "₦": "NGN", naira: "NGN", ksh: "KES" };
@@ -44,6 +47,10 @@ const LEAD = String.raw`(?:i\s+)?(?:just\s+)?(?:spent|paid|bought|buy|got)\s+`;
 /** "spent 30 on …", "paid 20 for …": what follows is named as the thing bought. */
 const NAMED_SPEND = new RegExp(String.raw`^${LEAD}\S+\s+(?:on|for)\s`, "iu");
 
+/** After "spent 30 on", a name of up to eight words, digits allowed ("QA r12 maybe sanity"), kept whole. */
+const NAME = String.raw`([\p{L}][\p{L}\p{N}'’&./#-]*(?: [\p{L}\p{N}][\p{L}\p{N}'’&./#-]*){0,7})`;
+const NAMED_SHAPE = new RegExp(String.raw`^${LEAD}${AMOUNT}\s+(?:on|for)\s+${NAME}$`, "iu");
+
 const SHAPES: { pattern: RegExp; item: number; amount: number }[] = [
   // "okada 7", "netflix $15", "spent 30 on lunch" is below.
   { pattern: new RegExp(String.raw`^(?:${LEAD})?${ITEM}\s*(?:for\s+)?${AMOUNT}$`, "iu"), item: 1, amount: 2 },
@@ -60,6 +67,9 @@ function currencyOf(prefix: string | undefined, suffix: string | undefined, own:
 
 /** The single category a short item names, from their own categories first, then Alfred's words for each. */
 function categoryFor(item: string, custom: readonly CategoryRecord[]): string | null {
+  // A merchant Alfred asks about ("bolt") gets its likely category here; the save asks before it's kept.
+  const merchant = askedMerchant(item);
+  if (merchant) return merchant.likely;
   const whole = normalizeCategory(item, "expense", custom);
   if (whole) return whole;
   const found = new Set(item.split(/\s+/).map((word) => normalizeCategory(word, "expense", custom)).filter((name): name is string => Boolean(name)));
@@ -69,7 +79,19 @@ function categoryFor(item: string, custom: readonly CategoryRecord[]): string | 
 /** Reads a short spend, or null when the message is anything else. */
 export function simpleLog(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SimpleLog | null {
   const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
-  if (!said || said.length > 60 || /[?\n;:]/.test(said)) return null;
+  if (!said || said.length > 100 || /[?\n;:]/.test(said)) return null;
+  // "spent 11 on lunch QA r12 food two", "spent 18 on QA r12 undo": the name is everything after "on",
+  // and a command word inside it ("undo") is part of the name, never a command.
+  const named = NAMED_SHAPE.exec(said);
+  if (named) {
+    const [, prefix, figure, suffix, rawItem] = named;
+    if (NOT_A_SPEND.test(rawItem.replace(COMMANDS, ""))) return null;
+    const amount = canonicalizeAmount(figure.replace(/,/g, ""));
+    const currency = currencyOf(prefix, suffix, ownCurrency);
+    if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
+    return { item: rawItem.charAt(0).toUpperCase() + rawItem.slice(1), amount, currency, category: categoryFor(rawItem, custom), named: true };
+  }
+  if (said.length > 60) return null;
   for (const shape of SHAPES) {
     const match = shape.pattern.exec(said);
     if (!match) continue;
@@ -83,7 +105,7 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     const emoji = EMOJI[rawItem.replace(/️$/, "")] ?? EMOJI[rawItem];
     if (/\p{Extended_Pictographic}/u.test(rawItem) && !emoji) return null;
     const item = emoji ? emoji[0] : rawItem.charAt(0).toUpperCase() + rawItem.slice(1);
-    return { item, amount, currency, category: emoji ? emoji[1] : categoryFor(rawItem, custom) };
+    return { item, amount, currency, category: emoji ? emoji[1] : categoryFor(rawItem, custom), named: false };
   }
   return null;
 }

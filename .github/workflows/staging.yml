@@ -2,15 +2,22 @@ name: Deploy staging
 
 # Staging is a copy of Alfred with its own database (Supabase project
 # "Alfred staging") and its own addresses, so changes can be tried without
-# touching real people's money. Push to the `staging` branch, or run this by
-# hand on any branch, and it brings the staging database up to date and puts
-# that code on alfred-staging.designtechie.com and app.alfred-staging.designtechie.com.
+# touching real people's money. Every merge to main lands on staging too, so
+# staging always has what production has. To try something before it merges,
+# push it to the `staging` branch or run this by hand on its branch; the next
+# merge to main puts staging back in step. Each run brings the staging database
+# up to date and puts that code on alfred-staging.designtechie.com and
+# app.alfred-staging.designtechie.com.
 #
 # Staging's addresses sit outside alfred.designtechie.com on purpose: the live
 # sign-in cookie covers every address under that name.
+#
+# Vercel's own Git build of the `staging` branch is switched off in vercel.json:
+# it would use the preview settings, which point at the live database, and
+# Vercel would hand it the staging addresses.
 on:
   push:
-    branches: [staging]
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:
