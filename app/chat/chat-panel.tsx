@@ -835,11 +835,13 @@ export function ChatPanel({
                           <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>Confirm</button>
                           <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>Cancel</button>
                         </div>
+                        {/* "Bolt → Transport?": any other category is one more tap on the same card. */}
+                        {cardChoices(choices, message.actionId).map((item) => <button key={item.choice} type="button" disabled={busy} className="alfred-chat-answer-chip mt-2" onClick={() => void send({ choice: item.choice }, item.label)}>{item.label}</button>)}
                         <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
-                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
+                    ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId && !cardChoices(choices, message.actionId).length)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
@@ -949,6 +951,11 @@ function MessageText({ text }: { text: string }) {
 }
 
 /** Tap-to-answer chips under Alfred's question about a bank payment. */
+/** The taps that belong to one open card, such as "Another category" beside "Bolt → Transport?". */
+function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatChoice, { choice: string }>[] {
+  return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
+}
+
 function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
   const items = choices.flat();
   return (

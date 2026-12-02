@@ -17,7 +17,7 @@ import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { simpleLog } from "@/lib/finance/simple-log";
 import type { FinanceAction, InterpretedAction } from "@/lib/finance/schemas";
 import { buildOverviewSummary } from "@/lib/web/overview-summary";
-import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
+import { handleProfileTurn, openChoices, type StudioDeps } from "@/lib/studio/handle";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { profile } from "./helpers";
 
@@ -137,6 +137,16 @@ describe("2. Savings and Investment are money out, never spending", () => {
     expect(summary.monthCategories["2026-12"].map((item) => item.category)).toEqual(["Food"]);
     expect(summary.monthly.find((item) => item.month === "2026-12")?.spent).toBe(13000);
   });
+
+  it("saving or investing in chat doesn't grow the month's spending line", async () => {
+    const { say } = setup();
+    await say("spent 11 on lunch");
+    const shares = await say("spent 500 on MTN shares");
+    expect(shares.receipts?.[0]).toMatchObject({ category: "Investment" });
+    expect(shares.text).not.toContain("spending for the month");
+    const lunch = await say("spent 9 on lunch");
+    expect(lunch.text).toContain("Your spending for the month is now GH₵20.00.");
+  });
 });
 
 describe("3. the sanity check is always the card", () => {
@@ -210,9 +220,14 @@ describe("5. categories and full names", () => {
     };
     const client = (n: number) => `6f0a3c2e-6161-4161-8161-${String(n).padStart(12, "0")}`;
     const asked = await handleProfileTurn(profile(42), { text: "spent 20 on bolt", clientId: client(1) }, deps);
+    // A card whose Confirm saves under Transport, with one more tap for any other category.
     expect(asked.text).toBe("Bolt → Transport?");
-    expect(asked.choices?.flat().map((choice) => choice.label)).toEqual(["Transport", "Another category"]);
+    expect(asked.actionId).toBe("boltCard1");
+    expect(asked.choices?.flat().map((choice) => choice.label)).toEqual(["Another category"]);
     expect(await store.listTransactions("42")).toHaveLength(0);
+    // After a reload the chat ends on that question, so the tap comes back while the card is open.
+    const history = await deps.messages!.listRecent("42", 10);
+    expect((await openChoices(profile(42), deps, history.at(-1))).flat().map((choice) => choice.label)).toEqual(["Another category"]);
     expect(await store.listCategories?.("42")).toEqual([]);
 
     // "Another category" lists their spending categories; picking Food saves it there.
@@ -239,7 +254,8 @@ describe("5. categories and full names", () => {
     const { say, active } = setup();
     const asked = await say("spent 20 on bolt");
     expect(asked.text).toBe("Bolt → Transport?");
-    expect(chatChoices(asked.buttons).flat().map((choice) => choice.label)).toEqual(["Transport", "Another category"]);
+    expect(asked.kind).toBe("confirm");
+    expect(chatChoices(asked.buttons).flat().map((choice) => choice.label)).toEqual(["Another category"]);
     await say("yes");
     expect((await active()).map((row) => row.category)).toEqual(["Transport"]);
   });
@@ -326,6 +342,19 @@ describe("8. a transient model failure is retried, never left for the person to 
     const fetchImpl = vi.fn().mockResolvedValueOnce(reply("Sure thing.")).mockResolvedValueOnce(reply("Sure thing."))
       .mockResolvedValueOnce(reply(JSON.stringify({ type: "help" })));
     expect((await interpretMessage(settings, request, fetchImpl as typeof fetch)).type).toBe("help");
+  });
+
+  it("a plainly said spend is still saved by rule when the model stays down", async () => {
+    const { say, active } = setup();
+    const { AiError } = await import("@/lib/errors");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const reply = await say("spent 18 on QA r12 undo", async () => { throw new AiError("unavailable", "Claude failed with status 529."); });
+    expect(reply.receipts?.[0]).toMatchObject({ item: "QA r12 undo", amount: "18.00", category: "Misc" });
+    expect(errors.mock.calls.some(([line]) => String(line).includes("interpret_outage_ruled"))).toBe(true);
+    const big = await say("spent 50,000,000 on QA r12 sanity", async () => { throw new AiError("timeout", "Claude timed out."); });
+    expect(big.kind).toBe("confirm");
+    expect(await active()).toHaveLength(1);
+    errors.mockRestore();
   });
 
   it("the stock reply after a failure is shown as written, not reworded by the voice", async () => {

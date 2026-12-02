@@ -6,9 +6,9 @@ import { handleAccountManagement, executeAccountManagement, type AccountManageme
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
-import { askedMerchant, merchantQuestion, rememberedCategory } from "@/lib/finance/merchants";
+import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory } from "@/lib/finance/merchants";
 import type { UserProfile } from "@/lib/config";
-import { categoryList, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
+import { categoryList, countsAsSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import {
   formatDisplayDate,
@@ -500,9 +500,8 @@ async function createTransactions(
   normalized.drafts = drafts;
   if (unasked !== -1 && !asks) {
     const merchant = merchants[unasked]!;
-    const card = await saveConfirmation(ctx, `${merchant.name} → ${merchant.likely}?`, { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: normalized.drafts });
-    if (card.kind !== "confirm") return card;
-    return { kind: "text", ...merchantQuestion(merchant, card.actionId) };
+    const card = await saveConfirmation(ctx, merchantQuestion(merchant), { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: normalized.drafts });
+    return card.kind === "confirm" ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
   }
   if (asks) {
     return saveConfirmation(
@@ -538,7 +537,8 @@ async function loggedReply(
   }
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const lines = [formatSaved(result.succeeded, today)];
-  const spent = result.succeeded.filter((item) => item.type === "expense");
+  // Saving and investing aren't spending, so saving only those doesn't quote the month's spending.
+  const spent = result.succeeded.filter((item) => item.type === "expense" && countsAsSpending(item.category));
   if (spent.length) {
     // Quote the month the payments went into, which isn't this month when they were back-dated.
     const months = [...new Set(spent.map((item) => item.transactionDate.slice(0, 7)))];
@@ -562,7 +562,7 @@ async function monthSpendLine(ctx: ActionContext, today: string, named = false):
       range,
       type: "expense",
     });
-    const spent = totalsByCurrency(expenses).find((item) => item.currency === ctx.profile.currency);
+    const spent = totalsByCurrency(expenses.filter((row) => countsAsSpending(row.category))).find((item) => item.currency === ctx.profile.currency);
     if (!spent) return null;
     const label = named ? new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-GB", { month: "long", timeZone: "UTC" }) : "the month";
     return `Your spending for ${label} is now ${formatMinor(spent.minor, spent.currency)}.`;

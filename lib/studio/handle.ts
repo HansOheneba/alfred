@@ -23,8 +23,8 @@ import { chatChoices, type ChatChoice } from "@/lib/accounts/chat-choices";
 import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
-import { ANOTHER_CATEGORY, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
-import { decidePending } from "@/lib/finance/pending";
+import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
+import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { newActionId, newTransactionId } from "@/lib/finance/ids";
 import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/schemas";
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
@@ -283,7 +283,7 @@ async function answerText(
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return delivery.kind === "confirm"
-    ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages }
+    ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages, ...(delivery.buttons ? { choices: chatChoices(delivery.buttons) } : {}) }
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
 }
 
@@ -373,6 +373,11 @@ async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: str
 
 /** Answer buttons for the payment still being asked about, when the chat ends on that question. */
 export async function openChoices(profile: UserProfile, deps: StudioDeps, last: ChatMessageRecord | undefined): Promise<ChatChoice[][]> {
+  // "Bolt → Transport?" keeps its Another category tap while its card is open.
+  if (last?.role === "assistant" && asksMerchant(last.body)) {
+    const open = await openConfirmationFor(deps.store, profile.profileId, last, deps.now());
+    return open ? chatChoices(anotherCategoryButtons(open)) : [];
+  }
   const ingest = ingestFor(deps, deps.now());
   if (!ingest || last?.role !== "assistant") return [];
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) {

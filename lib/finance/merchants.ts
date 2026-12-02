@@ -46,13 +46,18 @@ export function parseMerchantChoice(choice: string): { actionId: string; categor
   return match ? { actionId: match[1], category: match[2] } : null;
 }
 
-/** "Bolt → Transport?" with the likely category and Another category under it. */
-export function merchantQuestion(merchant: AskedMerchant, actionId: string): { text: string; buttons: InlineButton[][] } {
-  return {
-    text: `${merchant.name} → ${merchant.likely}?`,
-    buttons: [[
-      { text: merchant.likely, callbackData: merchantChoice(actionId, merchant.likely) },
-      { text: "Another category", callbackData: merchantChoice(actionId, ANOTHER_CATEGORY) },
-    ]],
-  };
+/** "Bolt → Transport?": the card's question, whose Confirm saves it under the likely category. */
+export function merchantQuestion(merchant: AskedMerchant): string {
+  return `${merchant.name} → ${merchant.likely}?`;
+}
+
+/** The tap beside that card for any other category. */
+export function anotherCategoryButtons(actionId: string): InlineButton[][] {
+  return [[{ text: "Another category", callbackData: merchantChoice(actionId, ANOTHER_CATEGORY) }]];
+}
+
+/** True when a message is Alfred asking which category a merchant goes under. */
+export function asksMerchant(body: string): boolean {
+  const match = /^(.+) → (.+)\?$/.exec(body.trim());
+  return Boolean(match && askedMerchant(match[1]));
 }
