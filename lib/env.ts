@@ -1,8 +1,7 @@
 import { ConfigError } from "@/lib/errors";
 import {
   ALFRED_SUPABASE_HOST,
-  ALFRED_SUPABASE_PROJECT_REF,
-  ALFRED_SUPABASE_USER,
+  ALFRED_SUPABASE_PROJECT_REFS,
   DEFAULT_CURRENCY,
   DEFAULT_TIMEZONE,
   DEFAULT_MODEL,
@@ -107,13 +106,14 @@ function readSupabase(): SupabaseSettings | null {
   } catch {
     throw new ConfigError("SUPABASE_URL is not a URL.");
   }
-  if (url.protocol !== "https:" || url.hostname !== `${ALFRED_SUPABASE_PROJECT_REF}.supabase.co`) {
+  const projectRef = ALFRED_SUPABASE_PROJECT_REFS.find((ref) => url.hostname === `${ref}.supabase.co`);
+  if (url.protocol !== "https:" || !projectRef) {
     throw new ConfigError("SUPABASE_URL is not the Alfred project.");
   }
   return {
-    projectRef: ALFRED_SUPABASE_PROJECT_REF,
+    projectRef,
     host: ALFRED_SUPABASE_HOST,
-    user: ALFRED_SUPABASE_USER,
+    user: `postgres.${projectRef}`,
     database: "postgres",
     password,
   };

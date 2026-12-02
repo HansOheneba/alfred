@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { loadEnvFile } from "node:process";
 import path from "node:path";
 
-import { getStudioSettings } from "@/lib/env";
+import { getDatabaseSettings } from "@/lib/env";
 import { query } from "@/lib/supabase/connection";
 
 try {
@@ -12,7 +12,7 @@ try {
 }
 
 async function main(): Promise<void> {
-  const settings = getStudioSettings().supabase;
+  const settings = getDatabaseSettings();
   const directory = path.join(process.cwd(), "supabase", "migrations");
   const files = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
   await query(
