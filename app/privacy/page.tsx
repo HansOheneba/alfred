@@ -32,6 +32,10 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    title: "Who else sees it",
+    body: <p>A few companies help run Alfred: one stores your data, one hosts the app, an AI model reads your messages to write Alfred’s replies, and an email service sends your sign-in codes. Each only gets what it needs for that job.</p>,
+  },
+  {
     title: "How long it’s kept",
     body: (
       <>
