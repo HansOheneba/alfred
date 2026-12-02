@@ -165,3 +165,12 @@ describe("Home, in the two states the report asked to check", () => {
     expect(markup).not.toContain("100,008,000,324.00</span>");
   });
 });
+
+describe("the Budgets page", () => {
+  it("has no floating Tell Alfred, because Set a budget with Alfred is already there", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("app/budgets/budgets.tsx", "utf8");
+    expect(source).not.toContain("AddPayment");
+    expect(source).toContain("Set a budget with Alfred");
+  });
+});

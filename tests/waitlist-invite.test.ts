@@ -11,7 +11,7 @@ vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = 
 
 import { sendInvite } from "@/app/invite/[token]/actions";
 import { POST as requestCode } from "@/app/api/auth/otp/route";
-import { findAnyInvite, NOT_INVITED } from "@/lib/auth/invites";
+import { findInvite, NOT_INVITED } from "@/lib/auth/invites";
 import { buildInviteMessage } from "@/lib/email/invite-template";
 import { FIND_BY_TOKEN, inviteLink, INVITED_FROM_WAITLIST, isInviteToken, MARK_INVITED } from "@/lib/waitlist/invite";
 
@@ -22,7 +22,6 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv("RESEND_API_KEY", "test-key");
   vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
-  vi.stubEnv("ALFRED_INVITES", "listed@example.com:12345");
   mocks.allow.mockResolvedValue(true);
 });
 
@@ -96,21 +95,15 @@ describe("Send invite", () => {
 });
 
 describe("who may sign up", () => {
-  it("lets in ALFRED_INVITES without asking the waitlist, keeping the Telegram ID", async () => {
-    const lookup = vi.fn();
-    expect(await findAnyInvite("Listed@Example.com", lookup)).toEqual({ email: "listed@example.com", telegramUserId: 12345 });
-    expect(lookup).not.toHaveBeenCalled();
-  });
-
   it("lets in someone invited from the waitlist", async () => {
     const lookup = vi.fn().mockResolvedValue(true);
-    expect(await findAnyInvite(" Ama@Example.com ", lookup)).toEqual({ email: "ama@example.com", telegramUserId: null, fromWaitlist: true });
+    expect(await findInvite(" Ama@Example.com ", lookup)).toEqual({ email: "ama@example.com" });
     expect(lookup).toHaveBeenCalledWith("ama@example.com");
   });
 
   it("keeps out everyone else", async () => {
-    expect(await findAnyInvite("someone@example.com", async () => false)).toBeNull();
-    expect(await findAnyInvite(null, async () => true)).toBeNull();
+    expect(await findInvite("someone@example.com", async () => false)).toBeNull();
+    expect(await findInvite(null, async () => true)).toBeNull();
   });
 
   const signUp = (email: string) =>

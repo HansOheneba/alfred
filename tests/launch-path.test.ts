@@ -31,7 +31,6 @@ const profile = { id: OWNER, preferredName: "Fictional reviewer" } as unknown as
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fixture.example.invalid");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fixture-public-key");
-  vi.stubEnv("ALFRED_INVITES", "");
   mocks.cookies.mockResolvedValue({ getAll: () => [], set: vi.fn() });
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
@@ -85,8 +84,7 @@ describe("signed-in reads", () => {
   });
 
   it("reads the profile again after a new invited account is created", async () => {
-    vi.stubEnv("ALFRED_INVITES", user.email);
-    mocks.query.mockResolvedValue([]);
+    mocks.query.mockResolvedValueOnce([{ "?column?": 1 }]).mockResolvedValue([]);
     mocks.loadOwnerWithReadiness.mockResolvedValue(null);
     mocks.loadOwner.mockResolvedValue(profile);
 
@@ -101,18 +99,6 @@ describe("signed-in reads", () => {
     expect(mocks.query).toHaveBeenCalledTimes(1);
     expect(mocks.query.mock.calls[0][1]).toMatch(/from public\.waitlist/i);
     expect(mocks.loadOwner).not.toHaveBeenCalled();
-  });
-
-  it.each(["updated", "locked", "taken"])("preserves invited Telegram linking when the binding result is %s", async (outcome) => {
-    vi.stubEnv("ALFRED_INVITES", `${user.email}:123456789`);
-    mocks.loadOwnerWithReadiness.mockResolvedValue(null);
-    mocks.loadOwner.mockResolvedValue(profile);
-    mocks.query.mockResolvedValue([]);
-    mocks.updateTelegramId.mockResolvedValue(outcome);
-    expect(await openOwnerProfile(settings, user)).toBe(profile);
-    expect(mocks.updateTelegramId).toHaveBeenCalledExactlyOnceWith(OWNER, 123456789);
-    expect(mocks.query).toHaveBeenCalledTimes(4);
-    expect(mocks.query.mock.calls.every(([, , values]) => values[0] === OWNER)).toBe(true);
   });
 
   it("does not mistake a failed owner read for a new account", async () => {

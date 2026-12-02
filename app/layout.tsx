@@ -1,11 +1,20 @@
 import type { Metadata, Viewport } from "next";
 
 import { PwaRegister } from "@/app/components/pwa";
+import { SITE_URL } from "@/lib/config";
 import "./globals.css";
 
+const SHARE_TITLE = "Alfred";
+const SHARE_DESCRIPTION = "Text what you spent and see where your money went, in your own currency. No bank login.";
+
 export const metadata: Metadata = {
-  title: "Alfred",
-  description: "A personal finance assistant for the website and Telegram.",
+  // Makes the share image's address absolute, so WhatsApp, iMessage, Slack and X can load it.
+  // The picture itself is app/opengraph-image.png, which every page picks up.
+  metadataBase: new URL(SITE_URL),
+  title: SHARE_TITLE,
+  description: SHARE_DESCRIPTION,
+  openGraph: { type: "website", siteName: "Alfred", title: SHARE_TITLE, description: SHARE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SHARE_TITLE, description: SHARE_DESCRIPTION },
   appleWebApp: { capable: true, title: "Alfred", statusBarStyle: "default" },
   icons: {
     icon: [
