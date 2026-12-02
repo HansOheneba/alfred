@@ -4,7 +4,7 @@ import { ContactLink, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/
 
 export const metadata: Metadata = {
   title: "Alfred · Privacy",
-  description: "What Alfred keeps, who helps run it, and how to download or delete your data.",
+  description: "What Alfred keeps and how to download or delete your data.",
 };
 
 const SECTIONS: LegalSection[] = [
@@ -29,23 +29,6 @@ const SECTIONS: LegalSection[] = [
         <li>There are no ads, no tracking cookies and no analytics tools, and your data is never sold.</li>
         <li>Your IP address isn’t stored. To stop people flooding the waitlist, Alfred keeps a short scrambled piece of it that can’t be turned back into the address.</li>
       </ul>
-    ),
-  },
-  {
-    title: "Who helps run Alfred",
-    body: (
-      <>
-        <p>A few companies do part of the work. Each one only gets what it needs for its job.</p>
-        <ul>
-          <li><b>Supabase</b> stores your account and records, on servers in Ireland.</li>
-          <li><b>Vercel</b> runs the app, also in Ireland, and keeps short-lived logs of errors and requests.</li>
-          <li><b>Anthropic</b> runs Claude, the model that reads your messages and writes Alfred’s replies. Each message is sent with your recent chat and a summary of your month so the reply makes sense. Under Anthropic’s terms for businesses, this isn’t used to train its models.</li>
-          <li><b>Resend</b> emails your sign-in codes.</li>
-          <li><b>Apple, Google or Mozilla</b> deliver notifications to your device, depending on your browser. If you turn on message previews, a notification can show a payment or part of Alfred’s reply.</li>
-          <li><b>Telegram</b>, only if you link your Telegram account to chat with Alfred there.</li>
-        </ul>
-        <p>To show amounts in other currencies, Alfred looks up exchange rates. Those lookups only include currency codes, nothing about you.</p>
-      </>
     ),
   },
   {
@@ -78,7 +61,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Changes to this page",
-    body: <p>If we change what Alfred keeps or who helps run it, we’ll update this page and the date at the top. For bigger changes, we’ll tell you in the app or by email first.</p>,
+    body: <p>If we change what Alfred keeps, we’ll update this page and the date at the top. For bigger changes, we’ll tell you in the app or by email first.</p>,
   },
   {
     title: "Questions",
@@ -91,7 +74,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy"
       updated="2 December 2026"
-      intro={<p>Alfred is a money tracker you talk to, run by {OPERATOR}. This page explains what Alfred keeps, who helps run it, and what you can do about it.</p>}
+      intro={<p>Alfred is a money tracker you talk to, run by {OPERATOR}. This page explains what Alfred keeps and what you can do about it.</p>}
       sections={SECTIONS}
     />
   );
