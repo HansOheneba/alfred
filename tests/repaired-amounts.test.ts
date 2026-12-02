@@ -51,7 +51,6 @@ describe("amounts Alfred had to repair", () => {
     ["lunch 1o cedis", "10.00"],
     ["lunch l0", "10.00"],
     ["lunch I0", "10.00"],
-    ["lunch GHS2oo", "200.00"],
   ])("%s shows the card with %s instead of saving", async (text, amount) => {
     const { saved, pending, result } = await say(text);
     expect(saved).toEqual([]);
@@ -82,8 +81,11 @@ describe("amounts Alfred had to repair", () => {
     expect(pending).toEqual([]);
   });
 
-  it.each(["USD1o", "KES5oo", "ksh5oo"])("a currency code joined to the amount still gets it repaired: %s", (amount) => {
-    expect(repairedAmounts(`lunch ${amount}`).repaired).toBe(true);
+  it.each(["USD1o", "KES5oo", "ksh5oo", "GHS2oo"])("a currency code joined to the amount is left as typed, never read as cedis: %s", async (amount) => {
+    expect(repairedAmounts(`lunch ${amount}`)).toEqual({ text: `lunch ${amount}`, repaired: false });
+    const { saved, result } = await say(`lunch ${amount}`);
+    expect(saved).toEqual([]);
+    expect(result.text ?? "").not.toMatch(/Lunch (USD|KES|ksh|GHS)/);
   });
 
   it.each([
