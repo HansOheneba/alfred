@@ -1,8 +1,9 @@
 /**
  * Amounts written in words ("spent twenty five cedis on lunch", "paid 2 hundred for rent") read as
  * numerals, so every later step sees "spent 25 cedis on lunch" and reads it like any other spend.
- * Only words in an amount's place change: right after "spent", "paid", "budget" and the like, or
- * beside a currency. "Two coffees" and "paid one of my bills" stay as they are.
+ * Only a whole amount in an amount's place changes: after "spent", "paid", "budget" and the like when
+ * a currency, "on"/"for" and what it was, or the end follows; or right before a currency. Anything
+ * less clear ("two cedis fifty", "spent two at the gym", "fifty quid") is left as typed for the model.
  */
 
 const UNITS: Record<string, number> = {
@@ -13,17 +14,21 @@ const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fourty
 const SCALES: Record<string, number> = { hundred: 100, thousand: 1000 };
 
 const NUMBER_WORD = [...Object.keys(UNITS), ...Object.keys(TENS), ...Object.keys(SCALES)].join("|");
-const CURRENCY = String.raw`(?:cedis?|ghs|ghc|dollars?|bucks|usd|euros?|eur|pounds?|quid|gbp|naira|ngn|shillings?|kes|ksh)`;
+/** Only currencies the quick spend rules read in the right currency; "pounds" is as often a weight. */
+const CURRENCY = String.raw`(?:cedis?|ghs|ghc|dollars?|usd|euros?|eur|gbp|naira|ngn|kes|ksh)`;
+/** No other number straight after ("two cedis fifty", "one thousand, two hundred"), or the amount isn't whole. */
+const THEN_CURRENCY = String.raw`\s+${CURRENCY}\b(?!\s*,?\s*(?:and\s+)?(?:(?:${NUMBER_WORD})\b|\d))`;
 /** Words after which a number is what was paid. */
 const MONEY_VERB = String.raw`(?:spent|spend|spending|paid|pay|cost|costs|costed|costing|bought\s+\S+\s+for|got\s+paid|received|earned|budget(?:\s+(?:of|is|to))?|saved|invested|charged|gave|sent)`;
-/** What may follow an amount: the end, a currency, or the words that join an amount to the rest. */
-const AFTER = String.raw`(?=\s*$|\s*[.,!]|\s+${CURRENCY}\b|\s+(?:on|for|at|to|in|into|from|today|yesterday|this|last|via|by|with|cash|each)\b)`;
+/** What may follow an amount after a verb: the end, a currency, or "on"/"for" and what it was. */
+const AFTER = String.raw`(?=\s*[.!]?\s*$|${THEN_CURRENCY}|\s+(?:on|for)\s+(?!(?:${NUMBER_WORD})\b|\d)\w)`;
 
 /** A run of number words, digits only as its first token ("2 hundred"), joined by spaces, hyphens and "and". */
 const RUN = String.raw`(?:(?:a|\d+(?:\.\d+)?)(?=\s+(?:hundred|thousand)\b)|(?:${NUMBER_WORD})\b)(?:(?:\s+|-)(?:and\s+)?(?:${NUMBER_WORD})\b)*(?:\s+and\s+a\s+half\b)?`;
 
 const AFTER_VERB = new RegExp(String.raw`(\b${MONEY_VERB}\s+)(${RUN})${AFTER}`, "gi");
-const BEFORE_CURRENCY = new RegExp(String.raw`(^|[\s(])(${RUN})(?=\s+${CURRENCY}\b)`, "gi");
+// Not the tail of a longer number ("one thousand, two hundred cedis").
+const BEFORE_CURRENCY = new RegExp(String.raw`(?<!(?:\b(?:${NUMBER_WORD})|\d)[\s,-]*)(^|[\s(])(${RUN})(?=${THEN_CURRENCY})`, "gi");
 
 /** The number a run of words names, or null when the words don't make one ("hundred twenty hundred"). */
 export function wordsToNumber(words: string): number | null {
@@ -51,12 +56,13 @@ export function wordsToNumber(words: string): number | null {
     }
     if (token in SCALES) {
       const scale = SCALES[token];
-      if (scale >= lastScale && scale === 1000 && total === 0 && current === 0) return null;
       if (scale === 100) {
         if (current >= 100 || lastScale === 100 && current === 0) return null;
         current = (current || 1) * 100;
         lastScale = 100;
       } else {
+        // Nothing past thousands is read: "a thousand thousand" is not 2000.
+        if (lastScale === 1000) return null;
         total += (current || 1) * 1000;
         current = 0;
         lastScale = 1000;
@@ -84,7 +90,11 @@ export function withNumeralAmounts(text: string): string {
   return text.replace(AFTER_VERB, swap).replace(BEFORE_CURRENCY, swap);
 }
 
-/** Whether a message names no amount Alfred can read: no numeral, even after words are turned into one. */
-export function hasNoReadableAmount(text: string): boolean {
-  return !/\d/.test(withNumeralAmounts(text));
+/**
+ * Whether a message tells of a spend but names no amount Alfred can read ("spent loads on lunch"):
+ * it opens with what was done with the money and has no numeral, even after words are turned into one.
+ * A question ("what did I spend in the last two weeks") is not a spend.
+ */
+export function isSpendWithoutAmount(text: string): boolean {
+  return /^\s*(?:i\s+)?(?:just\s+)?(?:spent|paid|bought|got\s+paid|received|earned|saved|gave|sent)\b/i.test(text) && !/\d/.test(withNumeralAmounts(text));
 }

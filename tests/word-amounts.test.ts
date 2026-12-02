@@ -88,8 +88,9 @@ describe("amounts written in words", () => {
     ["spent twelve cedis fifty on lunch", "12.50"],
     ["paid three cedis twenty for bread", "3.20"],
   ])("never saves only the cedis of %s", async (text, amount) => {
-    const { saved } = await say(text, spend(amount));
-    expect(saved).toEqual([[amount, "GHS"]]);
+    const { result, saved } = await say(text, spend(amount));
+    expect(saved.filter(([saidAmount]) => saidAmount !== amount)).toEqual([]);
+    expect(result.text).toContain(`GH₵${amount}`);
   });
 
   it("reads pounds of rice as a weight, not money", async () => {
