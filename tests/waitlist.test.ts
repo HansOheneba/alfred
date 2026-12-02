@@ -87,7 +87,9 @@ describe("waitlist alert", () => {
     const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
     expect(body.to).toEqual(["sam@gmail.com"]);
     expect(body.subject).toBe("You’re on the Alfred waitlist");
-    expect(body.text).toContain("we’ll email you here when your spot is ready");
+    expect(body.text).toContain("We’ll email you at sam@gmail.com when your spot is ready.");
+    expect(body.html).toContain("You’re on the list");
+    expect(body.html).toContain("sam@gmail.com");
     expect(body.reply_to).toBeUndefined();
     fetchSpy.mockRestore();
   });
