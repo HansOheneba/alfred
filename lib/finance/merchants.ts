@@ -1,4 +1,5 @@
 import type { InlineButton } from "@/lib/telegram/client";
+import { normalizeCategory } from "@/lib/finance/categories";
 import type { TransactionRecord } from "@/lib/finance/types";
 
 /**
@@ -8,6 +9,16 @@ import type { TransactionRecord } from "@/lib/finance/types";
  */
 const ASK_MERCHANTS: Record<string, { name: string; likely: string }> = {
   bolt: { name: "Bolt", likely: "Transport" },
+};
+
+/**
+ * Words that say a payment happened but not what it was for ("bar 20", "stuff 50"). When one is the
+ * only clue, Alfred asks once the same way, with a likely category first, and remembers the answer
+ * for that word. Beside a clear word ("lunch at the bar") they ask nothing. The one list of them.
+ */
+const VAGUE_WORDS: Record<string, string> = {
+  bar: "Social", drinks: "Social", party: "Social", outing: "Social", hangout: "Social", event: "Social",
+  shop: "Personal", shopping: "Personal", store: "Personal", stuff: "Personal", things: "Personal",
 };
 
 export type AskedMerchant = { key: string; name: string; likely: string };
@@ -20,7 +31,11 @@ export function askedMerchant(...names: (string | null | undefined)[]): AskedMer
       if (merchant) return { key: word, ...merchant };
     }
   }
-  return null;
+  // Only the payment's own name counts here: the category beside it is a guess, not a clue they gave.
+  const words = (names[0] ?? "").toLowerCase().match(/[\p{L}]+/gu) ?? [];
+  const vague = words.find((word) => word in VAGUE_WORDS);
+  if (!vague || words.some((word) => !(word in VAGUE_WORDS) && normalizeCategory(word, "expense"))) return null;
+  return { key: vague, name: vague.charAt(0).toUpperCase() + vague.slice(1), likely: VAGUE_WORDS[vague] };
 }
 
 /** The category they filed this merchant under last time, so the question is asked only once. */

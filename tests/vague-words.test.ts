@@ -71,8 +71,16 @@ describe("a vague word as the only clue", () => {
     expect(await saved()).toEqual([]);
   });
 
-  it.each([["lunch 20", "Food"], ["spent 20 on lunch", "Food"], ["lunch at the bar 20", "Food"]])("a clear word never asks: %s", async (text, category) => {
+  it.each([["lunch 20", "Food"], ["spent 20 on lunch", "Food"]])("a clear word never asks: %s", async (text, category) => {
     const { say, saved } = setup();
+    const reply = await say(text);
+    expect(reply.choices ?? []).toEqual([]);
+    expect((await saved()).map((row) => row[2])).toEqual([category]);
+  });
+
+  it("a clear word beside a vague one never asks: lunch at the bar", async () => {
+    const { say, saved } = setup(async () => spend("20.00", "Food", "Lunch at the bar"));
+    const text = "had lunch at the bar, 20", category = "Food";
     const reply = await say(text);
     expect(reply.choices ?? []).toEqual([]);
     expect((await saved()).map((row) => row[2])).toEqual([category]);

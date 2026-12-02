@@ -153,7 +153,6 @@ const EXPENSE_ALIASES: Record<string, ExpenseCategory> = {
   haircut: "Personal",
   social: "Social",
   drinks: "Social",
-  bar: "Social",
   party: "Social",
   outing: "Social",
   entertainment: "Social",
