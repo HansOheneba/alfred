@@ -1,0 +1,48 @@
+import { createHash } from "node:crypto";
+import { isIP } from "node:net";
+
+import { getDatabaseSettings } from "@/lib/env";
+import { logError } from "@/lib/log";
+import { DbRateLimiter } from "@/lib/security/db-rate-limit";
+import { query } from "@/lib/supabase/connection";
+import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
+
+const WINDOW_MS = 15 * 60 * 1000;
+const TRIES_PER_WINDOW = 10;
+
+const TRY_AGAIN = "That didn’t go through. Try again in a minute.";
+
+/** A short hash of the caller's address, so no raw IP is stored and the buckets stay bounded. */
+function callerBucket(request: Request): string {
+  const forwarded = request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-forwarded-for") ?? "";
+  const candidate = forwarded.length > 256 ? "" : forwarded.split(",", 1)[0].trim();
+  const address = isIP(candidate) ? candidate.toLowerCase() : "unknown";
+  return `waitlist:${createHash("sha256").update(address).digest("hex").slice(0, 4)}`;
+}
+
+export async function POST(request: Request): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ ok: false, text: WAITLIST_EMAIL_ERROR }, { status: 400 });
+  }
+  const email = normaliseWaitlistEmail((body as { email?: unknown } | null)?.email);
+  if (!email) return Response.json({ ok: false, text: WAITLIST_EMAIL_ERROR }, { status: 400 });
+
+  try {
+    const settings = getDatabaseSettings();
+    const allowed = await new DbRateLimiter(settings, TRIES_PER_WINDOW, WINDOW_MS).allow(callerBucket(request), Date.now());
+    if (!allowed) {
+      return Response.json({ ok: false, text: "Too many tries. Wait a few minutes, then try again." }, { status: 429 });
+    }
+    const result = await joinWaitlist(email, async (value) => {
+      const rows = await query<{ email: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
+      return rows.length > 0;
+    });
+    return Response.json({ ok: true, status: result.status });
+  } catch (error) {
+    logError("waitlist_join", error);
+    return Response.json({ ok: false, text: TRY_AGAIN }, { status: 500 });
+  }
+}
