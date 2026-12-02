@@ -39,7 +39,7 @@ describe("onboarding answers", () => {
 
   it("keeps track of the picked categories once each, with no amounts", () => {
     // Groceries and eating out both land in Food.
-    expect(trackedCategories(answers().budgets)).toEqual(["Food", "Rent & home"]);
+    expect(trackedCategories(answers().budgets ?? [])).toEqual(["Food", "Rent & home"]);
     expect(trackedCategories(["data", "utilities"])).toEqual(["Utilities"]);
     expect(trackedCategories([])).toEqual([]);
   });
@@ -62,7 +62,22 @@ describe("onboarding answers", () => {
     expect(onboardingAnswersSchema.safeParse({ ...answers(), extra: true }).success).toBe(false);
   });
 
+  it("is complete with a name, a currency, check-in times and reminder strength alone", () => {
+    expect(onboardingAnswersSchema.safeParse(FIVE_SCREENS).success).toBe(true);
+    // Check-in times and reminder strength are still required.
+    expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN", reminderStrength: "wont_let_go" }).success).toBe(false);
+    expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN", checkIns: FIVE_SCREENS.checkIns }).success).toBe(false);
+  });
+
 });
+
+/** What the five screens send: no income, no places, no investments, no budget picks. */
+const FIVE_SCREENS: OnboardingAnswers = {
+  preferredName: "Kasia",
+  currency: "PLN",
+  checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: false, time: "19:00" } },
+  reminderStrength: "wont_let_go",
+};
 
 describe("what Alfred is told about onboarding", () => {
   const facts = { onboarded: true, incomeBracket: "5k_10k" as const, incomeAmount: null, moneyPlaces: ["bank" as const, "mobile_wallet" as const, "cash" as const] };
@@ -77,6 +92,10 @@ describe("what Alfred is told about onboarding", () => {
       "Monthly income: NGN 7000.00.",
       "Keeps money in cash.",
     ]);
+  });
+
+  it("says nothing for someone who joined through the five screens", () => {
+    expect(setupLines({ onboarded: true, incomeBracket: null, incomeAmount: null, moneyPlaces: [] }, "PLN")).toEqual([]);
   });
 
   it("says nothing for people who skipped onboarding", () => {
@@ -210,5 +229,27 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     await saveOnboarding({ settings, ownerId: OWNER, answers: answers(), now: new Date("2026-11-29T09:00:00Z") });
     const profile = await createSupabaseAccountDirectory(settings).loadOwner(OWNER);
     expect(profile?.setup).toEqual({ onboarded: true, incomeBracket: "5k_10k", incomeAmount: null, moneyPlaces: ["mobile_wallet", "cash"] });
+  });
+  it("finishes a new account from the five screens, in their currency, with nothing tracked and no budget", async () => {
+    await db.query("update public.profiles set preferred_name='' where id=$1::uuid", [OWNER]);
+    const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: FIVE_SCREENS, now: new Date("2026-12-02T09:00:00Z") });
+    expect(saved).toEqual({ tracked: [] });
+    expect(await loadOnboardingStatus(settings, OWNER)).toEqual({ onboarded: true, currency: "PLN" });
+    const profile = (await db.query<Record<string, unknown>>("select preferred_name, income_bracket, income_amount, money_places from public.profiles where id=$1::uuid", [OWNER])).rows[0];
+    expect(profile).toMatchObject({ preferred_name: "Kasia", income_bracket: null, income_amount: null });
+    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, commute_enabled, evening_enabled, reminder_strength from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
+    expect(reminders).toEqual({ morning_enabled: true, commute_enabled: true, evening_enabled: false, reminder_strength: "wont_let_go" });
+    expect((await db.query("select 1 from public.tracked_categories where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
+    expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
+    // Alfred's instructions get nothing about income or where they keep money.
+    const loaded = await createSupabaseAccountDirectory(settings).loadOwner(OWNER);
+    expect(setupLines(loaded?.setup, "PLN")).toEqual([]);
+  });
+
+  it("keeps what an earlier onboarding saved when the five screens run without it", async () => {
+    await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ incomeAmount: "12000.00" }), now: new Date("2026-11-29T09:00:00Z") });
+    await saveOnboarding({ settings, ownerId: OWNER, answers: { ...FIVE_SCREENS, currency: undefined }, now: new Date("2026-12-02T09:00:00Z") });
+    const profile = (await db.query<Record<string, unknown>>("select income_bracket, income_amount::text, money_places from public.profiles where id=$1::uuid", [OWNER])).rows[0];
+    expect(profile).toMatchObject({ income_bracket: "10k_20k", income_amount: "12000.00", money_places: ["mobile_wallet", "cash"] });
   });
 });

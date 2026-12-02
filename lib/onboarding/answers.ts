@@ -38,13 +38,15 @@ export const onboardingAnswersSchema = z.strictObject({
   preferredName: z.string().trim().max(80).optional(),
   /** The money they use day to day, the first question. Older clients leave it out. */
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
-  incomeBracket: z.enum(INCOME_BRACKETS),
+  // Income, where they keep money and budget picks were asked in an earlier onboarding. They are no longer
+  // asked, so a finish without them is complete; an older open tab may still send them.
+  incomeBracket: z.enum(INCOME_BRACKETS).nullish(),
   /** Set when they typed an exact amount instead of using the slider. */
-  incomeAmount: z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0).nullable(),
-  moneyPlaces: z.array(z.enum(MONEY_PLACES)).min(1).max(3).refine((list) => new Set(list).size === list.length),
+  incomeAmount: z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0).nullish(),
+  moneyPlaces: z.array(z.enum(MONEY_PLACES)).min(1).max(3).refine((list) => new Set(list).size === list.length).nullish(),
   /** Asked before investments became a category; still accepted from an older open tab, and ignored. */
   investChoice: z.enum(INVEST_CHOICES).nullish(),
-  budgets: z.array(z.enum(BUDGET_PICK_KEYS)).max(BUDGET_PICK_KEYS.length).refine((list) => new Set(list).size === list.length),
+  budgets: z.array(z.enum(BUDGET_PICK_KEYS)).max(BUDGET_PICK_KEYS.length).refine((list) => new Set(list).size === list.length).nullish(),
   checkIns: z.strictObject({ morning: checkIn, afternoon: checkIn, evening: checkIn }),
   reminderStrength: z.enum(REMINDER_STRENGTHS),
 });

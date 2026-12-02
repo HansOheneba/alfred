@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/components/category-catalog", () => ({ useCategoryLook: () => () => ({ tone: "other", icon: "tag" }) }));
 
+import { BudgetOfferCard } from "@/app/chat/chat-panel";
 import { dismissOffer, setOfferedBudget, TrackedCard } from "@/app/components/tracked-card";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
-import { budgetOffer, cleanAmount, offerText, trackedCards, type OfferRow, type TrackedCategory } from "@/lib/finance/budget-offer";
-import { MemoryTrackedStore } from "@/lib/finance/tracked-store";
+import { budgetOffer, chosenTracked, cleanAmount, offerText, suggestionText, trackedCards, type OfferRow, type TrackedCategory } from "@/lib/finance/budget-offer";
+import { canOfferAgain, MemoryTrackedStore } from "@/lib/finance/tracked-store";
 import { postBudgetOffers } from "@/lib/web/chat-budget-offers";
 import type { UserProfile } from "@/lib/config";
 
@@ -22,11 +23,18 @@ const offer = (rows: OfferRow[], tracked = food, hasLimit = false) => budgetOffe
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the limit offer", () => {
-  it("waits for 14 days of data", () => {
-    const recent = [pay("2026-11-20"), spend("2026-11-21", 80), spend("2026-11-25", 90), spend("2026-11-30", 67)];
+  it("waits for about a week of logging when a category has only a few spends", () => {
+    const recent = [pay("2026-11-26"), spend("2026-11-27", 80), spend("2026-11-29", 90), spend("2026-11-30", 67)];
     expect(offer(recent)).toBeNull();
-    // 14 days exactly is enough.
-    expect(offer([pay("2026-11-17"), ...recent.slice(1)])).not.toBeNull();
+    // Seven days exactly is enough for three spends.
+    expect(offer([pay("2026-11-24"), ...recent.slice(1)])).not.toBeNull();
+  });
+
+  it("doesn't wait once a category has enough entries of its own", () => {
+    // Day one, five lunches: PLN 200 so far, worked out over a week rather than one day.
+    const firstDay = [spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40)];
+    expect(offer(firstDay.slice(0, 4))).toBeNull();
+    expect(offer(firstDay)).toBe(cleanAmount((20_000 / 7) * 30));
   });
 
   it("waits for 3 spends in the category", () => {
@@ -67,7 +75,7 @@ describe("tracked cards", () => {
   it("show this month's spending, and leave out categories with a limit", () => {
     const cards = trackedCards({ tracked: [food, { ...food, category: "Transport" }], rows: [...month, spend("2026-12-01", 12)], limited: new Set(["Transport"]), currency: "PLN", today: TODAY });
     // December's PLN 12 counts too: PLN 249 over 30 days, offered as PLN 250.
-    expect(cards).toEqual([{ category: "Food", spentMinor: 1_200, offerMinor: 25_000, offerShown: false }]);
+    expect(cards).toEqual([{ category: "Food", spentMinor: 1_200, offerMinor: 25_000, offerShown: false, weekMinor: 7_900 }]);
   });
 
   it("render spending only: no bar, no share, no left, no label", () => {
@@ -120,29 +128,69 @@ describe("Set it and not now", () => {
   });
 });
 
-describe("the chat offer", () => {
+describe("the budget suggestion in chat", () => {
   const profile = { profileId: "owner-1", timezone: "UTC", currency: "PLN" } as UserProfile;
-  const setup = () => {
+  const NOW = new Date("2026-12-01T09:00:00Z");
+  /** Someone who picked nothing in onboarding: nothing tracked, a month of real Food spending. */
+  const setup = (rows: OfferRow[] = month, candidates = ["Food"]) => {
     const tracked = new MemoryTrackedStore();
-    tracked.items.push({ ownerId: "owner-1", ...food });
     const log = new MemoryMessageLog();
-    const cards = async (today: string) => trackedCards({ tracked: await tracked.list("owner-1"), rows: month, limited: new Set(), currency: "PLN", today });
-    return { tracked, log, deps: { tracked, log, cards, candidates: async () => ["Food"] } };
+    const cards = async (today: string) => trackedCards({ tracked: await tracked.list("owner-1"), rows, limited: new Set(), currency: "PLN", today });
+    return { tracked, log, deps: { tracked, log, cards, candidates: async () => candidates } };
   };
 
-  it("is posted once, with the real amount and its buttons", async () => {
-    const { log, deps } = setup();
-    expect(await postBudgetOffers(profile, deps, new Date("2026-12-01T09:00:00Z"))).toBe(1);
+  it("is written in their own currency, from what they really spent", () => {
+    expect(suggestionText("Food", 350_000, "GHS", 85_000)).toBe("You've spent GH₵850 on food this week. Want a monthly food budget of GH₵3,500?");
+    expect(suggestionText("Food", 24_000, "PLN", 6_700)).toBe("You've spent 67 zł on food this week. Want a monthly food budget of 240 zł?");
+    expect(suggestionText("Transport", 9_000, "USD")).toBe("Want a monthly transport budget of $90?");
+  });
+
+  it("is posted once for a category with real spending that nobody picked, with the amount to set", async () => {
+    const { log, tracked, deps } = setup();
+    expect(await postBudgetOffers(profile, deps, NOW)).toBe(1);
     expect(await postBudgetOffers(profile, deps, new Date("2026-12-01T10:00:00Z"))).toBe(0);
     const messages = await log.listRecent("owner-1", 10);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({ role: "assistant", body: "You spend about PLN 240 a month on Food. Make that your budget?", budgetOffer: { category: "Food", minor: 24_000, currency: "PLN" } });
+    expect(messages[0]).toMatchObject({ role: "assistant", intent: "budget_offer", body: "You've spent 67 zł on food this week. Want a monthly food budget of 240 zł?", budgetOffer: { category: "Food", minor: 24_000, currency: "PLN" } });
+    // Alfred watches it for the offer, but it isn't a category they chose: no card on Budgets or Home.
+    expect(await tracked.list("owner-1")).toMatchObject([{ category: "Food", suggested: true }]);
+    expect(chosenTracked(await tracked.list("owner-1"))).toEqual([]);
   });
 
-  it("isn't posted before the thresholds", async () => {
-    const { log, deps } = setup();
-    const early = { ...deps, cards: async () => trackedCards({ tracked: [food], rows: month.slice(0, 3), limited: new Set(), currency: "PLN", today: TODAY }) };
-    expect(await postBudgetOffers(profile, early, new Date("2026-12-01T09:00:00Z"))).toBe(0);
+  it("makes one suggestion at a time, biggest first, and never one for money that isn't a budget's", async () => {
+    const rows = [...month, spend("2026-11-06", 30, "Transport"), spend("2026-11-16", 30, "Transport"), spend("2026-11-26", 30, "Transport"), spend("2026-11-07", 500, "Investment"), spend("2026-11-17", 500, "Investment"), spend("2026-11-27", 500, "Investment")];
+    const { log, deps } = setup(rows, ["Investment", "Food", "Transport"]);
+    expect(await postBudgetOffers(profile, deps, NOW)).toBe(1);
+    expect((await log.listRecent("owner-1", 10)).map((message) => message.budgetOffer?.category)).toEqual(["Food"]);
+  });
+
+  it("isn't posted before there's enough spending", async () => {
+    const { log, deps } = setup(month.slice(0, 3));
+    expect(await postBudgetOffers(profile, deps, NOW)).toBe(0);
     expect(await log.listRecent("owner-1", 10)).toEqual([]);
+  });
+
+  it("isn't repeated soon after not now, and comes back after 30 days", async () => {
+    const { log, tracked, deps } = setup();
+    expect(await postBudgetOffers(profile, deps, NOW)).toBe(1);
+    await tracked.dismiss("owner-1", "Food", new Date("2026-12-01T09:05:00Z"));
+    const later = (date: string) => ({ ...deps, cards: async (today: string) => trackedCards({ tracked: await tracked.list("owner-1"), rows: [...month, spend(date, 80), spend(date, 80), spend(date, 80)], limited: new Set<string>(), currency: "PLN", today }) });
+    expect(await postBudgetOffers(profile, later("2026-12-10"), new Date("2026-12-10T09:00:00Z"))).toBe(0);
+    expect(await postBudgetOffers(profile, later("2026-12-30"), new Date("2026-12-30T09:00:00Z"))).toBe(0);
+    expect(await postBudgetOffers(profile, later("2026-12-31"), new Date("2026-12-31T09:05:00Z"))).toBe(1);
+    expect(await log.listRecent("owner-1", 10)).toHaveLength(2);
+  });
+
+  it("an offer they haven't answered is never repeated", () => {
+    const shown = { offerShownAt: "2026-12-01T09:00:00.000Z", offerDismissedAt: null };
+    expect(canOfferAgain(shown, new Date("2027-06-01T09:00:00Z"))).toBe(false);
+    expect(canOfferAgain({ offerShownAt: null, offerDismissedAt: null }, NOW)).toBe(true);
+  });
+
+  it("shows Set it and Not now", () => {
+    const html = renderToStaticMarkup(createElement(BudgetOfferCard, { text: "Want a monthly food budget of 240 zł?", offer: { category: "Food", minor: 24_000, currency: "PLN", open: true } }));
+    expect(html).toContain(">Set it<");
+    expect(html).toContain(">Not now<");
+    expect(html).not.toContain(">Change<");
   });
 });

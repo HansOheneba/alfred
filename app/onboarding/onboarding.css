@@ -60,6 +60,7 @@
 .alfred-onboarding .btn:active{transform:scale(.97)}
 .alfred-onboarding .btn.primary{background:var(--accent);color:var(--accent-ink)}
 .alfred-onboarding .btn.light{background:var(--accent);color:var(--accent-ink)}
+.alfred-onboarding .btn.quiet-light{height:48px;margin-top:4px;color:var(--muted);font-weight:500;font-size:14px;line-height:20px;text-decoration:none}
 .alfred-onboarding .btn.ghost{height:48px;color:var(--muted);font-weight:500;font-size:14px;line-height:20px}
 .alfred-onboarding .btn[disabled]{opacity:.35;pointer-events:none}
 
