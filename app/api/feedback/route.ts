@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 
+import { readResendConfig } from "@/lib/email/resend";
+import { emailFeedback, readFeedbackRecipients } from "@/lib/feedback/email";
 import {
   FEEDBACK_BUCKET,
   feedbackParams,
@@ -14,6 +17,7 @@ import { logError } from "@/lib/log";
 import { privateJSON, sameOrigin } from "@/lib/notifications/http";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
+import { getAuthUser } from "@/lib/supabase/session";
 import { requireOwner } from "@/lib/web/api";
 
 const WINDOW_MS = 60 * 60 * 1000;
@@ -64,7 +68,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const sent = await sendFeedback(ownerId, input, request.headers.get("user-agent"), {
+    const userAgent = request.headers.get("user-agent");
+    const sent = await sendFeedback(ownerId, input, userAgent, {
       newId: randomUUID,
       upload: async (path, bytes) => {
         const { error } = await store!.upload(path, bytes, { contentType: "image/jpeg", upsert: false });
@@ -77,6 +82,26 @@ export async function POST(request: Request): Promise<Response> {
         await query(database, INSERT_FEEDBACK, feedbackParams(row));
       },
     });
+    // The team hears about it by email, once the person already sees "Sent".
+    const resend = readResendConfig();
+    const to = readFeedbackRecipients();
+    if (resend && to.length) {
+      const email = (await getAuthUser().catch(() => null))?.email ?? null;
+      after(async () => {
+        const result = await emailFeedback(resend, to, {
+          id: sent.id,
+          kind: input.kind,
+          body: input.body,
+          name: owner.profile.preferredName,
+          email,
+          ownerId,
+          userAgent: userAgent ? userAgent.slice(0, 300) : null,
+          sentAt: new Date(),
+          screenshots: input.screenshots,
+        }).catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
+        if (!result.ok) logError("feedback_email", new Error(result.message));
+      });
+    }
     return privateJSON({ ok: true, id: sent.id });
   } catch (error) {
     logError("feedback_send", error);

@@ -16,12 +16,16 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   from: vi.fn(),
   createClient: vi.fn(),
+  after: vi.fn(),
+  authUser: vi.fn(),
 }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = mocks.allow; } }));
 vi.mock("@/lib/web/api", () => ({ requireOwner: mocks.requireOwner }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.createClient }));
+vi.mock("next/server", () => ({ after: mocks.after }));
+vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.authUser }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/settings/actions", () => ({ setHomeScreen: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({ createSupabaseBrowserClient: vi.fn() }));
@@ -31,6 +35,7 @@ vi.mock("@/app/settings/device-notifications", () => ({ useDeviceNotifications: 
 import { POST } from "@/app/api/feedback/route";
 import { FeedbackPage, SettingsScreen } from "@/app/settings/settings-screen";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
+import { buildFeedbackEmail, emailFeedback, readFeedbackRecipients, type FeedbackEmail } from "@/lib/feedback/email";
 import {
   FEEDBACK_BAD_IMAGE,
   FEEDBACK_EMPTY,
@@ -69,7 +74,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role");
-  mocks.requireOwner.mockResolvedValue({ profile: { profileId: OWNER }, settings: { supabase: DB } });
+  vi.stubEnv("RESEND_API_KEY", "");
+  vi.stubEnv("RESEND_FROM_EMAIL", "");
+  vi.stubEnv("FEEDBACK_EMAIL_TO", "");
+  mocks.requireOwner.mockResolvedValue({ profile: { profileId: OWNER, preferredName: "Ama" }, settings: { supabase: DB } });
+  mocks.authUser.mockResolvedValue({ id: OWNER, email: "ama@example.com" });
   mocks.allow.mockResolvedValue(true);
   mocks.query.mockResolvedValue([]);
   mocks.upload.mockResolvedValue({ data: {}, error: null });
@@ -199,6 +208,99 @@ describe("POST /api/feedback", () => {
 
   it("passes the row's values in the insert's order", () => {
     expect(feedbackParams({ id: "a", ownerId: OWNER, kind: null, body: "b", screenshots: [], userAgent: null })).toEqual(["a", OWNER, null, "b", [], null]);
+  });
+});
+
+describe("emailing feedback to the team", () => {
+  const feedback = (change: Partial<FeedbackEmail> = {}): FeedbackEmail => ({
+    id: "fb-1", kind: "broke", body: "Home <b>didn’t</b> update\nafter my lunch & coffee", name: "Ama", email: "ama@example.com",
+    ownerId: OWNER, userAgent: "Mozilla/5.0 (iPhone)", sentAt: new Date("2026-12-02T08:48:38Z"), screenshots: [jpeg(), jpeg(8)], ...change,
+  });
+
+  it("reads one or more addresses and ignores anything that isn't one", () => {
+    expect(readFeedbackRecipients(" Pyro@Example.com , hans@example.com,nope, ")).toEqual(["pyro@example.com", "hans@example.com"]);
+    expect(readFeedbackRecipients("")).toEqual([]);
+    expect(readFeedbackRecipients(undefined)).toEqual([]);
+  });
+
+  it("puts what it's about and the start of the message in the subject", () => {
+    expect(buildFeedbackEmail(feedback()).subject).toBe("Something broke: Home <b>didn’t</b> update after my lunch & coffee");
+    expect(buildFeedbackEmail(feedback({ kind: null, body: "x".repeat(100) })).subject).toBe(`Feedback: ${"x".repeat(59)}…`);
+  });
+
+  it("says who sent it and from what, attaches the screenshots, and escapes their words", () => {
+    const message = buildFeedbackEmail(feedback());
+    expect(message.text).toContain("Something broke from Ama");
+    expect(message.text).toContain("From: Ama (ama@example.com)");
+    expect(message.text).toContain("Sent: 2026-12-02 08:48 UTC");
+    expect(message.text).toContain("Device: Mozilla/5.0 (iPhone)");
+    expect(message.text).toContain("2 screenshots attached");
+    expect(message.html).toContain("Home &#60;b&#62;didn’t&#60;/b&#62; update");
+    expect(message.html).not.toContain("<b>didn");
+    expect(message.attachments).toEqual([
+      { filename: "screenshot-1.jpg", content: Buffer.from(jpeg()).toString("base64") },
+      { filename: "screenshot-2.jpg", content: Buffer.from(jpeg(8)).toString("base64") },
+    ]);
+    expect(buildFeedbackEmail(feedback({ name: " ", email: null, screenshots: [] })).text).toContain("Something broke from Someone");
+  });
+
+  it("sends through Resend, with replies going to the person", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "email-1" }), { status: 200 }));
+    await expect(emailFeedback({ apiKey: "re_test", from: "Alfred <alfred@example.com>" }, ["pyro@example.com"], feedback(), fetchMock as unknown as typeof fetch)).resolves.toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.resend.com/emails");
+    const sent = JSON.parse(String(init.body));
+    expect(sent).toMatchObject({ from: "Alfred <alfred@example.com>", to: ["pyro@example.com"], reply_to: "ama@example.com" });
+    expect(sent.attachments).toHaveLength(2);
+  });
+
+  it("emails after answering, only when an address is set", async () => {
+    await POST(post(form({ body: "Hi" })));
+    expect(mocks.after).not.toHaveBeenCalled();
+
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
+    vi.stubEnv("FEEDBACK_EMAIL_TO", "pyro@example.com");
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const response = await POST(post(form({ kind: "idea", body: "A weekly summary", shots: [jpeg()] })));
+      expect(response.status).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(mocks.after).toHaveBeenCalledOnce();
+      await (mocks.after.mock.calls[0][0] as () => Promise<void>)();
+      const sent = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+      expect(sent.to).toEqual(["pyro@example.com"]);
+      expect(sent.subject).toBe("An idea: A weekly summary");
+      expect(sent.reply_to).toBe("ama@example.com");
+      expect(sent.attachments).toEqual([{ filename: "screenshot-1.jpg", content: Buffer.from(jpeg()).toString("base64") }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the feedback when the email can't be sent", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
+    vi.stubEnv("FEEDBACK_EMAIL_TO", "pyro@example.com");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    try {
+      const response = await POST(post(form({ body: "Hi" })));
+      expect(await response.json()).toMatchObject({ ok: true });
+      await expect((mocks.after.mock.calls[0][0] as () => Promise<void>)()).resolves.toBeUndefined();
+      expect(mocks.query).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("sends no email when saving fails", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
+    vi.stubEnv("FEEDBACK_EMAIL_TO", "pyro@example.com");
+    mocks.query.mockRejectedValue(new Error("db down"));
+    expect((await POST(post(form({ body: "Hi" })))).status).toBe(500);
+    expect(mocks.after).not.toHaveBeenCalled();
   });
 });
 
