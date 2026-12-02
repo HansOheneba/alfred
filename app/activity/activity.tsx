@@ -15,7 +15,7 @@ import { brief, dayName, money, shortDate, signed, wholeBrief } from "@/app/comp
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
-import type { LedgerRow } from "@/lib/finance/analytics";
+import { dayNet, type LedgerRow } from "@/lib/finance/analytics";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 import { useSearchApi } from "./search-api";
 import { askHref, LoggedToast, SavedToast, LogOption, matchCount, useSearchLog } from "./search-log";
@@ -340,14 +340,13 @@ function MonthSwitch({ month, first, last, onChange }: { month: string; first: s
 }
 
 function groupDays(rows: LedgerRow[]) {
-  const days: { date: string; rows: LedgerRow[]; net: number }[] = [];
+  const days: { date: string; rows: LedgerRow[] }[] = [];
   for (const row of rows) {
     const last = days.at(-1);
-    const day = last?.date === row.date ? last : (days.push({ date: row.date, rows: [], net: 0 }), days.at(-1)!);
+    const day = last?.date === row.date ? last : (days.push({ date: row.date, rows: [] }), days.at(-1)!);
     day.rows.push(row);
-    day.net += row.type === "income" ? row.minor : -row.minor;
   }
-  return days;
+  return days.map((day) => ({ ...day, net: dayNet(day.rows) }));
 }
 
 /** The web table: one card, a header row, then each day's payments under its date. */

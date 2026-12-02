@@ -105,6 +105,11 @@ export function inRows(rows: LedgerRow[], range: DateRange, currency: string, ty
   );
 }
 
+/** A day's money in less its money out, as Activity shows it beside the date. */
+export function dayNet(rows: LedgerRow[]): number {
+  return rows.reduce((net, row) => net + (row.type === "income" ? row.minor : -row.minor), 0);
+}
+
 export function sumMinor(rows: LedgerRow[]): number {
   return rows.reduce((total, row) => total + row.minor, 0);
 }
