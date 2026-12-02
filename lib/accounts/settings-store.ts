@@ -2,8 +2,7 @@ import type { SupabaseSettings } from "@/lib/config";
 import type { CommunicationPreference, UserProfile } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
-import { parseTelegramUserId } from "@/lib/accounts/directory";
-import { findAnyInvite } from "@/lib/auth/invites";
+import { findInvite } from "@/lib/auth/invites";
 import { INVITED_FROM_WAITLIST, LEAVE_WAITLIST } from "@/lib/waitlist/invite";
 import { query } from "@/lib/supabase/connection";
 import { convertSavedMoney } from "@/lib/money/convert";
@@ -98,12 +97,11 @@ export async function openAccount(
 }
 
 async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: string; email?: string | null }): Promise<"ready" | "not_invited"> {
-  const invite = await findAnyInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
+  const invite = await findInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
   if (!invite) return "not_invited";
   await ensureAccount(settings, user.id);
-  if (invite.telegramUserId) await createSupabaseAccountDirectory(settings).updateTelegramId(user.id, invite.telegramUserId);
   // They're in now, so their email comes off the waitlist.
-  if (invite.fromWaitlist) await query(settings, LEAVE_WAITLIST, [invite.email]).catch(() => undefined);
+  await query(settings, LEAVE_WAITLIST, [invite.email]).catch(() => undefined);
   return "ready";
 }
 
@@ -199,35 +197,9 @@ export async function saveAccountSettings(
   if (!minutes) return { ok: false, message: "Morning is before noon, afternoon is 12 to 4 PM, and evening is after 5 PM." };
   const { morning, commute, evening } = minutes;
   const current = await loadAccountSettings(settings, ownerId);
-  const submitted = next.telegramUserId.trim();
-  if (current.telegramLocked && submitted !== current.telegramUserId) {
-    return { ok: false, message: "Your Telegram ID is locked because Alfred has already received a message from it." };
-  }
-  if (!current.telegramLocked && submitted) {
-    const telegramUserId = parseTelegramUserId(submitted);
-    if (telegramUserId == null) return { ok: false, message: "Enter the numeric Telegram user ID." };
-    if (String(telegramUserId) !== current.telegramUserId) {
-      const result = await createSupabaseAccountDirectory(settings).updateTelegramId(ownerId, telegramUserId);
-      if (result === "taken") return { ok: false, message: "That Telegram ID is already saved on another account." };
-      if (result === "locked") {
-        return { ok: false, message: "Your Telegram ID is locked because Alfred has already received a message from it." };
-      }
-      if (result !== "updated") return { ok: false, message: "The Telegram ID could not be saved." };
-    }
-  }
-  if (!current.telegramLocked && !submitted && current.telegramUserId) {
-    const cleared = await query(
-      settings,
-      `update public.telegram_accounts
-       set telegram_user_id = null, updated_at = now()
-       where owner_id = $1 and locked_at is null
-       returning owner_id`,
-      [ownerId],
-    );
-    if (!cleared[0]) {
-      return { ok: false, message: "Your Telegram ID is locked because Alfred has already received a message from it." };
-    }
-  }
+  // The Telegram ID is never taken from Settings: nothing here proves the person
+  // owns that Telegram account, and whoever saved someone else's ID would get
+  // their messages. Nothing links one during the beta, while Telegram is hidden.
   // A currency switch moves everything saved into the new one at today's
   // rates, so it never hides earlier payments or budgets. Other saves leave
   // amounts alone.

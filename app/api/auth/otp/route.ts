@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { findAnyInvite, NOT_INVITED } from "@/lib/auth/invites";
+import { findInvite, NOT_INVITED } from "@/lib/auth/invites";
 import { createEmailOtp, type OtpVerifyType } from "@/lib/auth/issue-otp";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<Response> {
   if (parsed.data.mode === "sign-up") {
     let invited: boolean;
     try {
-      invited = Boolean(await findAnyInvite(parsed.data.email, async (email) => (await query(getDatabaseSettings(), INVITED_FROM_WAITLIST, [email])).length > 0));
+      invited = Boolean(await findInvite(parsed.data.email, async (email) => (await query(getDatabaseSettings(), INVITED_FROM_WAITLIST, [email])).length > 0));
     } catch (error) {
       logError("otp_invite_check", error);
       return Response.json({ ok: false, text: "Alfred could not send that code." }, { status: 500 });

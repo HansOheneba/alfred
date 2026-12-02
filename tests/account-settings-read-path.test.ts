@@ -34,7 +34,6 @@ function expectOwnedRepair(calls: unknown[][]) {
 
 beforeEach(() => {
   mocks.query.mockReset();
-  vi.stubEnv("ALFRED_INVITES", "");
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -70,7 +69,7 @@ describe("existing account loading avoids provisioning roundtrips", () => {
   });
 });
 
-describe("new account invite and Telegram behavior remains intact", () => {
+describe("new accounts need an invite from the waitlist", () => {
   it("does not provision a new uninvited account", async () => {
     mocks.query.mockResolvedValue([]);
     expect(await openAccount(settings, user)).toBe("not_invited");
@@ -89,44 +88,6 @@ describe("new account invite and Telegram behavior remains intact", () => {
     const [, leaveSql, leaveValues] = mocks.query.mock.calls[6];
     expect(leaveSql).toMatch(/delete from public\.waitlist where email = \$1/i);
     expect(leaveValues).toEqual([user.email.toLowerCase()]);
-  });
-
-  it("still provisions all companion rows for a new invited account without a Telegram binding", async () => {
-    vi.stubEnv("ALFRED_INVITES", user.email);
-    mocks.query.mockResolvedValue([]);
-    expect(await openAccount(settings, user)).toBe("ready");
-    expect(mocks.query).toHaveBeenCalledTimes(5);
-    expectOwnedRepair(mocks.query.mock.calls.slice(1));
-  });
-
-  it("still provisions and links an invited Telegram ID using only the new owner's row", async () => {
-    vi.stubEnv("ALFRED_INVITES", `${user.email}:${TELEGRAM}`);
-    mocks.query.mockResolvedValueOnce([]);
-    for (let index = 0; index < 4; index++) mocks.query.mockResolvedValueOnce([]);
-    mocks.query.mockResolvedValueOnce([{ locked_at: null }]).mockResolvedValueOnce([{ owner_id: OWNER }]);
-
-    expect(await openAccount(settings, user)).toBe("ready");
-
-    expect(mocks.query).toHaveBeenCalledTimes(7);
-    expectOwnedRepair(mocks.query.mock.calls.slice(1, 5));
-    const [, readSql, readValues] = mocks.query.mock.calls[5];
-    expect(readSql).toMatch(/select locked_at from public\.telegram_accounts where owner_id\s*=\s*\$1/i);
-    expect(readValues).toEqual([OWNER]);
-    const [, updateSql, updateValues] = mocks.query.mock.calls[6];
-    expect(updateSql).toMatch(/update public\.telegram_accounts/i);
-    expect(updateSql).toMatch(/where owner_id\s*=\s*\$1 and locked_at is null/i);
-    expect(updateValues).toEqual([OWNER, TELEGRAM]);
-  });
-
-  it("does not replace a Telegram binding that is already locked", async () => {
-    vi.stubEnv("ALFRED_INVITES", `${user.email}:${TELEGRAM}`);
-    mocks.query.mockResolvedValueOnce([]);
-    for (let index = 0; index < 4; index++) mocks.query.mockResolvedValueOnce([]);
-    mocks.query.mockResolvedValueOnce([{ locked_at: new Date("2026-01-01T12:00:00Z") }]);
-
-    expect(await openAccount(settings, user)).toBe("ready");
-    expect(mocks.query).toHaveBeenCalledTimes(6);
-    expect(mocks.query.mock.calls.some(([, sql]) => /^\s*update\b/i.test(sql))).toBe(false);
   });
 });
 
