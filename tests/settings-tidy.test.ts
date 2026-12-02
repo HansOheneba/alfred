@@ -13,7 +13,6 @@ import { googleFirstName } from "@/lib/onboarding/first-name";
 import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { NotificationsPage, SettingsScreen, notificationsStatus } from "@/app/settings/settings-screen";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
-import { telegramSettingsOn } from "@/lib/web/telegram-flag";
 
 const account = (change: Partial<AccountSettings> = {}): AccountSettings => ({
   preferredName: "Ama Mensah", currency: "PLN", timezone: "Europe/Warsaw", communicationPreference: "concise", financialGoals: "",
@@ -84,12 +83,9 @@ describe("the Settings rows", () => {
     expect(html).not.toContain("tile-lg");
   });
 
-  it("hides Telegram unless its flag is on, then shows whether it's connected", () => {
+  it("has no Telegram row, even for someone already linked", () => {
     expect(screen()).not.toContain("Telegram");
-    expect(screen({}, { telegram: true })).toContain('<span class="value">Not connected</span>');
-    expect(screen({ telegramUserId: "12345" }, { telegram: true })).toContain('<span class="value">Connected</span>');
-    expect(telegramSettingsOn(undefined)).toBe(false);
-    expect(telegramSettingsOn(" ON ")).toBe(true);
+    expect(screen({ telegramUserId: "12345" })).not.toContain("Telegram");
   });
 });
 

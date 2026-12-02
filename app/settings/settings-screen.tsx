@@ -45,10 +45,8 @@ export function initials(name: string, email: string) {
   return letters.toUpperCase();
 }
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, telegram = false, start, previewDevice }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice }: {
   initial: AccountSettings;
-  /** Whether Telegram shows in Settings (behind its flag; off for the chat-only app). */
-  telegram?: boolean;
   /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
   previewDevice?: boolean;
   email: string;
@@ -120,7 +118,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Alfred">
         <Row own="bell-ringing" label="Notifications" value={notificationsStatus(device)} onClick={() => setScreen("notifications")} />
-        {telegram ? <Row icon="device-mobile" label="Telegram" value={settings.telegramUserId ? "Connected" : "Not connected"} href="/settings/telegram" /> : null}
       </Group>
 
       <Group title="App">

@@ -10,13 +10,13 @@ const SCREENS = ["profile", "email", "password", "currency", "categories", "noti
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
 /** Settings with the design's made-up person, for checking it without signing in. Never in a production build. */
-export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; telegram?: string }> }) {
+export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; telegram?: string }> }) {
-  const { screen, name, device, telegram } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string }> }) {
+  const { screen, name, device } = await searchParams;
   const start = SCREENS.find((item) => item === screen);
   return (
     <AppShell current="settings" name="Ama">
@@ -32,7 +32,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ screen?: string
         strength="wont_let_go"
         home="overview"
         start={start}
-        telegram={telegram === "on"}
         previewDevice={device === "on" ? true : device === "off" ? false : undefined}
       />
       </FixedCategoryCatalog>

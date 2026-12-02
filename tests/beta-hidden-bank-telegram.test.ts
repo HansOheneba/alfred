@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { welcomeFor } from "@/lib/conversation/welcome";
@@ -33,16 +34,11 @@ describe("bank texts and Telegram stay hidden for the beta", () => {
     expect(await welcomeFor(profile, null)).toContain("Settings → Bank messages");
   });
 
-  it("returns the app's 404 for /settings/telegram", async () => {
-    vi.stubEnv("NEXT_PUBLIC_ALFRED_TELEGRAM", "");
-    const { default: TelegramSettingsPage } = await import("@/app/settings/telegram/page");
-    try { TelegramSettingsPage(); throw new Error("expected a 404"); }
-    catch (error) { expect((error as { digest?: string }).digest).toMatch(/^NEXT_HTTP_ERROR_FALLBACK;404/); }
-  });
-
-  it("opens /settings/telegram when Telegram is on", async () => {
-    vi.stubEnv("NEXT_PUBLIC_ALFRED_TELEGRAM", "on");
-    const { default: TelegramSettingsPage } = await import("@/app/settings/telegram/page");
-    expect(() => TelegramSettingsPage()).not.toThrow();
+  it("has no Telegram in Settings at all", () => {
+    expect(existsSync("app/settings/telegram/page.tsx")).toBe(false);
+    expect(existsSync("lib/web/telegram-flag.ts")).toBe(false);
+    for (const file of ["app/settings/settings-screen.tsx", "app/settings/page.tsx"]) {
+      expect(readFileSync(file, "utf8")).not.toMatch(/telegram/i);
+    }
   });
 });
