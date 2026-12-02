@@ -223,25 +223,30 @@ describe("emailing feedback to the team", () => {
     expect(readFeedbackRecipients(undefined)).toEqual([]);
   });
 
-  it("puts what it's about and the start of the message in the subject", () => {
-    expect(buildFeedbackEmail(feedback()).subject).toBe("Something broke: Home <b>didn’t</b> update after my lunch & coffee");
-    expect(buildFeedbackEmail(feedback({ kind: null, body: "x".repeat(100) })).subject).toBe(`Feedback: ${"x".repeat(59)}…`);
+  it("puts what it's about and the start of the message in the subject", async () => {
+    expect((await buildFeedbackEmail(feedback())).subject).toBe("Something broke: Home <b>didn’t</b> update after my lunch & coffee");
+    expect((await buildFeedbackEmail(feedback({ kind: null, body: "x".repeat(100) }))).subject).toBe(`Feedback: ${"x".repeat(59)}…`);
   });
 
-  it("says who sent it and from what, attaches the screenshots, and escapes their words", () => {
-    const message = buildFeedbackEmail(feedback());
+  it("says who sent it and from what, attaches the screenshots, and escapes their words", async () => {
+    const message = await buildFeedbackEmail(feedback());
     expect(message.text).toContain("Something broke from Ama");
     expect(message.text).toContain("From: Ama (ama@example.com)");
     expect(message.text).toContain("Sent: 2026-12-02 08:48 UTC");
     expect(message.text).toContain("Device: Mozilla/5.0 (iPhone)");
     expect(message.text).toContain("2 screenshots attached");
-    expect(message.html).toContain("Home &#60;b&#62;didn’t&#60;/b&#62; update");
+    expect(message.html).toContain("Home &lt;b&gt;didn’t&lt;/b&gt; update");
+    expect(message.html).toContain("Something broke");
+    expect(message.html).toContain("From Ama");
+    expect(message.html).toContain("mailto:ama@example.com");
     expect(message.html).not.toContain("<b>didn");
     expect(message.attachments).toEqual([
       { filename: "screenshot-1.jpg", content: Buffer.from(jpeg()).toString("base64") },
       { filename: "screenshot-2.jpg", content: Buffer.from(jpeg(8)).toString("base64") },
     ]);
-    expect(buildFeedbackEmail(feedback({ name: " ", email: null, screenshots: [] })).text).toContain("Something broke from Someone");
+    const anonymous = await buildFeedbackEmail(feedback({ name: " ", email: null, screenshots: [] }));
+    expect(anonymous.text).toContain("Something broke from Someone");
+    expect(anonymous.html).not.toContain("mailto:");
   });
 
   it("sends through Resend, with replies going to the person", async () => {
