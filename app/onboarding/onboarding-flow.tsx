@@ -150,6 +150,10 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
 
         <section className={`screen talk${screenClass("chat")}`} aria-label="Set up with Alfred" {...shown("chat")}>
           <div className="pad-top" />
+          <div className="art talk-art" aria-hidden="true">
+            <div className="rings"><i /><i /></div>
+            <Bot size={190} float shadow mood={headMood} look={headLook} />
+          </div>
           <header className="chat-head">
             <div className="who">
               <Bot size={40} mood={headMood} look={headLook} />
@@ -179,7 +183,7 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome" }:
 
         <section className={`screen done${screenClass("first")}`} aria-label="Log your first spend" {...shown("first")}>
           <div className="aurora" aria-hidden="true"><b /><b /><b /></div>
-          <div style={{ position: "relative" }}>{screen === "first" ? <Cheer size={170} float shadow /> : null}</div>
+          <div className="art" style={{ position: "relative" }}>{screen === "first" ? <Cheer size={170} float shadow /> : null}</div>
           <h2 style={{ position: "relative" }}>Log your first spend</h2>
           <a className="btn light" href={firstSpendHref(firstSpend)} style={{ position: "relative" }}>{firstSpend}</a>
           <a className="btn quiet-light" href="/chat" style={{ position: "relative" }}>Not now</a>
@@ -228,7 +232,7 @@ function Welcome({ active, className, onStart }: { active: boolean; className: s
       }}
     >
       <div className="pad-top" />
-      <div className="hero" aria-hidden="true">
+      <div className="hero art" aria-hidden="true">
         <div className="rings"><i /><i /></div>
         <Bot size={190} float shadow look={look} />
       </div>
