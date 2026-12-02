@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { isSpending } from "@/lib/finance/categories";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
 import { buildAccountingDisplayModel } from "@/lib/finance/accounting/display-builder";
@@ -80,7 +81,7 @@ async function assertParity(result: AccountingResult, today = "2026-11-05", save
   expect(bundle!.data.renewals).toEqual(buildDisplayRenewalFacts(transactions, savedBills, today, "GHS"));
   expect(formatDisplayRenewals(bundle!.data.renewals, today, "GHS")).toEqual(detectRenewalCandidates(transactions, savedBills, today, "GHS"));
   const oracle = buildDisplayInsightFacts(input);
-  expect(bundle!.data.insights).toMatchObject({ ownerId: oracle.ownerId, currency: oracle.currency, range: oracle.range, today: oracle.today, expenseCount: oracle.expenseCount, spentMinor: oracle.spentMinor, incomeMinor: oracle.incomeMinor, repeats: oracle.repeats, fees: oracle.fees, biggest: oracle.biggest, weekend: oracle.weekend });
+  expect(bundle!.data.insights).toMatchObject({ ownerId: oracle.ownerId, currency: oracle.currency, range: oracle.range, today: oracle.today, expenseCount: oracle.expenseCount, spentMinor: oracle.spentMinor, incomeMinor: oracle.incomeMinor, savedMinor: oracle.savedMinor, repeats: oracle.repeats, fees: oracle.fees, biggest: oracle.biggest, weekend: oracle.weekend });
   const expected = new Map<string, number>(), starts = budgetStarts(input.budgets, "UTC");
   const beforeStart = (tx: TransactionRecord) => starts.some(start => start.period === tx.transactionDate.slice(0, 7) && start.category === tx.category && start.currency === tx.currency && tx.transactionDate < start.start);
   for (const tx of transactions.filter(tx => tx.status === "active" && tx.type === "expense" && !beforeStart(tx))) {
@@ -88,7 +89,7 @@ async function assertParity(result: AccountingResult, today = "2026-11-05", save
   }
   expect(new Map(bundle!.data.budgetSpending.map(fact => [JSON.stringify([fact.period, fact.currency, fact.category]), fact.spentMinor]))).toEqual(expected);
   const expectedDays = new Map<string, number>();
-  for (const tx of transactions.filter(tx => tx.status === "active" && tx.type === "expense" && tx.currency === "GHS" && tx.transactionDate >= input.range.start && tx.transactionDate <= today)) expectedDays.set(tx.transactionDate, (expectedDays.get(tx.transactionDate) ?? 0) + toMinor(tx.amount));
+  for (const tx of transactions.filter(tx => tx.status === "active" && isSpending(tx) && tx.currency === "GHS" && tx.transactionDate >= input.range.start && tx.transactionDate <= today)) expectedDays.set(tx.transactionDate, (expectedDays.get(tx.transactionDate) ?? 0) + toMinor(tx.amount));
   expect(new Map(bundle!.data.days.map(fact => [fact.date, fact.minor]))).toEqual(expectedDays);
   return bundle!;
 }

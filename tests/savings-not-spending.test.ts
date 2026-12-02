@@ -63,8 +63,8 @@ describe("Savings and Investment are money out, not spending", () => {
     const store = new MemoryFinanceStore();
     for (const item of thisMonth) await store.appendTransaction(item);
     const [result] = await createLookup({ store }, owner)([{ tool: "transactions", text: "spent", from: "2026-11-01", to: "2026-11-30" }]);
-    expect(result.lines).toContain("Total spent: GHS 10.00");
-    expect(result.lines.join("\n")).not.toMatch(/Total (?:spent|expense): GHS 710/);
+    expect(result.lines).toEqual(expect.arrayContaining(["Total expense: GH₵10.00", "Total set aside: GH₵700.00"]));
+    expect(result.lines.join("\n")).not.toMatch(/Total expense: GH₵710/);
   });
 
   it("\"what did I spend\" as a chart: by category and over time", () => {

@@ -1,6 +1,7 @@
 import { endOfMonth, inclusiveDays, shiftRangeBack, toIso, type DateRange } from "./dates";
 import { formatMinor, toMinor } from "./money";
 import { estimateRenewalCadence, renewalGroupForTransaction } from "./bill-renewals";
+import { isSpending } from "./categories";
 import type { BillRecord, RenewalSuggestion } from "./bills";
 import type { InsightInput } from "./insights";
 import type { BudgetRecord, TransactionRecord } from "./types";
@@ -12,6 +13,8 @@ export type DisplayRepeatFact = { description: string; count: number; minor: num
 export type DisplayInsightFacts = {
   ownerId: string; currency: string; range: DateRange; today: string;
   expenseCount: number; spentMinor: number; incomeMinor: number;
+  /** Put into Savings this period: money out, but not spending. */
+  savedMinor: number;
   /** Money-in payments in the range; absent from facts built before it was added. */
   incomeCount?: number;
   categories: DisplayCategoryFact[]; repeats: DisplayRepeatFact[];
@@ -56,9 +59,9 @@ export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): 
   const { userId: ownerId, currency, range, today } = input;
   const own = input.transactions.filter(row => row.userId === ownerId && row.status === "active" && row.currency === currency);
   const inRange = (rows: TransactionRecord[], target: DateRange) => rows.filter(row => row.transactionDate >= target.start && row.transactionDate <= target.end);
-  const expenses = inRange(own.filter(row => row.type === "expense"), range);
+  const expenses = inRange(own.filter(isSpending), range);
   const income = inRange(own.filter(row => row.type === "income"), range);
-  const prior = inRange(own.filter(row => row.type === "expense"), comparableInsightRange(range, today));
+  const prior = inRange(own.filter(isSpending), comparableInsightRange(range, today));
   const repeats = new Map<string, DisplayRepeatFact>();
   for (const row of expenses.filter(row => row.category !== "Fees")) {
     const key = row.description.trim().toLowerCase(), group = repeats.get(key) ?? { description: row.description.trim(), count: 0, minor: 0 };
@@ -74,6 +77,7 @@ export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): 
   }
   return {
     ownerId, currency, range, today, expenseCount: expenses.length, spentMinor: sum(expenses), incomeMinor: sum(income),
+    savedMinor: sum(inRange(own.filter(row => row.type === "expense" && row.category === "Savings"), range)),
     categories: categories(expenses), repeats: [...repeats.values()].filter(group => group.count >= 3).sort((left, right) => right.minor - left.minor).slice(0, 2),
     fees: { count: fees.length, minor: sum(fees) }, biggest: biggest(expenses), weekend: { count: weekend.length, minor: sum(weekend) },
     previous: { count: prior.length, minor: sum(prior), categories: categories(prior).map(({ category, minor }) => ({ category, minor })) },
@@ -94,8 +98,7 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
     lines.push(kept >= 0 ? `Income: ${money(earned)}. ${money(kept)} of it is not spent yet (${percent(kept, earned)} of income).` : `Income: ${money(earned)}. Spending is ${money(-kept)} more than income.`);
   }
   const currentCategories = [...facts.categories].sort((left, right) => right.minor - left.minor || left.category.localeCompare(right.category));
-  const nonSavings = currentCategories.filter(row => row.category !== "Savings");
-  const top = nonSavings.slice(0, 3).map(row => `${row.category} ${money(row.minor)} (${percent(row.minor, spent)})`);
+  const top = currentCategories.slice(0, 3).map(row => `${row.category} ${money(row.minor)} (${percent(row.minor, spent)})`);
   if (top.length) lines.push(`Where the money went: ${top.join(", ")}.`);
   const repeats = facts.repeats.slice(0, 2);
   for (const row of repeats) lines.push(`Repeated spend: ${row.description} ${row.count} times, ${money(row.minor)} in total.`);
@@ -116,13 +119,12 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
     const prior = new Map([...facts.previous.categories].sort((left, right) => right.minor - left.minor || left.category.localeCompare(right.category)).map(row => [row.category, row.minor]));
     let shift: { category: string; now: number; before: number } | null = null;
     for (const category of new Set([...now.keys(), ...prior.keys()])) {
-      if (category === "Savings") continue;
       const item = { category, now: now.get(category) ?? 0, before: prior.get(category) ?? 0 };
       if (!shift || Math.abs(item.now - item.before) > Math.abs(shift.now - shift.before)) shift = item;
     }
     if (shift && shift.now !== shift.before) lines.push(`${shift.category} moved the most: ${money(shift.now)} now against ${money(shift.before)} before.`);
   }
-  const ideas: string[] = [], first = nonSavings[0], second = nonSavings[1];
+  const ideas: string[] = [], first = currentCategories[0], second = currentCategories[1];
   if (first && first.minor * 10 >= spent * 3) {
     const big = first.biggest?.minor ?? 0;
     ideas.push(first.biggest && big * 2 >= first.minor && first.count > 1
@@ -132,7 +134,7 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
   if (second && second.category === "Transport" && second.minor * 5 >= spent) ideas.push(`Idea: Transport came to ${money(second.minor)}. Planning or sharing a few trips a week is usually the easiest cut there.`);
   else if (repeats[0] && repeats[0].count >= 3) ideas.push(`Idea: ${repeats[0].description} came up ${repeats[0].count} times. Halving that would save about ${money(Math.round(repeats[0].minor / 2))}.`);
   lines.push(...ideas.slice(0, 2));
-  const savings = currentCategories.find(row => row.category === "Savings")?.minor ?? 0;
+  const savings = facts.savedMinor ?? 0;
   if (savings > 0) lines.push(`Put into savings: ${money(savings)}.`);
   for (const budget of budgets.filter(row => row.period === range.start.slice(0, 7) && row.currency === currency)) {
     const spentMinor = facts.budgetSpending.find(row => row.ownerId === budget.userId && row.period === budget.period && row.currency === budget.currency && row.category === budget.category)?.spentMinor ?? 0;

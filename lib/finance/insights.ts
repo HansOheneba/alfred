@@ -23,7 +23,7 @@ export type InsightInput = {
 export function buildInsights(input: InsightInput): string[] {
   const { userId, currency, range, today } = input;
   const own = input.transactions.filter((item) => item.currency === currency);
-  const expenses = inRange(own, { userId, range, type: "expense" });
+  const expenses = inRange(own, { userId, range, type: "spending" });
   const income = inRange(own, { userId, range, type: "income" });
   const money = (minor: number) => formatMinor(minor, currency);
   const lines: string[] = [];
@@ -45,7 +45,7 @@ export function buildInsights(input: InsightInput): string[] {
     );
   }
 
-  const categories = totalsByCategory(expenses).filter((item) => item.category !== "Savings");
+  const categories = totalsByCategory(expenses);
   const top = categories.slice(0, 3).map((item) => `${item.category} ${money(item.minor)} (${percent(item.minor, spent)})`);
   if (top.length > 0) lines.push(`Where the money went: ${top.join(", ")}.`);
 
@@ -76,7 +76,7 @@ export function buildInsights(input: InsightInput): string[] {
     lines.push(`Weekend spending: ${money(sum(weekend))} (${percent(sum(weekend), spent)} of the total).`);
   }
 
-  const previous = inRange(own, { userId, range: comparableRange(range, today), type: "expense" });
+  const previous = inRange(own, { userId, range: comparableRange(range, today), type: "spending" });
   if (previous.length > 0) {
     const before = sum(previous);
     const delta = spent - before;
@@ -95,7 +95,7 @@ export function buildInsights(input: InsightInput): string[] {
 
   lines.push(...ideas({ expenses, categories, repeats, spent, money }));
 
-  const saved = sum(expenses.filter((item) => item.category === "Savings"));
+  const saved = sum(inRange(own, { userId, range, type: "spending", category: "Savings" }));
   if (saved > 0) lines.push(`Put into savings: ${money(saved)}.`);
 
   const month = range.start.slice(0, 7);

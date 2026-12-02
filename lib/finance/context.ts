@@ -7,7 +7,7 @@ import { LIMITS } from "@/lib/config";
 import { AiError } from "@/lib/errors";
 import { applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
 import { actionsOf, type InterpretedAction, type LookupQuery } from "@/lib/finance/schemas";
-import { readCategories } from "@/lib/finance/categories";
+import { isSpending, readCategories } from "@/lib/finance/categories";
 import { readReporting, type FinanceStore } from "@/lib/finance/store";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import { zonedYmd } from "@/lib/finance/dates";
@@ -236,7 +236,7 @@ export function asksAboutAccounts(text: string): boolean {
 function snapshotLine({ transactions, attention }: { transactions: TransactionRecord[]; attention: AttentionSummary | null }, profile: UserProfile, now: Date, text = ""): string {
   const today = zonedYmd(now, profile.timezone);
   const expenses = transactions.filter(
-    (item) => item.status === "active" && item.type === "expense" && item.currency === profile.currency,
+    (item) => item.status === "active" && isSpending(item) && item.currency === profile.currency,
   );
   const sum = (rows: TransactionRecord[]) => rows.reduce((total, item) => total + toMinor(item.amount), 0);
   const todayRows = expenses.filter((item) => item.transactionDate === today);
