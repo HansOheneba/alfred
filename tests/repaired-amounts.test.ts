@@ -93,7 +93,7 @@ describe("amounts Alfred had to repair", () => {
   ])("a budget with a repaired amount goes on the card first: %s", async (text, amount) => {
     const asked = await say(text);
     expect(asked.budgets).toEqual([]);
-    expect(asked.result.kind).toBe("confirm");
+    expect(asked.pending).toHaveLength(1);
     expect(asked.result.text).toContain(`GH₵${Number(amount).toFixed(2)}`);
     expect((await say(text, "yes")).budgets).toEqual([["Food", amount]]);
   });
