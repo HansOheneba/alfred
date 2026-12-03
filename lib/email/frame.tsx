@@ -2,13 +2,18 @@ import { Body, Button, Container, Head, Heading, Html, Img, Link, Preview, Secti
 import { render } from "@react-email/render";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import { ALFRED_EMAIL_AVATAR_URL } from "@/lib/email/otp-template";
 
 /**
  * The shared look of Alfred's emails to people: a white card on lavender, a
  * purple band with Alfred's picture and the heading, then the content, then a
  * small footer saying why they got it. Use it for every new email so they match.
  */
+
+/**
+ * 128px transparent crop of public/alfred.png, always from the live app: mail
+ * apps fetch it with no sign-in, and staging sits behind Vercel's sign-in wall.
+ */
+export const ALFRED_EMAIL_AVATAR_URL = "https://app.alfred.designtechie.com/email/alfred.png";
 
 export const emailFont = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
@@ -24,6 +29,7 @@ export const emailColor = {
   accentDeep: "#53389e",
   onAccent: "#ffffff",
   onAccentSoft: "#e4dafb",
+  codePanel: "#f3effd",
 } as const;
 
 /**
@@ -108,10 +114,12 @@ export type AlfredEmailFrameProps = {
   subheading?: ReactNode;
   /** Small print at the bottom: why they're getting this email. */
   footnote?: ReactNode;
+  /** Small print above Alfred's sign-off, under a thin line. */
+  aboveSignOff?: ReactNode;
   children: ReactNode;
 };
 
-export function AlfredEmailFrame({ preview, title, heading, subheading, footnote, children }: AlfredEmailFrameProps) {
+export function AlfredEmailFrame({ preview, title, heading, subheading, footnote, aboveSignOff, children }: AlfredEmailFrameProps) {
   const color = emailColor;
   return (
     <Html lang="en" dir="ltr">
@@ -127,6 +135,7 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
             .alfred-hero { padding: 40px 20px 36px !important; }
             .alfred-inner { padding-left: 20px !important; padding-right: 20px !important; }
             .alfred-title { font-size: 30px !important; line-height: 36px !important; }
+            .alfred-code { font-size: 34px !important; line-height: 40px !important; letter-spacing: 6px !important; }
           }
         `}</style>
       </Head>
@@ -164,7 +173,21 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
 
             {children}
 
-            <Section style={{ padding: "28px 32px 32px", textAlign: "center" }}>
+            <Section className="alfred-inner" style={{ padding: "28px 32px 32px", textAlign: "center" }}>
+              {aboveSignOff ? (
+                <>
+                  <table width="100%" border={0} cellPadding={0} cellSpacing={0} role="presentation">
+                    <tbody>
+                      <tr>
+                        <td height={1} style={{ height: "1px", fontSize: "0", lineHeight: "0", backgroundColor: color.line }}>
+                          &nbsp;
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <Text style={emailText({ margin: "12px 0 12px", fontSize: "13px", lineHeight: "19px", color: color.muted })}>{aboveSignOff}</Text>
+                </>
+              ) : null}
               <table align="center" border={0} cellPadding={0} cellSpacing={0} role="presentation">
                 <tbody>
                   <tr>
