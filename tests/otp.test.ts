@@ -46,6 +46,14 @@ describe("otp email", () => {
     expect(otpExpiryLine("10 minutes")).toBe("Works for the next 10 minutes.");
   });
 
+  it("keeps the code readable in Gmail's dark mode: white digits on a purple panel Gmail can't flip", async () => {
+    const message = await otpEmail("42247789");
+    const panel = message.html.slice(message.html.indexOf('class="alfred-code-panel"'));
+    expect(panel).toMatch(/^[^>]*background-image:linear-gradient\(#6941c6, #6941c6\)/);
+    expect(panel).toMatch(/class="alfred-code"[^>]*color:#ffffff/);
+    expect(panel.slice(0, panel.indexOf("42247789"))).toContain("gmail-difference");
+  });
+
   it("sends through the Resend API and keeps the key in the header", async () => {
     let captured: { url: string; authorization: string; body: { from: string; to: string[] } } | undefined;
     const result = await sendResendEmail(
