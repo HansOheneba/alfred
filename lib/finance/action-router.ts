@@ -623,12 +623,16 @@ async function spendingSummary(
     category: category ?? undefined,
   });
   if (detail === "largest") {
+    const when = formatRangeLabel(resolved.range);
+    const [first, ...rest] = largestExpenses(rows, 5);
+    if (!first) return remember(`No spending recorded for ${when}.`, queryContext(resolved.range, category, "largest", null));
+    const what = !category ? "Biggest spend" : isSpending({ type: "expense", category }) ? `Biggest spend on ${category}` : `Biggest amount put into ${category}`;
+    const named = first.description.trim().toLowerCase() === first.category.toLowerCase() ? first.category : `${first.description} (${first.category})`;
+    const lines = [`${what} (${when}): ${formatMoneyAmount(first.amount, first.currency)} on ${named}, ${formatDisplayDate(first.transactionDate)}.`];
+    if (rest.length) lines.push("", "Next biggest:", ...rest.map((item, index) => `${index + 2}. ${oneLine(item)}`));
     const label = category === "Savings" ? "Saved" : category ? `Spent on ${category}` : "Spent";
-    const lines = [`${label} (${formatRangeLabel(resolved.range)}):`, formatMoneyLines(totalsByCurrency(rows), "No matching expenses.")];
-    const top = largestExpenses(rows, 5);
-    lines.push("", top.length ? "Biggest expenses:" : "No expenses in that range.");
-    top.forEach((item, index) => lines.push(`${index + 1}. ${oneLine(item)}`));
-    return remember(lines.join("\n"), queryContext(resolved.range, category, "largest", rows[0]?.transactionId ?? null));
+    lines.push("", `${label} (${when}):`, formatMoneyLines(totalsByCurrency(rows), "No matching expenses."));
+    return remember(lines.join("\n"), queryContext(resolved.range, category, "largest", first.transactionId));
   }
   const spoken = await spokenSpend(ctx, resolved.range, rows, category, today, detail);
   const note = category ? null : await waitingNote(ctx, resolved.range);

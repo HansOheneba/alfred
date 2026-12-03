@@ -3,7 +3,7 @@ import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas"
 
 /**
  * The everyday questions with one right answer: how much was spent in a
- * period, the last few spends, where the money is going, and undo. These skip
+ * period, the biggest spend, the last few spends, where the money is going, and undo. These skip
  * the model, so they're answered the same way every time and cost nothing.
  */
 
@@ -39,6 +39,13 @@ export function basicQuestion(text: string): InterpretedAction | null {
   if (spend) {
     const period = PERIODS[spend[1].replace(/\b(?:so far|in total|altogether)\b/g, "").trim()];
     if (period) return action({ type: "get_spending_summary", period, detail: "total" });
+  }
+
+  // "biggest spend", "what's my biggest spend this month", "largest expense last week"
+  const biggest = /^(?:so )?(?:what(?:'s| is| was| were) )?(?:my |the )?(?:biggest|largest) (?:single )?(?:spends?|spending|expenses?|purchases?|payments?)(?: (.+))?$/.exec(said);
+  if (biggest) {
+    const period = biggest[1] ? PERIODS[biggest[1].replace(/\bso far\b/g, "").trim()] : "this_month";
+    if (period) return action({ type: "get_spending_summary", period, detail: "largest" });
   }
 
   // "last 5 spends", "show my last three expenses", "my last 10 payments"
