@@ -22,7 +22,7 @@ function sameTerms(left: BillRecord, right: BillRecord): boolean {
 }
 
 async function confirmation(ctx: BillContext, text: string, payload: BillManagementPending): Promise<Delivery> {
-  return saveConfirmation(ctx, `${text}\n\nConfirm or cancel.`, payload);
+  return saveConfirmation(ctx, text, payload);
 }
 
 /** Only reads that distinguish an unavailable database from an empty list may drive conversational changes. */

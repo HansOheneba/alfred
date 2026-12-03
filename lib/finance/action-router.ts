@@ -1088,7 +1088,7 @@ async function recordLoan(action: Extract<FinanceAction, { type: "record_loan" }
     borrowed: [`Record that ${person} lent you ${amount} on ${on}, so you owe them?`, "It won't count as income."],
     paid_back: [`Record that you paid ${person} back ${amount} on ${on}?`, "It won't count as spending."],
   }[action.direction];
-  return saveConfirmation(ctx, [line, note, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, [line, note].join("\n"), {
     type: "record_loan",
     originUpdateId: String(ctx.updateId),
     direction: action.direction,
@@ -1135,7 +1135,7 @@ async function createCategory(action: Extract<FinanceAction, { type: "create_cat
   const line = budget
     ? `${exists ? "Use" : "Create"} the ${checked.name} expense category and set its budget to ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}?`
     : `Create an ${action.transaction_type} category named ${checked.name}?`;
-  return saveConfirmation(ctx, `${line}\n\nConfirm or cancel.`, {
+  return saveConfirmation(ctx, line, {
     type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: action.transaction_type, budget,
   });
 }
@@ -1155,7 +1155,7 @@ async function deleteBudget(action: Extract<FinanceAction, { type: "delete_budge
     && (!action.period || item.period === action.period) && (!action.currency || item.currency === action.currency));
   if (matches.length !== 1) return { kind: "text", text: matches.length ? "More than one budget matches. Which exact budget should I remove?" : "I couldn't find that budget. Nothing was changed." };
   const budget = matches[0];
-  return saveConfirmation(ctx, `Remove your ${budget.category} budget of ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}? Your transactions will stay as they are.\n\nConfirm or cancel.`, {
+  return saveConfirmation(ctx, `Remove your ${budget.category} budget of ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}? Your transactions will stay as they are.`, {
     type: "delete_budget", originUpdateId: String(ctx.updateId), budgetId: budget.budgetId,
     expected: { category: budget.category, amount: budget.amount, currency: budget.currency, period: budget.period, updatedAt: budget.updatedAt },
   });
@@ -1274,7 +1274,7 @@ async function createGoal(
     `Saved so far: ${formatMoneyAmount(current, action.currency)}`,
   ];
   if (action.target_date) lines.push(`By: ${formatDisplayDate(action.target_date)}`);
-  return saveConfirmation(ctx, [...lines, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, lines.join("\n"), {
     type: "create_savings_goal",
     originUpdateId: String(ctx.updateId),
     name,
@@ -1315,7 +1315,7 @@ async function updateGoal(
   if (next.targetDate !== goal.targetDate) changes.push(`By: ${next.targetDate ? formatDisplayDate(next.targetDate) : "no date"}`);
   if (next.status !== goal.status) changes.push(`Status: ${goal.status} → ${next.status}`);
   if (changes.length === 0) return { kind: "text", text: "That goal already looks like that. What should I change?" };
-  return saveConfirmation(ctx, [`Update "${goal.name}"?`, ...changes, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, [`Update "${goal.name}"?`, ...changes].join("\n"), {
     type: "update_savings_goal",
     originUpdateId: String(ctx.updateId),
     goalId: goal.goalId,
@@ -1373,8 +1373,6 @@ async function correctTransaction(
       "Update this transaction?",
       oneLine(target),
       describeChanges(target, changes),
-      "",
-      "Confirm or cancel.",
     ].join("\n");
   const delivery = await saveConfirmation(ctx, text, {
     type: "correct_transaction",
@@ -1486,7 +1484,6 @@ function confirmCreateText(drafts: TransactionDraft[], big = false, question: st
         ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
   });
-  lines.push("", "Confirm or cancel.");
   return lines.join("\n");
 }
 

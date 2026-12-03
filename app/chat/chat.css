@@ -458,3 +458,12 @@
 .alfred-production-chat-weekly dl > div:first-child { border-top: 0; }
 .alfred-production-chat-weekly dt { color: var(--muted); }
 .alfred-production-chat-weekly dd { margin: 0; color: var(--ink); font-weight: 600; text-align: right; }
+
+/* One payment waiting on Confirm: icon, amount, what it was, the day. */
+.alfred-production-chat-logCard { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.alfred-production-chat-logCard > p { align-self: stretch; margin-bottom: 12px; font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.alfred-production-chat-logIcon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; background: var(--bgc); color: var(--fg); font-size: 22px; }
+.alfred-production-chat-logCard > strong { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.3px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.alfred-production-chat-logCard > span:not(.alfred-production-chat-logIcon) { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.alfred-production-chat-logCard > .alfred-production-chat-logDay { color: var(--muted); font-size: 13px; line-height: 18px; }
+.alfred-production-chat-decisionCard:has(.alfred-production-chat-logCard) .alfred-production-chat-decisions { justify-content: center; }
