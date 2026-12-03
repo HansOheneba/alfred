@@ -35,8 +35,12 @@ async function say(text: string, model: () => InterpretedAction = unreadable) {
     createId: () => "7a1b2c3d-9999-4999-8999-000000000077", createActionId: () => "word-amount-action",
   };
   const result = await handleProfileTurn(owner, { text, clientId: "6f0a3c2e-7777-4777-8777-000000000001" }, deps);
-  const saved = (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active");
-  return { result, saved: saved.map((row) => [row.amount, row.currency]), interpret };
+  const rows = async () => (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active").map((row) => [row.amount, row.currency]);
+  const confirm = async () => {
+    await handleProfileTurn(owner, { decision: "confirm", actionId: result.actionId!, clientId: "confirm-word-amount-action" }, deps);
+    return rows();
+  };
+  return { result, saved: await rows(), confirm, interpret };
 }
 
 describe("amounts written in words", () => {
@@ -52,10 +56,12 @@ describe("amounts written in words", () => {
     ["spent three thousand five hundred on rent", "3500.00", "GHS"],
     ["spent twelve and a half on lunch", "12.50", "GHS"],
     ["paid forty for airtime", "40.00", "GHS"],
-  ])("%s → %s %s", async (text, amount, currency) => {
-    const { saved, result } = await say(text);
+  ])("%s → %s %s, saved only after Confirm", async (text, amount, currency) => {
+    const { saved, result, confirm } = await say(text);
     expect(result.text).not.toMatch(/couldn't read/i);
-    expect(saved).toEqual([[amount, currency]]);
+    expect(result.actionId).toBeTruthy();
+    expect(saved).toEqual([]);
+    expect(await confirm()).toEqual([[amount, currency]]);
   });
 
   it("reads a foreign amount in words the same way, onto the usual confirm card, and keeps the message as typed", async () => {

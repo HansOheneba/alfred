@@ -40,6 +40,7 @@ import type { PeopleStore } from "@/lib/people/store";
 import { addContribution, matchGoals } from "@/lib/finance/savings";
 import type { FinanceAction, PendingPayload, ProposedLabel } from "@/lib/finance/schemas";
 import { amountSchema, offeredActions, pendingPayloadSchema } from "@/lib/finance/schemas";
+import { closeReplacedCards } from "@/lib/finance/replaced-cards";
 import {
   inRange,
   largestExpenses,
@@ -1510,18 +1511,21 @@ export async function saveConfirmation(
     if (action.status !== "pending" || Date.parse(action.expiresAt) <= ctx.now.getTime()) return false;
     return action.payloadJson.includes(`"originUpdateId":"${payload.originUpdateId}"`);
   });
-  if (open) return { kind: "confirm", text, actionId: open.actionId };
-  const actionId = ctx.createActionId();
-  await ctx.store.appendPendingAction({
-    actionId,
-    userId,
-    chatId: String(ctx.chatId),
-    actionType: payload.type,
-    payloadJson: JSON.stringify(parsed.data),
-    status: "pending",
-    expiresAt: new Date(ctx.now.getTime() + ctx.pendingTtlMs).toISOString(),
-    createdAt: ctx.now.toISOString(),
-  });
+  const actionId = open?.actionId ?? ctx.createActionId();
+  if (!open) {
+    await ctx.store.appendPendingAction({
+      actionId,
+      userId,
+      chatId: String(ctx.chatId),
+      actionType: payload.type,
+      payloadJson: JSON.stringify(parsed.data),
+      status: "pending",
+      expiresAt: new Date(ctx.now.getTime() + ctx.pendingTtlMs).toISOString(),
+      createdAt: ctx.now.toISOString(),
+    });
+  }
+  // The new card takes the place of the older ones in this chat. A retried turn reuses its card and closes them again.
+  await closeReplacedCards(ctx.store, userId, String(ctx.chatId));
   return { kind: "confirm", text, actionId };
 }
 

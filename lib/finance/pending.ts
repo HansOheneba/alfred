@@ -1,9 +1,9 @@
-import type { PendingActionRecord } from "@/lib/finance/types";
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { executeConfirmed, handleAction, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { AHEAD_NOT_SAVED } from "@/lib/finance/said-day";
 import { offeredActions, pendingPayloadSchema, type FinanceAction } from "@/lib/finance/schemas";
+import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
 import type { FinanceStore } from "@/lib/finance/store";
 import { remember } from "@/lib/learning/log";
 
@@ -29,15 +29,6 @@ export async function latestOpenPending(store: FinanceStore, userId: string, now
     (action) => action.status === "pending" && action.actionType !== "account_rule_command" && Date.parse(action.expiresAt) > now.getTime(),
   );
   return open.sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
-}
-
-/**
- * True when a newer card was shown in the same chat after this one. A card stays open through any
- * number of ordinary messages; only a newer card, answered or not, takes its place.
- */
-export function replacedByNewerCard(card: PendingActionRecord, all: readonly PendingActionRecord[]): boolean {
-  const later = (other: PendingActionRecord) => other.createdAt > card.createdAt || (other.createdAt === card.createdAt && other.rowNumber > card.rowNumber);
-  return all.some((other) => other.actionId !== card.actionId && other.userId === card.userId && other.chatId === card.chatId && other.actionType !== "account_rule_command" && later(other));
 }
 
 /**
@@ -106,7 +97,7 @@ export async function decidePending(
 /**
  * The confirmations Alfred's messages showed and nobody answered, by message
  * clientId, so a chat that reloads keeps every Yes and No, not just the last
- * one. A card that ran out unanswered maps to null: nothing was saved. Only a
+ * one. A card that ran out or was replaced maps to null: nothing was saved. Only a
  * confirmation from that same turn counts.
  */
 export async function openConfirmations(store: FinanceStore, ownerId: string, messages: Pick<ChatMessageRecord, "role" | "clientId">[], now: Date): Promise<Map<string, string | null>> {
@@ -119,12 +110,12 @@ export async function openConfirmations(store: FinanceStore, ownerId: string, me
   if (origins.size === 0) return found;
   const all = await store.listPendingActions(ownerId);
   for (const pending of all) {
-    if (pending.userId !== ownerId || pending.status !== "pending" || pending.actionType === "account_rule_command") continue;
+    if (pending.userId !== ownerId || (pending.status !== "pending" && pending.status !== "expired") || pending.actionType === "account_rule_command") continue;
     let origin: unknown;
     try { origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId; } catch { continue; }
     const clientId = typeof origin === "string" ? origins.get(origin) : undefined;
     if (!clientId || found.get(clientId)) continue;
-    found.set(clientId, Date.parse(pending.expiresAt) > now.getTime() && !replacedByNewerCard(pending, all) ? pending.actionId : null);
+    found.set(clientId, pending.status === "pending" && Date.parse(pending.expiresAt) > now.getTime() && !replacedByNewerCard(pending, all) ? pending.actionId : null);
   }
   return found;
 }

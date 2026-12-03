@@ -91,10 +91,11 @@ export async function converse(text: string, ctx: ActionContext, deps: TurnDeps,
   const started = Date.now();
   const seen: TurnSeen = { actions: [], model: null };
   // "Spent twenty five cedis on lunch" is read as "spent 25 cedis on lunch"; the message is kept as typed.
-  // "Spent 1o on lunch" is read as 10, but a guessed amount always goes on the confirm card first.
+  // "Spent 1o on lunch" is read as 10. An amount read from words or a guessed one always goes on the confirm card first.
   const typed = repairedAmounts(text);
+  const read = withNumeralAmounts(typed.text);
   const asSaid = { ...ctx, said: text };
-  const said = await converseTurn(withNumeralAmounts(typed.text), typed.repaired ? { ...asSaid, confirmTransactions: "always" } : asSaid, deps, options, seen);
+  const said = await converseTurn(read, typed.repaired || read !== typed.text ? { ...asSaid, confirmTransactions: "always" } : asSaid, deps, options, seen);
   const reply = await withoutRepeatedName(said, ctx, deps, options);
   await remember(ctx.learning, (log) => log.trace({
     ownerId: ctx.profile.profileId, channel: options.channel === "telegram" ? "telegram" : "web", actions: seen.actions, model: seen.model,

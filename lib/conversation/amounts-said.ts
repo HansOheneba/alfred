@@ -1,4 +1,5 @@
 import { canonicalizeAmount } from "@/lib/finance/money";
+import { amountsInWords } from "@/lib/finance/word-amounts";
 
 const SCALE: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
@@ -15,14 +16,16 @@ export function amountsSaid(text: string): Set<string> {
 
 /**
  * One rule for when chat saves a payment without asking: every amount in it is
- * one the person typed. Anything Alfred worked out itself (a total, a split, a
- * guess) gets a Yes/No card first.
+ * one the person typed in digits. Anything Alfred worked out itself (a total, a
+ * split, a guess) or read from words ("tea twenty") gets a Yes/No card first,
+ * even when the same number also appears in digits ("QA r16 bun sixteen").
  */
 export function everyAmountSaid(amounts: string[], text: string): boolean {
   const said = amountsSaid(text);
+  const inWords = new Set(amountsInWords(text).map((value) => canonicalizeAmount(value)));
   return amounts.length > 0 && amounts.every((amount) => {
     const canonical = canonicalizeAmount(amount);
-    return canonical !== null && said.has(canonical);
+    return canonical !== null && said.has(canonical) && !inWords.has(canonical);
   });
 }
 

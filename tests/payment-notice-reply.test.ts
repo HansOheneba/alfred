@@ -277,7 +277,7 @@ describe("replying to a proactive payment-purpose question", () => {
     const confirmed = await handleProfileTurn(state.owner, { text: "yes", clientId: `known-new-expense-yes-${currency}-${amount.replaceAll(".", "-")}`, replyToPayment: null }, state.deps);
     expect(confirmed.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ type: "expense", amount, currency, description }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     expect((await state.store.getPendingAction("synthetic-payment-reply"))?.status).toBe("completed");
     expect((await state.bank.getMessage(state.owner.profileId, target.id))?.status).toBe("recorded");
     expect(state.interpret).not.toHaveBeenCalled();
@@ -441,7 +441,7 @@ describe("replying to a proactive payment-purpose question", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
     expect((await state.store.listTransactions(state.owner.profileId)).filter(item => item.type === "expense")).toMatchObject([{ description: "Fictional new lunch", amount: "9.00" }]);
     expect((await state.store.getPendingAction("synthetic-payment-reply"))?.status).toBe("completed");
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     expect(state.interpret).toHaveBeenCalledTimes(2);
   });
 
@@ -698,7 +698,7 @@ describe("leaving a closed payment notice", () => {
     const yes = await handleProfileTurn(state.owner, { text: "yes", clientId: "ordinary-expense-confirm", replyToPayment: null }, state.deps);
     expect(yes.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ type: "expense", amount, category, description }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     const followup = await handleProfileTurn(state.owner, { text: "hello", clientId: "ordinary-expense-followup", replyToPayment: null }, state.deps);
     expect(followup.text).toContain("Hello");
     expect(followup.messages?.find(row => row.role === "assistant")?.paymentNotice).toBeUndefined();
@@ -924,10 +924,10 @@ describe("separate requests after a closed outgoing notice", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual(before);
     await handleProfileTurn(state.owner, { text: "yes", clientId: "closed-out-different-yes", replyToPayment: null }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     await handleProfileTurn(state.owner, { text: "yes", clientId: "closed-out-late-yes", replyToPayment: null }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
   });
 
   it.each(["25.00", "30.00", "5.00", "27.00", "32.00"])("protects principal, fee and combined captured amounts (%s)", async amount => {
@@ -957,7 +957,7 @@ describe("separate requests after a closed outgoing notice", () => {
     expect((await state.store.listTransactions(state.owner.profileId)).filter(row => row.type === "income")).toMatchObject([currency === "USD"
       ? { amount: "6000.00", currency: "GHS", notes: "Paid USD 500.00", transactionDate: date, category: "Salary" }
       : { amount: "500.00", currency, transactionDate: date, category: "Salary" }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
   });
 
   it.each([
