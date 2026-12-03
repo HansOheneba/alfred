@@ -4,12 +4,14 @@ import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 /** Who on the team did what, one row per change. */
 export type TeamLogKind =
   | "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit"
-  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed";
+  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded";
 
 /** What a team action writes to the log. */
 export type TeamLogWrite =
   | { kind: "let_in"; email: string; emailed: boolean }
   | { kind: "sent_again"; email: string; emailed: boolean }
+  /** Reminded that their account is ready. */
+  | { kind: "reminded"; email: string; emailed: boolean }
   | { kind: "took_back"; email: string }
   | { kind: "feedback_status"; preview: string; status: FeedbackStatus }
   | { kind: "feedback_note"; preview: string }
@@ -34,6 +36,7 @@ export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kin
   let_in: (entry) => `let in ${entry.email}`,
   took_back: (entry) => `took back the invite for ${entry.email}`,
   sent_again: (entry) => `sent the invite again to ${entry.email}`,
+  reminded: (entry) => `reminded ${entry.email} that their account is ready`,
   feedback_status: (entry) => `marked “${entry.preview}” as ${STATUS_LABEL[entry.status]}`,
   feedback_note: (entry) => `added a note to “${entry.preview}”`,
   changed_limit: (entry) => `changed the monthly limit to $${formatLimit(entry.usd)}`,
@@ -63,6 +66,7 @@ function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; 
   switch (write.kind) {
     case "let_in":
     case "sent_again":
+    case "reminded":
     case "invited":
     case "declined":
       return { kind: write.kind, subject: write.email, detail: write.emailed ? {} : { emailed: false } };
@@ -94,6 +98,7 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
   switch (row.kind) {
     case "let_in":
     case "sent_again":
+    case "reminded":
     case "invited":
     case "declined":
       return { ...base, kind: row.kind, email: row.subject, emailed: detail.emailed !== false };

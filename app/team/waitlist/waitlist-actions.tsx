@@ -1,21 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
 import { Spinner } from "@/app/components/status";
+import { Icon } from "@/app/onboarding/parts";
 import type { ActionResult } from "../actions";
 import { Confirm } from "../confirm";
 
 type EmailAction = (email: string) => Promise<ActionResult>;
-export type WaitlistActionSet = { letIn: EmailAction; sendAgain: EmailAction; takeBack: EmailAction; decline: EmailAction };
+export type WaitlistActionSet = { letIn: EmailAction; sendAgain: EmailAction; remind: EmailAction; takeBack: EmailAction; decline: EmailAction };
 
 /**
- * Decline and Let in for someone waiting; Send again, Take back and Decline for someone invited
- * without an account. The actions come bound to the database the page shows.
+ * Decline and Let in for someone waiting. For someone invited without an account: Remind, with
+ * Send again, Take back and Decline in the overflow menu. The actions come bound to the database the page shows.
  */
 export function WaitlistActions({ email, state, actions }: { email: string; state: "waiting" | "invited"; actions: WaitlistActionSet }) {
-  const { letIn, sendAgain, takeBack, decline } = actions;
+  const { letIn, sendAgain, remind, takeBack, decline } = actions;
   const [busy, start] = useTransition();
   const [pressed, setPressed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +43,42 @@ export function WaitlistActions({ email, state, actions }: { email: string; stat
         </>
       ) : (
         <>
-          {button("send-again", "Send again", "soft", sendAgain)}
-          {button("take-back", "Take back", "secondary", takeBack)}
-          {button("decline", "Decline", "secondary", decline)}
+          {button("remind", "Remind", "soft", remind)}
+          <MoreMenu busy={busy} items={[
+            { label: "Send again", onSelect: run("send-again", sendAgain) },
+            { label: "Take back", onSelect: run("take-back", takeBack) },
+            { label: "Decline", onSelect: run("decline", decline) },
+          ]} />
         </>
       )}
+    </div>
+  );
+}
+
+/** The "⋯" button and its short menu; closes on a pick, a click outside, or Escape. */
+function MoreMenu({ busy, items }: { busy: boolean; items: { label: string; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  return (
+    <div className="team-more" ref={root}>
+      <button type="button" className={buttonClassName({ variant: "secondary" })} aria-label="More" aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
+        <Icon name="dots-three" />
+      </button>
+      {open ? (
+        <div className="team-moreMenu" role="menu">
+          {items.map((item) => (
+            <button key={item.label} type="button" role="menuitem" onClick={() => { setOpen(false); item.onSelect(); }}>{item.label}</button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

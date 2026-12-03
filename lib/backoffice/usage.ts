@@ -116,7 +116,7 @@ export const WENT_WRONG = `select
   (select count(*) from public.model_calls where outcome = 'rate_limit' and created_at >= $1::timestamptz and ${OWNER(2)})::int as busy,
   (select count(*) from public.model_calls where outcome = 'account' and created_at >= $1::timestamptz and ${OWNER(2)})::int as out_of_credit,
   (select count(*) from public.bank_messages where status = 'needs_label' and created_at >= $1::timestamptz and ${OWNER(2)})::int as unread_bank_texts,
-  ((select count(*) from public.team_log where kind in ('let_in', 'sent_again', 'invited', 'declined') and detail ->> 'emailed' = 'false'
+  ((select count(*) from public.team_log where kind in ('let_in', 'sent_again', 'reminded', 'invited', 'declined') and detail ->> 'emailed' = 'false'
       and created_at >= $1::timestamptz and ($3::text is null or subject = $3::text))
     + (select coalesce(sum(case when $3::text is null then jsonb_array_length(detail -> 'unsent') else (detail -> 'unsent' ? $3::text)::int end), 0)
       from public.team_log where kind in ('let_in_many', 'declined_many') and created_at >= $1::timestamptz))::int as unsent_emails`;

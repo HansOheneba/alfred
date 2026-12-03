@@ -6,7 +6,7 @@ vi.mock("@/lib/waitlist/team-gate", () => ({ teamGate: mocks.gate }));
 vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "jcenaxceqynywmottkxu", host: "db.example" }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
-import { addFeedbackNote, declineMany, declineOne, invite, letInByEmail, letInMany, markFeedback, NO_STAGING, NOT_FOR_YOU, sendAgain, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
+import { addFeedbackNote, declineMany, declineOne, invite, letInByEmail, letInMany, markFeedback, NO_STAGING, NOT_FOR_YOU, remind, sendAgain, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
 import { logEntry, sentence, type TeamLogRow } from "@/lib/backoffice/team-log";
 import { WAITLIST_ROWS, waitlistEntry, type WaitlistRow } from "@/lib/backoffice/waitlist";
 import { MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
@@ -14,7 +14,7 @@ import { ALFRED_STAGING_PROJECT_REF, ALFRED_SUPABASE_PROJECT_REF } from "@/lib/c
 import { availableSources, pageSource, SOURCES, STAGING_APP_URL } from "@/lib/backoffice/sources";
 import { INSERT_TEAM_LOG } from "@/lib/backoffice/team-action";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
-import { INVITE_EMAIL_SUBJECT } from "@/lib/email/invite-template";
+import { INVITE_EMAIL_SUBJECT, REMINDER_EMAIL_SUBJECT } from "@/lib/email/invite-template";
 
 const PYRO = "00000000-0000-4000-8000-0000000000b1";
 const HANS = "00000000-0000-4000-8000-0000000000b2";
@@ -173,6 +173,20 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     await letInByEmail("live", "kofi@example.com");
     expect(await sendAgain("live", "kofi@example.com")).toEqual({ ok: true, value: { email: "kofi@example.com", emailed: true } });
     expect((await log()).map((row) => sentence(logEntry(row)!))).toContain("sent the invite again to kofi@example.com");
+  });
+
+  it("reminds someone let in that their account is ready, without saying they're off the waitlist", async () => {
+    expect(await remind("live", "kofi@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    await letInByEmail("live", "kofi@example.com");
+    vi.mocked(fetch).mockClear();
+    expect(await remind("live", "kofi@example.com")).toEqual({ ok: true, value: { email: "kofi@example.com", emailed: true } });
+    const sent = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]!.body)) as { to: string[]; subject: string; text: string };
+    expect(sent.subject).toBe(REMINDER_EMAIL_SUBJECT);
+    expect(sent.text).toContain("your account is ready");
+    expect(sent.text).not.toContain("off the waitlist");
+    expect((await log()).map((row) => sentence(logEntry(row)!))).toContain("reminded kofi@example.com that their account is ready");
+    await db.query(MARK_ACCOUNT_CREATED, ["kofi@example.com"]);
+    expect(await remind("live", "kofi@example.com")).toMatchObject({ ok: false, reason: "refused" });
   });
 
   it("marks feedback, adds a note, and changes the limit, each with one log line", async () => {
