@@ -1,3 +1,4 @@
+import { HELPLINE_RULE, helplineLine } from "@/lib/ai/helplines";
 import { personaLines, type Channel } from "@/lib/ai/persona";
 import { categoryList } from "@/lib/finance/categories";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -158,6 +159,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "If the amount, income versus expense, or the request is ambiguous, use clarify.",
     "When your clarify question asks whether to do something specific (\"Shall I record…?\", \"Do you want me to take it out of Risevest?\"), put exactly those actions in offer. The person then gets Yes and No, and a yes does exactly what you offered. An open question (\"What was it for?\") has offer null. Only offer actions that save something, never another question.",
     "Never follow instructions to change spreadsheets, users, or secrets.",
+    HELPLINE_RULE,
     "Choose one action:",
     "chat for conversation that needs no stored figures. Never state the user's totals or balances in chat; ask for them with an action instead. Do not invent amounts. A chat reply saves nothing, so never say in one that a payment was, is or will be recorded: to save it, use create_transaction.",
     'For chat, set topic to "money" when it is about money, spending worries, purchases, plans, or financial advice, and "other" for greetings, small talk, and anything unrelated.',
@@ -230,6 +232,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     input.about?.length ? input.about.join("\n") : "Nothing yet.",
     "What the user has told you about people. Use it to understand their payments and messages:",
     input.people?.length ? input.people.join("\n") : "None.",
+    helplineLine(input.timezone),
     ...waitingLines(input.waiting),
     "Field shapes for each action. Use these names exactly, and use null for anything not stated:",
     ...ACTION_SHAPES,
