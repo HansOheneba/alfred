@@ -1,6 +1,6 @@
 import type { BankMessage, BankStore } from "@/lib/bank/store";
 import type { UserProfile } from "@/lib/config";
-import { resolveCategory } from "@/lib/finance/categories";
+import { isSpending, resolveCategory } from "@/lib/finance/categories";
 import { loanBalances, type LoanStore } from "@/lib/finance/loans";
 import { formatAmount, formatMinor, toMinor } from "@/lib/finance/money";
 import type { LookupQuery } from "@/lib/finance/schemas";
@@ -47,10 +47,12 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
           && search.words.every((word) => `${row.description} ${row.category} ${row.notes}`.toLowerCase().includes(word)))
         .sort((left, right) => right.transactionDate.localeCompare(left.transactionDate));
       const totals = new Map<string, number>();
-      for (const row of rows) totals.set(`${row.type} ${row.currency}`, (totals.get(`${row.type} ${row.currency}`) ?? 0) + toMinor(row.amount));
+      // Money put aside is money out, but it isn't spending, so it gets its own total.
+      const kind = (row: (typeof rows)[number]) => row.type === "income" ? "income" : isSpending(row) ? "expense" : "set aside";
+      for (const row of rows) totals.set(`${kind(row)}|${row.currency}`, (totals.get(`${kind(row)}|${row.currency}`) ?? 0) + toMinor(row.amount));
       return [
         `${rows.length} matching ${rows.length === 1 ? "transaction" : "transactions"}${rows.length > SHOWN ? `, newest ${SHOWN} shown` : ""}.`,
-        ...[...totals].map(([key, minor]) => { const [type, currency] = key.split(" "); return `Total ${type}: ${formatMinor(minor, currency)}`; }),
+        ...[...totals].map(([key, minor]) => { const [type, currency] = key.split("|"); return `Total ${type}: ${formatMinor(minor, currency)}`; }),
         ...rows.slice(0, SHOWN).map((row) => `${row.transactionDate} · ${row.type} · ${formatAmount(row.amount, row.currency)} · ${row.category} · ${row.description}`),
       ];
     }
