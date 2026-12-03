@@ -24,7 +24,8 @@ export function contentSecurityPolicy(env: Record<string, string | undefined> = 
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${toolbar.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Feedback screenshots on the team pages open through short-lived Supabase storage links.
+    `img-src 'self' data: blob: ${supabaseOrigins().slice(0, 1).join(" ")}`.trimEnd(),
     "font-src 'self' data:",
     `connect-src 'self' ${[...supabaseOrigins(), ...toolbar].join(" ")}`,
     `frame-src 'self' ${toolbar.join(" ")}`,

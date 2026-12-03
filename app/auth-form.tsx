@@ -17,9 +17,12 @@ type AuthMode = "sign-in" | "sign-up";
 type Method = "code" | "password";
 type Screen = "credentials" | "verify";
 
-/** Back to the waitlist invite the team member opened, or a payment link from a notification; anything else goes home. */
+/** Pages a team member signs in to come back to: the waitlist invite they opened, or a back-office tab. */
+const TEAM_RETURN = /^\/(?:invite\/[0-9a-f]{64}|(?:team\/)?(?:waitlist|feedback|usage|log))$/;
+
+/** Back to the team page that asked for sign-in, or a payment link from a notification; anything else goes home. */
 export function signInReturn(value: unknown): string {
-  return typeof value === "string" && /^\/invite\/[0-9a-f]{64}$/.test(value) ? value : paymentSignInReturn(value);
+  return typeof value === "string" && TEAM_RETURN.test(value) ? value : paymentSignInReturn(value);
 }
 
 type OtpResponse = {

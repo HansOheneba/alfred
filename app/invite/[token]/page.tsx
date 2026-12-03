@@ -8,7 +8,7 @@ import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 import { FIND_BY_TOKEN, isInviteToken } from "@/lib/waitlist/invite";
-import { teamGate, type TeamGate } from "@/lib/waitlist/team-gate";
+import { teamGate, type TeamAccess } from "@/lib/waitlist/team-gate";
 import { InviteForm } from "./invite-form";
 
 export const metadata: Metadata = {
@@ -37,9 +37,9 @@ async function InviteContent({ params }: InviteProps) {
   await connection();
   if (!isInviteToken(token)) return <Message heading="This invite link doesn’t work" />;
   // Only a signed-in team member sees who is waiting or lets them in. Signing in brings them back here.
-  let gate: TeamGate;
+  let gate: TeamAccess["kind"];
   try {
-    gate = await teamGate();
+    gate = (await teamGate()).kind;
   } catch (error) {
     logError("waitlist_invite_gate", error);
     return <Message heading="Alfred couldn’t open this" line="Try again in a minute." />;

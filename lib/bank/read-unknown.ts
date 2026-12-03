@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { chatCompletion } from "@/lib/ai/model";
 import { cardMerchant, type ParsedBankMessage } from "@/lib/bank/parse";
-import type { ModelSettings } from "@/lib/config";
+import { modelMeter } from "@/lib/backoffice/model-calls";
+import type { ModelSettings, SupabaseSettings } from "@/lib/config";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
 
@@ -15,7 +16,7 @@ import { logError } from "@/lib/log";
  * get into the books: an amount, fee or balance must be written in the text,
  * and a payee or transaction id must appear in it word for word.
  */
-export type UnknownTextReader = (text: string, options: { sender: string | null; now: Date }) => Promise<ParsedBankMessage[]>;
+export type UnknownTextReader = (text: string, options: { sender: string | null; now: Date; ownerId: string }) => Promise<ParsedBankMessage[]>;
 
 /** Worth asking the model about: names cedis and has a figure. Any sender: the model tells alerts from people's messages. */
 export function looksLikeMoney(text: string): boolean {
@@ -134,7 +135,8 @@ export function checkAlert(text: string, alert: ModelAlert, options: { sender: s
   };
 }
 
-export function createUnknownTextReader(settings: ModelSettings, fetchImpl?: typeof fetch): UnknownTextReader {
+/** With a database, each call is recorded against the person for the team's usage page. */
+export function createUnknownTextReader(settings: ModelSettings, fetchImpl?: typeof fetch, database?: SupabaseSettings | null): UnknownTextReader {
   return async (text, options) => {
     try {
       const content = await chatCompletion(
@@ -143,7 +145,7 @@ export function createUnknownTextReader(settings: ModelSettings, fetchImpl?: typ
           { role: "system", content: PROMPT },
           { role: "user", content: JSON.stringify({ sender: options.sender ?? "", text: text.slice(0, 1200) }) },
         ],
-        { maxTokens: 700 },
+        { maxTokens: 700, meter: modelMeter(database, options.ownerId, "bank_text") },
         fetchImpl,
       );
       const parsed = answerSchema.safeParse(JSON.parse(content));

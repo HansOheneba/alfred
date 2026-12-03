@@ -4,7 +4,7 @@ import { automationPreviewBypassesAuth } from "@/lib/preview/access";
 import { HOME_COOKIE, HOME_PATHS, readHome } from "@/lib/web/home";
 import { hiddenAccountsRedirect } from "@/lib/web/hidden-accounts";
 import { moveOffOldAddress } from "@/lib/web/old-address";
-import { authCookieDomain, routeByHost } from "@/lib/web/hosts";
+import { adminRewrite, authCookieDomain, routeByHost } from "@/lib/web/hosts";
 import { isCrossSiteWrite } from "@/lib/web/cross-site";
 
 export async function proxy(request: NextRequest) {
@@ -20,11 +20,14 @@ export async function proxy(request: NextRequest) {
   if (routed) return routed;
   const hidden = hiddenAccountsRedirect(request);
   if (hidden) return hidden;
+  // A back-office tab on the admin address still refreshes the sign-in like any page.
+  const rewrite = adminRewrite(request);
+  const pass = () => (rewrite ? NextResponse.rewrite(rewrite, { request }) : NextResponse.next({ request }));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !anonKey) return NextResponse.next({ request });
+  if (!url || !anonKey) return pass();
 
-  let response = NextResponse.next({ request });
+  let response = pass();
   const supabase = createServerClient(url, anonKey, {
     cookieOptions: { domain: authCookieDomain(request.headers.get("host")) },
     cookies: {
@@ -33,7 +36,7 @@ export async function proxy(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
+        response = pass();
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }
@@ -43,7 +46,7 @@ export async function proxy(request: NextRequest) {
   // getClaims verifies the asymmetric session JWT locally (keys are cached per
   // instance) and refreshes it when expired, so most requests skip an Auth round trip.
   const { data } = await supabase.auth.getClaims();
-  if (data?.claims && request.nextUrl.pathname === "/" && request.method === "GET") {
+  if (data?.claims && !rewrite && request.nextUrl.pathname === "/" && request.method === "GET") {
     // The installed app starts at "/". Send signed-in people straight to their home
     // screen instead of rendering a sign-in gate that then redirects in the browser.
     const home = request.nextUrl.clone();

@@ -6,7 +6,8 @@ import { AlfredEmailFrame, EmailAddress, EmailButton, keepColour, StayWhite, ema
 
 export const INVITE_EMAIL_SUBJECT = "You’re in: your Alfred invite";
 
-const SIGN_UP_URL = `${APP_URL}/signup`;
+/** Where the invite sends people: the app that let them in (staging invites open staging). */
+const signUpUrl = (appUrl: string) => `${appUrl}/signup`;
 const SITE_NAME = SITE_URL.replace("https://", "");
 
 /** What people can say, and what Alfred says back. */
@@ -20,13 +21,13 @@ export function invitePreviewText(): string {
   return "Your spot in the Alfred beta is ready. Open Alfred to create your account.";
 }
 
-export function invitePlainText(email: string): string {
+export function invitePlainText(email: string, appUrl: string = APP_URL): string {
   return [
     "You’re in",
     "",
     "Your spot in the Alfred beta is ready.",
     `Create your account with ${email}:`,
-    SIGN_UP_URL,
+    signUpUrl(appUrl),
     "",
     "Then just tell Alfred, in your own words:",
     ...EXAMPLES.map(([said]) => `  “${said}”`),
@@ -65,7 +66,7 @@ function Bubble({ mine, children }: { mine: boolean; children: ReactNode }) {
   );
 }
 
-export function InviteEmail({ email }: { email: string }) {
+export function InviteEmail({ email, appUrl = APP_URL }: { email: string; appUrl?: string }) {
   return (
     <AlfredEmailFrame
       preview={invitePreviewText()}
@@ -82,7 +83,7 @@ export function InviteEmail({ email }: { email: string }) {
       <EmailSection center>
         <Text style={text({ fontSize: "16px", lineHeight: "24px", color: color.soft })}>Create your account with</Text>
         <Text style={text({ margin: "2px 0 0", fontSize: "16px", lineHeight: "24px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}><EmailAddress address={email} colour={color.ink} /></Text>
-        <EmailButton href={SIGN_UP_URL}>Open Alfred</EmailButton>
+        <EmailButton href={signUpUrl(appUrl)}>Open Alfred</EmailButton>
       </EmailSection>
 
       <EmailSection>
@@ -108,6 +109,6 @@ export function InviteEmail({ email }: { email: string }) {
   );
 }
 
-export async function buildInviteMessage(email: string): Promise<{ subject: string; text: string; html: string }> {
-  return { subject: INVITE_EMAIL_SUBJECT, text: invitePlainText(email), html: await renderEmail(<InviteEmail email={email} />) };
+export async function buildInviteMessage(email: string, appUrl: string = APP_URL): Promise<{ subject: string; text: string; html: string }> {
+  return { subject: INVITE_EMAIL_SUBJECT, text: invitePlainText(email, appUrl), html: await renderEmail(<InviteEmail email={email} appUrl={appUrl} />) };
 }

@@ -91,6 +91,7 @@ export async function interpretWithContext(input: {
   try {
     const open = input.open?.(ownHistory);
     const ask = (lookups: { query: string; lines: string[] }[], lookupsLeft: number | undefined) => input.interpret({
+      ownerId,
       services: input.services,
       text: input.text,
       timezone: input.profile.timezone,

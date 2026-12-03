@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { APP_URL, SITE_URL } from "@/lib/config";
-import { APP_HOST, SHARED_COOKIE_DOMAIN, SITE_HOST, hostOf } from "@/lib/web/cookie-domain";
+import { ADMIN_URL, APP_URL, SITE_URL } from "@/lib/config";
+import { ADMIN_HOST, APP_HOST, SHARED_COOKIE_DOMAIN, SITE_HOST, hostOf } from "@/lib/web/cookie-domain";
+import { isTeamTab } from "@/lib/web/team-paths";
 
 export { authCookieDomain } from "@/lib/web/cookie-domain";
 
@@ -20,12 +21,22 @@ const isSessionCookie = (name: string) => name.startsWith("sb-") && name.include
  * and /api keeps answering the bot, phone relays and shortcuts, which don't
  * follow redirects. Any other page moves to the same page on the app, taking
  * the sign-in along. On the app's address, /beta goes to the website.
+ *
+ * The team's back office lives on admin.alfred: its tabs sit at the top there
+ * (see adminRewrite), sign-in and /api work, and any other page moves to the
+ * app. /team on the app or the website moves to the admin address. Local and
+ * preview addresses keep /team as it is.
  */
 export function routeByHost(request: NextRequest): NextResponse | null {
   const host = hostOf(request.headers.get("host"));
   const { pathname, search } = request.nextUrl;
   if (pathname === "/api" || pathname.startsWith("/api/")) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
+
+  if (host === ADMIN_HOST) return routeAdmin(pathname, search);
+  if ((host === APP_HOST || host === SITE_HOST) && isTeamPath(pathname)) {
+    return NextResponse.redirect(`${ADMIN_URL}${pathname.slice("/team".length) || "/"}${search}`, 307);
+  }
 
   if (host === APP_HOST) {
     return isBetaPath(pathname) ? NextResponse.redirect(`${SITE_URL}/${search}`, 307) : null;
@@ -41,6 +52,39 @@ export function routeByHost(request: NextRequest): NextResponse | null {
 }
 
 const isBetaPath = (pathname: string) => pathname === "/beta" || pathname === "/beta/member";
+const isTeamPath = (pathname: string) => pathname === "/team" || pathname.startsWith("/team/");
+
+/** Signing in on the admin address: the sign-in pages and the link back from an emailed code or Google. */
+const ADMIN_SIGN_IN = (pathname: string) => pathname === "/login" || pathname === "/signup" || pathname === "/auth" || pathname.startsWith("/auth/");
+
+/** The tab a path on the admin address shows: "/" is the waitlist, "/feedback" is Feedback. */
+function adminTab(pathname: string): string | null {
+  if (pathname === "/") return "waitlist";
+  const tab = pathname.slice(1);
+  return isTeamTab(tab) ? tab : null;
+}
+
+function routeAdmin(pathname: string, search: string): NextResponse | null {
+  if (adminTab(pathname) || ADMIN_SIGN_IN(pathname)) return null;
+  // The long /team/... form still works there, at its short address.
+  if (isTeamPath(pathname)) return NextResponse.redirect(`${ADMIN_URL}${pathname.slice("/team".length) || "/"}${search}`, 307);
+  return NextResponse.redirect(`${APP_URL}${pathname}${search}`, 307);
+}
+
+/**
+ * On the admin address, the page a tab's short path shows: "/" and "/waitlist" are
+ * /team/waitlist, keeping the query. Any method, so the tabs' own buttons (server
+ * actions, which post to the page's address) reach the same page.
+ */
+export function adminRewrite(request: NextRequest): URL | null {
+  if (hostOf(request.headers.get("host")) !== ADMIN_HOST) return null;
+  const tab = adminTab(request.nextUrl.pathname);
+  if (!tab) return null;
+  // Same address, so the page still sees the admin host (its links, and the action origin check).
+  const target = request.nextUrl.clone();
+  target.pathname = `/team/${tab}`;
+  return target;
+}
 
 /** Moves the sign-in from a cookie only this address could read to one both addresses share. */
 function shareSignIn(response: NextResponse, session: { name: string; value: string }[]): NextResponse {

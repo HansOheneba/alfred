@@ -27,6 +27,8 @@ function origin(value: string | undefined, live: string): string {
 export const APP_URL = origin(process.env.NEXT_PUBLIC_ALFRED_APP_URL, "https://app.alfred.designtechie.com");
 /** The website: the beta page, Privacy and Terms. Its /api keeps answering older callers. Staging sets NEXT_PUBLIC_ALFRED_SITE_URL. */
 export const SITE_URL = origin(process.env.NEXT_PUBLIC_ALFRED_SITE_URL, "https://alfred.designtechie.com");
+/** The team's back office: Waitlist, Feedback, Usage and Log. Only production serves it. */
+export const ADMIN_URL = "https://admin.alfred.designtechie.com";
 /** Where links into the app point. */
 export const DASHBOARD_URL = APP_URL;
 
