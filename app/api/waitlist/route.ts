@@ -37,21 +37,32 @@ async function underDailyCap(settings: ReturnType<typeof getDatabaseSettings>, b
   }
 }
 
+/** Where a plain form post lands: the joined page, or the same page with what went wrong. */
+export type JoinProblem = "email" | "busy" | "failed";
+
+/**
+ * The form sends JSON once the page's code is running. Before that, or in a browser that
+ * can't run it, the form posts itself; then the answer is a page instead of JSON.
+ */
 export async function POST(request: Request): Promise<Response> {
-  let body: unknown;
+  const fromForm = !(request.headers.get("content-type") ?? "").includes("application/json");
+  const answer = (problem: JoinProblem | null, text: string, status: number) => fromForm
+    ? Response.redirect(new URL(problem ? `/joined/${problem}` : "/joined", request.url), 303)
+    : Response.json(problem ? { ok: false, text } : { ok: true }, { status });
+  let raw: unknown;
   try {
-    body = await request.json();
+    raw = fromForm ? (await request.formData()).get("email") : ((await request.json()) as { email?: unknown } | null)?.email;
   } catch {
-    return Response.json({ ok: false, text: WAITLIST_EMAIL_ERROR }, { status: 400 });
+    return answer("email", WAITLIST_EMAIL_ERROR, 400);
   }
-  const email = normaliseWaitlistEmail((body as { email?: unknown } | null)?.email);
-  if (!email) return Response.json({ ok: false, text: WAITLIST_EMAIL_ERROR }, { status: 400 });
+  const email = normaliseWaitlistEmail(raw);
+  if (!email) return answer("email", WAITLIST_EMAIL_ERROR, 400);
 
   try {
     const settings = getDatabaseSettings();
     const allowed = await new DbRateLimiter(settings, TRIES_PER_WINDOW, WINDOW_MS).allow(callerBucket(request, "waitlist"), Date.now());
     if (!allowed) {
-      return Response.json({ ok: false, text: "Too many tries. Wait a few minutes, then try again." }, { status: 429 });
+      return answer("busy", "Too many tries. Wait a few minutes, then try again.", 429);
     }
     const result = await joinWaitlist(email, async (value) => {
       const rows = await query<{ invite_token: string }>(settings, INSERT_WAITLIST_EMAIL, [value]);
@@ -81,9 +92,9 @@ export async function POST(request: Request): Promise<Response> {
       });
     }
     // The same answer whether the email is new or already waiting, so nobody can check who is on the list.
-    return Response.json({ ok: true });
+    return answer(null, "", 200);
   } catch (error) {
     logError("waitlist_join", error);
-    return Response.json({ ok: false, text: TRY_AGAIN }, { status: 500 });
+    return answer("failed", TRY_AGAIN, 500);
   }
 }
