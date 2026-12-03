@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signedInRecently } from "@/lib/accounts/password-change";
-import { INVITE_GATE_SQL, inviteGate, signUpClosed } from "@/lib/auth/invite-gate";
+import { databaseLock, INVITE_GATE_SQL, PASSWORD_RULE_SQL, signUpClosed } from "@/lib/auth/invite-gate";
 import { callerBucket, callerNetworkBucket, ipv6Prefix64 } from "@/lib/security/caller";
 
 const mocks = vi.hoisted(() => ({
@@ -64,10 +64,10 @@ describe("invite-only health check", () => {
   });
 
   it("tells a missing trigger from a database that isn't Supabase", async () => {
-    expect(await inviteGate(async () => true)).toBe("on");
-    expect(await inviteGate(async () => false)).toBe("missing");
-    expect(await inviteGate(async () => null)).toBe("unknown");
-    expect(await inviteGate(async () => { throw new Error("down"); })).toBe("unknown");
+    expect(await databaseLock(async () => true)).toBe("on");
+    expect(await databaseLock(async () => false)).toBe("missing");
+    expect(await databaseLock(async () => null)).toBe("unknown");
+    expect(await databaseLock(async () => { throw new Error("down"); })).toBe("unknown");
   });
 
   it("finds the trigger in a real database, and notices when it's gone", async () => {
@@ -86,6 +86,31 @@ describe("invite-only health check", () => {
     await db.exec("alter table auth.users disable trigger require_invite_for_new_user");
     expect(await ready()).toBe(false);
     await db.close();
+  });
+
+  it("finds the password rule in a real database, and notices when it's gone", async () => {
+    const db = new PGlite();
+    const ready = async () => (await db.query<{ ready: boolean | null }>(PASSWORD_RULE_SQL)).rows[0].ready;
+    expect(await ready()).toBeNull();
+    await db.exec("create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, email text, encrypted_password text);");
+    expect(await ready()).toBe(false);
+    await db.exec(await readFile("supabase/migrations/20261203090000_password_needs_recent_sign_in.sql", "utf8"));
+    expect(await ready()).toBe(true);
+    await db.exec("alter table auth.users disable trigger require_recent_sign_in_for_password");
+    expect(await ready()).toBe(false);
+    await db.exec("alter table auth.users enable trigger require_recent_sign_in_for_password; drop table public.password_changes");
+    expect(await ready()).toBe(false);
+    await db.close();
+  });
+
+  it("answers 503 when the password rule is missing, so a deploy without its migration fails", async () => {
+    mocks.query.mockImplementation(async (_s: unknown, sql: string) => [{ ready: !sql.includes("require_recent_sign_in_for_password") }]);
+    vi.stubGlobal("fetch", settings(true));
+    vi.stubEnv("CRON_SECRET", "fictional-cron");
+    const response = await health(new Request("https://app.example/api/health", { headers: { authorization: "Bearer fictional-cron" } }));
+    vi.unstubAllGlobals();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ status: "failing", checks: { inviteGate: "on", signUpClosed: "on", passwordRule: "missing" } });
   });
 
   it("answers 503 when the trigger is missing or Supabase still allows sign-ups, so the deploy fails", async () => {
