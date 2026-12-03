@@ -150,7 +150,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
       ) : null}
       {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
-      {screen === "password" ? <PasswordPage adding={!hasPassword} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
+      {screen === "password" ? <PasswordPage adding={!hasPassword} email={email} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
       {screen === "currency" ? (
         <CurrencyPage value={settings.currency} onBack={close} onPick={(currency) => save({ currency })} />
       ) : null}
@@ -584,23 +584,33 @@ export function CodeBoxes({ value, onChange, labelledBy }: { value: string; onCh
   );
 }
 
-function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: () => void; onSaved: () => void }) {
+function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; email: string; onBack: () => void; onSaved: () => void }) {
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [shown, setShown] = useState({ first: false, second: false });
+  // Signed in a while ago, the server first sends a code to their inbox.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const title = adding ? "Add a password" : "Change password";
 
-  const submit = async () => {
+  const save = async (withCode: boolean) => {
     setError("");
     if (password.length < 8) return setError("Use at least 8 characters");
     if (password !== again) return setError("Those don’t match");
     setBusy(true);
     try {
-      const { error: problem } = await createSupabaseBrowserClient().auth.updateUser({ password, data: { has_password: true } });
-      if (problem) setError(/same|different/i.test(problem.message) ? "That’s your current password" : /weak|short|characters/i.test(problem.message) ? "Choose a stronger password" : "Couldn’t save");
-      else onSaved();
+      const response = await fetch("/api/account/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withCode ? { password, code } : { password }) });
+      const reply = await response.json().catch(() => null) as { ok?: boolean; step?: string; text?: string } | null;
+      if (response.ok && reply?.ok && reply.step === "code") {
+        setNeedsCode(true);
+        setCode("");
+      } else if (response.ok && reply?.ok) {
+        // The session still carries the old details until it refreshes.
+        await createSupabaseBrowserClient().auth.refreshSession().catch(() => undefined);
+        onSaved();
+      } else setError(reply?.text ?? "Couldn’t save");
     } catch {
       setError("Couldn’t save");
     } finally {
@@ -613,9 +623,16 @@ function PasswordPage({ adding, onBack, onSaved }: { adding: boolean; onBack: ()
       <Top title={title} onBack={onBack} />
       <Secret label="New password" value={password} shown={shown.first} onChange={setPassword} onShow={() => setShown({ ...shown, first: !shown.first })} autoFocus rules={<PasswordRules password={password} />} />
       <Secret label="Type it again" value={again} shown={shown.second} onChange={setAgain} onShow={() => setShown({ ...shown, second: !shown.second })} />
+      {needsCode ? (
+        <div className="field-block">
+          <span id="password-code-label">{`Code from ${email}`}</span>
+          <CodeBoxes value={code} onChange={setCode} labelledBy="password-code-label" />
+          <button type="button" className="link" disabled={busy} onClick={() => void save(false)}>Send a new code</button>
+        </div>
+      ) : null}
       <div className="grow" />
       <Problem text={error} />
-      <button type="button" className="btn" disabled={busy || !password || !again} onClick={() => void submit()}>{busy ? "Saving…" : "Save password"}</button>
+      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && code.length !== 6)} onClick={() => void save(needsCode)}>{busy ? "Saving…" : "Save password"}</button>
     </Page>
   );
 }

@@ -74,14 +74,16 @@ jobs:
             exit 1
           fi
           echo "$SITE is up."
-          # The app accepts amounts up to 999,999,999,999.99. If the database can't hold that
-          # (the numeric(14,2) migration is missing), the health check answers 503.
+          # The health check answers 503 when the database can't hold every amount the app
+          # accepts (the numeric(14,2) migration is missing), or when invite-only is open:
+          # the require_invite_for_new_user trigger is missing from auth.users, or Supabase's
+          # "Allow new users to sign up" is on.
           health=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$SITE/api/health")
           if [ "$health" != "200" ]; then
-            echo "::error::$SITE/api/health answered $health. The database may be missing the amount-width migration (supabase/migrations/20261201150000_raise_amount_cap.sql)."
+            echo "::error::$SITE/api/health answered $health. Check the amount-width migration (supabase/migrations/20261201150000_raise_amount_cap.sql), the invite-only trigger (supabase/migrations/20261202160000_invite_only_at_the_database.sql) and that Supabase › Authentication › Sign In / Providers › Allow new users to sign up is off."
             exit 1
           fi
-          echo "The database holds every amount the app accepts."
+          echo "The database holds every amount the app accepts, and sign-up is invite-only."
           # The website's address shows the beta page and sends app pages on to the app.
           website=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 30 "$WEBSITE/")
           moved=$(curl --silent --output /dev/null --write-out "%{http_code} %{redirect_url}" --max-time 30 "$WEBSITE/chat")

@@ -57,7 +57,7 @@ describe("waitlist alert", () => {
   it("sends no more emails once the day's ceiling is reached, but still adds the person", async () => {
     turnOnEmail();
     const response = await POST(post({ email: "Sam@Gmail.com" }));
-    expect(await response.json()).toEqual({ ok: true, status: "joined" });
+    expect(await response.json()).toEqual({ ok: true });
     mocks.allow.mockResolvedValue(false);
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await mocks.after.mock.calls[0][0]();
@@ -70,7 +70,7 @@ describe("waitlist alert", () => {
   it("emails the team everyone still waiting, each with their own Let them in", async () => {
     turnOnEmail();
     const response = await POST(post({ email: "Sam@Gmail.com" }));
-    expect(await response.json()).toEqual({ ok: true, status: "joined" });
+    expect(await response.json()).toEqual({ ok: true });
     expect(mocks.after).toHaveBeenCalledTimes(2);
 
     mocks.query.mockResolvedValueOnce(rows);
@@ -118,7 +118,7 @@ describe("waitlist alert", () => {
     turnOnEmail();
     mocks.query.mockResolvedValueOnce([]);
     const response = await POST(post({ email: "sam@gmail.com" }));
-    expect(await response.json()).toEqual({ ok: true, status: "already" });
+    expect(await response.json()).toEqual({ ok: true });
     expect(mocks.after).not.toHaveBeenCalled();
   });
 
@@ -176,7 +176,7 @@ describe("POST /api/waitlist", () => {
     const response = await POST(post({ email: " Sam@Gmail.com " }));
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ ok: true, status: "joined" });
+    expect(body).toEqual({ ok: true });
     expect(JSON.stringify(body)).not.toContain(TOKEN);
     expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, INSERT_WAITLIST_EMAIL, ["sam@gmail.com"]);
   });
@@ -184,7 +184,7 @@ describe("POST /api/waitlist", () => {
   it("tells someone already on the list", async () => {
     mocks.query.mockResolvedValue([]);
     const response = await POST(post({ email: "sam@gmail.com" }));
-    expect(await response.json()).toEqual({ ok: true, status: "already" });
+    expect(await response.json()).toEqual({ ok: true });
   });
 
   it("rejects an incomplete email without touching the database", async () => {

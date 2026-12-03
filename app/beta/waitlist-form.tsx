@@ -9,7 +9,7 @@ type State =
   | { kind: "empty" }
   | { kind: "sending" }
   | { kind: "error"; text: string }
-  | { kind: "joined" | "already"; email: string };
+  | { kind: "joined"; email: string };
 
 /** The email field with "Join the beta". Shows the error, sending and done states from the design. */
 export function WaitlistForm({ id }: { id?: string }) {
@@ -33,9 +33,9 @@ export function WaitlistForm({ id }: { id?: string }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: clean }),
       });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean; status?: string; text?: string } | null;
-      if (response.ok && data?.ok && (data.status === "joined" || data.status === "already")) {
-        setState({ kind: data.status, email: clean });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
+      if (response.ok && data?.ok) {
+        setState({ kind: "joined", email: clean });
         return;
       }
       setState({ kind: "error", text: data?.text || "That didn’t go through. Try again in a minute." });
@@ -44,20 +44,16 @@ export function WaitlistForm({ id }: { id?: string }) {
     }
   }
 
-  if (state.kind === "joined" || state.kind === "already") {
-    const joined = state.kind === "joined";
+  // New or already waiting, the page says the same, so it can't be used to check who is on the list.
+  if (state.kind === "joined") {
     return (
-      <div id={id} className={`beta-done ${joined ? "is-joined" : "is-already"}`} role="status">
+      <div id={id} className="beta-done is-joined" role="status">
         <span className="beta-done-icon" aria-hidden="true">
           <svg viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z" /></svg>
         </span>
         <span className="beta-done-text">
-          <strong>{joined ? "You’re on the list" : "You’re already on the list"}</strong>
-          <span>
-            {joined
-              ? <>We’ll email <b>{state.email}</b> when your invite is ready.</>
-              : <>Your spot is saved. We’ll email <b>{state.email}</b> when it’s your turn.</>}
-          </span>
+          <strong>You’re on the list</strong>
+          <span>We’ll email <b>{state.email}</b> when your invite is ready.</span>
         </span>
       </div>
     );
