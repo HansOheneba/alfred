@@ -30,7 +30,7 @@ export function useTeamTheme(fallback: TeamTheme = "system"): TeamTheme {
 }
 
 /** The back office's root: its theme goes on this element only, never on <html>. */
-export function TeamRoot({ theme, children }: { theme?: TeamTheme; children: ReactNode }) {
+export function TeamRoot({ theme, children }: { theme?: TeamTheme; children?: ReactNode }) {
   const choice = useTeamTheme(theme);
   const prefersDark = useSyncExternalStore(subscribeDark, () => matchMedia(DARK).matches, () => null);
   return <div className="team" data-theme={shownTheme(choice, prefersDark)}>{children}</div>;
