@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ContactLink, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
+import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
 
 export const metadata: Metadata = {
   title: "Alfred · Privacy",
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy"
-      updated="2 December 2026"
+      updated={LEGAL_UPDATED}
       intro={<p>Alfred is a money tracker you talk to, run by {OPERATOR}. This page explains what Alfred keeps and what you can do about it.</p>}
       sections={SECTIONS}
     />

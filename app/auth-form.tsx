@@ -316,6 +316,11 @@ export function AuthForm({ mode, returnTo, preview }: {
               {busy ? <Spinner className="size-4" /> : "Send me a code"}
             </button>
             {google}
+            {signUp ? (
+              <p className="auth-agree">
+                By continuing, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a>.
+              </p>
+            ) : null}
             {signUp ? null : (
               <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("password")}>
                 Sign in with a password

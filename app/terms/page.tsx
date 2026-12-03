@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ContactLink, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
+import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
 
 export const metadata: Metadata = {
   title: "Alfred · Terms",
@@ -88,7 +88,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms"
-      updated="2 December 2026"
+      updated={LEGAL_UPDATED}
       intro={<p>These terms are the agreement between you and {OPERATOR}, who run Alfred. By using Alfred, you accept them.</p>}
       sections={SECTIONS}
     />
