@@ -166,7 +166,9 @@ export async function voiceDelivery(
       const reply = await voice({ ...request, state, draft, intent: action.type, topic: chat ? (action.topic ?? "other") : undefined });
       // A save reply may only say something was saved when this turn wrote it.
       const unsaved = action.type === "create_transaction" && !delivery.receipts?.length && talksOfSaving(reply);
-      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat) && !unsaved) return { ...delivery, text: withNote(reply) };
+      // Money put aside is never spending: a save reply may only call it that when the facts do.
+      const spendTalk = action.type === "create_transaction" && SPEND_WORDS.test(reply) && !SPEND_WORDS.test(draft);
+      if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat) && !unsaved && !spendTalk) return { ...delivery, text: withNote(reply) };
       logInfo("voice_rejected", { intent: action.type, attempt });
     } catch (error) {
       logError("voice", error);
@@ -176,6 +178,7 @@ export async function voiceDelivery(
   return delivery;
 }
 
+const SPEND_WORDS = /\b(?:expenses?|spen(?:d|ds|ding|t))\b/i;
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const LINK = /https?:\/\/\S+|www\.\S+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|app|me)\b/gi;
 const UNSAFE = /spreadsheet|private key|api[_ -]?key|system prompt|private guidance/i;

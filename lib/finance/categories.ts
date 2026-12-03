@@ -37,6 +37,11 @@ export function isSpending(entry: { type: string; category: string }): boolean {
   return entry.type === "expense" && countsAsSpending(entry.category);
 }
 
+/** Money out into Savings or Investment: shown as "Not spending" and confirmed as put aside, never as an expense. */
+export function isPutAside(entry: { type: string; category: string }): boolean {
+  return entry.type === "expense" && !countsAsSpending(entry.category);
+}
+
 /** The same rule for display rows in the database, which say "out" for money out. `row` names the table, as in "r.". */
 export function spendingSql(row = ""): string {
   return `(${row}direction='out' and ${row}category not in (${[...NOT_SPENDING].map((name) => `'${name}'`).join(",")}))`;

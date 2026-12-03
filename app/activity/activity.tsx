@@ -16,6 +16,7 @@ import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import { dayNet, type LedgerRow } from "@/lib/finance/analytics";
+import { isPutAside } from "@/lib/finance/categories";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 import { useSearchApi } from "./search-api";
 import { askHref, LoggedToast, SavedToast, LogOption, matchCount, useSearchLog } from "./search-log";
@@ -48,7 +49,8 @@ export function editedRow(row: LedgerRow, changes: { transactionType?: string; a
     paymentMethod: changes.paymentMethod ?? row.paymentMethod,
   };
 }
-const signedRow = (row: LedgerRow) => signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
+/** Money put aside carries no sign, as on Home: it isn't money spent. */
+const signedRow = (row: LedgerRow) => isPutAside(row) ? money(row.minor, row.currency) : signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
@@ -369,7 +371,7 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
                       <span className="c-what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span>
                       <span className="c-cat">{row.category}</span>
                       <span className="c-date">{shortDate(row.date)}</span>
-                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>
+                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{isPutAside(row) ? <span className="not-spending">Not spending</span> : null}{signedRow(row)}</span>
                     </button>
                   </li>
                 );
@@ -445,7 +447,9 @@ function Row({ row, sub, onOpen, title }: { row: LedgerRow; sub: string; onOpen:
     <button type="button" className="row" onClick={() => onOpen(row)}>
       <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
       <span className="what"><b>{title ?? (row.description || row.category)}</b><small>{sub}</small></span>
-      <span className={`amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>
+      {isPutAside(row)
+        ? <span className="amt saved">{signedRow(row)}<small>Not spending</small></span>
+        : <span className={`amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>}
     </button>
   );
 }
@@ -545,7 +549,7 @@ function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query
                     <button type="button" className="hit" onClick={() => { setOpen(false); onOpen(row); }}>
                       <span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
                       <span className="what"><b><Highlight text={row.description || row.category} term={term} /></b><small>{row.category} · {dayName(row.date, today)}</small></span>
-                      <span className="amt">{signedRow(row)}</span>
+                      {isPutAside(row) ? <span className="amt saved">{signedRow(row)}<small>Not spending</small></span> : <span className="amt">{signedRow(row)}</span>}
                     </button>
                   </li>
                 );
@@ -662,6 +666,7 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: L
         <span className="big-tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
         <h2>{row.description || row.category}</h2>
         <p className={`amount${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</p>
+        {isPutAside(row) ? <span className="not-spending">Not spending</span> : null}
         <p className="when">{dayName(row.date, today)}</p>
       </div>
       <ul className="card list">

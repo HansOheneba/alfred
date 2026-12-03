@@ -1,6 +1,6 @@
 import { DASHBOARD_URL } from "@/lib/config";
 import { AuthError, AiError, ConfigError, DatabaseError, SheetsError } from "@/lib/errors";
-import { categoryList } from "@/lib/finance/categories";
+import { categoryList, isPutAside } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, formatRange, monthRange, type DateRange } from "@/lib/finance/dates";
 import { exampleSpend } from "@/lib/finance/example-money";
 import { formatMinor, toMinor } from "@/lib/finance/money";
@@ -107,8 +107,14 @@ export function formatMoneyAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
 
+/** What a saved payment was, in a word or two. Money put into Savings or Investment is never an expense. */
+function kindOf(transaction: Pick<TransactionRecord, "type" | "category">): string {
+  if (transaction.type === "income") return "Income";
+  return isPutAside(transaction) ? "Put aside" : "Expense";
+}
+
 export function oneLine(transaction: TransactionRecord): string {
-  const kind = transaction.type === "income" ? "Income" : "Expense";
+  const kind = kindOf(transaction);
   return `${formatDisplayDate(transaction.transactionDate)} · ${kind} · ${formatMoneyAmount(transaction.amount, transaction.currency)} · ${transaction.category} · ${transaction.description}`;
 }
 
@@ -124,11 +130,11 @@ export function formatSaved(transactions: TransactionRecord[], today: string): s
     const money = formatMoneyAmount(item.amount, item.currency);
     const when = whenLabel(item.transactionDate, today);
     if (item.type === "income") return `Recorded: ${money} — ${item.category}\nIncome · ${when}`;
-    return `Recorded: ${money} — ${item.category}\n${when} · Expense`;
+    return `Recorded: ${money} — ${item.category}\n${when} · ${kindOf(item)}`;
   }
   const lines = transactions.map((item) => {
     const when = whenLabel(item.transactionDate, today);
-    const kind = item.type === "income" ? "Income" : "Expense";
+    const kind = kindOf(item);
     return `- ${formatMoneyAmount(item.amount, item.currency)} — ${item.category} · ${when} · ${kind}`;
   });
   return `Recorded:\n${lines.join("\n")}`;

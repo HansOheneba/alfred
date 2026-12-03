@@ -53,6 +53,11 @@
 .alfred-activity .what mark{background:none;color:var(--accent)}
 .alfred-activity .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-activity .amt.in{color:var(--income)}
+/* Home's "Not spending" label, on money put into Savings or Investment. */
+.alfred-activity .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.alfred-activity .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+.alfred-activity .not-spending{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);vertical-align:1px}
+.alfred-activity .hero .not-spending{margin-right:0}
 .alfred-activity .sentinel{height:1px}
 
 /* Search results */

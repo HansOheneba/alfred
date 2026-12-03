@@ -9,7 +9,7 @@ import type { InlineButton } from "@/lib/telegram/client";
 import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
 import { AHEAD_NOT_SAVED, aheadQuestion, withSaidDays } from "@/lib/finance/said-day";
 import type { UserProfile } from "@/lib/config";
-import { categoryList, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
+import { categoryList, isPutAside, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import {
   formatDisplayDate,
@@ -1470,7 +1470,7 @@ function confirmCreateText(drafts: TransactionDraft[], big = false, question: st
     lines.push(
       // A payment with no name of its own is named after its category: say it once, not "Misc · Misc".
       // Which way the money went comes first, so a slip between money in and money out is seen before the yes.
-      [`${prefix}${draft.transactionType === "income" ? "Money in" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
+      [`${prefix}${draft.transactionType === "income" ? "Money in" : isPutAside({ type: draft.transactionType, category: draft.category }) ? "Put aside" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
         ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
   });
