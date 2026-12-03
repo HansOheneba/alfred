@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { invite } from "../actions";
 import { teamOnly } from "../gate";
-import { returnTo, teamPlace } from "../place";
+import { teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
 import { InviteSomeone, ThemeSwitch } from "./settings-controls";
 
@@ -16,7 +16,7 @@ export default function SettingsPage({ searchParams }: Props) {
 async function Settings({ searchParams }: Props) {
   await connection();
   const place = await teamPlace((await searchParams).source);
-  const gate = await teamOnly(returnTo(place, "settings"));
+  const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   return (
     <TeamShell current="settings" place={place}>

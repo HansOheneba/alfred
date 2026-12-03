@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { AuthForm } from "@/app/auth-form";
+import { TeamSignIn } from "@/app/team/team-sign-in";
 import { AuthScreen } from "@/app/components/auth-screen";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
@@ -36,7 +36,7 @@ async function InviteContent({ params }: InviteProps) {
   // Read at request time: whether they're invited changes when the team presses the button.
   await connection();
   if (!isInviteToken(token)) return <Message heading="This invite link doesn’t work" />;
-  // Only a signed-in team member sees who is waiting or lets them in. Signing in brings them back here.
+  // Only a device with a back-office pass sees who is waiting or lets them in. Signing in reloads this page.
   let gate: TeamAccess["kind"];
   try {
     gate = (await teamGate()).kind;
@@ -44,8 +44,7 @@ async function InviteContent({ params }: InviteProps) {
     logError("waitlist_invite_gate", error);
     return <Message heading="Alfred couldn’t open this" line="Try again in a minute." />;
   }
-  if (gate === "signed_out") return <AuthForm mode="sign-in" returnTo={`/invite/${token}`} />;
-  if (gate === "not_member") return <Message heading="This invite link doesn’t work" />;
+  if (gate === "signed_out") return <TeamSignIn />;
   let row: { email: string; invited_at: string | null } | undefined;
   try {
     row = (await query<{ email: string; invited_at: string | null }>(getDatabaseSettings(), FIND_BY_TOKEN, [token]))[0];

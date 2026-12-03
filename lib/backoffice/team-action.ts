@@ -7,6 +7,7 @@ import { MARKS, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { SOURCES, type DataSource, type Source } from "@/lib/backoffice/sources";
 import { feedbackPreview, storedLog, type TeamLogWrite } from "@/lib/backoffice/team-log";
 import { emailInvite, MARK_INVITED } from "@/lib/waitlist/invite";
+import { closeAccount } from "@/lib/accounts/close-account";
 import { teamGate } from "@/lib/waitlist/team-gate";
 
 /**
@@ -193,6 +194,23 @@ export const remind = (source: DataSource, email: string) => teamAction<LetIn>("
   if (!invited) return { refused: "They already have an account." };
   const emailed = await sendInviteEmail(invited, appUrl, "reminder");
   return { value: { email: invited, emailed }, log: { kind: "reminded", email: invited, emailed } };
+});
+
+/** The account behind an email, and whether it belongs to someone on the team. */
+export const ACCOUNT_BY_EMAIL = `select u.id::text as id, exists (select 1 from public.team_members t where t.profile_id = u.id) as team
+  from auth.users u where lower(u.email) = $1`;
+
+/** Deletes someone's account for good, the same as Close account in their Settings. Never a teammate's. */
+export const deleteAccount = (source: DataSource, email: string) => teamAction<null>("team_delete_account", source, async (_member, target) => {
+  const found = (await query<{ id: string; team: boolean }>(target.settings, ACCOUNT_BY_EMAIL, [email]))[0];
+  if (!found) return { refused: "There’s no account with that email." };
+  if (found.team) return { refused: "That’s a teammate’s account. It can’t be deleted here." };
+  const bucket = target.storage();
+  await closeAccount(target.settings, found.id, bucket ? async (paths) => {
+    const { error } = await bucket.remove(paths);
+    if (error) throw error;
+  } : null);
+  return { value: null, log: { kind: "deleted_account", email } };
 });
 
 // --- Feedback ---

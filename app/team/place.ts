@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 
 import { availableSources, pageSource, SOURCES, type Source } from "@/lib/backoffice/sources";
 import { parseTeamTheme, TEAM_THEME_COOKIE } from "@/lib/backoffice/theme";
-import { teamBase, type TeamTab } from "@/lib/web/team-paths";
+import { teamBase } from "@/lib/web/team-paths";
 import type { TeamPlace } from "./team-shell";
 
 /** Where a team page is, and the back office theme, read once at the page boundary. Reads no settings, so it can run before the gate. */
@@ -23,5 +23,3 @@ export function databaseOf(place: Pick<TeamPlace, "source">): Source {
   return target;
 }
 
-/** Where to come back to after signing in. */
-export const returnTo = (place: Pick<TeamPlace, "base">, tab: TeamTab) => `${place.base}${tab}`;
