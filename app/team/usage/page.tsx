@@ -7,7 +7,7 @@ import type { ModelPurpose } from "@/lib/backoffice/model-use";
 import { loadUsage, parseUsageRange, RANGE_LABEL, USAGE_RANGES, type Bar, type EveryoneScope, type PersonScope, type UsageRange, type UsageReport } from "@/lib/backoffice/usage";
 import { setMonthlyLimit } from "../actions";
 import { teamOnly } from "../gate";
-import { databaseOf, returnTo, teamPlace } from "../place";
+import { databaseOf, teamPlace } from "../place";
 import { tabHref, TeamLoading, TeamShell, type TeamPlace } from "../team-shell";
 import { LimitControl } from "./limit-control";
 import { PersonPicker } from "./person-picker";
@@ -28,7 +28,7 @@ async function Usage({ searchParams }: Props) {
   await connection();
   const params = await searchParams;
   const place = await teamPlace(params.source);
-  const gate = await teamOnly(returnTo(place, "usage"));
+  const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   const range = parseUsageRange(params.range);
   const now = new Date();

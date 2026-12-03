@@ -7,7 +7,7 @@ import { loadTeamLog } from "@/lib/backoffice/reads";
 import { sentence, type TeamLogEntry } from "@/lib/backoffice/team-log";
 import { getDatabaseSettings } from "@/lib/env";
 import { teamOnly } from "../gate";
-import { returnTo, teamPlace } from "../place";
+import { teamPlace } from "../place";
 import { tabHref, TeamLoading, TeamShell } from "../team-shell";
 
 type Props = { searchParams: Promise<{ who?: string; source?: string }> };
@@ -21,7 +21,7 @@ async function Log({ searchParams }: Props) {
   const { who, source } = await searchParams;
   // The log is always live; the source only carries on to the other tabs' links.
   const place = await teamPlace(source);
-  const gate = await teamOnly(returnTo(place, "log"));
+  const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   const { members, entries } = await loadTeamLog(getDatabaseSettings(), who ?? null);
   const now = new Date();

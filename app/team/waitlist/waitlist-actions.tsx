@@ -55,6 +55,29 @@ export function WaitlistActions({ email, state, actions }: { email: string; stat
   );
 }
 
+/** A joined person's menu: Delete account, asked once first. */
+export function JoinedActions({ email, deleteAccount }: { email: string; deleteAccount: EmailAction }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const confirm = () => start(async () => {
+    const result = await deleteAccount(email);
+    if (result.ok) setAsking(false);
+    else setError(result.text);
+  });
+  return (
+    <div className="team-row-actions">
+      <MoreMenu busy={busy} items={[{ label: "Delete account", onSelect: () => { setError(null); setAsking(true); } }]} />
+      <Confirm
+        open={asking} busy={busy} error={error}
+        title={`Delete the account for ${email}? It can’t be undone.`}
+        confirm="Delete for good"
+        onConfirm={confirm} onClose={() => setAsking(false)}
+      />
+    </div>
+  );
+}
+
 /** The "⋯" button and its short menu; closes on a pick, a click outside, or Escape. */
 function MoreMenu({ busy, items }: { busy: boolean; items: { label: string; onSelect: () => void }[] }) {
   const [open, setOpen] = useState(false);
