@@ -33,12 +33,17 @@ function setup(model: (text: string) => Promise<InterpretedAction> = async () =>
   const client = () => `6f0a3c2e-6262-4262-8262-${String(++sent).padStart(12, "0")}`;
   const say = (text: string) => handleProfileTurn(profile(42), { text, clientId: client() }, deps);
   const tap = (choice: string) => handleProfileTurn(profile(42), { choice, clientId: client() }, deps);
+  // Every log shows a Save this? card; nothing is saved until Confirm.
+  const confirm = (reply: { actionId?: string }) => {
+    expect(reply.actionId).toBeTruthy();
+    return handleProfileTurn(profile(42), { decision: "confirm", actionId: reply.actionId!, clientId: client() }, deps);
+  };
   const saved = async () => (await store.listTransactions("42")).filter((row) => row.status === "active").map((row) => [row.description, row.amount, row.category]);
   const pick = async (reply: { choices?: { label: string; choice?: string }[][] }, category: string) => {
     const list = await tap(reply.choices!.flat().find((choice) => choice.label === "Another category")!.choice!);
     return tap(list.choices!.flat().find((choice) => choice.label === category)!.choice!);
   };
-  return { say, tap, pick, saved, store, deps };
+  return { say, tap, pick, confirm, saved, store, deps };
 }
 
 describe("a vague word as the only clue", () => {
@@ -51,22 +56,25 @@ describe("a vague word as the only clue", () => {
     expect(await saved()).toEqual([]);
   });
 
-  it("remembers the answer: the second bar goes straight to the category picked the first time", async () => {
-    const { say, tap, saved } = setup();
+  it("remembers the answer: the second bar's card goes straight to the category picked the first time", async () => {
+    const { say, tap, confirm, saved } = setup();
     const asked = await say("bar 20");
     const list = await tap(asked.choices!.flat().find((choice) => choice.label === "Another category")!.choice!);
     await tap(list.choices!.flat().find((choice) => choice.label === "Food")!.choice!);
     expect(await saved()).toEqual([["Bar", "20.00", "Food"]]);
     const next = await say("bar 30");
     expect(next.choices ?? []).toEqual([]);
+    expect(next.text).toMatch(/^Save this\?\nSpent: GH₵30\.00 · Food · Bar/);
+    expect(await saved()).toEqual([["Bar", "20.00", "Food"]]);
+    await confirm(next);
     expect(await saved()).toEqual([["Bar", "20.00", "Food"], ["Bar", "30.00", "Food"]]);
   });
 
   it("a yes to the suggested category is remembered too", async () => {
-    const { say, saved } = setup();
+    const { say, confirm, saved } = setup();
     await say("bar 20");
     await say("yes");
-    await say("bar 30");
+    await confirm(await say("bar 30"));
     expect((await saved()).map((row) => row[2])).toEqual(["Social", "Social"]);
   });
 
@@ -77,28 +85,33 @@ describe("a vague word as the only clue", () => {
     expect(await saved()).toEqual([]);
   });
 
-  it.each([["lunch 20", "Food"], ["spent 20 on lunch", "Food"]])("a clear word never asks: %s", async (text, category) => {
-    const { say, saved } = setup();
+  it.each([["lunch 20", "Food"], ["spent 20 on lunch", "Food"]])("a clear word never asks, it only shows the card: %s", async (text, category) => {
+    const { say, confirm, saved } = setup();
     const reply = await say(text);
     expect(reply.choices ?? []).toEqual([]);
+    expect(reply.text).toMatch(/^Save this\?\n/);
+    await confirm(reply);
     expect((await saved()).map((row) => row[2])).toEqual([category]);
   });
 
   it("a clear word beside a vague one never asks: lunch at the bar", async () => {
-    const { say, saved } = setup(async () => spend("20.00", "Food", "Lunch at the bar"));
+    const { say, confirm, saved } = setup(async () => spend("20.00", "Food", "Lunch at the bar"));
     const text = "had lunch at the bar, 20", category = "Food";
     const reply = await say(text);
     expect(reply.choices ?? []).toEqual([]);
+    expect(reply.text).toMatch(/^Save this\?\n/);
+    await confirm(reply);
     expect((await saved()).map((row) => row[2])).toEqual([category]);
   });
 });
 
 describe("a vague word that isn't the only clue never asks", () => {
   it.each(["shopping 50", "spent 50 on shopping"])("their own category of that name wins: %s", async (text) => {
-    const { say, saved, store } = setup(async () => spend("50.00", "Shopping", "Shopping"));
+    const { say, confirm, saved, store } = setup(async () => spend("50.00", "Shopping", "Shopping"));
     await store.createCategory!({ categoryId: "own-shopping", userId: "42", name: "Shopping", type: "expense", createdAt: NOW.toISOString() });
     const reply = await say(text);
     expect(reply.choices ?? []).toEqual([]);
+    await confirm(reply);
     expect((await saved()).map((row) => row[2])).toEqual(["Shopping"]);
   });
 
@@ -115,16 +128,18 @@ describe("a vague word that isn't the only clue never asks", () => {
   });
 
   it("the category they name wins: 20 at the bar, put it under Food", async () => {
-    const { say, saved } = setup(async () => spend("20.00", "Food", "Bar"));
+    const { say, confirm, saved } = setup(async () => spend("20.00", "Food", "Bar"));
     const reply = await say("20 at the bar, put it under Food");
     expect(reply.text).not.toMatch(/→/);
+    await confirm(reply);
     expect((await saved()).map((row) => row[2])).toEqual(["Food"]);
   });
 
   it("the beer emoji goes under Social as before", async () => {
-    const { say, saved } = setup();
+    const { say, confirm, saved } = setup();
     const reply = await say("🍺 30");
     expect(reply.text).not.toMatch(/→/);
+    await confirm(reply);
     expect((await saved()).map((row) => row[2])).toEqual(["Social"]);
   });
 
@@ -159,9 +174,9 @@ describe("a vague word that isn't the only clue never asks", () => {
     ["phone shop 400", "Phone shop", "Personal", "shop 20"],
     ["phone from the shop 900", "Phone from the shop", "Personal", "shop 20"],
   ])("an answer for the word alone doesn't file %s", async (text, description, category, first) => {
-    const { say, pick, saved } = setup(async () => spend(`${text.match(/\d+/)![0]}.00`, category, description));
+    const { say, pick, confirm, saved } = setup(async () => spend(`${text.match(/\d+/)![0]}.00`, category, description));
     await pick(await say(first), "Rent & home");
-    await say(text);
+    await confirm(await say(text));
     const last = (await saved()).at(-1)!;
     expect([last[0], last[2]]).toEqual([description, category]);
   });
@@ -177,8 +192,8 @@ describe("only their own answer is remembered", () => {
   });
 
   it("a bar saved without the question doesn't stop the question next time", async () => {
-    const { say } = setup(async (text) => /Food/.test(text) ? spend("20.00", "Food", "Bar") : spend("30.00", "Social", "Bar"));
-    await say("20 at the bar, put it under Food");
+    const { say, confirm } = setup(async (text) => /Food/.test(text) ? spend("20.00", "Food", "Bar") : spend("30.00", "Social", "Bar"));
+    await confirm(await say("20 at the bar, put it under Food"));
     expect((await say("bar 30")).text).toBe("Bar → Social?");
   });
 
@@ -207,12 +222,14 @@ describe("the question beside other things", () => {
   ])("a card shown because it's %s still asks, with Another category, and the answer is remembered", async (_, text, model) => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: "success", rates: { USD: 0.1 } })));
     try {
-      const { say, pick, saved } = setup(async () => model);
+      const { say, pick, confirm, saved } = setup(async () => model);
       const asked = await say(text);
       expect(asked.text).toMatch(/^Bar → Social\?/);
       await pick(asked, "Food");
       expect((await saved()).map((row) => row[2])).toEqual(["Food"]);
-      expect((await say("bar 30")).choices ?? []).toEqual([]);
+      const next = await say("bar 30");
+      expect(next.choices ?? []).toEqual([]);
+      await confirm(next);
       expect((await saved()).map((row) => row[2])).toEqual(["Food", "Food"]);
     } finally {
       vi.unstubAllGlobals();

@@ -5,6 +5,7 @@ import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { converse } from "@/lib/conversation/turn";
 import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import { simpleLog } from "@/lib/finance/simple-log";
 import { firstSpendHref, setupExamples, setupRows, setupSteps } from "@/lib/web/home-setup";
@@ -19,7 +20,7 @@ describe("onboarding's one-tap first spend", () => {
     expect(firstSpendHref(text)).toBe(`/chat?say=${encodeURIComponent(text)}`);
   });
 
-  it("saves in their currency without the model, with a receipt to undo, and ticks Home's first-spend step", async () => {
+  it("shows its card in their currency without the model; Confirm saves it with a receipt to undo and ticks Home's first-spend step", async () => {
     const store = new MemoryFinanceStore();
     const interpret = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Hello.", topic: "other" }));
     let id = 0;
@@ -30,8 +31,10 @@ describe("onboarding's one-tap first spend", () => {
     const text = setupExamples("PLN")[0];
     const reply = await converse(text, ctx, { store, messages: new MemoryMessageLog(), interpret, createId: ctx.createId }, { channel: "web" });
     expect(interpret).not.toHaveBeenCalled();
-    expect(reply.kind).toBe("text");
-    expect(reply.receipts).toMatchObject([{ item: "Lunch", amount: "40.00", currency: "PLN", category: "Food" }]);
+    expect(reply.kind).toBe("confirm");
+    expect(await store.listTransactions("42")).toEqual([]);
+    const settled = await decidePending({ decision: "confirm", actionId: reply.kind === "confirm" ? reply.actionId : "", chatId: null }, ctx);
+    expect(settled.receipts).toMatchObject([{ item: "Lunch", amount: "40.00", currency: "PLN", category: "Food" }]);
     const rows = (await store.listTransactions("42")).filter((row) => row.status === "active");
     expect(rows).toMatchObject([{ type: "expense", amount: "40.00", currency: "PLN", category: "Food" }]);
     const steps = setupSteps({ rows: setupRows([], rows), budgetCount: 0 });

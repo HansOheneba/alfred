@@ -22,9 +22,8 @@ describe("a new person's first day, in zloty", () => {
     const messages = new MemoryMessageLog();
     const NOW = new Date("2026-12-02T10:00:00.000Z");
     let id = 0, cards = 0, turn = 0;
-    // The model is only needed for the two messages rules can't read; anything else reaching it is a failure.
+    // The model is only needed for the one message rules can't read; anything else reaching it is a failure.
     const interpret = vi.fn(async (request: { text: string }): Promise<InterpretedAction> => {
-      if (/taxi/i.test(request.text)) return { type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "25.00", currency: "PLN", category: "Transport", description: "Taxi", date: "2026-12-01", payment_method: null, notes: null }] } as InterpretedAction;
       if (/QA stuff/i.test(request.text)) return { type: "set_budget", category: "QA stuff", amount: "200.00", currency: null, period: null } as InterpretedAction;
       throw new Error(`The model was asked about "${request.text}"`);
     });
@@ -48,12 +47,16 @@ describe("a new person's first day, in zloty", () => {
       reminderStrength: "persistent",
     }).success).toBe(true);
 
-    // 2. The one-tap first spend, sized for zloty.
-    const first = heard(await say(setupExamples("PLN")[0]));
+    // 2. The one-tap first spend, sized for zloty: a card, and a typed yes saves it.
+    const card = heard(await say(setupExamples("PLN")[0]));
+    expect(card.actionId).toBeTruthy();
+    expect(await active()).toEqual([]);
+    const first = heard(await say("yes"));
+    expect(first.settledActionId).toBe(card.actionId);
     expect(first.messages?.at(-1)?.receipts).toMatchObject([{ item: "Lunch", amount: "40.00", currency: "PLN", category: "Food" }]);
     expect(setupSteps({ rows: setupRows([], await active()), budgetCount: 0 }).find((step) => step.key === "spent")?.done).toBe(true);
 
-    // 3. A payment for another day asks first; a typed yes saves it.
+    // 3. A payment for another day asks first too; a typed yes saves it.
     const asked = heard(await say("taxi 25 yesterday"));
     expect(asked.actionId).toBeTruthy();
     expect(asked.text).toContain("Spent: ");
@@ -85,6 +88,6 @@ describe("a new person's first day, in zloty", () => {
     for (const text of replies) {
       expect(text, text).not.toMatch(/couldn't|could not|nothing waiting|nothing was saved|try again|GH₵|GHS/i);
     }
-    expect(interpret).toHaveBeenCalledTimes(2);
+    expect(interpret).toHaveBeenCalledTimes(1);
   });
 });

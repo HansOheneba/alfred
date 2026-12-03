@@ -43,7 +43,17 @@ function setup() {
     return reply;
   };
   const active = async () => (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active");
-  return { store, owner, say, active };
+  let saved = 0;
+  // Every log shows a Save this? card first; a typed yes is what saves it.
+  const log = async (text: string, interpret?: (request: InterpretRequest) => Promise<InterpretedAction>) => {
+    const card = await say(text, interpret);
+    expect(card.kind, text).toBe("confirm");
+    expect(await active()).toHaveLength(saved);
+    const done = await say("yes");
+    saved = (await active()).length;
+    return { card, done };
+  };
+  return { store, owner, say, log, active };
 }
 
 const spend = (amount: string, category: string, description: string): InterpretedAction => ({
@@ -53,30 +63,31 @@ const spend = (amount: string, category: string, description: string): Interpret
 
 describe("1. saved only after the database confirms the write", () => {
   it("each of two similar logs creates its own row, read from the message without the model", async () => {
-    const { say, active } = setup();
+    const { log, active } = setup();
     const model = vi.fn(async (): Promise<InterpretedAction> => ({ type: "chat", message: "Got your lunch down again, includes this one.", topic: "money" }));
-    const two = await say("spent 11 on lunch QA r12 food two", model);
-    const three = await say("spent 11 on lunch QA r12 food three", model);
+    const two = (await log("spent 11 on lunch QA r12 food two", model)).done;
+    const three = (await log("spent 11 on lunch QA r12 food three", model)).done;
     expect(model).not.toHaveBeenCalled();
     expect(two.receipts?.[0]).toMatchObject({ item: "Lunch QA r12 food two", category: "Food" });
     expect(three.receipts?.[0]).toMatchObject({ item: "Lunch QA r12 food three", category: "Food" });
     expect((await active()).map((row) => row.description)).toEqual(["Lunch QA r12 food two", "Lunch QA r12 food three"]);
   });
 
-  it("spent 11 on lunch twice saves twice, and says the second is another one", async () => {
-    const { say, active } = setup();
-    await say("spent 11 on lunch");
-    const again = await say("spent 11 on lunch");
-    expect(again.kind).toBe("text");
-    expect(again.receipts).toHaveLength(1);
-    expect(again.text).toContain("You'd already saved one like this today");
+  it("spent 11 on lunch twice asks about the repeat, and a yes saves the second", async () => {
+    const { log, active } = setup();
+    await log("spent 11 on lunch");
+    const { card, done } = await log("spent 11 on lunch");
+    expect(card.text).toContain("You already have this saved");
+    expect(done.kind).toBe("text");
+    expect(done.receipts).toHaveLength(1);
     expect(await active()).toHaveLength(2);
   });
 
   it("a write that fails never produces a saved message, and offers to try again", async () => {
     const { store, say, active } = setup();
     store.appendTransaction = vi.fn(async () => { throw new Error("connection reset"); });
-    const reply = await say("spent 11 on lunch");
+    expect((await say("spent 11 on lunch")).kind).toBe("confirm");
+    const reply = await say("yes");
     expect(claimsSaved(reply.text)).toBe(false);
     expect(reply.text).toContain("Nothing was saved");
     expect(reply.text).toContain("try once more");
@@ -87,7 +98,8 @@ describe("1. saved only after the database confirms the write", () => {
   it("a write that comes back empty is not a save either", async () => {
     const { store, say } = setup();
     store.appendTransaction = vi.fn(async () => undefined as never);
-    const reply = await say("spent 11 on lunch");
+    expect((await say("spent 11 on lunch")).kind).toBe("confirm");
+    const reply = await say("yes");
     expect(claimsSaved(reply.text)).toBe(false);
     expect(reply.text).toContain("Nothing was saved");
   });
@@ -139,12 +151,12 @@ describe("2. Savings and Investment are money out, never spending", () => {
   });
 
   it("saving or investing in chat doesn't grow the month's spending line", async () => {
-    const { say } = setup();
-    await say("spent 11 on lunch");
-    const shares = await say("spent 500 on MTN shares");
+    const { log } = setup();
+    await log("spent 11 on lunch");
+    const shares = (await log("spent 500 on MTN shares")).done;
     expect(shares.receipts?.[0]).toMatchObject({ category: "Investment" });
     expect(shares.text).not.toContain("spending for the month");
-    const lunch = await say("spent 9 on lunch");
+    const lunch = (await log("spent 9 on lunch")).done;
     expect(lunch.text).toContain("Your spending for the month is now GH₵20.00.");
   });
 });
@@ -178,11 +190,12 @@ describe("3. the sanity check is always the card", () => {
 });
 
 describe("4. 'undo' inside a payment's name is part of the name", () => {
-  it("spent 18 on QA r12 undo saves 18 and asks to remove nothing", async () => {
-    const { say, active } = setup();
-    await say("spent 11 on lunch");
+  it("spent 18 on QA r12 undo shows the card for 18 and asks to remove nothing", async () => {
+    const { log, active } = setup();
+    await log("spent 11 on lunch");
     const undoing = vi.fn(async (): Promise<InterpretedAction> => ({ type: "delete_transaction", transaction_id: null, description_query: null, undo_last: true }));
-    const reply = await say("spent 18 on QA r12 undo", undoing);
+    const { card, done: reply } = await log("spent 18 on QA r12 undo", undoing);
+    expect(card.text).toMatch(/^Save this\?\nSpent: GH₵18\.00 · .* · QA r12 undo/);
     expect(reply.kind).toBe("text");
     expect(reply.receipts?.[0]).toMatchObject({ item: "QA r12 undo", amount: "18.00" });
     expect((await active()).map((row) => row.description)).toEqual(["Lunch", "QA r12 undo"]);
@@ -190,8 +203,8 @@ describe("4. 'undo' inside a payment's name is part of the name", () => {
 
   it("undo, undo that and undo the last one still start undo", async () => {
     for (const word of ["undo", "undo that", "undo the last one"]) {
-      const { say } = setup();
-      await say("spent 11 on lunch");
+      const { say, log } = setup();
+      await log("spent 11 on lunch");
       const reply = await say(word);
       expect(reply.kind, word).toBe("confirm");
       expect(reply.text, word).toMatch(/^Remove Lunch/);
@@ -202,8 +215,8 @@ describe("4. 'undo' inside a payment's name is part of the name", () => {
 describe("5. categories and full names", () => {
   it("files shares under Investment, by rule and from the model's own name for it", async () => {
     expect(simpleLog("spent 500 on MTN shares", "GHS")?.category).toBe("Investment");
-    const { say, active } = setup();
-    await say("bought some MTN stock today for 500", async () => spend("500.00", "MTN shares", "MTN shares"));
+    const { log, active } = setup();
+    await log("bought some MTN stock today for 500", async () => spend("500.00", "MTN shares", "MTN shares"));
     expect((await active())[0]?.category).toBe("Investment");
   });
 
@@ -243,9 +256,11 @@ describe("5. categories and full names", () => {
     await handleProfileTurn(profile(42), { choice: food, clientId: client(3) }, deps);
     expect((await store.listTransactions("42")).map((row) => [row.description, row.category])).toEqual([["Bolt", "Food"]]);
 
-    // Asked once: the next Bolt goes under Food straight away.
+    // Asked once: the next Bolt's card is already under Food, with no question.
     const next = await handleProfileTurn(profile(42), { text: "spent 15 on bolt", clientId: client(4) }, deps);
     expect(next.choices ?? []).toEqual([]);
+    expect(next.text).toMatch(/^Save this\?\nSpent: GH₵15\.00 · Food · Bolt/);
+    await handleProfileTurn(profile(42), { decision: "confirm", actionId: next.actionId!, clientId: client(5) }, deps);
     expect((await store.listTransactions("42")).map((row) => row.category)).toEqual(["Food", "Food"]);
     expect(await store.listCategories?.("42")).toEqual([]);
   });
@@ -268,9 +283,9 @@ describe("5. categories and full names", () => {
   });
 
   it("saves QA r12 maybe sanity under that full name", async () => {
-    const { say, active } = setup();
+    const { log, active } = setup();
     // Even when the model shortens it, the name they typed is kept.
-    await say("spent 30 on QA r12 maybe sanity", async () => spend("30.00", "Misc", "QA maybe sanity"));
+    await log("spent 30 on QA r12 maybe sanity", async () => spend("30.00", "Misc", "QA maybe sanity"));
     expect((await active())[0]?.description).toBe("QA r12 maybe sanity");
   });
 });
@@ -344,11 +359,11 @@ describe("8. a transient model failure is retried, never left for the person to 
     expect((await interpretMessage(settings, request, fetchImpl as typeof fetch)).type).toBe("help");
   });
 
-  it("a plainly said spend is still saved by rule when the model stays down", async () => {
-    const { say, active } = setup();
+  it("a plainly said spend still gets its card by rule when the model stays down", async () => {
+    const { say, log, active } = setup();
     const { AiError } = await import("@/lib/errors");
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const reply = await say("spent 18 on QA r12 undo", async () => { throw new AiError("unavailable", "Claude failed with status 529."); });
+    const { done: reply } = await log("spent 18 on QA r12 undo", async () => { throw new AiError("unavailable", "Claude failed with status 529."); });
     expect(reply.receipts?.[0]).toMatchObject({ item: "QA r12 undo", amount: "18.00", category: "Misc" });
     expect(errors.mock.calls.some(([line]) => String(line).includes("interpret_outage_ruled"))).toBe(true);
     const big = await say("spent 50,000,000 on QA r12 sanity", async () => { throw new AiError("timeout", "Claude timed out."); });

@@ -26,6 +26,12 @@ const save = (ctx: ActionContext, item: { type?: "expense" | "income"; amount: s
   type: "create_transaction", explicit: true,
   transactions: [{ transaction_type: item.type ?? "expense", amount: item.amount, currency: "GHS", category: item.category, description: item.description, date: item.date ?? null, payment_method: null, notes: null }],
 } as never, ctx);
+/** Every log shows a card first: this taps Confirm on it and returns what was said after the save. */
+const logged = async (ctx: ActionContext, item: Parameters<typeof save>[1]) => {
+  const card = await save(ctx, item);
+  expect(card.kind).toBe("confirm");
+  return decidePending({ decision: "confirm", actionId: (card as { actionId: string }).actionId, chatId: null }, ctx);
+};
 const row = (over: Partial<TransactionRecord>): TransactionRecord => ({
   rowNumber: 1, transactionId: "t1", userId: "owner", type: "expense", amount: "7.00", currency: "GHS", category: "Transport", description: "Okada",
   transactionDate: "2026-12-01", paymentMethod: "", notes: "", status: "active", sourceUpdateId: "s", createdAt: "2026-12-01T00:39:00Z", updatedAt: "2026-12-01T00:39:00Z", ...over,
@@ -88,7 +94,7 @@ describe("undo", () => {
 
   it("asks one plain question before removing", async () => {
     const { ctx } = setup();
-    await save(ctx, { amount: "7.00", category: "Transport", description: "Okada" });
+    await logged(ctx, { amount: "7.00", category: "Transport", description: "Okada" });
     const reply = await handleAction({ type: "delete_transaction", transaction_id: null, description_query: null, undo_last: true } as never, ctx);
     expect(reply.kind).toBe("confirm");
     expect(reply.text).toMatch(/^Remove Okada \(GH₵7\.00, .+\)\?\nThis removes it from your records and totals\.$/);
@@ -96,7 +102,7 @@ describe("undo", () => {
 
   it("puts back the entry just removed", async () => {
     const { ctx, store } = setup();
-    await save(ctx, { amount: "12.00", category: "Food", description: "Banku" });
+    await logged(ctx, { amount: "12.00", category: "Food", description: "Banku" });
     const [banku] = await store.listTransactions("owner");
     await store.updateTransaction("owner", banku.transactionId, { status: "deleted" });
     const reply = await handleAction({ type: "delete_transaction", transaction_id: null, description_query: null, undo_last: true } as never, ctx);
@@ -135,7 +141,7 @@ describe("saving back-dated payments", () => {
     const reply = await decidePending({ decision: "confirm", actionId: (asked as { actionId: string }).actionId, chatId: null }, ctx);
     expect(reply.text).toContain("Your spending for November is now GH₵40.00.");
     ctx.updateId = 2;
-    const today = await save(ctx, { amount: "5.00", category: "Food", description: "Tea" });
+    const today = await logged(ctx, { amount: "5.00", category: "Food", description: "Tea" });
     expect(today.text).toContain("Your spending for the month is now GH₵5.00.");
   });
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { buttonClassName } from "@/app/components/button-styles";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { dismissOffer, setOfferedBudget } from "@/app/components/tracked-card";
 
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
@@ -25,6 +25,10 @@ import { AlfredMark } from "@/app/components/app-shell";
 import { Icon } from "@/app/onboarding/parts";
 import { FillItInMyself, type SavedPayment } from "@/app/components/add-payment";
 import type { SaveReceipt } from "@/lib/finance/action-router";
+import { cardAnswers } from "@/lib/finance/said-day";
+import { readLogCard } from "@/lib/web/log-card";
+import { useCategoryLook } from "@/app/components/category-catalog";
+import { toneStyle } from "@/app/components/category-look";
 import { simpleLog } from "@/lib/finance/simple-log";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
@@ -836,14 +840,13 @@ export function ChatPanel({
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
                       <section className="alfred-production-chat-decisionCard" aria-label="Alfred is waiting for your answer">
-                        <MessageText text={message.text} />
+                        <CardBody text={message.text} today={today} />
                         <div className="alfred-production-chat-decisions">
-                          <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>Confirm</button>
-                          <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>Cancel</button>
+                          <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>{cardAnswers(message.text).confirm}</button>
+                          <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>{cardAnswers(message.text).cancel}</button>
                         </div>
                         {/* "Bolt → Transport?": any other category is one more tap on the same card. */}
                         {cardChoices(choices, message.actionId).map((item) => <button key={item.choice} type="button" disabled={busy} className="alfred-chat-answer-chip mt-2" onClick={() => void send({ choice: item.choice }, item.label)}>{item.label}</button>)}
-                        <p className="alfred-production-chat-decisionHint">Or tell me what&apos;s different.</p>
                       </section>
                     ) : message.budgetOffer?.open ? (
                       <BudgetOfferCard text={message.text} offer={message.budgetOffer} />
@@ -1154,6 +1157,23 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
+}
+
+/** A single payment waiting on Confirm: its category's icon, the amount, what it was, and the day. Any other card keeps its words. */
+function CardBody({ text, today }: { text: string; today: string }) {
+  const look = useCategoryLook();
+  const card = readLogCard(text);
+  if (!card) return <MessageText text={text} />;
+  const { tone, icon } = look(card.category, card.kind === "in" ? "income" : "expense");
+  return (
+    <div className="alfred-production-chat-logCard">
+      <p>{card.question}</p>
+      <span className="alfred-production-chat-logIcon" style={toneStyle(tone) as CSSProperties} aria-hidden="true"><Icon name={icon} /></span>
+      <strong>{card.amount}</strong>
+      <span>{card.description ? `${card.description} · ${card.category}` : card.category}</span>
+      <span className="alfred-production-chat-logDay" suppressHydrationWarning>{dayName(card.date, today)}</span>
+    </div>
+  );
 }
 
 /** Alfred's budget suggestion: Set it saves that budget in one tap; Not now puts the offer away for 30 days. */

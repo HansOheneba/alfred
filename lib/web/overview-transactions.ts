@@ -1,6 +1,5 @@
 import type { LedgerRow, RangePreset } from "@/lib/finance/analytics";
-import { isSpending } from "@/lib/finance/categories";
-import type { OverviewTransactionFilters } from "./activity-handoff";
+import { showsRow, type OverviewTransactionFilters } from "./activity-handoff";
 
 export const OVERVIEW_PAGE_SIZE = 15;
 /** `categories` and `paid` narrow to any of several categories or payment methods (Activity's filters). */
@@ -51,7 +50,7 @@ export function filterOverviewTransactions(rows: LedgerRow[], filters: OverviewT
   const terms = searchTerms(filters.search);
   const categories = pick.categories?.length ? new Set(pick.categories) : null, paid = pick.paid?.length ? new Set(pick.paid) : null;
   const list = rows.filter(row =>
-    (filters.type === "all" || (filters.type === "expense" && filters.category === "all" && !categories ? isSpending(row) : row.type === filters.type)) && (filters.category === "all" || row.category === filters.category)
+    showsRow(filters.type, row) && (filters.category === "all" || row.category === filters.category)
     && (!categories || categories.has(row.category)) && (!paid || paid.has(paymentLabel(row)))
     && matchesTerms(row, terms));
   // Newest first also means the latest-recorded payment of a day comes first; the list arrives oldest-recorded first.

@@ -1,6 +1,7 @@
 import { categoryPhrase, normalizeCategory } from "@/lib/finance/categories";
 import { askedMerchant, vagueWord } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
+import { dateOf, splitSaidDay, type SaidDay } from "@/lib/finance/said-day";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
 import type { CategoryRecord } from "@/lib/finance/types";
 
@@ -19,6 +20,8 @@ export type SimpleLog = {
   category: string | null;
   /** Said plainly as a spend ("spent 30 on …"), so the whole name after "on" is the item, commands and all. */
   named?: boolean;
+  /** The day it happened, said after its name ("on Monday"), which isn't part of the name. */
+  day?: SaidDay;
 };
 
 const SYMBOLS: Record<string, string> = { "gh₵": "GHS", "₵": "GHS", ghc: "GHS", cedi: "GHS", cedis: "GHS", $: "USD", "us$": "USD", dollar: "USD", dollars: "USD", "€": "EUR", euro: "EUR", euros: "EUR", "£": "GBP", pound: "GBP", pounds: "GBP", "₦": "NGN", naira: "NGN", ksh: "KES" };
@@ -78,8 +81,12 @@ function categoryFor(item: string, custom: readonly CategoryRecord[]): string | 
 
 /** Reads a short spend, or null when the message is anything else. */
 export function simpleLog(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SimpleLog | null {
-  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
-  if (!said || said.length > 100 || /[?\n;:]/.test(said)) return null;
+  const whole = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  if (!whole || whole.length > 100 || /[?\n;:]/.test(whole)) return null;
+  // "spent 26 on QA r16 snack on Monday": the day is when it happened, never part of the name.
+  const dated = splitSaidDay(whole);
+  const said = dated?.name ?? whole;
+  const day = dated ? { day: dated.day } : {};
   // "spent 11 on lunch QA r12 food two", "spent 18 on QA r12 undo": the name is everything after "on",
   // and a command word inside it ("undo") is part of the name, never a command.
   const named = NAMED_SHAPE.exec(said);
@@ -91,7 +98,7 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
     const stated = categoryPhrase(rawItem, "expense", custom);
     const name = stated?.item ?? rawItem;
-    return { item: name.charAt(0).toUpperCase() + name.slice(1), amount, currency, category: stated?.category ?? categoryFor(rawItem, custom), named: true };
+    return { item: name.charAt(0).toUpperCase() + name.slice(1), amount, currency, category: stated?.category ?? categoryFor(rawItem, custom), named: true, ...day };
   }
   if (said.length > 60) return null;
   for (const shape of SHAPES) {
@@ -109,48 +116,76 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     const stated = emoji ? null : categoryPhrase(rawItem, "expense", custom);
     const name = stated?.item ?? rawItem;
     const item = emoji ? emoji[0] : name.charAt(0).toUpperCase() + name.slice(1);
-    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false };
+    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false, ...day };
   }
   return null;
 }
 
-/** The save a short spend asks for, sent through the same path as the model's. */
-export function simpleLogAction(log: SimpleLog, category: string): Extract<FinanceAction, { type: "create_transaction" }> | null {
+/** The save a short spend asks for, sent through the same path as the model's, on the day they said. */
+export function simpleLogAction(log: SimpleLog, category: string, today: string): Extract<FinanceAction, { type: "create_transaction" }> | null {
   const parsed = parseModelOutput(JSON.stringify({
     type: "create_transaction",
     explicit: true,
-    transactions: [{ transaction_type: "expense", amount: log.amount, currency: log.currency, category, description: log.item, date: null, payment_method: null, notes: null }],
+    transactions: [{ transaction_type: "expense", amount: log.amount, currency: log.currency, category, description: log.item, date: log.day ? dateOf(log.day, today) : null, payment_method: null, notes: null }],
   }));
   return parsed.success && parsed.data.type === "create_transaction" ? parsed.data : null;
 }
 
-/** Money in written the short way: "got paid 3000", "salary 3000", "3000 salary", "received 500". Read by rules, like a short spend. */
-export type SimpleIncome = { item: string; amount: string; currency: string; category: string };
+/**
+ * Money in written the short way: "got paid 3000", "salary 3000", "3000 salary", "received 500",
+ * "received 500 from a client". Read by rules, like a short spend. `named` is false when the message
+ * doesn't say what it was for ("I received 10"), so chat asks before showing its card.
+ */
+export type SimpleIncome = { item: string; amount: string; currency: string; category: string; named: boolean };
 
 const PAY_WORD = String.raw`(?:i\s+)?(?:just\s+)?(?:got\s+paid|paid\s+me|received|earned|salary|income|wages?|paycheck)`;
 const INCOME_SHAPES = [
   new RegExp(String.raw`^${PAY_WORD}\s+${AMOUNT}$`, "iu"),
   new RegExp(String.raw`^${AMOUNT}\s+(salary|income|wages?|paycheck)$`, "iu"),
 ];
+/** "received 500 from a client", "got 200 for the logo": what follows names where it came from. */
+const INCOME_FROM = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:received|earned)\s+${AMOUNT}\s+(?:from|for)\s+${NAME}$`, "iu");
 
-export function simpleIncome(text: string, ownCurrency: string): SimpleIncome | null {
+export function simpleIncome(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SimpleIncome | null {
   const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
-  if (!said || said.length > 40 || /[?\n;:]/.test(said)) return null;
+  if (!said || said.length > 60 || /[?\n;:]/.test(said)) return null;
+  const from = INCOME_FROM.exec(said);
+  if (from) {
+    const amount = canonicalizeAmount(from[2].replace(/,/g, ""));
+    const currency = currencyOf(from[1], from[3], ownCurrency);
+    if (!amount || Number(amount) <= 0 || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
+    return { ...incomeFor(from[4], custom), amount, currency, named: true };
+  }
+  if (said.length > 40) return null;
   for (const pattern of INCOME_SHAPES) {
     const match = pattern.exec(said);
     if (!match) continue;
     const amount = canonicalizeAmount(match[2].replace(/,/g, ""));
     const currency = currencyOf(match[1], match[3], ownCurrency);
     if (!amount || Number(amount) <= 0 || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
-    // Pay, salary and wages are Salary; anything else that came in is Other, as chat files it.
+    // Pay, salary and wages are Salary, and say what it was; anything else that came in is Other until they say.
     const salary = /paid|salary|wage|paycheck/i.test(said);
-    return { item: salary ? "Salary" : "Income", amount, currency, category: salary ? "Salary" : "Other" };
+    return { item: salary ? "Salary" : "Income", amount, currency, category: salary ? "Salary" : "Other", named: salary };
   }
   return null;
 }
 
+/** The name and income category for what they said money in was for: "a client" is Client, "gift" is Gift. */
+export function incomeFor(purpose: string, custom: readonly CategoryRecord[] = []): { item: string; category: string } {
+  const name = purpose.trim().replace(/^(?:a|an|the|my)\s+/i, "");
+  const words = name.split(/\s+/).map((word) => normalizeCategory(word, "income", custom)).filter((value): value is string => Boolean(value));
+  return { item: name.charAt(0).toUpperCase() + name.slice(1), category: normalizeCategory(name, "income", custom) ?? (new Set(words).size === 1 ? words[0] : "Other") };
+}
+
+/** Their answer to "What was it for?": a few words, never a new amount, question or command. */
+export function incomePurpose(text: string): string | null {
+  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "").replace(/^(?:it was|it's|its|that was|for|from)\s+/i, "");
+  if (!said || said.length > 40 || said.split(" ").length > 5 || /[\d?\n;:]/.test(said) || !/^\p{L}/u.test(said)) return null;
+  return said;
+}
+
 /** The save money in asks for, through the same path as a short spend. */
-export function simpleIncomeAction(income: SimpleIncome): Extract<FinanceAction, { type: "create_transaction" }> | null {
+export function simpleIncomeAction(income: Omit<SimpleIncome, "named">): Extract<FinanceAction, { type: "create_transaction" }> | null {
   const parsed = parseModelOutput(JSON.stringify({
     type: "create_transaction",
     explicit: true,

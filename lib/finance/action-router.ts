@@ -7,8 +7,9 @@ import { handlePreferenceManagement, executePreferenceManagement, type Preferenc
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
 import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
-import type { UserProfile } from "@/lib/config";
-import { categoryList, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
+import { AHEAD_NOT_SAVED, aheadQuestion, withSaidDays } from "@/lib/finance/said-day";
+import { LIMITS, type UserProfile } from "@/lib/config";
+import { categoryList, isPutAside, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import {
   formatDisplayDate,
@@ -36,8 +37,9 @@ import type { Progress } from "@/lib/conversation/steps";
 import type { NotebookStore } from "@/lib/notebook/store";
 import type { PeopleStore } from "@/lib/people/store";
 import { addContribution, matchGoals } from "@/lib/finance/savings";
-import type { FinanceAction, PendingPayload, ProposedLabel } from "@/lib/finance/schemas";
+import type { FinanceAction, LogCardPayload, PendingPayload, ProposedLabel } from "@/lib/finance/schemas";
 import { amountSchema, offeredActions, pendingPayloadSchema } from "@/lib/finance/schemas";
+import { closeReplacedCards } from "@/lib/finance/replaced-cards";
 import {
   inRange,
   largestExpenses,
@@ -88,36 +90,6 @@ export type Delivery = DeliveryBody & { chart?: ChatChart; receipts?: SaveReceip
 
 export function receiptsOf(saved: TransactionRecord[]): SaveReceipt[] {
   return saved.map((row) => ({ transactionId: row.transactionId, item: row.description, amount: row.amount, currency: row.currency, category: row.category, date: row.transactionDate }));
-}
-
-/** Why a payment gets a Yes/No card before it's saved; null saves it straight away. */
-export type ConfirmReason = "asked" | "unclear" | "foreign_currency" | "not_today" | "repeat" | "unusually_big";
-
-/**
- * The one rule for saving a payment without asking. It saves straight away when
- * they typed the amount and named the item, in their own currency, for today,
- * and it isn't one already saved today or far bigger than what they usually record. Anything else gets a Yes/No card.
- * `explicit` is false when Alfred worked out an amount itself or couldn't tell
- * what the item was; `alwaysAsk` is for sources that always ask, such as a photo.
- */
-export function confirmReason(input: {
-  explicit: boolean;
-  alwaysAsk: boolean;
-  drafts: TransactionDraft[];
-  ownCurrency: string;
-  today: string;
-  /** How many of the drafts match a payment already saved that day. */
-  repeats: number;
-  /** How many of the drafts are far bigger than what they usually record (see unusuallyBig). */
-  big?: number;
-}): ConfirmReason | null {
-  if (input.alwaysAsk) return "asked";
-  if (!input.explicit) return "unclear";
-  if (input.drafts.some((draft) => draft.currency !== input.ownCurrency)) return "foreign_currency";
-  if (input.drafts.some((draft) => draft.date !== input.today)) return "not_today";
-  if (input.repeats > 0) return "repeat";
-  if ((input.big ?? 0) > 0) return "unusually_big";
-  return null;
 }
 
 /** Below this many earlier payments of a kind, "usual" isn't known yet, so only a very large amount asks. */
@@ -238,8 +210,8 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       const question = safeClarification(action.question);
       // Yes or No can't answer "this or that?", so that kind of question stays plain text.
       if (offered.length === 0 || asksEitherOr(question)) return { kind: "text", text: question };
-      // A spend, money in or a budget follows the same rule however the model put it: saved with Undo when
-      // it's clear, a Yes/No card only for the cases that always ask. A question about it never decides that.
+      // A spend, money in or a budget follows the same rule however the model put it: a spend or money in always
+      // shows its own card, a budget asks only when it always would. A question about it never decides that.
       if (offered.length === 1 && SAVED_BY_RULE.has(offered[0].type)) return handleAction(offered[0], ctx);
       return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: offered });
     }
@@ -303,6 +275,7 @@ export async function executeConfirmed(
   if (payload.type === "create_account" || payload.type === "update_account") return executeAccountManagement(payload, ctx);
   if (payload.type === "update_profile_settings" || payload.type === "update_reminder_settings" || payload.type === "update_notification_settings") return executePreferenceManagement(payload, ctx);
   if (payload.type === "offer") return { text: "That offer is settled in the conversation. Nothing was changed." };
+  if (payload.type === "before_log") return { text: "That question is settled in the conversation. Nothing was changed." };
   if (payload.type === "file_movements") return { text: await fileGroup(ctx, payload.groupId, payload.status === "confirmed" ? { status: "confirmed", category: payload.category ?? "Misc" } : { status: payload.status }) };
   if (payload.type === "label_payments") {
     if (!ctx.labelPayments) return { text: "I can't file bank payments right now. Nothing was changed." };
@@ -470,7 +443,10 @@ export async function saveConfirmedNow(
   ctx: SaveContext,
   sourcePrefix: string,
 ): Promise<{ ok: true; saved: TransactionRecord[] } | { ok: false; message: string }> {
-  const prepared = await preparedDrafts(action, ctx);
+  // A tap can't answer "is this from last year?", so a day still to come saves nothing.
+  const dated = withSaidDays(action, zonedYmd(ctx.now, ctx.profile.timezone));
+  if (dated.ahead) return { ok: false, message: AHEAD_NOT_SAVED };
+  const prepared = await preparedDrafts(dated.action, ctx);
   if (!prepared.ok) return prepared;
   const result = await writeTransactions({ store: ctx.store, userId: ctx.profile.profileId, drafts: prepared.drafts, sourcePrefix, createId: ctx.createId, now: ctx.now });
   if (!result.succeeded.length) return { ok: false, message: result.failed[0]?.message ?? "That payment could not be saved." };
@@ -478,10 +454,12 @@ export async function saveConfirmedNow(
 }
 
 async function createTransactions(
-  action: Extract<FinanceAction, { type: "create_transaction" }>,
+  asked: Extract<FinanceAction, { type: "create_transaction" }>,
   ctx: ActionContext,
 ): Promise<Delivery> {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
+  // "QA r16 snack on Monday" is QA r16 snack, on Monday, however it was read.
+  const { action, ahead } = withSaidDays(asked, today);
   const own = await listOwn(ctx);
   // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
   // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
@@ -498,39 +476,87 @@ async function createTransactions(
   const unasked = merchants.findIndex((merchant, index) => merchant && !remembered[index]);
   const prepared = await preparedDrafts(filed, ctx);
   if (!prepared.ok) return { kind: "text", text: prepared.message };
-  const { stated, drafts, normalized } = prepared;
-  // The same payment again on the same day is saved like any other, with a note and Undo, so a second
-  // lunch is never lost to a question; a resent message is already caught by its message id.
+  const { stated, drafts } = prepared;
+  // A day later this year hasn't happened: its card saves it dated last year, or nothing.
+  if (ahead) return logCard(ctx, aheadQuestion(ahead), { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: drafts, ahead: true });
+  // Every spend and every income gets a Confirm / Cancel card, however it was said; nothing is saved before Confirm.
+  // The card names what's worth checking: the same payment already saved today, or an amount far above their usual.
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];
-  // Size is checked whatever else makes it ask, so a slip like an extra zero is always named on the card.
   const big = unusuallyBig(drafts, own);
-  const asks = confirmReason({ explicit: action.explicit, alwaysAsk: ctx.confirmTransactions === "always", drafts: stated, ownCurrency: ctx.profile.currency, today, repeats: 0, big: big.length });
-  normalized.drafts = drafts;
-  // A card shown for another reason (another currency, another day) still asks it, on its first line.
+  // A merchant Alfred asks about ("Bolt → Transport?") is the card's question, on its own when nothing else needs checking.
   const question = unasked === -1 ? null : merchantQuestion(merchants[unasked]!);
-  if (question || asks) {
-    const card = await saveConfirmation(
-      ctx,
-      !asks ? question! : asks === "repeat" ? confirmRepeatText(normalized.drafts, repeats) : confirmCreateText(normalized.drafts, big.length > 0, question),
-      {
-        type: "create_transaction",
-        originUpdateId: String(ctx.updateId),
-        transactions: normalized.drafts,
-        ...(question ? { asked: unasked } : {}),
-      },
-    );
-    return question && card.kind === "confirm" ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
-  }
-  const result = await writeTransactions({
-    store: ctx.store,
-    userId: ctx.profile.profileId,
-    drafts: normalized.drafts,
-    sourcePrefix: `update:${ctx.updateId}`,
-    createId: ctx.createId,
-    now: ctx.now,
+  const plain = !big.length && stated.every((draft) => draft.currency === ctx.profile.currency && draft.date === today);
+  const text = repeats.length ? confirmRepeatText(drafts, repeats) : question && plain ? question : confirmCreateText(drafts, big.length > 0, question);
+  const card = await logCard(ctx, text, {
+    type: "create_transaction",
+    originUpdateId: String(ctx.updateId),
+    transactions: drafts,
+    ...(question ? { asked: unasked } : {}),
   });
-  const again = repeats.length && result.succeeded.length ? `\n\nYou'd already saved ${repeats.length === 1 ? "one like this" : "these"} today, so this is ${repeats.length === 1 ? "another" : "another set"}. Tap Undo if it was sent twice.` : "";
-  return { kind: "text", text: `${await loggedReply(ctx, result)}${again}`, context: savedContext(ctx, result.succeeded), receipts: receiptsOf(result.succeeded) };
+  return question && card.kind === "confirm" && !BEFORE_LOG.test(card.text) ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
+}
+
+/** The question shown when a new log arrives while an earlier log's card is still open. */
+const BEFORE_LOG = /Save it or drop it\?$/;
+
+/** "Tea GH₵20.00", or "Tea GH₵20.00 and Bun GH₵30.00", for the open-card question. */
+function logNames(drafts: TransactionDraft[]): string {
+  return drafts.map((draft) => `${draft.description} ${formatMoneyAmount(draft.amount, draft.currency)}`).join(" and ");
+}
+
+/** The newest log card still open in this chat from an earlier turn, or the question already asking about one. */
+async function openLogCard(ctx: ActionContext): Promise<LogCardPayload | Extract<PendingPayload, { type: "before_log" }> | null> {
+  const open = (await ctx.store.listPendingActions(ctx.profile.profileId))
+    .filter((card) => card.userId === ctx.profile.profileId && card.chatId === String(ctx.chatId) && card.status === "pending"
+      && (card.actionType === "create_transaction" || card.actionType === "before_log") && Date.parse(card.expiresAt) > ctx.now.getTime())
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.rowNumber - left.rowNumber);
+  for (const card of open) {
+    let raw: unknown = null;
+    try { raw = JSON.parse(card.payloadJson); } catch { continue; }
+    const parsed = pendingPayloadSchema.safeParse(raw);
+    if (!parsed.success || parsed.data.originUpdateId === String(ctx.updateId)) continue;
+    if (parsed.data.type === "create_transaction" || parsed.data.type === "before_log") return parsed.data;
+  }
+  return null;
+}
+
+/**
+ * Shows a log's card. When an earlier log's card is still open in this chat, Alfred asks about that one first
+ * ("Before I log Bun GH₵30.00: the Tea GH₵20.00 card is still open. Save it or drop it?") instead of closing it;
+ * the answer settles it and then shows this card. A log sent while that question is open joins this card.
+ */
+async function logCard(ctx: ActionContext, text: string, payload: LogCardPayload): Promise<Delivery> {
+  const open = await openLogCard(ctx);
+  if (!open) return saveConfirmation(ctx, text, payload);
+  const before = open.type === "before_log" ? open.open : open;
+  const next: LogCardPayload = open.type === "before_log"
+    ? { type: "create_transaction", originUpdateId: payload.originUpdateId, transactions: [...open.next.transactions, ...payload.transactions].slice(0, LIMITS.maxTransactionsPerMessage) }
+    : payload;
+  return saveConfirmation(ctx, `Before I log ${logNames(next.transactions)}: the ${logNames(before.transactions)} card is still open. Save it or drop it?`, {
+    type: "before_log", originUpdateId: payload.originUpdateId, open: before, next, nextText: open.type === "before_log" ? confirmCreateText(next.transactions) : text,
+  });
+}
+
+/**
+ * Answers "Save it or drop it?" about an open log card: Save it saves that log, Drop it saves nothing from it.
+ * Either way the new log's own card follows on the same reply.
+ */
+export async function settleBeforeLog(
+  payload: Extract<PendingPayload, { type: "before_log" }>,
+  decision: "confirm" | "cancel",
+  ctx: ActionContext,
+): Promise<{ text: string; context?: ConversationContext; receipts?: SaveReceipt[]; actionId?: string; buttons?: InlineButton[][] }> {
+  const settled = decision === "confirm"
+    ? await executeConfirmed(payload.open, ctx)
+    : { text: `Dropped ${logNames(payload.open.transactions)}. Nothing was saved from it.` };
+  const card = await saveConfirmation(ctx, payload.nextText, { ...payload.next, originUpdateId: String(ctx.updateId) });
+  if (card.kind !== "confirm") return { ...settled, text: `${settled.text}\n\n${card.text}` };
+  return {
+    ...settled,
+    text: `${settled.text}\n\n${payload.nextText}`,
+    actionId: card.actionId,
+    ...(payload.next.asked !== undefined ? { buttons: anotherCategoryButtons(card.actionId) } : {}),
+  };
 }
 
 async function loggedReply(
@@ -615,12 +641,16 @@ async function spendingSummary(
     category: category ?? undefined,
   });
   if (detail === "largest") {
+    const when = formatRangeLabel(resolved.range);
+    const [first, ...rest] = largestExpenses(rows, 5);
+    if (!first) return remember(`No spending recorded for ${when}.`, queryContext(resolved.range, category, "largest", null));
+    const what = !category ? "Biggest spend" : isSpending({ type: "expense", category }) ? `Biggest spend on ${category}` : `Biggest amount put into ${category}`;
+    const named = first.description.trim().toLowerCase() === first.category.toLowerCase() ? first.category : `${first.description} (${first.category})`;
+    const lines = [`${what} (${when}): ${formatMoneyAmount(first.amount, first.currency)} on ${named}, ${formatDisplayDate(first.transactionDate)}.`];
+    if (rest.length) lines.push("", "Next biggest:", ...rest.map((item, index) => `${index + 2}. ${oneLine(item)}`));
     const label = category === "Savings" ? "Saved" : category ? `Spent on ${category}` : "Spent";
-    const lines = [`${label} (${formatRangeLabel(resolved.range)}):`, formatMoneyLines(totalsByCurrency(rows), "No matching expenses.")];
-    const top = largestExpenses(rows, 5);
-    lines.push("", top.length ? "Biggest expenses:" : "No expenses in that range.");
-    top.forEach((item, index) => lines.push(`${index + 1}. ${oneLine(item)}`));
-    return remember(lines.join("\n"), queryContext(resolved.range, category, "largest", rows[0]?.transactionId ?? null));
+    lines.push("", `${label} (${when}):`, formatMoneyLines(totalsByCurrency(rows), "No matching expenses."));
+    return remember(lines.join("\n"), queryContext(resolved.range, category, "largest", first.transactionId));
   }
   const spoken = await spokenSpend(ctx, resolved.range, rows, category, today, detail);
   const note = category ? null : await waitingNote(ctx, resolved.range);
@@ -1058,7 +1088,7 @@ async function recordLoan(action: Extract<FinanceAction, { type: "record_loan" }
     borrowed: [`Record that ${person} lent you ${amount} on ${on}, so you owe them?`, "It won't count as income."],
     paid_back: [`Record that you paid ${person} back ${amount} on ${on}?`, "It won't count as spending."],
   }[action.direction];
-  return saveConfirmation(ctx, [line, note, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, [line, note].join("\n"), {
     type: "record_loan",
     originUpdateId: String(ctx.updateId),
     direction: action.direction,
@@ -1105,7 +1135,7 @@ async function createCategory(action: Extract<FinanceAction, { type: "create_cat
   const line = budget
     ? `${exists ? "Use" : "Create"} the ${checked.name} expense category and set its budget to ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}?`
     : `Create an ${action.transaction_type} category named ${checked.name}?`;
-  return saveConfirmation(ctx, `${line}\n\nConfirm or cancel.`, {
+  return saveConfirmation(ctx, line, {
     type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: action.transaction_type, budget,
   });
 }
@@ -1125,7 +1155,7 @@ async function deleteBudget(action: Extract<FinanceAction, { type: "delete_budge
     && (!action.period || item.period === action.period) && (!action.currency || item.currency === action.currency));
   if (matches.length !== 1) return { kind: "text", text: matches.length ? "More than one budget matches. Which exact budget should I remove?" : "I couldn't find that budget. Nothing was changed." };
   const budget = matches[0];
-  return saveConfirmation(ctx, `Remove your ${budget.category} budget of ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}? Your transactions will stay as they are.\n\nConfirm or cancel.`, {
+  return saveConfirmation(ctx, `Remove your ${budget.category} budget of ${formatMoneyAmount(budget.amount, budget.currency)} for ${monthName(budget.period)}? Your transactions will stay as they are.`, {
     type: "delete_budget", originUpdateId: String(ctx.updateId), budgetId: budget.budgetId,
     expected: { category: budget.category, amount: budget.amount, currency: budget.currency, period: budget.period, updatedAt: budget.updatedAt },
   });
@@ -1244,7 +1274,7 @@ async function createGoal(
     `Saved so far: ${formatMoneyAmount(current, action.currency)}`,
   ];
   if (action.target_date) lines.push(`By: ${formatDisplayDate(action.target_date)}`);
-  return saveConfirmation(ctx, [...lines, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, lines.join("\n"), {
     type: "create_savings_goal",
     originUpdateId: String(ctx.updateId),
     name,
@@ -1285,7 +1315,7 @@ async function updateGoal(
   if (next.targetDate !== goal.targetDate) changes.push(`By: ${next.targetDate ? formatDisplayDate(next.targetDate) : "no date"}`);
   if (next.status !== goal.status) changes.push(`Status: ${goal.status} → ${next.status}`);
   if (changes.length === 0) return { kind: "text", text: "That goal already looks like that. What should I change?" };
-  return saveConfirmation(ctx, [`Update "${goal.name}"?`, ...changes, "", "Confirm or cancel."].join("\n"), {
+  return saveConfirmation(ctx, [`Update "${goal.name}"?`, ...changes].join("\n"), {
     type: "update_savings_goal",
     originUpdateId: String(ctx.updateId),
     goalId: goal.goalId,
@@ -1336,13 +1366,14 @@ async function correctTransaction(
   if (Object.keys(changes).length === 0) {
     return { kind: "text", text: "What should I change on that transaction?" };
   }
-  const text = [
-    "Update this transaction?",
-    oneLine(target),
-    describeChanges(target, changes),
-    "",
-    "Confirm or cancel.",
-  ].join("\n");
+  // A change to the amount alone names both amounts; nothing changes until Confirm.
+  const text = Object.keys(changes).length === 1 && changes.amount
+    ? `Change ${target.description} from ${formatMoneyAmount(target.amount, target.currency)} to ${formatMoneyAmount(changes.amount, target.currency)}?`
+    : [
+      "Update this transaction?",
+      oneLine(target),
+      describeChanges(target, changes),
+    ].join("\n");
   const delivery = await saveConfirmation(ctx, text, {
     type: "correct_transaction",
     originUpdateId: String(ctx.updateId),
@@ -1449,11 +1480,10 @@ function confirmCreateText(drafts: TransactionDraft[], big = false, question: st
     lines.push(
       // A payment with no name of its own is named after its category: say it once, not "Misc · Misc".
       // Which way the money went comes first, so a slip between money in and money out is seen before the yes.
-      [`${prefix}${draft.transactionType === "income" ? "Money in" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
+      [`${prefix}${draft.transactionType === "income" ? "Money in" : isPutAside({ type: draft.transactionType, category: draft.category }) ? "Put aside" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
         ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
   });
-  lines.push("", "Confirm or cancel.");
   return lines.join("\n");
 }
 
@@ -1489,18 +1519,21 @@ export async function saveConfirmation(
     if (action.status !== "pending" || Date.parse(action.expiresAt) <= ctx.now.getTime()) return false;
     return action.payloadJson.includes(`"originUpdateId":"${payload.originUpdateId}"`);
   });
-  if (open) return { kind: "confirm", text, actionId: open.actionId };
-  const actionId = ctx.createActionId();
-  await ctx.store.appendPendingAction({
-    actionId,
-    userId,
-    chatId: String(ctx.chatId),
-    actionType: payload.type,
-    payloadJson: JSON.stringify(parsed.data),
-    status: "pending",
-    expiresAt: new Date(ctx.now.getTime() + ctx.pendingTtlMs).toISOString(),
-    createdAt: ctx.now.toISOString(),
-  });
+  const actionId = open?.actionId ?? ctx.createActionId();
+  if (!open) {
+    await ctx.store.appendPendingAction({
+      actionId,
+      userId,
+      chatId: String(ctx.chatId),
+      actionType: payload.type,
+      payloadJson: JSON.stringify(parsed.data),
+      status: "pending",
+      expiresAt: new Date(ctx.now.getTime() + ctx.pendingTtlMs).toISOString(),
+      createdAt: ctx.now.toISOString(),
+    });
+  }
+  // The new card takes the place of the older ones in this chat. A retried turn reuses its card and closes them again.
+  await closeReplacedCards(ctx.store, userId, String(ctx.chatId));
   return { kind: "confirm", text, actionId };
 }
 

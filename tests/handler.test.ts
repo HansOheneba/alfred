@@ -19,7 +19,7 @@ describe("telegram handler", () => {
     expect(interpret.calls).toBe(0);
   });
 
-  it("records an explicit expense and ignores a duplicate delivery", async () => {
+  it("records an explicit expense on Confirm and ignores a duplicate delivery", async () => {
     const { deps, store, telegram, interpret } = harness();
     deps.interpret = async () => {
       interpret.calls += 1;
@@ -43,13 +43,24 @@ describe("telegram handler", () => {
     await runUpdate(update, deps);
     // A short spend is read by rules, so the model isn't asked at all.
     expect(interpret.calls).toBe(0);
+    // Nothing is saved until Confirm, and the repeated delivery gets the same card, not a second one.
+    expect(await store.listTransactions("42")).toHaveLength(0);
+    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵45.00 · Food · Lunch · 11 Oct 2026");
+    expect(telegram.sent[0]?.buttons?.[0]?.callbackData).toBe("c:actionid1234");
+    expect(telegram.sent[1]?.text).toBe(telegram.sent[0]?.text);
+
+    const confirm = {
+      update_id: 21,
+      callback_query: { id: "cb-save", from: { id: 42 }, data: "c:actionid1234", message: { message_id: 20, chat: { id: 100, type: "private" as const } } },
+    };
+    await runUpdate(confirm, deps);
+    await runUpdate(confirm, deps);
     const rows = await store.listTransactions("42");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.category).toBe("Food");
-    expect(telegram.sent[0]?.text).toBe(
+    expect(telegram.edits[0]?.text).toBe(
       "Recorded: GH₵45.00 — Food\nToday · Expense\n\nYour spending for the month is now GH₵45.00.",
     );
-    expect(telegram.sent[1]?.text).toBe(telegram.sent[0]?.text);
   });
 
   it("requires confirmation before changing or deleting a transaction", async () => {

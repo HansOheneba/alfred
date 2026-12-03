@@ -10,6 +10,7 @@ import { toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { brief, markFor, money, plainBrief, signed, whole } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
+import { isPutAside } from "@/lib/finance/categories";
 import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
 import { TrackedCard } from "@/app/components/tracked-card";
 import { setupDone, setupExamples, setupGreeting, chatWith, type SetupStep } from "@/lib/web/home-setup";
@@ -194,7 +195,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
                 <li key={row.id}>
                   <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
                   <span className="what"><b>{row.description || row.category}</b><small>{row.category} · {dayLabel(row.date, today)}</small></span>
-                  {look.tone === "invest"
+                  {isPutAside(row)
                     ? <span className="amt saved">{money(row.minor, row.currency)}<small>Not spending</small></span>
                     : <span className={`amt${income ? " in" : ""}`}>{signed(income ? "+" : "−", money(row.minor, row.currency))}</span>}
                 </li>
@@ -323,7 +324,7 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
         {rows.map((row) => {
           const look = categoryLook(row.category, row.type);
           const income = row.type === "income";
-          const saved = look.tone === "invest";
+          const saved = isPutAside(row);
           return (
             <tr key={row.id}>
               <td><span className="what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span></td>

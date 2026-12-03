@@ -4,6 +4,7 @@ import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { alreadySaved, handleAction, type ActionContext } from "@/lib/finance/action-router";
 import { asksAboutAccounts } from "@/lib/finance/context";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import { parseModelOutput } from "@/lib/finance/schemas";
 import type { TransactionDraft } from "@/lib/finance/types";
 
@@ -27,11 +28,18 @@ const save = (ctx: ActionContext, item: { type?: "expense" | "income"; amount: s
   transactions: [{ transaction_type: item.type ?? "expense", amount: item.amount, currency: "GHS", category: item.category, description: item.description, date: null, payment_method: null, notes: null }],
 } as never, ctx);
 
+/** Every log shows a card first: this taps Confirm on it and returns what was said after the save. */
+const logged = async (ctx: ActionContext, item: Parameters<typeof save>[1]) => {
+  const card = await save(ctx, item);
+  expect(card.kind).toBe("confirm");
+  return decidePending({ decision: "confirm", actionId: (card as { actionId: string }).actionId, chatId: null }, ctx);
+};
+
 describe("last spends", () => {
   it("lists only money out when they ask for spends", async () => {
     const { ctx } = setup();
-    await save(ctx, { amount: "40.00", category: "Food", description: "Waakye" });
-    await save(ctx, { type: "income", amount: "3000.00", category: "Salary", description: "November salary" });
+    await logged(ctx, { amount: "40.00", category: "Food", description: "Waakye" });
+    await logged(ctx, { type: "income", amount: "3000.00", category: "Salary", description: "November salary" });
     const parsed = parseModelOutput(JSON.stringify({ type: "get_transaction_history", period: "this_month", kind: "spending", limit: 5 }));
     if (!parsed.success) throw new Error(parsed.issue);
     const reply = await handleAction(parsed.data as never, ctx);
@@ -42,13 +50,15 @@ describe("last spends", () => {
 });
 
 describe("duplicate entries", () => {
-  it("saves the same payment twice on one day, noting it's another one", async () => {
+  it("asks about the same payment twice on one day, saying it's already saved, and saves it on Confirm", async () => {
     const { ctx, store } = setup();
-    await save(ctx, { amount: "85.00", category: "Groceries", description: "Groceries" });
-    const again = await save({ ...ctx, updateId: ctx.updateId + 1 }, { amount: "85.00", category: "Groceries", description: "Groceries" });
-    expect(again.kind).toBe("text");
-    expect(again.text).toContain("You'd already saved one like this today");
-    expect(again.receipts).toHaveLength(1);
+    await logged(ctx, { amount: "85.00", category: "Groceries", description: "Groceries" });
+    const later = { ...ctx, updateId: ctx.updateId + 1 };
+    const again = await save(later, { amount: "85.00", category: "Groceries", description: "Groceries" });
+    expect(again.kind).toBe("confirm");
+    expect(again.text).toMatch(/^You already have this saved:/);
+    const saved = await decidePending({ decision: "confirm", actionId: (again as { actionId: string }).actionId, chatId: null }, later);
+    expect(saved.receipts).toHaveLength(1);
     expect((await store.listTransactions("owner")).length).toBe(2);
   });
 
