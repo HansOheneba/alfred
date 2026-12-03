@@ -61,7 +61,7 @@ export function WaitlistForm({ id }: { id?: string }) {
 
   const error = state.kind === "error" ? state.text : null;
   return (
-    <form id={id} className="beta-form" onSubmit={submit} noValidate>
+    <form id={id} className="beta-form" method="post" action="/api/waitlist" onSubmit={submit} noValidate>
       <div className={`beta-field${error ? " has-error" : ""}`}>
         <label htmlFor={fieldId} className="sr-only">Email address</label>
         <input

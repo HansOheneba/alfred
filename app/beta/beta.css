@@ -620,3 +620,6 @@
   .beta-legal h2 { font-size: 20px; line-height: 28px; }
 }
 .beta-legal + .beta-footer { padding-top: 40px; }
+
+/* The page a join lands on when the form posted itself. */
+.beta-joined { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 48px 0 96px; }

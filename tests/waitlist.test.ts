@@ -211,6 +211,23 @@ describe("POST /api/waitlist", () => {
     expect(bucket).not.toContain("203.0.113.7");
   });
 
+  it("joins from the form itself when the page's code isn't running, and lands on the joined page", async () => {
+    const form = (email: string) => new Request("https://alfred.example/api/waitlist", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": "203.0.113.7" },
+      body: new URLSearchParams({ email }).toString(),
+    });
+    const joined = await POST(form(" Sam@Gmail.com "));
+    expect(joined.status).toBe(303);
+    expect(joined.headers.get("location")).toBe("https://alfred.example/joined");
+    expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, INSERT_WAITLIST_EMAIL, ["sam@gmail.com"]);
+
+    const wrong = await POST(form("sam@gmail"));
+    expect(wrong.headers.get("location")).toBe("https://alfred.example/joined/email");
+    mocks.allow.mockResolvedValue(false);
+    expect((await POST(form("sam@gmail.com"))).headers.get("location")).toBe("https://alfred.example/joined/busy");
+  });
+
   it("asks to try again when the database fails, without leaking the error", async () => {
     mocks.query.mockRejectedValue(new Error("connection refused at db.internal"));
     const response = await POST(post({ email: "sam@gmail.com" }));

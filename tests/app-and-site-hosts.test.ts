@@ -26,7 +26,7 @@ describe("the website and the app on their own addresses", () => {
     const response = await visit("/", SITE);
     expect(response.headers.get("x-middleware-rewrite")).toBe(`https://${SITE}/beta`);
     expect(response.headers.get("location")).toBeNull();
-    for (const path of ["/privacy", "/terms"]) expect((await visit(path, SITE)).headers.get("location")).toBeNull();
+    for (const path of ["/privacy", "/terms", "/joined", "/joined/email"]) expect((await visit(path, SITE)).headers.get("location")).toBeNull();
     expect((await visit("/beta?ref=x", SITE)).headers.get("location")).toBe(`https://${SITE}/?ref=x`);
   });
 
