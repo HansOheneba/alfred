@@ -1,43 +1,44 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
 import { Spinner } from "@/app/components/status";
-import { FEEDBACK_STATUSES, STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
+import type { FeedbackMark } from "@/lib/backoffice/feedback";
 import type { ActionResult } from "../actions";
 
+const MARK_LABEL: Record<FeedbackMark, string> = { seen: "Mark as seen", done: "Mark as fixed" };
+
 /**
- * New, Seen or Done. The change shows at once and settles when the server answers; the item
- * then opens in its new list, so it doesn't vanish from under the person reading it.
+ * Mark as seen and Mark as fixed, whichever the item still has. After a mark the item opens in its
+ * new list, so it doesn't vanish from under the person reading it.
  */
-export function StatusSwitch({ status, change, hrefs }: {
-  status: FeedbackStatus;
-  change: (status: FeedbackStatus) => Promise<ActionResult>;
-  hrefs: Record<FeedbackStatus, string>;
+export function MarkButtons({ marks, mark, hrefs }: {
+  marks: FeedbackMark[];
+  mark: (to: FeedbackMark) => Promise<ActionResult>;
+  hrefs: Record<FeedbackMark, string>;
 }) {
   const router = useRouter();
-  const [shown, setShown] = useOptimistic(status);
   const [busy, start] = useTransition();
+  const [pressed, setPressed] = useState<FeedbackMark | null>(null);
   const [error, setError] = useState<string | null>(null);
+  if (!marks.length) return null;
   return (
-    <div className="team-statusSwitch">
+    <div className="team-marks">
+      {marks.map((to) => (
+        <button key={to} type="button" className={buttonClassName({ variant: to === "done" ? "primary" : "secondary" })} disabled={busy} aria-busy={busy && pressed === to}
+          onClick={() => start(async () => {
+            setPressed(to);
+            setError(null);
+            const result = await mark(to);
+            if (result.ok) router.replace(hrefs[to], { scroll: false });
+            else setError(result.text);
+          })}>
+          {busy && pressed === to ? <Spinner className="size-4" /> : MARK_LABEL[to]}
+        </button>
+      ))}
       {error ? <p className="team-error" role="alert">{error}</p> : null}
-      <div className="team-switch" role="group" aria-label="Status" aria-busy={busy}>
-        {FEEDBACK_STATUSES.map((option) => (
-          <button key={option} type="button" aria-pressed={shown === option} disabled={shown === option}
-            onClick={() => start(async () => {
-              setError(null);
-              setShown(option);
-              const result = await change(option);
-              if (result.ok) router.replace(hrefs[option], { scroll: false });
-              else setError(result.text);
-            })}>
-            {STATUS_LABEL[option]}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

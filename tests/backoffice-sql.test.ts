@@ -19,6 +19,17 @@ describe.skipIf(!hasPglite)("back office tables on an ephemeral PostgreSQL", () 
     expect(tables.map((row) => row.name)).toEqual(["feedback_notes", "model_calls", "team_log", "team_settings"]);
   });
 
+  it("adds round two's columns and log kinds, and applies again without harm", async () => {
+    const { readFileSync } = await import("node:fs");
+    await db.exec(readFileSync("supabase/migrations/20261203150000_back_office_round_two.sql", "utf8"));
+    const columns = (await db.query<{ name: string }>("select column_name as name from information_schema.columns where table_schema='public' and column_name in ('declined_at','declined_email_sent_at','seen_email_sent_at','fixed_email_sent_at') order by 1")).rows;
+    expect(columns.map((row) => row.name)).toEqual(["declined_at", "declined_email_sent_at", "fixed_email_sent_at", "seen_email_sent_at"]);
+    await db.exec("insert into public.team_members (profile_id) values ('" + PERSON + "') on conflict do nothing");
+    await db.query("insert into public.team_log (actor_id, kind, subject) values ($1, 'declined_many', '2 people')", [PERSON]);
+    await expect(db.query("insert into public.team_log (actor_id, kind, subject) values ($1, 'anything', 'x')", [PERSON])).rejects.toThrow();
+    await db.exec("delete from public.team_log");
+  });
+
   it("starts with one settings row and a $20 monthly limit", async () => {
     expect((await db.query("select monthly_model_limit_usd::text as limit from public.team_settings")).rows).toEqual([{ limit: "20.00" }]);
     await expect(db.query("insert into public.team_settings (id) values (false)")).rejects.toThrow();

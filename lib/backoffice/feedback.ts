@@ -4,7 +4,17 @@ import type { FeedbackKind } from "@/lib/feedback/send";
 export const FEEDBACK_STATUSES = ["new", "seen", "done"] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 
-export const STATUS_LABEL: Record<FeedbackStatus, string> = { new: "New", seen: "Seen", done: "Done" };
+/** "done" is stored; the team reads it as Fixed. */
+export const STATUS_LABEL: Record<FeedbackStatus, string> = { new: "New", seen: "Seen", done: "Fixed" };
+
+/** What the team can mark a piece of feedback as, and from where: seen only from new, fixed from new or seen. */
+export const MARKS = { seen: ["new"], done: ["new", "seen"] } as const satisfies Record<string, readonly FeedbackStatus[]>;
+export type FeedbackMark = keyof typeof MARKS;
+export const isFeedbackMark = (value: unknown): value is FeedbackMark => value === "seen" || value === "done";
+
+/** The buttons a piece of feedback shows: new has both, seen only Mark as fixed, fixed none. */
+export const marksFrom = (status: FeedbackStatus): FeedbackMark[] =>
+  (Object.keys(MARKS) as FeedbackMark[]).filter((mark) => (MARKS[mark] as readonly FeedbackStatus[]).includes(status));
 
 export const isFeedbackStatus = (value: unknown): value is FeedbackStatus => (FEEDBACK_STATUSES as readonly unknown[]).includes(value);
 

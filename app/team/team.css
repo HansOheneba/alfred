@@ -1,6 +1,7 @@
 /* The team's back office, from Figma "Back office · Web": a tinted canvas, white outlined cards, purple for the current tab and actions. */
 .team { --canvas: #f7f6fa; min-height: 100dvh; background: var(--canvas); color: var(--ink); font-size: 14px; line-height: 20px; letter-spacing: -.1px; }
-:root[data-theme="dark"] .team { --canvas: var(--bg); }
+/* Dark when the back office says so, or (before the browser has said, on System) when the page is. */
+.team[data-theme="dark"], :root[data-theme="dark"] .team:not([data-theme]) { --canvas: var(--bg); }
 
 /* Top bar: brand at 260px, tabs centred, an empty 260px balancing the brand. */
 .team-top { display: grid; grid-template-columns: 260px minmax(0, 1fr) 260px; align-items: center; padding: 16px 40px; }
@@ -8,12 +9,14 @@
 .team-brandMark { width: 36px; height: 36px; }
 .team-tabs { justify-self: center; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgba(28,26,43,.04), 0 8px 24px -8px rgba(28,26,43,.05); }
 .team-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 10px 16px; border-radius: 999px; color: var(--faint); font-weight: 590; white-space: nowrap; transition: background var(--dur-fast), transform var(--dur-fast) var(--ease-out); }
-.team-tabs a > span { color: var(--ink); }
-.team-tabs a[aria-current="page"], .team-tabs a[aria-current="page"] > span { color: var(--accent); }
+.team-tabs a > span:last-child { color: var(--ink); }
+.team-tabs a[aria-current="page"], .team-tabs a[aria-current="page"] > span:last-child { color: var(--accent); }
 .team-tabs a:hover { background: var(--surface-2); }
 .team-tabs a:active { transform: scale(.97); }
+.team-tabIcon { display: flex; }
 .team-tabs svg { width: 24px; height: 24px; flex-shrink: 0; }
 .team-tabCut { fill: var(--surface); }
+.team-lead, .team-tabBar { display: none; }
 
 .team-main { display: flex; flex-direction: column; gap: 32px; width: min(880px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 80px; }
 .team-main--feedback, .team-main--usage { width: min(1200px, calc(100% - 40px)); }
@@ -55,7 +58,7 @@
 .team-row-actions .team-error { max-width: 200px; }
 
 /* Feedback: list on the left, the chosen one on the right. */
-.team-main--feedback { flex-direction: row; align-items: flex-start; gap: 24px; }
+.team-feedbackBody { display: flex; align-items: flex-start; gap: 24px; }
 .team-feedbackList { flex: 0 0 420px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .team-feedbackItem { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; transition: border-color var(--dur-fast); }
 .team-feedbackItem:hover { border-color: var(--line-strong); }
@@ -72,7 +75,11 @@
 .team-shots { display: flex; flex-wrap: wrap; gap: 12px; }
 .team-shots > * { display: block; width: 120px; height: 240px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); object-fit: cover; overflow: hidden; }
 .team-divider { align-self: stretch; height: 1px; background: var(--line); }
-.team-statusSwitch { display: flex; align-items: center; gap: 12px; }
+.team-feedbackWhen { display: none; margin-left: auto; }
+.team-marks { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.team-marks > .team-error { flex-basis: 100%; }
+.team-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px -6px rgba(18,15,26,.14); }
+.team-back svg { width: 24px; height: 24px; }
 .team-switch { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-2); }
 .team-switch :is(button, a) { padding: 6px 14px; border-radius: 999px; color: var(--muted); font-weight: 510; transition: background var(--dur-fast), color var(--dur-fast); }
 .team-switch :is(button[aria-pressed="true"], a[aria-current="true"]) { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -158,19 +165,66 @@
   .team-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; padding-inline: 20px; }
   .team-tabs { justify-self: end; }
   .team-tabs a { padding-inline: 12px; }
-  .team-main--feedback, .team-grid, .team-modelBody { flex-direction: column; align-items: stretch; }
+  .team-feedbackBody, .team-grid, .team-modelBody { flex-direction: column; align-items: stretch; }
   .team-feedbackList { flex-basis: auto; }
 }
+
+/*
+ * Phones, from Figma "Back office · Phone": a small Live / Staging pill at the top, the tabs in a
+ * glass bar at the bottom, everything one column wide with 44px tap targets and nothing scrolling sideways.
+ */
 @media (max-width: 760px) {
-  .team-top { grid-template-columns: minmax(0, 1fr) auto; padding-top: calc(12px + env(safe-area-inset-top)); }
-  .team-tabs { grid-column: 1 / -1; grid-row: 2; }
-  .team-tabs { justify-self: stretch; overflow-x: auto; }
-  .team-tabs a { flex: 1 0 auto; justify-content: center; }
-  .team-tabs a svg { display: none; }
-  .team-counts, .team-stats { flex-wrap: wrap; }
-  .team-count, .team-stat { flex-basis: calc(50% - 8px); }
-  .team-row { flex-wrap: wrap; }
-  .team-funnel > span:first-child { flex-basis: 120px; }
-  .team-table { overflow-x: auto; }
+  .team { overflow-x: clip; }
+  .team-top { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 56px; padding: calc(8px + env(safe-area-inset-top)) 16px 4px; }
+  .team-top--lead { justify-content: space-between; }
+  .team-brand, .team-tabs { display: none; }
+  .team-lead { display: flex; align-items: center; min-width: 0; }
+  .team-source { flex-shrink: 0; background: var(--surface); box-shadow: 0 10px 30px -6px rgba(18,15,26,.14); }
+  .team-top:not(.team-top--lead) > span.team-source { display: none; }
+  .team-main, .team-main--feedback, .team-main--usage { width: calc(100% - 32px); gap: 24px; padding: 12px 0 calc(116px + env(safe-area-inset-bottom)); }
+  .team-main--alone { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+
+  .team-tabBar { position: fixed; z-index: 20; left: 20px; right: 20px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; padding: 6px 8px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 30px -6px rgba(18,15,26,.14); }
+  .team-tabBar a { flex: 1 0 0; min-width: 0; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 510; letter-spacing: .1px; white-space: nowrap; }
+  .team-tabBar a[aria-current="page"] { color: var(--accent); }
+  .team-tabBar .team-tabIcon { width: 52px; height: 30px; align-items: center; justify-content: center; border-radius: 999px; }
+  .team-tabBar svg { width: 24px; height: 24px; }
+
+  .team-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .team-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .team-chips a, .team-switch :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; }
+  .team-chips a { padding-block: 0; }
+  .team-switch { padding: 4px; }
+  .team-source a { min-height: 36px; }
+
+  /* Rows: who on top, their buttons sharing a line under them. */
+  .team-row { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+  .team-row > div:first-child { flex-basis: 100%; }
+  .team-row-actions { flex: 1 0 100%; gap: 8px; flex-wrap: wrap; }
+  .team-row-actions > .alfred-button { flex: 1 0 0; justify-content: center; }
+  .team-sectionHead > .alfred-button { flex: 1 0 0; justify-content: center; }
+  .team-sectionHead { flex-wrap: wrap; }
+  .team-sectionHead > .team-title { flex-basis: 100%; }
+
+  .team-funnel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .team-funnel > .team-track { grid-column: 1 / -1; grid-row: 2; }
+  .team-funnel > span:last-child { flex: none; }
+
+  /* Feedback: the list, or one item on its own screen with a back button. */
+  .team-feedbackBody[data-open="true"] .team-feedbackList, .team-feedbackBody[data-open="false"] .team-feedbackDetail { display: none; }
+  .team-feedbackItem[aria-current="true"] { border: 1px solid var(--line); padding: 14px 16px; }
+  .team-feedbackDetail { padding: 16px; gap: 16px; }
+  .team-fromEmail { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }
+  .team-fromSep { display: none; }
+  .team-feedbackHead > .team-feedbackWhen { display: inline; }
+  .team-marks > .alfred-button { flex: 1 0 0; justify-content: center; }
+  .team-addNote button { flex-shrink: 0; }
+
+  .team-invite { flex-direction: column; align-items: stretch; padding: 16px; }
+  .team-invite > .alfred-button { justify-content: center; }
+  .team-themeSwitch { display: flex; }
+  .team-themeSwitch > button { flex: 1 0 0; justify-content: center; }
+
+  .team-logRow { padding: 12px 16px; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .team-tabs a, .team-chips a { transition: none; } .team-tabs a:active, .team-chips a:active { transform: none; } }

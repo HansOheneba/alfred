@@ -2,12 +2,13 @@
  * Alfred's design tokens: the one file to edit to change how Alfred looks.
  *
  * Light is the default. [data-theme="dark"] on <html> switches to dark.
+ * The team's back office has its own choice, set on its root (.team) only.
  * Every colour in the app comes from these variables through the Tailwind
  * names in the @theme block below (bg-surface, text-accent, text-income…),
  * so a change here reaches every screen.
  */
 
-:root {
+:root, .team[data-theme="light"] {
   /* Motion: ease-out for entrances and responses, ease-in-out for things already on screen moving. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -69,7 +70,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .team[data-theme="dark"] {
   /* Warm neutral layers; colour stays in actions and money. */
   --bg: #30302e;
   --surface: #30302e;
