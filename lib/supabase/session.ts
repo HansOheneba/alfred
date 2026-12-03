@@ -41,11 +41,15 @@ export async function getAuthUser() {
   const claims = data?.claims;
   if (!claims?.sub) return null;
   const metadata = claims.user_metadata as { has_password?: unknown } | undefined;
+  // When this session last proved who it is (a code or a password), in seconds, from the token's sign-in record.
+  const proofs = Array.isArray(claims.amr) ? (claims.amr as { timestamp?: unknown }[]) : [];
+  const signedInAt = Math.max(0, ...proofs.map((proof) => (typeof proof?.timestamp === "number" ? proof.timestamp : 0)));
   // Set when they save a password in Settings, so the profile can say "Change" rather than "Add a password".
   return {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
     hasPassword: metadata?.has_password === true,
+    signedInAt,
     googleFirstName: googleFirstName(claims.app_metadata, claims.user_metadata),
   };
 }

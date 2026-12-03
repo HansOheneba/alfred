@@ -47,7 +47,8 @@ describe("signing in with an email that has no account", () => {
 
   it("is answered the same way as a sent code", async () => {
     const route = await readFile("app/api/auth/otp/route.ts", "utf8");
-    expect(route).toMatch(/issued\.noAccount\) return Response\.json\(SENT\)/);
+    // Sign-in answers before deciding whether a code goes out; tests/security-retest.test.ts checks the answers.
+    expect(route).toMatch(/if \(mode === "sign-in"\) \{\s+after\(/);
   });
 });
 

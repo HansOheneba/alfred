@@ -522,11 +522,9 @@
   animation: beta-in 280ms var(--ease-out) both;
 }
 .beta-done.is-joined { background: var(--income-soft); }
-.beta-done.is-already { background: var(--surface-2); }
 .beta-done-icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--surface); }
 .beta-done-icon svg { width: 18px; height: 18px; }
 .is-joined .beta-done-icon { color: var(--income); }
-.is-already .beta-done-icon { color: var(--accent); }
 .beta-done-text { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .beta-done-text strong { font-size: 16px; line-height: 24px; font-weight: 590; color: var(--ink); }
 .beta-done-text b { font-weight: 510; color: var(--ink); overflow-wrap: anywhere; }

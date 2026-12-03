@@ -80,7 +80,8 @@ export async function POST(request: Request): Promise<Response> {
         if (!sent.ok) logError("waitlist_email", new Error(sent.message));
       });
     }
-    return Response.json({ ok: true, status: result.status });
+    // The same answer whether the email is new or already waiting, so nobody can check who is on the list.
+    return Response.json({ ok: true });
   } catch (error) {
     logError("waitlist_join", error);
     return Response.json({ ok: false, text: TRY_AGAIN }, { status: 500 });

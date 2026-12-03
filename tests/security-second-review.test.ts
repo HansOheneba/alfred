@@ -11,11 +11,11 @@ import { MemoryNotebookStore } from "@/lib/notebook/store";
 import { callerBucket } from "@/lib/security/caller";
 import { profile } from "./helpers";
 
-const mocks = vi.hoisted(() => ({ query: vi.fn(), allow: vi.fn(), generateLink: vi.fn(), send: vi.fn() }));
+const mocks = vi.hoisted(() => ({ query: vi.fn(), allow: vi.fn(), generateLink: vi.fn(), send: vi.fn(), later: [] as Promise<void>[] }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 vi.mock("@/lib/env", async (actual) => ({ ...(await actual<object>()), getDatabaseSettings: () => ({ host: "db.example" }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
-vi.mock("next/server", async (actual) => ({ ...(await actual<object>()), connection: async () => undefined }));
+vi.mock("next/server", async (actual) => ({ ...(await actual<object>()), connection: async () => undefined, after: (task: () => Promise<void>) => { mocks.later.push(task()); } }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { constructor(_s: unknown, public limit: number, public windowMs: number) {} allow = (key: string) => mocks.allow(key, this.limit, this.windowMs); } }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { admin: { generateLink: mocks.generateLink } } }) }));
 vi.mock("@/lib/email/resend", async (actual) => ({
@@ -56,8 +56,11 @@ describe("invite-only, at the database", () => {
 });
 
 describe("asking for a sign-in code", () => {
-  const ask = (email: string, mode = "sign-in", ip = "203.0.113.7") =>
-    requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode }) }));
+  const ask = async (email: string, mode = "sign-in", ip = "203.0.113.7") => {
+    const response = await requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode }) }));
+    await Promise.all(mocks.later.splice(0));
+    return response;
+  };
   const accounts = (known: boolean, invited: boolean) =>
     mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/auth\.users/.test(sql) ? (known ? [{ "?column?": 1 }] : []) : /invited_at is not null/.test(sql) ? (invited ? [{ "?column?": 1 }] : []) : []));
 
@@ -82,12 +85,17 @@ describe("asking for a sign-in code", () => {
     expect(mocks.generateLink).toHaveBeenCalledTimes(1);
   });
 
-  it("is limited per device and across everyone, not just per email", async () => {
+  it("is limited per device, and the hourly cap across everyone counts only codes that go out", async () => {
     accounts(true, false);
     await ask("member@example.invalid");
     const keys = mocks.allow.mock.calls.map(([key, limit, windowMs]) => ({ key, limit, windowMs }));
     expect(keys).toContainEqual({ key: callerBucket(new Request("https://x", { headers: { "x-vercel-forwarded-for": "203.0.113.7" } }), "otp-device"), limit: 10, windowMs: 15 * 60_000 });
     expect(keys).toContainEqual({ key: "otp-all", limit: 200, windowMs: 60 * 60_000 });
+    mocks.allow.mockClear();
+    accounts(false, false);
+    await ask("stranger@example.invalid");
+    expect(mocks.allow.mock.calls.map(([key]) => key)).not.toContain("otp-all");
+    accounts(true, false);
     mocks.allow.mockImplementation(async (key: string) => !key.startsWith("otp-device"));
     expect((await ask("member@example.invalid")).status).toBe(429);
   });
