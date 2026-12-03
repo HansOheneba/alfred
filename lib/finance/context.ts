@@ -7,7 +7,7 @@ import { LIMITS } from "@/lib/config";
 import { AiError } from "@/lib/errors";
 import { applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
 import { actionsOf, type InterpretedAction, type LookupQuery } from "@/lib/finance/schemas";
-import { readCategories } from "@/lib/finance/categories";
+import { isSpending, readCategories } from "@/lib/finance/categories";
 import { readReporting, type FinanceStore } from "@/lib/finance/store";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import { zonedYmd } from "@/lib/finance/dates";
@@ -236,14 +236,17 @@ export function asksAboutAccounts(text: string): boolean {
 function snapshotLine({ transactions, attention }: { transactions: TransactionRecord[]; attention: AttentionSummary | null }, profile: UserProfile, now: Date, text = ""): string {
   const today = zonedYmd(now, profile.timezone);
   const expenses = transactions.filter(
-    (item) => item.status === "active" && item.type === "expense" && item.currency === profile.currency,
+    (item) => item.status === "active" && isSpending(item) && item.currency === profile.currency,
   );
   const sum = (rows: TransactionRecord[]) => rows.reduce((total, item) => total + toMinor(item.amount), 0);
   const todayRows = expenses.filter((item) => item.transactionDate === today);
+  // Money put aside today was logged, but it isn't spending.
+  const asideToday = sum(transactions.filter((item) => item.status === "active" && item.type === "expense" && !isSpending(item) && item.currency === profile.currency && item.transactionDate === today));
+  const aside = asideToday > 0 ? `${formatMinor(asideToday, profile.currency)} put aside today` : "";
   const month = expenses.filter((item) => item.transactionDate.startsWith(today.slice(0, 7)));
   const todayText = todayRows.length
-    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses`
-    : "nothing logged today yet";
+    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses${aside ? `, and ${aside}` : ""}`
+    : aside ? `nothing spent today yet, ${aside}` : "nothing logged today yet";
   return `Today: ${todayText}. This month so far: ${formatMinor(sum(month), profile.currency)} spent.${attention && asksAboutAccounts(text) ? ` ${attentionLine(attention)}` : ""}`;
 }
 

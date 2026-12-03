@@ -32,6 +32,17 @@ export function countsAsSpending(category: string): boolean {
   return !NOT_SPENDING.has(category);
 }
 
+/** Spending is money out that isn't put aside. Every "spent" and money-out total counts only these. */
+export function isSpending(entry: { type: string; category: string }): boolean {
+  return entry.type === "expense" && countsAsSpending(entry.category);
+}
+
+/** The same rule for display rows in the database, which say "out" for money out. `row` names the table, as in "r.". */
+export function spendingSql(row = ""): string {
+  return `(${row}direction='out' and ${row}category not in (${[...NOT_SPENDING].map((name) => `'${name}'`).join(",")}))`;
+}
+export const SPENDING_SQL = spendingSql();
+
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];
 export type TransactionType = "income" | "expense";
