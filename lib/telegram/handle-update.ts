@@ -5,7 +5,8 @@ import { createSupabasePreferenceManagementStore, type PreferenceManagementStore
 import { createSupabaseLearningLog, type LearningLog } from "@/lib/learning/log";
 import { ConfigError } from "@/lib/errors";
 import { logError } from "@/lib/log";
-import { interpretMessage, type InterpretRequest } from "@/lib/ai/model";
+import { interpretMessage, meteredCompletion, type InterpretRequest } from "@/lib/ai/model";
+import { modelMeter } from "@/lib/backoffice/model-calls";
 import { createVoice, intentOf, type Voice } from "@/lib/ai/voice";
 import { applyLabel, bankAccess } from "@/lib/bank/ingest";
 import { labelChoiceText, reviewRow, labelFromCode, parseLabelCallback, questionFor } from "@/lib/bank/notify";
@@ -65,7 +66,7 @@ export type HandlerDeps = {
   /** Explicit fixed commands; never interpreted by the language model. */
   accountRuleCommands?: AccountRuleBotDeps | null;
   /** Downloads and reads a photo the person sent. */
-  readPhoto?: ((fileId: string) => Promise<ImageText>) | null;
+  readPhoto?: ((fileId: string, ownerId: string) => Promise<ImageText>) | null;
   /** Files a screenshot of bank texts; null when it isn't one. */
   bankScreenshot?: ((profile: UserProfile, image: ImageText) => Promise<string | null>) | null;
   createId: () => string;
@@ -175,7 +176,7 @@ async function handlePhoto(
   deps: HandlerDeps,
 ): Promise<{ httpStatus: number }> {
   return withClaim(update.update_id, actor, profile, deps, { userText: caption ? `📷 Screenshot\n${caption}` : "📷 Screenshot", channel: "telegram" }, async (ctx) => {
-    const read = await deps.readPhoto!(fileId);
+    const read = await deps.readPhoto!(fileId, profile.profileId);
     if (!read.text) return { kind: "text", text: "I couldn't make out any text in that image. A sharper screenshot usually does it." };
     const filed = await deps.bankScreenshot?.(profile, read);
     if (filed) return { kind: "text", text: filed, intent: "bank:screenshot" };
@@ -434,13 +435,13 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
       if (!settings.ai) {
         throw new ConfigError("Missing required environment variable: ANTHROPIC_API_KEY");
       }
-      return interpretMessage(settings.ai, request, fetchImpl);
+      return interpretMessage(settings.ai, request, fetchImpl, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat")));
     },
     now: () => new Date(),
     rateLimiter: settings.supabase ? new DbRateLimiter(settings.supabase, LIMITS.rateLimit, LIMITS.rateWindowMs) : sharedLimiter,
     accounts,
     messages: settings.supabase ? createSupabaseMessageLog(settings.supabase) : null,
-    voice: settings.ai ? createVoice(settings.ai, fetchImpl) : null,
+    voice: settings.ai ? createVoice(settings.ai, fetchImpl, settings.supabase) : null,
     bank: settings.supabase && bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: settings.supabase ? createSupabaseLoanStore(settings.supabase) : null,
     people: settings.supabase ? createSupabasePeopleStore(settings.supabase) : null,
@@ -448,9 +449,9 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
     learning: settings.supabase ? createSupabaseLearningLog(settings.supabase) : null,
     accountRuleCommands: settings.supabase ? createAccountRuleBotDeps(settings.supabase) : null,
     readPhoto: settings.ai
-      ? async (fileId) => {
+      ? async (fileId, ownerId) => {
           const bytes = await downloadTelegramFile(settings.telegramBotToken, fileId, fetchImpl);
-          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google }, fetchImpl);
+          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, ownerId, "screenshot") }, fetchImpl);
         }
       : null,
     bankScreenshot: settings.supabase && bankTextsOn() ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,
