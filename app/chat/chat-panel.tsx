@@ -25,6 +25,7 @@ import { AlfredMark } from "@/app/components/app-shell";
 import { Icon } from "@/app/onboarding/parts";
 import { FillItInMyself, type SavedPayment } from "@/app/components/add-payment";
 import type { SaveReceipt } from "@/lib/finance/action-router";
+import { cardAnswers } from "@/lib/finance/said-day";
 import { simpleLog } from "@/lib/finance/simple-log";
 import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
@@ -838,8 +839,8 @@ export function ChatPanel({
                       <section className="alfred-production-chat-decisionCard" aria-label="Alfred is waiting for your answer">
                         <MessageText text={message.text} />
                         <div className="alfred-production-chat-decisions">
-                          <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>Confirm</button>
-                          <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>Cancel</button>
+                          <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>{cardAnswers(message.text).confirm}</button>
+                          <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>{cardAnswers(message.text).cancel}</button>
                         </div>
                         {/* "Bolt → Transport?": any other category is one more tap on the same card. */}
                         {cardChoices(choices, message.actionId).map((item) => <button key={item.choice} type="button" disabled={busy} className="alfred-chat-answer-chip mt-2" onClick={() => void send({ choice: item.choice }, item.label)}>{item.label}</button>)}

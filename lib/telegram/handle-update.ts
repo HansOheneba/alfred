@@ -19,6 +19,7 @@ import type { UserProfile } from "@/lib/config";
 import { readImageText, type ImageText } from "@/lib/ocr/read-image";
 import { bankScreenshotReply } from "@/lib/ocr/screenshot-turn";
 import { downloadTelegramFile, pickPhoto } from "@/lib/telegram/files";
+import { cardAnswers } from "@/lib/finance/said-day";
 import { actionsOf, type InterpretedAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import { handleAction, type ActionContext, type Delivery } from "@/lib/finance/action-router";
@@ -392,8 +393,8 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
   const buttons: InlineButton[] | InlineButton[][] | undefined =
     delivery.kind === "confirm" && delivery.actionId
       ? [
-          { text: "Confirm", callbackData: `c:${delivery.actionId}` },
-          { text: "Cancel", callbackData: `x:${delivery.actionId}` },
+          { text: cardAnswers(delivery.text).confirm, callbackData: `c:${delivery.actionId}` },
+          { text: cardAnswers(delivery.text).cancel, callbackData: `x:${delivery.actionId}` },
         ]
       : delivery.buttons;
   if (actor.callbackId && actor.messageId) {

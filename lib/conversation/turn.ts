@@ -34,6 +34,7 @@ import {
 } from "@/lib/conversation/sorting";
 import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { asksAboutAccounts, attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
+import { dateOf } from "@/lib/finance/said-day";
 import { simpleLog, simpleLogAction, type SimpleLog } from "@/lib/finance/simple-log";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
@@ -294,7 +295,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     if (noticeFocus !== undefined || waiting?.current) return false;
     if (!onlyWords(action) && !(named?.named && !actionsOf(action).some((item) => item.type === "create_transaction"))) return false;
     const log = simpleLog(text, ctx.profile.currency, categories);
-    const logged = log && (log.category || anyItem || log.named && !onlyWords(action)) ? simpleLogAction(log, log.category ?? "Misc") : null;
+    const logged = log && (log.category || anyItem || log.named && !onlyWords(action)) ? simpleLogAction(log, log.category ?? "Misc", zonedYmd(ctx.now, ctx.profile.timezone)) : null;
     if (!log || !logged) return false;
     logInfo("chat_was_a_spend", { userId: ctx.profile.profileId });
     action = logged;
@@ -316,7 +317,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
   asSpend(true);
   // A spend said plainly keeps its whole name: "QA r12 maybe sanity" is saved as that, never cut short.
-  if (named?.named) action = withFullName(action, named);
+  if (named?.named) action = withFullName(action, named, zonedYmd(ctx.now, ctx.profile.timezone));
   seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
@@ -461,12 +462,12 @@ function withoutUndo(action: InterpretedAction): InterpretedAction {
   return kept.length > 1 ? { type: "several", actions: kept } : kept[0] ?? { type: "chat", message: "", topic: "money" };
 }
 
-/** The model's save of a plainly said spend, with the name as they wrote it in place of a shortened one. */
-function withFullName(action: InterpretedAction, log: SimpleLog): InterpretedAction {
+/** The model's save of a plainly said spend, with the name as they wrote it in place of a shortened one, on the day they said. */
+function withFullName(action: InterpretedAction, log: SimpleLog, today: string): InterpretedAction {
   if (action.type !== "create_transaction" || action.transactions.length !== 1) return action;
   const [draft] = action.transactions;
   if (draft.transaction_type !== "expense" || canonicalizeAmount(draft.amount) !== log.amount) return action;
-  return { ...action, transactions: [{ ...draft, description: log.item }] };
+  return { ...action, transactions: [{ ...draft, description: log.item, date: log.day ? dateOf(log.day, today) : draft.date }] };
 }
 
 /** True when the answer is only words: chat, or a question that offers nothing to say yes to. */

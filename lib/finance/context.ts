@@ -76,7 +76,8 @@ export async function interpretWithContext(input: {
   // history. The normal, user-requested ledger context remains unchanged.
   const ownHistory = withoutCrisis(history.filter((item) => !item.paymentNotice && !isPaymentNoticeIntent(item.intent) && (!input.excludeClientId || item.clientId !== input.excludeClientId)));
   // Budgets are set month by month; only this month's are the ones they have now.
-  const thisMonth = zonedYmd(input.now, input.profile.timezone).slice(0, 7);
+  const today = zonedYmd(input.now, input.profile.timezone);
+  const thisMonth = today.slice(0, 7);
   const cue: ChatCue = {
     offTopicTurn: offTopicStreak(ownHistory) + 1,
     history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: item.body.slice(0, 400) })),
@@ -136,7 +137,7 @@ export async function interpretWithContext(input: {
     // skip the model, unless they may be answering about a bank payment.
     log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
     const question = input.waiting?.current ? null : basicQuestion(input.text);
-    const ruled = !question && log?.category ? simpleLogAction(log, log.category) : null;
+    const ruled = !question && log?.category ? simpleLogAction(log, log.category, today) : null;
     // "Budget 300 for food this month" or "Set transport to 150" is a budget, read without the model too.
     const budget = input.waiting?.current || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
     const budgeted = budget ? { type: "set_budget" as const, category: budget.category, amount: budget.amount, currency: input.profile.currency, period: budget.period } : null;
@@ -161,7 +162,7 @@ export async function interpretWithContext(input: {
     }
     // "spent 18 on QA r12 undo" says everything needed to save it, so a model that's down or slow
     // doesn't stop it: it's saved by rule under Misc (or the card asks first, when it's big).
-    const ruled = log?.named && error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "rate_limit") ? simpleLogAction(log, log.category ?? "Misc") : null;
+    const ruled = log?.named && error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "rate_limit") ? simpleLogAction(log, log.category ?? "Misc", today) : null;
     if (ruled) {
       logError("interpret_outage_ruled", error);
       return { action: ruled, context, cue };

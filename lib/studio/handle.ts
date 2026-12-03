@@ -27,6 +27,7 @@ import { categoryList, countsAsSpending, normalizeCategory, readCategories } fro
 import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
 import { decidePending, openConfirmationFor, replacedByNewerCard } from "@/lib/finance/pending";
 import { newActionId, newTransactionId } from "@/lib/finance/ids";
+import { AHEAD_ANSWERS, PLAIN_ANSWERS } from "@/lib/finance/said-day";
 import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/schemas";
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
 import { trackTurnData } from "@/lib/conversation/turn-data";
@@ -412,6 +413,9 @@ async function answerDecision(
   // A card stays open while the conversation goes on, until a newer card takes its place. A tap on a
   // replaced one, even if the screen still shows its buttons, is cancelled instead.
   const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx);
+  // Their answer reads as the button they tapped: "No, it's coming up" on a card about a day still to come.
+  const card = await ctx.store.getPendingAction(input.actionId, ctx.profile.profileId);
+  const answers = card?.payloadJson.includes(`"ahead":true`) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
   const result = stale
     ? { ...(await decidePending({ decision: "cancel", actionId: input.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx)), text: STALE_CARD }
     : await decidePending({ ...input, chatId: String(STUDIO_CHAT_ID) }, ctx);
@@ -419,7 +423,7 @@ async function answerDecision(
     await deps.messages.append({
       ownerId: ctx.profile.profileId,
       role: "user",
-      body: input.decision === "confirm" ? "Confirm" : "Cancel",
+      body: answers[input.decision],
       channel: "web",
       clientId,
     });

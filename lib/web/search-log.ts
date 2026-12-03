@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { saveConfirmedNow } from "@/lib/finance/action-router";
 import { readCategories } from "@/lib/finance/categories";
+import { zonedYmd } from "@/lib/finance/dates";
 import { newTransactionId } from "@/lib/finance/ids";
 import { rememberedCategory } from "@/lib/finance/merchants";
 import { searchPayment, searchPaymentAction } from "@/lib/finance/search-payment";
@@ -20,7 +21,7 @@ export async function handleSearchLog(owner: Pick<Owner, "profile" | "store">, i
     const [custom, rows, pending] = await Promise.all([readCategories(owner.store, userId), owner.store.listTransactions(userId), owner.store.listPendingActions(userId)]);
     const payment = searchPayment(input.text, owner.profile.currency, custom, (word) => rememberedCategory(word, rows, pending));
     if ("preview" in input) return Response.json({ ok: true, payment });
-    const action = payment ? searchPaymentAction(payment) : null;
+    const action = payment ? searchPaymentAction(payment, zonedYmd(now, owner.profile.timezone)) : null;
     if (!payment || !action) return fail("That doesn't read as a payment. Add an amount and what it was for.", 400);
     const saved = await saveConfirmedNow(action, { store: owner.store, profile: owner.profile, now, createId }, `web-search:${userId}:${input.requestId}`);
     if (!saved.ok) return fail(saved.message, 400);

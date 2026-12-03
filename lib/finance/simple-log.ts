@@ -1,6 +1,7 @@
 import { categoryPhrase, normalizeCategory } from "@/lib/finance/categories";
 import { askedMerchant, vagueWord } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
+import { dateOf, splitSaidDay, type SaidDay } from "@/lib/finance/said-day";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
 import type { CategoryRecord } from "@/lib/finance/types";
 
@@ -19,6 +20,8 @@ export type SimpleLog = {
   category: string | null;
   /** Said plainly as a spend ("spent 30 on …"), so the whole name after "on" is the item, commands and all. */
   named?: boolean;
+  /** The day it happened, said after its name ("on Monday"), which isn't part of the name. */
+  day?: SaidDay;
 };
 
 const SYMBOLS: Record<string, string> = { "gh₵": "GHS", "₵": "GHS", ghc: "GHS", cedi: "GHS", cedis: "GHS", $: "USD", "us$": "USD", dollar: "USD", dollars: "USD", "€": "EUR", euro: "EUR", euros: "EUR", "£": "GBP", pound: "GBP", pounds: "GBP", "₦": "NGN", naira: "NGN", ksh: "KES" };
@@ -78,8 +81,12 @@ function categoryFor(item: string, custom: readonly CategoryRecord[]): string | 
 
 /** Reads a short spend, or null when the message is anything else. */
 export function simpleLog(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SimpleLog | null {
-  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
-  if (!said || said.length > 100 || /[?\n;:]/.test(said)) return null;
+  const whole = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  if (!whole || whole.length > 100 || /[?\n;:]/.test(whole)) return null;
+  // "spent 26 on QA r16 snack on Monday": the day is when it happened, never part of the name.
+  const dated = splitSaidDay(whole);
+  const said = dated?.name ?? whole;
+  const day = dated ? { day: dated.day } : {};
   // "spent 11 on lunch QA r12 food two", "spent 18 on QA r12 undo": the name is everything after "on",
   // and a command word inside it ("undo") is part of the name, never a command.
   const named = NAMED_SHAPE.exec(said);
@@ -91,7 +98,7 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
     const stated = categoryPhrase(rawItem, "expense", custom);
     const name = stated?.item ?? rawItem;
-    return { item: name.charAt(0).toUpperCase() + name.slice(1), amount, currency, category: stated?.category ?? categoryFor(rawItem, custom), named: true };
+    return { item: name.charAt(0).toUpperCase() + name.slice(1), amount, currency, category: stated?.category ?? categoryFor(rawItem, custom), named: true, ...day };
   }
   if (said.length > 60) return null;
   for (const shape of SHAPES) {
@@ -109,17 +116,17 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     const stated = emoji ? null : categoryPhrase(rawItem, "expense", custom);
     const name = stated?.item ?? rawItem;
     const item = emoji ? emoji[0] : name.charAt(0).toUpperCase() + name.slice(1);
-    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false };
+    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false, ...day };
   }
   return null;
 }
 
-/** The save a short spend asks for, sent through the same path as the model's. */
-export function simpleLogAction(log: SimpleLog, category: string): Extract<FinanceAction, { type: "create_transaction" }> | null {
+/** The save a short spend asks for, sent through the same path as the model's, on the day they said. */
+export function simpleLogAction(log: SimpleLog, category: string, today: string): Extract<FinanceAction, { type: "create_transaction" }> | null {
   const parsed = parseModelOutput(JSON.stringify({
     type: "create_transaction",
     explicit: true,
-    transactions: [{ transaction_type: "expense", amount: log.amount, currency: log.currency, category, description: log.item, date: null, payment_method: null, notes: null }],
+    transactions: [{ transaction_type: "expense", amount: log.amount, currency: log.currency, category, description: log.item, date: log.day ? dateOf(log.day, today) : null, payment_method: null, notes: null }],
   }));
   return parsed.success && parsed.data.type === "create_transaction" ? parsed.data : null;
 }

@@ -7,6 +7,7 @@ import { handlePreferenceManagement, executePreferenceManagement, type Preferenc
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
 import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
+import { AHEAD_NOT_SAVED, aheadQuestion, withSaidDays } from "@/lib/finance/said-day";
 import type { UserProfile } from "@/lib/config";
 import { categoryList, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
@@ -470,7 +471,10 @@ export async function saveConfirmedNow(
   ctx: SaveContext,
   sourcePrefix: string,
 ): Promise<{ ok: true; saved: TransactionRecord[] } | { ok: false; message: string }> {
-  const prepared = await preparedDrafts(action, ctx);
+  // A tap can't answer "is this from last year?", so a day still to come saves nothing.
+  const dated = withSaidDays(action, zonedYmd(ctx.now, ctx.profile.timezone));
+  if (dated.ahead) return { ok: false, message: AHEAD_NOT_SAVED };
+  const prepared = await preparedDrafts(dated.action, ctx);
   if (!prepared.ok) return prepared;
   const result = await writeTransactions({ store: ctx.store, userId: ctx.profile.profileId, drafts: prepared.drafts, sourcePrefix, createId: ctx.createId, now: ctx.now });
   if (!result.succeeded.length) return { ok: false, message: result.failed[0]?.message ?? "That payment could not be saved." };
@@ -478,10 +482,12 @@ export async function saveConfirmedNow(
 }
 
 async function createTransactions(
-  action: Extract<FinanceAction, { type: "create_transaction" }>,
+  asked: Extract<FinanceAction, { type: "create_transaction" }>,
   ctx: ActionContext,
 ): Promise<Delivery> {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
+  // "QA r16 snack on Monday" is QA r16 snack, on Monday, however it was read.
+  const { action, ahead } = withSaidDays(asked, today);
   const own = await listOwn(ctx);
   // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
   // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
@@ -499,6 +505,8 @@ async function createTransactions(
   const prepared = await preparedDrafts(filed, ctx);
   if (!prepared.ok) return { kind: "text", text: prepared.message };
   const { stated, drafts, normalized } = prepared;
+  // A day later this year hasn't happened: its card saves it dated last year, or nothing.
+  if (ahead) return saveConfirmation(ctx, aheadQuestion(ahead), { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: drafts, ahead: true });
   // The same payment again on the same day is saved like any other, with a note and Undo, so a second
   // lunch is never lost to a question; a resent message is already caught by its message id.
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];

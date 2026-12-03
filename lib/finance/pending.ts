@@ -2,6 +2,7 @@ import type { PendingActionRecord } from "@/lib/finance/types";
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { executeConfirmed, handleAction, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
+import { AHEAD_NOT_SAVED } from "@/lib/finance/said-day";
 import { offeredActions, pendingPayloadSchema, type FinanceAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import { remember } from "@/lib/learning/log";
@@ -11,8 +12,8 @@ export type Settled = { text: string; context?: ConversationContext; receipts?: 
 
 export type Decision = "confirm" | "cancel";
 
-const CONFIRM = /^(?:y|yes|yeah|yep|yup|ok|okay|sure|confirm|confirmed|go ahead|do it|save it|correct)$/;
-const CANCEL = /^(?:n|no|nope|nah|cancel|stop|don't|dont|never ?mind)$/;
+const CONFIRM = /^(?:y|yes|yeah|yep|yup|ok|okay|sure|confirm|confirmed|go ahead|do it|save it|correct|yes,? last year)$/;
+const CANCEL = /^(?:n|no|nope|nah|cancel|stop|don't|dont|never ?mind|no,? it's coming up)$/;
 
 /** A short typed reply that answers an open confirmation, or null for anything else. */
 export function typedDecision(text: string): Decision | null {
@@ -74,7 +75,7 @@ export async function decidePending(
   }
   if (input.decision === "cancel") {
     await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" }, ctx.profile.profileId);
-    return { text: "Cancelled. Nothing was changed." };
+    return { text: (raw as { ahead?: unknown } | null)?.ahead === true ? AHEAD_NOT_SAVED : "Cancelled. Nothing was changed." };
   }
   const payload = pendingPayloadSchema.safeParse(raw);
   if (!payload.success || payload.data.type !== pending.actionType) {

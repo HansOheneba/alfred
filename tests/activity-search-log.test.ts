@@ -23,9 +23,15 @@ describe("a payment typed into Activity search", () => {
   });
 
   it("asks for the same save chat would make", () => {
-    const action = searchPaymentAction(searchPayment("50 on bolt", "PLN")!);
+    const action = searchPaymentAction(searchPayment("50 on bolt", "PLN")!, "2026-12-03");
     expect(action).toMatchObject({ type: "create_transaction", explicit: true });
-    expect(action?.transactions[0]).toMatchObject({ transaction_type: "expense", amount: "50.00", currency: "PLN", category: "Transport", description: "Bolt" });
+    expect(action?.transactions[0]).toMatchObject({ transaction_type: "expense", amount: "50.00", currency: "PLN", category: "Transport", description: "Bolt", date: null });
+  });
+
+  it("saves a spend on the day said after its name, which isn't part of the name", () => {
+    const payment = searchPayment("50 on bolt on Monday", "PLN")!;
+    expect(logLabel(payment)).toBe("Log 50 on Bolt");
+    expect(searchPaymentAction(payment, "2026-12-03")?.transactions[0]).toMatchObject({ description: "Bolt", date: "2026-11-30" });
   });
 });
 
