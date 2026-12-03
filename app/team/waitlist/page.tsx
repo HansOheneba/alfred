@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { loadWaitlist } from "@/lib/backoffice/reads";
 import { shortDay } from "@/lib/backoffice/dates";
 import type { WaitlistEntry } from "@/lib/backoffice/waitlist";
-import { decline, declineMany, letIn, letInMany, sendAgain, takeBack } from "../actions";
+import { decline, declineMany, letIn, letInMany, remind, sendAgain, takeBack } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, returnTo, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
@@ -23,7 +23,7 @@ async function Waitlist({ searchParams }: Props) {
   if ("show" in gate) return gate.show;
   const entries = await loadWaitlist(databaseOf(place).settings);
   const actions = {
-    letIn: letIn.bind(null, place.source), sendAgain: sendAgain.bind(null, place.source),
+    letIn: letIn.bind(null, place.source), sendAgain: sendAgain.bind(null, place.source), remind: remind.bind(null, place.source),
     takeBack: takeBack.bind(null, place.source), decline: decline.bind(null, place.source),
   };
   const of = <S extends WaitlistEntry["state"]>(state: S) => entries.filter((entry): entry is Extract<WaitlistEntry, { state: S }> => entry.state === state);

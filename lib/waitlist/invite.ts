@@ -1,5 +1,5 @@
 import { APP_URL } from "@/lib/config";
-import { buildInviteMessage } from "@/lib/email/invite-template";
+import { buildInviteMessage, type InviteKind } from "@/lib/email/invite-template";
 import { sendResendEmail, type ResendConfig } from "@/lib/email/resend";
 
 /**
@@ -33,6 +33,6 @@ export const INVITED_FROM_WAITLIST = "select 1 from public.waitlist where email 
 export const MARK_ACCOUNT_CREATED = "update public.waitlist set account_created_at = now() where email = $1 and account_created_at is null";
 
 /** Sends the invite; a failure is reported back, never thrown, because the invite is already saved. */
-export async function emailInvite(config: ResendConfig, to: string, fetchImpl: typeof fetch = fetch, appUrl: string = APP_URL) {
-  return sendResendEmail(config, { to, ...(await buildInviteMessage(to, appUrl)) }, fetchImpl);
+export async function emailInvite(config: ResendConfig, to: string, fetchImpl: typeof fetch = fetch, appUrl: string = APP_URL, kind: InviteKind = "invite") {
+  return sendResendEmail(config, { to, ...(await buildInviteMessage(to, appUrl, kind)) }, fetchImpl);
 }

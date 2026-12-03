@@ -65,11 +65,11 @@ async function sendEmail(event: string, to: string, content: () => Promise<Email
   return sent.ok;
 }
 
-/** Sends the "You're in" email; false when it couldn't be sent. The invite stands either way. */
-async function sendInviteEmail(email: string, appUrl: string): Promise<boolean> {
+/** Sends the "You're in" email, or the reminder; false when it couldn't be sent. The invite stands either way. */
+async function sendInviteEmail(email: string, appUrl: string, kind: "invite" | "reminder" = "invite"): Promise<boolean> {
   const resend = readResendConfig();
   if (!resend) return false;
-  const sent = await emailInvite(resend, email, fetch, appUrl).catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
+  const sent = await emailInvite(resend, email, fetch, appUrl, kind).catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
   if (!sent.ok) logError("waitlist_invite_email", new Error(sent.message));
   return sent.ok;
 }
@@ -185,6 +185,14 @@ export const sendAgain = (source: DataSource, email: string) => teamAction<LetIn
   if (!invited) return { refused: "They already have an account." };
   const emailed = await sendInviteEmail(invited, appUrl);
   return { value: { email: invited, emailed }, log: { kind: "sent_again", email: invited, emailed } };
+});
+
+/** Reminds someone let in, with no account yet, that their account is ready. */
+export const remind = (source: DataSource, email: string) => teamAction<LetIn>("team_remind", source, async (_member, { settings, appUrl }) => {
+  const invited = (await query<{ email: string }>(settings, STILL_INVITED, [email]))[0]?.email;
+  if (!invited) return { refused: "They already have an account." };
+  const emailed = await sendInviteEmail(invited, appUrl, "reminder");
+  return { value: { email: invited, emailed }, log: { kind: "reminded", email: invited, emailed } };
 });
 
 // --- Feedback ---
