@@ -144,8 +144,9 @@ describe("conversational category and budget management", () => {
     await confirm({ type: "create_category", name: "Shopping", transaction_type: "expense" }, ctx);
     const categories = await handleAction({ type: "get_categories", transaction_type: "expense" }, ctx);
     expect(categories.text).toContain("Shopping");
-    const saved = await handleAction({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "25.00", currency: "GHS", category: "shopping", description: "New shirt" }] }, ctx);
-    expect(saved.text).toContain("Shopping");
+    const saved = await confirm({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "25.00", currency: "GHS", category: "shopping", description: "New shirt" }] }, ctx);
+    expect(saved.question.text).toContain("Shopping");
+    expect(saved.result.text).toContain("Shopping");
     const spending = await handleAction({ type: "get_spending_summary", category: "Shopping", period: "this_month" }, ctx);
     expect(spending.text).toContain("GH₵25.00");
     await store.appendTransaction(expense({ sourceUpdateId: "fictional:food", transactionId: "8f02f5de-1111-4111-8111-999999999999" }));

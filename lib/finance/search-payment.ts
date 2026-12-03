@@ -16,7 +16,7 @@ export type SearchPayment = { type: "income" | "expense"; item: string; amount: 
  */
 export function searchPayment(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = [], answered: (word: AskedMerchant) => string | null = () => null): SearchPayment | null {
   const income = simpleIncome(text, ownCurrency);
-  if (income) return { type: "income", ...income };
+  if (income) return { type: "income", item: income.item, amount: income.amount, currency: income.currency, category: income.category };
   const spend = simpleLog(text, ownCurrency, custom);
   const vague = spend && vagueWord(spend.item, custom);
   const category = vague ? answered(vague) ?? categoryInWords(spend.item, "expense", custom) : spend?.category;

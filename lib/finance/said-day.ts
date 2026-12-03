@@ -96,8 +96,12 @@ export const AHEAD_NOT_SAVED = "Okay, I haven't saved it. Tell me again once you
 
 export const AHEAD_ANSWERS = { confirm: "Yes, last year", cancel: "No, it's coming up" };
 export const PLAIN_ANSWERS = { confirm: "Confirm", cancel: "Cancel" };
+/** For "Before I log …: the … card is still open. Save it or drop it?" */
+export const OPEN_CARD_ANSWERS = { confirm: "Save it", cancel: "Drop it" };
 
-/** A card's two answers: its own for "hasn't come yet", Confirm and Cancel for every other. */
+/** A card's two answers: its own for "hasn't come yet" and for an open card, Confirm and Cancel for every other. */
 export function cardAnswers(text: string): { confirm: string; cancel: string } {
-  return /^\d{1,2} \w{3} hasn't come yet\. Is this from last year\?$/.test(text.trim()) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
+  const said = text.trim();
+  if (/^\d{1,2} \w{3} hasn't come yet\. Is this from last year\?$/.test(said)) return AHEAD_ANSWERS;
+  return /^Before I log .+ card is still open\. Save it or drop it\?$/.test(said) ? OPEN_CARD_ANSWERS : PLAIN_ANSWERS;
 }

@@ -81,16 +81,16 @@ describe("amounts written in words always get a card", () => {
     expect(await store.listBudgets(owner.profileId)).toEqual([]);
   });
 
-  it("still saves an amount typed in digits straight away", async () => {
+  it("an amount typed in digits gets the same card", async () => {
     const { say, saved } = setup();
     const result = await say("spent 20 on lunch", TEA);
-    expect(result.actionId).toBeFalsy();
-    expect(await saved()).toEqual([["Lunch", "20.00"]]);
+    expect(result.actionId).toBeTruthy();
+    expect(await saved()).toEqual([]);
   });
 });
 
-describe("a new log closes the card before it", () => {
-  it("tea twenty then bun thirty: two cards, the tea card closed on the server and Not saved after a reload", async () => {
+describe("a new log while a card is open", () => {
+  it("tea twenty then bun thirty: the tea card is closed on the server and the question about it is the live card after a reload", async () => {
     const { say, saved, card, reload } = setup();
     const tea = await say("QA r16 tea twenty", TEA);
     const bun = await say("QA r16 bun thirty", BUN);

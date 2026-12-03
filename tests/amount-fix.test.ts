@@ -45,10 +45,15 @@ function setup() {
 
 describe("fixing the amount of what Alfred just saved", () => {
   for (const phrase of ["make that 22", "change that to 22", "actually 22"]) {
-    it(`"${phrase}" changes the taxi to 22 and keeps its name`, async () => {
+    it(`"${phrase}" shows a card with 18 and 22, then changes the taxi to 22 and keeps its name`, async () => {
       const { store, deps, said } = setup();
       await handleStudioTurn({ userId: 42, text: "QA r16 taxi 18" }, deps);
-      const reply = await handleStudioTurn({ userId: 42, text: phrase }, deps);
+      await handleStudioTurn({ userId: 42, text: "yes" }, deps);
+      const card = await handleStudioTurn({ userId: 42, text: phrase }, deps);
+      expect(card.actionId).toBeTruthy();
+      expect(card.text).toBe("Change QA r16 taxi from GH₵18.00 to GH₵22.00?");
+      expect((await store.listTransactions("42"))[0].amount).toBe("18.00");
+      const reply = await handleStudioTurn({ userId: 42, text: "yes" }, deps);
 
       const active = (await store.listTransactions("42")).filter((item) => item.status === "active");
       expect(active).toHaveLength(1);

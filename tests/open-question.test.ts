@@ -48,6 +48,9 @@ describe("a yes to a question Alfred asked in plain words", () => {
     expect(result.text).not.toContain("nothing waiting");
     expect(state.interpret).toHaveBeenCalledTimes(2);
     expect(state.interpret.mock.calls[1][0].text).toContain(QUESTION);
+    // What was offered is a spend, so it shows its card; Confirm saves it.
+    expect(result.actionId).toBeTruthy();
+    await handleProfileTurn(state.owner, { decision: "confirm", actionId: result.actionId!, clientId: "mitch-confirm" }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ amount: "1500.00", category: "Rent & home" }]);
   });
 

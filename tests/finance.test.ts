@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { handleAction } from "@/lib/finance/action-router";
 import { budgetMath } from "@/lib/finance/budgets";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import { inRange, netByCurrency, totalsByCurrency } from "@/lib/finance/summaries";
 import { writeTransactions } from "@/lib/finance/transactions";
 import { claimUpdate, completeUpdate } from "@/lib/security/idempotency";
@@ -174,7 +175,18 @@ describe("writes", () => {
     });
     expect(result.succeeded.map((item) => item.description)).toEqual(["Lunch"]);
     expect(result.failed.map((item) => item.description)).toEqual(["Taxi"]);
-    const reply = await handleAction(
+    const ctx = {
+      profile,
+      store: new MemoryFinanceStore(),
+      now: NOW,
+      updateId: 11,
+      chatId: 100,
+      confirmTransactions: "auto" as const,
+      pendingTtlMs: 60_000,
+      createId: () => "3f2a1c4e-1111-4111-8111-111111111130",
+      createActionId: () => "actionid1234",
+    };
+    const card = await handleAction(
       {
         type: "create_transaction",
         explicit: true,
@@ -189,20 +201,12 @@ describe("writes", () => {
           },
         ],
       },
-      {
-        profile,
-        store: new MemoryFinanceStore(),
-        now: NOW,
-        updateId: 11,
-        chatId: 100,
-        confirmTransactions: "auto",
-        pendingTtlMs: 60_000,
-        createId: () => "3f2a1c4e-1111-4111-8111-111111111130",
-        createActionId: () => "actionid1234",
-      },
+      ctx,
     );
-    expect(reply.kind).toBe("text");
-    expect(reply.kind === "text" ? reply.text : "").toBe(
+    // Every save shows its card first; the saved line comes back on Confirm.
+    expect(card.kind).toBe("confirm");
+    const reply = await decidePending({ decision: "confirm", actionId: card.kind === "confirm" ? card.actionId : "", chatId: null }, ctx);
+    expect(reply.text).toBe(
       "Recorded: GH₵45.00 — Food\nToday · Expense\n\nYour spending for the month is now GH₵45.00.",
     );
   });

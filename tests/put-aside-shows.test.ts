@@ -14,6 +14,7 @@ import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import type { Voice } from "@/lib/ai/voice";
 import { handleAction } from "@/lib/finance/action-router";
+import { decidePending } from "@/lib/finance/pending";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import type { InterpretedAction } from "@/lib/finance/schemas";
@@ -75,9 +76,10 @@ describe("money put into Savings on Home", () => {
 });
 
 describe("the chat reply for money put into Savings", () => {
-  // "savings" is never read by the rules, so the model reads it and a second call rewords the reply. Both are mocked.
+  // "savings" is never read by the rules, so the model reads it (mocked). The card and the saved line are never
+  // reworded, so a voice that would call it an expense never gets the chance.
   for (const worded of ["Done. GH₵40.00 is in as an expense under Savings.", "Done. GH₵40.00 put aside in Savings."]) {
-    it(`never calls it an expense or spending after rewording: "${worded}"`, async () => {
+    it(`never calls it an expense or spending on the card or once confirmed, with a voice that says: "${worded}"`, async () => {
       const store = new MemoryFinanceStore();
       let id = 0;
       const interpret = vi.fn(async () => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "40.00", currency: "GHS", category: "Savings", description: "QA r16 savings", date: null, payment_method: null, notes: null }] }) as InterpretedAction);
@@ -90,11 +92,15 @@ describe("the chat reply for money put into Savings", () => {
         createId: () => `7a1b2c3d-9191-4191-8191-${String(++id).padStart(12, "0")}`,
         createActionId: () => `card-${++id}`,
       };
-      const reply = await handleProfileTurn(profile(42), { text: "QA r16 savings 40", clientId: "6f0a3c2e-6161-4161-8161-000000000016" }, deps);
-      const rows = (await store.listTransactions("42")).filter((row) => row.status === "active");
-      expect(rows).toMatchObject([{ category: "Savings", amount: "40.00" }]);
-      expect(voice).toHaveBeenCalled();
-      expect(voice.mock.calls[0][0].draft).not.toMatch(SPENDING_WORDS);
+      const active = async () => (await store.listTransactions("42")).filter((row) => row.status === "active");
+      const card = await handleProfileTurn(profile(42), { text: "QA r16 savings 40", clientId: "6f0a3c2e-6161-4161-8161-000000000016" }, deps);
+      expect(card.actionId).toBeTruthy();
+      expect(card.text).toMatch(/^Save this\?\nPut aside: GH₵40\.00 · Savings/);
+      expect(card.text).not.toMatch(SPENDING_WORDS);
+      expect(await active()).toEqual([]);
+      const reply = await handleProfileTurn(profile(42), { decision: "confirm", actionId: card.actionId!, clientId: "6f0a3c2e-6161-4161-8161-000000000017" }, deps);
+      expect(await active()).toMatchObject([{ category: "Savings", amount: "40.00" }]);
+      expect(voice).not.toHaveBeenCalled();
       expect(reply.text).toMatch(/put aside/i);
       expect(reply.text).not.toMatch(SPENDING_WORDS);
     });
@@ -104,14 +110,15 @@ describe("the chat reply for money put into Savings", () => {
     const store = new MemoryFinanceStore();
     const action = (date: string) => ({ type: "create_transaction" as const, explicit: true, transactions: [{ transaction_type: "expense" as const, amount: "40.00", currency: "GHS", category: "Savings", description: "QA r16 savings", date, payment_method: "", notes: "" }] });
     const ctx = (confirm: "auto" | "always", n: number) => ({ profile: profile(42), store, now: NOW, updateId: n, chatId: 100, confirmTransactions: confirm, pendingTtlMs: 60_000, createId: () => `3f2a1c4e-1111-4111-8111-00000000001${n}`, createActionId: () => `actionid${n}` });
-    const done = await handleAction(action("2026-10-11"), ctx("auto", 1));
-    const doneText = done.kind === "text" ? done.text : "";
-    expect(doneText).toContain("Put aside");
-    expect(doneText).not.toMatch(SPENDING_WORDS);
-    const card = await handleAction(action("2026-10-11"), ctx("always", 2));
+    // Every log shows the Save this? card first, whatever the confirm setting; Confirm gives the saved line.
+    const card = await handleAction(action("2026-10-11"), ctx("auto", 1));
+    expect(card.kind).toBe("confirm");
     const cardText = "text" in card ? card.text : "";
     expect(cardText).toContain("Put aside");
     expect(cardText).not.toMatch(SPENDING_WORDS);
+    const done = await decidePending({ decision: "confirm", actionId: "actionId" in card ? card.actionId : "", chatId: "100" }, ctx("auto", 1));
+    expect(done.text).toContain("Put aside");
+    expect(done.text).not.toMatch(SPENDING_WORDS);
     const record = { transactionId: "t", userId: "42", type: "expense" as const, amount: "40.00", currency: "GHS", category: "Savings", description: "QA r16 savings", transactionDate: "2026-10-11", paymentMethod: "", notes: "", status: "active" as const, sourceUpdateId: "u", createdAt: NOW.toISOString(), updatedAt: NOW.toISOString(), rowNumber: 2 };
     const two = formatSaved([record, { ...record, transactionId: "u", category: "Investment" }], "2026-10-11");
     expect(two).not.toMatch(SPENDING_WORDS);

@@ -45,7 +45,7 @@ export function userFacingError(error: unknown): string {
     if (error.code === "timeout") return "That took too long to understand. Please try again.";
     if (error.code === "account") return AI_ACCOUNT_TEXT;
     if (error.code === "unavailable") return "My thinking is running slow right now. Try again in a minute; nothing was saved.";
-    return "I couldn't read that reliably. Please rephrase with the amount and what it was for.";
+    return UNREAD_TEXT;
   }
   if (error instanceof DatabaseError) return "The ledger is temporarily unavailable. If I didn't confirm a result, it wasn't saved.";
   if (error instanceof ConfigError) return "The assistant isn't fully configured yet.";
@@ -74,19 +74,15 @@ export function localGreeting(text: string): string | null {
   return null;
 }
 
-export function looksLikeTransaction(text: string): boolean {
-  return /\d|\b(spent|spend|spending|paid|received|earned|income|expense|budget|saved)\b|gh[c₵]|ghs|₵/i.test(text);
-}
+/** Said when the model's answer couldn't be read, even on a second try: never a dead end. */
+export const UNREAD_TEXT = "Sorry, I didn't catch that. Try something like 'lunch 25' or 'received 100'.";
 
 export function conversationalFallback(text: string, currency: string): string {
   // "Spent loads on lunch": everything but the amount was clear, so say that's what to fix.
   if (isSpendWithoutAmount(text)) {
     return `I couldn't read the amount. Write it with a number, like "${exampleSpend(currency)}".`;
   }
-  if (looksLikeTransaction(text)) {
-    return "I couldn't read that reliably. Please rephrase with the amount and what it was for.";
-  }
-  return CAPABILITY_TEXT;
+  return UNREAD_TEXT;
 }
 
 export function safeClarification(question: string): string {

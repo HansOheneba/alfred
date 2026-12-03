@@ -1,19 +1,23 @@
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
-import { executeConfirmed, handleAction, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
+import { executeConfirmed, handleAction, settleBeforeLog, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { AHEAD_NOT_SAVED } from "@/lib/finance/said-day";
 import { offeredActions, pendingPayloadSchema, type FinanceAction } from "@/lib/finance/schemas";
 import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
 import type { FinanceStore } from "@/lib/finance/store";
 import { remember } from "@/lib/learning/log";
+import type { InlineButton } from "@/lib/telegram/client";
 
-/** How a confirmation settled, with a receipt for each payment it wrote. */
-export type Settled = { text: string; context?: ConversationContext; receipts?: SaveReceipt[] };
+/**
+ * How a confirmation settled, with a receipt for each payment it wrote. `actionId` is a new card the
+ * answer led to (the new log's card after "Save it or drop it?"), shown on the same reply.
+ */
+export type Settled = { text: string; context?: ConversationContext; receipts?: SaveReceipt[]; actionId?: string; buttons?: InlineButton[][] };
 
 export type Decision = "confirm" | "cancel";
 
-const CONFIRM = /^(?:y|yes|yeah|yep|yup|ok|okay|sure|confirm|confirmed|go ahead|do it|save it|correct|yes,? last year)$/;
-const CANCEL = /^(?:n|no|nope|nah|cancel|stop|don't|dont|never ?mind|no,? it's coming up)$/;
+const CONFIRM = /^(?:y|yes|yeah|yep|yup|ok|okay|sure|confirm|confirmed|go ahead|do it|save|save it|correct|yes,? last year)$/;
+const CANCEL = /^(?:n|no|nope|nah|cancel|stop|don't|dont|never ?mind|drop|drop it|no,? it's coming up)$/;
 
 /** A short typed reply that answers an open confirmation, or null for anything else. */
 export function typedDecision(text: string): Decision | null {
@@ -63,6 +67,23 @@ export async function decidePending(
     const items = (raw as { items?: { bankMessageId?: string }[] } | null)?.items ?? [];
     await remember(ctx.learning, (log) => log.correction({ ownerId: ctx.profile.profileId, bankMessageId: items[0]?.bankMessageId ?? null,
       kind: input.decision === "confirm" ? "yes" : "reject", userText: null, proposed: items, final: input.decision === "confirm" ? items : null }));
+  }
+  // "Save it or drop it?" about an open log card: either answer goes on to the new log's card.
+  if (pending.actionType === "before_log") {
+    const asked = pendingPayloadSchema.safeParse(raw);
+    if (!asked.success || asked.data.type !== "before_log") {
+      await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" }, ctx.profile.profileId);
+      return { text: "That question is no longer valid. Nothing was changed." };
+    }
+    await ctx.store.updatePendingAction(pending.actionId, { status: "processing" }, ctx.profile.profileId);
+    try {
+      const settled = await settleBeforeLog(asked.data, input.decision, ctx);
+      await ctx.store.updatePendingAction(pending.actionId, { status: input.decision === "confirm" ? "completed" : "cancelled" }, ctx.profile.profileId);
+      return settled;
+    } catch (error) {
+      await ctx.store.updatePendingAction(pending.actionId, { status: "pending" }, ctx.profile.profileId).catch(() => undefined);
+      throw error;
+    }
   }
   if (input.decision === "cancel") {
     await ctx.store.updatePendingAction(pending.actionId, { status: "cancelled" }, ctx.profile.profileId);

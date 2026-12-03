@@ -1,5 +1,5 @@
 import { dropRepeatedName, dropStockOpener } from "./name-once";
-import { amountOverLimit, amountsSaid, everyAmountSaid } from "@/lib/conversation/amounts-said";
+import { amountOverLimit, amountsSaid } from "@/lib/conversation/amounts-said";
 import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import type { Channel } from "@/lib/ai/persona";
@@ -35,10 +35,10 @@ import {
 import { crisisReply, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { asksAboutAccounts, attentionLine, interpretWithContext, type ChatCue } from "@/lib/finance/context";
 import { dateOf } from "@/lib/finance/said-day";
-import { simpleLog, simpleLogAction, type SimpleLog } from "@/lib/finance/simple-log";
+import { incomeFor, incomePurpose, simpleIncome, simpleIncomeAction, simpleLog, simpleLogAction, type SimpleIncome, type SimpleLog } from "@/lib/finance/simple-log";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
-import { answerTypedDecision, decidePending, latestOpenPending, typedDecision } from "@/lib/finance/pending";
+import { answerTypedDecision, decidePending, latestOpenPending, typedDecision, type Settled } from "@/lib/finance/pending";
 import { actionsOf, offeredActions, type FinanceAction, type InterpretedAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { ConversationContext } from "@/lib/finance/conversation";
@@ -50,7 +50,7 @@ import { logError, logInfo } from "@/lib/log";
 import { aboutForPrompt, type NotebookStore } from "@/lib/notebook/store";
 import { notesForPrompt, type PeopleStore } from "@/lib/people/store";
 import type { InlineButton } from "@/lib/telegram/client";
-import { localGreeting } from "@/lib/telegram/messages";
+import { formatMoneyAmount, localGreeting } from "@/lib/telegram/messages";
 import { capMinor } from "@/lib/finance/amount-cap";
 import { canonicalizeAmount, overLimitReply, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
@@ -149,7 +149,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ? decision && confirmation.pending ? await decidePending({ decision, actionId: confirmation.pending.actionId, chatId: String(ctx.chatId) }, ctx) : null
       : await answerTypedDecision(text, ctx)
     : null;
-  if (settled) return ordinaryReply({ kind: "text", text: settled.text, context: settled.context, receipts: settled.receipts, ...(confirmation.onlyShown && confirmation.pending ? { settledActionId: confirmation.pending.actionId } : {}) });
+  if (settled) return ordinaryReply({ ...settledReply(settled), ...(confirmation.onlyShown && confirmation.pending ? { settledActionId: confirmation.pending.actionId } : {}) });
   // A "yes" to Alfred's reading of this payment confirms that reading only.
   if (noticeFocus?.requiresPurpose && decision && !options.newTopic) {
     const proposal = await openLabelProposal(ctx, noticeFocus.bankMessageId);
@@ -198,6 +198,9 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // Going through the Accounts page's Needs attention list: the group Alfred just asked about, and the rest.
   const sort = noticeFocus === undefined && !options.newTopic ? await openSortGroups(ctx.sorting, deps.messages, ctx.profile.profileId, options.excludeClientId) : null;
   if (sort && SKIP_GROUP.test(text.trim())) return ordinaryReply(await askSortGroup(ctx, sort, true));
+  // Money in is read by rules, without the model: asked what it was for first when the message doesn't say.
+  const moneyIn = noticeFocus === undefined && !waiting?.current && !sort ? await incomeTurn(text, ctx, deps, options, categories) : null;
+  if (moneyIn) return ordinaryReply(moneyIn);
   const acknowledgement = !waiting?.current ? closedNoticeAcknowledgement(text) : null;
   if (noticeFocus !== undefined && acknowledgement) {
     return keepNoticeFocus({ kind: "text", text: acknowledgement, intent: "chat:other" }, true);
@@ -262,8 +265,6 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     },
   });
   let { action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(text));
-  // What the person agreed to, for telling which amounts came from them.
-  let agreed = text;
   // The message as the model last read it.
   let read = text;
   // A "yes" to a question Alfred asked in plain words has no saved confirmation to settle.
@@ -273,7 +274,6 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     if (asked) {
       read = `Yes, go ahead with what you asked: "${asked}"${text.trim().length > 12 ? ` (${text.trim()})` : ""}`;
       ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(read)));
-      agreed = `${asked} ${text}`;
       // Still a yes with nothing to settle: point that out once, so it becomes what was offered, not a dead end.
       if (isConfirmation(action)) ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NO_CARD_NOTE})`)));
     }
@@ -286,8 +286,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     logInfo("amount_over_limit", { userId: ctx.profile.profileId });
     return ordinaryReply({ kind: "text", text: overLimitReply(ctx.profile.currency, /\bbudget/i.test(text)), intent: "chat:over_limit" });
   }
-  // An amount and an item is a spend: it's saved, never answered as chat. One whose item names a category
-  // is taken now; any other gets the slip check's second reading first, then is saved under Misc like the
+  // An amount and an item is a spend: it gets its card, never a chat answer. One whose item names a category
+  // is taken now; any other gets the slip check's second reading first, then goes on a card under Misc like the
   // model's own Misc saves, so the same kind of message is handled the same way every time.
   // "spent 18 on QA r12 undo" says plainly it's a spend, so no other reading of it (an undo, a delete) wins.
   const named = noticeFocus === undefined && !waiting?.current ? simpleLog(text, ctx.profile.currency, categories) : null;
@@ -387,13 +387,39 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   const purposeDetail = focused ? await earlierFocusedPurpose(deps.messages, ctx.profile.profileId, focused, text, options.excludeClientId, categories) : null;
   const parts: TurnReply[] = [];
   for (const item of actions) {
-    // Saves straight away only when every amount is one they typed; after a closed notice it always asks.
-    const confirmed = item.type === "create_transaction"
-      ? { ...item, explicit: !allowedIndependent && everyAmountSaid(item.transactions.map((draft) => draft.amount), agreed) }
-      : item;
-    parts.push(await perform(confirmed, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort, unread }));
+    // Every save shows a Confirm / Cancel card; nothing here writes one straight away.
+    parts.push(await perform(item, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort, unread }));
   }
   return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId));
+}
+
+/** Stored with "What was the GH₵10.00 for?", so the next message is read as its answer. */
+const INCOME_ASK = "income:ask";
+
+/**
+ * "I received 10" asks what it was for; the answer ("gift") becomes its name and category on a
+ * Confirm / Cancel card. "Salary 3000" or "received 500 from a client" already says, so its card shows
+ * at once. All of it is read by rules, so no model call is made. Null for anything else.
+ */
+async function incomeTurn(text: string, ctx: ActionContext, deps: TurnDeps, options: TurnOptions, categories: readonly CategoryRecord[]): Promise<TurnReply | null> {
+  const income = simpleIncome(text, ctx.profile.currency, categories);
+  if (income && !income.named) {
+    return { kind: "text", text: `What was the ${formatMoneyAmount(income.amount, income.currency)} for?`, intent: INCOME_ASK };
+  }
+  if (income) return incomeCard(income, ctx);
+  if (!deps.messages || options.newTopic || typedDecision(text)) return null;
+  const recent = (await deps.messages.listRecent(ctx.profile.profileId, 6)).filter((item) => !options.excludeClientId || item.clientId !== options.excludeClientId);
+  const asked = recent.at(-1);
+  const before = recent.at(-2);
+  if (asked?.role !== "assistant" || asked.intent !== INCOME_ASK || before?.role !== "user") return null;
+  const purpose = incomePurpose(text);
+  const earlier = purpose ? simpleIncome(before.body, ctx.profile.currency, categories) : null;
+  return earlier && purpose ? incomeCard({ ...earlier, ...incomeFor(purpose, categories) }, ctx) : null;
+}
+
+async function incomeCard(income: SimpleIncome, ctx: ActionContext): Promise<TurnReply | null> {
+  const action = simpleIncomeAction(income);
+  return action ? { ...(await handleAction(action, ctx)), intent: "create_transaction" } : null;
 }
 
 /** Said in place of a reply that claimed a save the database never confirmed. */
@@ -502,7 +528,7 @@ async function confirmationAfterBoundary(deps: TurnDeps, ctx: ActionContext, opt
   const matching = (await ctx.store.listPendingActions(ctx.profile.profileId)).filter(pending => {
     // A proposal is shown under a bank:label message and an offer under a plain question, so neither type is the
     // message's intent; the same-turn check below still binds them.
-    if (pending.userId !== ctx.profile.profileId || pending.chatId !== String(ctx.chatId) || pending.status !== "pending" || pending.actionType === "account_rule_command" || Date.parse(pending.expiresAt) <= ctx.now.getTime() || !(intents.includes(pending.actionType) || pending.actionType === "label_payments" || pending.actionType === "offer")) return false;
+    if (pending.userId !== ctx.profile.profileId || pending.chatId !== String(ctx.chatId) || pending.status !== "pending" || pending.actionType === "account_rule_command" || Date.parse(pending.expiresAt) <= ctx.now.getTime() || !(intents.includes(pending.actionType) || pending.actionType === "label_payments" || pending.actionType === "offer" || pending.actionType === "before_log")) return false;
     try {
       const payload = JSON.parse(pending.payloadJson) as { type?: unknown; originUpdateId?: unknown };
       return payload.type === pending.actionType && payload.originUpdateId === origin;
@@ -846,7 +872,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   if (action.type === "answer_confirmation") {
     if (!turn.pending) return { kind: "text", text: "There's nothing waiting for a yes or no right now. What would you like me to do?", intent: "answer_confirmation" };
     const decided = await decidePending({ decision: action.decision, actionId: turn.pending, chatId: null }, ctx);
-    return { kind: "text", text: decided.text, context: decided.context, receipts: decided.receipts, intent: "answer_confirmation" };
+    return { ...settledReply(decided), intent: decided.actionId ? "create_transaction" : "answer_confirmation" };
   }
   const delivery = await handleAction(action, { ...ctx, conversation: turn.context });
   // An answer built from lookups is kept as the model wrote it: the voice only sees the snapshot and would undo it.
@@ -875,6 +901,12 @@ function stateLines(turn: Turn): string[] {
     ...(turn.cue.attention && asked ? [attentionLine(turn.cue.attention)] : []),
     ...turn.open,
   ];
+}
+
+/** A settled card as a reply: a new card when the answer led to one (the new log after "Save it or drop it?"). */
+function settledReply(settled: Settled): TurnReply {
+  const shared = { text: settled.text, context: settled.context, receipts: settled.receipts, ...(settled.buttons ? { buttons: settled.buttons } : {}) };
+  return settled.actionId ? { kind: "confirm", actionId: settled.actionId, ...shared, intent: "create_transaction" } : { kind: "text", ...shared };
 }
 
 /** Several replies as one message: texts in order, the last buttons and confirmation win. */

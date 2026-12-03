@@ -5,6 +5,7 @@ import { talksOfSaving, voiceDelivery } from "@/lib/ai/voice";
 import { chatSlip, converse } from "@/lib/conversation/turn";
 import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import { profile } from "./helpers";
 
@@ -49,14 +50,16 @@ describe("talk of saving in a chat reply", () => {
 });
 
 describe("a chat reply that says it saved, or makes up a total", () => {
-  it("reads the message again, so the spend is really saved", async () => {
+  it("reads the message again, so the spend gets its real card", async () => {
     const { store, ctx, messages } = setup();
     const interpret = vi.fn()
       .mockResolvedValueOnce(chat("Got it. Nothing's been saved for the GH₵7.00 gum yet, so say the word and I'll record it."))
       .mockResolvedValueOnce(gum);
-    await converse("spent 7 on gum", ctx, { store, messages, interpret, createId: ctx.createId }, { channel: "web" });
+    const card = await converse("spent 7 on gum", ctx, { store, messages, interpret, createId: ctx.createId }, { channel: "web" });
     expect(interpret).toHaveBeenCalledTimes(2);
     expect(interpret.mock.calls[1][0].text).toContain("Note from the app, not the person");
+    expect(card.kind).toBe("confirm");
+    if (card.kind === "confirm") await decidePending({ decision: "confirm", actionId: card.actionId, chatId: null }, ctx);
     expect((await store.listTransactions(ctx.profile.profileId)).map((row) => row.description)).toEqual(["Gum"]);
   });
 

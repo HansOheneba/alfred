@@ -140,11 +140,16 @@ describe("web chat refresh outcomes", () => {
     expect(interpret).toHaveBeenCalledTimes(1);
   });
 
-  it("marks a recorded transaction, preserves that metadata on retry and never writes a duplicate", async () => {
+  it("marks a transaction recorded on Confirm, preserves that metadata on retry and never writes a duplicate", async () => {
     const store = new MemoryFinanceStore();
     const interpret = vi.fn(async () => transaction);
     const context = deps(store, { interpret });
-    const input = { text: "Spent 12 on fictional lunch", clientId: "synthetic-record-turn" };
+    const card = await handleProfileTurn(profile(), { text: "Spent 12 on fictional lunch", clientId: "synthetic-record-turn" }, context);
+    // The log is a card: nothing is written until Confirm.
+    expect(card.actionId).toBe("synthetic-action-1");
+    expect(card.ledgerChanged).toBe(false);
+    expect(await store.listTransactions("42")).toHaveLength(0);
+    const input = { decision: "confirm" as const, actionId: card.actionId!, clientId: "synthetic-record-confirm" };
     const first = await handleProfileTurn(profile(), input, context);
     const replay = await handleProfileTurn(profile(), input, context);
     expect(first.ledgerChanged).toBe(true); expect(replay.ledgerChanged).toBe(true);
@@ -154,12 +159,12 @@ describe("web chat refresh outcomes", () => {
     expect(interpret).not.toHaveBeenCalled();
   });
 
-  it("refreshes after recovering a failed turn whose finance write committed before message saving failed", async () => {
+  it("refreshes after recovering a failed Confirm whose finance write committed before message saving failed", async () => {
     const store = new MemoryFinanceStore();
     const writes = vi.spyOn(store, "appendTransaction");
     const messages = new MemoryMessageLog();
     const append = messages.append.bind(messages);
-    let failAssistant = true;
+    let failAssistant = false;
     vi.spyOn(messages, "append").mockImplementation(async message => {
       if (message.role === "assistant" && failAssistant) {
         failAssistant = false;
@@ -168,7 +173,10 @@ describe("web chat refresh outcomes", () => {
       return append(message);
     });
     const context = deps(store, { messages, interpret: async () => transaction });
-    const input = { text: "Spent 12 on fictional lunch", clientId: "synthetic-recovery-turn" };
+    const card = await handleProfileTurn(profile(), { text: "Spent 12 on fictional lunch", clientId: "synthetic-recovery-turn" }, context);
+    expect(writes).not.toHaveBeenCalled();
+    failAssistant = true;
+    const input = { decision: "confirm" as const, actionId: card.actionId!, clientId: "synthetic-recovery-confirm" };
     await expect(handleProfileTurn(profile(), input, context)).rejects.toThrow("Synthetic interruption");
     expect(await store.listTransactions("42")).toHaveLength(1);
     expect(writes).toHaveBeenCalledTimes(1);

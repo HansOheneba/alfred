@@ -28,7 +28,7 @@ import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice,
 import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
 import { newActionId, newTransactionId } from "@/lib/finance/ids";
-import { AHEAD_ANSWERS, PLAIN_ANSWERS } from "@/lib/finance/said-day";
+import { AHEAD_ANSWERS, OPEN_CARD_ANSWERS, PLAIN_ANSWERS } from "@/lib/finance/said-day";
 import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/schemas";
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
 import { trackTurnData } from "@/lib/conversation/turn-data";
@@ -416,7 +416,7 @@ async function answerDecision(
   const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx);
   // Their answer reads as the button they tapped: "No, it's coming up" on a card about a day still to come.
   const card = await ctx.store.getPendingAction(input.actionId, ctx.profile.profileId);
-  const answers = card?.payloadJson.includes(`"ahead":true`) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
+  const answers = card?.actionType === "before_log" ? OPEN_CARD_ANSWERS : card?.payloadJson.includes(`"ahead":true`) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
   const result = stale
     ? { ...(await decidePending({ decision: "cancel", actionId: input.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx)), text: STALE_CARD }
     : await decidePending({ ...input, chatId: String(STUDIO_CHAT_ID) }, ctx);
@@ -434,13 +434,16 @@ async function answerDecision(
       body: result.text,
       channel: "web",
       clientId,
+      // The answer to "Save it or drop it?" shows the new log's card, which a typed yes can answer too.
+      intent: result.actionId ? "create_transaction" : undefined,
       ledgerChanged: ledgerChanged(),
       receipts: result.receipts,
     });
   }
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
-  return { ...result, messages };
+  const { buttons, ...settled } = result;
+  return { ...settled, messages, ...(buttons ? { choices: chatChoices(buttons) } : {}) };
 }
 
 export function createStudioDeps(settings: StudioSettings): StudioDeps {
