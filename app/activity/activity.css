@@ -17,8 +17,9 @@
 .alfred-activity .field input::-webkit-search-cancel-button{display:none}
 .alfred-activity .field .clear{display:grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--line-strong);color:var(--surface);font-size:12px}
 .alfred-activity .cancel{font-size:14px;line-height:20px;font-weight:500;color:var(--accent)}
-.alfred-activity .chips{display:flex;gap:8px}
-.alfred-activity .chips button{padding:7px 15px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:12px;line-height:16px;font-weight:500;transition:background .2s,color .2s,transform .15s var(--ease-out,ease-out)}
+.alfred-activity .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.alfred-activity .chips::-webkit-scrollbar{display:none}
+.alfred-activity .chips button{flex:none;white-space:nowrap;padding:7px 15px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:12px;line-height:16px;font-weight:500;transition:background .2s,color .2s,transform .15s var(--ease-out,ease-out)}
 .alfred-activity .chips button:active{transform:scale(.96)}
 .alfred-activity .chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 

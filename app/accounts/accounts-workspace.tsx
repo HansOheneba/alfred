@@ -203,7 +203,7 @@ export function AccountsWorkspace({ state, dispatch, mode, availability = "ready
         {statusFilter ? <FilterChip label={`Status: ${movementStatusLabel(statusFilter as CashMovement["status"])}`} clear={() => changeFilters({ status: "" })} /> : null}
         {filters.start || filters.end ? <FilterChip label={`${filters.start ? readableMovementDay(filters.start) : "Any date"} – ${filters.end ? readableMovementDay(filters.end) : "Any date"}`} clear={() => changeFilters({ start: "", end: "" })} /> : null}
         {filters.category ? <FilterChip label={`Category: ${filters.category}`} clear={() => changeFilters({ category: "" })} /> : null}
-        {filters.type !== "all" ? <FilterChip label={filters.type === "expense" ? "Expenses" : "Income"} clear={() => changeFilters({ type: "all" })} /> : null}
+        {filters.type !== "all" ? <FilterChip label={filters.type === "expense" ? "Expenses" : filters.type === "aside" ? "Savings & investments" : "Income"} clear={() => changeFilters({ type: "all" })} /> : null}
         {filters.currency ? <FilterChip label={filters.currency} clear={() => changeFilters({ currency: "" })} /> : null}
         {filters.sort !== "date-desc" ? <FilterChip label={filters.sort === "date-asc" ? "Oldest first" : filters.sort === "amount-desc" ? "Largest first" : "Smallest first"} clear={() => changeFilters({ sort: "date-desc" })} /> : null}
         <button type="button" className={buttonClassName({ variant: "ghost", size: "sm" })} onClick={() => changeFilters({ ...emptyActivityFilters })}>Clear all</button>

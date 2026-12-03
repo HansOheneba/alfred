@@ -17,13 +17,13 @@ import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { Icon } from "@/app/onboarding/parts";
 import { dayNet, type LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
+import type { ActivityShow } from "@/lib/web/activity-handoff";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 import { useSearchApi } from "./search-api";
 import { askHref, LoggedToast, SavedToast, LogOption, matchCount, useSearchLog } from "./search-log";
 import "./activity.css";
 
-type Show = "all" | "expense" | "income";
-type Query = { type: Show; categories: string[]; paid: string[]; search: string };
+type Query = { type: ActivityShow; categories: string[]; paid: string[]; search: string };
 type List = { rows: LedgerRow[]; total: number; nextCursor: string | null };
 /** One month's money in and out, in minor units, keyed "YYYY-MM". */
 export type ActivityMonth = { month: string; income: number; spent: number; aside?: number };
@@ -31,6 +31,8 @@ export type ActivityMonth = { month: string; income: number; spent: number; asid
 export type ActivityWhere = Record<string, { category: string; minor: number }[]>;
 
 const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
+/** The kinds of payment the Show chips narrow to, after All. */
+const SHOWN = [["expense", "Spending"], ["aside", "Savings & investments"], ["income", "Income"]] as const satisfies readonly (readonly [ActivityShow, string])[];
 /** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
 const editable = (row: LedgerRow) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
 const method = (row: LedgerRow) => row.paymentMethod.trim() || "Manual / cash";
@@ -266,7 +268,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
         </div>
 
         <div className="chips" role="group" aria-label="Show">
-          {([["all", "All"], ["expense", "Spending"], ["income", "Income"]] as const).map(([value, label]) => (
+          {([["all", "All"], ...SHOWN] as const).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={query.type === value} onClick={() => setQuery((current) => ({ ...current, type: value }))}>{label}</button>
           ))}
         </div>
@@ -588,7 +590,7 @@ function Filters({ query, categories, methods, popover, anchor, onClose, onApply
       <fieldset>
         <legend>Show</legend>
         <div className="pick">
-          {([["all", "Everything"], ["expense", "Spending"], ["income", "Income"]] as const).map(([value, label]) => (
+          {([["all", "Everything"], ...SHOWN] as const).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={draft.type === value} onClick={() => setDraft({ ...draft, type: value })}>{label}</button>
           ))}
         </div>

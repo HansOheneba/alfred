@@ -12,6 +12,7 @@ import { readDurableTracked } from "./durable-tracked";
 import { chosenTracked, trackedCards } from "@/lib/finance/budget-offer";
 import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import { buildOverviewSummary } from "./overview-summary";
+import { ACTIVITY_SHOWS } from "./activity-handoff";
 import { filterOverviewTransactions, OVERVIEW_PAGE_SIZE, paymentLabel, overviewTransactionQueryKey, type OverviewTransactionPage, type OverviewTransactionQuery } from "./overview-transactions";
 import { durableDisplayEnabled, DurableDisplayUpdating, type DurableBundle } from "@/lib/finance/accounting/durable-read";
 import { readDurableOverview, readDurableOverviewPage, overviewSummaryFromFacts, type DurableOverviewFacts } from "./durable-overview";
@@ -24,7 +25,7 @@ import { logError } from "@/lib/log";
 const querySchema = z.strictObject({
   preset: z.enum(["this_month", "last_month", "last_3_months", "last_6_months", "this_year", "all"]),
   category: z.string().trim().min(1).max(40).nullable(),
-  filters: z.strictObject({ search: z.string().max(200), type: z.enum(["all", "expense", "income"]), category: z.string().min(1).max(40), sort: z.enum(["date-desc", "date-asc", "amount-desc", "amount-asc"]) }),
+  filters: z.strictObject({ search: z.string().max(200), type: z.enum(ACTIVITY_SHOWS), category: z.string().min(1).max(40), sort: z.enum(["date-desc", "date-asc", "amount-desc", "amount-asc"]) }),
   categories: z.array(z.string().trim().min(1).max(40)).max(40).optional(),
   paid: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
 });

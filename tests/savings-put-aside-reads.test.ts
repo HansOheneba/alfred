@@ -68,8 +68,9 @@ describe("money put aside on the reads the first pass missed", () => {
   it("Activity 'Spending' filter (tx_type=expense), in-memory", () => {
     const rows = filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "all", sort: "date-desc" });
     expect(rows.map(item => item.category)).toEqual(["Food"]);
-    // Picking Savings itself still lists it.
-    expect(filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "Savings", sort: "date-desc" }).map(item => item.category)).toEqual(["Savings"]);
+    // Savings lives under Savings & investments, even when it is the category picked.
+    expect(filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "Savings", sort: "date-desc" })).toEqual([]);
+    expect(filterOverviewTransactions(toLedgerRows(records), { search: "", type: "aside", category: "Savings", sort: "date-desc" }).map(item => item.category)).toEqual(["Savings"]);
   });
 
   it("Activity 'Spending' filter (tx_type=expense), durable page SQL", async () => {
@@ -79,14 +80,14 @@ describe("money put aside on the reads the first pass missed", () => {
     expect(bundle.data.rows.map(item => item.category)).toEqual(["Food"]);
   });
 
-  it("Activity 'Spending' with Savings picked in the filter sheet lists it, the same on both reads", async () => {
+  it("Activity 'Savings & investments' with Savings picked in the filter sheet lists it, the same on both reads", async () => {
     await seed(records);
     for (const categories of [["Savings"], ["Savings", "Food"]]) {
-      const memory = filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "all", sort: "amount-desc" }, { categories });
-      const query = { preset: "all" as const, category: null, filters: { search: "", type: "expense" as const, category: "all", sort: "amount-desc" as const }, categories };
+      const memory = filterOverviewTransactions(toLedgerRows(records), { search: "", type: "aside", category: "all", sort: "amount-desc" }, { categories });
+      const query = { preset: "all" as const, category: null, filters: { search: "", type: "aside" as const, category: "all", sort: "amount-desc" as const }, categories };
       const bundle = (await db.query<{ bundle: { data: { rows: { category: string }[]; total: number } } }>(DURABLE_OVERVIEW_PAGE_SQL, [OWNER, "accounting-display-v1", "GHS", TODAY, JSON.stringify(durableOverviewOptions(TODAY, query))])).rows[0].bundle;
-      expect(memory.map(item => item.category)).toEqual(categories);
-      expect(bundle.data.rows.map(item => item.category)).toEqual(categories);
+      expect(memory.map(item => item.category)).toEqual(["Savings"]);
+      expect(bundle.data.rows.map(item => item.category)).toEqual(["Savings"]);
       expect(bundle.data.total).toBe(memory.length);
     }
   });
