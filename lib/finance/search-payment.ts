@@ -1,3 +1,5 @@
+import { categoryInWords } from "@/lib/finance/categories";
+import { vagueWord, type AskedMerchant } from "@/lib/finance/merchants";
 import { simpleIncome, simpleIncomeAction, simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -8,14 +10,17 @@ export type SearchPayment = { type: "income" | "expense"; item: string; amount: 
 /**
  * What Activity's search can offer to log: only a clear amount with a clear
  * item (a spend whose category chat's rules know) or clear money in. Anything
- * unsure stays a search.
+ * unsure stays a search. A vague word ("shop 20") goes under the answer they
+ * gave chat's question about it, or else only a category its own word names.
  */
-export function searchPayment(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = []): SearchPayment | null {
+export function searchPayment(text: string, ownCurrency: string, custom: readonly CategoryRecord[] = [], answered: (word: AskedMerchant) => string | null = () => null): SearchPayment | null {
   const income = simpleIncome(text, ownCurrency);
   if (income) return { type: "income", ...income };
   const spend = simpleLog(text, ownCurrency, custom);
-  if (!spend?.category) return null;
-  return { type: "expense", item: spend.item, amount: spend.amount, currency: spend.currency, category: spend.category };
+  const vague = spend && vagueWord(spend.item, custom);
+  const category = vague ? answered(vague) ?? categoryInWords(spend.item, "expense", custom) : spend?.category;
+  if (!spend || !category) return null;
+  return { type: "expense", item: spend.item, amount: spend.amount, currency: spend.currency, category };
 }
 
 /** The same create_transaction chat would send for it. */

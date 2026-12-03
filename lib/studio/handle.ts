@@ -335,8 +335,11 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
   const payload = pending?.userId === ctx.profile.profileId && pending.actionType === "create_transaction" && pending.status === "pending"
     ? pendingPayloadSchema.safeParse((() => { try { return JSON.parse(pending.payloadJson) as unknown; } catch { return null; } })()) : null;
   const drafts = payload?.success && payload.data.type === "create_transaction" ? payload.data.transactions : null;
+  // The answer is for the payment the card asked about; a card from before that was noted files every spend.
+  const asked = payload?.success && payload.data.type === "create_transaction" ? payload.data.asked : undefined;
+  const answers = (draft: NonNullable<typeof drafts>[number], index: number) => asked === undefined ? draft.transactionType === "expense" : index === asked;
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
-  const name = drafts?.find((draft) => draft.transactionType === "expense")?.description ?? "That payment";
+  const name = drafts?.find(answers)?.description ?? "That payment";
   let said: string, result: { text: string; receipts?: SaveReceipt[]; choices?: ChatChoice[][] };
   if (!pending || !drafts) {
     said = picked.category === ANOTHER_CATEGORY ? "Another category" : picked.category;
@@ -352,7 +355,7 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
     if (!category) result = { text: "Pick one of your spending categories. Nothing was saved yet." };
     else {
       ctx.progress?.("Saving that");
-      const filed = drafts.map((draft) => (draft.transactionType === "expense" ? { ...draft, category } : draft));
+      const filed = drafts.map((draft, index) => (answers(draft, index) ? { ...draft, category } : draft));
       await ctx.store.updatePendingAction(pending.actionId, { payloadJson: JSON.stringify({ ...JSON.parse(pending.payloadJson), transactions: filed }) }, ctx.profile.profileId);
       result = await decidePending({ decision: "confirm", actionId: pending.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx);
     }
