@@ -10,6 +10,7 @@ import { dispatchMessageNotifications } from "@/lib/notifications/messages";
 import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
 import { checkinSenders } from "@/lib/reminders/checkin-senders";
 import { deliverBudgetAlerts } from "@/lib/reminders/budget-alerts";
+import { deliverWeeklyLetters } from "@/lib/reminders/weekly-letter";
 import { createTelegramClient } from "@/lib/telegram/client";
 import { bankTextsOn } from "@/lib/bank/switch";
 export const maxDuration=60;
@@ -40,10 +41,15 @@ export async function POST(request:Request):Promise<Response> {
       logError("budget_alerts",new Error("Budget alerts could not complete."));
       return {sent:0};
     });
+    // Sunday 7 PM local: the week's letter in chat and its one push.
+    const weeklyLetters=await deliverWeeklyLetters({settings,now:new Date(),senders:checkinSenders(null),deadlineAt:Math.min(Date.now()+5_000,deadlineAt-30_000)}).catch(()=>{
+      logError("weekly_letters",new Error("Weekly letters could not complete."));
+      return {sent:0};
+    });
     const messages=await dispatchMessageNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,Math.min(20_000,deadlineAt-Date.now()-20_000))});
     const result=await dispatchScheduledNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,deadlineAt-Date.now())});
     await recordRecoveryCompletion(settings);
-    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
+    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,weeklyLetters:weeklyLetters.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
   }
   catch{
     if(settings)await recordRecoveryFailure(settings).catch(()=>undefined);

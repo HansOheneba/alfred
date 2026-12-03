@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { dismissOffer, setOfferedBudget } from "@/app/components/tracked-card";
 
 import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
+import type { WeeklyLetterCard as WeeklyLetterCardData } from "@/lib/reminders/comeback";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
@@ -56,6 +57,7 @@ type ServerMessage = {
   receiptsGone?: boolean;
   budgetOffer?: ThreadMessage["budgetOffer"];
   checkinAsk?: ThreadMessage["checkinAsk"];
+  weekly?: ThreadMessage["weekly"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -161,13 +163,15 @@ export function isSettledBy(cardId: string | null | undefined, pressed: unknown,
 }
 
 /**
- * Whether chat sends a message by itself when it opens. Only onboarding's first spend does: a short
- * spend the rules can read (so no link can make Alfred do anything else), and only while the
- * conversation is still empty, so it can never add to an account that's already in use.
+ * Whether chat sends a message by itself when it opens: always a short spend the rules can read, so
+ * no link can make Alfred do anything else. Onboarding's first spend goes only while the conversation
+ * is still empty. A usual spend tapped on a check-in (`asks`) goes any time, because it's sent asking
+ * for a Confirm card and nothing is saved until they confirm.
  */
-export function saysOnOpen(input: { text: string; currency: string; historyLoaded: boolean; sendingAllowed: boolean; messageCount: number }): boolean {
+export function saysOnOpen(input: { text: string; currency: string; historyLoaded: boolean; sendingAllowed: boolean; messageCount: number; asks?: boolean }): boolean {
   const text = input.text.trim();
-  if (!text || text.length > 80 || !input.currency || !input.historyLoaded || !input.sendingAllowed || input.messageCount > 0) return false;
+  if (!text || text.length > 80 || !input.currency || !input.historyLoaded || !input.sendingAllowed) return false;
+  if (input.messageCount > 0 && !input.asks) return false;
   return simpleLog(text, input.currency) !== null;
 }
 
@@ -218,6 +222,7 @@ export function ChatPanel({
   focusInput = false,
   justSavedIds = [],
   sayOnOpen = "",
+  sayAsks = false,
   backTo = null,
   fillMyself = false,
   today: formToday = "",
@@ -228,6 +233,8 @@ export function ChatPanel({
   backTo?: { href: string; label: string } | null;
   /** Onboarding's one-tap first spend: sent once as their first message, if the conversation is still empty. */
   sayOnOpen?: string;
+  /** A usual spend tapped on a check-in: sent once even into a conversation in use, asking for a Confirm card. */
+  sayAsks?: boolean;
   /** For the design preview: replies to treat as saved just now, so their lines count down. */
   justSavedIds?: string[];
   /** Their own currency: for the example to start with, and for "Fill it in myself". */
@@ -510,7 +517,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -534,6 +541,7 @@ export function ChatPanel({
             ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
             ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
+            ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -791,14 +799,16 @@ export function ChatPanel({
   const sendingAllowed = !sessionChanged && chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic);
   const saidOnOpen = useRef(false);
   useEffect(() => {
-    if (saidOnOpen.current || !saysOnOpen({ text: sayOnOpen, currency: profileCurrency ?? "", historyLoaded, sendingAllowed, messageCount: messages.length })) return;
+    if (saidOnOpen.current || !saysOnOpen({ text: sayOnOpen, currency: profileCurrency ?? "", historyLoaded, sendingAllowed, messageCount: messages.length, asks: sayAsks })) return;
     saidOnOpen.current = true;
     // Out of the address first, so a reload or the back button never sends it again.
     try { window.history.replaceState(window.history.state, "", "/chat"); } catch { /* The address just keeps it; the empty-conversation check still holds. */ }
-    submitText(sayOnOpen);
-    // submitText is this render's own; the facts above are what decide.
+    const said = sayOnOpen.trim();
+    // A usual spend asks with a Confirm card, however this account saves things it's told.
+    if (sayAsks) { if (!sending.current) void send({ text: said, ask: true }, said); } else submitText(sayOnOpen);
+    // submitText and send are this render's own; the facts above are what decide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sayOnOpen, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
+  }, [sayOnOpen, sayAsks, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
   const last = visibleMessages.at(-1);
   // Only the newest save can be undone from its line: Undo takes back the entry added last.
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
@@ -851,6 +861,7 @@ export function ChatPanel({
                     ) : message.receipts?.some((receipt) => receipt.budget) ? null : <div className="alfred-production-chat-bubble"><MessageText text={message.text} />{(message.cardExpired || (message.actionId && message.actionId !== liveActionId && !cardChoices(choices, message.actionId).length)) && !message.settled ? <p className="alfred-production-chat-notSaved">Not saved</p> : null}</div>}
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
+                    {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
@@ -880,7 +891,8 @@ export function ChatPanel({
           {showWelcome ? <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">{startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
           {showFollowUps && !choices.length && !revealing && last?.checkinAsk ? <CheckinKeepChips onAnswered={refreshThread} /> : null}
-          {showFollowUps && !choices.length && !revealing && !last?.checkinAsk ? <div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
+          {showFollowUps && !choices.length && !revealing && freshStartAsked(last) ? <FreshStartChips onAnswered={refreshThread} onCatchUp={() => pickSuggestion(CATCH_UP)} /> : null}
+          {showFollowUps && !choices.length && !revealing && !last?.checkinAsk && !freshStartAsked(last) ?<div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           <form key="alfred-composer" className="alfred-production-chat-composer" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); submitText(text); }}>
             <label className="sr-only" htmlFor="alfred-message">Message Alfred</label>
             <div className="alfred-production-chat-composerRow">
@@ -1152,6 +1164,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.receiptsGone ? { receiptsGone: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
+    ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
@@ -1185,6 +1198,47 @@ export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNulla
 }
 
 /** Yes or No to Alfred asking whether today's later check-ins should still come. No model call: the app answers. */
+const freshStartAsked = (message: ThreadMessage | undefined) => Boolean(message?.weekly && "fresh" in message.weekly);
+
+/** "Catch up on this week" starts the sentence for them to finish. */
+const CATCH_UP: Suggestion = { label: "Catch up on this week", text: "This week I spent ", fill: true };
+
+/** The Sunday letter's card: the week at a glance. */
+export function WeeklyLetterCard({ card }: { card: WeeklyLetterCardData }) {
+  return (
+    <section className="alfred-production-chat-weekly" aria-label={card.weekOf}>
+      <p className="alfred-production-chat-weeklyWeek">{card.weekOf}</p>
+      <h3>{card.title}</h3>
+      <dl>
+        {card.rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+      </dl>
+    </section>
+  );
+}
+
+/** Under the letter of a quiet week: start fresh tomorrow, or catch up on this one. */
+function FreshStartChips({ onAnswered, onCatchUp }: { onAnswered: () => void; onCatchUp: () => void }) {
+  const [state, setState] = useState<"open" | "busy" | "failed">("open");
+  const yes = async () => {
+    setState("busy");
+    try {
+      const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "fresh" }) });
+      if (!response.ok) throw new Error("not saved");
+      setState("open");
+      onAnswered();
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div className="alfred-production-chat-followUps" role="group" aria-label="Start fresh tomorrow?">
+      <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={state === "busy"} onClick={() => void yes()}>Yes, start Monday</button>
+      <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={state === "busy"} onClick={onCatchUp}>{CATCH_UP.label}</button>
+      {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
+    </div>
+  );
+}
+
 function CheckinKeepChips({ onAnswered }: { onAnswered: () => void }) {
   const [state, setState] = useState<"open" | "busy" | "failed">("open");
   const answer = async (keep: boolean) => {

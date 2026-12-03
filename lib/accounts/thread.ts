@@ -22,6 +22,7 @@ export type ThreadMessage = {
   budgetOffer?: ChatMessageRecord["budgetOffer"] & { open: boolean };
   /** Alfred asking whether today's later check-ins should still come. */
   checkinAsk?: ChatMessageRecord["checkinAsk"];
+  weekly?: ChatMessageRecord["weekly"];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
@@ -38,6 +39,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     newTopic: record.newTopic,
     ...(record.receipts?.length ? { receipts: record.receipts } : {}),
     ...(record.checkinAsk ? { checkinAsk: record.checkinAsk } : {}),
+    ...(record.weekly ? { weekly: record.weekly } : {}),
   };
 }
 

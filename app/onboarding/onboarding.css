@@ -363,8 +363,17 @@
 .alfred-onboarding a.btn{text-decoration:none}
 .alfred-onboarding.alfred-takeover{z-index:1000;background:var(--hero);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 24px calc(24px + env(safe-area-inset-bottom));text-align:center}
 .alfred-onboarding.alfred-takeover .k{margin-top:12px;font-size:15px;font-weight:600;line-height:20px;opacity:.8}
-.alfred-onboarding.alfred-takeover .time{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:32px}
-.alfred-onboarding.alfred-takeover p{max-width:300px;margin:0 0 18px;font-size:16px;line-height:24px;opacity:.92}
+.alfred-onboarding.alfred-takeover .time{font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:60px}
+.alfred-onboarding.alfred-takeover .halo{display:grid;place-items:center;width:150px;height:150px;margin:8px 0;border-radius:50%;background:rgba(255,255,255,.1)}
+.alfred-onboarding.alfred-takeover .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(320px,100%);text-align:left}
+.alfred-onboarding.alfred-takeover .stat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.12)}
+.alfred-onboarding.alfred-takeover .stat span{font-size:11px;line-height:16px;opacity:.8}
+.alfred-onboarding.alfred-takeover .stat strong{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.02em}
+.alfred-onboarding.alfred-takeover .usual{width:min(320px,100%);text-align:left}
+.alfred-onboarding.alfred-takeover .usual-k{margin-bottom:8px;font-size:11px;line-height:16px;opacity:.8}
+.alfred-onboarding.alfred-takeover .chips{display:flex;flex-wrap:wrap;gap:8px}
+.alfred-onboarding.alfred-takeover .chip{min-height:36px;padding:0 14px;border-radius:999px;background:#fff;color:#16131f;font-size:12px;font-weight:500;line-height:16px}
+.alfred-onboarding.alfred-takeover .chip:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .alfred-onboarding.alfred-takeover .btn{width:min(320px,100%)}
 .alfred-onboarding.alfred-takeover .btn.go{background:#fff;color:var(--hero)}
 .alfred-onboarding.alfred-takeover .btn.quiet{height:48px;background:rgba(255,255,255,.14);color:#fff}

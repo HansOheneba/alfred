@@ -61,3 +61,17 @@ export async function postKeepAnswer(log: MessageLog, ownerId: string, date: str
     : "Okay, no more check-ins today.";
   await log.append({ ownerId, role: "assistant", channel: "web", body, clientId, intent: "checkin:keep" });
 }
+
+/** "Fewer check-ins", from the day-6 notification: Alfred says in chat what changed. */
+export async function postFewerCheckins(log: MessageLog, ownerId: string, date: string, text: string): Promise<void> {
+  await log.append({ ownerId, role: "assistant", channel: "web", body: text, clientId: `checkin_${date.replace(/-/g, "")}_fewer`, intent: "checkin:fewer" });
+}
+
+export const FRESH_START_REPLY = "Okay. From tomorrow, I’ll check in once, in the evening.";
+
+/** "Yes, start Monday", under the Sunday letter. */
+export async function postFreshStart(log: MessageLog, ownerId: string, date: string): Promise<void> {
+  const clientId = `checkin_${date.replace(/-/g, "")}_fresh`;
+  await log.append({ ownerId, role: "user", channel: "web", body: "Yes, start Monday", clientId, intent: "checkin:fresh" });
+  await log.append({ ownerId, role: "assistant", channel: "web", body: FRESH_START_REPLY, clientId, intent: "checkin:fresh" });
+}

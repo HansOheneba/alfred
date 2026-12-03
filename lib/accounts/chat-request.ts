@@ -14,6 +14,8 @@ export const chatTextSchema = z
     replyToPayment,
     /** Explicitly detach from a payment reply and begin a separate request. */
     newTopic: z.literal(true).optional(),
+    /** Sent by a tap outside chat (a usual spend): always asks with a Confirm card before saving. */
+    ask: z.literal(true).optional(),
   })
   .strict();
 
