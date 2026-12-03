@@ -8,7 +8,7 @@ import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
 import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
 import type { UserProfile } from "@/lib/config";
-import { categoryList, countsAsSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
+import { categoryList, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import {
   formatDisplayDate,
@@ -545,7 +545,7 @@ async function loggedReply(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const lines = [formatSaved(result.succeeded, today)];
   // Saving and investing aren't spending, so saving only those doesn't quote the month's spending.
-  const spent = result.succeeded.filter((item) => item.type === "expense" && countsAsSpending(item.category));
+  const spent = result.succeeded.filter(isSpending);
   if (spent.length) {
     // Quote the month the payments went into, which isn't this month when they were back-dated.
     const months = [...new Set(spent.map((item) => item.transactionDate.slice(0, 7)))];
@@ -567,9 +567,9 @@ async function monthSpendLine(ctx: ActionContext, today: string, named = false):
     const expenses = inRange(await readReportingTransactions(ctx.store,ctx.profile.profileId), {
       userId: ctx.profile.profileId,
       range,
-      type: "expense",
+      type: "spending",
     });
-    const spent = totalsByCurrency(expenses.filter((row) => countsAsSpending(row.category))).find((item) => item.currency === ctx.profile.currency);
+    const spent = totalsByCurrency(expenses).find((item) => item.currency === ctx.profile.currency);
     if (!spent) return null;
     const label = named ? new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-GB", { month: "long", timeZone: "UTC" }) : "the month";
     return `Your spending for ${label} is now ${formatMinor(spent.minor, spent.currency)}.`;
@@ -611,7 +611,7 @@ async function spendingSummary(
   const rows = inRange(transactions, {
     userId: ctx.profile.profileId,
     range: resolved.range,
-    type: "expense",
+    type: "spending",
     category: category ?? undefined,
   });
   if (detail === "largest") {
@@ -762,11 +762,11 @@ function comparisonText(
 ): string {
   const userId = ctx.profile.profileId;
   const previous = shiftRangeBack(range);
-  const currentRows = inRange(transactions, { userId, range, type: "expense", category: category ?? undefined });
+  const currentRows = inRange(transactions, { userId, range, type: "spending", category: category ?? undefined });
   const previousRows = inRange(transactions, {
     userId,
     range: previous,
-    type: "expense",
+    type: "spending",
     category: category ?? undefined,
   });
   const currentTotals = totalsByCurrency(currentRows);
@@ -832,7 +832,7 @@ async function overview(
   const userId = ctx.profile.profileId;
   const transactions = await readReportingTransactions(ctx.store,ctx.profile.profileId);
   const income = inRange(transactions, { userId, range: resolved.range, type: "income" });
-  const expenses = inRange(transactions, { userId, range: resolved.range, type: "expense" });
+  const expenses = inRange(transactions, { userId, range: resolved.range, type: "spending" });
   const incomeTotals = totalsByCurrency(income);
   const expenseTotals = totalsByCurrency(expenses);
   const lines = [
@@ -904,7 +904,7 @@ async function insights(
     timeZone: ctx.profile.timezone,
   });
   const text = [`Insights, ${spokenPeriod(resolved.range, today)}`, ...lines.map((line) => `- ${line}`)].join("\n");
-  const expenses = inRange(transactions, { userId, range: resolved.range, type: "expense" });
+  const expenses = inRange(transactions, { userId, range: resolved.range, type: "spending" });
   return remember(
     text,
     queryContext(resolved.range, null, "by_category", null, "overview"),
@@ -919,6 +919,7 @@ async function history(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const resolved = resolveRange(action, today);
   if (!resolved.ok) return { kind: "text", text: resolved.message };
+  // "Spending" leaves out money put aside, unless a category such as Savings is named (see inRange).
   const type = action.kind === "spending" ? "expense" as const : action.kind === "income" ? "income" as const : undefined;
   const category = action.category
     ? (type !== "income" ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense") : null)
@@ -931,7 +932,7 @@ async function history(
     userId: ctx.profile.profileId,
     range: resolved.range,
     category: category ?? undefined,
-    type,
+    type: type === "expense" ? "spending" : type,
   }).sort((left, right) => right.transactionDate.localeCompare(left.transactionDate) || right.createdAt.localeCompare(left.createdAt));
   const limit = action.limit ?? 10;
   const shown = rows.slice(0, limit);
@@ -1148,8 +1149,10 @@ async function setBudget(
   const plain = canonicalizeAmount(action.amount);
   const named = budgetCategory(action.category, custom);
   if (plain && overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
-  if (plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
-    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+  // When saves are always asked about (a repaired amount such as "5oo" sets this), a budget is too.
+  const big = plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
+  if (plain && named.ok && (big || ctx.confirmTransactions === "always")) {
+    return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}Set the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
     });
   }
@@ -1168,8 +1171,9 @@ async function budgetWithNewCategory(name: string, amount: string, period: strin
   const plain = canonicalizeAmount(amount);
   if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount, ctx.profile.currency) };
   if (overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
-  if (unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
-    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+  const big = unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
+  if (big || ctx.confirmTransactions === "always") {
+    return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}Set the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: "expense", budget: { amount: plain, currency: ctx.profile.currency, period },
     });
   }

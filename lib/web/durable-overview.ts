@@ -3,7 +3,7 @@ import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/l
 import { RANGE_LABELS, buildSankeyModel, monthlySeries, presetRange, weeklyPace, type LedgerRow, type RangePreset } from "@/lib/finance/analytics";
 import { addDays } from "@/lib/finance/dates";
 import type { OverviewReport, OverviewSummary } from "./overview-summary";
-import { countsAsSpending } from "@/lib/finance/categories";
+import { SPENDING_SQL, countsAsSpending, spendingSql } from "@/lib/finance/categories";
 import { overviewYearRange, sortMonthCategories, type MonthCategories } from "./overview-summary";
 import { searchTerms, type OverviewTransactionQuery } from "./overview-transactions";
 
@@ -18,7 +18,8 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
 ), matching as materialized (
   select r.* from own r cross join options join periods p on p.key=options.value#>>'{query,preset}'
   where r.date>=p.start::text and r.date<=p.end::text
-    and (options.value#>>'{query,type}'='all' or r.direction=case when options.value#>>'{query,type}'='expense' then 'out' else 'in' end)
+    and (options.value#>>'{query,type}'='all' or options.value#>>'{query,type}'='income' and r.direction='in'
+      or options.value#>>'{query,type}'='expense' and case when options.value#>>'{query,category}'='all' and jsonb_array_length(options.value#>'{query,categories}')=0 then ${spendingSql("r.")} else r.direction='out' end)
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
@@ -48,20 +49,20 @@ select case when fresh.publication is null then null else jsonb_build_object('to
  'page',${pageData},'currencyCount',(select count(*) from own),
  'periods',${array(`select p.key,jsonb_build_object('start',p.start::text,'end',p.end::text) as range,
    jsonb_build_object('start',(p.start-(p.end-p.start+1))::text,'end',(p.start-1)::text) as previous,
-   coalesce((select sum(amount_minor) from ranged where key=p.key and direction='out'),0)::bigint as spent,
+   coalesce((select sum(amount_minor) from ranged where key=p.key and ${SPENDING_SQL}),0)::bigint as spent,
    coalesce((select sum(amount_minor) from ranged where key=p.key and direction='in'),0)::bigint as earned,
-   coalesce((select sum(amount_minor) from own where date>=(p.start-(p.end-p.start+1))::text and date<p.start::text and direction='out'),0)::bigint as "previousSpent",
+   coalesce((select sum(amount_minor) from own where date>=(p.start-(p.end-p.start+1))::text and date<p.start::text and ${SPENDING_SQL}),0)::bigint as "previousSpent",
    coalesce((select sum(amount_minor) from own where date>=(p.start-(p.end-p.start+1))::text and date<p.start::text and direction='in'),0)::bigint as "previousEarned",
    ${array("select category,direction,minor,count from category_groups where key=p.key")} as categories,
-   ${array("select payload->>'paymentLabel' as account,sum(amount_minor)::bigint as minor,count(*)::integer as count from ranged where key=p.key and direction='out' and amount_minor>0 group by payload->>'paymentLabel'")} as accounts,
-   ${array("select date,sum(amount_minor)::bigint as minor from ranged where key=p.key and direction='out' group by date")} as days,
-   ${array("select (extract(isodow from date::date)-1)::integer as weekday,sum(amount_minor)::bigint as minor from ranged where key=p.key and direction='out' group by 1")} as weekdays,
+   ${array("select payload->>'paymentLabel' as account,sum(amount_minor)::bigint as minor,count(*)::integer as count from ranged where key=p.key and "+SPENDING_SQL+" and amount_minor>0 group by payload->>'paymentLabel'")} as accounts,
+   ${array("select date,sum(amount_minor)::bigint as minor from ranged where key=p.key and "+SPENDING_SQL+" group by date")} as days,
+   ${array("select (extract(isodow from date::date)-1)::integer as weekday,sum(amount_minor)::bigint as minor from ranged where key=p.key and "+SPENDING_SQL+" group by 1")} as weekdays,
    ${array("select category,label,minor,count,first_ordinal as ordinal from descriptions where key=p.key and rank<=6 order by minor desc,first_ordinal")} as descriptions
  from periods p`)},
- 'months',${array("select substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where direction='out'),0)::bigint as spent,coalesce(sum(amount_minor) filter(where direction='in'),0)::bigint as income from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by substring(date,1,7)")},
+ 'months',${array("select substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where "+SPENDING_SQL+"),0)::bigint as spent,coalesce(sum(amount_minor) filter(where direction='in'),0)::bigint as income,coalesce(sum(amount_minor) filter(where direction='out' and not "+SPENDING_SQL+"),0)::bigint as aside from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by substring(date,1,7)")},
  'categoryMonths',${array("select category,substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where direction='out'),0)::bigint as spent from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by category,substring(date,1,7)")},
  'allCategories',${array("select category,min(ordinal) as ordinal from own group by category order by min(ordinal)")},
- 'pace',jsonb_build_object('thisWeekMinor',coalesce((select sum(amount_minor) from own cross join options where direction='out' and date>=options.value#>>'{pace,weekStart}' and date<=$4::text),0),'lastWeekSameStretchMinor',coalesce((select sum(amount_minor) from own cross join options where direction='out' and date>=options.value#>>'{pace,lastStart}' and date<=options.value#>>'{pace,lastEnd}'),0))
+ 'pace',jsonb_build_object('thisWeekMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,weekStart}' and date<=$4::text),0),'lastWeekSameStretchMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,lastStart}' and date<=options.value#>>'{pace,lastEnd}'),0))
 )) end as bundle from fresh`;
 
 type CategoryFact = { category: string; direction: string; minor: number; count: number };
@@ -70,7 +71,7 @@ export type DurableOverviewFacts = {
  periods: { key: RangePreset; range: { start: string; end: string }; previous: { start: string; end: string }; spent: number; earned: number; previousSpent: number; previousEarned: number;
    categories: CategoryFact[]; accounts: { account: string; minor: number; count: number }[]; days: { date: string; minor: number }[]; weekdays: { weekday: number; minor: number }[];
    descriptions: { category: string; label: string; minor: number; count: number; ordinal: number }[] }[];
- months: { month: string; spent: number; income: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; allCategories: { category: string; ordinal: number }[];
+ months: { month: string; spent: number; income: number; aside: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; allCategories: { category: string; ordinal: number }[];
  pace: { thisWeekMinor: number; lastWeekSameStretchMinor: number };
 };
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
@@ -89,12 +90,12 @@ export async function readDurableOverviewPage(settings: SupabaseSettings, profil
 export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFacts>, today: string, currency: string, setup: OverviewSummary["setup"]): OverviewSummary {
  const facts=bundle.data, year=overviewYearRange(today), frames=monthlySeries([],year,currency);
  const byMonth=new Map(facts.months.map(row=>[row.month,row]));
- const monthly=frames.map(frame=>({...frame,spent:byMonth.get(frame.month)?.spent??0,income:byMonth.get(frame.month)?.income??0}));
+ const monthly=frames.map(frame=>({...frame,spent:byMonth.get(frame.month)?.spent??0,income:byMonth.get(frame.month)?.income??0,aside:byMonth.get(frame.month)?.aside??0}));
  const categoryTrends=Object.fromEntries(facts.allCategories.map(({category})=>[category,frames.slice(-6).map(frame=>({label:frame.label,spent:facts.categoryMonths.find(row=>row.category===category&&row.month===frame.month)?.spent??0}))]));
  const reports=Object.fromEntries(facts.periods.map(fact=>{
-   const categories=fact.categories.filter(row=>row.direction==='out').map(({category,minor,count})=>({category,minor,count})).sort((a,b)=>b.minor-a.minor||a.category.localeCompare(b.category));
+   const categories=fact.categories.filter(row=>row.direction==='out'&&countsAsSpending(row.category)).map(({category,minor,count})=>({category,minor,count})).sort((a,b)=>b.minor-a.minor||a.category.localeCompare(b.category));
    const moneyRow=(row:CategoryFact):LedgerRow=>({id:row.category,date:fact.range.start,type:row.direction==='out'?'expense':'income',minor:row.minor,amount:String(row.minor/100),currency,category:row.category,description:'',paymentMethod:''});
-   const income=fact.categories.filter(row=>row.direction==='in').map(moneyRow),expenses=fact.categories.filter(row=>row.direction==='out').map(moneyRow);
+   const income=fact.categories.filter(row=>row.direction==='in').map(moneyRow),expenses=fact.categories.filter(row=>row.direction==='out'&&countsAsSpending(row.category)).map(moneyRow);
    const days=new Map(fact.days.map(day=>[day.date,day.minor])); let running=0;
    const end=today<fact.range.end&&today>=fact.range.start?today:fact.range.end;
    const daily:OverviewReport['daily']=[];
