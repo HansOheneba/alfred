@@ -1,3 +1,4 @@
+import { isDataSource, type DataSource } from "@/lib/backoffice/source";
 import type { FeedbackStatus } from "@/lib/backoffice/feedback";
 
 /** Who on the team did what, one row per change. */
@@ -12,7 +13,7 @@ export type TeamLogWrite =
   | { kind: "feedback_note"; preview: string }
   | { kind: "changed_limit"; usd: number };
 
-export type TeamLogEntry = TeamLogWrite & { id: string; actorId: string; actorName: string; at: string };
+export type TeamLogEntry = TeamLogWrite & { id: string; actorId: string; actorName: string; at: string; source: DataSource };
 
 export type TeamLogRow = { id: string; actor_id: string; actor_name: string | null; kind: TeamLogKind; subject: string; detail: Record<string, unknown> | null; created_at: Date };
 
@@ -37,7 +38,13 @@ export function formatLimit(usd: number): string {
 }
 
 /** How a write is stored: the subject is the email or the feedback's start; the rest goes in detail. */
-export function storedLog(write: TeamLogWrite): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
+/** The row to write, with which database the change was made on. */
+export function storedLog(write: TeamLogWrite, source: DataSource = "live"): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
+  const line = storedLine(write);
+  return { ...line, detail: { ...line.detail, source } };
+}
+
+function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
   switch (write.kind) {
     case "let_in":
     case "sent_again":
@@ -56,7 +63,10 @@ export function storedLog(write: TeamLogWrite): { kind: TeamLogKind; subject: st
 /** Reads a stored row back; a row this version doesn't understand is left out rather than shown wrong. */
 export function logEntry(row: TeamLogRow): TeamLogEntry | null {
   const detail = row.detail ?? {};
-  const base = { id: row.id, actorId: row.actor_id, actorName: row.actor_name?.trim() || "Teammate", at: row.created_at.toISOString() };
+  const base = {
+    id: row.id, actorId: row.actor_id, actorName: row.actor_name?.trim() || "Teammate", at: row.created_at.toISOString(),
+    source: isDataSource(detail.source) ? detail.source : "live" as DataSource,
+  };
   switch (row.kind) {
     case "let_in":
     case "sent_again":
