@@ -5,7 +5,7 @@ import { isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "
 import type { UserProfile } from "@/lib/config";
 import { LIMITS } from "@/lib/config";
 import { AiError } from "@/lib/errors";
-import { applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
+import { amountFix, applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
 import { actionsOf, type InterpretedAction, type LookupQuery } from "@/lib/finance/schemas";
 import { isSpending, readCategories } from "@/lib/finance/categories";
 import { readReporting, type FinanceStore } from "@/lib/finance/store";
@@ -136,13 +136,15 @@ export async function interpretWithContext(input: {
     // Everyday questions with one right answer, and short spends whose item names a category ("okada 7"),
     // skip the model, unless they may be answering about a bank payment.
     log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
-    const question = input.waiting?.current ? null : basicQuestion(input.text);
-    const ruled = !question && log?.category ? simpleLogAction(log, log.category, today) : null;
+    // "Make that 22" or "actually 22" right after a save changes that entry's amount.
+    const newAmount = input.waiting?.current || input.plainLogs === false ? null : amountFix(input.text, context);
+    const question = newAmount || input.waiting?.current ? null : basicQuestion(input.text);
+    const ruled = !newAmount && !question && log?.category ? simpleLogAction(log, log.category, today) : null;
     // "Budget 300 for food this month" or "Set transport to 150" is a budget, read without the model too.
-    const budget = input.waiting?.current || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
+    const budget = input.waiting?.current || newAmount || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
     const budgeted = budget ? { type: "set_budget" as const, category: budget.category, amount: budget.amount, currency: input.profile.currency, period: budget.period } : null;
-    fromRules = Boolean(ruled || budgeted);
-    const fixed = question ?? ruled ?? budgeted;
+    fromRules = Boolean(newAmount || ruled || budgeted);
+    const fixed = newAmount ?? question ?? ruled ?? budgeted;
     interpreted = fixed ?? await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
     while (input.lookup && lookedUp < LOOKUP_ROUNDS && lookupsIn(interpreted).length > 0) {
       input.progress?.(lookupStep(lookupsIn(interpreted)));

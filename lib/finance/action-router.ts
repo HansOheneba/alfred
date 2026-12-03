@@ -32,6 +32,7 @@ import { buildInsights } from "@/lib/finance/insights";
 import type { BankBalance } from "@/lib/bank/store";
 import { findPerson, loanBalances, owedBy, oweTo, personKey, type LoanStore } from "@/lib/finance/loans";
 import type { LearningLog } from "@/lib/learning/log";
+import { amountsSaid } from "@/lib/conversation/amounts-said";
 import { fileAndAskNext, type MovementSorter, type SortOutcome } from "@/lib/conversation/sorting";
 import type { Progress } from "@/lib/conversation/steps";
 import type { NotebookStore } from "@/lib/notebook/store";
@@ -1347,6 +1348,14 @@ async function correctTransaction(
   }
   if (Object.keys(changes).length === 0) {
     return { kind: "text", text: "What should I change on that transaction?" };
+  }
+  // A new amount they typed for what was just saved is changed straight away, as the save was.
+  const newAmount = Object.keys(changes).length === 1 ? changes.amount : undefined;
+  if (newAmount && target.transactionId === ctx.conversation?.transactionId && ctx.confirmTransactions !== "always"
+    && amountsSaid(ctx.said ?? "").has(newAmount)
+    && !unusuallyBig([{ transactionType: target.type, amount: newAmount, currency: target.currency, category: target.category, description: target.description, date: target.transactionDate, paymentMethod: "", notes: "" }], transactions.filter((item) => item.transactionId !== target.transactionId)).length) {
+    const done = await executeConfirmed({ type: "correct_transaction", originUpdateId: String(ctx.updateId), transactionId: target.transactionId, changes }, ctx);
+    return { kind: "text", ...done };
   }
   const text = [
     "Update this transaction?",
