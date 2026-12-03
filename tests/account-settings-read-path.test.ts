@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { loadAccountSettings, openAccount, openOwnerProfile } from "@/lib/accounts/settings-store";
 import type { SupabaseSettings } from "@/lib/config";
+import { MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
@@ -79,15 +80,15 @@ describe("new accounts need an invite from the waitlist", () => {
     expect(mocks.query.mock.calls[1][2]).toEqual([user.email.toLowerCase()]);
   });
 
-  it("provisions someone let in from the waitlist, then takes them off it", async () => {
+  it("provisions someone let in from the waitlist, then marks their waitlist row joined", async () => {
     mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ "?column?": 1 }]);
     mocks.query.mockResolvedValue([]);
     expect(await openAccount(settings, user)).toBe("ready");
     expect(mocks.query).toHaveBeenCalledTimes(7);
     expectOwnedRepair(mocks.query.mock.calls.slice(2, 6));
-    const [, leaveSql, leaveValues] = mocks.query.mock.calls[6];
-    expect(leaveSql).toMatch(/delete from public\.waitlist where email = \$1/i);
-    expect(leaveValues).toEqual([user.email.toLowerCase()]);
+    const [, joinedSql, joinedValues] = mocks.query.mock.calls[6];
+    expect(joinedSql).toBe(MARK_ACCOUNT_CREATED);
+    expect(joinedValues).toEqual([user.email.toLowerCase()]);
   });
 });
 

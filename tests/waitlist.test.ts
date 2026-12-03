@@ -1,6 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +18,8 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
 
 import { POST } from "@/app/api/waitlist/route";
 import { emailWaitlistJoin, WAITING_LIST } from "@/lib/waitlist/email";
-import { FIND_BY_TOKEN, INVITED_FROM_WAITLIST, isInviteToken, LEAVE_WAITLIST, MARK_INVITED } from "@/lib/waitlist/invite";
+import { FIND_BY_TOKEN, INVITED_FROM_WAITLIST, isInviteToken, MARK_ACCOUNT_CREATED, MARK_INVITED } from "@/lib/waitlist/invite";
+import { migratedDatabase } from "./backoffice-db";
 import { INSERT_WAITLIST_EMAIL, joinWaitlist, normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 
 const TOKEN = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -228,12 +228,8 @@ interface Database { exec(sql: string): Promise<unknown>; query<T = Record<strin
 describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral PostgreSQL", () => {
   let db: Database;
   beforeAll(async () => {
-    const { PGlite } = await import(/* @vite-ignore */ pathToFileURL(modulePath).href) as { PGlite: new () => Database };
-    db = new PGlite();
-    await db.exec("create role anon; create role authenticated;");
-    await db.exec(readFileSync(resolve("supabase/migrations/20261202120000_waitlist.sql"), "utf8"));
-    await db.exec(readFileSync(resolve("supabase/migrations/20261202140000_waitlist_invites.sql"), "utf8"));
-  }, 30_000);
+    db = await migratedDatabase();
+  }, 60_000);
   afterAll(async () => { await db?.close(); });
 
   it("stores an email once", async () => {
@@ -248,7 +244,7 @@ describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral Postgre
     await expect(db.query(INSERT_WAITLIST_EMAIL, ["Sam@Gmail.com"])).rejects.toThrow();
   });
 
-  it("gives each email its own link, invites once, and lets go after sign-up", async () => {
+  it("gives each email its own link, invites once, and keeps the row after sign-up", async () => {
     const [ama] = (await db.query<{ invite_token: string }>(INSERT_WAITLIST_EMAIL, ["ama@example.com"])).rows;
     const [kofi] = (await db.query<{ invite_token: string }>(INSERT_WAITLIST_EMAIL, ["kofi@example.com"])).rows;
     expect(ama.invite_token).not.toBe(kofi.invite_token);
@@ -260,8 +256,14 @@ describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral Postgre
     expect((await db.query(INVITED_FROM_WAITLIST, ["ama@example.com"])).rows).toHaveLength(1);
     expect((await db.query(INVITED_FROM_WAITLIST, ["kofi@example.com"])).rows).toHaveLength(0);
 
-    await db.query(LEAVE_WAITLIST, ["ama@example.com"]);
-    expect((await db.query(FIND_BY_TOKEN, [ama.invite_token])).rows).toEqual([]);
+    await db.query(MARK_ACCOUNT_CREATED, ["ama@example.com"]);
+    const [joined] = (await db.query<{ email: string; invited_at: Date | null; account_created_at: Date | null }>("select email, invited_at, account_created_at from public.waitlist where email = 'ama@example.com'")).rows;
+    expect(joined.invited_at).not.toBeNull();
+    expect(joined.account_created_at).not.toBeNull();
+    // Signing in again later keeps the first time they joined.
+    const first = joined.account_created_at;
+    await db.query(MARK_ACCOUNT_CREATED, ["ama@example.com"]);
+    expect((await db.query<{ account_created_at: Date }>("select account_created_at from public.waitlist where email = 'ama@example.com'")).rows[0].account_created_at).toEqual(first);
   });
 
   it("lists who is still waiting, newest first, with the total", async () => {
