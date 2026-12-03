@@ -7,7 +7,7 @@ import type { ModelPurpose } from "@/lib/backoffice/model-use";
 import { loadUsage, parseUsageRange, RANGE_LABEL, USAGE_RANGES, type Bar, type UsageRange } from "@/lib/backoffice/usage";
 import { setMonthlyLimit } from "../actions";
 import { teamOnly } from "../gate";
-import { returnTo, teamPlace } from "../place";
+import { databaseOf, returnTo, teamPlace } from "../place";
 import { tabHref, TeamLoading, TeamShell } from "../team-shell";
 import { LimitControl } from "./limit-control";
 
@@ -31,7 +31,7 @@ async function Usage({ searchParams }: Props) {
   if ("show" in gate) return gate.show;
   const range = parseUsageRange(params.range);
   const now = new Date();
-  const report = await loadUsage(place.target.settings, range, now);
+  const report = await loadUsage(databaseOf(place).settings, range, now);
   const weekly = range === "all";
   const firstFunnel = Math.max(1, report.funnel[0]?.count ?? 0);
   const readings = report.readings ?? { accepted: 0, changed: 0, undone: 0 };

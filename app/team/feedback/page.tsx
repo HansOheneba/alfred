@@ -10,7 +10,7 @@ import type { FeedbackKind } from "@/lib/feedback/send";
 import { getDatabaseSettings } from "@/lib/env";
 import { addFeedbackNote, setFeedbackStatus } from "../actions";
 import { teamOnly } from "../gate";
-import { returnTo, teamPlace } from "../place";
+import { databaseOf, returnTo, teamPlace } from "../place";
 import { tabHref, TeamLoading, TeamShell } from "../team-shell";
 import { AddNote, StatusSwitch } from "./feedback-controls";
 
@@ -34,7 +34,8 @@ async function Feedback({ searchParams }: Props) {
   if ("show" in gate) return gate.show;
   const status: FeedbackStatus = isFeedbackStatus(params.status) ? params.status : "new";
   const team = await loadTeam(getDatabaseSettings());
-  const page = await loadFeedback(place.target.settings, place.target.storage, team, status, params.id ?? null);
+  const database = databaseOf(place);
+  const page = await loadFeedback(database.settings, database.storage, team, status, params.id ?? null);
   const now = new Date();
   const selected = page.selected;
   const href = (next: { status?: FeedbackStatus; id?: string }) => tabHref(place, "feedback", { status: next.status ?? status, id: next.id });
