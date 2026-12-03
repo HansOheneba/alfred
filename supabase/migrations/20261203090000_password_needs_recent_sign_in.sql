@@ -38,8 +38,19 @@ $$;
 
 revoke all on function public.require_recent_sign_in_for_password() from public, anon, authenticated;
 
-drop trigger if exists require_recent_sign_in_for_password on auth.users;
-create trigger require_recent_sign_in_for_password
-  before update of encrypted_password on auth.users
-  for each row
-  execute function public.require_recent_sign_in_for_password();
+-- Supabase's auth.users always has encrypted_password; the small stand-in
+-- databases some tests build don't, and get no trigger.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'auth' and table_name = 'users' and column_name = 'encrypted_password'
+  ) then
+    drop trigger if exists require_recent_sign_in_for_password on auth.users;
+    create trigger require_recent_sign_in_for_password
+      before update of encrypted_password on auth.users
+      for each row
+      execute function public.require_recent_sign_in_for_password();
+  end if;
+end;
+$$;
