@@ -81,6 +81,8 @@
 .alfred-onboarding .thread::-webkit-scrollbar{display:none}
 /* The conversation sits at the bottom and grows upwards */
 .alfred-onboarding .thread > :first-child{margin-top:auto}
+/* Lines and option boxes keep their full height and the thread scrolls; squeezed, an option box clipped its Continue button off on short phones. */
+.alfred-onboarding .thread > *{flex-shrink:0}
 .alfred-onboarding .msg-a{font-size:16px;line-height:24px;letter-spacing:-.01em;max-width:320px}
 .alfred-onboarding .msg-a .w{display:inline-block;opacity:0;filter:blur(6px);transform:translateY(4px);animation:ob-word .45s var(--out) forwards;white-space:pre}
 @keyframes ob-word{to{opacity:1;filter:none;transform:none}}
@@ -318,6 +320,14 @@
 .alfred-onboarding .bar-bottom .hs-menu{left:0;right:0;bottom:0;border-radius:20px 20px 0 0;padding-bottom:18px;transform:translateY(100%)}
 .alfred-onboarding .bar-top .hs-menu{top:44px;right:8px;width:158px;border-radius:16px;transform:scale(.6);transform-origin:top right}
 .alfred-onboarding .ph1 .hs-menu{opacity:1;transform:none}
+.alfred-onboarding .hs-list{display:grid;gap:4px}
+/* iPhone's share sheet: rises from the bottom whatever browser opened it, then scrolls down to Add to Home Screen. */
+.alfred-onboarding .sheet-share .hs-menu{top:auto;left:0;right:0;bottom:0;width:auto;height:132px;overflow:hidden;border-radius:20px 20px 0 0;padding:14px 10px 0;transform:translateY(100%);transform-origin:center}
+.alfred-onboarding .sheet-share .hs-menu::before{content:"";position:absolute;top:5px;left:50%;width:28px;height:4px;margin-left:-14px;border-radius:9px;background:var(--line-strong)}
+.alfred-onboarding .sheet-share.ph1 .hs-menu{transform:none}
+.alfred-onboarding .sheet-share.ph1 .hs-list{animation:hs-scroll .7s var(--out) .45s forwards}
+@keyframes hs-scroll{to{transform:translateY(-96px)}}
+.alfred-onboarding .sheet-share.ph1 .hs-row.on{animation:hs-press .5s var(--spring) 1.3s}
 .alfred-onboarding .hs-row{display:flex;align-items:center;gap:6px;height:28px;border-radius:10px;background:var(--surface-2)}
 .alfred-onboarding i.hs-row{opacity:.7}
 .alfred-onboarding .hs-row.on{padding:0 8px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;line-height:14px;white-space:nowrap}
@@ -384,8 +394,6 @@
 .alfred-onboarding .name-input input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .alfred-onboarding .choices.name-field .foot{display:flex;align-items:center;gap:12px;border-top:0}
 .alfred-onboarding .choices.name-field .foot .btn{flex:1}
-.alfred-onboarding .choices.name-field .skip{flex:none;padding:0 12px;height:48px;border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
-.alfred-onboarding .choices.name-field .skip:hover{color:var(--ink)}
 
 /* Web: the whole window, Alfred in the corner, the chat in a 640px column and the other screens in a 390px one. */
 .alfred-onboarding .brand{display:none}

@@ -37,7 +37,7 @@ export const SET_BUDGET_IN_CHAT = chatWith("I want to set a budget ");
 
 export function setupSteps({ rows, budgetCount }: SetupFacts): SetupStep[] {
   return [
-    { key: "earned", label: "Record money you received", done: rows.some((row) => row.type === "income"), href: chatWith("I get paid ") },
+    { key: "earned", label: "Record money you received", done: rows.some((row) => row.type === "income"), href: chatWith("I received ") },
     { key: "spent", label: "Log your first spend", done: rows.some((row) => row.type === "expense"), href: chatWith("Spent ") },
     { key: "budgeted", label: "Set a budget", done: budgetCount > 0, href: SET_BUDGET_IN_CHAT },
   ];

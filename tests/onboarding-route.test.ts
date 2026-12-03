@@ -21,6 +21,7 @@ import { signedInAccount } from "@/app/signed-in";
 // A synthetic person; nothing here reaches a real account.
 const user = { id: "00000000-0000-4000-8000-0000000000c3" };
 const body = {
+  preferredName: "Ama",
   incomeBracket: "2k_5k",
   incomeAmount: null,
   moneyPlaces: ["cash"],

@@ -56,7 +56,7 @@ export function HomeScreenScreen({ active, guide, onNext }: { active: boolean; g
       <div className="pad-top" />
       <div className="scroll">
         <h2>Put Alfred on your home screen</h2>
-        <div className={`hsprev art bar-${guide.bar} ph${phase}`} aria-hidden="true">
+        <div className={`hsprev art bar-${guide.bar}${guide.sheet ? " sheet-share" : ""} ph${phase}`} aria-hidden="true">
           <div className="hs-phone">
             <div className="hs-bar">
               <span className="hs-url">alfred</span>
@@ -66,8 +66,10 @@ export function HomeScreenScreen({ active, guide, onNext }: { active: boolean; g
               <i className="hs-a" /><i className="hs-u" /><i className="hs-a short" />
             </div>
             <div className="hs-menu">
-              <i className="hs-row" /><i className="hs-row" />
-              <span className="hs-row on"><Icon name="plus-square" />{guide.menuItem}</span>
+              <div className="hs-list">
+                {Array.from({ length: guide.sheet ? 6 : 2 }, (_, i) => <i key={i} className="hs-row" />)}
+                <span className="hs-row on"><Icon name="plus-square" />{guide.menuItem}</span>
+              </div>
             </div>
             <div className="hs-confirm">
               {/* eslint-disable-next-line @next/next/no-img-element -- the home screen icon itself, tiny and decorative */}

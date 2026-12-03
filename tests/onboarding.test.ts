@@ -18,6 +18,7 @@ const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000a1";
 
 const answers = (change: Partial<OnboardingAnswers> = {}): OnboardingAnswers => ({
+  preferredName: "Ama",
   incomeBracket: "5k_10k",
   incomeAmount: null,
   moneyPlaces: ["mobile_wallet", "cash"],
@@ -187,18 +188,7 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     expect(row.preferred_name).toBe("Mitch");
   });
 
-  it("leaves the name empty when they skip it", async () => {
-    await db.query("update public.profiles set preferred_name='' where id=$1::uuid", [OWNER]);
-    await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ preferredName: "" }), now: new Date("2026-11-29T09:00:00Z") });
-    const row = (await db.query<{ preferred_name: string }>("select preferred_name from public.profiles where id=$1::uuid", [OWNER])).rows[0];
-    expect(row.preferred_name).toBe("");
-  });
 
-  it("never clears a name they already have when they skip", async () => {
-    await saveOnboarding({ settings, ownerId: OWNER, answers: answers(), now: new Date("2026-11-29T09:00:00Z") });
-    const row = (await db.query<{ preferred_name: string }>("select preferred_name from public.profiles where id=$1::uuid", [OWNER])).rows[0];
-    expect(row.preferred_name).toBe("Ama");
-  });
 
   it("leaves a budget they already have alone, and keeps the first onboarding time", async () => {
     const first = new Date("2026-11-29T09:00:00Z");
