@@ -148,6 +148,8 @@
 /* Categories: the person's own, each removable. */
 .alfred-prefs .page .none{margin:8px 4px;font-size:15px;line-height:22px;color:var(--muted)}
 .alfred-prefs .page .row .go .i,.alfred-prefs .page .row .go svg{width:20px;height:20px;color:var(--muted)}
+.alfred-prefs .page .btn.add-category{align-self:stretch;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.alfred-prefs .page form.add-category{display:flex;flex-direction:column;gap:16px}
 .alfred-prefs .page .btn.remove-category{align-self:stretch;margin-top:8px;background:var(--danger);color:var(--surface)}
 .alfred-prefs .page .btn.remove-category:disabled{opacity:.6}
 

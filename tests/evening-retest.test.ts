@@ -73,7 +73,18 @@ describe("an older card", () => {
   }
   const yesterday = (amount: string): InterpretedAction => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount, currency: "GHS", category: "Food", description: "Lunch", date: "2026-11-30", payment_method: null, notes: null }] } as InterpretedAction);
 
-  it("can't save once a newer reply came after it, even if its buttons come back", async () => {
+  it("stays open while the chat goes on, and saves when answered later", async () => {
+    const { store, deps, replies, owner } = studio();
+    replies.push(yesterday("90.00"), { type: "chat", message: "You've spent nothing yet this month.", topic: "money" } as InterpretedAction);
+    const card = await handleProfileTurn(owner, { text: "lunch 90 yesterday", clientId: "6f0a3c2e-4444-4444-8444-000000000011" }, deps);
+    expect(card.actionId).toBeTruthy();
+    await handleProfileTurn(owner, { text: "what did I spend this month", clientId: "6f0a3c2e-4444-4444-8444-000000000012" }, deps);
+    const later = await handleProfileTurn(owner, { decision: "confirm", actionId: card.actionId!, clientId: "6f0a3c2e-4444-4444-8444-000000000013" }, deps);
+    expect(later.text).not.toContain("replaced by a newer one");
+    expect((await store.listTransactions("42")).map((row) => row.amount)).toEqual(["90.00"]);
+  });
+
+  it("can't save once a newer card came after it, even if its buttons come back", async () => {
     const { store, deps, replies, owner } = studio();
     replies.push(yesterday("90.00"), yesterday("80.00"));
     const first = await handleProfileTurn(owner, { text: "lunch 90 yesterday", clientId: "6f0a3c2e-4444-4444-8444-000000000001" }, deps);

@@ -64,15 +64,19 @@ export const MAX_AMOUNT_TEXT = (LIMITS.maxMinor / 100).toLocaleString("en-US", {
 
 /**
  * What to tell someone whose amount can't be saved: the limit when it's too big, otherwise how to write one.
- * With a currency, the limit is that currency's own (see amount-cap).
+ * With a currency, the limit is that currency's own (see amount-cap), written "GHS 1,000,000,000.00" like the app's other amounts.
  */
-export function amountProblem(value: unknown, currency?: string | null): string {
+export function amountProblem(value: unknown, currency?: string | null, budget = false): string {
   const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.replace(/[,\s]/g, "") : "";
-  if (/^\d+(?:\.\d{1,2})?$/.test(text) && overCap(text, currency)) return `That's more than Alfred can save: the most is ${capText(currency)}.`;
+  const most = currency ? `${currency.toUpperCase()} ${capText(currency)}` : capText(currency);
+  if (/^\d+(?:\.\d{1,2})?$/.test(text) && overCap(text, currency)) return `That's more than Alfred can ${budget ? "set as a budget" : "save"}: the most is ${most}.`;
   return "Enter a positive amount with up to two decimals.";
 }
 
 /** Said in chat when an amount is over the currency's limit: nothing is saved, and the limit is named. */
 export function overLimitReply(currency: string, budget = false): string {
-  return `That's more than I can save as ${budget ? "a budget" : "one payment"}: the most is ${formatMinor(capMinor(currency), currency)}. Nothing was saved. If you meant a smaller amount, send it again.`;
+  const most = formatMinor(capMinor(currency), currency);
+  return budget
+    ? `That's more than I can set as a budget: the most is ${most}. No budget was set. If you meant a smaller amount, send it again.`
+    : `That's more than I can save as one payment: the most is ${most}. Nothing was saved. If you meant a smaller amount, send it again.`;
 }

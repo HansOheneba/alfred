@@ -699,7 +699,28 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
   const [gone, setGone] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const mine = custom.filter((item) => !gone.includes(item.categoryId));
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<CategoryRecord["type"]>("expense");
+  const [added, setAdded] = useState<CategoryRecord[]>([]);
+  const mine = [...custom, ...added.filter((item) => !custom.some((own) => own.categoryId === item.categoryId))].filter((item) => !gone.includes(item.categoryId));
+  const add = async () => {
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setError("");
+    const response = await request("/api/categories", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim(), type: kind }) }).catch(() => null);
+    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; category?: CategoryRecord } | null;
+    setBusy(false);
+    if (response?.ok && reply?.ok && reply.category) {
+      const category = reply.category;
+      setAdded((current) => [...current.filter((item) => item.categoryId !== category.categoryId), category]);
+      setAdding(false);
+      setName("");
+      refresh();
+      return;
+    }
+    setError(reply?.text ?? "Couldn’t add it");
+  };
   const remove = async () => {
     if (!removing || busy) return;
     setBusy(true);
@@ -729,6 +750,26 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
       </Page>
     );
   }
+  if (adding) {
+    const close = () => { setAdding(false); setError(""); };
+    return (
+      <Page label="New category" onEscape={close}>
+        <Top title="New category" onBack={close} />
+        <form className="add-category" onSubmit={(event) => { event.preventDefault(); void add(); }}>
+          <label className="field-block">
+            <span>Name</span>
+            <input value={name} maxLength={40} autoComplete="off" autoFocus disabled={busy} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <section className="group" aria-label="Kind">
+            <h2>Kind</h2>
+            <Radios label="Kind" value={kind} disabled={busy} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Money in" }]} onPick={setKind} />
+          </section>
+          <Problem text={error} />
+          <button type="submit" className="btn" disabled={busy || !name.trim()}>{busy ? "Adding…" : "Add category"}</button>
+        </form>
+      </Page>
+    );
+  }
   return (
     <Page label="Categories" onEscape={onBack}>
       <Top title="Categories" onBack={onBack} />
@@ -744,7 +785,8 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
             </li>
           ))}
         </ul>
-      ) : <p className="none">No categories of your own yet</p>}
+      ) : <p className="none">No categories of your own yet. Add one below, or ask Alfred in chat.</p>}
+      <button type="button" className="btn add-category" onClick={() => { setAdding(true); setKind("expense"); setError(""); }}><Icon name="plus" />Add a category</button>
     </Page>
   );
 }

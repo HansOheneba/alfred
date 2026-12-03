@@ -119,7 +119,7 @@ describe("the most one payment can be depends on the currency", () => {
     const ctx: ActionContext = { profile: profile(42), store, now: START, updateId: 5, chatId: 0, confirmTransactions: "auto", pendingTtlMs: 900_000, createId: () => `8f02f5de-4444-4444-8444-${String(++n).padStart(12, "0")}`, createActionId: () => `b${++n}` };
     const over = await handleAction({ type: "set_budget", category: "Food", amount: "900000000000.00", currency: null, period: null }, ctx);
     expect(over.kind).toBe("text");
-    expect(over.text).toContain("as a budget: the most is GH₵1,000,000,000.00");
+    expect(over.text).toBe("That's more than I can set as a budget: the most is GH₵1,000,000,000.00. No budget was set. If you meant a smaller amount, send it again.");
     const big = await handleAction({ type: "set_budget", category: "Food", amount: "900000000.00", currency: null, period: null }, ctx);
     expect(big.kind).toBe("confirm");
     expect(await store.listBudgets("42")).toEqual([]);
@@ -127,9 +127,10 @@ describe("the most one payment can be depends on the currency", () => {
 
   it("names the currency's own limit in the forms' error", async () => {
     const { amountProblem } = await import("@/lib/finance/money");
-    expect(amountProblem("5000000000", "GHS")).toBe("That's more than Alfred can save: the most is 1,000,000,000.00.");
-    expect(amountProblem("500000000000", "NGN")).toBe("That's more than Alfred can save: the most is 100,000,000,000.00.");
-    expect(amountProblem("200000000", "USD")).toBe("That's more than Alfred can save: the most is 100,000,000.00.");
+    expect(amountProblem("5000000000", "GHS")).toBe("That's more than Alfred can save: the most is GHS 1,000,000,000.00.");
+    expect(amountProblem("500000000000", "NGN")).toBe("That's more than Alfred can save: the most is NGN 100,000,000,000.00.");
+    expect(amountProblem("200000000", "USD")).toBe("That's more than Alfred can save: the most is USD 100,000,000.00.");
+    expect(amountProblem("5000000000", "GHS", true)).toBe("That's more than Alfred can set as a budget: the most is GHS 1,000,000,000.00.");
   });
 });
 

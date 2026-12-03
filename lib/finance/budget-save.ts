@@ -41,7 +41,7 @@ export async function saveBudgetFor(
   createId: () => string,
 ): Promise<BudgetSaved> {
   const amount = canonicalizeAmount(input.amount);
-  if (!amount || !amountSchema.safeParse(amount).success || overCap(amount, profile.currency)) return { ok: false, message: amountProblem(input.amount, profile.currency) };
+  if (!amount || !amountSchema.safeParse(amount).success || overCap(amount, profile.currency)) return { ok: false, message: amountProblem(input.amount, profile.currency, true) };
   if (!yearMonthSchema.safeParse(input.period).success) return { ok: false, message: "Pick a month for this budget." };
   const userId = profile.profileId;
   const category = budgetCategory(input.category, await readCategories(store, userId));

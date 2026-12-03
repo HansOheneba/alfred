@@ -18,7 +18,7 @@ async function card(store: MemoryFinanceStore, actionId: string, clientId: strin
 }
 
 describe("unanswered Yes/No cards after a reload", () => {
-  it("keeps every open card's buttons, not only the last message's", async () => {
+  it("keeps the newest card's buttons through later messages; a newer card replaces an older one", async () => {
     const store = new MemoryFinanceStore();
     await card(store, "rent-card", RENT);
     await card(store, "fuel-card", FUEL);
@@ -28,7 +28,7 @@ describe("unanswered Yes/No cards after a reload", () => {
       { role: "user" as const, clientId: LATER }, { role: "assistant" as const, clientId: LATER },
     ];
     const open = await openConfirmations(store, OWNER, history, NOW);
-    expect(open.get(RENT)).toBe("rent-card");
+    expect(open.get(RENT)).toBeNull();
     expect(open.get(FUEL)).toBe("fuel-card");
     expect(open.has(LATER)).toBe(false);
   });

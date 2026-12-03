@@ -24,7 +24,7 @@ import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
-import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
+import { decidePending, openConfirmationFor, replacedByNewerCard } from "@/lib/finance/pending";
 import { newActionId, newTransactionId } from "@/lib/finance/ids";
 import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/schemas";
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
@@ -32,7 +32,7 @@ import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { FinanceStore } from "@/lib/finance/store";
 import { userFacingError } from "@/lib/telegram/messages";
 import type { ConversationContext } from "@/lib/finance/conversation";
-import { clientTurnUpdateId, isClientMessageId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
+import { clientTurnUpdateId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
 import { logError } from "@/lib/log";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
@@ -394,17 +394,10 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
 
 const STALE_CARD = "That question was replaced by a newer one, so nothing was saved from it.";
 
-/** True when a card's turn isn't the one behind Alfred's latest message. */
-async function replacedCard(actionId: string, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<boolean> {
-  if (!deps.messages) return false;
-  const last = (await deps.messages.listRecent(ctx.profile.profileId, 8)).filter((item) => !clientId || item.clientId !== clientId).at(-1);
-  if (!last?.clientId || !isClientMessageId(last.clientId)) return false;
+/** True when a newer card was shown after this one. Ordinary replies in between leave it open. */
+async function replacedCard(actionId: string, ctx: ActionContext): Promise<boolean> {
   const pending = await ctx.store.getPendingAction(actionId, ctx.profile.profileId);
-  if (!pending) return false;
-  try {
-    const origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId;
-    return origin !== undefined && origin !== String(clientTurnUpdateId(last.clientId));
-  } catch { return false; }
+  return pending ? replacedByNewerCard(pending, await ctx.store.listPendingActions(ctx.profile.profileId)) : false;
 }
 
 async function answerDecision(
@@ -415,9 +408,9 @@ async function answerDecision(
   ledgerChanged: () => boolean = () => false,
 ): Promise<StudioResult> {
   ctx.progress?.(input.decision === "confirm" ? "Saving that" : "Cancelling that");
-  // Only the card on Alfred's last message can still save. An older one, even if the screen still shows its
-  // buttons, is cancelled instead, so a newer card or reply always replaces it.
-  const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx, deps, clientId);
+  // A card stays open while the conversation goes on, until a newer card takes its place. A tap on a
+  // replaced one, even if the screen still shows its buttons, is cancelled instead.
+  const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx);
   const result = stale
     ? { ...(await decidePending({ decision: "cancel", actionId: input.actionId, chatId: String(STUDIO_CHAT_ID) }, ctx)), text: STALE_CARD }
     : await decidePending({ ...input, chatId: String(STUDIO_CHAT_ID) }, ctx);
