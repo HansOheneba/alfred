@@ -60,6 +60,7 @@
 
 /* Profile, email and password pages */
 .alfred-prefs .photo{display:flex;justify-content:center}
+.alfred-prefs .avatar .i{width:50%;height:50%}
 .alfred-prefs .avatar.big{width:112px;height:112px;background:var(--hero);font-size:32px;line-height:44px}
 .alfred-prefs .page .group .row .value{max-width:65%}
 .alfred-prefs .problem{margin:0;font-size:14px;line-height:20px;color:var(--danger);text-align:center}
