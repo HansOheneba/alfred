@@ -81,6 +81,8 @@
 .alfred-onboarding .thread::-webkit-scrollbar{display:none}
 /* The conversation sits at the bottom and grows upwards */
 .alfred-onboarding .thread > :first-child{margin-top:auto}
+/* Lines and option boxes keep their full height and the thread scrolls; squeezed, an option box clipped its Continue button off on short phones. */
+.alfred-onboarding .thread > *{flex-shrink:0}
 .alfred-onboarding .msg-a{font-size:16px;line-height:24px;letter-spacing:-.01em;max-width:320px}
 .alfred-onboarding .msg-a .w{display:inline-block;opacity:0;filter:blur(6px);transform:translateY(4px);animation:ob-word .45s var(--out) forwards;white-space:pre}
 @keyframes ob-word{to{opacity:1;filter:none;transform:none}}
