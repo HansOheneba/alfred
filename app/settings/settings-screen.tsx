@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
@@ -244,7 +243,6 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
 
 /** "Delete my data": asks once, then clears everything they logged and starts them fresh ("Web / Settings · Delete my data · Confirm"). */
 function DeleteDataPage({ onBack }: { onBack: () => void }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const remove = async () => {
@@ -254,9 +252,10 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       const response = await fetch("/api/account/data", { method: "DELETE" });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
       if (!response.ok || !body?.ok) throw new Error(body?.text || "Your data could not be deleted. Nothing was changed, so try again.");
-      // Fresh pages everywhere, so nothing deleted is still shown from before.
-      router.push("/dashboard");
-      router.refresh();
+      // A full load, so every page is fresh and nothing deleted shows from before. A soft push followed by a
+      // refresh could reload Settings instead and leave this page stuck on "Deleting…".
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
+      window.location.assign("/dashboard");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Your data could not be deleted. Nothing was changed, so try again.");
       setBusy(false);
@@ -277,7 +276,6 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
 }
 
 function CloseAccountPage({ onBack }: { onBack: () => void }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const close = async () => {
@@ -287,8 +285,7 @@ function CloseAccountPage({ onBack }: { onBack: () => void }) {
       const response = await fetch("/api/account", { method: "DELETE" });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
       if (!response.ok || !body?.ok) throw new Error(body?.text || "Your account couldn’t be closed. Try again.");
-      router.replace("/");
-      router.refresh();
+      window.location.replace("/");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Your account couldn’t be closed. Try again.");
       setBusy(false);
