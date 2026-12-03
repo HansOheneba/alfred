@@ -1,7 +1,7 @@
 import { ADMIN_HOST, hostOf } from "@/lib/web/cookie-domain";
 
 /** The back office's tabs. On admin.alfred they sit at the top (/waitlist); everywhere else under /team. */
-export const TEAM_TABS = ["waitlist", "feedback", "usage", "log"] as const;
+export const TEAM_TABS = ["waitlist", "feedback", "usage", "log", "settings"] as const;
 export type TeamTab = (typeof TEAM_TABS)[number];
 
 export const isTeamTab = (value: string): value is TeamTab => (TEAM_TABS as readonly string[]).includes(value);

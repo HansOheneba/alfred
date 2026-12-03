@@ -4,8 +4,8 @@ import { dayKey, TEAM_TIME_ZONE } from "@/lib/backoffice/dates";
 import { callCost, modelFamily, type ModelFamily, type ModelPurpose } from "@/lib/backoffice/model-use";
 
 /**
- * The Usage tab: counts and trends only. These queries never read what anyone
- * wrote (messages.body), amounts, payees or bank text.
+ * The Usage tab: counts and trends only, for everyone or one person. These queries
+ * never read what anyone wrote (messages.body), amounts, payees or bank text.
  */
 
 export const USAGE_RANGES = ["7d", "30d", "all"] as const;
@@ -29,20 +29,41 @@ export function rangeStart(range: UsageRange, now: Date): Date | null {
 const monthStart = (now: Date) => new Date(`${dayKey(now).slice(0, 7)}-01T00:00:00Z`);
 
 export type Bar = { label: string; values: number[] };
-export type UsageReport = {
-  range: UsageRange;
+
+/** Everyone: the whole beta's tiles, sign-ups, funnel, people table and monthly limit. */
+export type EveryoneScope = {
+  kind: "everyone";
   tiles: { people: number; activeThisWeek: number; messages: number; logged: number };
-  /** Web then Telegram, per day (per week for all time). */
-  messagesPerDay: Bar[];
   newPeoplePerWeek: Bar[];
   funnel: { label: string; count: number }[];
+  people: { id: string; name: string; joined: string; lastActive: string | null; messages: number; logged: number; cost: number }[];
+  limit: number;
+  spentThisMonth: number;
+};
+
+/** One person: their counts and when they reached each step. Never their money or their words. */
+export type PersonScope = {
+  kind: "person";
+  id: string;
+  name: string;
+  joined: string;
+  lastActive: string | null;
+  messages: number;
+  logged: number;
+  steps: { label: string; at: string | null }[];
+};
+
+export type UsageReport = {
+  range: UsageRange;
+  /** Everyone with an account, by name, for the person picker. */
+  names: { id: string; name: string }[];
+  scope: EveryoneScope | PersonScope;
+  /** Web then Telegram, per day (per week for all time). */
+  messagesPerDay: Bar[];
   readings: { accepted: number; changed: number; undone: number } | null;
   wentWrong: { tooLong: number; busy: number; outOfCredit: number; unreadBankTexts: number; unsentEmails: number };
-  people: { id: string; name: string; joined: string; lastActive: string | null; messages: number; logged: number; cost: number }[];
   replies: { turns: number; averageMs: number; askedToCheck: number; refused: number };
   model: {
-    limit: number;
-    spentThisMonth: number;
     spentInRange: number;
     calls: number;
     carefulShare: number;
@@ -61,8 +82,11 @@ export const TILES = `select
   (select count(*) from public.messages where role = 'user' and created_at >= $1::timestamptz)::int as messages,
   (select count(*) from public.transactions where status = 'active' and created_at >= $1::timestamptz)::int as logged`;
 
+/** In the queries below, $2 (or $3) is one person's id, or null for everyone. */
+const OWNER = (n: number) => `($${n}::uuid is null or owner_id = $${n}::uuid)`;
+
 export const MESSAGES_PER_BUCKET = `select to_char(date_trunc($2, created_at at time zone ${TZ}), 'YYYY-MM-DD') as bucket, channel, count(*)::int as count
-  from public.messages where role = 'user' and created_at >= $1::timestamptz group by 1, 2`;
+  from public.messages where role = 'user' and created_at >= $1::timestamptz and ${OWNER(3)} group by 1, 2`;
 
 export const NEW_PEOPLE_PER_WEEK = `select to_char(date_trunc('week', created_at at time zone ${TZ}), 'YYYY-MM-DD') as bucket, count(*)::int as count
   from public.profiles where created_at >= $1::timestamptz group by 1`;
@@ -84,14 +108,18 @@ export const FUNNEL = `with people as (
         and m.created_at >= people.created_at + interval '7 days' and m.created_at < people.created_at + interval '14 days'))::int as came_back
   from people`;
 
-export const READINGS = "select kind, count(*)::int as count from public.corrections where created_at >= $1::timestamptz group by kind";
+export const READINGS = `select kind, count(*)::int as count from public.corrections where created_at >= $1::timestamptz and ${OWNER(2)} group by kind`;
 
+/** $3 is the person's email, or null for everyone: the team's emails to them that didn't send. */
 export const WENT_WRONG = `select
-  (select count(*) from public.model_calls where outcome = 'timeout' and created_at >= $1::timestamptz)::int as too_long,
-  (select count(*) from public.model_calls where outcome = 'rate_limit' and created_at >= $1::timestamptz)::int as busy,
-  (select count(*) from public.model_calls where outcome = 'account' and created_at >= $1::timestamptz)::int as out_of_credit,
-  (select count(*) from public.bank_messages where status = 'needs_label' and created_at >= $1::timestamptz)::int as unread_bank_texts,
-  (select count(*) from public.team_log where kind in ('let_in', 'sent_again') and detail ->> 'emailed' = 'false' and created_at >= $1::timestamptz)::int as unsent_emails`;
+  (select count(*) from public.model_calls where outcome = 'timeout' and created_at >= $1::timestamptz and ${OWNER(2)})::int as too_long,
+  (select count(*) from public.model_calls where outcome = 'rate_limit' and created_at >= $1::timestamptz and ${OWNER(2)})::int as busy,
+  (select count(*) from public.model_calls where outcome = 'account' and created_at >= $1::timestamptz and ${OWNER(2)})::int as out_of_credit,
+  (select count(*) from public.bank_messages where status = 'needs_label' and created_at >= $1::timestamptz and ${OWNER(2)})::int as unread_bank_texts,
+  ((select count(*) from public.team_log where kind in ('let_in', 'sent_again', 'invited', 'declined') and detail ->> 'emailed' = 'false'
+      and created_at >= $1::timestamptz and ($3::text is null or subject = $3::text))
+    + (select coalesce(sum(case when $3::text is null then jsonb_array_length(detail -> 'unsent') else (detail -> 'unsent' ? $3::text)::int end), 0)
+      from public.team_log where kind in ('let_in_many', 'declined_many') and created_at >= $1::timestamptz))::int as unsent_emails`;
 
 export const PEOPLE = `select p.id::text, p.preferred_name as name, p.created_at as joined,
     (select max(m.created_at) from public.messages m where m.owner_id = p.id and m.role = 'user') as last_active,
@@ -102,16 +130,43 @@ export const PEOPLE = `select p.id::text, p.preferred_name as name, p.created_at
 
 export const REPLIES = `select count(*)::int as turns, coalesce(avg(latency_ms), 0)::float8 as average_ms,
     coalesce(avg(proposed::int), 0)::float8 as asked, coalesce(avg(refused::int), 0)::float8 as refused
-  from public.turn_traces where created_at >= $1::timestamptz`;
+  from public.turn_traces where created_at >= $1::timestamptz and ${OWNER(2)}`;
 
 /** Token totals by day, model, purpose and person; cost is worked out from them, never stored. */
 export const MODEL_TOTALS = `select to_char(created_at at time zone ${TZ}, 'YYYY-MM-DD') as day, model, purpose, owner_id::text,
     count(*)::int as calls,
     sum(input_tokens)::float8 as input, sum(output_tokens)::float8 as output,
     sum(cache_write_tokens)::float8 as cache_write, sum(cache_read_tokens)::float8 as cache_read
-  from public.model_calls where created_at >= $1::timestamptz group by 1, 2, 3, 4`;
+  from public.model_calls where created_at >= $1::timestamptz and ${OWNER(2)} group by 1, 2, 3, 4`;
 
 export const MONTHLY_LIMIT = "select monthly_model_limit_usd::float8 as usd from public.team_settings where id";
+
+/** Everyone with an account, for the picker. */
+export const NAMES = "select id::text, preferred_name as name from public.profiles order by lower(preferred_name), created_at";
+
+/** One person's tiles and the day they reached each step: counts and dates only. */
+export const PERSON = `select p.id::text, p.preferred_name as name, u.email, p.created_at as joined,
+    (select max(m.created_at) from public.messages m where m.owner_id = p.id and m.role = 'user') as last_active,
+    (select count(*) from public.messages m where m.owner_id = p.id and m.role = 'user' and m.created_at >= $2::timestamptz)::int as messages,
+    (select count(*) from public.transactions t where t.user_id = p.id::text and t.status = 'active' and t.created_at >= $2::timestamptz)::int as logged,
+    coalesce(w.invited_at, w.account_created_at, p.created_at) as invited,
+    coalesce(w.account_created_at, p.created_at) as made_account,
+    p.onboarded_at as finished_setup,
+    (select min(t.created_at) from public.transactions t where t.user_id = p.id::text) as logged_something,
+    (select min(m.created_at) from public.messages m where m.owner_id = p.id and m.role = 'user'
+      and m.created_at >= p.created_at + interval '7 days' and m.created_at < p.created_at + interval '14 days') as came_back
+  from public.profiles p
+  left join auth.users u on u.id = p.id
+  left join public.waitlist w on w.email = lower(u.email)
+  where p.id = $1::uuid`;
+
+type PersonRow = {
+  id: string; name: string | null; email: string | null; joined: Date; last_active: Date | null; messages: number; logged: number;
+  invited: Date; made_account: Date; finished_setup: Date | null; logged_something: Date | null; came_back: Date | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const personName = (name: string | null) => name?.trim() || "No name yet";
 
 type ModelRow = { day: string; model: string; purpose: ModelPurpose; owner_id: string | null; calls: number; input: number; output: number; cache_write: number; cache_read: number };
 
@@ -130,25 +185,33 @@ const weekOf = (key: string) => {
   return dayKey(new Date(at.getTime() - ((at.getUTCDay() + 6) % 7) * DAY_MS));
 };
 
-export async function loadUsage(settings: SupabaseSettings, range: UsageRange, now: Date): Promise<UsageReport> {
+/** The Usage tab for everyone, or for one person when personId names someone with an account. */
+export async function loadUsage(settings: SupabaseSettings, range: UsageRange, now: Date, personId: string | null = null): Promise<UsageReport> {
   const start = rangeStart(range, now);
   const since = start ? start.toISOString() : "-infinity";
   const month = monthStart(now);
   // Model totals cover the range and this month, whichever starts first.
   const modelSince = start && start < month ? start.toISOString() : range === "all" ? "-infinity" : month.toISOString();
   const unit = range === "all" ? "week" : "day";
-  const [tiles, perBucket, newPeople, funnel, readings, wrong, people, replies, modelRows, limit] = await Promise.all([
+
+  const person = personId && UUID.test(personId) ? (await query<PersonRow>(settings, PERSON, [personId, since]))[0] ?? null : null;
+  const owner = person?.id ?? null;
+  const everyone = person ? null : Promise.all([
     query<{ people: number; active_week: number; messages: number; logged: number }>(settings, TILES, [since]),
-    query<{ bucket: string; channel: "web" | "telegram"; count: number }>(settings, MESSAGES_PER_BUCKET, [since, unit]),
     query<{ bucket: string; count: number }>(settings, NEW_PEOPLE_PER_WEEK, [since]),
     query<{ invited: number; made_account: number; finished_setup: number; logged_something: number; came_back: number }>(settings, FUNNEL),
-    query<{ kind: string; count: number }>(settings, READINGS, [since]),
-    query<{ too_long: number; busy: number; out_of_credit: number; unread_bank_texts: number; unsent_emails: number }>(settings, WENT_WRONG, [since]),
     query<{ id: string; name: string; joined: Date; last_active: Date | null; messages: number; logged: number }>(settings, PEOPLE, [since]),
-    query<{ turns: number; average_ms: number; asked: number; refused: number }>(settings, REPLIES, [since]),
-    query<ModelRow>(settings, MODEL_TOTALS, [modelSince]),
     query<{ usd: number }>(settings, MONTHLY_LIMIT),
   ]);
+  const [[names, perBucket, readings, wrong, replies, modelRows], whole] = await Promise.all([Promise.all([
+    query<{ id: string; name: string | null }>(settings, NAMES),
+    query<{ bucket: string; channel: "web" | "telegram"; count: number }>(settings, MESSAGES_PER_BUCKET, [since, unit, owner]),
+    query<{ kind: string; count: number }>(settings, READINGS, [since, owner]),
+    query<{ too_long: number; busy: number; out_of_credit: number; unread_bank_texts: number; unsent_emails: number }>(settings, WENT_WRONG, [since, owner, person ? person.email?.toLowerCase() ?? "" : null]),
+    query<{ turns: number; average_ms: number; asked: number; refused: number }>(settings, REPLIES, [since, owner]),
+    query<ModelRow>(settings, MODEL_TOTALS, [modelSince, owner]),
+  ]), everyone]);
+  const newPeople = whole?.[1] ?? [];
 
   // All time starts at the first week anything happened.
   const firstKey = [...perBucket.map((row) => row.bucket), ...newPeople.map((row) => row.bucket), ...modelRows.map((row) => row.day)].sort()[0];
@@ -162,7 +225,6 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
     pair[row.channel === "web" ? 0 : 1] += row.count;
     messageCounts.set(row.bucket, pair);
   }
-  const peopleCounts = new Map(newPeople.map((row) => [row.bucket, row.count]));
 
   const inRange = (day: string) => !start || day >= dayKey(start);
   const thisMonth = (day: string) => day >= dayKey(month);
@@ -190,30 +252,30 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
 
   const counts = Object.fromEntries(readings.map((row) => [row.kind, row.count])) as Record<string, number>;
   const read = (counts.yes ?? 0) + (counts.edit ?? 0) + (counts.undo ?? 0) + (counts.reject ?? 0);
-  const t = tiles[0], w = wrong[0], r = replies[0], f = funnel[0];
+  const w = wrong[0], r = replies[0];
+  const iso = (at: Date | null) => at?.toISOString() ?? null;
+
+  const scope: EveryoneScope | PersonScope = person ? {
+    kind: "person", id: person.id, name: personName(person.name), joined: person.joined.toISOString(), lastActive: iso(person.last_active),
+    messages: person.messages, logged: person.logged,
+    steps: [
+      { label: "Invited", at: iso(person.invited) },
+      { label: "Made an account", at: iso(person.made_account) },
+      { label: "Finished setup", at: iso(person.finished_setup) },
+      { label: "Logged something", at: iso(person.logged_something) },
+      { label: "Came back in week two", at: iso(person.came_back) },
+    ],
+  } : everyoneScope(whole!, chartStart, now, byOwner, spentThisMonth);
 
   return {
     range,
-    tiles: { people: t.people, activeThisWeek: t.active_week, messages: t.messages, logged: t.logged },
+    names: names.map((row) => ({ id: row.id, name: personName(row.name) })),
+    scope,
     messagesPerDay: chartKeys.map((key) => ({ label: key, values: messageCounts.get(key) ?? [0, 0] })),
-    newPeoplePerWeek: buckets(chartStart, now, "week").map((key) => ({ label: key, values: [peopleCounts.get(key) ?? 0] })),
-    funnel: [
-      { label: "Invited", count: f.invited },
-      { label: "Made an account", count: f.made_account },
-      { label: "Finished setup", count: f.finished_setup },
-      { label: "Logged something", count: f.logged_something },
-      { label: "Came back in week two", count: f.came_back },
-    ],
     readings: read ? { accepted: (counts.yes ?? 0) / read, changed: (counts.edit ?? 0) / read, undone: ((counts.undo ?? 0) + (counts.reject ?? 0)) / read } : null,
     wentWrong: { tooLong: w.too_long, busy: w.busy, outOfCredit: w.out_of_credit, unreadBankTexts: w.unread_bank_texts, unsentEmails: w.unsent_emails },
-    people: people.map((row) => ({
-      id: row.id, name: row.name.trim() || "No name yet", joined: row.joined.toISOString(), lastActive: row.last_active?.toISOString() ?? null,
-      messages: row.messages, logged: row.logged, cost: byOwner.get(row.id) ?? 0,
-    })),
     replies: { turns: r.turns, averageMs: r.average_ms, askedToCheck: r.asked, refused: r.refused },
     model: {
-      limit: limit[0]?.usd ?? 20,
-      spentThisMonth,
       spentInRange,
       calls,
       carefulShare: calls ? carefulCalls / calls : 0,
@@ -224,5 +286,36 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
       }),
       byPurpose: (["chat", "bank_text", "screenshot", "voice"] as const).map((purpose) => ({ purpose, cost: byPurpose.get(purpose) ?? 0 })),
     },
+  };
+}
+
+type EveryoneRows = [
+  { people: number; active_week: number; messages: number; logged: number }[],
+  { bucket: string; count: number }[],
+  { invited: number; made_account: number; finished_setup: number; logged_something: number; came_back: number }[],
+  { id: string; name: string; joined: Date; last_active: Date | null; messages: number; logged: number }[],
+  { usd: number }[],
+];
+
+function everyoneScope([tiles, newPeople, funnel, people, limit]: EveryoneRows, chartStart: Date, now: Date, byOwner: Map<string, number>, spentThisMonth: number): EveryoneScope {
+  const t = tiles[0], f = funnel[0];
+  const peopleCounts = new Map(newPeople.map((row) => [row.bucket, row.count]));
+  return {
+    kind: "everyone",
+    tiles: { people: t.people, activeThisWeek: t.active_week, messages: t.messages, logged: t.logged },
+    newPeoplePerWeek: buckets(chartStart, now, "week").map((key) => ({ label: key, values: [peopleCounts.get(key) ?? 0] })),
+    funnel: [
+      { label: "Invited", count: f.invited },
+      { label: "Made an account", count: f.made_account },
+      { label: "Finished setup", count: f.finished_setup },
+      { label: "Logged something", count: f.logged_something },
+      { label: "Came back in week two", count: f.came_back },
+    ],
+    people: people.map((row) => ({
+      id: row.id, name: personName(row.name), joined: row.joined.toISOString(), lastActive: row.last_active?.toISOString() ?? null,
+      messages: row.messages, logged: row.logged, cost: byOwner.get(row.id) ?? 0,
+    })),
+    limit: limit[0]?.usd ?? 20,
+    spentThisMonth,
   };
 }

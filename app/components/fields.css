@@ -1,5 +1,5 @@
 /* Untitled UI field geometry, using Alfred's existing colour and type palette. */
-:root {
+:root, .team[data-theme="light"] {
   --field-bg: var(--surface);
   --field-border: #d0d5dd;
   --field-shadow: 0 1px 2px rgba(16, 24, 40, .05);
@@ -11,7 +11,7 @@
   --field-error-ring: #fee4e2;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .team[data-theme="dark"] {
   --field-border: var(--line-strong);
   --field-focus-border: color-mix(in srgb, var(--accent) 75%, var(--surface));
   --field-focus-ring: color-mix(in srgb, var(--accent) 18%, var(--surface));

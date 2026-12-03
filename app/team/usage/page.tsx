@@ -4,14 +4,15 @@ import { Suspense } from "react";
 
 import { listWhen, shortDay } from "@/lib/backoffice/dates";
 import type { ModelPurpose } from "@/lib/backoffice/model-use";
-import { loadUsage, parseUsageRange, RANGE_LABEL, USAGE_RANGES, type Bar, type UsageRange } from "@/lib/backoffice/usage";
+import { loadUsage, parseUsageRange, RANGE_LABEL, USAGE_RANGES, type Bar, type EveryoneScope, type PersonScope, type UsageRange, type UsageReport } from "@/lib/backoffice/usage";
 import { setMonthlyLimit } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, returnTo, teamPlace } from "../place";
-import { tabHref, TeamLoading, TeamShell } from "../team-shell";
+import { tabHref, TeamLoading, TeamShell, type TeamPlace } from "../team-shell";
 import { LimitControl } from "./limit-control";
+import { PersonPicker } from "./person-picker";
 
-type Props = { searchParams: Promise<{ range?: string; source?: string }> };
+type Props = { searchParams: Promise<{ range?: string; person?: string; source?: string }> };
 
 export default function UsagePage({ searchParams }: Props) {
   return <Suspense fallback={<TeamLoading current="usage" />}><Usage searchParams={searchParams} /></Suspense>;
@@ -31,39 +32,57 @@ async function Usage({ searchParams }: Props) {
   if ("show" in gate) return gate.show;
   const range = parseUsageRange(params.range);
   const now = new Date();
-  const report = await loadUsage(databaseOf(place).settings, range, now);
-  const weekly = range === "all";
-  const firstFunnel = Math.max(1, report.funnel[0]?.count ?? 0);
-  const readings = report.readings ?? { accepted: 0, changed: 0, undone: 0 };
-  const model = report.model;
+  const report = await loadUsage(databaseOf(place).settings, range, now, params.person ?? null);
+  const { scope } = report;
+  const person = scope.kind === "person" ? scope.id : undefined;
+  // The person stays in the address, so it survives a reload and a change of range.
+  const href = (next: { range?: UsageRange; person?: string | null }) =>
+    tabHref(place, "usage", { range: next.range ?? (range === "30d" ? undefined : range), person: next.person === null ? undefined : next.person ?? person });
+  const picker = (
+    <PersonPicker
+      chosen={person ?? ""}
+      options={[{ value: "", label: "Everyone", href: href({ person: null }) }, ...report.names.map((name) => ({ value: name.id, label: name.name, href: href({ person: name.id }) }))]}
+    />
+  );
   return (
-    <TeamShell current="usage" place={place}>
-      <nav className="team-chips" aria-label="Range">
-        {USAGE_RANGES.map((option) => (
-          <Link key={option} href={tabHref(place, "usage", { range: option })} aria-current={option === range ? "true" : undefined}>{RANGE_LABEL[option]}</Link>
-        ))}
-      </nav>
+    <TeamShell current="usage" place={place} lead={picker}>
+      <div className="team-controls">
+        <div className="team-controlsPicker">{picker}</div>
+        <span className="team-controlsDivider" aria-hidden="true" />
+        <nav className="team-chips" aria-label="Range">
+          {USAGE_RANGES.map((option) => (
+            <Link key={option} href={href({ range: option })} aria-current={option === range ? "true" : undefined}>{RANGE_LABEL[option]}</Link>
+          ))}
+        </nav>
+      </div>
+      {scope.kind === "everyone"
+        ? <Everyone report={report} scope={scope} place={place} now={now} />
+        : <Person report={report} scope={scope} now={now} />}
+    </TeamShell>
+  );
+}
+
+function Everyone({ report, scope, place, now }: { report: UsageReport; scope: EveryoneScope; place: TeamPlace; now: Date }) {
+  const firstFunnel = Math.max(1, scope.funnel[0]?.count ?? 0);
+  return (
+    <>
       <div className="team-counts">
-        <Tile label="People" value={count(report.tiles.people)} />
-        <Tile label="Active this week" value={count(report.tiles.activeThisWeek)} />
-        <Tile label="Messages" value={count(report.tiles.messages)} />
-        <Tile label="Things logged" value={count(report.tiles.logged)} />
+        <Tile label="People" value={count(scope.tiles.people)} />
+        <Tile label="Active this week" value={count(scope.tiles.activeThisWeek)} />
+        <Tile label="Messages" value={count(scope.tiles.messages)} />
+        <Tile label="Things logged" value={count(scope.tiles.logged)} />
       </div>
       <div className="team-grid">
-        <section className="team-card team-panel team-wide" aria-label={weekly ? "Messages per week" : "Messages per day"}>
-          <div className="team-panelHead"><h2 className="team-title">{weekly ? "Messages per week" : "Messages per day"}</h2><Key first="Web" second="Telegram" /></div>
-          <Bars bars={report.messagesPerDay} />
-          <Axis bars={report.messagesPerDay} weekly={weekly} />
-        </section>
+        <MessagesPanel report={report} className="team-wide" />
         <section className="team-card team-panel team-narrow" aria-label="New people per week">
           <div className="team-panelHead"><h2 className="team-title">New people per week</h2></div>
-          <Bars bars={report.newPeoplePerWeek} />
-          <Axis bars={report.newPeoplePerWeek} weekly />
+          <Bars bars={scope.newPeoplePerWeek} />
+          <Axis bars={scope.newPeoplePerWeek} weekly />
         </section>
       </div>
       <section className="team-card team-panel" aria-label="Getting started">
         <h2 className="team-title">Getting started</h2>
-        {report.funnel.map((step) => (
+        {scope.funnel.map((step) => (
           <div key={step.label} className="team-funnel">
             <span>{step.label}</span>
             <Track share={step.count / firstFunnel} />
@@ -72,29 +91,23 @@ async function Usage({ searchParams }: Props) {
         ))}
       </section>
       <div className="team-grid">
-        <section className="team-card team-panel team-half" aria-label="Alfred's readings">
-          <h2 className="team-title">Alfred’s readings</h2>
-          <Share label="Accepted as read" share={readings.accepted} tone="is-good" />
-          <Share label="Changed by the person" share={readings.changed} />
-          <Share label="Undone" share={readings.undone} tone="is-bad" />
-        </section>
-        <section className="team-card team-panel team-half" aria-label="What went wrong">
-          <div className="team-panelHead"><h2 className="team-title">What went wrong</h2><span className="team-caption">{RANGE_CAPTION[range]}</span></div>
-          <Line label="Claude took too long" value={count(report.wentWrong.tooLong)} />
-          <Line label="Claude was busy" value={count(report.wentWrong.busy)} />
-          <Line label="Out of credit" value={count(report.wentWrong.outOfCredit)} />
-          <Line label="Bank texts Alfred couldn’t read" value={count(report.wentWrong.unreadBankTexts)} />
-          <Line label="Emails that didn’t send" value={count(report.wentWrong.unsentEmails)} bad={report.wentWrong.unsentEmails > 0} />
-        </section>
+        <ReadingsPanel report={report} />
+        <WentWrongPanel report={report} withCredit />
       </div>
       <div className="team-grid">
         <section className="team-card team-table" aria-label="People">
+          <h2 className="team-title team-tableTitle">People</h2>
           <table>
             <thead><tr><th scope="col">Person</th><th scope="col">Joined</th><th scope="col">Last active</th><th scope="col">Messages</th><th scope="col">Things logged</th><th scope="col">Model cost</th></tr></thead>
             <tbody>
-              {report.people.map((person) => (
+              {scope.people.map((person) => (
                 <tr key={person.id}>
-                  <td>{person.name}</td>
+                  <td>
+                    <span>{person.name}</span>
+                    <span className="team-caption team-personLine">
+                      {`${count(person.messages)} messages · ${count(person.logged)} logged · ${person.lastActive ? `active ${lastActive(person.lastActive, now).toLowerCase()}` : "not active yet"}`}
+                    </span>
+                  </td>
                   <td>{shortDay(person.joined)}</td>
                   <td>{person.lastActive ? lastActive(person.lastActive, now) : "Not yet"}</td>
                   <td>{count(person.messages)}</td>
@@ -105,39 +118,125 @@ async function Usage({ searchParams }: Props) {
             </tbody>
           </table>
         </section>
-        <section className="team-card team-panel team-narrow" aria-label="Alfred's replies">
-          <h2 className="team-title">Alfred’s replies</h2>
-          <Line label="Chat turns" value={count(report.replies.turns)} />
-          <Line label="Average reply time" value={`${(report.replies.averageMs / 1000).toFixed(1)} s`} />
-          <Line label="Asked them to check" value={percent(report.replies.askedToCheck)} />
-          <Line label="Couldn’t help" value={percent(report.replies.refused)} />
-        </section>
+        <RepliesPanel report={report} className="team-narrow" />
       </div>
-      <section className="team-card team-model" aria-label="Model use">
-        <div className="team-panelHead"><h2 className="team-title">Model use</h2><Key first="Everyday model" second="Careful model" /></div>
+      <ModelPanel report={report} limit={
         <div className="team-limit">
-          <LimitControl spent={dollars(model.spentThisMonth)} limit={model.limit} save={setMonthlyLimit.bind(null, place.source)} />
-          <Track share={model.limit > 0 ? model.spentThisMonth / model.limit : 1} tone={model.spentThisMonth > model.limit ? "is-bad" : undefined} />
+          <LimitControl spent={dollars(scope.spentThisMonth)} limit={scope.limit} save={setMonthlyLimit.bind(null, place.source)} />
+          <Track share={scope.limit > 0 ? scope.spentThisMonth / scope.limit : 1} tone={scope.spentThisMonth > scope.limit ? "is-bad" : undefined} />
         </div>
-        <div className="team-stats">
-          <Stat label={range === "all" ? "Spent in total" : `Spent in ${RANGE_LABEL[range]}`} value={dollars(model.spentInRange)} />
-          <Stat label="Calls" value={count(model.calls)} />
-          <Stat label="Careful model" value={`${percent(model.carefulShare)} of calls`} />
-          <Stat label="From cache" value={`${percent(model.cacheShare)} of input`} />
-        </div>
-        <div className="team-modelBody">
-          <div>
-            <span>{weekly ? "Spend per week" : "Spend per day"}</span>
-            <Bars bars={model.spendPerDay} short />
-            <Axis bars={model.spendPerDay} weekly={weekly} />
+      } />
+    </>
+  );
+}
+
+/** One person, as Figma "Usage · One person": their tiles and dates, no people table and no monthly limit. */
+function Person({ report, scope, now }: { report: UsageReport; scope: PersonScope; now: Date }) {
+  return (
+    <>
+      <div className="team-counts">
+        <Tile label="Joined" value={shortDay(scope.joined)} />
+        <Tile label="Last active" value={scope.lastActive ? lastActive(scope.lastActive, now) : "Not yet"} />
+        <Tile label="Messages" value={count(scope.messages)} />
+        <Tile label="Things logged" value={count(scope.logged)} />
+      </div>
+      <MessagesPanel report={report} />
+      <section className="team-card team-panel" aria-label="Getting started">
+        <h2 className="team-title">Getting started</h2>
+        {scope.steps.map((step) => (
+          <div key={step.label} className="team-funnel">
+            <span>{step.label}</span>
+            <Track share={step.at ? 1 : 0} />
+            <span>{step.at ? shortDay(step.at) : "Not yet"}</span>
           </div>
-          <div>
-            <span>By what</span>
-            {model.byPurpose.map((item) => <Line key={item.purpose} label={PURPOSE[item.purpose]} value={dollars(item.cost)} />)}
-          </div>
-        </div>
+        ))}
       </section>
-    </TeamShell>
+      <div className="team-grid">
+        <ReadingsPanel report={report} />
+        <WentWrongPanel report={report} withCredit={false} />
+      </div>
+      <RepliesPanel report={report} />
+      <ModelPanel report={report} />
+    </>
+  );
+}
+
+function MessagesPanel({ report, className = "" }: { report: UsageReport; className?: string }) {
+  const weekly = report.range === "all";
+  const title = weekly ? "Messages per week" : "Messages per day";
+  return (
+    <section className={`team-card team-panel ${className}`} aria-label={title}>
+      <div className="team-panelHead"><h2 className="team-title">{title}</h2><Key first="Web" second="Telegram" /></div>
+      <Bars bars={report.messagesPerDay} />
+      <Axis bars={report.messagesPerDay} weekly={weekly} />
+    </section>
+  );
+}
+
+function ReadingsPanel({ report }: { report: UsageReport }) {
+  const readings = report.readings ?? { accepted: 0, changed: 0, undone: 0 };
+  return (
+    <section className="team-card team-panel team-half" aria-label="Alfred's readings">
+      <h2 className="team-title">Alfred’s readings</h2>
+      <Share label="Accepted as read" share={readings.accepted} tone="is-good" />
+      <Share label="Changed by the person" share={readings.changed} />
+      <Share label="Undone" share={readings.undone} tone="is-bad" />
+    </section>
+  );
+}
+
+function WentWrongPanel({ report, withCredit }: { report: UsageReport; withCredit: boolean }) {
+  const wrong = report.wentWrong;
+  return (
+    <section className="team-card team-panel team-half" aria-label="What went wrong">
+      <div className="team-panelHead"><h2 className="team-title">What went wrong</h2><span className="team-caption">{RANGE_CAPTION[report.range]}</span></div>
+      <Line label="Claude took too long" value={count(wrong.tooLong)} />
+      <Line label="Claude was busy" value={count(wrong.busy)} />
+      {withCredit ? <Line label="Out of credit" value={count(wrong.outOfCredit)} /> : null}
+      <Line label="Bank texts Alfred couldn’t read" value={count(wrong.unreadBankTexts)} />
+      <Line label="Emails that didn’t send" value={count(wrong.unsentEmails)} bad={wrong.unsentEmails > 0} />
+    </section>
+  );
+}
+
+function RepliesPanel({ report, className = "" }: { report: UsageReport; className?: string }) {
+  const replies = report.replies;
+  return (
+    <section className={`team-card team-panel ${className}`} aria-label="Alfred's replies">
+      <h2 className="team-title">Alfred’s replies</h2>
+      <Line label="Chat turns" value={count(replies.turns)} />
+      <Line label="Average reply time" value={`${(replies.averageMs / 1000).toFixed(1)} s`} />
+      <Line label="Asked them to check" value={percent(replies.askedToCheck)} />
+      <Line label="Couldn’t help" value={percent(replies.refused)} />
+    </section>
+  );
+}
+
+function ModelPanel({ report, limit }: { report: UsageReport; limit?: React.ReactNode }) {
+  const { model, range } = report;
+  const weekly = range === "all";
+  return (
+    <section className="team-card team-model" aria-label="Model use">
+      <div className="team-panelHead"><h2 className="team-title">Model use</h2><Key first="Everyday model" second="Careful model" /></div>
+      {limit}
+      <div className="team-stats">
+        <Stat label={range === "all" ? "Spent in total" : `Spent in ${RANGE_LABEL[range]}`} value={dollars(model.spentInRange)} />
+        <Stat label="Calls" value={count(model.calls)} />
+        <Stat label="Careful model" value={`${percent(model.carefulShare)} of calls`} />
+        <Stat label="From cache" value={`${percent(model.cacheShare)} of input`} />
+      </div>
+      <div className="team-modelBody">
+        <div>
+          <span>{weekly ? "Spend per week" : "Spend per day"}</span>
+          <Bars bars={model.spendPerDay} short />
+          <Axis bars={model.spendPerDay} weekly={weekly} />
+        </div>
+        <div>
+          <span>By what</span>
+          {model.byPurpose.map((item) => <Line key={item.purpose} label={PURPOSE[item.purpose]} value={dollars(item.cost)} />)}
+        </div>
+      </div>
+    </section>
   );
 }
 
