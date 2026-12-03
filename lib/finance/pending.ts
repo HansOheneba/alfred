@@ -1,3 +1,4 @@
+import type { PendingActionRecord } from "@/lib/finance/types";
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { executeConfirmed, handleAction, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
@@ -27,6 +28,15 @@ export async function latestOpenPending(store: FinanceStore, userId: string, now
     (action) => action.status === "pending" && action.actionType !== "account_rule_command" && Date.parse(action.expiresAt) > now.getTime(),
   );
   return open.sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
+}
+
+/**
+ * True when a newer card was shown in the same chat after this one. A card stays open through any
+ * number of ordinary messages; only a newer card, answered or not, takes its place.
+ */
+export function replacedByNewerCard(card: PendingActionRecord, all: readonly PendingActionRecord[]): boolean {
+  const later = (other: PendingActionRecord) => other.createdAt > card.createdAt || (other.createdAt === card.createdAt && other.rowNumber > card.rowNumber);
+  return all.some((other) => other.actionId !== card.actionId && other.userId === card.userId && other.chatId === card.chatId && other.actionType !== "account_rule_command" && later(other));
 }
 
 /**
@@ -106,13 +116,14 @@ export async function openConfirmations(store: FinanceStore, ownerId: string, me
   }
   const found = new Map<string, string | null>();
   if (origins.size === 0) return found;
-  for (const pending of await store.listPendingActions(ownerId)) {
+  const all = await store.listPendingActions(ownerId);
+  for (const pending of all) {
     if (pending.userId !== ownerId || pending.status !== "pending" || pending.actionType === "account_rule_command") continue;
     let origin: unknown;
     try { origin = (JSON.parse(pending.payloadJson) as { originUpdateId?: unknown }).originUpdateId; } catch { continue; }
     const clientId = typeof origin === "string" ? origins.get(origin) : undefined;
     if (!clientId || found.get(clientId)) continue;
-    found.set(clientId, Date.parse(pending.expiresAt) > now.getTime() ? pending.actionId : null);
+    found.set(clientId, Date.parse(pending.expiresAt) > now.getTime() && !replacedByNewerCard(pending, all) ? pending.actionId : null);
   }
   return found;
 }

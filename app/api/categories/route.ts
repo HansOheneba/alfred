@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { readCategories } from "@/lib/finance/categories";
-import { removeCategoryFor } from "@/lib/finance/category-remove";
+import { addCategoryFor, removeCategoryFor } from "@/lib/finance/category-remove";
+import { newTransactionId } from "@/lib/finance/ids";
 import { createSupabaseTrackedStore } from "@/lib/finance/tracked-store";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
-/** The signed-in owner's reusable categories; financial mutations stay in the confirmed chat flow. */
+/** The signed-in owner's reusable categories. */
 export async function GET(): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -17,6 +18,24 @@ export async function GET(): Promise<Response> {
   } catch (error) {
     logError("category_list", error);
     return fail("Your categories could not be loaded.", 500);
+  }
+}
+
+const addBody = z.object({ name: z.string().min(1).max(80), type: z.enum(["expense", "income"]) }).strict();
+
+/** Adds one of the owner's own categories from Settings. */
+export async function POST(request: Request): Promise<Response> {
+  const owner = await requireOwner();
+  if (owner instanceof Response) return owner;
+  const body = await readBody(request, addBody);
+  if (body instanceof Response) return body;
+  try {
+    const added = await addCategoryFor(owner.store, owner.profile, body, new Date(), newTransactionId);
+    if (!added.ok) return fail(added.message, added.status);
+    return Response.json({ ok: true, category: added.category });
+  } catch (error) {
+    logError("category_add", error);
+    return fail("That category could not be added.", 500);
   }
 }
 

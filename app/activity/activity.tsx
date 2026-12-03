@@ -319,7 +319,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       <div ref={sentinel} className="sentinel" aria-hidden="true" />
       {busy && list.rows.length ? <p className="loading" role="status">Loading…</p> : null}
 
-      {nothingYet ? <div className="w-only"><AddPayment href={ADD_FROM_ACTIVITY} /></div> : <AddPayment href={ADD_FROM_ACTIVITY} />}
+      {nothingYet ? null : <AddPayment href={ADD_FROM_ACTIVITY} />}
 
       {web ? null : filters}
       {toast}
