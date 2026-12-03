@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubEnv("RESEND_API_KEY", "test-key");
   vi.stubEnv("RESEND_FROM_EMAIL", "alfred@example.com");
   mocks.allow.mockResolvedValue(true);
-  mocks.gate.mockResolvedValue("member");
+  mocks.gate.mockResolvedValue({ kind: "member", memberId: "00000000-0000-4000-8000-0000000000f1" });
 });
 
 describe("invite links", () => {
@@ -86,7 +86,7 @@ describe("Send invite", () => {
 
   it("only works for a signed-in team member, so a forwarded alert can't let anyone in", async () => {
     for (const gate of ["signed_out", "not_member"]) {
-      mocks.gate.mockResolvedValueOnce(gate);
+      mocks.gate.mockResolvedValueOnce({ kind: gate });
       expect(await sendInvite(TOKEN)).toEqual({ kind: "error", text: "This invite link doesn’t work." });
     }
     expect(mocks.query).not.toHaveBeenCalled();

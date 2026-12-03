@@ -10,7 +10,7 @@ import { profile } from "./helpers";
 const ECO = (amount: string, balance: string, ref: string) =>
   `Your acct 01xxxx77 was debited GHS ${amount} for POS purchase at KOALA SUPERMARKET on 02-NOV-26. Avl Bal GHS ${balance}. Ref ${ref}`;
 const now = new Date("2026-11-02T09:00:00.000Z");
-const options = { sender: "Ecobank", now };
+const options = { sender: "Ecobank", now, ownerId: "00000000-0000-4000-8000-000000000001" };
 
 const alert = (overrides: Partial<ModelAlert> = {}): ModelAlert => ({
   moves_money: true,

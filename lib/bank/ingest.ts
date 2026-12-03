@@ -162,7 +162,7 @@ export async function prepareBankText(
   let readBy: BankMessage["readBy"] = "rules";
   // A bank Alfred has no rules for: the model reads it, and the server checks its figures against the text.
   if (parsed.length === 0 && deps.readUnknown && modelReads && looksLikeMoney(text)) {
-    parsed = await deps.readUnknown(text, { sender: options.sender ?? null, now });
+    parsed = await deps.readUnknown(text, { sender: options.sender ?? null, now, ownerId: profile.profileId });
     readBy = "model";
   }
   return { parsed, readBy };

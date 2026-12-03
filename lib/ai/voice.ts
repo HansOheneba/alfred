@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { chatCompletion } from "@/lib/ai/model";
 import { builderFor, personaLines, type Channel } from "@/lib/ai/persona";
-import { DASHBOARD_URL, type ModelSettings, type UserProfile } from "@/lib/config";
+import { modelMeter } from "@/lib/backoffice/model-calls";
+import { DASHBOARD_URL, type ModelSettings, type SupabaseSettings, type UserProfile } from "@/lib/config";
 import type { Delivery } from "@/lib/finance/action-router";
 import type { ChatCue } from "@/lib/finance/context";
 import type { FinanceAction } from "@/lib/finance/schemas";
@@ -92,8 +93,10 @@ function chatSystem(request: VoiceRequest): string {
   ].join("\n");
 }
 
-export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = fetch): Voice {
+/** With a database, each call is recorded against the person for the team's usage page. */
+export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = fetch, database?: SupabaseSettings | null): Voice {
   return async (request) => {
+    const meter = modelMeter(database, request.profile.profileId, "voice");
     if (request.intent === "chat") {
       const content = await chatCompletion(
         settings,
@@ -101,7 +104,7 @@ export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = f
           { role: "system", content: chatSystem(request) },
           { role: "user", content: `${request.userText}\n\n(A plain draft you can improve on: ${request.draft})` },
         ],
-        { maxTokens: 300, timeoutMs: 10_000 },
+        { maxTokens: 300, timeoutMs: 10_000, meter },
         fetchImpl,
       );
       const parsed = replySchema.safeParse(JSON.parse(content));
@@ -126,7 +129,7 @@ export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = f
         { role: "system", content: system },
         { role: "user", content: `User's message:\n${request.userText}\n\nFacts:\n${request.draft}` },
       ],
-      { maxTokens: 700, timeoutMs: 10_000 },
+      { maxTokens: 700, timeoutMs: 10_000, meter },
       fetchImpl,
     );
     const parsed = replySchema.safeParse(JSON.parse(content));

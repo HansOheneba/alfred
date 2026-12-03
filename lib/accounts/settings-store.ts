@@ -3,7 +3,7 @@ import type { CommunicationPreference, UserProfile } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { findInvite } from "@/lib/auth/invites";
-import { INVITED_FROM_WAITLIST, LEAVE_WAITLIST } from "@/lib/waitlist/invite";
+import { INVITED_FROM_WAITLIST, MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
 import { query } from "@/lib/supabase/connection";
 import { convertSavedMoney } from "@/lib/money/convert";
 import { fitMinute, minuteFits, type SlotKey } from "@/lib/reminders/slot-range";
@@ -100,8 +100,8 @@ async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: s
   const invite = await findInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
   if (!invite) return "not_invited";
   await ensureAccount(settings, user.id);
-  // They're in now, so their email comes off the waitlist.
-  await query(settings, LEAVE_WAITLIST, [invite.email]).catch(() => undefined);
+  // They're in now: the waitlist row records when, for the team's back office.
+  await query(settings, MARK_ACCOUNT_CREATED, [invite.email]).catch(() => undefined);
   return "ready";
 }
 

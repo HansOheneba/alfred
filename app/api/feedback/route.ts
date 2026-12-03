@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { createClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 
 import { readResendConfig } from "@/lib/email/resend";
 import { emailFeedback, readFeedbackRecipients } from "@/lib/feedback/email";
+import { feedbackBucket } from "@/lib/feedback/storage";
 import {
-  FEEDBACK_BUCKET,
   feedbackParams,
   INSERT_FEEDBACK,
   MAX_FEEDBACK_REQUEST_BYTES,
@@ -23,14 +22,6 @@ import { requireOwner } from "@/lib/web/api";
 const WINDOW_MS = 60 * 60 * 1000;
 const SENDS_PER_WINDOW = 10;
 const TRY_AGAIN = "That didn’t go through. Try again.";
-
-/** The private screenshot bucket, through the service role. Null when the keys aren't set. */
-function screenshotStore() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceRole) return null;
-  return createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } }).storage.from(FEEDBACK_BUCKET);
-}
 
 /** Saves what a signed-in person saw, with any screenshots, for the team to read. */
 export async function POST(request: Request): Promise<Response> {
@@ -61,7 +52,7 @@ export async function POST(request: Request): Promise<Response> {
   const input = await readFeedbackForm(form);
   if ("error" in input) return privateJSON({ ok: false, text: input.error }, 400);
 
-  const store = input.screenshots.length ? screenshotStore() : null;
+  const store = input.screenshots.length ? feedbackBucket() : null;
   if (input.screenshots.length && !store) {
     logError("feedback_storage", new Error("Screenshot storage is not configured."));
     return privateJSON({ ok: false, text: TRY_AGAIN }, 503);

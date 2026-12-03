@@ -1,0 +1,61 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+
+import { FEEDBACK_STATUSES } from "@/lib/backoffice/feedback";
+import { DATA_SOURCES } from "@/lib/backoffice/source";
+import * as team from "@/lib/backoffice/team-action";
+
+/**
+ * The back office's buttons. Each one checks the team gate itself and logs who pressed it.
+ * Pages bind the database (live or staging) as the first argument; it is checked again here
+ * because a bound argument still arrives from the browser.
+ */
+
+export type ActionResult = { ok: true } | { ok: false; text: string };
+
+const source = z.enum(DATA_SOURCES);
+const email = z.string().trim().toLowerCase().min(3).max(320);
+const id = z.string().uuid();
+const note = z.string().trim().min(1).max(2000);
+const limit = z.number().finite().min(0).max(100_000).transform((usd) => Math.round(usd * 100) / 100);
+
+async function done(result: Promise<team.TeamResult<unknown>>): Promise<ActionResult> {
+  const outcome = await result;
+  if (!outcome.ok) return { ok: false, text: outcome.text };
+  refresh();
+  return { ok: true };
+}
+
+const invalid: ActionResult = { ok: false, text: team.TRY_AGAIN };
+
+export async function letIn(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, email]).safeParse([from, value]);
+  return parsed.success ? done(team.letInByEmail(...parsed.data)) : invalid;
+}
+
+export async function takeBack(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, email]).safeParse([from, value]);
+  return parsed.success ? done(team.takeBack(...parsed.data)) : invalid;
+}
+
+export async function sendAgain(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, email]).safeParse([from, value]);
+  return parsed.success ? done(team.sendAgain(...parsed.data)) : invalid;
+}
+
+export async function setFeedbackStatus(from: unknown, feedbackId: unknown, status: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, id, z.enum(FEEDBACK_STATUSES)]).safeParse([from, feedbackId, status]);
+  return parsed.success ? done(team.setFeedbackStatus(...parsed.data)) : invalid;
+}
+
+export async function addFeedbackNote(from: unknown, feedbackId: unknown, body: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, id, note]).safeParse([from, feedbackId, body]);
+  return parsed.success ? done(team.addFeedbackNote(...parsed.data)) : invalid;
+}
+
+export async function setMonthlyLimit(from: unknown, usd: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, limit]).safeParse([from, usd]);
+  return parsed.success ? done(team.setMonthlyLimit(...parsed.data)) : invalid;
+}

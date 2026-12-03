@@ -39,7 +39,7 @@ export async function ingestBankMessages(
     loans: createSupabaseLoanStore(settings),
     now: new Date(),
     createId: newTransactionId,
-    readUnknown: unknownReader(),
+    readUnknown: unknownReader(settings),
   };
   // The unfamiliar-bank reader can call an external model. Finish that before
   // acquiring a database connection or holding an owner lock.
@@ -61,9 +61,9 @@ export async function ingestBankMessages(
 }
 
 /** The model reader for unfamiliar banks, or null when Claude isn't configured. */
-function unknownReader() {
+function unknownReader(database: SupabaseSettings) {
   try {
-    return createUnknownTextReader(getStudioSettings().ai);
+    return createUnknownTextReader(getStudioSettings().ai, undefined, database);
   } catch {
     return null;
   }

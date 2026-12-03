@@ -4,6 +4,7 @@ import type { Channel } from "@/lib/ai/persona";
 import { buildSystemPromptParts, type RecentTransaction } from "@/lib/ai/prompts";
 import { LIMITS, type ModelSettings } from "@/lib/config";
 import { alertOperator } from "@/lib/ai/operator-alert";
+import { NO_TOKENS, type ModelMeter, type ModelOutcome, type ModelTokens } from "@/lib/backoffice/model-use";
 import { AiError } from "@/lib/errors";
 import { logError, logInfo } from "@/lib/log";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -12,6 +13,8 @@ import { zonedYmd } from "@/lib/finance/dates";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
 
 export type InterpretRequest = {
+  /** Whose message this is, so the call can be recorded against them. Never sent to the model. */
+  ownerId?: string;
   /** Optional management adapters available for this owner/channel; availability is checked again by the server. */
   services?: string[];
   text: string;
@@ -88,7 +91,7 @@ export async function interpretMessage(
     // A brief overload or rate limit is tried again after a pause, so the person never has to resend.
     first = await withBackoff(() => complete(turnSettings, messages, {}, fetchImpl), turnSettings.model, switching);
   } catch (error) {
-    if (outage(error)) return afterOutage(error, settings, turnSettings, messages, today, fetchImpl);
+    if (outage(error)) return afterOutage(error, settings, turnSettings, messages, today, fetchImpl, complete);
     if (!(error instanceof AiError) || error.code !== "invalid") throw error;
     if (error instanceof PlainWordsReply) words = error.words;
   }
@@ -199,6 +202,7 @@ async function afterOutage(
   messages: ChatMessage[],
   today: string,
   fetchImpl: typeof fetch,
+  complete: Completion,
 ): Promise<InterpretedAction> {
   const switching = turnSettings.model !== settings.model;
   // The same model was already tried again with backoff; only a move to the everyday model is left.
@@ -206,7 +210,7 @@ async function afterOutage(
     logError("ai_gave_up", error);
     throw error;
   }
-  const retry = await attempt(settings, messages, { timeoutMs: SECOND_TRY_MS }, today, fetchImpl);
+  const retry = await attempt(settings, messages, { timeoutMs: SECOND_TRY_MS }, today, fetchImpl, complete);
   if (retry.success) return retry.data;
   throw new AiError("invalid", `Claude returned an invalid finance action (${retry.issue}).`);
 }
@@ -303,11 +307,54 @@ async function refuseAccount(status: number | undefined, credit: boolean): Promi
   throw error;
 }
 
+export type CompletionOptions = {
+  maxTokens?: number;
+  timeoutMs?: number;
+  /** Records the call (tokens and how it ended) for the team's usage page. */
+  meter?: ModelMeter;
+};
+
+/** One call to Claude. With a meter, the call is recorded once when it ends, whether it answered or failed. */
 export async function chatCompletion(
   settings: ModelSettings,
   messages: ChatMessage[],
-  options: { maxTokens?: number; timeoutMs?: number },
+  options: CompletionOptions,
   fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const started = Date.now();
+  let tokens = NO_TOKENS;
+  try {
+    const content = await askClaude(settings, messages, options, fetchImpl, (used) => { tokens = used; });
+    await recordCall(options.meter, settings.model, tokens, started, "ok");
+    return content;
+  } catch (error) {
+    await recordCall(options.meter, settings.model, tokens, started, error instanceof AiError ? error.code : "unavailable");
+    throw error;
+  }
+}
+
+/** A failed recording is logged and never reaches the person's reply. */
+async function recordCall(meter: ModelMeter | undefined, model: string, tokens: ModelTokens, started: number, outcome: ModelOutcome) {
+  if (!meter) return;
+  try {
+    await meter.record({ ownerId: meter.ownerId, purpose: meter.purpose, model, tokens, latencyMs: Date.now() - started, outcome });
+  } catch (error) {
+    logError("model_call_record", error);
+  }
+}
+
+/** Wraps a completion so every call it makes is recorded with this meter. */
+export function meteredCompletion(meter: ModelMeter | undefined, complete: Completion = chatCompletion): Completion {
+  if (!meter) return complete;
+  return (settings, messages, options, fetchImpl) => complete(settings, messages, { ...options, meter }, fetchImpl);
+}
+
+async function askClaude(
+  settings: ModelSettings,
+  messages: ChatMessage[],
+  options: CompletionOptions,
+  fetchImpl: typeof fetch,
+  used: (tokens: ModelTokens) => void,
 ): Promise<string> {
   // The base URL is fixed so a proxy configured for other tools on this machine can't redirect the calls.
   // Retries are Alfred's own (see interpretMessage), so the SDK makes exactly one attempt.
@@ -351,6 +398,13 @@ export async function chatCompletion(
     throw new AiError("unavailable", "Claude could not be reached.");
   }
 
+  // Tokens are paid for even when the reply can't be used, so they're counted before it is read.
+  used({
+    input: response.usage?.input_tokens ?? 0,
+    output: response.usage?.output_tokens ?? 0,
+    cacheWrite: response.usage?.cache_creation_input_tokens ?? 0,
+    cacheRead: response.usage?.cache_read_input_tokens ?? 0,
+  });
   if (response.stop_reason === "refusal") throw new AiError("invalid", "Claude declined the request.");
   if (response.stop_reason === "max_tokens") throw new AiError("invalid", "Claude truncated the finance action.");
   const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("").trim();

@@ -29,10 +29,10 @@ export const MARK_INVITED = `update public.waitlist set invited_at = now()
 /** Whether an email was let in from the waitlist. */
 export const INVITED_FROM_WAITLIST = "select 1 from public.waitlist where email = $1 and invited_at is not null limit 1";
 
-/** Once an account exists, its waitlist row is no longer needed. */
-export const LEAVE_WAITLIST = "delete from public.waitlist where email = $1";
+/** Once an account exists, the waitlist row stays and records when they joined. */
+export const MARK_ACCOUNT_CREATED = "update public.waitlist set account_created_at = now() where email = $1 and account_created_at is null";
 
 /** Sends the invite; a failure is reported back, never thrown, because the invite is already saved. */
-export async function emailInvite(config: ResendConfig, to: string, fetchImpl: typeof fetch = fetch) {
-  return sendResendEmail(config, { to, ...(await buildInviteMessage(to)) }, fetchImpl);
+export async function emailInvite(config: ResendConfig, to: string, fetchImpl: typeof fetch = fetch, appUrl: string = APP_URL) {
+  return sendResendEmail(config, { to, ...(await buildInviteMessage(to, appUrl)) }, fetchImpl);
 }
