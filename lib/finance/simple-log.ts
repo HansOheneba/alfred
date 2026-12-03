@@ -1,5 +1,5 @@
 import { normalizeCategory } from "@/lib/finance/categories";
-import { askedMerchant } from "@/lib/finance/merchants";
+import { askedMerchant, vagueWord } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -35,7 +35,7 @@ const EMOJI: Record<string, [string, string]> = {
 };
 
 /** Words that make a short message something other than a spend: money in, plans, questions and commands. */
-const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|stuff|things?|something)\b/i;
+const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|something)\b/i;
 
 /** Commands that are fine inside a name once the message says plainly it's a spend ("spent 3 on QA undo"). */
 const COMMANDS = /\b(?:undo|delete|remove|change|edit|fix)\b/gi;
@@ -67,8 +67,8 @@ function currencyOf(prefix: string | undefined, suffix: string | undefined, own:
 
 /** The single category a short item names, from their own categories first, then Alfred's words for each. */
 function categoryFor(item: string, custom: readonly CategoryRecord[]): string | null {
-  // A merchant Alfred asks about ("bolt") gets its likely category here; the save asks before it's kept.
-  const merchant = askedMerchant(item);
+  // A merchant or vague word Alfred asks about ("bolt", "bar") gets its likely category here; the save asks before it's kept.
+  const merchant = askedMerchant(item) ?? vagueWord(item, custom);
   if (merchant) return merchant.likely;
   const whole = normalizeCategory(item, "expense", custom);
   if (whole) return whole;
