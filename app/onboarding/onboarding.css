@@ -320,6 +320,14 @@
 .alfred-onboarding .bar-bottom .hs-menu{left:0;right:0;bottom:0;border-radius:20px 20px 0 0;padding-bottom:18px;transform:translateY(100%)}
 .alfred-onboarding .bar-top .hs-menu{top:44px;right:8px;width:158px;border-radius:16px;transform:scale(.6);transform-origin:top right}
 .alfred-onboarding .ph1 .hs-menu{opacity:1;transform:none}
+.alfred-onboarding .hs-list{display:grid;gap:4px}
+/* iPhone's share sheet: rises from the bottom whatever browser opened it, then scrolls down to Add to Home Screen. */
+.alfred-onboarding .sheet-share .hs-menu{top:auto;left:0;right:0;bottom:0;width:auto;height:132px;overflow:hidden;border-radius:20px 20px 0 0;padding:14px 10px 0;transform:translateY(100%);transform-origin:center}
+.alfred-onboarding .sheet-share .hs-menu::before{content:"";position:absolute;top:5px;left:50%;width:28px;height:4px;margin-left:-14px;border-radius:9px;background:var(--line-strong)}
+.alfred-onboarding .sheet-share.ph1 .hs-menu{transform:none}
+.alfred-onboarding .sheet-share.ph1 .hs-list{animation:hs-scroll .7s var(--out) .45s forwards}
+@keyframes hs-scroll{to{transform:translateY(-96px)}}
+.alfred-onboarding .sheet-share.ph1 .hs-row.on{animation:hs-press .5s var(--spring) 1.3s}
 .alfred-onboarding .hs-row{display:flex;align-items:center;gap:6px;height:28px;border-radius:10px;background:var(--surface-2)}
 .alfred-onboarding i.hs-row{opacity:.7}
 .alfred-onboarding .hs-row.on{padding:0 8px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;line-height:14px;white-space:nowrap}
