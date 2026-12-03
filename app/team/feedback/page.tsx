@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { buttonClassName } from "@/app/components/button-styles";
+import { clock, fullWhen, listWhen } from "@/lib/backoffice/dates";
+import { FEEDBACK_STATUSES, isFeedbackStatus, KIND_BADGE, STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
+import { loadFeedback, loadTeam } from "@/lib/backoffice/reads";
+import type { FeedbackKind } from "@/lib/feedback/send";
+import { getDatabaseSettings } from "@/lib/env";
+import { addFeedbackNote, setFeedbackStatus } from "../actions";
+import { teamOnly } from "../gate";
+import { returnTo, teamPlace } from "../place";
+import { tabHref, TeamLoading, TeamShell } from "../team-shell";
+import { AddNote, StatusSwitch } from "./feedback-controls";
+
+type Props = { searchParams: Promise<{ status?: string; id?: string; source?: string }> };
+
+export default function FeedbackPage({ searchParams }: Props) {
+  return <Suspense fallback={<TeamLoading current="feedback" />}><Feedback searchParams={searchParams} /></Suspense>;
+}
+
+function KindBadge({ kind }: { kind: FeedbackKind | null }) {
+  if (!kind) return null;
+  const badge = KIND_BADGE[kind];
+  return <span className={`team-badge team-badge--${badge.tone}`}>{badge.label}</span>;
+}
+
+async function Feedback({ searchParams }: Props) {
+  await connection();
+  const params = await searchParams;
+  const place = await teamPlace(params.source);
+  const gate = await teamOnly(returnTo(place, "feedback"));
+  if ("show" in gate) return gate.show;
+  const status: FeedbackStatus = isFeedbackStatus(params.status) ? params.status : "new";
+  const team = await loadTeam(getDatabaseSettings());
+  const page = await loadFeedback(place.target.settings, place.target.storage, team, status, params.id ?? null);
+  const now = new Date();
+  const selected = page.selected;
+  const href = (next: { status?: FeedbackStatus; id?: string }) => tabHref(place, "feedback", { status: next.status ?? status, id: next.id });
+  return (
+    <TeamShell current="feedback" place={place}>
+      <div className="team-feedbackList">
+        <nav className="team-chips" aria-label="Status">
+          {FEEDBACK_STATUSES.map((option) => (
+            <Link key={option} href={href({ status: option })} aria-current={option === status ? "true" : undefined}>
+              {STATUS_LABEL[option]} · {page.counts[option]}
+            </Link>
+          ))}
+        </nav>
+        {page.items.map((item) => (
+          <Link key={item.id} href={href({ id: item.id })} className="team-card team-feedbackItem" aria-current={item.id === selected?.id ? "true" : undefined}>
+            <div><KindBadge kind={item.kind} /><span className="team-caption">{listWhen(item.createdAt, now)}</span></div>
+            <p>{item.body}</p>
+            <span className="team-caption">{item.senderName}</span>
+          </Link>
+        ))}
+      </div>
+      {selected ? (
+        <article className="team-card team-feedbackDetail" aria-label="Feedback">
+          <div className="team-feedbackHead">
+            <KindBadge kind={selected.kind} />
+            <StatusSwitch
+              key={`${selected.id}:${selected.status}`} status={selected.status}
+              change={setFeedbackStatus.bind(null, place.source, selected.id)}
+              // After a change the item moves to its new list; keep it open there.
+              hrefs={{ new: href({ status: "new", id: selected.id }), seen: href({ status: "seen", id: selected.id }), done: href({ status: "done", id: selected.id }) }}
+            />
+          </div>
+          <div className="team-from">
+            <strong>{selected.senderEmail && selected.senderEmail !== selected.senderName ? `${selected.senderName} · ${selected.senderEmail}` : selected.senderName}</strong>
+            <span className="team-caption">{[fullWhen(selected.createdAt, now), selected.device].filter(Boolean).join(" · ")}</span>
+          </div>
+          <p className="team-body">{selected.body}</p>
+          {selected.screenshotUrls.length ? (
+            <div className="team-shots">
+              {selected.screenshotUrls.map((url, index) => url
+                // Signed links last five minutes and come from storage, so Next's image optimiser isn't used.
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <a key={index} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Screenshot ${index + 1}`} width={120} height={240} /></a>
+                : <span key={index} role="img" aria-label={`Screenshot ${index + 1}`} />)}
+            </div>
+          ) : null}
+          {selected.senderEmail ? (
+            <a className={buttonClassName({ variant: "secondary" })} href={`mailto:${selected.senderEmail}?subject=${encodeURIComponent("Your Alfred feedback")}`}>Reply by email</a>
+          ) : null}
+          <div className="team-divider" />
+          <h2 className="team-title">Team notes</h2>
+          {selected.notes.map((note) => (
+            <div key={note.id} className="team-note">
+              <span>{note.authorName} · {clock(note.createdAt)}</span>
+              <p>{note.body}</p>
+            </div>
+          ))}
+          <AddNote key={selected.id} add={addFeedbackNote.bind(null, place.source, selected.id)} />
+        </article>
+      ) : null}
+    </TeamShell>
+  );
+}
