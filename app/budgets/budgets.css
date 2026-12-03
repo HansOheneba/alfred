@@ -148,8 +148,6 @@
   .alfred-budgets .grid .over :is(.name small,.share){color:var(--danger)}
   .alfred-budgets .grid .bar{height:8px}
   .alfred-budgets .grid .of{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .alfred-budgets .grid .add-card{text-decoration:none;align-items:center;justify-content:center;gap:8px;height:136px;border:1px dashed var(--line-strong);background:none;box-shadow:none;text-align:center;font-size:12px;line-height:16px;font-weight:500;color:var(--accent)}
-  .alfred-budgets .grid .add-card>span{display:grid;place-items:center;padding:8px;border-radius:999px;background:var(--accent-soft);font-size:20px}
 
   /* One budget, as a side panel */
   .alfred-budgets .alfred-add .page{background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}

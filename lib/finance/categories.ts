@@ -224,6 +224,17 @@ export async function readCategories(store: FinanceStore, userId: string): Promi
   return store.listCategories ? (await store.listCategories(userId)).filter((category) => category.userId === userId) : [];
 }
 
+/**
+ * "gym in Fitness", "taxi under transport category": a name followed by one of their categories.
+ * The category is what's named, and the name is kept without it. Null when the words after "in"
+ * aren't a category ("lunch in town"), so a place is never taken for one.
+ */
+export function categoryPhrase(text: string, type: TransactionType, custom: readonly CategoryRecord[] = []): { item: string; category: string } | null {
+  const match = /^(.+?)\s+(?:in|under|as|into)\s+(?:the\s+|my\s+)?(.+?)(?:\s+category)?$/iu.exec(text.trim());
+  const category = match ? normalizeCategory(match[2], type, custom) : null;
+  return match && category ? { item: match[1], category } : null;
+}
+
 export async function resolveCategory(store: FinanceStore, userId: string, raw: string, type: TransactionType): Promise<string | null> {
   return normalizeCategory(raw, type, await readCategories(store, userId));
 }

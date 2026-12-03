@@ -1,4 +1,4 @@
-import { normalizeCategory } from "@/lib/finance/categories";
+import { categoryPhrase, normalizeCategory } from "@/lib/finance/categories";
 import { askedMerchant, vagueWord } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
@@ -89,7 +89,9 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     const amount = canonicalizeAmount(figure.replace(/,/g, ""));
     const currency = currencyOf(prefix, suffix, ownCurrency);
     if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
-    return { item: rawItem.charAt(0).toUpperCase() + rawItem.slice(1), amount, currency, category: categoryFor(rawItem, custom), named: true };
+    const stated = categoryPhrase(rawItem, "expense", custom);
+    const name = stated?.item ?? rawItem;
+    return { item: name.charAt(0).toUpperCase() + name.slice(1), amount, currency, category: stated?.category ?? categoryFor(rawItem, custom), named: true };
   }
   if (said.length > 60) return null;
   for (const shape of SHAPES) {
@@ -104,8 +106,10 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     if (!amount || !currency || !/^[A-Z]{3}$/.test(currency)) return null;
     const emoji = EMOJI[rawItem.replace(/️$/, "")] ?? EMOJI[rawItem];
     if (/\p{Extended_Pictographic}/u.test(rawItem) && !emoji) return null;
-    const item = emoji ? emoji[0] : rawItem.charAt(0).toUpperCase() + rawItem.slice(1);
-    return { item, amount, currency, category: emoji ? emoji[1] : categoryFor(rawItem, custom), named: false };
+    const stated = emoji ? null : categoryPhrase(rawItem, "expense", custom);
+    const name = stated?.item ?? rawItem;
+    const item = emoji ? emoji[0] : name.charAt(0).toUpperCase() + name.slice(1);
+    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false };
   }
   return null;
 }

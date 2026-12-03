@@ -474,9 +474,13 @@ export function ChatPanel({
       if (stickToBottom.current) node.scrollTop = messages.length > 0 || busy ? node.scrollHeight : 0;
     };
     alignThread();
+    // The thread grows after its messages are drawn (answer chips, charts, saved lines, fonts): stay at the bottom through that too.
     const observer = new ResizeObserver(alignThread);
-    observer.observe(node);
-    return () => observer.disconnect();
+    const watch = () => { observer.disconnect(); observer.observe(node); for (const child of node.children) observer.observe(child); };
+    watch();
+    const swapped = new MutationObserver(watch);
+    swapped.observe(node, { childList: true });
+    return () => { observer.disconnect(); swapped.disconnect(); };
   }, [messages, busy]);
 
   useEffect(() => {
@@ -797,10 +801,10 @@ export function ChatPanel({
   const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
-  // Only the newest open card keeps its buttons: a newer question closes the older one on the server too.
-  // Only the card on Alfred's latest message keeps its buttons: answering it, or any newer reply, never hands them back to an older one.
-  const lastReply = messages.findLast((message) => message.role === "assistant");
-  const liveActionId = lastReply?.actionId && !lastReply.settled ? lastReply.actionId : null;
+  // The newest card keeps its buttons while the conversation goes on. A newer card takes its place, and answering
+  // that one never hands the buttons back to an older card (the server closes it too).
+  const lastCard = messages.findLast((message) => message.role === "assistant" && message.actionId);
+  const liveActionId = lastCard?.actionId && !lastCard.settled ? lastCard.actionId : null;
   const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
 
   return (

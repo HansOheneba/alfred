@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import Link from "next/link";
 
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { brief, dayName, money, plain, signed, usedShare, wholeBrief } from "@/app/components/money-format";
+import { brief, dayName, money, plain, plainBrief, signed, usedShare, wholeBrief } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { TrackedCard } from "@/app/components/tracked-card";
 import { Icon } from "@/app/onboarding/parts";
@@ -83,15 +83,15 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
           <span className="current">{monthName(month)} {month.slice(0, 4)}</span>
           <button type="button" aria-label="Next month" disabled={month >= thisMonth} onClick={() => setMonth(shift(month, 1))}><Icon name="caret-right" /></button>
         </div>
-        <Link href={SET_BUDGET_IN_CHAT} className="new-budget"><Icon name="chat-circle-dots" />Set a budget with Alfred</Link>
+        {sorted.length || watching.length ? <Link href={SET_BUDGET_IN_CHAT} className="new-budget"><Icon name="chat-circle-dots" />Set a budget with Alfred</Link> : null}
       </header>
 
       {mine.length ? (
         <section className="hero" aria-label="Your budgets this month">
           <div className="left">
             <span className="label">{left < 0 ? "Over your budgets" : "Left in your budgets"}</span>
-            <span className="amount"><small>{currency}</small> {plain(left)}</span>
-            <span className="label">of {money(budgeted, currency)} budgeted for {monthName(month)}</span>
+            <span className="amount"><small>{currency}</small> {plainBrief(left)}</span>
+            <span className="label">of {brief(budgeted, currency)} budgeted for {monthName(month)}</span>
           </div>
           <div className="track"><b style={{ width: `${share}%` }} /></div>
           <div className="stats">
@@ -122,7 +122,6 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
             <ul className="grid">
               {sorted.map((item) => <BudgetCard key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
               {watching.map((item) => <li key={`tracked-${item.category}`} className="tracked-cell"><TrackedCard item={item} currency={currency} month={thisMonth} onChange={change} onSaved={() => router.refresh()} /></li>)}
-              <li><Link href={SET_BUDGET_IN_CHAT} className="add-card"><span><Icon name="plus" /></span>Set a budget with Alfred</Link></li>
             </ul>
             <button type="button" className="manual" onClick={() => setEditing({ budget: null })}>Set it manually</button>
           </>
@@ -296,6 +295,10 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
+  const amountField = useRef<HTMLInputElement>(null);
+  // With the category known, the amount is what's left to type.
+  useEffect(() => { if (category) amountField.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (item: string) => { setCategory(item); amountField.current?.focus({ preventScroll: true }); };
   const choices = useMemo(() => {
     const own = custom.filter((item) => item.type === "expense").map((item) => item.name);
     // Spending only: money-in categories never get a budget (the save checks this too).
@@ -335,13 +338,13 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
         <div className="pick">
           {choices.slice(0, 12).map((item) => {
             const itemLook = look(item);
-            return <button key={item} type="button" className="with-tile" aria-pressed={category === item} onClick={() => setCategory(item)}><span className="tile" style={toneStyle(itemLook.tone) as CSSProperties}><Icon name={itemLook.icon} /></span>{item}</button>;
+            return <button key={item} type="button" className="with-tile" aria-pressed={category === item} onClick={() => pick(item)}><span className="tile" style={toneStyle(itemLook.tone) as CSSProperties}><Icon name={itemLook.icon} /></span>{item}</button>;
           })}
         </div>
       ) : null}
       <label className="budget-amount">
         <span>{currency}</span>
-        <input inputMode="decimal" aria-label="Amount each month" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        <input ref={amountField} inputMode="decimal" aria-label="Amount each month" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
       {quick.length ? (
         <div className="quick" role="group" aria-label="Quick amounts">

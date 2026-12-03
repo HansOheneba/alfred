@@ -1,5 +1,5 @@
 import type { UserProfile } from "@/lib/config";
-import { categoryInWords, normalizeCategory, readCategories, validateCategoryName } from "@/lib/finance/categories";
+import { categoryInWords, categoryPhrase, normalizeCategory, readCategories, validateCategoryName } from "@/lib/finance/categories";
 import { isSaneTransactionDate } from "@/lib/finance/dates";
 import { pickCategory } from "@/lib/finance/pick-category";
 import type { FinanceAction } from "@/lib/finance/schemas";
@@ -9,6 +9,12 @@ import { userFacingError } from "@/lib/telegram/messages";
 
 /** Names that say nothing about the payment, so the category stands in for them. */
 const VAGUE_DESCRIPTION = /^(?:paid|payment|income|money|expense|spent|spending|spend|got paid|received)$/i;
+
+/** "Gym in Fitness" saved in Fitness is just "Gym": the category isn't part of the name. */
+function withoutCategory(description: string, category: string, type: TransactionDraft["transactionType"], custom: readonly CategoryRecord[]): string {
+  const stated = categoryPhrase(description, type, custom);
+  return stated?.category === category ? stated.item.charAt(0).toUpperCase() + stated.item.slice(1) : description;
+}
 
 type AiDraft = Extract<FinanceAction, { type: "create_transaction" }>["transactions"][number];
 
@@ -37,7 +43,7 @@ export function normalizeDrafts(
       amount: draft.amount,
       currency: draft.currency || profile.currency,
       category,
-      description: VAGUE_DESCRIPTION.test(draft.description.trim()) ? category : draft.description.trim(),
+      description: VAGUE_DESCRIPTION.test(draft.description.trim()) ? category : withoutCategory(draft.description.trim(), category, draft.transaction_type, owned),
       date,
       paymentMethod: draft.payment_method?.trim() ?? "",
       notes: draft.notes?.trim() ?? "",
