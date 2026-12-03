@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { SupabaseSettings } from "@/lib/config";
 import { checkinPayload } from "@/lib/notifications/push";
-import { checkinAnswered, deliverCheckins, pendingCheckin, nothingToLog, type CheckinSenders } from "@/lib/reminders/checkin-delivery";
+import { checkinAnswered, deliverCheckins, pendingCheckin, nothingToLog, skipRestOfToday, type CheckinSenders } from "@/lib/reminders/checkin-delivery";
 import { checkinText, dueCheckin, slotClock, type CheckinOwner } from "@/lib/reminders/checkins";
 import { reminderText } from "@/lib/reminders/due";
 
@@ -194,6 +194,19 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     // The 1 PM check-in still comes.
     expect(await deliverCheckins({ settings, now: at("13:02"), senders: senders() })).toEqual({ sent: 2 });
     expect(await pendingCheckin(settings, OWNER, at("13:05"))).toMatchObject({ slot: "commute" });
+  });
+
+  it("says which check-ins are still to come, and \"No, skip today\" stops only today's", async () => {
+    await db.query("update public.reminder_preferences set commute_enabled=true, commute_minute=780, evening_enabled=true, evening_minute=1140 where owner_id=$1::uuid", [OWNER]);
+    await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
+    expect(await nothingToLog(settings, OWNER, at("08:10"))).toEqual({ date: at("08:10").toISOString().slice(0, 10), slot: "morning", later: ["commute", "evening"] });
+    expect((await skipRestOfToday(settings, OWNER, at("08:11"))).later).toEqual(["commute", "evening"]);
+    expect(await deliverCheckins({ settings, now: at("13:02"), senders: senders() })).toEqual({ sent: 0 });
+    expect(await deliverCheckins({ settings, now: at("19:01"), senders: senders() })).toEqual({ sent: 0 });
+    expect(await pendingCheckin(settings, OWNER, at("19:05"))).toBeNull();
+    // Tomorrow morning's comes as usual.
+    const tomorrow = new Date(at("08:02").getTime() + 24 * 60 * 60 * 1000);
+    expect(await deliverCheckins({ settings, now: tomorrow, senders: senders() })).toEqual({ sent: 2 });
   });
 
   it("tries again within the round when a send fails, and drops devices that unsubscribed", async () => {

@@ -8,6 +8,9 @@ import "@/app/onboarding/onboarding.css";
 
 type Pending = { slot: string; name: string; time: string; text: string; strength: "gentle" | "persistent" | "wont_let_go" };
 
+/** Opens the chat with "I spent " already typed, ready for the amount. */
+export const LOG_SOMETHING = `/chat?question=${encodeURIComponent("I spent ")}`;
+
 const seenKey = (ownerId: string, pending: Pending) => `alfred-checkin-seen:${ownerId}:${new Date().toDateString()}:${pending.slot}`;
 const badge = (on: boolean) => {
   try {
@@ -82,8 +85,11 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   const nothing = async () => {
     setSaving(true);
     try {
-      const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing" }) });
-      if (response.ok) { badge(false); setPending(null); }
+      const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing", chat: true }) });
+      // Alfred answers in the chat, with a look at their spending. A full load reads the new messages even
+      // when Chat is already open, and keeps this shell free of the app router (it also renders outside it).
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      if (response.ok) { badge(false); setPending(null); window.location.assign("/chat"); }
     } finally {
       setSaving(false);
     }
@@ -95,7 +101,7 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
       <div className="k" id="alfred-takeover-name">{pending.name}</div>
       <div className="time">{pending.time}</div>
       <p id="alfred-takeover-text">{pending.text}</p>
-      <Link ref={logButton} href="/chat" className="btn go" onClick={logNow}>Log now</Link>
+      <Link ref={logButton} href={LOG_SOMETHING} className="btn go" onClick={logNow}>Log now</Link>
       <button type="button" className="btn quiet" disabled={saving} onClick={() => void nothing()}>{saving ? "Saving…" : "Nothing to log"}</button>
     </div>
   );

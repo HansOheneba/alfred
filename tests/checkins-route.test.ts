@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null) }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), skip: vi.fn(), later: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null), log: null as unknown as import("@/lib/accounts/messages").MemoryMessageLog }));
 vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: mocks.refused }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
-vi.mock("@/lib/reminders/checkin-delivery", () => ({ pendingCheckin: mocks.pending, nothingToLog: mocks.quiet }));
+vi.mock("@/lib/reminders/checkin-delivery", () => ({ pendingCheckin: mocks.pending, nothingToLog: mocks.quiet, skipRestOfToday: mocks.skip, checkinsLaterToday: mocks.later }));
+vi.mock("@/lib/accounts/supabase-messages", () => ({ createSupabaseMessageLog: () => mocks.log }));
+vi.mock("@/lib/accounts/supabase-directory", () => ({ createSupabaseAccountDirectory: () => ({ loadOwner: async () => ({ profileId: "00000000-0000-4000-8000-0000000000e5", currency: "GHS", timezone: "Africa/Accra" }) }) }));
+vi.mock("@/lib/supabase/finance-store", () => ({ createSupabaseFinanceStore: () => ({ listTransactions: async () => [] }) }));
 
 import { GET, POST } from "@/app/api/checkins/route";
+import { MemoryMessageLog } from "@/lib/accounts/messages";
 
 // A synthetic person; nothing reaches a real account.
 const user = { id: "00000000-0000-4000-8000-0000000000e5" };
@@ -17,7 +21,10 @@ const post = (body: unknown, origin = "https://alfred.example") =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.mockResolvedValue(user);
-  mocks.quiet.mockResolvedValue(undefined);
+  mocks.quiet.mockResolvedValue({ date: "2026-11-19", slot: "morning", later: ["commute", "evening"] });
+  mocks.skip.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
+  mocks.later.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
+  mocks.log = new MemoryMessageLog();
 });
 
 describe("/api/checkins", () => {
@@ -33,6 +40,28 @@ describe("/api/checkins", () => {
   it("records \"Nothing to log\" for the signed-in person only", async () => {
     expect((await POST(post({ answer: "nothing" }))).status).toBe(200);
     expect(mocks.quiet).toHaveBeenCalledWith({}, user.id, expect.any(Date));
+  });
+
+  it("leaves the chat alone when answered from the notification", async () => {
+    expect((await POST(post({ answer: "nothing" }))).status).toBe(200);
+    expect(await mocks.log.listRecent(user.id, 10)).toEqual([]);
+  });
+
+  it("answers in the chat from the full-screen check-in, then asks about later check-ins", async () => {
+    expect((await POST(post({ answer: "nothing", chat: true }))).status).toBe(200);
+    expect((await mocks.log.listRecent(user.id, 10)).map((message) => message.body)).toEqual([
+      "Nothing to log", "All right, nothing today.", "Should I still check in this afternoon and this evening?",
+    ]);
+  });
+
+  it("skips the rest of today on No, and keeps them on Yes", async () => {
+    expect((await POST(post({ answer: "skip" }))).status).toBe(200);
+    expect(mocks.skip).toHaveBeenCalledWith({}, user.id, expect.any(Date));
+    expect((await POST(post({ answer: "keep" }))).status).toBe(200);
+    expect(mocks.later).toHaveBeenCalledWith({}, user.id, expect.any(Date));
+    expect((await mocks.log.listRecent(user.id, 10)).map((message) => message.body)).toEqual([
+      "No, skip today", "Okay, no more check-ins today.", "Yes", "Okay, I’ll check in this afternoon and this evening.",
+    ]);
   });
 
   it("refuses other sites, signed-out people and other answers", async () => {

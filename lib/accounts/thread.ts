@@ -20,6 +20,8 @@ export type ThreadMessage = {
   receiptsGone?: boolean;
   /** A limit Alfred offered; open while it can still be set from here. */
   budgetOffer?: ChatMessageRecord["budgetOffer"] & { open: boolean };
+  /** Alfred asking whether today's later check-ins should still come. */
+  checkinAsk?: ChatMessageRecord["checkinAsk"];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
@@ -35,6 +37,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     paymentNotice: record.paymentNotice,
     newTopic: record.newTopic,
     ...(record.receipts?.length ? { receipts: record.receipts } : {}),
+    ...(record.checkinAsk ? { checkinAsk: record.checkinAsk } : {}),
   };
 }
 

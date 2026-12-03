@@ -43,6 +43,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     newTopic:message.newTopic,
     ...settledReceipts(message.receipts, gone),
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
+    ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
   };
 }
 
