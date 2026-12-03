@@ -6,7 +6,7 @@ vi.mock("@/lib/waitlist/team-gate", () => ({ teamGate: mocks.gate }));
 vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "jcenaxceqynywmottkxu", host: "db.example" }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
-import { addFeedbackNote, letInByEmail, NO_STAGING, NOT_FOR_YOU, sendAgain, setFeedbackStatus, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
+import { addFeedbackNote, declineMany, declineOne, invite, letInByEmail, letInMany, markFeedback, NO_STAGING, NOT_FOR_YOU, sendAgain, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
 import { logEntry, sentence, type TeamLogRow } from "@/lib/backoffice/team-log";
 import { WAITLIST_ROWS, waitlistEntry, type WaitlistRow } from "@/lib/backoffice/waitlist";
 import { MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
@@ -22,12 +22,14 @@ const FEEDBACK = "00000000-0000-4000-8000-0000000000c1";
 
 describe("a waitlist row's state", () => {
   const at = (iso: string) => new Date(iso);
-  it("is waiting, invited or joined, from the row alone", () => {
-    const row: WaitlistRow = { email: "ama@example.com", created_at: at("2026-12-01T08:00:00Z"), invited_at: null, account_created_at: null, unsent: false };
+  it("is waiting, invited, joined or declined, from the row alone", () => {
+    const row: WaitlistRow = { email: "ama@example.com", created_at: at("2026-12-01T08:00:00Z"), invited_at: null, account_created_at: null, declined_at: null, declined_email_sent_at: null, unsent: false };
     expect(waitlistEntry(row)).toEqual({ state: "waiting", email: "ama@example.com", joinedListAt: "2026-12-01T08:00:00.000Z" });
     expect(waitlistEntry({ ...row, invited_at: at("2026-12-02T08:00:00Z") })).toEqual({ state: "invited", email: "ama@example.com", invitedAt: "2026-12-02T08:00:00.000Z", unsent: false });
     expect(waitlistEntry({ ...row, invited_at: at("2026-12-02T08:00:00Z"), account_created_at: at("2026-12-02T09:00:00Z") }))
       .toEqual({ state: "joined", email: "ama@example.com", invitedAt: "2026-12-02T08:00:00.000Z", accountCreatedAt: "2026-12-02T09:00:00.000Z" });
+    expect(waitlistEntry({ ...row, declined_at: at("2026-12-02T10:00:00Z"), declined_email_sent_at: at("2026-12-02T10:00:01Z") }))
+      .toEqual({ state: "declined", email: "ama@example.com", declinedAt: "2026-12-02T10:00:00.000Z", emailed: true });
   });
 });
 
@@ -111,9 +113,9 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     await addPerson(stagingDb, AMA, "ama@example.com", "Ama Mensah");
     await stagingDb.query("insert into public.feedback (id, owner_id, body) values ($1, $2, 'Staging feedback')", [FEEDBACK, AMA]);
     expect(await addFeedbackNote("staging", FEEDBACK, "Seen on staging.")).toEqual({ ok: true, value: null });
-    expect(await setFeedbackStatus("staging", FEEDBACK, "done")).toEqual({ ok: true, value: null });
+    expect(await markFeedback("staging", FEEDBACK, "done")).toEqual({ ok: true, value: null });
     expect((await stagingDb.query("select author_id::text, body from public.feedback_notes")).rows).toEqual([{ author_id: PYRO, body: "Seen on staging." }]);
-    expect((await log()).map((row) => logEntry(row)!.source)).toEqual(["staging", "staging"]);
+    expect((await log()).map((row) => logEntry(row)!.source)).toEqual(["staging", "staging", "staging"]);
   });
 
   it("does nothing on staging when staging isn't set up, rather than touch live", async () => {
@@ -176,8 +178,8 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     await addPerson(db, AMA, "ama@example.com", "Ama Mensah");
     await db.query("insert into public.feedback (id, owner_id, kind, body) values ($1, $2, 'broke', 'Budget for Eating out says 0 but I logged lunch twice today.')", [FEEDBACK, AMA]);
 
-    expect(await setFeedbackStatus("live", FEEDBACK, "seen")).toEqual({ ok: true, value: null });
-    expect(await setFeedbackStatus("live", FEEDBACK, "seen")).toMatchObject({ ok: false, reason: "refused" });
+    expect(await markFeedback("live", FEEDBACK, "seen")).toEqual({ ok: true, value: null });
+    expect(await markFeedback("live", FEEDBACK, "seen")).toMatchObject({ ok: false, reason: "refused" });
     expect(await addFeedbackNote("live", FEEDBACK, "Looking at it.")).toEqual({ ok: true, value: null });
     expect(await setMonthlyLimit("live", 25)).toEqual({ ok: true, value: null });
     expect(await setMonthlyLimit("live", 25)).toMatchObject({ ok: false, reason: "refused" });
@@ -188,8 +190,117 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect((await log()).map((row) => sentence(logEntry(row)!)).sort()).toEqual([
       "added a note to “Budget for Eating out says 0 but I…”",
       "changed the monthly limit to $25",
+      "emailed Ama Mensah that their report was seen",
       "marked “Budget for Eating out says 0 but I…” as Seen",
     ]);
+  });
+
+  const sentEmails = () => vi.mocked(fetch).mock.calls.map(([, init]) => JSON.parse(String(init!.body)) as { to: string[]; subject: string; text: string; html: string });
+  const sentences = async () => (await log()).map((row) => sentence(logEntry(row)!)).sort();
+
+  it("lets everyone waiting in at once, skipping anyone already in or declined, and does nothing more when pressed again", async () => {
+    await db.query("insert into public.waitlist (email, declined_at) values ('kwesi@example.com', now())");
+    await letInByEmail("live", "esi@example.com");
+    vi.mocked(fetch).mockClear();
+    const everyone = ["kofi@example.com", "esi@example.com", "kwesi@example.com"];
+    expect(await letInMany("live", everyone, 0)).toEqual({ ok: true, value: { emails: ["kofi@example.com"], unsent: [] } });
+    expect(sentEmails().map((email) => email.to)).toEqual([["kofi@example.com"]]);
+    expect(await letInMany("live", everyone, 0)).toMatchObject({ ok: false, reason: "refused" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const states = Object.fromEntries((await waitlist()).map((entry) => [entry.email, entry.state]));
+    expect(states).toEqual({ "kofi@example.com": "invited", "esi@example.com": "invited", "kwesi@example.com": "declined" });
+    expect(await sentences()).toEqual(["let 1 person in", "let in esi@example.com"]);
+  });
+
+  it("marks who a bulk invite email didn't reach, so their row says so", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 })).mockResolvedValue(new Response("{}", { status: 200 }));
+    expect(await letInMany("live", ["kofi@example.com", "esi@example.com"], 0)).toEqual({ ok: true, value: { emails: ["esi@example.com", "kofi@example.com"], unsent: ["esi@example.com"] } });
+    const rows = Object.fromEntries((await waitlist()).map((entry) => [entry.email, entry]));
+    expect(rows["esi@example.com"]).toMatchObject({ state: "invited", unsent: true });
+    expect(rows["kofi@example.com"]).toMatchObject({ state: "invited", unsent: false });
+    expect(await sentences()).toEqual(["let 2 people in"]);
+  });
+
+  it("declines someone waiting with one kind email, and never sends it twice", async () => {
+    expect(await declineOne("live", "kofi@example.com")).toEqual({ ok: true, value: null });
+    expect(await declineOne("live", "kofi@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    const emails = sentEmails();
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({ to: ["kofi@example.com"], subject: "Your spot on the Alfred waitlist" });
+    expect(emails[0]!.text).toContain("The Alfred beta is small for now. We’ll be in touch when there’s room for you.");
+    expect(emails[0]!.html).toContain("Hang tight");
+    expect((await waitlist()).find((entry) => entry.email === "kofi@example.com")).toMatchObject({ state: "declined", emailed: true });
+    expect(await sentences()).toEqual(["declined kofi@example.com"]);
+  });
+
+  it("declining someone invited takes back their invite, so they can't make an account", async () => {
+    await letInByEmail("live", "kofi@example.com");
+    expect(await declineOne("live", "kofi@example.com")).toEqual({ ok: true, value: null });
+    expect((await db.query("select invited_at, declined_at is not null as declined from public.waitlist where email = 'kofi@example.com'")).rows).toEqual([{ invited_at: null, declined: true }]);
+  });
+
+  it("declines everyone waiting, and on a retry sends only the emails that didn't go", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 })).mockResolvedValue(new Response("{}", { status: 200 }));
+    const everyone = ["esi@example.com", "kofi@example.com"];
+    expect(await declineMany("live", everyone, 0)).toEqual({ ok: true, value: { emails: everyone, unsent: ["esi@example.com"] } });
+    expect((await waitlist()).find((entry) => entry.email === "esi@example.com")).toMatchObject({ state: "declined", emailed: false });
+    vi.mocked(fetch).mockClear();
+    expect(await declineMany("live", everyone, 0)).toEqual({ ok: true, value: { emails: ["esi@example.com"], unsent: [] } });
+    expect(sentEmails().map((email) => email.to)).toEqual([["esi@example.com"]]);
+    expect(await declineMany("live", everyone, 0)).toMatchObject({ ok: false, reason: "refused" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await waitlist()).every((entry) => entry.state === "declined" && entry.emailed)).toBe(true);
+  });
+
+  it("invites someone from Settings, on the list or not, and only once", async () => {
+    expect(await invite("live", "new@example.com")).toEqual({ ok: true, value: { email: "new@example.com", emailed: true } });
+    expect(await invite("live", "new@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    expect(await invite("live", "kofi@example.com")).toMatchObject({ ok: true });
+    expect(sentEmails().map((email) => email.subject)).toEqual(["You’re in: your Alfred invite", "You’re in: your Alfred invite"]);
+    expect((await waitlist()).filter((entry) => entry.state === "invited").map((entry) => entry.email).sort()).toEqual(["kofi@example.com", "new@example.com"]);
+    expect(await sentences()).toEqual(["sent an invite to kofi@example.com", "sent an invite to new@example.com"]);
+  });
+
+  describe("marking feedback", () => {
+    beforeEach(async () => {
+      await addPerson(db, AMA, "ama@example.com", "Ama Mensah");
+      await db.query("insert into public.feedback (id, owner_id, kind, body) values ($1, $2, 'broke', 'Lunch shows twice.')", [FEEDBACK, AMA]);
+      vi.mocked(fetch).mockClear();
+    });
+
+    it("emails the Seen email once, then the Fixed email once", async () => {
+      expect(await markFeedback("live", FEEDBACK, "seen")).toEqual({ ok: true, value: null });
+      expect(await markFeedback("live", FEEDBACK, "seen")).toMatchObject({ ok: false, reason: "refused" });
+      expect(await markFeedback("live", FEEDBACK, "done")).toEqual({ ok: true, value: null });
+      expect(await markFeedback("live", FEEDBACK, "done")).toMatchObject({ ok: false, reason: "refused" });
+      const emails = sentEmails();
+      expect(emails.map((email) => [email.to[0], email.subject])).toEqual([["ama@example.com", "We’ve seen your report"], ["ama@example.com", "It’s fixed"]]);
+      expect(emails[0]!.text).toContain("“Lunch shows twice.”");
+      expect(emails[0]!.text).toContain("We’ll email you again when it’s fixed.");
+      expect(emails[1]!.html).toContain("Open Alfred");
+      expect(await sentences()).toEqual([
+        "emailed Ama Mensah that their report was fixed",
+        "emailed Ama Mensah that their report was seen",
+        "marked “Lunch shows twice” as Fixed",
+        "marked “Lunch shows twice” as Seen",
+      ]);
+    });
+
+    it("sends only the Fixed email when fixed straight from new", async () => {
+      expect(await markFeedback("live", FEEDBACK, "done")).toEqual({ ok: true, value: null });
+      expect(await markFeedback("live", FEEDBACK, "seen")).toMatchObject({ ok: false, reason: "refused" });
+      expect(sentEmails().map((email) => email.subject)).toEqual(["It’s fixed"]);
+      expect((await db.query("select status, seen_email_sent_at is null as no_seen from public.feedback")).rows).toEqual([{ status: "done", no_seen: true }]);
+    });
+
+    it("sends a failed email on the next press, and still only once", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 }));
+      expect(await markFeedback("live", FEEDBACK, "seen")).toEqual({ ok: true, value: null });
+      expect(await markFeedback("live", FEEDBACK, "seen")).toEqual({ ok: true, value: null });
+      expect(await markFeedback("live", FEEDBACK, "seen")).toMatchObject({ ok: false, reason: "refused" });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(await sentences()).toEqual(["emailed Ama Mensah that their report was seen", "marked “Lunch shows twice” as Seen"]);
+    });
   });
 
   it("changes nothing and logs nothing for someone who isn't on the team", async () => {
@@ -200,7 +311,9 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
       mocks.query.mockClear();
       for (const action of [
         () => letInByEmail("live", "kofi@example.com"), () => takeBack("live", "kofi@example.com"), () => sendAgain("live", "kofi@example.com"),
-        () => setFeedbackStatus("live", FEEDBACK, "done"), () => addFeedbackNote("live", FEEDBACK, "hi"), () => setMonthlyLimit("live", 1),
+        () => markFeedback("live", FEEDBACK, "done"), () => addFeedbackNote("live", FEEDBACK, "hi"), () => setMonthlyLimit("live", 1),
+        () => letInMany("live", ["kofi@example.com"], 0), () => declineOne("live", "kofi@example.com"), () => declineMany("live", ["kofi@example.com"], 0),
+        () => invite("live", "new@example.com"),
       ]) {
         expect(await action()).toEqual({ ok: false, reason: "not_member", text: NOT_FOR_YOU });
       }

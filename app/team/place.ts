@@ -1,16 +1,18 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { availableSources, pageSource, SOURCES, type Source } from "@/lib/backoffice/sources";
+import { parseTeamTheme, TEAM_THEME_COOKIE } from "@/lib/backoffice/theme";
 import { teamBase, type TeamTab } from "@/lib/web/team-paths";
 import type { TeamPlace } from "./team-shell";
 
-/** Where a team page is, read once at the page boundary. Reads no settings, so it can run before the gate. */
+/** Where a team page is, and the back office theme, read once at the page boundary. Reads no settings, so it can run before the gate. */
 export async function teamPlace(rawSource: unknown): Promise<TeamPlace> {
   // A rewritten request reaches the page with the server's own host; the address the person
   // used is in x-forwarded-host. It only picks the links' base path, so nothing is trusted on it.
   const sent = await headers();
   const base = teamBase(sent.get("x-forwarded-host") ?? sent.get("host"));
-  return { base, source: pageSource(rawSource), sources: availableSources() };
+  const theme = parseTeamTheme((await cookies()).get(TEAM_THEME_COOKIE)?.value);
+  return { base, source: pageSource(rawSource), sources: availableSources(), theme };
 }
 
 /** The database a page reads: only called once the gate has let a team member through. */

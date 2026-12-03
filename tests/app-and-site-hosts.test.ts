@@ -99,7 +99,7 @@ describe("the back office on admin.alfred", () => {
   it("shows the waitlist at the top, and each tab at its own short path, keeping the query", async () => {
     expect(rewritten(await visit("/", ADMIN))).toBe(`https://${ADMIN}/team/waitlist`);
     expect(rewritten(await visit("/?source=staging", ADMIN))).toBe(`https://${ADMIN}/team/waitlist?source=staging`);
-    for (const tab of ["waitlist", "feedback", "usage", "log"]) {
+    for (const tab of ["waitlist", "feedback", "usage", "log", "settings"]) {
       const response = await visit(`/${tab}?source=staging&status=seen`, ADMIN);
       expect(response.headers.get("location")).toBeNull();
       expect(rewritten(response)).toBe(`https://${ADMIN}/team/${tab}?source=staging&status=seen`);
@@ -126,7 +126,7 @@ describe("the back office on admin.alfred", () => {
   });
 
   it("sends any other app page on the admin address to the same page on the app", async () => {
-    for (const path of ["/chat?payment=abc", "/settings", "/budgets", "/invite/abc"]) {
+    for (const path of ["/chat?payment=abc", "/activity", "/budgets", "/invite/abc"]) {
       const response = await visit(path, ADMIN);
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe(`https://${APP}${path}`);
@@ -141,7 +141,7 @@ describe("the back office on admin.alfred", () => {
   it("moves /team on the app and the website to the admin address", async () => {
     for (const host of [APP, SITE]) {
       expect((await visit("/team", host)).headers.get("location")).toBe(`https://${ADMIN}/`);
-      for (const tab of ["waitlist", "feedback", "usage", "log"]) {
+      for (const tab of ["waitlist", "feedback", "usage", "log", "settings"]) {
         const response = await visit(`/team/${tab}?source=staging`, host);
         expect(response.status).toBe(307);
         expect(response.headers.get("location")).toBe(`https://${ADMIN}/${tab}?source=staging`);

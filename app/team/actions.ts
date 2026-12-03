@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { FEEDBACK_STATUSES } from "@/lib/backoffice/feedback";
+import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { DATA_SOURCES } from "@/lib/backoffice/source";
 import * as team from "@/lib/backoffice/team-action";
 
@@ -17,6 +17,10 @@ export type ActionResult = { ok: true } | { ok: false; text: string };
 
 const source = z.enum(DATA_SOURCES);
 const email = z.string().trim().toLowerCase().min(3).max(320);
+const emails = z.array(email).min(1).max(500);
+/** Typed by a teammate in Settings, so it has to look like an address. */
+const typedEmail = z.string().trim().toLowerCase().max(320).pipe(z.email());
+const mark = z.custom<FeedbackMark>(isFeedbackMark);
 const id = z.string().uuid();
 const note = z.string().trim().min(1).max(2000);
 const limit = z.number().finite().min(0).max(100_000).transform((usd) => Math.round(usd * 100) / 100);
@@ -45,9 +49,30 @@ export async function sendAgain(from: unknown, value: unknown): Promise<ActionRe
   return parsed.success ? done(team.sendAgain(...parsed.data)) : invalid;
 }
 
-export async function setFeedbackStatus(from: unknown, feedbackId: unknown, status: unknown): Promise<ActionResult> {
-  const parsed = z.tuple([source, id, z.enum(FEEDBACK_STATUSES)]).safeParse([from, feedbackId, status]);
-  return parsed.success ? done(team.setFeedbackStatus(...parsed.data)) : invalid;
+export async function letInMany(from: unknown, values: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, emails]).safeParse([from, values]);
+  return parsed.success ? done(team.letInMany(...parsed.data)) : invalid;
+}
+
+export async function decline(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, email]).safeParse([from, value]);
+  return parsed.success ? done(team.declineOne(...parsed.data)) : invalid;
+}
+
+export async function declineMany(from: unknown, values: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, emails]).safeParse([from, values]);
+  return parsed.success ? done(team.declineMany(...parsed.data)) : invalid;
+}
+
+export async function invite(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, typedEmail]).safeParse([from, value]);
+  if (!parsed.success) return { ok: false, text: "That doesn’t look like an email address." };
+  return done(team.invite(...parsed.data));
+}
+
+export async function markFeedback(from: unknown, feedbackId: unknown, to: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, id, mark]).safeParse([from, feedbackId, to]);
+  return parsed.success ? done(team.markFeedback(...parsed.data)) : invalid;
 }
 
 export async function addFeedbackNote(from: unknown, feedbackId: unknown, body: unknown): Promise<ActionResult> {

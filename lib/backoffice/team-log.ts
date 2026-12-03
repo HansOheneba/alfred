@@ -1,8 +1,10 @@
 import { isDataSource, type DataSource } from "@/lib/backoffice/source";
-import type { FeedbackStatus } from "@/lib/backoffice/feedback";
+import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 
 /** Who on the team did what, one row per change. */
-export type TeamLogKind = "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit";
+export type TeamLogKind =
+  | "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit"
+  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed";
 
 /** What a team action writes to the log. */
 export type TeamLogWrite =
@@ -11,22 +13,35 @@ export type TeamLogWrite =
   | { kind: "took_back"; email: string }
   | { kind: "feedback_status"; preview: string; status: FeedbackStatus }
   | { kind: "feedback_note"; preview: string }
-  | { kind: "changed_limit"; usd: number };
+  | { kind: "changed_limit"; usd: number }
+  /** Everyone waiting let in at once; unsent are the ones whose invite email didn't go. */
+  | { kind: "let_in_many"; emails: string[]; unsent: string[] }
+  | { kind: "declined"; email: string; emailed: boolean }
+  | { kind: "declined_many"; emails: string[]; unsent: string[] }
+  /** Invited from Settings. */
+  | { kind: "invited"; email: string; emailed: boolean }
+  /** The person who sent the feedback was emailed that it was seen or fixed. */
+  | { kind: "feedback_emailed"; name: string; status: "seen" | "done" };
 
 export type TeamLogEntry = TeamLogWrite & { id: string; actorId: string; actorName: string; at: string; source: DataSource };
 
 export type TeamLogRow = { id: string; actor_id: string; actor_name: string | null; kind: TeamLogKind; subject: string; detail: Record<string, unknown> | null; created_at: Date };
 
-const STATUS_WORD: Record<FeedbackStatus, string> = { new: "New", seen: "Seen", done: "Done" };
+const people = (count: number) => (count === 1 ? "1 person" : `${count.toLocaleString("en-GB")} people`);
 
 /** The sentence after the person's name, for each kind of change. */
 export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kind: K }>) => string } = {
   let_in: (entry) => `let in ${entry.email}`,
   took_back: (entry) => `took back the invite for ${entry.email}`,
   sent_again: (entry) => `sent the invite again to ${entry.email}`,
-  feedback_status: (entry) => `marked “${entry.preview}” as ${STATUS_WORD[entry.status]}`,
+  feedback_status: (entry) => `marked “${entry.preview}” as ${STATUS_LABEL[entry.status]}`,
   feedback_note: (entry) => `added a note to “${entry.preview}”`,
   changed_limit: (entry) => `changed the monthly limit to $${formatLimit(entry.usd)}`,
+  let_in_many: (entry) => `let ${people(entry.emails.length)} in`,
+  declined: (entry) => `declined ${entry.email}`,
+  declined_many: (entry) => `declined ${people(entry.emails.length)}`,
+  invited: (entry) => `sent an invite to ${entry.email}`,
+  feedback_emailed: (entry) => `emailed ${entry.name} that their report was ${entry.status === "seen" ? "seen" : "fixed"}`,
 };
 
 export function sentence(entry: TeamLogWrite): string {
@@ -37,28 +52,37 @@ export function formatLimit(usd: number): string {
   return Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
 }
 
-/** How a write is stored: the subject is the email or the feedback's start; the rest goes in detail. */
 /** The row to write, with which database the change was made on. */
 export function storedLog(write: TeamLogWrite, source: DataSource = "live"): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
   const line = storedLine(write);
   return { ...line, detail: { ...line.detail, source } };
 }
 
+/** How a write is stored: the subject is the email, the feedback's start or the person; the rest goes in detail. */
 function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
   switch (write.kind) {
     case "let_in":
     case "sent_again":
+    case "invited":
+    case "declined":
       return { kind: write.kind, subject: write.email, detail: write.emailed ? {} : { emailed: false } };
     case "took_back":
       return { kind: write.kind, subject: write.email, detail: {} };
+    case "let_in_many":
+    case "declined_many":
+      return { kind: write.kind, subject: people(write.emails.length), detail: { emails: write.emails, unsent: write.unsent } };
     case "feedback_status":
       return { kind: write.kind, subject: write.preview, detail: { status: write.status } };
     case "feedback_note":
       return { kind: write.kind, subject: write.preview, detail: {} };
+    case "feedback_emailed":
+      return { kind: write.kind, subject: write.name, detail: { status: write.status } };
     case "changed_limit":
       return { kind: write.kind, subject: `$${formatLimit(write.usd)}`, detail: { usd: write.usd } };
   }
 }
+
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /** Reads a stored row back; a row this version doesn't understand is left out rather than shown wrong. */
 export function logEntry(row: TeamLogRow): TeamLogEntry | null {
@@ -70,15 +94,22 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
   switch (row.kind) {
     case "let_in":
     case "sent_again":
+    case "invited":
+    case "declined":
       return { ...base, kind: row.kind, email: row.subject, emailed: detail.emailed !== false };
     case "took_back":
       return { ...base, kind: row.kind, email: row.subject };
+    case "let_in_many":
+    case "declined_many":
+      return isStrings(detail.emails) && isStrings(detail.unsent) ? { ...base, kind: row.kind, emails: detail.emails, unsent: detail.unsent } : null;
     case "feedback_status": {
       const status = detail.status;
       return status === "new" || status === "seen" || status === "done" ? { ...base, kind: row.kind, preview: row.subject, status } : null;
     }
     case "feedback_note":
       return { ...base, kind: row.kind, preview: row.subject };
+    case "feedback_emailed":
+      return detail.status === "seen" || detail.status === "done" ? { ...base, kind: row.kind, name: row.subject, status: detail.status } : null;
     case "changed_limit":
       return typeof detail.usd === "number" ? { ...base, kind: row.kind, usd: detail.usd } : null;
     default:

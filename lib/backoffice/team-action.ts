@@ -1,8 +1,9 @@
-import { readResendConfig } from "@/lib/email/resend";
+import { readResendConfig, sendResendEmail, type EmailContent } from "@/lib/email/resend";
+import { feedbackFixedMessage, feedbackSeenMessage, waitlistDeclinedMessage } from "@/lib/email/team-reply-templates";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
-import type { FeedbackStatus } from "@/lib/backoffice/feedback";
+import { MARKS, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { SOURCES, type DataSource, type Source } from "@/lib/backoffice/sources";
 import { feedbackPreview, storedLog, type TeamLogWrite } from "@/lib/backoffice/team-log";
 import { emailInvite, MARK_INVITED } from "@/lib/waitlist/invite";
@@ -11,7 +12,7 @@ import { teamGate } from "@/lib/waitlist/team-gate";
 /**
  * Every change the team makes in the back office goes through teamAction: it checks
  * the person is a signed-in team member, makes the change on the chosen database
- * (live or staging), then writes one line to the live team log saying who did it
+ * (live or staging), then writes its lines to the live team log saying who did it
  * and where. Anyone else changes nothing.
  */
 
@@ -22,8 +23,8 @@ export const NOT_FOR_YOU = "This doesn’t work.";
 export const TRY_AGAIN = "That didn’t go through. Try again in a minute.";
 export const NO_STAGING = "Staging isn’t set up here.";
 
-/** A change either happened (and is logged) or was refused with a reason the team can read. */
-export type Change<T> = { value: T; log: TeamLogWrite } | { refused: string };
+/** A change either happened (and is logged, one line or a few) or was refused with a reason the team can read. */
+export type Change<T> = { value: T; log: TeamLogWrite | TeamLogWrite[] } | { refused: string };
 
 export const INSERT_TEAM_LOG = "insert into public.team_log (actor_id, kind, subject, detail) values ($1::uuid, $2, $3, $4::jsonb)";
 
@@ -42,13 +43,26 @@ export async function teamAction<T>(event: string, source: DataSource, change: (
     if (!target) return { ok: false, reason: "failed", text: NO_STAGING };
     const result = await change(memberId, target);
     if ("refused" in result) return { ok: false, reason: "refused", text: result.refused };
-    const line = storedLog(result.log, source);
-    await query(getDatabaseSettings(), INSERT_TEAM_LOG, [memberId, line.kind, line.subject, JSON.stringify(line.detail)]);
+    for (const write of [result.log].flat()) {
+      const line = storedLog(write, source);
+      await query(getDatabaseSettings(), INSERT_TEAM_LOG, [memberId, line.kind, line.subject, JSON.stringify(line.detail)]);
+    }
     return { ok: true, value: result.value };
   } catch (error) {
     logError(event, error);
     return { ok: false, reason: "failed", text: TRY_AGAIN };
   }
+}
+
+/** Sends one email from Alfred; false when it couldn't be sent. Whatever the team did stands either way. */
+async function sendEmail(event: string, to: string, content: () => Promise<EmailContent>): Promise<boolean> {
+  const resend = readResendConfig();
+  if (!resend) return false;
+  const sent = await content()
+    .then((message) => sendResendEmail(resend, { to, ...message }))
+    .catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
+  if (!sent.ok) logError(event, new Error(sent.message));
+  return sent.ok;
 }
 
 /** Sends the "You're in" email; false when it couldn't be sent. The invite stands either way. */
@@ -60,13 +74,46 @@ async function sendInviteEmail(email: string, appUrl: string): Promise<boolean> 
   return sent.ok;
 }
 
+/** Resend takes a couple of emails a second, so a run of them goes one at a time with a gap between. */
+const pause = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+export const EMAIL_GAP_MS = 600;
+
+async function eachPaced<T>(items: T[], gapMs: number, run: (item: T) => Promise<boolean>): Promise<T[]> {
+  const failed: T[] = [];
+  for (const [index, item] of items.entries()) {
+    if (index) await pause(gapMs);
+    if (!(await run(item))) failed.push(item);
+  }
+  return failed;
+}
+
 // --- Waitlist ---
 
-/** Marks the email invited; nothing comes back when it already was, so the email goes once. */
-export const LET_IN_BY_EMAIL = "update public.waitlist set invited_at = now() where email = $1 and invited_at is null returning email";
+/** Marks the email invited; nothing comes back when it already was (or was declined), so the email goes once. */
+export const LET_IN_BY_EMAIL = `update public.waitlist set invited_at = now()
+  where email = $1 and invited_at is null and declined_at is null and account_created_at is null returning email`;
+/** Everyone in the list still waiting; anyone already let in, declined or with an account is skipped. */
+export const LET_IN_MANY = `update public.waitlist set invited_at = now()
+  where email = any($1::text[]) and invited_at is null and declined_at is null and account_created_at is null returning email`;
 /** Only an invite with no account yet can be taken back; after that, signing up fails at the database. */
 export const TAKE_BACK = "update public.waitlist set invited_at = null where email = $1 and invited_at is not null and account_created_at is null returning email";
 export const STILL_INVITED = "select email from public.waitlist where email = $1 and invited_at is not null and account_created_at is null";
+/** From Settings: on the list or not, they're in at once, unless they already are. */
+export const INVITE = `insert into public.waitlist (email, invited_at) values ($1, now())
+  on conflict (email) do update set invited_at = now(), declined_at = null
+  where public.waitlist.invited_at is null and public.waitlist.account_created_at is null
+  returning email`;
+
+/** Declining someone waiting, or taking back an invite with no account yet and declining them. */
+export const DECLINE = `update public.waitlist set declined_at = now(), invited_at = null
+  where email = any($1::text[]) and declined_at is null and account_created_at is null returning email`;
+/** Declined people whose email hasn't gone yet: on a retry, the ones a failure left behind. */
+export const DECLINED_UNSENT = `select email from public.waitlist
+  where email = any($1::text[]) and declined_at is not null and invited_at is null and account_created_at is null and declined_email_sent_at is null`;
+/** Claims the declined email before it goes, so two presses never send it twice. */
+export const CLAIM_DECLINED_EMAIL = `update public.waitlist set declined_email_sent_at = now()
+  where email = $1 and declined_at is not null and declined_email_sent_at is null returning email`;
+export const RELEASE_DECLINED_EMAIL = "update public.waitlist set declined_email_sent_at = null where email = $1";
 
 export type LetIn = { email: string; emailed: boolean };
 
@@ -80,6 +127,53 @@ async function letIn(source: Source, sql: string, key: string): Promise<Change<L
 export const letInByEmail = (source: DataSource, email: string) => teamAction("team_let_in", source, (_member, target) => letIn(target, LET_IN_BY_EMAIL, email));
 /** The invite link from the team's waitlist alert: always this deployment's own database. */
 export const letInByToken = (token: string) => teamAction("waitlist_invite", "live", (_member, target) => letIn(target, MARK_INVITED, token));
+
+/** "Let everyone in": the people the team saw waiting. Safe to press again: anyone already in is skipped. */
+export const letInMany = (source: DataSource, emails: string[], gapMs = EMAIL_GAP_MS) =>
+  teamAction<{ emails: string[]; unsent: string[] }>("team_let_in_many", source, async (_member, target) => {
+    const invited = (await query<{ email: string }>(target.settings, LET_IN_MANY, [emails])).map((row) => row.email).sort();
+    if (!invited.length) return { refused: "They’re already in." };
+    const unsent = await eachPaced(invited, gapMs, (email) => sendInviteEmail(email, target.appUrl));
+    return { value: { emails: invited, unsent }, log: { kind: "let_in_many", emails: invited, unsent } };
+  });
+
+/** Settings' Invite someone: lets them in at once and sends the invite email. */
+export const invite = (source: DataSource, email: string) => teamAction<LetIn>("team_invite", source, async (_member, target) => {
+  const invited = (await query<{ email: string }>(target.settings, INVITE, [email]))[0]?.email;
+  if (!invited) return { refused: "They’re already in." };
+  const emailed = await sendInviteEmail(invited, target.appUrl);
+  return { value: { email: invited, emailed }, log: { kind: "invited", email: invited, emailed } };
+});
+
+/**
+ * Declines everyone given who is still waiting or invited without an account, and sends each
+ * the Declined email once. A retry sends only the emails a failure left unsent.
+ */
+async function decline(target: Source, emails: string[], gapMs: number): Promise<{ declined: string[]; unsent: string[] } | null> {
+  const declined = (await query<{ email: string }>(target.settings, DECLINE, [emails])).map((row) => row.email).sort();
+  const owed = (await query<{ email: string }>(target.settings, DECLINED_UNSENT, [emails])).map((row) => row.email).sort();
+  if (!declined.length && !owed.length) return null;
+  const unsent = await eachPaced(owed, gapMs, async (email) => {
+    if (!(await query(target.settings, CLAIM_DECLINED_EMAIL, [email])).length) return true;
+    const sent = await sendEmail("waitlist_declined_email", email, waitlistDeclinedMessage);
+    if (!sent) await query(target.settings, RELEASE_DECLINED_EMAIL, [email]);
+    return sent;
+  });
+  return { declined: declined.length ? declined : owed, unsent };
+}
+
+export const declineOne = (source: DataSource, email: string) => teamAction<null>("team_decline", source, async (_member, target) => {
+  const result = await decline(target, [email], 0);
+  return result ? { value: null, log: { kind: "declined", email, emailed: !result.unsent.length } } : { refused: "They’re already declined." };
+});
+
+/** "Decline everyone": the people the team saw waiting. */
+export const declineMany = (source: DataSource, emails: string[], gapMs = EMAIL_GAP_MS) =>
+  teamAction<{ emails: string[]; unsent: string[] }>("team_decline_many", source, async (_member, target) => {
+    const result = await decline(target, emails, gapMs);
+    if (!result) return { refused: "They’re already declined." };
+    return { value: { emails: result.declined, unsent: result.unsent }, log: { kind: "declined_many", emails: result.declined, unsent: result.unsent } };
+  });
 
 export const takeBack = (source: DataSource, email: string) => teamAction<null>("team_take_back", source, async (_member, { settings }) => {
   const taken = (await query<{ email: string }>(settings, TAKE_BACK, [email]))[0]?.email;
@@ -95,17 +189,47 @@ export const sendAgain = (source: DataSource, email: string) => teamAction<LetIn
 
 // --- Feedback ---
 
-export const SET_FEEDBACK_STATUS = `update public.feedback set status = $2, status_changed_at = now()
-  where id = $1::uuid and status <> $2 returning body`;
+/** Moves feedback on: seen only from new, fixed (stored as done) from new or seen. */
+export const MARK_FEEDBACK = `update public.feedback set status = $2, status_changed_at = now()
+  where id = $1::uuid and status = any($3::text[]) returning body`;
+/**
+ * Claims the email for this mark before it goes, so it is sent at most once. Only while the feedback
+ * is still at that mark: marking fixed straight from new never sends the Seen email.
+ */
+const claimEmail = (column: "seen_email_sent_at" | "fixed_email_sent_at", status: FeedbackMark) => `with claimed as (
+    update public.feedback set ${column} = now()
+    where id = $1::uuid and status = '${status}' and ${column} is null
+    returning owner_id, body
+  ) select c.body, u.email, p.preferred_name as name
+  from claimed c left join auth.users u on u.id = c.owner_id left join public.profiles p on p.id = c.owner_id`;
+export const CLAIM_FEEDBACK_EMAIL: Record<FeedbackMark, string> = {
+  seen: claimEmail("seen_email_sent_at", "seen"),
+  done: claimEmail("fixed_email_sent_at", "done"),
+};
+export const RELEASE_FEEDBACK_EMAIL: Record<FeedbackMark, string> = {
+  seen: "update public.feedback set seen_email_sent_at = null where id = $1::uuid",
+  done: "update public.feedback set fixed_email_sent_at = null where id = $1::uuid",
+};
 export const ADD_FEEDBACK_NOTE = `with note as (
     insert into public.feedback_notes (feedback_id, author_id, body)
     select id, $2::uuid, $3 from public.feedback where id = $1::uuid
     returning feedback_id
   ) select f.body from public.feedback f join note on note.feedback_id = f.id`;
 
-export const setFeedbackStatus = (source: DataSource, id: string, status: FeedbackStatus) => teamAction<null>("team_feedback_status", source, async (_member, { settings }) => {
-  const body = (await query<{ body: string }>(settings, SET_FEEDBACK_STATUS, [id, status]))[0]?.body;
-  return body === undefined ? { refused: "That’s already its status." } : { value: null, log: { kind: "feedback_status", preview: feedbackPreview(body), status } };
+/** Mark as seen or Mark as fixed: the status moves, and the person who sent it is emailed once. */
+export const markFeedback = (source: DataSource, id: string, mark: FeedbackMark) => teamAction<null>("team_feedback_mark", source, async (_member, target) => {
+  const body = (await query<{ body: string }>(target.settings, MARK_FEEDBACK, [id, mark, MARKS[mark]]))[0]?.body;
+  const log: TeamLogWrite[] = body === undefined ? [] : [{ kind: "feedback_status", preview: feedbackPreview(body), status: mark }];
+  // Claimed even when the status was already moved, so a retry after a failed send still emails them once.
+  const claimed = (await query<{ body: string; email: string | null; name: string | null }>(target.settings, CLAIM_FEEDBACK_EMAIL[mark], [id]))[0];
+  if (claimed) {
+    const sent = claimed.email
+      ? await sendEmail(`feedback_${mark}_email`, claimed.email, () => (mark === "seen" ? feedbackSeenMessage(claimed.body) : feedbackFixedMessage(claimed.body, target.appUrl)))
+      : false;
+    if (sent) log.push({ kind: "feedback_emailed", name: claimed.name?.trim() || claimed.email!, status: mark });
+    else await query(target.settings, RELEASE_FEEDBACK_EMAIL[mark], [id]);
+  }
+  return log.length ? { value: null, log } : { refused: "That’s already its status." };
 });
 
 export const addFeedbackNote = (source: DataSource, id: string, note: string) => teamAction<null>("team_feedback_note", source, async (member, { settings }) => {
