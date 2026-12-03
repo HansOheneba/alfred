@@ -14,7 +14,9 @@ alter table public.feedback
 create table if not exists public.feedback_notes (
   id uuid primary key default gen_random_uuid(),
   feedback_id uuid not null references public.feedback (id) on delete cascade,
-  author_id uuid not null references public.team_members (profile_id) on delete cascade,
+  -- A team member on the live database. The back office also writes notes on staging's feedback,
+  -- where that person has no row, so the id is kept without a reference.
+  author_id uuid not null,
   body text not null check (char_length(body) between 1 and 2000),
   created_at timestamptz not null default now()
 );
