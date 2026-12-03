@@ -54,6 +54,7 @@ import { capMinor } from "@/lib/finance/amount-cap";
 import { canonicalizeAmount, overLimitReply, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
+import { repairedAmounts } from "@/lib/finance/repaired-amounts";
 import { withNumeralAmounts } from "@/lib/finance/word-amounts";
 import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
 
@@ -89,7 +90,9 @@ export async function converse(text: string, ctx: ActionContext, deps: TurnDeps,
   const started = Date.now();
   const seen: TurnSeen = { actions: [], model: null };
   // "Spent twenty five cedis on lunch" is read as "spent 25 cedis on lunch"; the message is kept as typed.
-  const said = await converseTurn(withNumeralAmounts(text), ctx, deps, options, seen);
+  // "Spent 1o on lunch" is read as 10, but a guessed amount always goes on the confirm card first.
+  const typed = repairedAmounts(text);
+  const said = await converseTurn(withNumeralAmounts(typed.text), typed.repaired ? { ...ctx, confirmTransactions: "always" } : ctx, deps, options, seen);
   const reply = await withoutRepeatedName(said, ctx, deps, options);
   await remember(ctx.learning, (log) => log.trace({
     ownerId: ctx.profile.profileId, channel: options.channel === "telegram" ? "telegram" : "web", actions: seen.actions, model: seen.model,

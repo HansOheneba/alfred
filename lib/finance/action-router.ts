@@ -1144,8 +1144,10 @@ async function setBudget(
   const plain = canonicalizeAmount(action.amount);
   const named = budgetCategory(action.category, custom);
   if (plain && overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
-  if (plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
-    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+  // When saves are always asked about (a repaired amount such as "5oo" sets this), a budget is too.
+  const big = plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
+  if (plain && named.ok && (big || ctx.confirmTransactions === "always")) {
+    return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}Set the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
     });
   }
@@ -1164,8 +1166,9 @@ async function budgetWithNewCategory(name: string, amount: string, period: strin
   const plain = canonicalizeAmount(amount);
   if (!plain || !amountSchema.safeParse(plain).success) return { kind: "text", text: amountProblem(amount, ctx.profile.currency) };
   if (overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
-  if (unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx))) {
-    return saveConfirmation(ctx, `${BIG_QUESTION}\nSet the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
+  const big = unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
+  if (big || ctx.confirmTransactions === "always") {
+    return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}Set the ${checked.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "create_category", originUpdateId: String(ctx.updateId), name: checked.name, transactionType: "expense", budget: { amount: plain, currency: ctx.profile.currency, period },
     });
   }
