@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildDataExport, databaseRows, EXPORT_FILES, rowsCsv } from "@/lib/accounts/export-data";
 
-// The zip stores files uncompressed, so names and contents read straight off the bytes.
-const read = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const storedZipText = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 describe("Download my data", () => {
   it("puts payments and every kind of thing someone told Alfred in one zip, leaving empty ones out", async () => {
@@ -14,7 +13,7 @@ describe("Download my data", () => {
       return [];
     });
     const screenshot = vi.fn(async () => new Uint8Array([0xff, 0xd8, 0xff]));
-    const zip = read(await buildDataExport({ rows, payments: async () => "date,amount\r\n", screenshot }));
+    const zip = storedZipText(await buildDataExport({ rows, payments: async () => "date,amount\r\n", screenshot }));
 
     expect(rows).toHaveBeenCalledTimes(EXPORT_FILES.length);
     expect(zip).toContain("payments.csv");

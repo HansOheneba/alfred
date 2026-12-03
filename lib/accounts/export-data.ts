@@ -1,13 +1,8 @@
-import { zipFiles } from "@/portability/archive.mjs";
+import { zip } from "@/portability/archive.mjs";
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 import { csvCell } from "@/lib/accounts/payments-csv";
 
-/**
- * "Download my data": everything someone has told Alfred or Alfred keeps about
- * them, one spreadsheet per kind of thing, plus the screenshots they sent with
- * feedback. Files with nothing in them are left out.
- */
 export const EXPORT_FILES: { file: string; table: string; owner: "id" | "owner_id" }[] = [
   { file: "about-you.csv", table: "profiles", owner: "id" },
   { file: "budgets.csv", table: "budgets", owner: "owner_id" },
@@ -32,15 +27,14 @@ export const EXPORT_FILES: { file: string; table: string; owner: "id" | "owner_i
   { file: "feedback.csv", table: "feedback", owner: "owner_id" },
 ];
 
-/** Columns that only tie rows together inside Alfred, not anything the person said. */
-const HIDDEN = /^(owner_id|user_id|conversation_id|bank_message_id)$|(_hash|_token|_epoch)$/;
+const LINK_COLUMNS = /^(owner_id|user_id|conversation_id|bank_message_id)$/;
+const SECRET_COLUMNS = /(_hash|_token|_epoch)$/;
 
 type Row = Record<string, unknown>;
 
 export type ExportSources = {
   rows: (table: string, owner: "id" | "owner_id") => Promise<Row[]>;
   payments: () => Promise<string>;
-  /** A feedback screenshot's bytes, or null when it can't be read. */
   screenshot?: (path: string) => Promise<Uint8Array | null>;
 };
 
@@ -52,7 +46,7 @@ function text(value: unknown): string {
 }
 
 export function rowsCsv(rows: Row[]): string {
-  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((name) => !HIDDEN.test(name));
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((name) => !LINK_COLUMNS.test(name) && !SECRET_COLUMNS.test(name));
   const lines = [columns.join(","), ...rows.map((row) => columns.map((name) => csvCell(text(row[name]))).join(","))];
   return `${lines.join("\r\n")}\r\n`;
 }
@@ -74,17 +68,15 @@ export async function buildDataExport(sources: ExportSources): Promise<Uint8Arra
       }
     }
   }
-  return zipFiles(files);
+  return zip(files);
 }
 
-/** Reads one of the listed tables for one person; a table this database doesn't have reads as empty. */
 export function databaseRows(settings: SupabaseSettings, ownerId: string): ExportSources["rows"] {
   return async (table, owner) => {
     const entry = EXPORT_FILES.find((item) => item.table === table && item.owner === owner);
     if (!entry) throw new Error("That table isn't part of the download.");
-    const [present] = await query<{ present: boolean }>(settings, "select to_regclass($1) is not null as present", [`public.${table}`]);
+    const [present] = await query<{ present: boolean }>(settings, "select to_regclass($1) is not null as present", [`public.${entry.table}`]);
     if (!present?.present) return [];
-    // The table and column come from EXPORT_FILES above, never from the request.
-    return query<Row>(settings, `select * from public.${table} where ${owner} = $1 order by 1`, [ownerId]);
+    return query<Row>(settings, `select * from public.${entry.table} where ${entry.owner} = $1 order by 1`, [ownerId]);
   };
 }

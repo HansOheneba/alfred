@@ -1,17 +1,12 @@
 import type { SupabaseSettings } from "@/lib/config";
+import { isOwnScreenshot } from "@/lib/feedback/storage";
 import { query } from "@/lib/supabase/connection";
 
 export type ScreenshotRemover = (paths: string[]) => Promise<void>;
 
-/**
- * Closes someone's account for good. Their feedback screenshots go from
- * Storage first: if that fails, nothing else has changed and they can try
- * again. Then the database removes their sign-in and everything that hangs
- * off it, in one go.
- */
 export async function closeAccount(settings: SupabaseSettings, ownerId: string, removeScreenshots: ScreenshotRemover | null): Promise<void> {
   const rows = await query<{ screenshots: string[] | null }>(settings, "select screenshots from public.feedback where owner_id = $1", [ownerId]);
-  const paths = rows.flatMap((row) => row.screenshots ?? []).filter((path) => path.startsWith(`${ownerId}/`));
+  const paths = rows.flatMap((row) => row.screenshots ?? []).filter((path) => isOwnScreenshot(ownerId, path));
   if (paths.length) {
     if (!removeScreenshots) throw new Error("Feedback screenshots can't be removed here.");
     await removeScreenshots(paths);

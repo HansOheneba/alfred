@@ -7,14 +7,8 @@ import "./beta.css";
 export const OPERATOR = "DesignTech";
 export const CONTACT_EMAIL = "designtechie.co@gmail.com";
 
-/**
- * The Terms and Privacy version new accounts agree to: the day the pages last
- * changed. Change it with the pages, and in a migration's handle_new_user, so
- * new profiles record the version they saw (tests/terms-acceptance.test.ts checks).
- */
 export const LEGAL_VERSION = "2026-12-03";
 
-/** "2 December 2026", for the pages' "Last updated" line. */
 export const LEGAL_UPDATED = new Date(`${LEGAL_VERSION}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function ContactLink() {

@@ -1,9 +1,3 @@
--- "Close my account" in Your profile: removes the person and everything about
--- them. It clears what "Delete my data" clears first (some older tables point
--- at profiles without cascading), then the few rows that don't hang off their
--- profile, then their sign-in, which takes the profile and every row that
--- cascades from it. Usage counts (model_calls) stay with no owner. The server
--- removes feedback screenshots from Storage before calling this.
 create or replace function public.alfred_close_account(owner uuid)
 returns jsonb
 language plpgsql

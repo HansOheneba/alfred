@@ -321,11 +321,7 @@ function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
-/** A plain zip of the given files, for "Download my data". */
-export function zipFiles(entries) {
-  return zip(entries);
-}
-function zip(entries) {
+export function zip(entries) {
   const files = entries.map(([name, bytes]) => ({
     name: encoder.encode(name),
     bytes,

@@ -1,10 +1,9 @@
 import { buildDataExport, databaseRows } from "@/lib/accounts/export-data";
 import { paymentsCsv } from "@/lib/accounts/payments-csv";
-import { feedbackBucket } from "@/lib/feedback/storage";
+import { feedbackBucket, isOwnScreenshot } from "@/lib/feedback/storage";
 import { logError } from "@/lib/log";
 import { fail, requireOwner } from "@/lib/web/api";
 
-/** Settings · "Download my data": everything Alfred keeps about the person, as a zip of spreadsheets. */
 export async function GET(): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -16,8 +15,7 @@ export async function GET(): Promise<Response> {
       payments: () => paymentsCsv(owner.store, ownerId),
       screenshot: bucket
         ? async (path) => {
-            // Only the person's own folder, whatever the row says.
-            if (!path.startsWith(`${ownerId}/`)) return null;
+            if (!isOwnScreenshot(ownerId, path)) return null;
             const { data } = await bucket.download(path);
             return data ? new Uint8Array(await data.arrayBuffer()) : null;
           }

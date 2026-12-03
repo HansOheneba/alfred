@@ -2,7 +2,6 @@ import { paymentsCsv } from "@/lib/accounts/payments-csv";
 import { logError } from "@/lib/log";
 import { fail, requireOwner } from "@/lib/web/api";
 
-/** Activity's Download: payments only, as a spreadsheet. */
 export async function GET(): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

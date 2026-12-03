@@ -83,7 +83,6 @@
 /* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
 .alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
 .alfred-prefs .foot{display:flex;flex-direction:column}
-/* "Close my account": a quiet red link in Your profile, under Save on a phone, at the left on a computer */
 .alfred-prefs .foot .close-account{order:1;align-self:center;min-height:44px;padding:0;border:0;background:none;color:var(--danger);font:inherit;font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
 .alfred-prefs .foot .close-account:hover{text-decoration:underline;text-underline-offset:4px}
 .alfred-prefs .foot .close-account:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}

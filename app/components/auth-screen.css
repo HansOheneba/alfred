@@ -38,7 +38,6 @@
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
 .auth-screen .auth-form .auth-google{gap:8px}
 .auth-google-mark{flex:none}
-/* "By continuing, you agree to the Terms and Privacy." under Create an account */
 .auth-agree{margin:0;text-align:center;color:var(--muted);font-size:12px;line-height:16px}
 .auth-agree a{color:var(--accent);font-weight:500;text-decoration:none}
 .auth-agree a:hover{text-decoration:underline;text-underline-offset:3px}

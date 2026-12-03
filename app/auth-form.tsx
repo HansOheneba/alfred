@@ -269,7 +269,6 @@ export function AuthForm({ mode, returnTo, preview }: {
     );
   }
 
-  // Signing in with Google can make an account, so both screens say what people agree to.
   const agree = (
     <p className="auth-agree">
       By continuing, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a>.

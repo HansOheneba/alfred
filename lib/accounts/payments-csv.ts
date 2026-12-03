@@ -8,7 +8,6 @@ export function csvCell(value: string): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-/** Someone's payments as a spreadsheet, oldest first. */
 export async function paymentsCsv(store: FinanceStore, ownerId: string): Promise<string> {
   const rows = (await readReportingTransactions(store, ownerId))
     .filter((item) => item.status === "active")

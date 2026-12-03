@@ -282,7 +282,6 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** "Close my account", from Your profile: asks once, then removes the account and everything in it ("Web / Settings · Close my account · Confirm"). */
 function CloseAccountPage({ onBack }: { onBack: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -293,12 +292,11 @@ function CloseAccountPage({ onBack }: { onBack: () => void }) {
     try {
       const response = await fetch("/api/account", { method: "DELETE" });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
-      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your account couldn’t be closed. Nothing was changed, so try again.");
-      // Signed out and gone: fresh pages, so nothing from the account stays on screen.
+      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your account couldn’t be closed. Try again.");
       router.replace("/");
       router.refresh();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Your account couldn’t be closed. Nothing was changed, so try again.");
+      setError(problem instanceof Error ? problem.message : "Your account couldn’t be closed. Try again.");
       setBusy(false);
     }
   };
