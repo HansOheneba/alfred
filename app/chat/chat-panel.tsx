@@ -54,6 +54,7 @@ type ServerMessage = {
   receipts?: ChatMessageRecord["receipts"];
   receiptsGone?: boolean;
   budgetOffer?: ThreadMessage["budgetOffer"];
+  checkinAsk?: ThreadMessage["checkinAsk"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -508,7 +509,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -531,6 +532,7 @@ export function ChatPanel({
             newTopic: row.meta?.newTopic,
             ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
             ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
+            ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -876,7 +878,8 @@ export function ChatPanel({
           </div> : null}
           {showWelcome ? <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">{startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
-          {showFollowUps && !choices.length && !revealing ? <div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
+          {showFollowUps && !choices.length && !revealing && last?.checkinAsk ? <CheckinKeepChips onAnswered={refreshThread} /> : null}
+          {showFollowUps && !choices.length && !revealing && !last?.checkinAsk ? <div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
           <form key="alfred-composer" className="alfred-production-chat-composer" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); submitText(text); }}>
             <label className="sr-only" htmlFor="alfred-message">Message Alfred</label>
             <div className="alfred-production-chat-composerRow">
@@ -1147,6 +1150,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
     ...(message.receiptsGone ? { receiptsGone: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
+    ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
@@ -1176,5 +1180,28 @@ export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNulla
       </div>
       {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
     </section>
+  );
+}
+
+/** Yes or No to Alfred asking whether today's later check-ins should still come. No model call: the app answers. */
+function CheckinKeepChips({ onAnswered }: { onAnswered: () => void }) {
+  const [state, setState] = useState<"open" | "busy" | "failed">("open");
+  const answer = async (keep: boolean) => {
+    setState("busy");
+    try {
+      const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: keep ? "keep" : "skip" }) });
+      if (!response.ok) throw new Error("not saved");
+      setState("open");
+      onAnswered();
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div className="alfred-production-chat-followUps" role="group" aria-label="Keep today's check-ins?">
+      <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={state === "busy"} onClick={() => void answer(true)}>Yes</button>
+      <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={state === "busy"} onClick={() => void answer(false)}>No, skip today</button>
+      {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
+    </div>
   );
 }

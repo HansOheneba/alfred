@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"] } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"] } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -29,6 +29,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     newTopic:row.meta?.newTopic,
     ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
     ...(row.meta?.budgetOffer ? { budgetOffer: row.meta.budgetOffer } : {}),
+    ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
   };
 }
 
@@ -72,7 +73,7 @@ async function insertMessage(settings: SupabaseSettings, message: NewChatMessage
   const clientId = message.clientId ?? null;
   const intent = message.intent ?? null;
   const receipts = message.receipts?.length ? message.receipts : null;
-  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}) }) : null;
+  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer || message.checkinAsk ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}), ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}) }) : null;
   if (clientId) {
     const rows = await query<MessageRow>(
       settings,

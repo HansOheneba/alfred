@@ -4,7 +4,7 @@ import type { GenerateLinkParams, GenerateLinkResponse } from "@supabase/auth-js
 
 import { EMAIL_OTP_EXPIRY_SECONDS, formatEmailOtpExpiry } from "@/lib/auth/email-otp";
 import { createEmailOtp, publicOtpError } from "@/lib/auth/issue-otp";
-import { ALFRED_EMAIL_AVATAR_URL } from "@/lib/email/otp-template";
+import { ALFRED_EMAIL_AVATAR_URL, otpExpiryLine } from "@/lib/email/otp-template";
 import { formatFromAddress, otpEmail, sendResendEmail } from "@/lib/email/resend";
 
 describe("otp email", () => {
@@ -23,10 +23,12 @@ describe("otp email", () => {
     expect(message.html).toContain("123456");
     expect(message.html).not.toContain("12<3456>");
     expect(message.text).not.toContain("<");
-    expect(message.html).toContain("This code is valid for 1 hour.");
+    expect(message.html).toContain("Works for the next hour.");
     expect(message.html).not.toContain("<!--");
-    expect(message.text).toContain("This code is valid for 1 hour.");
-    expect(message.html).toContain("Enter it to get back in. It stays valid for 1 hour.");
+    expect(message.text).toContain("Works for the next hour.");
+    expect(message.html).toContain("Enter it in Alfred to sign in. Works for the next hour.");
+    expect(message.html).toContain("Your sign-in code");
+    expect(message.html).toContain("Didn’t ask for this? You can ignore this email.");
     expect(message.html).toContain(ALFRED_EMAIL_AVATAR_URL);
     expect(message.html).toContain('alt="Alfred"');
     expect(message.html).toContain("Alfred");
@@ -36,6 +38,12 @@ describe("otp email", () => {
     expect(message.html).not.toContain("file:");
     expect(EMAIL_OTP_EXPIRY_SECONDS).toBe(3600);
     expect(formatEmailOtpExpiry(EMAIL_OTP_EXPIRY_SECONDS)).toBe("1 hour");
+  });
+
+  it("shows the code as one unbroken number, so a tap selects it and inboxes offer their own Copy code", async () => {
+    const message = await otpEmail("42247789");
+    expect(message.html).toMatch(/>42247789</);
+    expect(otpExpiryLine("10 minutes")).toBe("Works for the next 10 minutes.");
   });
 
   it("sends through the Resend API and keeps the key in the header", async () => {

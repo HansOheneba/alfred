@@ -30,6 +30,8 @@ export type ChatMessageRecord = {
   receipts?: SaveReceipt[];
   /** Alfred offering a limit from their real spending, with Set it and Change under it. */
   budgetOffer?: BudgetOfferNote;
+  /** After "Nothing to log": whether today's later check-ins should still come. */
+  checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
 };
 
 /** A limit offered in chat: the category, and the clean monthly amount in minor units. */
@@ -48,6 +50,7 @@ export type NewChatMessage = {
   newTopic?: boolean;
   receipts?: SaveReceipt[];
   budgetOffer?: BudgetOfferNote;
+  checkinAsk?: ChatMessageRecord["checkinAsk"];
 };
 
 export interface MessageLog {
@@ -114,6 +117,7 @@ export class MemoryMessageLog implements MessageLog {
       newTopic: message.newTopic,
       receipts: message.receipts?.length ? message.receipts : undefined,
       budgetOffer: message.budgetOffer,
+      checkinAsk: message.checkinAsk,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -134,6 +138,7 @@ export class MemoryMessageLog implements MessageLog {
       newTopic: row.newTopic,
       ...(row.receipts?.length ? { receipts: row.receipts } : {}),
       budgetOffer: row.budgetOffer,
+      ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
     };
   }
 }

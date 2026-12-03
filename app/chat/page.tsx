@@ -60,7 +60,8 @@ async function SignedInHome({ searchParams }: { searchParams: ChatSearchParams }
     );
   }
 
-  const question = typeof params.question === "string" ? params.question.trim().slice(0, 2000) : "";
+  // A trailing space stays, so "I spent " leaves the cursor ready for the amount.
+  const question = typeof params.question === "string" ? params.question.trimStart().slice(0, 2000) : "";
   const name = account.profile.preferredName.trim();
   return (
     <ChatShell key={`${account.userId}:${chatDraftScope(params.question, params.payment)}`} name={name} ownerId={account.userId} contextAvailable>
