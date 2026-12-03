@@ -6,7 +6,7 @@ vi.mock("@/lib/waitlist/team-gate", () => ({ teamGate: mocks.gate }));
 vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "jcenaxceqynywmottkxu", host: "db.example" }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
-import { addFeedbackNote, declineMany, declineOne, invite, letInByEmail, letInMany, markFeedback, NO_STAGING, NOT_FOR_YOU, remind, sendAgain, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
+import { addFeedbackNote, deleteAccount, declineMany, declineOne, invite, letInByEmail, letInMany, markFeedback, NO_STAGING, NOT_FOR_YOU, remind, sendAgain, setMonthlyLimit, takeBack } from "@/lib/backoffice/team-action";
 import { logEntry, sentence, type TeamLogRow } from "@/lib/backoffice/team-log";
 import { WAITLIST_ROWS, waitlistEntry, type WaitlistRow } from "@/lib/backoffice/waitlist";
 import { MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
@@ -187,6 +187,21 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect((await log()).map((row) => sentence(logEntry(row)!))).toContain("reminded kofi@example.com that their account is ready");
     await db.query(MARK_ACCOUNT_CREATED, ["kofi@example.com"]);
     expect(await remind("live", "kofi@example.com")).toMatchObject({ ok: false, reason: "refused" });
+  });
+
+  it("deletes someone's account for good, but never a teammate's", async () => {
+    const KOFI = "00000000-0000-4000-8000-0000000000d1";
+    await letInByEmail("live", "kofi@example.com");
+    await addPerson(db, KOFI, "kofi@example.com", "Kofi");
+    await db.query("insert into public.tracked_categories (owner_id, category) values ($1, 'Food')", [KOFI]);
+    expect(await deleteAccount("live", "hans@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    expect(await deleteAccount("live", "nobody@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    expect(await deleteAccount("live", "kofi@example.com")).toEqual({ ok: true, value: null });
+    expect((await db.query("select 1 from auth.users where id = $1", [KOFI])).rows).toHaveLength(0);
+    expect((await db.query("select 1 from public.tracked_categories where owner_id = $1", [KOFI])).rows).toHaveLength(0);
+    expect((await waitlist()).find((entry) => entry.email === "kofi@example.com")).toBeUndefined();
+    expect((await db.query("select 1 from auth.users where id = $1", [HANS])).rows).toHaveLength(1);
+    expect((await log()).map((row) => sentence(logEntry(row)!))).toContain("deleted the account for kofi@example.com");
   });
 
   it("marks feedback, adds a note, and changes the limit, each with one log line", async () => {

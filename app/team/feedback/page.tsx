@@ -9,7 +9,7 @@ import type { FeedbackKind } from "@/lib/feedback/send";
 import { getDatabaseSettings } from "@/lib/env";
 import { addFeedbackNote, markFeedback } from "../actions";
 import { teamOnly } from "../gate";
-import { databaseOf, returnTo, teamPlace } from "../place";
+import { databaseOf, teamPlace } from "../place";
 import { BackLink } from "../back-link";
 import { tabHref, TeamLoading, TeamShell } from "../team-shell";
 import { AddNote, MarkButtons } from "./feedback-controls";
@@ -30,7 +30,7 @@ async function Feedback({ searchParams }: Props) {
   await connection();
   const params = await searchParams;
   const place = await teamPlace(params.source);
-  const gate = await teamOnly(returnTo(place, "feedback"));
+  const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   const status: FeedbackStatus = isFeedbackStatus(params.status) ? params.status : "new";
   const team = await loadTeam(getDatabaseSettings());

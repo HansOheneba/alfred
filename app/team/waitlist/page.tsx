@@ -4,11 +4,11 @@ import { Suspense } from "react";
 import { loadWaitlist } from "@/lib/backoffice/reads";
 import { shortDay } from "@/lib/backoffice/dates";
 import type { WaitlistEntry } from "@/lib/backoffice/waitlist";
-import { decline, declineMany, letIn, letInMany, remind, sendAgain, takeBack } from "../actions";
+import { decline, declineMany, deleteAccount, letIn, letInMany, remind, sendAgain, takeBack } from "../actions";
 import { teamOnly } from "../gate";
-import { databaseOf, returnTo, teamPlace } from "../place";
+import { databaseOf, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
-import { EveryoneActions, WaitlistActions } from "./waitlist-actions";
+import { EveryoneActions, JoinedActions, WaitlistActions } from "./waitlist-actions";
 
 type Props = { searchParams: Promise<{ source?: string }> };
 
@@ -19,7 +19,7 @@ export default function WaitlistPage({ searchParams }: Props) {
 async function Waitlist({ searchParams }: Props) {
   await connection();
   const place = await teamPlace((await searchParams).source);
-  const gate = await teamOnly(returnTo(place, "waitlist"));
+  const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   const entries = await loadWaitlist(databaseOf(place).settings);
   const actions = {
@@ -61,7 +61,9 @@ async function Waitlist({ searchParams }: Props) {
       {joined.length ? (
         <List title="Joined">
           {joined.map((entry) => (
-            <Row key={entry.email} email={entry.email} caption={`Invited ${shortDay(entry.invitedAt)} · account made ${shortDay(entry.accountCreatedAt)}`} />
+            <Row key={entry.email} email={entry.email} caption={`Invited ${shortDay(entry.invitedAt)} · account made ${shortDay(entry.accountCreatedAt)}`}>
+              <JoinedActions email={entry.email} deleteAccount={deleteAccount.bind(null, place.source)} />
+            </Row>
           ))}
         </List>
       ) : null}
