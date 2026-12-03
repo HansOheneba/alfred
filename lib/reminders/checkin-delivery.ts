@@ -1,8 +1,10 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
-import { sendCheckinPush, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
+import { sendCheckinPush, type CheckinExtras, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
 import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { fitMinute } from "@/lib/reminders/slot-range";
+import { ladderPush, ladderSlot, usualSpendDate, type LikelySpend } from "@/lib/reminders/comeback";
+import { daysCheckedIn, ladderToday, likelySpendsFor, spendOn, spentToday } from "@/lib/reminders/comeback-store";
 import { checkinText, dueCheckin, localMinute, slotClock, SLOT_NAMES, type CheckinChannel, type CheckinOwner, type DueCheckin } from "@/lib/reminders/checkins";
 import type { ReminderKind } from "@/lib/reminders/due";
 import { query } from "@/lib/supabase/connection";
@@ -11,6 +13,7 @@ type OwnerRow = {
   owner_id: string;
   preferred_name: string;
   timezone: string;
+  currency: string;
   reminder_strength: ReminderStrength;
   morning_enabled: boolean;
   commute_enabled: boolean;
@@ -43,7 +46,7 @@ const ownerFrom = (row: OwnerRow, senders: CheckinSenders): CheckinOwner => ({
 });
 
 const OWNER_SQL = `
-  select p.id::text as owner_id, p.preferred_name, p.timezone, r.reminder_strength,
+  select p.id::text as owner_id, p.preferred_name, p.timezone, p.currency, r.reminder_strength,
          r.morning_enabled, r.commute_enabled, r.evening_enabled, r.morning_minute, r.commute_minute, r.evening_minute,
          case when t.locked_at is not null then t.chat_id::text end as chat_id,
          exists (select 1 from public.push_subscriptions s
@@ -82,7 +85,7 @@ async function claim(settings: SupabaseSettings, due: DueCheckin, channel: Check
   return rows[0]?.id ?? null;
 }
 
-async function sendPush(settings: SupabaseSettings, ownerId: string, text: string, title: string, push: NonNullable<CheckinSenders["push"]>, now: Date, open: boolean): Promise<boolean> {
+export async function sendPush(settings: SupabaseSettings, ownerId: string, text: string, title: string, push: NonNullable<CheckinSenders["push"]>, now: Date, open: boolean, extras?: CheckinExtras): Promise<boolean> {
   const subscriptions = await query<{ id: string; subscription: PushSubscriptionRecord }>(
     settings,
     "select id::text, subscription from public.push_subscriptions where owner_id = $1::uuid and (expires_at is null or expires_at > $2::timestamptz)",
@@ -90,7 +93,7 @@ async function sendPush(settings: SupabaseSettings, ownerId: string, text: strin
   );
   const send = push.send ?? sendCheckinPush;
   const results = await Promise.allSettled(subscriptions.map(async (item) => {
-    const response = await send(item.subscription, push.config, text, undefined, title, open);
+    const response = await send(item.subscription, push.config, text, undefined, title, open, extras);
     // The device unsubscribed; stop sending to it.
     if (response.status === 404 || response.status === 410) {
       await query(settings, "delete from public.push_subscriptions where owner_id = $1::uuid and id = $2::uuid", [ownerId, item.id]);
@@ -98,6 +101,41 @@ async function sendPush(settings: SupabaseSettings, ownerId: string, text: strin
     return response.ok;
   }));
   return results.some((result) => result.status === "fulfilled" && result.value);
+}
+
+type CheckinMessage = { title: string; text: string; telegram: string; open: boolean; extras?: CheckinExtras };
+
+/**
+ * What this round says, or null when it shouldn't go out. Days 1–2 of quiet
+ * are as always. From day 3 the comeback ladder takes over: one push at their
+ * latest check-in outside quiet hours, no repeats, and none at all once it has
+ * gone quiet after day 14.
+ */
+async function checkinMessage(settings: SupabaseSettings, owner: CheckinOwner, currency: string, due: DueCheckin): Promise<CheckinMessage | null> {
+  const { ladder } = await ladderToday(settings, owner.ownerId, owner.timezone, due.localDate);
+  if (ladder.kind === "normal") {
+    const text = checkinText(due.slot, due.round, owner.name);
+    return { title: SLOT_NAMES[due.slot], text, telegram: text, open: owner.strength === "wont_let_go" };
+  }
+  if (ladder.kind === "quiet") return null;
+  if (due.round !== 0 || ladderSlot(owner.slots)?.slot !== due.slot) return null;
+  // Sunday's letter can be the day's one push; a plain check-in doesn't follow it.
+  if (ladder.step === "plain" && await letterPushedOn(settings, owner.ownerId, due.localDate)) return null;
+  const usual = ladder.step === "usual" ? await spendOn(settings, owner.ownerId, usualSpendDate(due.localDate)) : null;
+  const push = ladderPush(ladder.step, { today: due.localDate, slot: due.slot, name: owner.name, ownCurrency: currency, usual });
+  return {
+    title: push.title, text: push.body, telegram: `${push.title}\n${push.body}`, open: false,
+    extras: { actions: push.actions, ...(push.say ? { say: push.say } : {}), gentle: true },
+  };
+}
+
+async function letterPushedOn(settings: SupabaseSettings, ownerId: string, localDate: string): Promise<boolean> {
+  const rows = await query<{ sent: boolean }>(
+    settings,
+    "select exists (select 1 from public.checkin_sends where owner_id = $1::uuid and local_date = $2::date and slot = 'weekly' and channel = 'push') as sent",
+    [ownerId, localDate],
+  );
+  return Boolean(rows[0]?.sent);
 }
 
 /**
@@ -115,14 +153,15 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
     if (!due) continue;
     try {
       if (await checkinAnswered(settings, { ...due, timezone: owner.timezone })) continue;
-      const text = checkinText(due.slot, due.round, owner.name);
+      const message = await checkinMessage(settings, owner, row.currency, due);
+      if (!message) continue;
       for (const channel of due.channels) {
         const claimed = await claim(settings, due, channel);
         if (!claimed) continue;
         let delivered = false;
         try {
-          if (channel === "push" && senders.push) delivered = await sendPush(settings, owner.ownerId, text, SLOT_NAMES[due.slot], senders.push, now, owner.strength === "wont_let_go");
-          if (channel === "telegram" && senders.telegram && owner.chatId !== null) { await senders.telegram(owner.chatId, text); delivered = true; }
+          if (channel === "push" && senders.push) delivered = await sendPush(settings, owner.ownerId, message.text, message.title, senders.push, now, message.open, message.extras);
+          if (channel === "telegram" && senders.telegram && owner.chatId !== null) { await senders.telegram(owner.chatId, message.telegram); delivered = true; }
         } catch (error) {
           logError(`checkin_${channel}`, error);
         }
@@ -137,7 +176,11 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
   return { sent };
 }
 
-export type PendingCheckin = { slot: ReminderKind; name: string; time: string; text: string; strength: ReminderStrength };
+export type PendingCheckin = {
+  slot: ReminderKind; name: string; time: string; text: string; strength: ReminderStrength;
+  /** For the full-screen check-in (Won't let go). */
+  stats?: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
+};
 
 /**
  * The check-in someone hasn't answered yet today, for the app to show when it
@@ -160,7 +203,15 @@ export async function pendingCheckin(settings: SupabaseSettings, ownerId: string
     .sort((a, b) => b.minute - a.minute)[0];
   if (!latest) return null;
   if (await checkinAnswered(settings, { ownerId, localDate: local.date, slot: latest.slot, slotMinute: latest.minute, timezone: row.timezone })) return null;
-  return { slot: latest.slot, name: SLOT_NAMES[latest.slot], time: slotClock(latest.minute), text: checkinText(latest.slot, 0, owner.name), strength: owner.strength };
+  const pending: PendingCheckin = { slot: latest.slot, name: SLOT_NAMES[latest.slot], time: slotClock(latest.minute), text: checkinText(latest.slot, 0, owner.name), strength: owner.strength };
+  // Only the full-screen check-in shows these, so only Won't let go reads them.
+  if (owner.strength !== "wont_let_go") return pending;
+  const [loggedToday, days, usual] = await Promise.all([
+    spentToday(settings, ownerId, row.currency, local.date),
+    daysCheckedIn(settings, ownerId, row.timezone),
+    likelySpendsFor(settings, { ownerId, timezone: row.timezone, currency: row.currency, slotMinute: latest.minute, today: local.date }),
+  ]);
+  return { ...pending, stats: { loggedToday, daysCheckedIn: days, usual } };
 }
 
 async function ownerToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ owner: CheckinOwner; date: string; minute: number }> {
@@ -221,5 +272,5 @@ export async function checkinsLaterToday(settings: SupabaseSettings, ownerId: st
 
 /** For tests: how a saved row becomes the times Alfred sends at. */
 export function checkinOwnerForTest(minutes: { morning_minute: number; commute_minute: number; evening_minute: number }): CheckinOwner {
-  return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", reminder_strength: "persistent", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
+  return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", currency: "GHS", reminder_strength: "persistent", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
 }

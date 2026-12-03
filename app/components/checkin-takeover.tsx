@@ -5,8 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { Bot } from "@/app/onboarding/bot";
 import "@/app/onboarding/onboarding.css";
+import { logAgainHref, type LikelySpend } from "@/lib/reminders/comeback";
 
-type Pending = { slot: string; name: string; time: string; text: string; strength: "gentle" | "persistent" | "wont_let_go" };
+export type Pending = {
+  slot: string; name: string; time: string; text: string; strength: "gentle" | "persistent" | "wont_let_go";
+  stats?: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
+};
 
 /** Opens the chat with "I spent " already typed, ready for the amount. */
 export const LOG_SOMETHING = `/chat?question=${encodeURIComponent("I spent ")}`;
@@ -36,7 +40,6 @@ export function takeoverFor(pending: Pending | null, state: { seen: boolean; fro
 export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [saving, setSaving] = useState(false);
-  const logButton = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -74,35 +77,63 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
     return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
   }, [ownerId]);
 
-  useEffect(() => { if (pending) logButton.current?.focus(); }, [pending]);
-
   if (!pending || !ownerId) return null;
 
   const logNow = () => {
     try { sessionStorage.setItem(seenKey(ownerId, pending), "1"); } catch { /* It may show again. */ }
     setPending(null);
   };
+  // Alfred answers in the chat. A full load reads the new messages even when Chat is already open,
+  // and keeps this shell free of the app router (it also renders outside it).
+  const openChat = (href: string) => window.location.assign(href);
   const nothing = async () => {
     setSaving(true);
     try {
       const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing", chat: true }) });
-      // Alfred answers in the chat, with a look at their spending. A full load reads the new messages even
-      // when Chat is already open, and keeps this shell free of the app router (it also renders outside it).
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      if (response.ok) { badge(false); setPending(null); window.location.assign("/chat"); }
+      if (response.ok) { badge(false); setPending(null); openChat("/chat"); }
     } finally {
       setSaving(false);
     }
   };
+  // A usual spend goes to Alfred in chat like anything they type, so it gets its Confirm card; nothing is saved from here.
+  const usual = (say: string) => { logNow(); openChat(logAgainHref(say)); };
 
+  return <CheckinScreen pending={pending} saving={saving} onSomethingElse={logNow} onUsual={usual} onNothing={() => void nothing()} />;
+}
+
+/** The full-screen check-in itself, as the design shows it. */
+export function CheckinScreen({ pending, saving = false, onSomethingElse, onUsual, onNothing }: {
+  pending: Pending;
+  saving?: boolean;
+  onSomethingElse?: () => void;
+  onUsual?: (say: string) => void;
+  onNothing?: () => void;
+}) {
+  const somethingElse = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { somethingElse.current?.focus(); }, []);
+  const stats = pending.stats;
   return (
     <div className="alfred-onboarding alfred-takeover" role="alertdialog" aria-modal="true" aria-labelledby="alfred-takeover-name" aria-describedby="alfred-takeover-text">
-      <Bot size={96} float />
       <div className="k" id="alfred-takeover-name">{pending.name}</div>
       <div className="time">{pending.time}</div>
-      <p id="alfred-takeover-text">{pending.text}</p>
-      <Link ref={logButton} href={LOG_SOMETHING} className="btn go" onClick={logNow}>Log now</Link>
-      <button type="button" className="btn quiet" disabled={saving} onClick={() => void nothing()}>{saving ? "Saving…" : "Nothing to log"}</button>
+      <p className="sr-only" id="alfred-takeover-text">{pending.text}</p>
+      <div className="halo"><Bot size={96} float /></div>
+      {stats ? (
+        <div className="stats">
+          <div className="stat"><span>Logged today</span><strong>{stats.loggedToday ?? "Nothing yet"}</strong></div>
+          <div className="stat"><span>Days checked in</span><strong>{stats.daysCheckedIn}</strong></div>
+        </div>
+      ) : null}
+      {stats?.usual.length ? (
+        <div className="usual" role="group" aria-labelledby="alfred-takeover-usual">
+          <div className="usual-k" id="alfred-takeover-usual">Usually around now</div>
+          <div className="chips">
+            {stats.usual.map((item) => <button key={item.say} type="button" className="chip" onClick={() => onUsual?.(item.say)}>{item.label}</button>)}
+          </div>
+        </div>
+      ) : null}
+      <Link ref={somethingElse} href={LOG_SOMETHING} className="btn go" onClick={onSomethingElse}>Something else</Link>
+      <button type="button" className="btn quiet" disabled={saving} onClick={onNothing}>{saving ? "Saving…" : "Nothing today"}</button>
     </div>
   );
 }

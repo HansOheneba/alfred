@@ -1,5 +1,6 @@
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
+import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 
 export type ChatChannel = "web" | "telegram";
 
@@ -32,7 +33,11 @@ export type ChatMessageRecord = {
   budgetOffer?: BudgetOfferNote;
   /** After "Nothing to log": whether today's later check-ins should still come. */
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
+  /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
+  weekly?: WeeklyNote;
 };
+
+export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
 
 /** A limit offered in chat: the category, and the clean monthly amount in minor units. */
 export type BudgetOfferNote = { category: string; minor: number; currency: string };
@@ -51,6 +56,7 @@ export type NewChatMessage = {
   receipts?: SaveReceipt[];
   budgetOffer?: BudgetOfferNote;
   checkinAsk?: ChatMessageRecord["checkinAsk"];
+  weekly?: WeeklyNote;
 };
 
 export interface MessageLog {
@@ -118,6 +124,7 @@ export class MemoryMessageLog implements MessageLog {
       receipts: message.receipts?.length ? message.receipts : undefined,
       budgetOffer: message.budgetOffer,
       checkinAsk: message.checkinAsk,
+      weekly: message.weekly,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -139,6 +146,7 @@ export class MemoryMessageLog implements MessageLog {
       ...(row.receipts?.length ? { receipts: row.receipts } : {}),
       budgetOffer: row.budgetOffer,
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
+      ...(row.weekly ? { weekly: row.weekly } : {}),
     };
   }
 }

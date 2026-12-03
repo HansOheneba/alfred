@@ -160,7 +160,9 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
 
   it("stops once they log something after the check-in", async () => {
     await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
-    expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?", strength: "wont_let_go" });
+    expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?", strength: "wont_let_go",
+      // The full-screen check-in shows these; nothing logged yet today, and no usual spends.
+      stats: { loggedToday: null, daysCheckedIn: 0, usual: [] } });
 
     await db.query(`insert into public.transactions(transaction_id,created_at,transaction_date,user_id,owner_id,type,amount,currency,category,description,status,updated_at,source_update_id)
       values(gen_random_uuid(),'2026-11-29T08:20:00Z','2026-11-29',$1::text,$1::uuid,'expense',12,'GHS','Food','Waakye','active','2026-11-29T08:20:00Z','synthetic')`, [OWNER]);

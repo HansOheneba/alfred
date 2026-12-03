@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), skip: vi.fn(), later: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null), log: null as unknown as import("@/lib/accounts/messages").MemoryMessageLog }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), skip: vi.fn(), later: vi.fn(), plan: vi.fn(), savePlan: vi.fn(), resume: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null), log: null as unknown as import("@/lib/accounts/messages").MemoryMessageLog }));
 vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: mocks.refused }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/reminders/checkin-delivery", () => ({ pendingCheckin: mocks.pending, nothingToLog: mocks.quiet, skipRestOfToday: mocks.skip, checkinsLaterToday: mocks.later }));
+vi.mock("@/lib/reminders/comeback-store", () => ({ loadCheckinPlan: mocks.plan, saveCheckinPlan: mocks.savePlan, resumeCheckins: mocks.resume }));
 vi.mock("@/lib/accounts/supabase-messages", () => ({ createSupabaseMessageLog: () => mocks.log }));
 vi.mock("@/lib/accounts/supabase-directory", () => ({ createSupabaseAccountDirectory: () => ({ loadOwner: async () => ({ profileId: "00000000-0000-4000-8000-0000000000e5", currency: "GHS", timezone: "Africa/Accra" }) }) }));
 vi.mock("@/lib/supabase/finance-store", () => ({ createSupabaseFinanceStore: () => ({ listTransactions: async () => [] }) }));
@@ -25,6 +26,9 @@ beforeEach(() => {
   mocks.skip.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
   mocks.later.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
   mocks.log = new MemoryMessageLog();
+  mocks.plan.mockResolvedValue({ strength: "persistent", slots: [
+    { slot: "morning", enabled: true, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
+  ] });
 });
 
 describe("/api/checkins", () => {
@@ -62,6 +66,28 @@ describe("/api/checkins", () => {
     expect((await mocks.log.listRecent(user.id, 10)).map((message) => message.body)).toEqual([
       "No, skip today", "Okay, no more check-ins today.", "Yes", "Okay, I’ll check in this afternoon and this evening.",
     ]);
+  });
+
+  it("cuts down to the evening check-in on \"Fewer check-ins\" and says so in chat", async () => {
+    expect((await POST(post({ answer: "fewer" }))).status).toBe(200);
+    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { strength: "persistent", slots: [
+      { slot: "morning", enabled: false, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
+    ] });
+    expect((await mocks.log.listRecent(user.id, 10)).map((message) => [message.role, message.body])).toEqual([["assistant", "Okay, I’ll only check in in the evening now."]]);
+  });
+
+  it("starts the ladder over on \"Keep checking in\"", async () => {
+    expect((await POST(post({ answer: "resume" }))).status).toBe(200);
+    expect(mocks.resume).toHaveBeenCalledWith({}, user.id, expect.any(Date));
+  });
+
+  it("starts fresh tomorrow on \"Yes, start Monday\": one gentle evening check-in, none more tonight", async () => {
+    expect((await POST(post({ answer: "fresh" }))).status).toBe(200);
+    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { strength: "gentle", slots: [
+      { slot: "morning", enabled: false, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
+    ] });
+    expect(mocks.skip).toHaveBeenCalledWith({}, user.id, expect.any(Date));
+    expect((await mocks.log.listRecent(user.id, 10)).map((message) => message.body)).toEqual(["Yes, start Monday", "Okay. From tomorrow, I’ll check in once, in the evening."]);
   });
 
   it("refuses other sites, signed-out people and other answers", async () => {
