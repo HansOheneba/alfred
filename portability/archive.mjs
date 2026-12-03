@@ -321,7 +321,7 @@ function crc32(bytes) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
-function zip(entries) {
+export function zip(entries) {
   const files = entries.map(([name, bytes]) => ({
     name: encoder.encode(name),
     bytes,

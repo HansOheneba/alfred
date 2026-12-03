@@ -269,6 +269,12 @@ export function AuthForm({ mode, returnTo, preview }: {
     );
   }
 
+  const agree = (
+    <p className="auth-agree">
+      By continuing, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a>.
+    </p>
+  );
+
   return (
     <AuthScreen>
       <div key={method} className="auth-swap">
@@ -307,6 +313,7 @@ export function AuthForm({ mode, returnTo, preview }: {
             <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("code")}>
               Use an email code instead
             </button>
+            {agree}
           </form>
         ) : (
           <form className="auth-form" onSubmit={onRequestCode} aria-busy={busy}>
@@ -321,6 +328,7 @@ export function AuthForm({ mode, returnTo, preview }: {
                 Sign in with a password
               </button>
             )}
+            {agree}
           </form>
         )}
       </div>
