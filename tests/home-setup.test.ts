@@ -34,7 +34,7 @@ describe("Home setup checklist", () => {
 
   it("opens Tell Alfred with words typed in for every step, a budget too", () => {
     const [earn, spend, budget] = setupSteps({ rows: [], budgetCount: 0 });
-    expect(decodeURIComponent(earn.href)).toBe("/chat?question=I get paid ");
+    expect(decodeURIComponent(earn.href)).toBe("/chat?question=I received ");
     expect(decodeURIComponent(spend.href)).toBe("/chat?question=Spent ");
     expect(decodeURIComponent(budget.href)).toBe("/chat?question=I want to set a budget ");
   });
@@ -66,5 +66,12 @@ describe("zero never has a minus", () => {
     expect(markFor("−", 0)).toBe("");
     expect(markFor("−", 0.4)).toBe("");
     expect(markFor("+", 2500)).toBe("+");
+  });
+});
+
+describe("the Record money you received prompt", () => {
+  it("finishes into a line Alfred reads as money in with no model call", async () => {
+    const { simpleIncome } = await import("@/lib/finance/simple-log");
+    expect(simpleIncome("I received 500", "GHS")).toMatchObject({ amount: expect.anything() });
   });
 });
