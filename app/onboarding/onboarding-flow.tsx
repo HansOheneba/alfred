@@ -112,7 +112,7 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome", b
     try {
       await pause(500);
       await say(["Hi, I'm Alfred. A few quick questions and you're set."], 700);
-      await say(["First, what should Alfred ", { strong: "call you" }, "?"], 600);
+      await say(["First, what should I ", { strong: "call you" }, "?"], 600);
       const called = await ask<string>("name");
       await you(called);
       setName(called);

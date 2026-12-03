@@ -16,8 +16,7 @@ describe("otp email", () => {
 
   it("puts only the numeric code in the message", async () => {
     const message = await otpEmail("12<3456>");
-    expect(message.subject).toBe("Your Alfred sign-in code");
-    expect(message.subject).not.toContain("123456");
+    expect(message.subject).toBe("123456 is your Alfred sign-in code");
     expect(message.text).toContain("123456");
     expect(message.text).not.toContain("12<3456>");
     expect(message.html).toContain("123456");

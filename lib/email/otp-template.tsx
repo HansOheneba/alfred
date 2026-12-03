@@ -7,6 +7,9 @@ export { ALFRED_EMAIL_AVATAR_URL };
 
 export const OTP_EMAIL_SUBJECT = "Your Alfred sign-in code";
 
+/** The code leads the subject, so it shows in the notification and phones offer to fill it in. */
+export const otpSubject = (code: string) => `${code} is your Alfred sign-in code`;
+
 /** "1 hour" reads as "the next hour"; "10 minutes" as "the next 10 minutes". */
 export function otpExpiryLine(expiryLabel: string): string {
   return `Works for the next ${expiryLabel.replace(/^1 /, "")}.`;
@@ -67,7 +70,7 @@ export async function buildOtpMessage(code: string): Promise<{ subject: string; 
   const safeCode = code.replace(/[^\d]/g, "");
   const expiryLabel = formatEmailOtpExpiry(EMAIL_OTP_EXPIRY_SECONDS);
   return {
-    subject: OTP_EMAIL_SUBJECT,
+    subject: otpSubject(safeCode),
     text: otpPlainText(safeCode, expiryLabel),
     html: await renderEmail(<OtpEmail code={safeCode} expiryLabel={expiryLabel} />),
   };
