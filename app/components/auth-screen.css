@@ -38,6 +38,10 @@
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
 .auth-screen .auth-form .auth-google{gap:8px}
 .auth-google-mark{flex:none}
+.auth-agree{margin:0;text-align:center;color:var(--muted);font-size:12px;line-height:16px}
+.auth-agree a{color:var(--accent);font-weight:500;text-decoration:none}
+.auth-agree a:hover{text-decoration:underline;text-underline-offset:3px}
+.auth-agree a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 
 /* The code screen: back, title, one box per digit */
 .auth-back{display:grid;place-items:center;width:36px;height:36px;margin-bottom:16px;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}

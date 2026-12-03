@@ -4,6 +4,10 @@ import { FEEDBACK_BUCKET } from "@/lib/feedback/send";
 
 export type FeedbackBucket = ReturnType<ReturnType<typeof createClient>["storage"]["from"]>;
 
+export function isOwnScreenshot(ownerId: string, path: string): boolean {
+  return path.startsWith(`${ownerId}/`);
+}
+
 /** A project's private screenshot bucket, through its service role. */
 export function bucketAt(url: string, serviceRole: string): FeedbackBucket {
   return createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } }).storage.from(FEEDBACK_BUCKET);

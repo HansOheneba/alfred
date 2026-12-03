@@ -7,6 +7,10 @@ import "./beta.css";
 export const OPERATOR = "DesignTech";
 export const CONTACT_EMAIL = "designtechie.co@gmail.com";
 
+export const LEGAL_VERSION = "2026-12-03";
+
+export const LEGAL_UPDATED = new Date(`${LEGAL_VERSION}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 export function ContactLink() {
   return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 }

@@ -5,7 +5,7 @@ import { AppShell } from "@/app/components/app-shell";
 import { FixedCategoryCatalog } from "@/app/components/category-catalog";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 
-const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance"] as const;
+const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance", "delete", "close-account"] as const;
 /** Two categories of their own, as Alfred makes them from chat. */
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
