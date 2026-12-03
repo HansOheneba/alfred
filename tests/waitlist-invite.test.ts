@@ -40,16 +40,18 @@ describe("invite links", () => {
     expect(MARK_INVITED).toMatch(/where invite_token = \$1 and invited_at is null/);
   });
 
-  it("sends a designed You're in email that opens sign-up", async () => {
+  it("sends a short personal note that opens sign-up, so Gmail keeps it out of Promotions", async () => {
     const email = await buildInviteMessage("ama@example.com");
-    expect(email.subject).toBe("You’re in: your Alfred invite");
+    expect(email.subject).toBe("Your Alfred account is ready");
     expect(email.html).toContain('href="https://app.alfred.designtechie.com/signup"');
     expect(email.html).toContain("Open Alfred");
     expect(email.html).toContain("https://app.alfred.designtechie.com/email/alfred.png");
     expect(email.html).toContain("ama@example.com");
-    expect(email.html).toContain("Spent 40 on lunch");
+    expect(email.html).toContain("You’re off the waitlist.");
+    expect(email.html).toContain("Just reply to this email");
+    expect(email.html).not.toMatch(/beta|Spent 40 on lunch|Just tell Alfred/i);
     expect(email.html).not.toMatch(/<!--(?!\[if)/);
-    expect(email.text).toContain("Create your account with ama@example.com:");
+    expect(email.text).toContain("Sign in with ama@example.com and start telling Alfred");
     expect(email.text).toContain("https://app.alfred.designtechie.com/signup");
   });
 
@@ -67,7 +69,7 @@ describe("Send invite", () => {
     expect(mocks.query).toHaveBeenCalledWith({ host: "db.example" }, MARK_INVITED, [TOKEN]);
     const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
     expect(body.to).toEqual(["ama@example.com"]);
-    expect(body.subject).toBe("You’re in: your Alfred invite");
+    expect(body.subject).toBe("Your Alfred account is ready");
     expect(body.html).toContain("ama@example.com");
 
     fetchSpy.mockClear();

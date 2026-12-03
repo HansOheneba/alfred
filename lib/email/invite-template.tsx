@@ -1,109 +1,54 @@
-import { Link, Text } from "@react-email/components";
-import type { ReactNode } from "react";
+import { Text } from "@react-email/components";
 
 import { APP_URL, SITE_URL } from "@/lib/config";
-import { AlfredEmailFrame, EmailAddress, EmailButton, keepColour, StayWhite, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
+import { AlfredEmailFrame, EmailAddress, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
-export const INVITE_EMAIL_SUBJECT = "You’re in: your Alfred invite";
+/**
+ * The invite reads as a short personal note, not a promotion: Gmail files
+ * emails with sales-like wording, examples and "beta" talk under Promotions,
+ * where people miss that they've been let in.
+ */
+export const INVITE_EMAIL_SUBJECT = "Your Alfred account is ready";
 
 /** Where the invite sends people: the app that let them in (staging invites open staging). */
 const signUpUrl = (appUrl: string) => `${appUrl}/signup`;
 const SITE_NAME = SITE_URL.replace("https://", "");
 
-/** What people can say, and what Alfred says back. */
-const EXAMPLES: [string, string][] = [
-  ["Spent 40 on lunch", "Saved. 40 on lunch, under Food."],
-  ["Budget 300 for food this month", "Done. 300 for Food this month."],
-  ["How much have I spent this week?", "185 so far this week. Most of it on Food."],
-];
+const MESSAGE_END = "and start telling Alfred what you spend, in your own words.";
+const REPLY_LINE = "Questions or ideas? Just reply to this email, it comes straight to us.";
+const smallPrint = () => `You’re getting this because you joined the waitlist at ${SITE_NAME}.`;
 
 export function invitePreviewText(): string {
-  return "Your spot in the Alfred beta is ready. Open Alfred to create your account.";
+  return "You’re off the waitlist. Sign in and start telling Alfred what you spend.";
 }
 
 export function invitePlainText(email: string, appUrl: string = APP_URL): string {
   return [
-    "You’re in",
+    "Hi,",
     "",
-    "Your spot in the Alfred beta is ready.",
-    `Create your account with ${email}:`,
-    signUpUrl(appUrl),
+    `You’re off the waitlist. Sign in with ${email} ${MESSAGE_END}`,
     "",
-    "Then just tell Alfred, in your own words:",
-    ...EXAMPLES.map(([said]) => `  “${said}”`),
+    `Open Alfred: ${signUpUrl(appUrl)}`,
+    "",
+    REPLY_LINE,
     "",
     "Alfred",
-    `You’re getting this because you joined the waitlist at ${SITE_NAME}.`,
+    smallPrint(),
   ].join("\n");
 }
 
-function Bubble({ mine, children }: { mine: boolean; children: ReactNode }) {
-  return (
-    <table width="100%" border={0} cellPadding={0} cellSpacing={0} role="presentation">
-      <tbody>
-        <tr>
-          <td align={mine ? "right" : "left"} style={{ padding: "0 0 8px" }}>
-            <table border={0} cellPadding={0} cellSpacing={0} role="presentation" style={{ maxWidth: "82%" }}>
-              <tbody>
-                <tr>
-                  <td
-                    style={{
-                      backgroundColor: mine ? color.accent : color.paper,
-                      backgroundImage: mine ? keepColour(color.accent) : undefined,
-                      borderRadius: mine ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
-                      padding: "10px 14px",
-                    }}
-                  >
-                    <Text style={text({ fontSize: "15px", lineHeight: "21px", color: mine ? color.onAccent : color.ink })}>{mine ? <StayWhite>{children}</StayWhite> : children}</Text>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  );
-}
+const note = text({ margin: "0 0 14px", fontSize: "16px", lineHeight: "24px", color: color.ink });
 
 export function InviteEmail({ email, appUrl = APP_URL }: { email: string; appUrl?: string }) {
   return (
-    <AlfredEmailFrame
-      preview={invitePreviewText()}
-      title={INVITE_EMAIL_SUBJECT}
-      heading="You’re in"
-      subheading="Your spot in the Alfred beta is ready."
-      footnote={
-        <>
-          You’re getting this because you joined the waitlist at{" "}
-          <Link href={SITE_URL} style={{ color: color.muted, textDecoration: "underline" }}>{SITE_NAME}</Link>.
-        </>
-      }
-    >
-      <EmailSection center>
-        <Text style={text({ fontSize: "16px", lineHeight: "24px", color: color.soft })}>Create your account with</Text>
-        <Text style={text({ margin: "2px 0 0", fontSize: "16px", lineHeight: "24px", fontWeight: 600, color: color.ink, wordBreak: "break-all" })}><EmailAddress address={email} colour={color.ink} /></Text>
+    <AlfredEmailFrame preview={invitePreviewText()} title={INVITE_EMAIL_SUBJECT} heading="Your Alfred account is ready" aboveSignOff={smallPrint()}>
+      <EmailSection style={{ paddingTop: "36px" }}>
+        <Text style={note}>Hi,</Text>
+        <Text style={note}>
+          You’re off the waitlist. Sign in with <EmailAddress address={email} colour={color.ink} /> {MESSAGE_END}
+        </Text>
         <EmailButton href={signUpUrl(appUrl)}>Open Alfred</EmailButton>
-      </EmailSection>
-
-      <EmailSection>
-        <table width="100%" border={0} cellPadding={0} cellSpacing={0} role="presentation">
-          <tbody>
-            <tr>
-              <td style={{ backgroundColor: color.page, borderRadius: "20px", padding: "20px 16px 12px" }}>
-                <Text style={text({ margin: "0 0 14px", fontSize: "13px", lineHeight: "18px", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: color.accent, textAlign: "center" })}>
-                  Just tell Alfred
-                </Text>
-                {EXAMPLES.map(([said, reply]) => (
-                  <div key={said}>
-                    <Bubble mine>{said}</Bubble>
-                    <Bubble mine={false}>{reply}</Bubble>
-                  </div>
-                ))}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <Text style={{ ...note, margin: "24px 0 0" }}>{REPLY_LINE}</Text>
       </EmailSection>
     </AlfredEmailFrame>
   );
