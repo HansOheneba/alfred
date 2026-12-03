@@ -40,7 +40,8 @@ describe("compact display insight facts", () => {
       row("deleted", { status: "deleted", amount: "999.00" }), row("other-owner", { userId: "other-fictional-owner", amount: "999.00" }),
     ];
     const facts = insightParity(input(transactions, { budgets: [budget("Utilities", "100.00"), budget("Transport", "100.00"), budget("Food", "100.00")] }));
-    expect(facts).toMatchObject({ expenseCount: 7, spentMinor: 24675, incomeMinor: 25000, fees: { count: 2, minor: 150 } });
+    expect(facts).toMatchObject({ expenseCount: 6, spentMinor: 23175, savedMinor: 1500, incomeMinor: 25000, fees: { count: 2, minor: 150 } });
+    expect(formatDisplayInsights(facts, [])).toEqual(expect.arrayContaining(["Total spent: GH₵231.75 across 6 expenses.", "Put into savings: GH₵15.00."]));
     expect(formatDisplayInsights(facts, [budget("Utilities", "1000.00")])).toContain("Utilities budget is on track: GH₵850.00 left.");
     expect(JSON.stringify(facts)).not.toMatch(/sourceUpdateId|paymentMethod|createdAt|notes/);
   });

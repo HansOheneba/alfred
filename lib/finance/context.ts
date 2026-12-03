@@ -7,7 +7,7 @@ import { LIMITS } from "@/lib/config";
 import { AiError } from "@/lib/errors";
 import { applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
 import { actionsOf, type InterpretedAction, type LookupQuery } from "@/lib/finance/schemas";
-import { readCategories } from "@/lib/finance/categories";
+import { isSpending, readCategories } from "@/lib/finance/categories";
 import { readReporting, type FinanceStore } from "@/lib/finance/store";
 import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import { zonedYmd } from "@/lib/finance/dates";
@@ -156,7 +156,7 @@ export async function interpretWithContext(input: {
   } catch (error) {
     if (error instanceof AiError && error.code === "invalid") {
       logError("interpret_unread", error);
-      return { action: { type: "chat", message: conversationalFallback(input.text) }, context, cue, unread: "invalid" };
+      return { action: { type: "chat", message: conversationalFallback(input.text, input.profile.currency) }, context, cue, unread: "invalid" };
     }
     // "spent 18 on QA r12 undo" says everything needed to save it, so a model that's down or slow
     // doesn't stop it: it's saved by rule under Misc (or the card asks first, when it's big).
@@ -168,7 +168,7 @@ export async function interpretWithContext(input: {
     // While a payment question is open, its buttons still work without the model, so the turn can carry on.
     if (error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "account") && input.waiting?.current) {
       logError("interpret_outage", error);
-      return { action: { type: "chat", message: conversationalFallback(input.text) }, context, cue, unread: error.code === "account" ? "account" : "outage" };
+      return { action: { type: "chat", message: conversationalFallback(input.text, input.profile.currency) }, context, cue, unread: error.code === "account" ? "account" : "outage" };
     }
     throw error;
   }
@@ -236,14 +236,17 @@ export function asksAboutAccounts(text: string): boolean {
 function snapshotLine({ transactions, attention }: { transactions: TransactionRecord[]; attention: AttentionSummary | null }, profile: UserProfile, now: Date, text = ""): string {
   const today = zonedYmd(now, profile.timezone);
   const expenses = transactions.filter(
-    (item) => item.status === "active" && item.type === "expense" && item.currency === profile.currency,
+    (item) => item.status === "active" && isSpending(item) && item.currency === profile.currency,
   );
   const sum = (rows: TransactionRecord[]) => rows.reduce((total, item) => total + toMinor(item.amount), 0);
   const todayRows = expenses.filter((item) => item.transactionDate === today);
+  // Money put aside today was logged, but it isn't spending.
+  const asideToday = sum(transactions.filter((item) => item.status === "active" && item.type === "expense" && !isSpending(item) && item.currency === profile.currency && item.transactionDate === today));
+  const aside = asideToday > 0 ? `${formatMinor(asideToday, profile.currency)} put aside today` : "";
   const month = expenses.filter((item) => item.transactionDate.startsWith(today.slice(0, 7)));
   const todayText = todayRows.length
-    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses`
-    : "nothing logged today yet";
+    ? `${formatMinor(sum(todayRows), profile.currency)} spent today across ${todayRows.length} expenses${aside ? `, and ${aside}` : ""}`
+    : aside ? `nothing spent today yet, ${aside}` : "nothing logged today yet";
   return `Today: ${todayText}. This month so far: ${formatMinor(sum(month), profile.currency)} spent.${attention && asksAboutAccounts(text) ? ` ${attentionLine(attention)}` : ""}`;
 }
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { formatChartFacts, planChart, type ChartFacts, type ChartPlan, type DrawnChart } from "@/lib/finance/charts";
+import { spendingSql } from "@/lib/finance/categories";
 import { chartQuerySchema, MAX_PINS, type PinnedChart } from "@/lib/finance/pins";
 import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/lib/finance/accounting/durable-read";
 
@@ -15,7 +16,8 @@ export const DURABLE_PINNED_CHARTS_SQL = `with ${DURABLE_FRESH_CTE},
  ), relevant as materialized (
    select p.pin_index,p.bucket_by,r.*,case when p.measure='net' and r.direction='out' then -r.amount_minor else r.amount_minor end as minor,
      case when p.bucket_by='category' then r.category else r.payload->>'merchantKey' end as label_key
-   from plans p join ledger r on (p.measure='net' or r.direction=case when p.measure='income' then 'in' else 'out' end) and (p.category is null or r.category=p.category)
+   -- Spending leaves out money put aside, unless the chart is of that category itself, as in drawChart.
+   from plans p join ledger r on (r.direction='in' and p.measure in ('income','net') or r.direction='out' and p.measure<>'income' and (p.category is not null or ${spendingSql("r.")})) and (p.category is null or r.category=p.category)
  ), spans as (
    select pin_index,'current'::text as phase,start_date,end_date from plans
    union all select pin_index,'previous',previous_start,previous_end from plans where previous_start is not null

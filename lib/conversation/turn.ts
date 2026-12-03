@@ -54,6 +54,7 @@ import { capMinor } from "@/lib/finance/amount-cap";
 import { canonicalizeAmount, overLimitReply, toMinor } from "@/lib/finance/money";
 import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
+import { withNumeralAmounts } from "@/lib/finance/word-amounts";
 import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
 
 /** What a conversation turn needs, from Telegram or the website. */
@@ -87,7 +88,8 @@ type TurnOptions = { channel: Channel; excludeClientId?: string | null; replyToP
 export async function converse(text: string, ctx: ActionContext, deps: TurnDeps, options: TurnOptions): Promise<TurnReply> {
   const started = Date.now();
   const seen: TurnSeen = { actions: [], model: null };
-  const said = await converseTurn(text, ctx, deps, options, seen);
+  // "Spent twenty five cedis on lunch" is read as "spent 25 cedis on lunch"; the message is kept as typed.
+  const said = await converseTurn(withNumeralAmounts(text), ctx, deps, options, seen);
   const reply = await withoutRepeatedName(said, ctx, deps, options);
   await remember(ctx.learning, (log) => log.trace({
     ownerId: ctx.profile.profileId, channel: options.channel === "telegram" ? "telegram" : "web", actions: seen.actions, model: seen.model,
@@ -971,7 +973,7 @@ export function plainFindings(found: { query: string; lines: string[] }[]): stri
     if (!/^transactions\b/.test(query)) return useful.filter((line) => !line.includes(" · ")).slice(0, 4).map((line) => (/[.!?]$/.test(line) ? line : `${line}.`));
     const range = query.match(/(\S+) to (\S+)$/);
     const when = range ? (range[1] === "…" ? `Up to ${shortDay(range[2])}` : range[2] === "…" ? `Since ${shortDay(range[1])}` : `From ${shortDay(range[1])} to ${shortDay(range[2])}`) : "Altogether";
-    const totals = useful.filter((line) => /^Total /.test(line)).map((line) => line.replace(/^Total expense: /, "you spent ").replace(/^Total income: /, "you received ").replace(/^Total (\w+): /, "$1 came to "));
+    const totals = useful.filter((line) => /^Total /.test(line)).map((line) => line.replace(/^Total expense: /, "you spent ").replace(/^Total income: /, "you received ").replace(/^Total set aside: /, "you put aside ").replace(/^Total (\w+): /, "$1 came to "));
     return [totals.length ? `${when}, ${totals.join(" and ")}.` : `${when}, nothing matched.`];
   });
   return sentences.every((line) => /nothing matched\.$/.test(line)) || sentences.length === 0 ? "I couldn't find anything like that in your records." : sentences.join(" ");

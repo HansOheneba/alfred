@@ -1,3 +1,4 @@
+import { isSpending } from "@/lib/finance/categories";
 import type { DateRange } from "@/lib/finance/dates";
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord, TransactionType } from "@/lib/finance/types";
@@ -18,7 +19,8 @@ export function inRange(
   input: {
     userId: string;
     range: DateRange;
-    type?: TransactionType;
+    /** "spending" leaves out money put aside, unless a category is named: then it's that category's money out. */
+    type?: TransactionType | "spending";
     category?: string;
   },
 ): TransactionRecord[] {
@@ -28,7 +30,7 @@ export function inRange(
       item.status === "active" &&
       item.transactionDate >= input.range.start &&
       item.transactionDate <= input.range.end &&
-      (input.type ? item.type === input.type : true) &&
+      (input.type === "spending" ? (input.category ? item.type === "expense" : isSpending(item)) : input.type ? item.type === input.type : true) &&
       (input.category ? item.category === input.category : true),
   );
 }

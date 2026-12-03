@@ -130,12 +130,12 @@ describe("2. Savings and Investment are money out, never spending", () => {
     }
   });
 
-  it("stays out of Where it went on Home and Activity, but counts in money out", () => {
+  it("stays out of Where it went and out of money out on Home and Activity", () => {
     const row = (id: string, category: string, minor: number) => ({ id, date: "2026-12-02", type: "expense" as const, minor, currency: "GHS", category, description: category, account: null, source: "chat" });
     const summary = buildOverviewSummary({ currency: "GHS", today: "2026-12-02", rows: [row("1", "Food", 1000), row("2", "Savings", 5000), row("3", "Investment", 7000)],
       budgets: [], goals: [], owed: [], owe: [], insights: [], bank: { needsLabel: [], balances: [] } } as never);
     expect(summary.monthCategories["2026-12"].map((item) => item.category)).toEqual(["Food"]);
-    expect(summary.monthly.find((item) => item.month === "2026-12")?.spent).toBe(13000);
+    expect(summary.monthly.find((item) => item.month === "2026-12")?.spent).toBe(1000);
   });
 
   it("saving or investing in chat doesn't grow the month's spending line", async () => {

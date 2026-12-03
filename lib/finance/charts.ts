@@ -1,5 +1,6 @@
 import { addDays, endOfMonth, formatDisplayDate, inclusiveDays, resolveQueryRange, shiftRangeBack, type DateRange, type RelativePeriod } from "@/lib/finance/dates";
 import { formatMinor, toMinor } from "@/lib/finance/money";
+import { isSpending } from "@/lib/finance/categories";
 import type { TransactionRecord } from "@/lib/finance/types";
 
 /**
@@ -131,8 +132,11 @@ function signed(row: TransactionRecord, measure: ChartMeasure): number {
 }
 
 function relevant(rows: TransactionRecord[], userId: string, measure: ChartMeasure, category: string | null): TransactionRecord[] {
-  return rows.filter((row) => row.userId === userId && row.status === "active"
-    && (measure === "net" || row.type === (measure === "income" ? "income" : "expense"))
+  // Spending leaves out money put aside, unless the chart is of that category itself.
+  const counts = (row: TransactionRecord) => measure === "income" ? row.type === "income"
+    : category ? row.type === "expense" || (measure === "net" && row.type === "income")
+    : isSpending(row) || (measure === "net" && row.type === "income");
+  return rows.filter((row) => row.userId === userId && row.status === "active" && counts(row)
     && (!category || row.category === category));
 }
 

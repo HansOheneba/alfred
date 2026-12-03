@@ -25,12 +25,12 @@ export type ChatContext = Omit<z.infer<typeof chatContextSchema>, "budgets" | "b
 export function buildChatContext(ledger: Ledger): ChatContext {
   const range = presetRange("this_month", ledger.today);
   const elapsed = { start: range.start, end: ledger.today < range.end ? ledger.today : range.end };
-  const expenses = inRows(ledger.rows, range, ledger.currency, "expense");
+  const spending = inRows(ledger.rows, range, ledger.currency, "spending");
   const income = inRows(ledger.rows, range, ledger.currency, "income");
   const balances = ledger.accounting?.balances;
   return {
     today: ledger.today, currency: ledger.currency, setup: getGettingStartedState(ledger),
-    month: { ...range, spentMinor: sumMinor(expenses), incomeMinor: sumMinor(income), count: expenses.length + income.length, categories: categoryTotals(expenses).slice(0, 4), days: dailySeries(ledger.rows, elapsed, ledger.currency) },
+    month: { ...range, spentMinor: sumMinor(spending), incomeMinor: sumMinor(income), count: inRows(ledger.rows, range, ledger.currency).length, categories: categoryTotals(spending).slice(0, 4), days: dailySeries(ledger.rows, elapsed, ledger.currency) },
     budgets: ledger.budgets.filter(item => item.period === ledger.today.slice(0, 7)),
     highlight: ledger.insights.find(line => line.startsWith("Repeated spend")) ?? ledger.insights.find(line => / budget (is over|has)/.test(line)) ?? ledger.insights.find(line => line.includes("moved the most")) ?? null,
     balances: { availability: ledger.accounting?.availability ?? null, count: balances?.count ?? 0, totalMinor: balances?.totalMinor ?? null, missingCount: balances?.missingCount ?? 0,

@@ -1,3 +1,4 @@
+import { isSpending } from "@/lib/finance/categories";
 import { addDays, endOfMonth, inclusiveDays, toIso, type DateRange } from "@/lib/finance/dates";
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord } from "@/lib/finance/types";
@@ -99,10 +100,17 @@ export function previousRange(range: DateRange): DateRange {
   return { start: addDays(end, -(days - 1)), end };
 }
 
-export function inRows(rows: LedgerRow[], range: DateRange, currency: string, type?: "income" | "expense"): LedgerRow[] {
+/** Rows in a range and currency. "spending" is money out less what's put aside; "expense" is all money out. */
+export function inRows(rows: LedgerRow[], range: DateRange, currency: string, type?: "income" | "expense" | "spending"): LedgerRow[] {
   return rows.filter(
-    (row) => row.currency === currency && row.date >= range.start && row.date <= range.end && (!type || row.type === type),
+    (row) => row.currency === currency && row.date >= range.start && row.date <= range.end
+      && (!type || (type === "spending" ? isSpending(row) : row.type === type)),
   );
+}
+
+/** A day's money in less its money out, as Activity shows it beside the date. */
+export function dayNet(rows: LedgerRow[]): number {
+  return rows.reduce((net, row) => net + (row.type === "income" ? row.minor : isSpending(row) ? -row.minor : 0), 0);
 }
 
 export function sumMinor(rows: LedgerRow[]): number {
@@ -126,12 +134,12 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /** Spending and income per calendar month across a range. */
 export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: string) {
-  const series: { month: string; label: string; spent: number; income: number }[] = [];
+  const series: { month: string; label: string; spent: number; income: number; aside: number }[] = [];
   let cursor = range.start.slice(0, 7);
   const last = range.end.slice(0, 7);
   while (cursor <= last) {
     const [year, month] = cursor.split("-").map(Number);
-    series.push({ month: cursor, label: `${MONTHS[month - 1]}${year !== Number(last.slice(0, 4)) ? ` ${String(year).slice(2)}` : ""}`, spent: 0, income: 0 });
+    series.push({ month: cursor, label: `${MONTHS[month - 1]}${year !== Number(last.slice(0, 4)) ? ` ${String(year).slice(2)}` : ""}`, spent: 0, income: 0, aside: 0 });
     const next = new Date(Date.UTC(year, month, 1));
     cursor = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
   }
@@ -140,8 +148,9 @@ export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: str
     if (row.currency !== currency || row.date < range.start || row.date > range.end) continue;
     const bucket = byMonth.get(row.date.slice(0, 7));
     if (!bucket) continue;
-    if (row.type === "expense") bucket.spent += row.minor;
-    else bucket.income += row.minor;
+    if (row.type === "income") bucket.income += row.minor;
+    else if (isSpending(row)) bucket.spent += row.minor;
+    else bucket.aside += row.minor;
   }
   return series;
 }
@@ -149,7 +158,7 @@ export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: str
 /** Spending per day across a range, with a running total. */
 export function dailySeries(rows: LedgerRow[], range: DateRange, currency: string) {
   const totals = new Map<string, number>();
-  for (const row of inRows(rows, range, currency, "expense")) totals.set(row.date, (totals.get(row.date) ?? 0) + row.minor);
+  for (const row of inRows(rows, range, currency, "spending")) totals.set(row.date, (totals.get(row.date) ?? 0) + row.minor);
   const days: { date: string; label: string; spent: number; cumulative: number }[] = [];
   let running = 0;
   for (let date = range.start; date <= range.end; date = addDays(date, 1)) {
@@ -165,7 +174,7 @@ export function weekdaySeries(rows: LedgerRow[]) {
   const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const totals = names.map((label) => ({ label, spent: 0 }));
   for (const row of rows) {
-    if (row.type !== "expense") continue;
+    if (!isSpending(row)) continue;
     const [year, month, day] = row.date.split("-").map(Number);
     const index = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
     totals[index].spent += row.minor;
@@ -190,7 +199,7 @@ export function topDescriptions(rows: LedgerRow[], limit = 6) {
 export function accountTotals(rows: LedgerRow[]): { account: string; minor: number; count: number }[] {
   const totals = new Map<string, { minor: number; count: number }>();
   for (const row of rows) {
-    if (row.type !== "expense" || row.minor <= 0) continue;
+    if (!isSpending(row) || row.minor <= 0) continue;
     const key = row.paymentMethod?.trim() || "Manual / cash";
     const entry = totals.get(key) ?? { minor: 0, count: 0 };
     entry.minor += row.minor;
@@ -222,8 +231,8 @@ export function weeklyPace(rows: LedgerRow[], today: string, currency: string): 
   const lastWeekStart = addDays(weekStart, -7);
   const lastWeekEnd = addDays(today, -7);
 
-  const thisWeekMinor = sumMinor(inRows(rows, { start: weekStart, end: today }, currency, "expense"));
-  const lastWeekSameStretchMinor = sumMinor(inRows(rows, { start: lastWeekStart, end: lastWeekEnd }, currency, "expense"));
+  const thisWeekMinor = sumMinor(inRows(rows, { start: weekStart, end: today }, currency, "spending"));
+  const lastWeekSameStretchMinor = sumMinor(inRows(rows, { start: lastWeekStart, end: lastWeekEnd }, currency, "spending"));
   const changePercent =
     lastWeekSameStretchMinor > 0 ? Math.round(((thisWeekMinor - lastWeekSameStretchMinor) / lastWeekSameStretchMinor) * 100) : null;
 

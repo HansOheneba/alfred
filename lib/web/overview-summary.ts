@@ -1,4 +1,4 @@
-import { countsAsSpending } from "@/lib/finance/categories";
+import { isSpending } from "@/lib/finance/categories";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import {
   RANGE_LABELS, accountTotals, buildSankeyModel, categoryTotals, dailySeries, inRows,
@@ -22,18 +22,20 @@ export function buildOverviewSummary(ledger: Ledger) {
     const group = categoryRows.get(row.category) ?? [];
     group.push(row); categoryRows.set(row.category, group);
   }
-  const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, monthlySeries(group, yearRange, currency).slice(-6).map(item => ({ label: item.label, spent: item.spent }))]));
+  // A category's own trend is its money out, so Savings still shows what was put aside each month.
+  const frames = monthlySeries([], yearRange, currency).slice(-6);
+  const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, frames.map(frame => ({ label: frame.label,
+    spent: sumMinor(group.filter(row => row.type === "expense" && row.date.startsWith(frame.month))) }))]));
   const monthCategories: MonthCategories = {};
   for (const row of rows) {
-    // Investing is money out, but it isn't where the month's spending went.
-    if (row.type !== "expense" || row.date < yearRange.start || row.date > yearRange.end || !countsAsSpending(row.category)) continue;
+    if (!isSpending(row) || row.date < yearRange.start || row.date > yearRange.end) continue;
     const month = row.date.slice(0, 7), list = monthCategories[month] ??= [];
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
   }
   const reports = Object.fromEntries((Object.keys(RANGE_LABELS) as RangePreset[]).map(preset => {
     const range = presetRange(preset, today, rows), previous = previousRange(range);
-    const expenses = inRows(rows, range, currency, "expense"), income = inRows(rows, range, currency, "income");
+    const expenses = inRows(rows, range, currency, "spending"), income = inRows(rows, range, currency, "income");
     const categories = categoryTotals(expenses);
     const expenseGroups = new Map<string, typeof expenses>();
     for (const row of expenses) {
@@ -42,12 +44,12 @@ export function buildOverviewSummary(ledger: Ledger) {
     }
     return [preset, {
       range, previous, spent: sumMinor(expenses), earned: sumMinor(income),
-      previousSpent: sumMinor(inRows(rows, previous, currency, "expense")),
+      previousSpent: sumMinor(inRows(rows, previous, currency, "spending")),
       previousEarned: sumMinor(inRows(rows, previous, currency, "income")),
       categories, accounts: accountTotals(expenses), sankey: buildSankeyModel(income, expenses),
       daily: dailySeries(rows, { start: range.start, end: today < range.end && today >= range.start ? today : range.end }, currency),
       weekdays: weekdaySeries(expenses),
-      transactionCategories: [...new Set([...expenses, ...income].map(row => row.category))].sort(),
+      transactionCategories: [...new Set(inRows(rows, range, currency).map(row => row.category))].sort(),
       categoryDetails: Object.fromEntries(categories.map(({ category, minor, count }) => {
         return [category, { minor, count, descriptions: topDescriptions(expenseGroups.get(category) ?? []) }];
       })),
