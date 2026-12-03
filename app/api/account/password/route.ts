@@ -1,6 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
-
-import { allowPasswordChange, checkPasswordCode, closePasswordChange, signedInRecently, startPasswordCode } from "@/lib/accounts/password-change";
+import { checkPasswordCode, savePassword, signedInRecently, startPasswordCode } from "@/lib/accounts/password-change";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
@@ -32,22 +30,24 @@ export async function POST(request: Request): Promise<Response> {
   const body = json as { password?: unknown; code?: unknown } | null;
   const password = typeof body?.password === "string" ? body.password : "";
   if (password.length < 8) return privateJSON({ ok: false, text: "Use at least 8 characters" }, 400);
-  if (password.length > 72) return privateJSON({ ok: false, text: "Use at most 72 characters" }, 400);
+  if (Buffer.byteLength(password, "utf8") > 72) return privateJSON({ ok: false, text: "Use at most 72 characters" }, 400);
   const code = typeof body?.code === "string" && /^\d{6}$/.test(body.code.trim()) ? body.code.trim() : null;
   if (body?.code !== undefined && !code) return privateJSON({ ok: false, text: WRONG_CODE }, 400);
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceRole) return privateJSON({ ok: false, text: "Passwords aren’t set up yet." }, 503);
   const settings = getDatabaseSettings();
+  const recent = signedInRecently(user.signedInAt);
 
-  try {
-    if (!(await new DbRateLimiter(settings, 10, WINDOW_MS).allow(`password:${user.id}`, Date.now()))) {
-      return privateJSON({ ok: false, text: "Wait a few minutes, then try again." }, 429);
+  // Only code emails and code checks count, so an old session left open
+  // somewhere can't use up the limit of someone who has just signed in.
+  if (code || !recent) {
+    try {
+      if (!(await new DbRateLimiter(settings, 10, WINDOW_MS).allow(`password:${user.id}`, Date.now()))) {
+        return privateJSON({ ok: false, text: "Wait a few minutes, then try again." }, 429);
+      }
+    } catch (error) {
+      logError("password_rate_limit", error);
+      return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
     }
-  } catch (error) {
-    logError("password_rate_limit", error);
-    return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
   }
 
   if (code) {
@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<Response> {
       logError("password_code_check", error);
       return privateJSON({ ok: false, text: "Couldn’t check that code." }, 500);
     }
-  } else if (!signedInRecently(user.signedInAt)) {
+  } else if (!recent) {
     const resend = readResendConfig();
     if (!resend) return privateJSON({ ok: false, text: "Email codes aren’t set up yet." }, 503);
     try {
@@ -76,19 +76,10 @@ export async function POST(request: Request): Promise<Response> {
     return privateJSON({ ok: true, step: "code" });
   }
 
-  const admin = createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
-    await allowPasswordChange(settings, user.id);
-    const { error } = await admin.auth.admin.updateUserById(user.id, { password, user_metadata: { has_password: true } });
-    if (error) {
-      await closePasswordChange(settings, user.id).catch((problem: unknown) => logError("password_window_close", problem));
-      const weak = /weak|short|characters|pwned/i.test(error.message);
-      if (!weak) logError("password_save", error);
-      return privateJSON({ ok: false, text: weak ? "Choose a stronger password" : "Couldn’t save" }, weak ? 400 : 500);
-    }
+    if (!(await savePassword(settings, user.id, password))) return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
   } catch (error) {
     logError("password_save", error);
-    await closePasswordChange(settings, user.id).catch((problem: unknown) => logError("password_window_close", problem));
     return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
   }
   return privateJSON({ ok: true, step: "saved" });

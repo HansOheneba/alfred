@@ -22,12 +22,11 @@ function trusted(request: Request): boolean {
  */
 export async function GET(request: Request): Promise<Response> {
   await connection();
-  const settings = getDatabaseSettings();
   const [amounts, gate, signUp] = await Promise.all([
-    amountWidth(async () => schemaReady(settings, AMOUNT_WIDTH_READY_SQL)),
+    amountWidth(async () => schemaReady(getDatabaseSettings(), AMOUNT_WIDTH_READY_SQL)),
     inviteGate(async () => {
       const { query } = await import("@/lib/supabase/connection");
-      return (await query<{ ready: boolean | null }>(settings, INVITE_GATE_SQL))[0]?.ready ?? null;
+      return (await query<{ ready: boolean | null }>(getDatabaseSettings(), INVITE_GATE_SQL))[0]?.ready ?? null;
     }),
     signUpClosed(
       process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim(),

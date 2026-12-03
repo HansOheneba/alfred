@@ -1,16 +1,15 @@
 -- Setting or changing a password needs a recent sign-in. Alfred's server checks
 -- that (a sign-in in the last 10 minutes, or a fresh code from the person's own
--- inbox) and then opens a one-minute window here before it saves the password.
--- Any other password change, such as a browser calling Supabase directly with a
--- borrowed or left-open session, finds no window and is refused by the database.
--- Only the database owner (migrations, maintenance, tests) skips the check.
+-- inbox) and then writes the new password itself, as the database owner. Any
+-- other password change, such as a browser calling Supabase directly with a
+-- borrowed or left-open session, is refused here. The server hashes with
+-- extensions.crypt, from the pgcrypto every Supabase project has.
 
 create table if not exists public.password_changes (
   owner_id uuid primary key references auth.users (id) on delete cascade,
-  code_hash text,
+  code_hash text not null,
   attempts integer not null default 0,
-  code_expires_at timestamptz,
-  allowed_until timestamptz,
+  code_expires_at timestamptz not null,
   created_at timestamptz not null default now()
 );
 
@@ -27,12 +26,7 @@ begin
   if session_user = 'postgres' or new.encrypted_password is not distinct from old.encrypted_password then
     return new;
   end if;
-  delete from public.password_changes p
-  where p.owner_id = new.id and p.allowed_until > now();
-  if not found then
-    raise exception 'A password change needs a recent sign-in' using errcode = 'P0001';
-  end if;
-  return new;
+  raise exception 'A password change needs a recent sign-in' using errcode = 'P0001';
 end;
 $$;
 

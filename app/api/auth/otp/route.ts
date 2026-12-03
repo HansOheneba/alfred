@@ -29,6 +29,12 @@ const PER_NETWORK = 30;
 const PER_EMAIL = 5;
 /** Codes Alfred actually emails in an hour across everyone. Requests that send nothing don't count. */
 const SENDS_PER_HOUR = 200;
+/**
+ * Codes an hour each email can still get from each network once that cap is
+ * full, so someone who fills it from their own networks can't stop a person
+ * signing in from theirs.
+ */
+const RESERVED_PER_HOUR = 3;
 /** The answer to every code request that gets this far, so it never says whether an email has an account. */
 const SENT = { ok: true } as const;
 
@@ -84,6 +90,7 @@ export async function POST(request: Request): Promise<Response> {
   // Signing in answers straight away, the same for every email. Whether a code
   // goes out (an account or an invite) is decided afterwards, so neither the
   // answer nor how long it takes says who uses Alfred.
+  const reserve = `${callerNetworkBucket(request, "otp-reserve")}:${email}`;
   if (mode === "sign-in") {
     after(async () => {
       try {
@@ -92,7 +99,7 @@ export async function POST(request: Request): Promise<Response> {
           isInvited(settings, email),
         ]);
         if (!known && !invited) return;
-        const sent = await sendCode(settings, mode, email);
+        const sent = await sendCode(settings, mode, email, reserve);
         if (!sent.ok) logError("otp_sign_in_send", new Error(sent.text));
       } catch (error) {
         logError("otp_sign_in", error);
@@ -101,7 +108,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(SENT);
   }
 
-  const sent = await sendCode(settings, mode, email);
+  const sent = await sendCode(settings, mode, email, reserve);
   return sent.ok ? Response.json(SENT) : Response.json({ ok: false, text: sent.text }, { status: sent.status });
 }
 
@@ -116,12 +123,15 @@ function supabaseAdmin() {
 }
 
 /** Makes a code and emails it. Only here does a request count against the hourly cap across everyone. */
-async function sendCode(settings: SupabaseSettings, mode: Mode, email: string): Promise<Sent> {
+async function sendCode(settings: SupabaseSettings, mode: Mode, email: string, reserve: string): Promise<Sent> {
   const resend = readResendConfig();
   const admin = supabaseAdmin();
   if (!resend || !admin) return { ok: false, text: "Email sign-in is not configured.", status: 503 };
   try {
-    if (!(await new DbRateLimiter(settings, SENDS_PER_HOUR, HOUR_MS).allow("otp-all", Date.now()))) {
+    const now = Date.now();
+    const allowed = await new DbRateLimiter(settings, SENDS_PER_HOUR, HOUR_MS).allow("otp-all", now)
+      || await new DbRateLimiter(settings, RESERVED_PER_HOUR, HOUR_MS).allow(reserve, now);
+    if (!allowed) {
       return { ok: false, text: "Wait a few minutes before requesting another code.", status: 429 };
     }
   } catch (error) {

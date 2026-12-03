@@ -14,10 +14,11 @@ const mocks = vi.hoisted(() => ({
   updateUserById: vi.fn(),
   send: vi.fn(),
   later: [] as (() => Promise<void>)[],
+  noDatabase: false,
   user: null as null | { id: string; email: string; hasPassword: boolean; signedInAt: number; googleFirstName: null },
 }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
-vi.mock("@/lib/env", async (actual) => ({ ...(await actual<object>()), getDatabaseSettings: () => ({ host: "db.example" }) }));
+vi.mock("@/lib/env", async (actual) => ({ ...(await actual<object>()), getDatabaseSettings: () => { if (mocks.noDatabase) throw new Error("Missing required environment variable: SUPABASE_URL"); return { host: "db.example" }; } }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("next/server", async (actual) => ({ ...(await actual<object>()), connection: async () => undefined, after: (task: () => Promise<void>) => { mocks.later.push(task); } }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { constructor(_s: unknown, public limit: number, public windowMs: number) {} allow = (key: string) => mocks.allow(key, this.limit, this.windowMs); } }));
@@ -42,6 +43,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.useRealTimers();
   mocks.later.length = 0;
+  mocks.noDatabase = false;
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fictional.invalid");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "fictional-publishable");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fictional-service-key");
@@ -76,6 +78,11 @@ describe("invite-only health check", () => {
     expect(await ready()).toBe(false);
     await db.exec(await readFile("supabase/migrations/20261202160000_invite_only_at_the_database.sql", "utf8").then((sql) => sql.split("-- The browser reads its own profile")[0]).catch(() => ""));
     expect(await ready()).toBe(true);
+    // A trigger set to fire only for replication never fires for a sign-up.
+    await db.exec("alter table auth.users enable replica trigger require_invite_for_new_user");
+    expect(await ready()).toBe(false);
+    await db.exec("alter table auth.users enable always trigger require_invite_for_new_user");
+    expect(await ready()).toBe(true);
     await db.exec("alter table auth.users disable trigger require_invite_for_new_user");
     expect(await ready()).toBe(false);
     await db.close();
@@ -92,6 +99,14 @@ describe("invite-only health check", () => {
     expect(await answer(true, true)).toEqual([200, "ok"]);
     expect(await answer(false, true)).toEqual([503, "failing"]);
     expect(await answer(true, false)).toEqual([503, "failing"]);
+  });
+
+  it("on a laptop with no Supabase at all, answers ok", async () => {
+    mocks.noDatabase = true;
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_URL", "");
+    const response = await health(new Request("https://app.example/api/health"));
+    expect([response.status, (await response.json()).status]).toEqual([200, "ok"]);
   });
 
   it("on Vercel, a lock it can't confirm counts as missing", async () => {
@@ -192,21 +207,51 @@ describe("asking for a sign-in code", () => {
   });
 });
 
+describe("someone filling the hourly cap", () => {
+  it("can't stop a member on their own network getting a code", async () => {
+    const used = new Map<string, number>();
+    mocks.allow.mockImplementation(async (key: string, limit: number) => { const hits = (used.get(key) ?? 0) + 1; used.set(key, hits); return hits <= limit; });
+    mocks.query.mockResolvedValue([{ "?column?": 1 }]);
+    const ask = (email: string, ip: string) =>
+      requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode: "sign-in" }) }));
+    // The attacker has already used the shared cap up on member emails from their own networks.
+    used.set("otp-all", 200);
+    for (let member = 0; member < 10; member++) {
+      for (let net = 0; net < 4; net++) await ask(`member${member}@example.invalid`, `2001:db8:${net}:${member}::1`);
+    }
+    await Promise.all(mocks.later.splice(0).map((task) => task()));
+    expect(used.get("otp-all")).toBe(240);
+    mocks.send.mockClear();
+    await ask("member0@example.invalid", "203.0.113.9");
+    await Promise.all(mocks.later.splice(0).map((task) => task()));
+    expect(mocks.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ to: "member0@example.invalid" }));
+  });
+});
+
 describe("setting a password", () => {
+  const OWNER = "00000000-0000-0000-0000-000000000001";
+  let db: PGlite;
   const save = (body: object, origin = "https://app.example") =>
     setPassword(new Request("https://app.example/api/account/password", { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify(body) }));
-  const store = new Map<string, { code_hash: string | null; attempts: number; expired: boolean; allowed: boolean }>();
-  beforeEach(() => {
-    store.clear();
-    mocks.query.mockImplementation(async (_s: unknown, sql: string, params: unknown[] = []) => {
-      const owner = String(params[0]);
-      if (/^\s*insert into public\.password_changes/.test(sql) && params.length === 3) store.set(owner, { code_hash: String(params[1]), attempts: 0, expired: false, allowed: false });
-      else if (/insert into public\.password_changes/.test(sql)) store.set(owner, { code_hash: null, attempts: 0, expired: true, allowed: true });
-      else if (/select code_hash/.test(sql)) return store.has(owner) ? [store.get(owner)] : [];
-      else if (/set attempts = attempts \+ 1/.test(sql)) store.get(owner)!.attempts++;
-      else if (/delete from public\.password_changes/.test(sql)) store.delete(owner);
-      return [];
-    });
+  const signedIn = (minutesAgo: number) => { mocks.user = { id: OWNER, email: "member@example.invalid", hasPassword: false, signedInAt: Math.floor(Date.now() / 1000) - minutesAgo * 60, googleFirstName: null }; };
+  const stored = async () => (await db.query<{ encrypted_password: string | null; has_password: string | null }>("select encrypted_password, raw_user_meta_data->>'has_password' as has_password from auth.users")).rows[0];
+  const matches = async (password: string) => (await db.query<{ ok: boolean }>("select encrypted_password = extensions.crypt($1, encrypted_password) as ok from auth.users", [password])).rows[0].ok;
+  // Supabase's own auth login, as a browser calling Supabase directly would reach the database.
+  const asSupabaseAuth = async (sql: string) => {
+    await db.exec("set session authorization supabase_auth_admin");
+    try { await db.exec(sql); return "saved"; } catch (error) { return (error as Error).message; } finally { await db.exec("set session authorization postgres"); }
+  };
+
+  beforeEach(async () => {
+    const { pgcrypto } = await import("@electric-sql/pglite/contrib/pgcrypto");
+    db = new PGlite({ extensions: { pgcrypto } });
+    await db.exec(`create role anon; create role authenticated; create role supabase_auth_admin;
+      create schema auth; create schema extensions; create extension pgcrypto with schema extensions;
+      create table auth.users (id uuid primary key, email text, encrypted_password text, raw_user_meta_data jsonb, updated_at timestamptz, last_sign_in_at timestamptz);
+      grant usage on schema auth to supabase_auth_admin; grant all on auth.users to supabase_auth_admin;
+      insert into auth.users (id, email, encrypted_password) values ('${OWNER}', 'member@example.invalid', 'old-hash');`);
+    await db.exec(await readFile("supabase/migrations/20261203090000_password_needs_recent_sign_in.sql", "utf8"));
+    mocks.query.mockImplementation(async (_s: unknown, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows);
   });
 
   it("counts a sign-in as recent for 10 minutes", () => {
@@ -215,41 +260,68 @@ describe("setting a password", () => {
     expect(signedInRecently(0, NOW)).toBe(false);
   });
 
-  it("saves straight away right after signing in", async () => {
-    mocks.user = { id: "user-1", email: "member@example.invalid", hasPassword: false, signedInAt: Math.floor(Date.now() / 1000) - 60, googleFirstName: null };
-    const response = await save({ password: "correct horse" });
-    expect(await response.json()).toEqual({ ok: true, step: "saved" });
-    expect(store.get("user-1")?.allowed).toBe(true);
-    expect(mocks.updateUserById).toHaveBeenCalledWith("user-1", { password: "correct horse", user_metadata: { has_password: true } });
+  it("saves straight away right after signing in, as a bcrypt hash Supabase can check", async () => {
+    signedIn(1);
+    expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "saved" });
+    const row = await stored();
+    expect(row.encrypted_password).toMatch(/^\$2a\$10\$/);
+    expect(row.has_password).toBe("true");
+    expect(await matches("correct horse")).toBe(true);
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it("signed in a while ago, sends a code first and saves only with it", async () => {
-    mocks.user = { id: "user-1", email: "member@example.invalid", hasPassword: true, signedInAt: Math.floor(Date.now() / 1000) - 3 * 60 * 60, googleFirstName: null };
+    signedIn(3 * 60);
     expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "code" });
-    expect(mocks.updateUserById).not.toHaveBeenCalled();
+    expect((await stored()).encrypted_password).toBe("old-hash");
     const code = String(mocks.send.mock.calls[0][1].text);
     expect(mocks.send.mock.calls[0][1].to).toBe("member@example.invalid");
     const wrong = code === "000000" ? "000001" : "000000";
     expect((await save({ password: "correct horse", code: wrong })).status).toBe(400);
-    expect(mocks.updateUserById).not.toHaveBeenCalled();
+    expect((await stored()).encrypted_password).toBe("old-hash");
     expect(await (await save({ password: "correct horse", code })).json()).toEqual({ ok: true, step: "saved" });
-    expect(mocks.updateUserById).toHaveBeenCalledTimes(1);
+    expect(await matches("correct horse")).toBe(true);
+    // Used once, the code is gone.
+    expect((await save({ password: "another horse", code })).status).toBe(400);
+    expect(await matches("correct horse")).toBe(true);
   });
 
-  it("closes the database's window again when Supabase refuses the password", async () => {
-    mocks.user = { id: "user-1", email: "member@example.invalid", hasPassword: false, signedInAt: Math.floor(Date.now() / 1000), googleFirstName: null };
-    mocks.updateUserById.mockResolvedValue({ data: null, error: { message: "Password is too weak" } });
-    const response = await save({ password: "password" });
-    expect(response.status).toBe(400);
-    expect(store.has("user-1")).toBe(false);
+  it("counts guesses sent at once, and ends the code after five", async () => {
+    signedIn(3 * 60);
+    await save({ password: "correct horse" });
+    const code = String(mocks.send.mock.calls[0][1].text);
+    const wrong = code === "000000" ? "000001" : "000000";
+    await Promise.all(Array.from({ length: 9 }, () => save({ password: "correct horse", code: wrong })));
+    expect(await (await save({ password: "correct horse", code })).json()).toEqual({ ok: false, text: "That code has run out. Send a new one." });
+    expect((await stored()).encrypted_password).toBe("old-hash");
   });
 
-  it("refuses another site, and anyone signed out", async () => {
-    mocks.user = { id: "user-1", email: "member@example.invalid", hasPassword: false, signedInAt: Math.floor(Date.now() / 1000), googleFirstName: null };
+  it("an old session left open can't use up the limit of someone who has just signed in", async () => {
+    mocks.allow.mockResolvedValue(false);
+    signedIn(3 * 60);
+    expect((await save({ password: "correct horse" })).status).toBe(429);
+    signedIn(0);
+    expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "saved" });
+  });
+
+  it("refuses another site, anyone signed out, and a password bcrypt would cut short", async () => {
+    signedIn(0);
     expect((await save({ password: "correct horse" }, "https://elsewhere.example")).status).toBe(403);
+    expect((await save({ password: "é".repeat(40) })).status).toBe(400);
     mocks.user = null;
     expect((await save({ password: "correct horse" })).status).toBe(401);
+    expect((await stored()).encrypted_password).toBe("old-hash");
+  });
+
+  it("the database refuses every password change made through Supabase, even straight after a save", async () => {
+    expect(await asSupabaseAuth(`update auth.users set encrypted_password = 'attacker-hash' where id = '${OWNER}'`)).toMatch(/needs a recent sign-in/);
+    // Signing in touches the row without changing the password, and still works.
+    expect(await asSupabaseAuth(`update auth.users set last_sign_in_at = now() where id = '${OWNER}'`)).toBe("saved");
+    signedIn(0);
+    await save({ password: "correct horse" });
+    expect(await asSupabaseAuth(`update auth.users set encrypted_password = 'attacker-hash' where id = '${OWNER}'`)).toMatch(/needs a recent sign-in/);
+    expect(await matches("correct horse")).toBe(true);
+    expect(await db.query("select has_table_privilege('supabase_auth_admin', 'public.password_changes', 'insert') as can")).toMatchObject({ rows: [{ can: false }] });
   });
 
   it("the Settings page saves through Alfred's server, never straight to Supabase", async () => {
@@ -259,33 +331,3 @@ describe("setting a password", () => {
   });
 });
 
-describe("the database refuses a password change that didn't pass the server's check", () => {
-  it("as Supabase's auth login, without and with the server's window", async () => {
-    const db = new PGlite();
-    await db.exec(`create schema auth;
-      create table auth.users (id uuid primary key, email text, encrypted_password text, last_sign_in_at timestamptz);
-      create role supabase_auth_admin; create role anon; create role authenticated;
-      grant usage on schema auth, public to supabase_auth_admin;
-      grant select, insert, update on auth.users to supabase_auth_admin;
-      insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'member@example.invalid', 'old-hash', null);`);
-    await db.exec(await readFile("supabase/migrations/20261203090000_password_needs_recent_sign_in.sql", "utf8"));
-    const asAuth = async (sql: string) => {
-      await db.exec("set session authorization supabase_auth_admin");
-      try { await db.exec(sql); return "ok"; } catch (error) { return error instanceof Error ? error.message : "failed"; } finally { await db.exec("set session authorization postgres"); }
-    };
-    const change = "update auth.users set encrypted_password = 'new-hash' where email = 'member@example.invalid'";
-    expect(await asAuth(change)).toMatch(/needs a recent sign-in/);
-    // Signing in touches the row without changing the password, and still works.
-    expect(await asAuth("update auth.users set last_sign_in_at = now() where email = 'member@example.invalid'")).toBe("ok");
-    await db.exec("insert into public.password_changes (owner_id, allowed_until) values ('00000000-0000-0000-0000-000000000001', now() + interval '1 minute')");
-    expect(await asAuth(change)).toBe("ok");
-    // The window is used up by that one save.
-    expect(await asAuth("update auth.users set encrypted_password = 'third-hash' where email = 'member@example.invalid'")).toMatch(/needs a recent sign-in/);
-    await db.exec("insert into public.password_changes (owner_id, allowed_until) values ('00000000-0000-0000-0000-000000000001', now() - interval '1 second')");
-    expect(await asAuth("update auth.users set encrypted_password = 'late-hash' where email = 'member@example.invalid'")).toMatch(/needs a recent sign-in/);
-    expect((await db.query<{ encrypted_password: string }>("select encrypted_password from auth.users")).rows[0].encrypted_password).toBe("new-hash");
-    // The browser's logins can't read or write the window table.
-    expect(await db.query("select has_table_privilege('supabase_auth_admin', 'public.password_changes', 'insert') as can")).toMatchObject({ rows: [{ can: false }] });
-    await db.close();
-  });
-});

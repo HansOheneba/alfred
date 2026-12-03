@@ -11,7 +11,7 @@ export type GateCheck = "on" | "missing" | "unknown";
 /** Null when the database has no auth.users (not a Supabase database), otherwise whether the trigger is there and enabled. */
 export const INVITE_GATE_SQL = `select case when to_regclass('auth.users') is null then null else exists(
   select 1 from pg_trigger
-  where tgrelid = to_regclass('auth.users') and tgname = 'require_invite_for_new_user' and tgenabled <> 'D' and not tgisinternal
+  where tgrelid = to_regclass('auth.users') and tgname = 'require_invite_for_new_user' and tgenabled in ('O', 'A') and not tgisinternal
 ) end as ready`;
 
 export async function inviteGate(ready: () => Promise<boolean | null>): Promise<GateCheck> {
