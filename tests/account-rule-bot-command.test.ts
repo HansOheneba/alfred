@@ -162,15 +162,24 @@ describe("account-rule routing before AI", () => {
       const telegram = telegramHarness({ interpret: telegramInterpret });
       await runUpdate(textUpdate(8950 + index, 42, item.text), telegram.deps);
       expect(telegramInterpret).toHaveBeenCalledOnce();
-      expect((await telegram.store.listTransactions(OWNER)).map(row => ({ type: row.type, amount: row.amount }))).toEqual([{ type: item.kind, amount: item.amount }]);
+      // The normal flow is a Confirm / Cancel card, and Confirm saves it.
+      expect(telegram.telegram.sent[0].text).toMatch(/^Save this\?/);
       expect(telegram.telegram.sent[0].text).not.toContain("/rule accounts");
+      expect(await telegram.store.listTransactions(OWNER)).toEqual([]);
+      const confirm = telegram.telegram.sent[0].buttons?.[0]?.callbackData;
+      expect(confirm).toMatch(/^c:/);
+      await runUpdate({ update_id: 8960 + index, callback_query: { id: `cb-routing-${index}`, from: { id: 42 }, data: confirm, message: { message_id: 8950 + index, chat: { id: 100, type: "private" } } } }, telegram.deps);
+      expect((await telegram.store.listTransactions(OWNER)).map(row => ({ type: row.type, amount: row.amount }))).toEqual([{ type: item.kind, amount: item.amount }]);
       const web = telegramHarness();
       const webInterpret = vi.fn(async () => action);
       const deps: StudioDeps = { settings: { ...settings(), supabase: {} as StudioDeps["settings"]["supabase"], ai: settings().ai! }, store: web.store, interpret: webInterpret, now: () => NOW, createId: web.deps.createId, createActionId: web.deps.createActionId };
       const reply = await handleProfileTurn(profile(), { text: item.text, clientId: `transaction-rule-routing-${index}` }, deps);
       expect(webInterpret).toHaveBeenCalledOnce();
-      expect((await web.store.listTransactions(OWNER)).map(row => ({ type: row.type, amount: row.amount }))).toEqual([{ type: item.kind, amount: item.amount }]);
+      expect(reply.text).toMatch(/^Save this\?/);
       expect(reply.text).not.toContain("/rule accounts");
+      expect(await web.store.listTransactions(OWNER)).toEqual([]);
+      await handleProfileTurn(profile(), { decision: "confirm", actionId: reply.actionId!, clientId: `transaction-rule-routing-confirm-${index}` }, deps);
+      expect((await web.store.listTransactions(OWNER)).map(row => ({ type: row.type, amount: row.amount }))).toEqual([{ type: item.kind, amount: item.amount }]);
     }
   });
   it("routes Telegram commands without an LLM configured, persists claims and rejects unlinked owners", async () => {

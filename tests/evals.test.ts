@@ -58,11 +58,12 @@ describe("eval runner", () => {
   it("checks that a step saved nothing", async () => {
     const evalCase = evalCaseSchema.parse({
       id: "fake", title: "fake", source: "test", now: "2026-11-05T10:00:00.000Z",
-      steps: [{ say: "I spent 40 on lunch", expect: { savesNothing: true } }],
+      // Every spend waits for Confirm, so the save happens on the tap.
+      steps: [{ say: "I spent 40 on lunch" }, { tap: "confirm", expect: { savesNothing: true } }],
     });
     const brain = scripted([() => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "40.00", currency: "GHS", category: "Food", description: "Lunch", date: null }] })]);
     const result = await runCase(evalCase, SETTINGS, brain);
-    expect(result.problems).toContain("step 1: saved something when it should have saved nothing");
+    expect(result.problems).toContain("step 2: saved something when it should have saved nothing");
   });
 
   it("summarizes pass rate by tag", () => {

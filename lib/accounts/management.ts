@@ -92,7 +92,7 @@ export async function handleAccountManagement(raw: AccountManagementAction, ctx:
       if (missing.length) return reply(`For ${action.label}, tell me ${missing.join(" and ")}.`);
       if (state.accounts.some(account => key(account.label) === key(action.label))) return reply(`You already have an account called ${action.label}. Choose a different name, or ask me to update the existing account.`);
       const command: AccountConfigurationCommand = { ...commandFields, type: "create_account", account: { id: ctx.createId(), label: action.label, provider: action.provider!, currency: action.currency!, includeInCash: action.include_in_cash! } };
-      return saveConfirmation(ctx, `Create this financial account?\nName: ${command.account.label}\nProvider: ${command.account.provider}\nCurrency: ${command.account.currency}\nCash balance: ${cash(command.account.includeInCash)}.\nThis records the account configuration; it does not connect the bank or record a balance.\n\nConfirm or cancel.`, { type: "create_account", originUpdateId: String(ctx.updateId), command });
+      return saveConfirmation(ctx, `Create this financial account?\nName: ${command.account.label}\nProvider: ${command.account.provider}\nCurrency: ${command.account.currency}\nCash balance: ${cash(command.account.includeInCash)}.\nThis records the account configuration; it does not connect the bank or record a balance.`, { type: "create_account", originUpdateId: String(ctx.updateId), command });
     }
     const matches = action.account_id ? state.accounts.filter(account => account.id === action.account_id) : action.name ? state.accounts.filter(account => key(account.label) === key(action.name!)) : [];
     if (!action.account_id && !action.name) return reply("Which financial account should I update? Tell me its exact name or ID.");
@@ -108,7 +108,7 @@ export async function handleAccountManagement(raw: AccountManagementAction, ctx:
     if (action.changes.include_in_cash != null && action.changes.include_in_cash !== account.includeInCash) { changes.includeInCash = action.changes.include_in_cash; lines.push(`Cash balance: ${cash(account.includeInCash)} → ${cash(changes.includeInCash)}`); }
     if (!lines.length) return reply("That account already has those settings. Nothing was changed.");
     const command: AccountConfigurationCommand = { ...commandFields, type: "update_account", accountId: account.id, changes };
-    return saveConfirmation(ctx, [`Update ${account.label} (${account.provider}, ${account.currency})?`, ...lines, "", "Confirm or cancel."].join("\n"), { type: "update_account", originUpdateId: String(ctx.updateId), command });
+    return saveConfirmation(ctx, [`Update ${account.label} (${account.provider}, ${account.currency})?`, ...lines].join("\n"), { type: "update_account", originUpdateId: String(ctx.updateId), command });
   } catch (error) { return reply(failure(error)); }
 }
 

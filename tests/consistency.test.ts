@@ -8,6 +8,7 @@ import type { ActionContext } from "@/lib/finance/action-router";
 import { budgetCategory } from "@/lib/finance/budget-save";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
+import { decidePending } from "@/lib/finance/pending";
 import { REMOVE_NOTE } from "@/lib/finance/remove-copy";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import { profile } from "./helpers";
@@ -80,7 +81,8 @@ describe("removing a payment", () => {
     });
     const remove = vi.fn(async (): Promise<FinanceAction> => ({ type: "delete_transaction", transaction_id: null, description_query: "uber", undo_last: false }));
     const deps = { store, messages: new MemoryMessageLog(), createId: () => `id-${++sequence}` };
-    await converse("uber 12", ctx(), { ...deps, interpret: vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Sure.", topic: "money" })) }, { channel: "web" });
+    const logged = await converse("uber 12", ctx(), { ...deps, interpret: vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Sure.", topic: "money" })) }, { channel: "web" });
+    if (logged.kind === "confirm") await decidePending({ decision: "confirm", actionId: logged.actionId, chatId: null }, ctx());
     const asked = await converse("delete the uber one", ctx(), { ...deps, interpret: remove }, { channel: "web" });
     expect(asked.kind).toBe("confirm");
     expect(asked.text).toMatch(/^Remove Uber \(/);

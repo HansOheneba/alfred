@@ -5,7 +5,7 @@ import { isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "
 import type { UserProfile } from "@/lib/config";
 import { LIMITS } from "@/lib/config";
 import { AiError } from "@/lib/errors";
-import { applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
+import { amountFix, applyFollowUp, readConversation, type ConversationContext } from "@/lib/finance/conversation";
 import { actionsOf, type InterpretedAction, type LookupQuery } from "@/lib/finance/schemas";
 import { isSpending, readCategories } from "@/lib/finance/categories";
 import { readReporting, type FinanceStore } from "@/lib/finance/store";
@@ -76,7 +76,8 @@ export async function interpretWithContext(input: {
   // history. The normal, user-requested ledger context remains unchanged.
   const ownHistory = withoutCrisis(history.filter((item) => !item.paymentNotice && !isPaymentNoticeIntent(item.intent) && (!input.excludeClientId || item.clientId !== input.excludeClientId)));
   // Budgets are set month by month; only this month's are the ones they have now.
-  const thisMonth = zonedYmd(input.now, input.profile.timezone).slice(0, 7);
+  const today = zonedYmd(input.now, input.profile.timezone);
+  const thisMonth = today.slice(0, 7);
   const cue: ChatCue = {
     offTopicTurn: offTopicStreak(ownHistory) + 1,
     history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: item.body.slice(0, 400) })),
@@ -90,7 +91,7 @@ export async function interpretWithContext(input: {
   let log: ReturnType<typeof simpleLog> = null;
   try {
     const open = input.open?.(ownHistory);
-    const ask = (lookups: { query: string; lines: string[] }[], lookupsLeft: number | undefined) => input.interpret({
+    const askWith = (lookups: { query: string; lines: string[] }[], lookupsLeft: number | undefined, recentHistory: ChatMessageRecord[]) => input.interpret({
       ownerId,
       services: input.services,
       text: input.text,
@@ -118,7 +119,7 @@ export async function interpretWithContext(input: {
         targetAmount: item.targetAmount,
         currency: item.currency,
       })),
-      history: ownHistory.map((item) => ({
+      history: recentHistory.map((item) => ({
           role: item.role,
           body: item.body.slice(0, 500),
         })),
@@ -130,18 +131,33 @@ export async function interpretWithContext(input: {
       lookups,
       lookupsLeft,
     });
+    // An answer that can't be read is asked for once more without the recent conversation, which is
+    // what most often throws it off. Only that failure costs the extra call.
+    let retried = false;
+    const ask = async (lookups: { query: string; lines: string[] }[], lookupsLeft: number | undefined) => {
+      try {
+        return await askWith(lookups, lookupsLeft, ownHistory);
+      } catch (error) {
+        if (retried || !(error instanceof AiError) || error.code !== "invalid") throw error;
+        retried = true;
+        logError("interpret_unread_retry", error);
+        return askWith(lookups, lookupsLeft, []);
+      }
+    };
     // The model may look records up before it answers: at most two rounds, then it answers with what it has.
     let lookups: { query: string; lines: string[] }[] = [];
     // Everyday questions with one right answer, and short spends whose item names a category ("okada 7"),
     // skip the model, unless they may be answering about a bank payment.
     log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
-    const question = input.waiting?.current ? null : basicQuestion(input.text);
-    const ruled = !question && log?.category ? simpleLogAction(log, log.category) : null;
+    // "Make that 22" or "actually 22" right after a save changes that entry's amount.
+    const newAmount = input.waiting?.current || input.plainLogs === false ? null : amountFix(input.text, context);
+    const question = newAmount || input.waiting?.current ? null : basicQuestion(input.text);
+    const ruled = !newAmount && !question && log?.category ? simpleLogAction(log, log.category, today) : null;
     // "Budget 300 for food this month" or "Set transport to 150" is a budget, read without the model too.
-    const budget = input.waiting?.current || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
+    const budget = input.waiting?.current || newAmount || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
     const budgeted = budget ? { type: "set_budget" as const, category: budget.category, amount: budget.amount, currency: input.profile.currency, period: budget.period } : null;
-    fromRules = Boolean(ruled || budgeted);
-    const fixed = question ?? ruled ?? budgeted;
+    fromRules = Boolean(newAmount || ruled || budgeted);
+    const fixed = newAmount ?? question ?? ruled ?? budgeted;
     interpreted = fixed ?? await ask(lookups, input.lookup ? LOOKUP_ROUNDS : undefined);
     while (input.lookup && lookedUp < LOOKUP_ROUNDS && lookupsIn(interpreted).length > 0) {
       input.progress?.(lookupStep(lookupsIn(interpreted)));
@@ -160,8 +176,8 @@ export async function interpretWithContext(input: {
       return { action: { type: "chat", message: conversationalFallback(input.text, input.profile.currency) }, context, cue, unread: "invalid" };
     }
     // "spent 18 on QA r12 undo" says everything needed to save it, so a model that's down or slow
-    // doesn't stop it: it's saved by rule under Misc (or the card asks first, when it's big).
-    const ruled = log?.named && error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "rate_limit") ? simpleLogAction(log, log.category ?? "Misc") : null;
+    // doesn't stop it: its card is shown by rule, under Misc when the item names no category.
+    const ruled = log?.named && error instanceof AiError && (error.code === "unavailable" || error.code === "timeout" || error.code === "rate_limit") ? simpleLogAction(log, log.category ?? "Misc", today) : null;
     if (ruled) {
       logError("interpret_outage_ruled", error);
       return { action: ruled, context, cue };

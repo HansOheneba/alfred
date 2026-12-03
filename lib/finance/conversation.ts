@@ -1,4 +1,5 @@
 import { categoryList } from "@/lib/finance/categories";
+import { canonicalizeAmount } from "@/lib/finance/money";
 import type { FinanceAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { CategoryRecord, ProcessedUpdateRecord } from "@/lib/finance/types";
@@ -68,6 +69,24 @@ export function contextFromReference(raw: string): ConversationContext | null {
 
 export async function readConversation(store: FinanceStore, userId: string): Promise<ConversationContext | null> {
   return latestConversation(await store.latestCompletedUpdates(userId, CONTEXT_LOOKBACK), userId);
+}
+
+const NEW_AMOUNT = [
+  /^(?:(?:no|sorry|oops),?\s+)?(?:make|change)\s+(?:that|it|this)\s+(?:to\s+)?(\d[\d,]*(?:\.\d{1,2})?)$/i,
+  /^(?:(?:no|sorry|oops),?\s+)?actually,?\s+(?:it\s+was\s+|it'?s\s+|make\s+it\s+)?(\d[\d,]*(?:\.\d{1,2})?)$/i,
+];
+
+/**
+ * A new amount for what was just saved or changed: "make that 22", "change that to 22", "actually 22".
+ * Read without the model, as a change to that entry's amount only.
+ */
+export function amountFix(text: string, context: ConversationContext | null): Extract<FinanceAction, { type: "correct_transaction" }> | null {
+  if (!context?.transactionId || (context.summaryKind !== "record" && context.summaryKind !== "correction")) return null;
+  const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "").replace(/[’]/g, "'");
+  const figure = NEW_AMOUNT.map((pattern) => pattern.exec(said)?.[1]).find(Boolean);
+  const amount = figure ? canonicalizeAmount(figure.replace(/,/g, "")) : null;
+  if (!amount || Number(amount) <= 0) return null;
+  return { type: "correct_transaction", transaction_id: context.transactionId, description_query: null, changes: { amount } };
 }
 
 function mentionsNewPeriod(text: string): boolean {

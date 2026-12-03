@@ -28,6 +28,7 @@ function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promis
     ? reply(request)
     : ({ type: "label_payments", answers: [{ items: [request.waiting!.current], action: "category", category: "Business", description: "freelance work" }] }));
   let sequence = 0;
+  let cards = 0;
   const deps: StudioDeps = {
     settings: {
       ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
@@ -36,7 +37,8 @@ function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promis
     },
     bank, store, messages, interpret, now: () => NOW,
     createId: () => `7a1b2c3d-4444-4444-8444-${String(++sequence).padStart(12, "0")}`,
-    createActionId: () => "synthetic-payment-reply",
+    // The first card is "synthetic-payment-reply"; any card after it gets its own id, as in production.
+    createActionId: () => ++cards === 1 ? "synthetic-payment-reply" : `synthetic-payment-reply-${cards}`,
   };
   const ingest = { bank, ledger: store, now: NOW, createId: deps.createId };
   async function payment(index: number, overrides: Partial<NewBankMessage> = {}): Promise<BankMessage> {
@@ -56,6 +58,17 @@ function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promis
     });
   }
   return { owner, bank, store, messages, interpret, deps, ingest, payment, notice };
+}
+
+/** "Before I log …: the Fictional older lunch GH₵9.00 card is still open. Save it or drop it?" */
+const ASKS_ABOUT_OLDER = /^Before I log .+: the Fictional older lunch GH₵9\.00 card is still open\. Save it or drop it\?$/;
+
+/** Answers that question with "no": the older card is dropped and the new log's own card follows. */
+async function dropOlder(state: ReturnType<typeof setup>, clientId: string) {
+  const dropped = await handleProfileTurn(state.owner, { text: "no", clientId, replyToPayment: null }, state.deps);
+  expect(dropped.text).toMatch(/^Dropped Fictional older lunch GH₵9\.00\. Nothing was saved from it\.\n\n/);
+  expect(dropped.actionId).toBeTruthy();
+  return dropped;
 }
 
 async function olderConfirmation(state: ReturnType<typeof setup>) {
@@ -268,17 +281,21 @@ describe("replying to a proactive payment-purpose question", () => {
     const input = { text, clientId: `known-new-expense-${currency}-${amount.replaceAll(".", "-")}`, replyToPayment: notice.paymentNotice };
     const pending = await handleProfileTurn(state.owner, input, state.deps);
     const replay = await handleProfileTurn(state.owner, input, state.deps);
+    // The older card is still open, so Alfred asks about it before showing this log's card.
     expect(pending.actionId).toBe("synthetic-payment-reply");
+    expect(pending.text).toMatch(ASKS_ABOUT_OLDER);
     expect(pending.ledgerChanged).toBe(false);
     expect(replay.actionId).toBe(pending.actionId);
     expect(pending.messages?.find(message => message.role === "assistant")?.paymentNotice).toBeUndefined();
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
     expect((await state.store.listPendingActions(state.owner.profileId)).filter(action => action.actionId === pending.actionId)).toHaveLength(1);
+    const card = await dropOlder(state, `known-new-expense-no-${currency}-${amount.replaceAll(".", "-")}`);
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
     const confirmed = await handleProfileTurn(state.owner, { text: "yes", clientId: `known-new-expense-yes-${currency}-${amount.replaceAll(".", "-")}`, replyToPayment: null }, state.deps);
     expect(confirmed.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ type: "expense", amount, currency, description }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
-    expect((await state.store.getPendingAction("synthetic-payment-reply"))?.status).toBe("completed");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
+    expect((await state.store.getPendingAction(card.actionId!))?.status).toBe("completed");
     expect((await state.bank.getMessage(state.owner.profileId, target.id))?.status).toBe("recorded");
     expect(state.interpret).not.toHaveBeenCalled();
   });
@@ -397,11 +414,17 @@ describe("replying to a proactive payment-purpose question", () => {
     expect(request.waiting).toBeNull();
     expect(request.open).toEqual([]);
     expect(request.history).toEqual([]);
-    expect(first.ledgerChanged).toBe(true);
-    expect(replay.ledgerChanged).toBe(true);
+    // The model never sees the older card, but the chat does: it's asked about before the new log's card.
+    expect(first.text).toMatch(ASKS_ABOUT_OLDER);
+    expect(first.ledgerChanged).toBe(false);
+    expect(replay.actionId).toBe(first.actionId);
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+    await dropOlder(state, "purpose-new-topic-drop-older");
+    const yes = await handleProfileTurn(state.owner, { text: "yes", clientId: "purpose-new-topic-yes", replyToPayment: null }, state.deps);
+    expect(yes.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ description: "Fictional new lunch", amount: "9.00" }]);
     expect((await state.bank.getMessage(state.owner.profileId, target.id))?.status).toBe("needs_label");
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     expect(first.messages?.find(message => message.role === "user")?.newTopic).toBe(true);
     expect(first.messages?.find(message => message.role === "assistant")?.paymentNotice).toBeUndefined();
     expect(state.interpret).toHaveBeenCalledTimes(1);
@@ -417,7 +440,11 @@ describe("replying to a proactive payment-purpose question", () => {
     const latest = await state.notice(target);
     const result = await handleProfileTurn(state.owner, { text: "Log a new cash expense of 9 for lunch", clientId, replyToPayment: latest.paymentNotice }, state.deps);
     expect(state.interpret.mock.calls[0][0].waiting).toBeNull();
-    expect(result.ledgerChanged).toBe(true);
+    expect(result.actionId).toBeTruthy();
+    expect(result.text).toMatch(/^Save this\?/);
+    expect(result.ledgerChanged).toBe(false);
+    const yes = await handleProfileTurn(state.owner, { text: "yes", clientId: "purpose-new-topic-saved-retry-yes", replyToPayment: null }, state.deps);
+    expect(yes.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
     expect((await state.bank.getMessage(state.owner.profileId, target.id))?.status).toBe("needs_label");
   });
@@ -435,13 +462,15 @@ describe("replying to a proactive payment-purpose question", () => {
     await handleProfileTurn(state.owner, { text: "freelance work", clientId: "purpose-then-new-topic-label" }, state.deps);
     const pending = await handleProfileTurn(state.owner, { text: "I spent some cash on lunch", clientId: "purpose-then-new-topic-pending", newTopic: true, replyToPayment: null }, state.deps);
     expect(pending.actionId).toBe("synthetic-payment-reply");
+    expect(pending.text).toMatch(ASKS_ABOUT_OLDER);
     expect(pending.ledgerChanged).toBe(false);
+    const card = await dropOlder(state, "purpose-drop-older-new-topic");
     const confirmed = await handleProfileTurn(state.owner, { text: "yes", clientId: "purpose-confirm-new-topic", replyToPayment: null }, state.deps);
     expect(confirmed.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
     expect((await state.store.listTransactions(state.owner.profileId)).filter(item => item.type === "expense")).toMatchObject([{ description: "Fictional new lunch", amount: "9.00" }]);
-    expect((await state.store.getPendingAction("synthetic-payment-reply"))?.status).toBe("completed");
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction(card.actionId!))?.status).toBe("completed");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     expect(state.interpret).toHaveBeenCalledTimes(2);
   });
 
@@ -693,12 +722,14 @@ describe("leaving a closed payment notice", () => {
     const notice = await state.notice(target, false);
     const pending = await handleProfileTurn(state.owner, { text, clientId: "ordinary-expense-request", replyToPayment: notice.paymentNotice }, state.deps);
     expect(pending.actionId).toBe("synthetic-payment-reply");
+    expect(pending.text).toMatch(ASKS_ABOUT_OLDER);
     expect(pending.messages?.find(row => row.role === "assistant")).toMatchObject({ newTopic: true, paymentNotice: undefined });
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+    await dropOlder(state, "ordinary-expense-drop-older");
     const yes = await handleProfileTurn(state.owner, { text: "yes", clientId: "ordinary-expense-confirm", replyToPayment: null }, state.deps);
     expect(yes.ledgerChanged).toBe(true);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ type: "expense", amount, category, description }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     const followup = await handleProfileTurn(state.owner, { text: "hello", clientId: "ordinary-expense-followup", replyToPayment: null }, state.deps);
     expect(followup.text).toContain("Hello");
     expect(followup.messages?.find(row => row.role === "assistant")?.paymentNotice).toBeUndefined();
@@ -893,7 +924,9 @@ describe('outgoing notice duplicate-expense barrier',()=>{
  it('permits a separately requested expense after an explicit new-topic boundary',async()=>{
   const state=setup(()=>action),captured=await state.payment(1,{direction:'out',status:'recorded'});await state.notice(captured,false);
   const reply=await handleProfileTurn(state.owner,{text:'I spent 30 on lunch',clientId:'outgoing-new-topic-expense',newTopic:true,replyToPayment:null},state.deps);
-  expect(reply.ledgerChanged).toBe(true);expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{type:'expense',amount:'30.00',description:'Lunch'}]);expect(reply.messages?.find(row=>row.role==='assistant')?.paymentNotice).toBeUndefined();
+  expect(reply.actionId).toBeTruthy();expect(reply.ledgerChanged).toBe(false);expect(reply.messages?.find(row=>row.role==='assistant')?.paymentNotice).toBeUndefined();
+  const yes=await handleProfileTurn(state.owner,{text:'yes',clientId:'outgoing-new-topic-expense-yes',replyToPayment:null},state.deps);
+  expect(yes.ledgerChanged).toBe(true);expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{type:'expense',amount:'30.00',description:'Lunch'}]);
  });
 });
 
@@ -920,14 +953,16 @@ describe("separate requests after a closed outgoing notice", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual(before);
     const separate = await handleProfileTurn(state.owner, { text: "I spent 50 on transport", clientId: "closed-out-different-expense", replyToPayment: notice.paymentNotice }, state.deps);
     expect(separate.actionId).toBe("synthetic-payment-reply"); expect(separate.ledgerChanged).toBe(false);
+    expect(separate.text).toMatch(ASKS_ABOUT_OLDER);
     expect(separate.messages?.find(row => row.role === "assistant")).toMatchObject({ newTopic: true, paymentNotice: undefined });
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual(before);
+    await dropOlder(state, "closed-out-different-drop-older");
     await handleProfileTurn(state.owner, { text: "yes", clientId: "closed-out-different-yes", replyToPayment: null }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
     await handleProfileTurn(state.owner, { text: "yes", clientId: "closed-out-late-yes", replyToPayment: null }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(2);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
   });
 
   it.each(["25.00", "30.00", "5.00", "27.00", "32.00"])("protects principal, fee and combined captured amounts (%s)", async amount => {
@@ -950,14 +985,17 @@ describe("separate requests after a closed outgoing notice", () => {
     const { notice } = await captured(state); await olderConfirmation(state);
     const reply = await handleProfileTurn(state.owner, { text, clientId: `closed-out-income-${currency}-${date}`, replyToPayment: notice.paymentNotice }, state.deps);
     expect(reply.actionId).toBe("synthetic-payment-reply"); expect(reply.ledgerChanged).toBe(false);
+    expect(reply.text).toMatch(ASKS_ABOUT_OLDER);
     expect(reply.messages?.find(row => row.role === "assistant")).toMatchObject({ newTopic: true, paymentNotice: undefined });
+    expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
+    await dropOlder(state, `closed-out-income-no-${currency}-${date}`);
     expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
     const yes = { text: "yes", clientId: `closed-out-income-yes-${currency}-${date}`, replyToPayment: null };
     await handleProfileTurn(state.owner, yes, state.deps); await handleProfileTurn(state.owner, yes, state.deps);
     expect((await state.store.listTransactions(state.owner.profileId)).filter(row => row.type === "income")).toMatchObject([currency === "USD"
       ? { amount: "6000.00", currency: "GHS", notes: "Paid USD 500.00", transactionDate: date, category: "Salary" }
       : { amount: "500.00", currency, transactionDate: date, category: "Salary" }]);
-    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("pending");
+    expect((await state.store.getPendingAction("older-confirmation"))?.status).toBe("expired");
   });
 
   it.each([

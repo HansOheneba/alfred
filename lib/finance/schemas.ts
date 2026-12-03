@@ -339,6 +339,18 @@ export function offeredActions(offer: unknown[] | null | undefined): FinanceActi
   return parsed.map((item) => item.data!);
 }
 
+const logCardSchema = z.object({
+  type: z.literal("create_transaction"),
+  originUpdateId: z.string().regex(/^\d+$/),
+  transactions: z.array(strictDraftSchema).min(1).max(LIMITS.maxTransactionsPerMessage),
+  /** The payment the card asks "Bar → Social?" about: the one its answer files, and remembers. */
+  asked: z.number().int().min(0).max(LIMITS.maxTransactionsPerMessage - 1).optional(),
+  /** The card asks "5 Dec hasn't come yet. Is this from last year?"; a no saves nothing. */
+  ahead: z.literal(true).optional(),
+});
+
+export type LogCardPayload = z.infer<typeof logCardSchema>;
+
 export const pendingPayloadSchema = z.discriminatedUnion("type", [
   ...billPendingSchemas,
   ...accountPendingSchemas,
@@ -360,12 +372,16 @@ export const pendingPayloadSchema = z.discriminatedUnion("type", [
     status: z.enum(["confirmed", "excluded", "duplicate"]),
     category: z.string().min(1).max(40).nullable(),
   }),
+  logCardSchema,
   z.object({
-    type: z.literal("create_transaction"),
+    type: z.literal("before_log"),
     originUpdateId: z.string().regex(/^\d+$/),
-    transactions: z.array(strictDraftSchema).min(1).max(LIMITS.maxTransactionsPerMessage),
-    /** The payment the card asks "Bar → Social?" about: the one its answer files, and remembers. */
-    asked: z.number().int().min(0).max(LIMITS.maxTransactionsPerMessage - 1).optional(),
+    /** The log card still open when a new log came: Save it saves this, Drop it saves nothing. */
+    open: logCardSchema,
+    /** The new log, shown on its own card once they've answered about the open one. */
+    next: logCardSchema,
+    /** The new log's card, word for word. */
+    nextText: z.string().min(1).max(4000),
   }),
   z.object({
     type: z.literal("delete_transaction"),

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { handleAction } from "@/lib/finance/action-router";
 import type { FinanceAction } from "@/lib/finance/schemas";
-import { CAPABILITY_TEXT } from "@/lib/telegram/messages";
+import { CAPABILITY_TEXT, UNREAD_TEXT } from "@/lib/telegram/messages";
 import { AiError } from "@/lib/errors";
 import { expense, harness, runUpdate, settings, textUpdate, NOW } from "./helpers";
 
@@ -16,6 +16,12 @@ const profile = {
   preferredName: "",
   communicationPreference: "concise" as const,
 };
+
+/** Tapping a card button in the private chat. */
+const tap = (updateId: number, data: string) => ({
+  update_id: updateId,
+  callback_query: { id: `cb-${updateId}`, from: { id: 42 }, data, message: { message_id: updateId, chat: { id: 100, type: "private" as const } } },
+});
 
 describe("Alfred conversation", () => {
   it("sends the short welcome from /start and does not create records", async () => {
@@ -87,7 +93,7 @@ describe("Alfred conversation", () => {
       throw new AiError("invalid", "bad json");
     };
     await runUpdate(textUpdate(52, 42, "So you can't do anything except money?"), deps);
-    expect(telegram.sent[0]?.text).toBe(CAPABILITY_TEXT);
+    expect(telegram.sent[0]?.text).toBe(UNREAD_TEXT);
     expect(telegram.sent[0]?.text).not.toContain("amount");
   });
 
@@ -101,7 +107,8 @@ describe("Alfred conversation", () => {
   });
 
   it("confirms an expense from the stored total, and income without that total", async () => {
-    const { deps, telegram } = harness();
+    let actions = 0;
+    const { deps, telegram } = harness({ createActionId: () => `actionid000${++actions}` });
     deps.interpret = async () => ({
       type: "create_transaction",
       explicit: true,
@@ -117,8 +124,11 @@ describe("Alfred conversation", () => {
       ],
     });
     await runUpdate(textUpdate(3, 42, "I spent 200 on food yesterday"), deps);
-    // A day other than today asks first.
-    expect(telegram.sent[0]?.text).toMatch(/^Save this\?\nSpent: GH₵200\.00 · Food · \d/);
+    // Every log asks first, and nothing is saved until Confirm.
+    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵200.00 · Food · 10 Oct 2026");
+    await runUpdate(tap(5, "c:actionid0001"), deps);
+    expect(telegram.edits.at(-1)?.text).toContain("Recorded: GH₵200.00 — Food");
+    expect(telegram.edits.at(-1)?.text).toContain("GH₵200.00.");
 
     deps.interpret = async () => ({
       type: "create_transaction",
@@ -135,7 +145,9 @@ describe("Alfred conversation", () => {
       ],
     });
     await runUpdate(textUpdate(4, 42, "I received 500 salary"), deps);
-    expect(telegram.sent[1]?.text).toBe("Recorded: GH₵500.00 — Salary\nIncome · Today");
+    expect(telegram.sent[1]?.text).toBe("Save this?\nMoney in: GH₵500.00 · Salary · 11 Oct 2026");
+    await runUpdate(tap(6, "c:actionid0002"), deps);
+    expect(telegram.edits.at(-1)?.text).toBe("Recorded: GH₵500.00 — Salary\nIncome · Today");
   });
 
   it("breaks the previous period into categories instead of repeating the total", async () => {
@@ -222,7 +234,8 @@ describe("Alfred conversation", () => {
     expect(telegram.sent[0]?.text).toContain("more than one match");
     expect((await store.listTransactions("42")).every((item) => item.amount !== "55.00")).toBe(true);
 
-    const single = harness();
+    let actions = 0;
+    const single = harness({ createActionId: () => `actionid000${++actions}` });
     await single.store.appendTransaction(expense({ transactionDate: "2026-10-10" }));
     single.deps.interpret = async () => ({
       type: "correct_transaction",
@@ -247,15 +260,15 @@ describe("Alfred conversation", () => {
         ],
       }),
     });
+    // A correction needs the log saved first.
+    await runUpdate(tap(13, "c:actionid0001"), single.deps);
     await runUpdate(textUpdate(11, 42, "Change it to 55"), single.deps);
-    expect(single.telegram.sent.at(-1)?.text).toContain("Lunch");
-    expect(single.telegram.sent.at(-1)?.text).toContain("55.00");
-    expect((await single.store.listTransactions("42"))[0]?.amount).toBe("45.00");
+    expect(single.telegram.sent.at(-1)?.text).toContain("Change Lunch from GH₵45.00 to GH₵55.00?");
+    expect((await single.store.listTransactions("42")).map((row) => row.amount)).toEqual(["45.00", "45.00"]);
   });
 
   it("does not report a failed write as recorded", async () => {
     const { deps, store, telegram } = harness();
-    store.failNextTransactionAppends(1);
     deps.interpret = async () => ({
       type: "create_transaction",
       explicit: true,
@@ -271,8 +284,14 @@ describe("Alfred conversation", () => {
       ],
     });
     await runUpdate(textUpdate(12, 42, "I spent GH₵45 on lunch"), deps);
-    expect(telegram.sent[0]?.text).not.toContain("Recorded");
-    expect(telegram.sent[0]?.text).toContain("Nothing was saved");
+    expect(telegram.sent[0]?.text).toMatch(/^Save this\?/);
+    // The write happens on Confirm, so that is where a failure shows.
+    store.failNextTransactionAppends(1);
+    await runUpdate(tap(13, "c:actionid1234"), deps);
+    // The reply to a tapped button replaces the card.
+    expect(telegram.sent).toHaveLength(1);
+    expect(telegram.edits.at(-1)?.text).not.toContain("Recorded");
+    expect(telegram.edits.at(-1)?.text).toContain("Nothing was saved");
     expect(await store.listTransactions("42")).toHaveLength(0);
   });
 

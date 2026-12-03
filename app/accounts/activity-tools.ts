@@ -1,7 +1,7 @@
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { formatDisplayDate } from "@/lib/finance/dates";
 import { needsAttention, type AccountingAction, type AccountingState, type CashMovement } from "@/lib/finance/accounting/types";
-import type { ActivityHandoff } from "@/lib/web/activity-handoff";
+import { showsRow, type ActivityHandoff } from "@/lib/web/activity-handoff";
 
 export type AccountCommand = AccountingAction extends infer A ? A extends AccountingAction ? Omit<A, "expectedRevision" | "requestId"> : never : never;
 export type ActivityFilters = ActivityHandoff & { account: string; status: string };
@@ -10,7 +10,7 @@ export const emptyActivityFilters: ActivityFilters = { search: "", account: "", 
 export function filterActivityMovements(state: AccountingState, filters: ActivityFilters, reportRows: LedgerRow[]): CashMovement[] {
   const needle = filters.search.trim().toLowerCase();
   const scoped = Boolean(filters.category) || filters.type !== "all";
-  const reportMatches = new Set(reportRows.filter(row => (!filters.category || row.category === filters.category) && (filters.type === "all" || row.type === filters.type) && (!filters.currency || row.currency === filters.currency)
+  const reportMatches = new Set(reportRows.filter(row => (!filters.category || row.category === filters.category) && showsRow(filters.type, row) && (!filters.currency || row.currency === filters.currency)
     && (!needle || `${row.description} ${row.category}`.toLowerCase().includes(needle))).map(row => row.id.replace(/^accounting(?:-fee|-tax)?:/, "")));
   return state.movements.filter(row => (!filters.account || row.accountId === filters.account || filters.account === "unassigned" && !row.accountId)
     && (!filters.status || row.status === filters.status) && (!filters.start || row.date >= filters.start) && (!filters.end || row.date <= filters.end)

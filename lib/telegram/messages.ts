@@ -1,6 +1,6 @@
 import { DASHBOARD_URL } from "@/lib/config";
 import { AuthError, AiError, ConfigError, DatabaseError, SheetsError } from "@/lib/errors";
-import { categoryList } from "@/lib/finance/categories";
+import { categoryList, isPutAside } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, formatRange, monthRange, type DateRange } from "@/lib/finance/dates";
 import { exampleSpend } from "@/lib/finance/example-money";
 import { formatMinor, toMinor } from "@/lib/finance/money";
@@ -45,7 +45,7 @@ export function userFacingError(error: unknown): string {
     if (error.code === "timeout") return "That took too long to understand. Please try again.";
     if (error.code === "account") return AI_ACCOUNT_TEXT;
     if (error.code === "unavailable") return "My thinking is running slow right now. Try again in a minute; nothing was saved.";
-    return "I couldn't read that reliably. Please rephrase with the amount and what it was for.";
+    return UNREAD_TEXT;
   }
   if (error instanceof DatabaseError) return "The ledger is temporarily unavailable. If I didn't confirm a result, it wasn't saved.";
   if (error instanceof ConfigError) return "The assistant isn't fully configured yet.";
@@ -74,19 +74,15 @@ export function localGreeting(text: string): string | null {
   return null;
 }
 
-export function looksLikeTransaction(text: string): boolean {
-  return /\d|\b(spent|spend|spending|paid|received|earned|income|expense|budget|saved)\b|gh[c₵]|ghs|₵/i.test(text);
-}
+/** Said when the model's answer couldn't be read, even on a second try: never a dead end. */
+export const UNREAD_TEXT = "Sorry, I didn't catch that. Try something like 'lunch 25' or 'received 100'.";
 
 export function conversationalFallback(text: string, currency: string): string {
   // "Spent loads on lunch": everything but the amount was clear, so say that's what to fix.
   if (isSpendWithoutAmount(text)) {
     return `I couldn't read the amount. Write it with a number, like "${exampleSpend(currency)}".`;
   }
-  if (looksLikeTransaction(text)) {
-    return "I couldn't read that reliably. Please rephrase with the amount and what it was for.";
-  }
-  return CAPABILITY_TEXT;
+  return UNREAD_TEXT;
 }
 
 export function safeClarification(question: string): string {
@@ -107,8 +103,14 @@ export function formatMoneyAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
 
+/** What a saved payment was, in a word or two. Money put into Savings or Investment is never an expense. */
+function kindOf(transaction: Pick<TransactionRecord, "type" | "category">): string {
+  if (transaction.type === "income") return "Income";
+  return isPutAside(transaction) ? "Put aside" : "Expense";
+}
+
 export function oneLine(transaction: TransactionRecord): string {
-  const kind = transaction.type === "income" ? "Income" : "Expense";
+  const kind = kindOf(transaction);
   return `${formatDisplayDate(transaction.transactionDate)} · ${kind} · ${formatMoneyAmount(transaction.amount, transaction.currency)} · ${transaction.category} · ${transaction.description}`;
 }
 
@@ -124,11 +126,11 @@ export function formatSaved(transactions: TransactionRecord[], today: string): s
     const money = formatMoneyAmount(item.amount, item.currency);
     const when = whenLabel(item.transactionDate, today);
     if (item.type === "income") return `Recorded: ${money} — ${item.category}\nIncome · ${when}`;
-    return `Recorded: ${money} — ${item.category}\n${when} · Expense`;
+    return `Recorded: ${money} — ${item.category}\n${when} · ${kindOf(item)}`;
   }
   const lines = transactions.map((item) => {
     const when = whenLabel(item.transactionDate, today);
-    const kind = item.type === "income" ? "Income" : "Expense";
+    const kind = kindOf(item);
     return `- ${formatMoneyAmount(item.amount, item.currency)} — ${item.category} · ${when} · ${kind}`;
   });
   return `Recorded:\n${lines.join("\n")}`;

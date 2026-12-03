@@ -448,3 +448,12 @@
 .alfred-production-chat-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; }
 .alfred-production-chat-back:hover { background: var(--accent-soft); }
 .alfred-production-chat-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* One payment waiting on Confirm: icon, amount, what it was, the day. */
+.alfred-production-chat-logCard { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.alfred-production-chat-logCard > p { align-self: stretch; margin-bottom: 12px; font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.alfred-production-chat-logIcon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; background: var(--bgc); color: var(--fg); font-size: 22px; }
+.alfred-production-chat-logCard > strong { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.3px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.alfred-production-chat-logCard > span:not(.alfred-production-chat-logIcon) { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.alfred-production-chat-logCard > .alfred-production-chat-logDay { color: var(--muted); font-size: 13px; line-height: 18px; }
+.alfred-production-chat-decisionCard:has(.alfred-production-chat-logCard) .alfred-production-chat-decisions { justify-content: center; }

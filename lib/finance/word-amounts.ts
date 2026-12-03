@@ -90,6 +90,13 @@ export function withNumeralAmounts(text: string): string {
   return text.replace(AFTER_VERB, swap).replace(BEFORE_CURRENCY, swap);
 }
 
+const ANY_RUN = new RegExp(String.raw`(?<![\w-])(${RUN})`, "gi");
+
+/** Every amount the message writes in words, wherever it stands ("tea twenty" gives 20). */
+export function amountsInWords(text: string): number[] {
+  return [...text.matchAll(ANY_RUN)].map((match) => wordsToNumber(match[1])).filter((value): value is number => value !== null && value > 0);
+}
+
 /**
  * Whether a message tells of a spend but names no amount Alfred can read ("spent loads on lunch"):
  * it opens with what was done with the money and has no numeral, even after words are turned into one.

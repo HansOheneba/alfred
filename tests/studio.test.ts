@@ -92,7 +92,7 @@ describe("studio console", () => {
     delete process.env.STUDIO_ENABLED;
   });
 
-  it("records an explicit expense and answers from that row", async () => {
+  it("records an explicit expense on Confirm and answers from that row", async () => {
     const store = new MemoryFinanceStore();
     const deps = studioDeps(async () => {
       const action: FinanceAction = {
@@ -112,8 +112,13 @@ describe("studio console", () => {
       return action;
     }, store);
 
-    const recorded = await handleStudioTurn({ userId: 42, text: "I spent GH₵45 on lunch" }, deps);
-    expect(recorded.text).toContain("45.00");
+    const card = await handleStudioTurn({ userId: 42, text: "I spent GH₵45 on lunch" }, deps);
+    expect(card.text).toMatch(/^Save this\?\nSpent: GH₵45\.00 · Food · Lunch/);
+    expect(card.actionId).toBeTruthy();
+    expect(await store.listTransactions("42")).toHaveLength(0);
+
+    const recorded = await handleStudioTurn({ userId: 42, decision: "confirm", actionId: card.actionId! }, deps);
+    expect(recorded.text).toContain("Recorded: GH₵45.00");
     const rows = await store.listTransactions("42");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ amount: "45.00", category: "Food", transactionDate: "2026-10-11", status: "active" });

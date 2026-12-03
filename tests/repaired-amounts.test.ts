@@ -63,8 +63,11 @@ describe("amounts Alfred had to repair", () => {
     ["spent 10 on lunch", "10.00"],
     ["spent 200 on transport", "200.00"],
     ["paid 40 for airtime", "40.00"],
-  ])("a clean amount still saves straight away: %s", async (text, amount) => {
-    const { saved, pending } = await say(text);
+  ])("a clean amount shows the card and saves as typed on yes: %s", async (text, amount) => {
+    const asked = await say(text);
+    expect(asked.saved).toEqual([]);
+    expect(asked.result.text).toMatch(/^Save this\?/);
+    const { saved, pending } = await say(text, "yes");
     expect(saved.map((row) => row.amount)).toEqual([amount]);
     expect(pending).toEqual([]);
   });
@@ -75,8 +78,8 @@ describe("amounts Alfred had to repair", () => {
     ["spent 20 on wd-4o", "20.00", "Wd-4o"],
     ["spent 20 on room 1o1", "20.00", "Room 1o1"],
     ["spent 50 on lunch at 1o am", "50.00", "Lunch at 1o am"],
-  ])("only the amount is repaired, so a clean amount beside a name saves straight away: %s", async (text, amount, name) => {
-    const { saved, pending } = await say(text);
+  ])("only the amount is repaired, so a name with letter-like digits is kept as typed: %s", async (text, amount, name) => {
+    const { saved, pending } = await say(text, "yes");
     expect(saved.map((row) => [row.amount, row.description])).toEqual([[amount, name]]);
     expect(pending).toEqual([]);
   });

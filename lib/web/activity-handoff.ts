@@ -1,7 +1,11 @@
+import { isPutAside, isSpending } from "@/lib/finance/categories";
 import { isRealDate } from "@/lib/finance/dates";
 
 export type ActivitySort = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
-export type OverviewTransactionFilters = { search: string; type: "all" | "expense" | "income"; category: string; sort: ActivitySort };
+/** Which payments a list shows: "expense" is spending only, "aside" is money put into Savings or Investment. */
+export const ACTIVITY_SHOWS = ["all", "expense", "aside", "income"] as const;
+export type ActivityShow = (typeof ACTIVITY_SHOWS)[number];
+export type OverviewTransactionFilters = { search: string; type: ActivityShow; category: string; sort: ActivitySort };
 export type ActivityHandoff = Omit<OverviewTransactionFilters, "category"> & { start: string; end: string; category: string; currency: string };
 const sorts: readonly string[] = ["date-desc", "date-asc", "amount-desc", "amount-asc"];
 const text = (value: unknown, limit: number) => typeof value === "string" && value.trim().length <= limit ? value.trim() : "";
@@ -15,7 +19,7 @@ function normalize(input: Partial<ActivityHandoff>): ActivityHandoff {
     category: input.category === "all" ? "" : text(input.category, 40),
     currency: typeof input.currency === "string" && /^[A-Z]{3}$/.test(input.currency) ? input.currency : "",
     search: text(input.search, 200),
-    type: input.type === "expense" || input.type === "income" ? input.type : "all",
+    type: ACTIVITY_SHOWS.includes(input.type as ActivityShow) ? input.type! : "all",
     sort: sorts.includes(input.sort ?? "") ? input.sort! : "date-desc",
   };
 }
@@ -52,4 +56,10 @@ export function overviewTransactionSearch(search: string, input: OverviewTransac
   if (value.category) params.set("tx_category", value.category);
   if (value.sort !== "date-desc") params.set("tx_sort", value.sort);
   return params.toString();
+}
+
+export function showsRow(type: ActivityShow, row: { type: string; category: string }): boolean {
+  if (type === "expense") return isSpending(row);
+  if (type === "aside") return isPutAside(row);
+  return type === "all" || row.type === type;
 }

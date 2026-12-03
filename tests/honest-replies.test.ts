@@ -36,10 +36,12 @@ const RENT = { type: "create_transaction", explicit: true, transactions: [{ tran
 const EARLIER_RENT = { ...RENT, transactions: [{ ...RENT.transactions[0], date: "2026-11-01" }] };
 
 describe("a question that offers something", () => {
-  it("a clear spend offered as a question saves straight away, like any clear spend", async () => {
+  it("a clear spend offered as a question gets its card, like any spend", async () => {
     const state = setup(() => ({ type: "clarify", question: "Shall I record GH₵1,500.00 for rent today?", offer: [RENT] }));
-    const saved = await handleProfileTurn(state.owner, { text: "I paid my rent, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000001" }, state.deps);
-    expect(saved.actionId).toBeFalsy();
+    const card = await handleProfileTurn(state.owner, { text: "I paid my rent, 1,500", clientId: "6f0a3c2e-2222-4222-8222-000000000001" }, state.deps);
+    expect(card.text).toMatch(/^Save this\?/);
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+    await handleProfileTurn(state.owner, { decision: "confirm", actionId: card.actionId!, clientId: "confirm-clear-offer" }, state.deps);
     expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ amount: "1500.00", category: "Rent & home" }]);
     expect(state.interpret).toHaveBeenCalledTimes(1);
   });

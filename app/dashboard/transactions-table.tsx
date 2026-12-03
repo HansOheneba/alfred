@@ -19,7 +19,7 @@ import { signed } from "@/app/components/money-format";
 import { formatMinor } from "@/lib/finance/money";
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord } from "@/lib/finance/types";
-import { activityHref, overviewTransactionSearch, parseOverviewTransactionFilters, type OverviewTransactionFilters } from "@/lib/web/activity-handoff";
+import { activityHref, overviewTransactionSearch, type ActivityShow, parseOverviewTransactionFilters, type OverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { prepareTransactionEdit, type TransactionEditReview } from "./transaction-edit-review";
 import { filterOverviewTransactions } from "@/lib/web/overview-transactions";
 import { useOverviewTransactionPage, type RemoteOverviewTransactions } from "./overview-transaction-data";
@@ -60,7 +60,7 @@ export function TransactionsTable({
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(initialFilters.search);
-  const [type, setType] = useState<"all" | "expense" | "income">(initialFilters.type);
+  const [type, setType] = useState<ActivityShow>(initialFilters.type);
   const [categoryFilter, setCategoryFilter] = useState(initialFilters.category);
   const [sort, setSort] = useState<Sort>(initialFilters.sort);
   const [shown, setShown] = useState(PAGE);
@@ -144,7 +144,7 @@ export function TransactionsTable({
       {activeFilterCount ? <div className="alfred-transaction-filterChips" aria-label="Active transaction filters">
         {search.trim() ? <button type="button" onClick={() => commitFilters({ search: "", type, category: activeCategory ?? "all", sort })} aria-label={`Remove search filter ${search}`}>Search: {search}<span aria-hidden="true">×</span></button> : null}
         {activeCategory ? <button type="button" onClick={() => commitFilters({ search, type, category: "all", sort })} aria-label={`Remove category filter ${activeCategory}`}>{activeCategory}<span aria-hidden="true">×</span></button> : null}
-        {type !== "all" ? <button type="button" onClick={() => commitFilters({ search, type: "all", category: activeCategory ?? "all", sort })} aria-label="Remove type filter">{type === "income" ? "Income" : "Expenses"}<span aria-hidden="true">×</span></button> : null}
+        {type !== "all" ? <button type="button" onClick={() => commitFilters({ search, type: "all", category: activeCategory ?? "all", sort })} aria-label="Remove type filter">{type === "income" ? "Income" : type === "aside" ? "Savings & investments" : "Expenses"}<span aria-hidden="true">×</span></button> : null}
         {sort !== "date-desc" ? <button type="button" onClick={() => commitFilters({ search, type, category: activeCategory ?? "all", sort: "date-desc" })} aria-label="Reset transaction sort">{sort === "date-asc" ? "Oldest first" : sort === "amount-desc" ? "Largest first" : "Smallest first"}<span aria-hidden="true">×</span></button> : null}
       </div> : null}
       {notice ? <div className="alfred-transaction-saveNotice"><p role="status">{notice}</p>{savedEntry ? <Button size="sm" onClick={() => setDetails(savedEntry)}>View entry</Button> : null}{savedReview ? <TransactionChanges review={savedReview} /> : null}</div> : null}

@@ -19,6 +19,7 @@ import type { UserProfile } from "@/lib/config";
 import { readImageText, type ImageText } from "@/lib/ocr/read-image";
 import { bankScreenshotReply } from "@/lib/ocr/screenshot-turn";
 import { downloadTelegramFile, pickPhoto } from "@/lib/telegram/files";
+import { cardAnswers } from "@/lib/finance/said-day";
 import { actionsOf, type InterpretedAction } from "@/lib/finance/schemas";
 import type { FinanceStore } from "@/lib/finance/store";
 import { handleAction, type ActionContext, type Delivery } from "@/lib/finance/action-router";
@@ -262,7 +263,9 @@ async function handleCallback(update: TelegramUpdate, deps: HandlerDeps): Promis
       { decision: decision.decision, actionId: decision.actionId, chatId: String(actor.chatId) },
       ctx,
     );
-    return { kind: "text", text: settled.text, context: settled.context };
+    return settled.actionId
+      ? { kind: "confirm", text: settled.text, actionId: settled.actionId, context: settled.context, intent: "create_transaction" }
+      : { kind: "text", text: settled.text, context: settled.context };
   });
 }
 
@@ -392,11 +395,12 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
   const buttons: InlineButton[] | InlineButton[][] | undefined =
     delivery.kind === "confirm" && delivery.actionId
       ? [
-          { text: "Confirm", callbackData: `c:${delivery.actionId}` },
-          { text: "Cancel", callbackData: `x:${delivery.actionId}` },
+          { text: cardAnswers(delivery.text).confirm, callbackData: `c:${delivery.actionId}` },
+          { text: cardAnswers(delivery.text).cancel, callbackData: `x:${delivery.actionId}` },
         ]
       : delivery.buttons;
-  if (actor.callbackId && actor.messageId) {
+  // A tapped answer that leads to a new card ("Save it or drop it?", then the new log's card) sends that card with its own buttons.
+  if (actor.callbackId && actor.messageId && delivery.kind !== "confirm") {
     try {
       await deps.telegram.editMessageText(actor.chatId, actor.messageId, delivery.text);
     } catch (error) {
@@ -407,6 +411,7 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
     return;
   }
   await deps.telegram.sendMessage(actor.chatId, delivery.text, buttons);
+  if (actor.callbackId) await deps.telegram.answerCallbackQuery(actor.callbackId);
 }
 
 let sharedLimiter: SlidingWindowRateLimiter | null = null;
