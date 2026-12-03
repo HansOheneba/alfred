@@ -163,21 +163,60 @@ export async function pendingCheckin(settings: SupabaseSettings, ownerId: string
   return { slot: latest.slot, name: SLOT_NAMES[latest.slot], time: slotClock(latest.minute), text: checkinText(latest.slot, 0, owner.name), strength: owner.strength };
 }
 
-/** "Nothing to log": answers the latest check-in that's due. Later check-ins today still come. */
-export async function nothingToLog(settings: SupabaseSettings, ownerId: string, now: Date): Promise<void> {
+async function ownerToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ owner: CheckinOwner; date: string; minute: number }> {
   const rows = await query<OwnerRow>(settings, `${OWNER_SQL} and p.id = $2::uuid`, [now.toISOString(), ownerId]);
   const row = rows[0];
   if (!row) throw new Error("Your profile is not ready yet.");
   const { date, minute } = localMinute(now, row.timezone);
-  const latest = ownerFrom(row, { telegram: null, push: null }).slots
+  return { owner: ownerFrom(row, { telegram: null, push: null }), date, minute };
+}
+
+/** Check-ins still to come today, earliest first. */
+const laterToday = (owner: CheckinOwner, minute: number): ReminderKind[] =>
+  owner.slots.filter((slot) => slot.enabled && slot.minute > minute).sort((a, b) => a.minute - b.minute).map((slot) => slot.slot);
+
+/**
+ * "Nothing to log": answers the latest check-in that's due. Later check-ins
+ * today still come; they're returned so Alfred can ask about them.
+ */
+export async function nothingToLog(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; slot: ReminderKind | null; later: ReminderKind[] }> {
+  const { owner, date, minute } = await ownerToday(settings, ownerId, now);
+  const later = laterToday(owner, minute);
+  const latest = owner.slots
     .filter((slot) => slot.enabled && slot.minute <= minute)
     .sort((a, b) => b.minute - a.minute)[0];
-  if (!latest) return;
+  if (!latest) return { date, slot: null, later };
   await query(
     settings,
     "insert into public.checkin_nothing_logged (owner_id, local_date, slot) values ($1::uuid, $2::date, $3) on conflict (owner_id, local_date, slot) do nothing",
     [ownerId, date, latest.slot],
   );
+  return { date, slot: latest.slot, later };
+}
+
+/**
+ * "No, skip today": the rest of today's check-ins count as answered, so none
+ * of them go out. Tomorrow's come as usual. Returns the ones skipped.
+ */
+export async function skipRestOfToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; later: ReminderKind[] }> {
+  const { owner, date, minute } = await ownerToday(settings, ownerId, now);
+  const later = laterToday(owner, minute);
+  if (later.length) {
+    await query(
+      settings,
+      `insert into public.checkin_nothing_logged (owner_id, local_date, slot)
+       select $1::uuid, $2::date, slot from unnest($3::text[]) as slot
+       on conflict (owner_id, local_date, slot) do nothing`,
+      [ownerId, date, later],
+    );
+  }
+  return { date, later };
+}
+
+/** Today's check-ins still to come, for "Yes, keep them". */
+export async function checkinsLaterToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; later: ReminderKind[] }> {
+  const { owner, date, minute } = await ownerToday(settings, ownerId, now);
+  return { date, later: laterToday(owner, minute) };
 }
 
 /** For tests: how a saved row becomes the times Alfred sends at. */
