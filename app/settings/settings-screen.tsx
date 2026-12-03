@@ -24,7 +24,7 @@ import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "feedback";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
@@ -147,8 +147,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       {screen === "feedback" ? <FeedbackPage onBack={close} /> : null}
 
       {screen === "profile" ? (
-        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
+        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} onCloseAccount={() => setScreen("close-account")} />
       ) : null}
+      {screen === "close-account" ? <CloseAccountPage onBack={() => setScreen("profile")} /> : null}
       {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
       {screen === "password" ? <PasswordPage adding={!hasPassword} email={email} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
       {screen === "currency" ? (
@@ -276,6 +277,40 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
         <button type="button" className="btn go" onClick={() => void remove()} disabled={busy}>{busy ? "Deleting…" : "Delete everything"}</button>
+      </div>
+    </Page>
+  );
+}
+
+/** "Close my account", from Your profile: asks once, then removes the account and everything in it ("Web / Settings · Close my account · Confirm"). */
+function CloseAccountPage({ onBack }: { onBack: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const close = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/account", { method: "DELETE" });
+      const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
+      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your account couldn’t be closed. Nothing was changed, so try again.");
+      // Signed out and gone: fresh pages, so nothing from the account stays on screen.
+      router.replace("/");
+      router.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Your account couldn’t be closed. Nothing was changed, so try again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <Page label="Close your account?" className="delete-data" onClose={busy ? undefined : onBack}>
+      <span className="tile-lg danger" aria-hidden="true"><Icon name="user" /></span>
+      <h2>Close your account?</h2>
+      <p>Your account and everything in it go for good: every payment, budget and chat, your settings and any feedback you sent. You can’t undo this.</p>
+      <Problem text={error} />
+      <div className="choices">
+        <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
+        <button type="button" className="btn go" onClick={() => void close()} disabled={busy}>{busy ? "Closing…" : "Close my account"}</button>
       </div>
     </Page>
   );
@@ -433,7 +468,7 @@ function Problem({ text }: { text: string }) {
   return text ? <p className="problem" role="alert">{text}</p> : null;
 }
 
-function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword }: {
+function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword, onCloseAccount }: {
   name: string;
   /** Opened from "Add your name": the cursor starts in the name field. */
   focusName?: boolean;
@@ -443,6 +478,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
   onSave: (name: string) => Promise<string>;
   onEmail: () => void;
   onPassword: () => void;
+  onCloseAccount: () => void;
 }) {
   const [name, setName] = useState(savedName);
   const [busy, setBusy] = useState(false);
@@ -466,6 +502,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
       <div className="grow" />
       <Problem text={error} />
       <div className="foot">
+        <button type="button" className="close-account" onClick={onCloseAccount}>Close my account</button>
         <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
         <button
           type="button"

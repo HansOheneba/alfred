@@ -83,6 +83,10 @@
 /* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
 .alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
 .alfred-prefs .foot{display:flex;flex-direction:column}
+/* "Close my account": a quiet red link in Your profile, under Save on a phone, at the left on a computer */
+.alfred-prefs .foot .close-account{order:1;align-self:center;min-height:44px;padding:0;border:0;background:none;color:var(--danger);font:inherit;font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
+.alfred-prefs .foot .close-account:hover{text-decoration:underline;text-underline-offset:4px}
+.alfred-prefs .foot .close-account:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
 .alfred-prefs .search-block{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--muted);font-size:18px;box-sizing:border-box}
 .alfred-prefs .search-block:focus-within{border:2px solid var(--accent);padding-inline:15px}
@@ -124,6 +128,7 @@
   .alfred-prefs .page .card{padding:0 16px;border-radius:16px;box-shadow:none}
   .alfred-prefs .page .row.slim{min-height:48px;padding:14px 0;gap:8px}
   .alfred-prefs .foot{flex-direction:row;justify-content:flex-end;gap:8px}
+  .alfred-prefs .foot .close-account{order:0;margin-right:auto}
   .alfred-prefs .foot .btn{padding:0 16px}
   .alfred-prefs .foot .cancel{display:grid;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
   .alfred-prefs .web-only{display:inline}
