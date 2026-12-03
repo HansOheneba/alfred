@@ -56,6 +56,17 @@
 .team-row strong { font-weight: 510; overflow-wrap: anywhere; }
 .team-row-actions { display: flex; align-items: center; gap: 16px; }
 .team-row-actions .team-error { max-width: 200px; }
+.team-sectionHead { display: flex; align-items: center; gap: 8px; }
+.team-sectionHead > .team-title { flex: 1 0 0; min-width: 0; }
+
+/* Asking before a change to many people: a centred card, or a sheet on a phone. */
+.team-confirm { width: min(400px, calc(100% - 40px)); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 32px -6px rgba(20,59,41,.14); }
+.team-confirm::backdrop { background: rgb(20 20 18 / .4); }
+.team-confirmBody { display: flex; flex-direction: column; gap: 20px; padding: 24px; }
+.team-confirmBody h2 { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -.2px; }
+.team-confirmActions { display: flex; gap: 12px; }
+.team-confirmActions > .alfred-button { flex: 1 0 0; justify-content: center; }
+.team-grabber { display: none; }
 
 /* Feedback: list on the left, the chosen one on the right. */
 .team-feedbackBody { display: flex; align-items: flex-start; gap: 24px; }
@@ -226,5 +237,9 @@
   .team-themeSwitch > button { flex: 1 0 0; justify-content: center; }
 
   .team-logRow { padding: 12px 16px; align-items: flex-start; }
+
+  .team-confirm { width: 100%; max-width: none; margin: auto 0 0; border: 0; border-radius: 24px 24px 0 0; }
+  .team-confirmBody { gap: 20px; padding: 10px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .team-grabber { display: block; align-self: center; width: 36px; height: 5px; border-radius: 999px; background: var(--line-strong); }
 }
 @media (prefers-reduced-motion: reduce) { .team-tabs a, .team-chips a { transition: none; } .team-tabs a:active, .team-chips a:active { transform: none; } }
