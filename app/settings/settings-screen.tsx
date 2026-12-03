@@ -39,12 +39,6 @@ const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "sys
 
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
 
-export function initials(name: string, email: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? email).slice(0, 2);
-  return letters.toUpperCase();
-}
-
 export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice }: {
   initial: AccountSettings;
   /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
@@ -101,7 +95,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
     <div className="alfred-prefs">
       <section className="group me" aria-label="Your profile">
         <button type="button" className={`profile${name ? "" : " unnamed"}`} onClick={() => { setNameFirst(!name); setScreen("profile"); }}>
-          <span className="avatar" aria-hidden="true">{initials(name, email)}</span>
+          <span className="avatar" aria-hidden="true"><Icon name="user" /></span>
           <span className="who">
             <b>{name || "Add your name"}</b>
             <small>{email}</small>
@@ -485,7 +479,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
   return (
     <Page label="Your profile" onEscape={onBack}>
       <Top title="Your profile" onBack={onBack} />
-      <div className="photo"><span className="avatar big" aria-hidden="true">{initials(name, email)}</span></div>
+      <div className="photo"><span className="avatar big" aria-hidden="true"><Icon name="user" /></span></div>
       <label className="field-block">
         <span>Your name</span>
         <input value={name} maxLength={80} autoComplete="name" autoFocus={focusName} onChange={(event) => setName(event.target.value)} />

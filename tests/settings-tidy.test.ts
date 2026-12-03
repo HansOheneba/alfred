@@ -36,11 +36,12 @@ describe("the name step in onboarding", () => {
     expect(googleFirstName(undefined, undefined)).toBe("");
   });
 
-  it("accepts a name, an empty skip, and older clients that send none", () => {
+  it("requires a name: no empty skip, and none left out", () => {
     const base = { incomeBracket: "2k_5k", incomeAmount: null, moneyPlaces: ["cash"], investChoice: "no", budgets: [], checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: true, time: "19:00" } }, reminderStrength: "gentle" };
     expect(onboardingAnswersSchema.parse({ ...base, preferredName: " Mitch " }).preferredName).toBe("Mitch");
-    expect(onboardingAnswersSchema.parse({ ...base, preferredName: "" }).preferredName).toBe("");
-    expect(onboardingAnswersSchema.parse(base).preferredName).toBeUndefined();
+    expect(onboardingAnswersSchema.safeParse({ ...base, preferredName: "" }).success).toBe(false);
+    expect(onboardingAnswersSchema.safeParse({ ...base, preferredName: "   " }).success).toBe(false);
+    expect(onboardingAnswersSchema.safeParse(base).success).toBe(false);
     expect(onboardingAnswersSchema.safeParse({ ...base, preferredName: "x".repeat(81) }).success).toBe(false);
   });
 });

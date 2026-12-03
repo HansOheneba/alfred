@@ -74,6 +74,11 @@ export type HomeScreenGuide = {
   menuItem: string;
   /** The button that finishes it, for the picture. */
   confirm: string;
+  /**
+   * iPhone's own share sheet: it rises from the bottom whatever browser opened it,
+   * and Add to Home Screen sits below the fold, so the picture scrolls down to it.
+   */
+  sheet?: "share";
   /** The page is in another app's browser: send them to the phone's own browser first. */
   openIn?: "Safari" | "Chrome";
   steps: GuideStep[];
@@ -84,10 +89,10 @@ const s = (text: string) => ({ strong: text });
 /** How to put Alfred on the home screen in this browser. Labels are what each browser shows as of December 2026. */
 export function homeScreenGuide(browser: PhoneBrowser, userAgent = ""): HomeScreenGuide {
   const iosAdd: GuideStep[] = [
-    { icon: "plus-square", text: ["Choose ", s("Add to Home Screen")] },
+    { icon: "plus-square", text: ["Scroll down and choose ", s("Add to Home Screen")] },
     { icon: "check", text: ["Tap ", s("Add")] },
   ];
-  const ios = (bar: "top" | "bottom", first: GuideStep, button: GuideIcon = "share"): HomeScreenGuide => ({ browser, bar, button, menuItem: "Add to Home Screen", confirm: "Add", steps: [first, ...iosAdd] });
+  const ios = (bar: "top" | "bottom", first: GuideStep, button: GuideIcon = "share"): HomeScreenGuide => ({ browser, bar, button, menuItem: "Add to Home Screen", confirm: "Add", sheet: "share", steps: [first, ...iosAdd] });
   switch (browser) {
     case "ios-safari":
       return safariMajor(userAgent) >= 26
