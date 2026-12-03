@@ -15,10 +15,11 @@ import { render } from "@react-email/render";
 import type { CSSProperties } from "react";
 
 import { EMAIL_OTP_EXPIRY_SECONDS, formatEmailOtpExpiry } from "@/lib/auth/email-otp";
-import { DASHBOARD_URL } from "@/lib/config";
-
-/** 128px transparent crop of public/alfred.png, served with the deployed site. */
-export const ALFRED_EMAIL_AVATAR_URL = `${DASHBOARD_URL}/email/alfred.png`;
+/**
+ * 128px transparent crop of public/alfred.png, always from the live app: mail
+ * apps fetch it with no sign-in, and staging sits behind Vercel's sign-in wall.
+ */
+export const ALFRED_EMAIL_AVATAR_URL = "https://app.alfred.designtechie.com/email/alfred.png";
 
 export const OTP_EMAIL_SUBJECT = "Your Alfred sign-in code";
 

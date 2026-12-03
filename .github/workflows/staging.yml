@@ -147,7 +147,8 @@ jobs:
       # Vercel keeps staging behind its sign-in; the project's bypass secret
       # (the one in the staging secret link) lets the check through. Signed
       # out, the chat API answers 401, and the health check answers 200 only
-      # when the database is reachable and up to date.
+      # when the database is reachable and up to date and sign-up is invite-only
+      # (the invite trigger is on auth.users and Supabase's own sign-up is off).
       - name: Check staging
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

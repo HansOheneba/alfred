@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { GenerateLinkParams, GenerateLinkResponse } from "@supabase/auth-js";
 
@@ -104,3 +104,13 @@ function link(code: string, verificationType: "magiclink" | "signup"): GenerateL
     error: null,
   } as GenerateLinkResponse;
 }
+
+describe("the picture in every email", () => {
+  it("comes from the live app even on staging, which mail apps can't get past Vercel's sign-in", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_ALFRED_APP_URL", "https://app.alfred-staging.designtechie.com");
+    const { ALFRED_EMAIL_AVATAR_URL: staging } = await import("@/lib/email/otp-template");
+    expect(staging).toBe("https://app.alfred.designtechie.com/email/alfred.png");
+    vi.unstubAllEnvs();
+  });
+});
