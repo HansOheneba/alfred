@@ -40,3 +40,4 @@ export function createArchive(input: {
   exportedAt?: string;
 }): Promise<Uint8Array>;
 export function readArchive(bytes: Uint8Array | ArrayBuffer): Promise<Archive>;
+export function zipFiles(entries: [string, Uint8Array][]): Uint8Array;

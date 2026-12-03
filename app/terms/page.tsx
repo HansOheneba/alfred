@@ -13,7 +13,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>Alfred is in a closed beta. You need an invite to make an account, and it’s free while the beta lasts.</p>
-        <p>Because it’s a beta, things will change. Features may be added, changed or taken away, and Alfred may sometimes be slow or unavailable. We may end the beta. If we do, we’ll tell you first and give you time to download your payments.</p>
+        <p>Because it’s a beta, things will change. Features may be added, changed or taken away, and Alfred may sometimes be slow or unavailable. We may end the beta. If we do, we’ll tell you first and give you time to download your data.</p>
         <p>We won’t charge you for anything without asking you first.</p>
       </>
     ),
@@ -40,7 +40,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Your data",
-    body: <p>What you log is yours. You let {OPERATOR} store it and process it only to run Alfred for you, as the <a href="/privacy">Privacy page</a> explains. You can download your payments or delete your data from Settings at any time.</p>,
+    body: <p>What you log is yours. You let {OPERATOR} store it and process it only to run Alfred for you, as the <a href="/privacy">Privacy page</a> explains. You can download your data, delete it, or close your account from Settings at any time.</p>,
   },
   {
     title: "Using Alfred fairly",
@@ -60,8 +60,8 @@ const SECTIONS: LegalSection[] = [
     title: "Stopping",
     body: (
       <>
-        <p>You can stop using Alfred whenever you like. Delete your data from Settings, or email <ContactLink /> to close your account.</p>
-        <p>We may pause or close an account that breaks these terms. Unless it’s urgent or the law stops us, we’ll tell you why and give you a chance to download your payments first.</p>
+        <p>You can stop using Alfred whenever you like. Close your account from your profile in Settings, and everything in it goes.</p>
+        <p>We may pause or close an account that breaks these terms. Unless it’s urgent or the law stops us, we’ll tell you why and give you a chance to download your data first.</p>
       </>
     ),
   },

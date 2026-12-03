@@ -269,6 +269,13 @@ export function AuthForm({ mode, returnTo, preview }: {
     );
   }
 
+  // Signing in with Google can make an account, so both screens say what people agree to.
+  const agree = (
+    <p className="auth-agree">
+      By continuing, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a>.
+    </p>
+  );
+
   return (
     <AuthScreen>
       <div key={method} className="auth-swap">
@@ -307,6 +314,7 @@ export function AuthForm({ mode, returnTo, preview }: {
             <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("code")}>
               Use an email code instead
             </button>
+            {agree}
           </form>
         ) : (
           <form className="auth-form" onSubmit={onRequestCode} aria-busy={busy}>
@@ -316,16 +324,12 @@ export function AuthForm({ mode, returnTo, preview }: {
               {busy ? <Spinner className="size-4" /> : "Send me a code"}
             </button>
             {google}
-            {signUp ? (
-              <p className="auth-agree">
-                By continuing, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a>.
-              </p>
-            ) : null}
             {signUp ? null : (
               <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("password")}>
                 Sign in with a password
               </button>
             )}
+            {agree}
           </form>
         )}
       </div>

@@ -16,7 +16,7 @@ set search_path = public
 as $$
 begin
   insert into public.profiles (id, preferred_name, terms_version, terms_accepted_at)
-  values (new.id, coalesce(new.raw_user_meta_data ->> 'preferred_name', ''), '2026-12-02', now())
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'preferred_name', ''), '2026-12-03', now())
   on conflict (id) do nothing;
   insert into public.telegram_accounts (owner_id)
   values (new.id)

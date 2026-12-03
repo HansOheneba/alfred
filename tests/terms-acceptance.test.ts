@@ -19,14 +19,16 @@ describe("agreeing to the Terms and Privacy", () => {
     expect(markup).toContain('href="/privacy"');
   });
 
-  it("leaves Welcome back as it was", () => {
-    const markup = renderToStaticMarkup(createElement(AuthForm, { mode: "sign-in" }));
-    expect(markup).not.toContain("you agree to the");
+  it("says so on Welcome back too, after the other way to sign in, on both the code and password screens", () => {
+    const code = renderToStaticMarkup(createElement(AuthForm, { mode: "sign-in" }));
+    expect(code.indexOf("you agree to the")).toBeGreaterThan(code.indexOf("Sign in with a password"));
+    const password = renderToStaticMarkup(createElement(AuthForm, { mode: "sign-in", preview: { screen: "credentials", method: "password", email: "ama@example.com", code: "" } }));
+    expect(password.indexOf("you agree to the")).toBeGreaterThan(password.indexOf("Use an email code instead"));
   });
 
   it("shows the version's day as the pages' Last updated date", () => {
-    expect(LEGAL_VERSION).toBe("2026-12-02");
-    expect(LEGAL_UPDATED).toBe("2 December 2026");
+    expect(LEGAL_VERSION).toBe("2026-12-03");
+    expect(LEGAL_UPDATED).toBe("3 December 2026");
   });
 
   it("records the version and time on every new profile, and nothing on older ones", async () => {

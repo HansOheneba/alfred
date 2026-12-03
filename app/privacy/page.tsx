@@ -14,8 +14,10 @@ const SECTIONS: LegalSection[] = [
       <ul>
         <li><b>Your account.</b> Your email address, and your password if you set one. If you sign in with Google, the name and email on your Google account.</li>
         <li><b>What you tell Alfred when you start.</b> Your name, currency and time zone, roughly what you earn, where you keep your money and what you’re saving for.</li>
-        <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
+        <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, investments, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
         <li><b>Your reminders and notifications.</b> When you want check-ins, and the devices you turn notifications on for.</li>
+        <li><b>Feedback you send.</b> What you write, up to three screenshots, and which browser you used.</li>
+        <li><b>When you agreed to these pages.</b> The day you made your account and which version of this page and the Terms you agreed to.</li>
         <li><b>The waitlist.</b> If you join it, your email and the day you joined.</li>
       </ul>
     ),
@@ -32,26 +34,47 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
-    title: "Who else sees it",
-    body: <p>A few companies help run Alfred: one stores your data, one hosts the app, an AI model reads your messages to write Alfred’s replies, and an email service sends your sign-in codes. Each only gets what it needs for that job.</p>,
+    title: "Who helps run Alfred",
+    body: (
+      <>
+        <p>These companies handle your data for us, each only for its own job:</p>
+        <ul>
+          <li><b>Supabase</b> stores your account and everything in it, in Ireland.</li>
+          <li><b>Vercel</b> runs the app, in Ireland.</li>
+          <li><b>Anthropic</b>, in the USA. Its AI model, Claude, reads your messages and photos to write Alfred’s replies.</li>
+          <li><b>Resend</b>, a US company, sends Alfred’s emails: sign-in codes, invites, and your feedback to our team.</li>
+          <li><b>Google</b>, only if you sign in with Google. It tells us your name and email.</li>
+          <li><b>Your phone or browser’s notification service</b>, only if you turn notifications on. Notifications never include amounts or what you bought.</li>
+        </ul>
+        <p>Because Anthropic and Resend are in the USA, some of your data is handled there.</p>
+      </>
+    ),
+  },
+  {
+    title: "What our team sees",
+    body: <p>A small team at {OPERATOR} can see the waitlist, feedback you send with its screenshots, and how often each account uses Alfred’s AI model. We don’t read your chats or records unless you ask us to help with something or the law requires it.</p>,
   },
   {
     title: "How long it’s kept",
     body: (
-      <>
-        <p>Your records and chats stay until you delete them or close your account. Sign-in codes stop working after an hour. If you’re on the waitlist, your email stays there until you get your invite or ask us to remove it.</p>
-        <p>After you delete something, copies can stay in our database backups for a short while before they’re overwritten.</p>
-      </>
+      <ul>
+        <li>Your records, chats and feedback stay until you delete them or close your account.</li>
+        <li>When you close your account, everything goes, including your feedback and screenshots. We keep only a count of how much the AI model was used, with nothing to link it back to you.</li>
+        <li>Sign-in codes stop working after an hour.</li>
+        <li>If you join the waitlist, your email stays on it until you ask us to remove it.</li>
+        <li>The companies above can keep short-lived copies, like backups and error logs, for a little while before they’re wiped.</li>
+      </ul>
     ),
   },
   {
     title: "What you can do",
     body: (
       <ul>
-        <li><b>Download your payments</b> as a spreadsheet from Settings.</li>
+        <li><b>Download your data</b> from Settings: everything above, as spreadsheets.</li>
         <li><b>Change your details</b>, like your name, email, password or currency, in Settings.</li>
         <li><b>Delete your data</b> from Settings. Every payment, budget, investment and chat goes for good. Your account and settings stay, so you can start fresh.</li>
-        <li><b>Close your account</b>, see everything we hold about you, or come off the waitlist by emailing <ContactLink />. We’ll reply within 30 days.</li>
+        <li><b>Close your account</b> from your profile in Settings. Your account and everything in it go for good.</li>
+        <li><b>Ask us anything</b> about your data, or come off the waitlist, by emailing <ContactLink />. We’ll reply within 30 days.</li>
       </ul>
     ),
   },

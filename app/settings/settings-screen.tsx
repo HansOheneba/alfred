@@ -126,7 +126,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       </Group>
 
       <Group title="Your data">
-        <Row own="download" label="Download my data" href="/api/export" download />
+        <Row own="download" label="Download my data" href="/api/account/export" download />
         <Row icon="info" label="Help and feedback" onClick={() => setScreen("feedback")} />
         <li>
           <form action="/api/sign-out" method="post">
