@@ -16,8 +16,7 @@ describe("otp email", () => {
 
   it("puts only the numeric code in the message", async () => {
     const message = await otpEmail("12<3456>");
-    expect(message.subject).toBe("Your Alfred sign-in code");
-    expect(message.subject).not.toContain("123456");
+    expect(message.subject).toBe("123456 is your Alfred sign-in code");
     expect(message.text).toContain("123456");
     expect(message.text).not.toContain("12<3456>");
     expect(message.html).toContain("123456");
@@ -44,6 +43,14 @@ describe("otp email", () => {
     const message = await otpEmail("42247789");
     expect(message.html).toMatch(/>42247789</);
     expect(otpExpiryLine("10 minutes")).toBe("Works for the next 10 minutes.");
+  });
+
+  it("keeps the code readable in Gmail's dark mode: white digits on a purple panel Gmail can't flip", async () => {
+    const message = await otpEmail("42247789");
+    const panel = message.html.slice(message.html.indexOf('class="alfred-code-panel"'));
+    expect(panel).toMatch(/^[^>]*background-image:linear-gradient\(#6941c6, #6941c6\)/);
+    expect(panel).toMatch(/class="alfred-code"[^>]*color:#ffffff/);
+    expect(panel.slice(0, panel.indexOf("42247789"))).toContain("gmail-difference");
   });
 
   it("sends through the Resend API and keeps the key in the header", async () => {

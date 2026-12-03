@@ -84,6 +84,13 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
   const [find, setFind] = useState("");
   const { phase, leave } = useLeave(onDone);
   const locked = phase !== "";
+  const foot = useRef<HTMLDivElement>(null);
+  // A pick from search swaps the list back, so bring Continue into view.
+  const choose = (code: string) => {
+    const fromSearch = searching;
+    setPicked(code); setSearching(false); setFind("");
+    if (fromSearch) requestAnimationFrame(() => foot.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
   const all = useMemo(() => {
     return allCurrencies(COMMON_CURRENCIES).map((code) => ({ code, name: capitalised(currencyName(code)) }));
   }, []);
@@ -104,7 +111,7 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
         const on = picked === item.code;
         return (
           <button key={item.code} type="button" className={`choice${on ? " sel" : ""}`} style={{ animationDelay: `${80 + i * 70}ms` }} role="radio" aria-checked={on} disabled={locked}
-            onClick={() => { setPicked(item.code); setSearching(false); setFind(""); }}>
+            onClick={() => choose(item.code)}>
             {flagFor(item.code) ? <span className="tile sym flag" aria-hidden="true">{flagFor(item.code)}</span> : <span className="tile sym">{item.code}</span>}
             <span className="txt"><div className="l">{item.name}</div><div className="s">{item.code}</div></span>
             <span className="mark tick" aria-hidden="true"><Icon name="check" /></span>
@@ -117,7 +124,7 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
           <span className="txt"><div className="l">Another currency</div></span>
         </button>
       ) : null}
-      <div className="foot">
+      <div ref={foot} className="foot">
         <button type="button" className="btn primary" disabled={locked || searching} onClick={() => void leave({ code: picked, label: capitalised(currencyName(picked)) }, 380)}>Continue</button>
       </div>
     </div>
@@ -270,7 +277,6 @@ export function NamePicker({ initial, onDone }: { initial: string; onDone: (name
         <input autoFocus value={name} maxLength={80} autoComplete="given-name" autoCapitalize="words" placeholder="Your name" onChange={(event) => setName(event.target.value)} />
       </label>
       <div className="foot">
-        <button type="button" className="skip" disabled={gone} onClick={() => void finish("")}>Skip</button>
         <button type="submit" className="btn primary" disabled={!name.trim() || gone}>Continue</button>
       </div>
     </form>

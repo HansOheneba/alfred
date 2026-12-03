@@ -70,8 +70,18 @@ describe("homeScreenGuide", () => {
 
   it("sends Safari 26 through ••• and older Safari straight to Share", () => {
     const safari26 = UA.iosSafari.replace("Version/18.5", "Version/26.1");
-    expect(plain(homeScreenGuide("ios-safari", safari26))).toEqual(["Tap ••• then Share", "Choose Add to Home Screen", "Tap Add"]);
-    expect(plain(homeScreenGuide("ios-safari", UA.iosSafari))).toEqual(["Tap Share", "Choose Add to Home Screen", "Tap Add"]);
+    expect(plain(homeScreenGuide("ios-safari", safari26))).toEqual(["Tap ••• then Share", "Scroll down and choose Add to Home Screen", "Tap Add"]);
+    expect(plain(homeScreenGuide("ios-safari", UA.iosSafari))).toEqual(["Tap Share", "Scroll down and choose Add to Home Screen", "Tap Add"]);
+  });
+
+  it("shows iPhone's share sheet rising from the bottom, with Add to Home Screen further down it", () => {
+    for (const browser of ["ios-safari", "ios-chrome", "ios-firefox", "ios-edge", "ios-other"] as const) {
+      const guide = homeScreenGuide(browser);
+      expect(guide.sheet).toBe("share");
+      expect(plain(guide)[1]).toBe("Scroll down and choose Add to Home Screen");
+    }
+    expect(plain(homeScreenGuide("ios-chrome"))[0]).toBe("Tap Share by the address");
+    expect(homeScreenGuide("android-chrome").sheet).toBeUndefined();
   });
 
   it("uses each Android browser's own menu", () => {

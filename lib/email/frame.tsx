@@ -29,7 +29,6 @@ export const emailColor = {
   accentDeep: "#53389e",
   onAccent: "#ffffff",
   onAccentSoft: "#e4dafb",
-  codePanel: "#f3effd",
 } as const;
 
 /**
