@@ -165,25 +165,38 @@ export async function sendWebPush(
   finally { clearTimeout(timer); }
 }
 
+/** The comeback ladder's buttons, and what "Log \u2026 again" sends to Alfred. `gentle` lets the notification go when dismissed. */
+export type CheckinExtras = { actions: { action: string; title: string }[]; say?: string; gentle?: boolean; letter?: boolean };
+
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+const CHECKIN_ACTIONS = new Set(["log", "nothing", "again", "later", "fewer", "time", "keep", "quiet"]);
+
+function checkedExtras(extras: CheckinExtras): CheckinExtras {
+  const actions = extras.actions.slice(0, 2);
+  if (actions.some((item) => !CHECKIN_ACTIONS.has(item.action) || !item.title || item.title.length > 40 || CONTROL_CHARACTERS.test(item.title))) throw new Error("Invalid check-in action.");
+  if (extras.say !== undefined && (!extras.say.trim() || extras.say.length > 80 || CONTROL_CHARACTERS.test(extras.say))) throw new Error("Invalid check-in log text.");
+  return { actions, ...(extras.say ? { say: extras.say.trim() } : {}), ...(extras.gentle ? { gentle: true } : {}), ...(extras.letter ? { letter: true } : {}) };
+}
+
 /** Check-in text is server-written; still, only plain short text goes in a push. */
 /** `open` (Won't let go) makes a tap open the full-screen check-in instead of Chat. */
-export function checkinPayload(text: string, title = "Check-in", open = false) {
+export function checkinPayload(text: string, title = "Check-in", open = false, extras?: CheckinExtras) {
   const clean = text.trim();
-  if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid check-in text.");
-  if (!title || title.length > 40 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(title)) throw new Error("Invalid check-in title.");
+  if (!clean || clean.length > 180 || CONTROL_CHARACTERS.test(clean)) throw new Error("Invalid check-in text.");
+  if (!title || title.length > 40 || CONTROL_CHARACTERS.test(title)) throw new Error("Invalid check-in title.");
   return {
     web_push: 8030,
     kind: "checkin" as const,
-    checkin: open ? { text: clean, title, open: true } : { text: clean, title },
+    checkin: { text: clean, title, ...(open ? { open: true } : {}), ...(extras ? checkedExtras(extras) : {}) },
     // iPhone adds "from Alfred" under the title, so the title says what this is instead.
-    notification: { title, body: clean, navigate: DASHBOARD_URL + (open ? "/chat?checkin=open" : "/chat"), silent: false, tag: "alfred-checkin" },
+    notification: { title, body: clean, navigate: DASHBOARD_URL + (open ? "/chat?checkin=open" : "/chat"), silent: false, tag: extras?.letter ? "alfred-weekly" : "alfred-checkin" },
   };
 }
 
 /** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
-export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string, open = false): Promise<Response> {
+export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string, open = false, extras?: CheckinExtras): Promise<Response> {
   // The next round replaces it within 15 minutes, so an older one is never worth delivering.
-  return sendPlainPush(subscription, config, () => checkinPayload(text, title, open), { TTL: "1800", Urgency: "high", Topic: "alfred-checkin" }, fetcher);
+  return sendPlainPush(subscription, config, () => checkinPayload(text, title, open, extras), { TTL: "1800", Urgency: "high", Topic: extras?.letter ? "alfred-weekly" : "alfred-checkin" }, fetcher);
 }
 
 /** A budget alert is server-written plain text, one per budget and kind. */

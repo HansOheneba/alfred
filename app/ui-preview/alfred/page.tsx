@@ -12,6 +12,7 @@ import type { ThreadMessage } from "@/lib/accounts/thread";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { Ledger, LedgerBudget } from "@/lib/web/ledger";
 import { helpText } from "@/lib/telegram/messages";
+import { weeklyLetter, type WeeklyLetter } from "@/lib/reminders/comeback";
 
 const message = (id: string, role: ThreadMessage["role"], text: string, createdAt: string, extra: Partial<ThreadMessage> = {}): ThreadMessage => ({ id, role, text, channel: "web", createdAt, clientId: null, ...extra });
 const row = (id: string, date: string, type: LedgerRow["type"], minor: number, category: string, description: string): LedgerRow =>
@@ -28,9 +29,16 @@ const ledger: Ledger = {
   bank: { connected: false, lastUsedAt: null, lastEmptyAt: null, accountNames: [], needsLabel: [], balances: [] },
 };
 
+/** The Sunday letter as it lands in chat, with "start fresh" under a quiet week. */
+const letterMessages = (letter: WeeklyLetter): ThreadMessage[] => [
+  message("w1", "assistant", letter.intro, "2026-12-13T19:00:00.000Z", { weekly: { card: letter.card } }),
+  ...(letter.followUp ? [message("w2", "assistant", letter.followUp, "2026-12-13T19:00:01.000Z", { weekly: { fresh: true } })] : []),
+];
+
 /** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
  *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
  *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=suggest shows Alfred suggesting a budget; ?state=confirm has a question waiting for Confirm or Cancel;
+ *  ?state=week is the Sunday letter after a quiet week, ?state=busy-week after a week with spends;
  *  ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity (or home, budgets) is chat opened from that tab's Tell Alfred button. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
@@ -65,7 +73,10 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
     message("g2", "assistant", "Recorded: GHS 45.00 — Food\nToday · Expense", "2026-11-29T08:02:02.000Z"),
     // Alfred's budget suggestion from a week of real spending, in their currency.
     message("g3", "assistant", suggestionText("Food", 350_000, currency, 85_000), "2026-11-29T08:02:05.000Z", { budgetOffer: { category: "Food", minor: 350_000, currency, open: true } }),
-  ] : state === "confirm" ? [
+  ] : state === "week" || state === "busy-week" ? letterMessages(weeklyLetter({
+    sunday: "2026-12-13", currency, logged: state === "week" ? 0 : 12, daysCheckedIn: 23, leftMinor: 124_000,
+    comingUp: { name: "Rent", minor: 90_000, currency, date: "2027-01-01" },
+  })) : state === "confirm" ? [
     message("c1", "user", "delete the okada one", "2026-11-29T08:02:00.000Z"),
     message("c2", "assistant", "Remove Okada (GH₵7.00, 29 Nov 2026)?\nThis removes it from your records and totals.", "2026-11-29T08:02:02.000Z", { actionId: "study-confirm" }),
   ] : state === "log" ? [

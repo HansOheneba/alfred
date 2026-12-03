@@ -11,16 +11,16 @@ import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   return (
     <Suspense fallback={<AppShell current="settings" name=""><SettingsSkeleton /></AppShell>}>
-      <SettingsContent />
+      <SettingsContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SettingsContent() {
+async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
@@ -42,10 +42,11 @@ async function SettingsContent() {
     );
   }
   // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, cookieStore] = await Promise.all([
+  const [strength, budgetAlerts, cookieStore, { open }] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
     loadBudgetAlerts(database, account.userId).catch(() => true),
     cookies(),
+    searchParams,
   ]);
   return (
     <AppShell current="settings" ownerId={account.userId} name={account.profile.preferredName.trim()}>
@@ -57,6 +58,8 @@ async function SettingsContent() {
         strength={strength}
         budgetAlerts={budgetAlerts}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
+        // "Different time" on a check-in opens Reminders straight away.
+        start={open === "notifications" ? "notifications" : undefined}
       />
     </AppShell>
   );

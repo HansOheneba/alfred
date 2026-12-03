@@ -143,7 +143,7 @@ describe("reproducible all-page source-read benchmark", () => {
       ["/chat", () => ChatPage({ searchParams: Promise.resolve({}) }), "chat"],
       ["/dashboard", () => DashboardPage(), "dashboard"],
       ["/accounts", () => AccountsPage(), "accounts"],
-      ["/settings", () => SettingsPage(), "settings"],
+      ["/settings", () => SettingsPage({ searchParams: Promise.resolve({}) }), "settings"],
     ] as const) it(`${route} at ${rttMs}ms synthetic RTT`, async () => {
       await simulate(route, rttMs, async () => {
         const start = Date.now(), shell = page(), shellConstructionMs = Date.now() - start;

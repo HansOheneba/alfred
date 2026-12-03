@@ -9,6 +9,7 @@ const notices = {
   checkin: { title: 'Check-in', body: 'What did you spend today?', path: '/chat' },
   budget: { title: 'Budget', body: 'One of your budgets is nearly used up.', path: '/budgets' },
 };
+const CHECKIN_ACTIONS = ['log', 'nothing', 'again', 'later', 'fewer', 'time', 'keep', 'quiet'];
 function plainText(text) {
   return typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? text.trim() : null;
 }
@@ -55,6 +56,7 @@ self.addEventListener('push', event => {
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
   let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, checkinOpen = false, budget = null;
+  let checkinActions = null, checkinSay = null, checkinGentle = false, checkinLetter = false;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -63,7 +65,20 @@ self.addEventListener('push', event => {
       const text = supplied.message.text;
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
     }
-    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') { checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; checkinOpen = supplied.checkin.open === true; }
+    if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') {
+      checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; checkinOpen = supplied.checkin.open === true;
+      // The comeback ladder names its own buttons, from a fixed set.
+      if (Array.isArray(supplied.checkin.actions)) {
+        checkinActions = supplied.checkin.actions.slice(0, 2).flatMap(item => {
+          const label = item && plainText(item.title);
+          return item && CHECKIN_ACTIONS.includes(item.action) && label && label.length <= 40 ? [{ action: item.action, title: label }] : [];
+        });
+      }
+      const say = plainText(supplied.checkin.say);
+      checkinSay = say && say.length <= 80 ? say : null;
+      checkinGentle = supplied.checkin.gentle === true;
+      checkinLetter = supplied.checkin.letter === true;
+    }
     if (supplied.kind === 'budget' && supplied.budget && typeof supplied.budget === 'object') {
       const id = typeof supplied.budget.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(supplied.budget.id) ? supplied.budget.id : null;
       budget = { id, text: plainText(supplied.budget.text) };
@@ -79,6 +94,14 @@ self.addEventListener('push', event => {
     }
   } catch {}
   const notice = notices[kind];
+  if (kind === 'checkin' && (checkinGentle || checkinLetter)) {
+    // The comeback ladder and the Sunday letter: one gentle notification, with its own buttons.
+    event.waitUntil(self.registration.showNotification(checkinTitle || notice.title, {
+      body: checkin || notice.body, data: { kind, ...(checkinSay ? { say: checkinSay } : {}) },
+      tag: checkinLetter ? 'alfred-weekly' : 'alfred-checkin', actions: checkinActions || [],
+    }));
+    return;
+  }
   if (kind === 'checkin') {
     // Each round replaces the last and buzzes again, and stays until they act on it.
     event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification(checkinTitle || notice.title, {
@@ -109,8 +132,20 @@ self.addEventListener('notificationclick', event => {
     }).then(response => { if (response.ok) return setBadge(false); }, () => {}));
     return;
   }
-  // Won't let go: a tap opens the full-screen check-in, which they must answer.
-  const target = kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId);
+  // "Later" and "Go quiet" need nothing more than closing it.
+  if (kind === 'checkin' && (event.action === 'later' || event.action === 'quiet')) return;
+  if (kind === 'checkin' && (event.action === 'fewer' || event.action === 'keep')) {
+    event.waitUntil(fetch('/api/checkins', {
+      method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answer: event.action === 'keep' ? 'resume' : 'fewer' }),
+    }).then(() => {}, () => {}));
+    return;
+  }
+  const say = plainText(event.notification.data?.say);
+  // "Log … again" sends it to Alfred in chat, where it gets its Confirm card like any log.
+  const target = kind === 'checkin' && event.action === 'again' && say ? '/chat?tap=1&say=' + encodeURIComponent(say)
+    : kind === 'checkin' && event.action === 'time' ? '/settings?open=notifications'
+    // Won't let go: a tap opens the full-screen check-in, which they must answer.
+    : kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId);
   event.waitUntil((async () => {
     const href = new URL(target, self.location.origin).href;
     let windows = [];
