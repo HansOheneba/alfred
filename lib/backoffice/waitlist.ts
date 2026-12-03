@@ -14,7 +14,7 @@ export type WaitlistRow = {
 export const WAITLIST_ROWS = `select w.email, w.created_at, w.invited_at, w.account_created_at, w.declined_at, w.declined_email_sent_at,
     coalesce((select case when l.kind = 'let_in_many' then coalesce(l.detail -> 'unsent' ? w.email, false) else l.detail ->> 'emailed' = 'false' end
       from public.team_log l
-      where (l.kind in ('let_in', 'sent_again', 'invited') and l.subject = w.email) or (l.kind = 'let_in_many' and l.detail -> 'emails' ? w.email)
+      where (l.kind in ('let_in', 'sent_again', 'reminded', 'invited') and l.subject = w.email) or (l.kind = 'let_in_many' and l.detail -> 'emails' ? w.email)
       order by l.created_at desc limit 1), false) as unsent
   from public.waitlist w
   order by coalesce(w.account_created_at, w.invited_at, w.declined_at, w.created_at) desc, w.email`;
