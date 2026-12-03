@@ -114,11 +114,11 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome", b
       await say(["Hi, I'm Alfred. A few quick questions and you're set."], 700);
       await say(["First, what should Alfred ", { strong: "call you" }, "?"], 600);
       const called = await ask<string>("name");
-      await you(called || "Skip");
+      await you(called);
       setName(called);
 
       setStep(2);
-      await say([called ? `Nice to meet you, ${called}. Which money do you use ` : "No problem. Which money do you use ", { strong: "day to day" }, "?"], 600);
+      await say([`Nice to meet you, ${called}. Which money do you use `, { strong: "day to day" }, "?"], 600);
       const chosen = await ask<CurrencyAnswer>("currency");
       await you(chosen.label);
       setMoney(chosen.code);

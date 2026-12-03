@@ -277,7 +277,6 @@ export function NamePicker({ initial, onDone }: { initial: string; onDone: (name
         <input autoFocus value={name} maxLength={80} autoComplete="given-name" autoCapitalize="words" placeholder="Your name" onChange={(event) => setName(event.target.value)} />
       </label>
       <div className="foot">
-        <button type="button" className="skip" disabled={gone} onClick={() => void finish("")}>Skip</button>
         <button type="submit" className="btn primary" disabled={!name.trim() || gone}>Continue</button>
       </div>
     </form>

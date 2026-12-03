@@ -377,8 +377,6 @@
 .alfred-onboarding .name-input input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .alfred-onboarding .choices.name-field .foot{display:flex;align-items:center;gap:12px;border-top:0}
 .alfred-onboarding .choices.name-field .foot .btn{flex:1}
-.alfred-onboarding .choices.name-field .skip{flex:none;padding:0 12px;height:48px;border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
-.alfred-onboarding .choices.name-field .skip:hover{color:var(--ink)}
 
 /* Web: the whole window, Alfred in the corner, the chat in a 640px column and the other screens in a 390px one. */
 .alfred-onboarding .brand{display:none}
