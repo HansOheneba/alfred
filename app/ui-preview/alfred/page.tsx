@@ -68,6 +68,9 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   ] : state === "confirm" ? [
     message("c1", "user", "delete the okada one", "2026-11-29T08:02:00.000Z"),
     message("c2", "assistant", "Remove Okada (GH₵7.00, 29 Nov 2026)?\nThis removes it from your records and totals.", "2026-11-29T08:02:02.000Z", { actionId: "study-confirm" }),
+  ] : state === "log" ? [
+    message("l1", "user", "dinner 60", "2026-11-29T08:02:00.000Z"),
+    message("l2", "assistant", "Save this?\nSpent: GH₵60.00 · Food · Dinner · 29 Nov 2026", "2026-11-29T08:02:02.000Z", { actionId: "study-log" }),
   ] : state === "problems" ? [
     message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
     message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),

@@ -125,7 +125,7 @@ describe("Alfred conversation", () => {
     });
     await runUpdate(textUpdate(3, 42, "I spent 200 on food yesterday"), deps);
     // Every log asks first, and nothing is saved until Confirm.
-    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵200.00 · Food · 10 Oct 2026\n\nConfirm or cancel.");
+    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵200.00 · Food · 10 Oct 2026");
     await runUpdate(tap(5, "c:actionid0001"), deps);
     expect(telegram.edits.at(-1)?.text).toContain("Recorded: GH₵200.00 — Food");
     expect(telegram.edits.at(-1)?.text).toContain("GH₵200.00.");
@@ -145,7 +145,7 @@ describe("Alfred conversation", () => {
       ],
     });
     await runUpdate(textUpdate(4, 42, "I received 500 salary"), deps);
-    expect(telegram.sent[1]?.text).toBe("Save this?\nMoney in: GH₵500.00 · Salary · 11 Oct 2026\n\nConfirm or cancel.");
+    expect(telegram.sent[1]?.text).toBe("Save this?\nMoney in: GH₵500.00 · Salary · 11 Oct 2026");
     await runUpdate(tap(6, "c:actionid0002"), deps);
     expect(telegram.edits.at(-1)?.text).toBe("Recorded: GH₵500.00 — Salary\nIncome · Today");
   });

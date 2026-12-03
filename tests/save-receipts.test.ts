@@ -151,7 +151,8 @@ describe("the log card", () => {
     const { next, active } = setup();
     const card = await save(next(), over, explicit);
     expect(card.kind).toBe("confirm");
-    expect(card.text).toMatch(/Confirm or cancel\.$/);
+    expect(card.text).toMatch(/^Save this\?\nSpent: /);
+    expect(card.text).not.toContain("Confirm or cancel");
     expect(await active()).toEqual([]);
   });
 

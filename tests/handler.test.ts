@@ -45,7 +45,7 @@ describe("telegram handler", () => {
     expect(interpret.calls).toBe(0);
     // Nothing is saved until Confirm, and the repeated delivery gets the same card, not a second one.
     expect(await store.listTransactions("42")).toHaveLength(0);
-    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵45.00 · Food · Lunch · 11 Oct 2026\n\nConfirm or cancel.");
+    expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵45.00 · Food · Lunch · 11 Oct 2026");
     expect(telegram.sent[0]?.buttons?.[0]?.callbackData).toBe("c:actionid1234");
     expect(telegram.sent[1]?.text).toBe(telegram.sent[0]?.text);
 

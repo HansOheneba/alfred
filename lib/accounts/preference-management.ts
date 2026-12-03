@@ -200,7 +200,7 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
     const before = payload.expected.values as Record<string, unknown>;
     const changes = Object.entries(payload.changes).filter(([key, value]) => value !== before[key]);
     if (!changes.length) return { kind: "text", text: "Those settings already match. Nothing was changed." };
-    const text = ["Change these settings?", ...changes.map(([key, value]) => `${labels[key]}: ${formatValue(before[key])} → ${formatValue(value)}`), note, "", "Confirm or cancel."].filter(line => line !== "").join("\n");
+    const text = ["Change these settings?", ...changes.map(([key, value]) => `${labels[key]}: ${formatValue(before[key])} → ${formatValue(value)}`), note].filter(line => line !== "").join("\n");
     if (text.length > 3800) return { kind: "text", text: "That exact before-and-after review is too long for one chat confirmation. Please make this change in Settings so you can review the full values. Nothing was changed." };
     return saveConfirmation(ctx, text, payload);
   } catch { return { kind: "text", text: unavailable }; }
