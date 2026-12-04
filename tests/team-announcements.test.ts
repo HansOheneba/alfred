@@ -1,9 +1,20 @@
 import { createECDH, generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
+vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
+
+import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
+import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
+import { toThreadMessage } from "@/lib/accounts/thread";
 
 import { pushPlatform } from "@/lib/notifications/platform";
+import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
 import { announcementPayload, encryptedBody, sendAnnouncementPush, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
@@ -71,7 +82,8 @@ describe("an announcement on the phone", () => {
 
   it("still shows as Alfred's message on a phone whose worker predates announcements", async () => {
     const worker = await pushWorker();
-    const { announcement: _ignored, ...older } = announcementPayload(announcement);
+    const older: Record<string, unknown> = { ...announcementPayload(announcement) };
+    delete older.announcement;
     await worker.push(older);
     expect(worker.shown[0]).toMatchObject({ title: "New message", options: { body: announcement.text } });
     await worker.tap(0);
@@ -99,5 +111,35 @@ describe("an announcement on the phone", () => {
     expect(response.status).toBe(201);
     expect(calls[0].url).toBe("https://web.push.apple.com/synthetic-no-send");
     expect(calls[0].headers).toMatchObject({ TTL: "86400", "Content-Encoding": "aes128gcm" });
+  });
+});
+
+const AMA = "00000000-0000-4000-8000-0000000000d1";
+
+describe.skipIf(!hasPglite)("an announcement in Chat", () => {
+  let db: Database;
+  beforeAll(async () => {
+    db = await migratedDatabase();
+    await addPerson(db, AMA, "ama@example.com", "Ama");
+    await db.query("insert into public.conversations (owner_id) values ($1) on conflict do nothing", [AMA]);
+    mocks.query.mockImplementation(async (_settings: unknown, sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows);
+  }, 120_000);
+  afterAll(async () => { await db?.close(); });
+
+  it("reads back as Alfred's message with the title for its card", async () => {
+    await db.query(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
+      select id, owner_id, 'web', 'assistant', 'Your MoMo payment texts can now log themselves.', 'team_announce_x1', 'announcement:team:x1', '{"teamAnnouncement":{"title":"Something new in Alfred"}}'::jsonb
+      from public.conversations where owner_id = $1`, [AMA]);
+    const [message] = await createSupabaseMessageLog({} as never).listRecent(AMA, 5);
+    expect(message).toMatchObject({ role: "assistant", body: "Your MoMo payment texts can now log themselves.", teamAnnouncement: { title: "Something new in Alfred" } });
+    expect(toThreadMessage(message).teamAnnouncement).toEqual({ title: "Something new in Alfred" });
+  });
+
+  it("shows New, the title and the message, with nothing to press", () => {
+    const html = renderToStaticMarkup(createElement(TeamAnnouncementCard, { title: "Something new in Alfred", text: "Line one.\nLine two." }));
+    expect(html).toContain(">New<");
+    expect(html).toContain("<h2>Something new in Alfred</h2>");
+    expect(html).toContain("<p>Line one.\nLine two.</p>");
+    expect(html).not.toContain("<button");
   });
 });

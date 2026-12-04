@@ -35,7 +35,11 @@ export type ChatMessageRecord = {
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
   /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
   weekly?: WeeklyNote;
+  /** An announcement the team sent from the back office: its title over the message, in a card. */
+  teamAnnouncement?: TeamAnnouncementNote;
 };
+
+export type TeamAnnouncementNote = { title: string };
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
 
