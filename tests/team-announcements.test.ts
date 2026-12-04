@@ -128,7 +128,7 @@ describe.skipIf(!hasPglite)("an announcement in Chat", () => {
 
   it("reads back as Alfred's message with the title for its card", async () => {
     await db.query(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
-      select id, owner_id, 'web', 'assistant', 'Your MoMo payment texts can now log themselves.', 'team_announce_x1', 'announcement:team:x1', '{"teamAnnouncement":{"title":"Something new in Alfred"}}'::jsonb
+      select id, owner_id, 'web', 'assistant', 'Your MoMo payment texts can now log themselves.', 'team_announce_x1', 'announcement:team', '{"teamAnnouncement":{"title":"Something new in Alfred"}}'::jsonb
       from public.conversations where owner_id = $1`, [AMA]);
     const [message] = await createSupabaseMessageLog({} as never).listRecent(AMA, 5);
     expect(message).toMatchObject({ role: "assistant", body: "Your MoMo payment texts can now log themselves.", teamAnnouncement: { title: "Something new in Alfred" } });

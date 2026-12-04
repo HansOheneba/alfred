@@ -28,3 +28,11 @@ export function listWhen(iso: string, now: Date): string {
 
 /** For a detail line: "Today, 9:14" or "2 Dec, 9:14". */
 export const fullWhen = (iso: string, now: Date) => `${dayName(iso, now)}, ${clock(iso)}`;
+
+const time12 = new Intl.DateTimeFormat("en-US", { timeZone: TEAM_TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true });
+
+/** For the Sent list: "Today, 9:12 AM", then "Yesterday" or "28 Nov". */
+export function sentWhen(iso: string, now: Date): string {
+  const name = dayName(iso, now);
+  return name === "Today" ? `Today, ${time12.format(new Date(iso))}` : name;
+}
