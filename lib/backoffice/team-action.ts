@@ -6,6 +6,7 @@ import { query } from "@/lib/supabase/connection";
 import { MARKS, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { SOURCES, type DataSource, type Source } from "@/lib/backoffice/sources";
 import { feedbackPreview, storedLog, type TeamLogWrite } from "@/lib/backoffice/team-log";
+import type { InviteKind } from "@/lib/email/invite-template";
 import { emailInvite, MARK_INVITED } from "@/lib/waitlist/invite";
 import { closeAccount } from "@/lib/accounts/close-account";
 import { teamGate } from "@/lib/waitlist/team-gate";
@@ -67,7 +68,7 @@ async function sendEmail(event: string, to: string, content: () => Promise<Email
 }
 
 /** Sends the "You're in" email, or the reminder; false when it couldn't be sent. The invite stands either way. */
-async function sendInviteEmail(email: string, appUrl: string, kind: "invite" | "reminder" = "invite"): Promise<boolean> {
+async function sendInviteEmail(email: string, appUrl: string, kind: InviteKind = "invite"): Promise<boolean> {
   const resend = readResendConfig();
   if (!resend) return false;
   const sent = await emailInvite(resend, email, fetch, appUrl, kind).catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : "unknown" }));
@@ -90,6 +91,9 @@ async function eachPaced<T>(items: T[], gapMs: number, run: (item: T) => Promise
 
 // --- Waitlist ---
 
+/** An invited row, and whether the team invited them from Settings without them joining the waitlist. */
+type StillInvited = { email: string; team_invited: boolean };
+
 /** Marks the email invited; nothing comes back when it already was (or was declined), so the email goes once. */
 export const LET_IN_BY_EMAIL = `update public.waitlist set invited_at = now()
   where email = $1 and invited_at is null and declined_at is null and account_created_at is null returning email`;
@@ -98,12 +102,19 @@ export const LET_IN_MANY = `update public.waitlist set invited_at = now()
   where email = any($1::text[]) and invited_at is null and declined_at is null and account_created_at is null returning email`;
 /** Only an invite with no account yet can be taken back; after that, signing up fails at the database. */
 export const TAKE_BACK = "update public.waitlist set invited_at = null where email = $1 and invited_at is not null and account_created_at is null returning email";
-export const STILL_INVITED = "select email from public.waitlist where email = $1 and invited_at is not null and account_created_at is null";
+/**
+ * Someone still invited with no account yet, and how they came in. Settings adds a new
+ * row and invites it in one statement, so created_at = invited_at exactly (now() holds
+ * for a whole statement); anyone who joined the waitlist was invited later than they joined.
+ */
+export const STILL_INVITED = `select email, created_at = invited_at as team_invited from public.waitlist
+  where email = $1 and invited_at is not null and account_created_at is null`;
+
 /** From Settings: on the list or not, they're in at once, unless they already are. */
 export const INVITE = `insert into public.waitlist (email, invited_at) values ($1, now())
   on conflict (email) do update set invited_at = now(), declined_at = null
   where public.waitlist.invited_at is null and public.waitlist.account_created_at is null
-  returning email`;
+  returning email, created_at = invited_at as team_invited`;
 
 /** Declining someone waiting, or taking back an invite with no account yet and declining them. */
 export const DECLINE = `update public.waitlist set declined_at = now(), invited_at = null
@@ -140,9 +151,11 @@ export const letInMany = (source: DataSource, emails: string[], gapMs = EMAIL_GA
 
 /** Settings' Invite someone: lets them in at once and sends the invite email. */
 export const invite = (source: DataSource, email: string) => teamAction<LetIn>("team_invite", source, async (_member, target) => {
-  const invited = (await query<{ email: string }>(target.settings, INVITE, [email]))[0]?.email;
-  if (!invited) return { refused: "They’re already in." };
-  const emailed = await sendInviteEmail(invited, target.appUrl);
+  const row = (await query<StillInvited>(target.settings, INVITE, [email]))[0];
+  if (!row) return { refused: "They’re already in." };
+  const invited = row.email;
+  // Someone already on the waitlist is told they're off it; anyone else, that they're invited to try Alfred.
+  const emailed = await sendInviteEmail(invited, target.appUrl, row.team_invited ? "team" : "invite");
   return { value: { email: invited, emailed }, log: { kind: "invited", email: invited, emailed } };
 });
 
@@ -182,17 +195,19 @@ export const takeBack = (source: DataSource, email: string) => teamAction<null>(
 });
 
 export const sendAgain = (source: DataSource, email: string) => teamAction<LetIn>("team_send_again", source, async (_member, { settings, appUrl }) => {
-  const invited = (await query<{ email: string }>(settings, STILL_INVITED, [email]))[0]?.email;
-  if (!invited) return { refused: "They already have an account." };
-  const emailed = await sendInviteEmail(invited, appUrl);
+  const row = (await query<StillInvited>(settings, STILL_INVITED, [email]))[0];
+  if (!row) return { refused: "They already have an account." };
+  const invited = row.email;
+  const emailed = await sendInviteEmail(invited, appUrl, row.team_invited ? "team" : "invite");
   return { value: { email: invited, emailed }, log: { kind: "sent_again", email: invited, emailed } };
 });
 
 /** Reminds someone let in, with no account yet, that their account is ready. */
 export const remind = (source: DataSource, email: string) => teamAction<LetIn>("team_remind", source, async (_member, { settings, appUrl }) => {
-  const invited = (await query<{ email: string }>(settings, STILL_INVITED, [email]))[0]?.email;
-  if (!invited) return { refused: "They already have an account." };
-  const emailed = await sendInviteEmail(invited, appUrl, "reminder");
+  const row = (await query<StillInvited>(settings, STILL_INVITED, [email]))[0];
+  if (!row) return { refused: "They already have an account." };
+  const invited = row.email;
+  const emailed = await sendInviteEmail(invited, appUrl, row.team_invited ? "team" : "reminder");
   return { value: { email: invited, emailed }, log: { kind: "reminded", email: invited, emailed } };
 });
 

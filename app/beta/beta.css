@@ -485,31 +485,29 @@
 
 /* Waitlist form */
 .beta-form { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px; }
-.beta-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 20px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-.beta-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
-.beta-field.has-error { border-color: var(--danger); box-shadow: 0 0 0 0.5px var(--danger); }
+.beta-field { display: flex; align-items: center; gap: 8px; }
 .beta-field input {
   flex: 1;
   min-width: 0;
-  height: 44px;
-  border: 0;
-  background: transparent;
+  height: 52px;
+  padding: 0 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
   outline: none;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .beta-field input::placeholder { color: var(--faint); }
-.beta-field input:focus-visible { outline: none; }
+.beta-field input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+.beta-field.has-error input { border-color: var(--danger); box-shadow: 0 0 0 0.5px var(--danger); }
+.beta-field .beta-button { height: 52px; padding: 0 24px; font-size: 16px; }
+@media (max-width: 520px) {
+  .beta-field { flex-direction: column; align-items: stretch; }
+  .beta-field input { flex: none; }
+}
 .beta-form-error { display: flex; align-items: center; gap: 8px; padding-left: 20px; font-size: 14px; line-height: 20px; font-weight: 510; color: var(--danger); }
 .beta-done {
   display: flex;
