@@ -11,7 +11,7 @@ import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } 
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
-import { SHORTCUT_FILE } from "@/lib/onboarding/balance-texts";
+import { SHORTCUT_FILE, SHORTCUT_ICLOUD_URL } from "@/lib/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -90,6 +90,22 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
       router.refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "A key could not be created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** A new key, handed straight to the shortcut by opening the Link to my account address. */
+  async function linkShortcut() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await sendJson<{ link: string }>("/api/bank/token", "POST", {});
+      setToken(null);
+      window.location.href = result.link;
+      router.refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
     } finally {
       setBusy(false);
     }
@@ -191,11 +207,15 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         </p>
         <ol className="flex flex-col gap-3 text-sm text-muted">
           <Step n={1}>
-            After approving iPhone forwarding, you can open{" "}
-            <a href={SHORTCUT_FILE} className="font-medium text-accent underline underline-offset-2">
-              the Send to Alfred shortcut
-            </a>{" "}
-            and tap <span className={em}>Add Shortcut</span>. When it asks, paste your forwarding key.
+            After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
+            <div className="mt-2 flex flex-wrap gap-2">
+              <a href={SHORTCUT_ICLOUD_URL ?? SHORTCUT_FILE} className={buttonClassName({ size: "sm" })}>
+                Add the shortcut
+              </a>
+              <Button size="sm" variant="primary" onClick={() => void linkShortcut()} disabled={busy} aria-busy={busy}>
+                Link to my account
+              </Button>
+            </div>
           </Step>
           <Step n={2}>
             Restrict the automation to the exact verified provider senders you choose. Do not use <span className={em}>Sender: Anyone</span>. If Shortcuts cannot select an exact provider label, leave that automation off.
@@ -288,7 +308,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
       <ConfirmDialog
         open={confirm === "reset"}
         title="Reset your forwarding key?"
-        body="Your current Shortcut will stop working until you paste the new key into it."
+        body="Your current Shortcut will stop working until you link it again."
         confirmLabel="Reset key"
         busy={busy}
         onConfirm={() => void createKey()}

@@ -1,31 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import type { FirstText } from "@/lib/bank/first-text";
 import { formatAmount } from "@/lib/finance/money";
-import { nextPhase, SAMPLE_TEXT_HREF, shortcutFileHref, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { linkStep, nextPhase, SAMPLE_TEXT_HREF, SHORTCUT_ICLOUD_URL, shortcutFileHref, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, watchLinked, type GuideVersion, type ShortcutStep, type TextsPhase } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
 
-export type { GuideVersion, TextsPhase };
+export type { GuideVersion, ShortcutStep, TextsPhase };
 const POLL_MS = 3000;
 
-const createKey = () => sendJson<{ token: string }>("/api/bank/token", "POST", {}).then((result) => result.token);
-
-/** Copies the key while the tap still counts: Safari takes a promise for the text, so the key can arrive after the tap. */
-function copyKey(key: Promise<string>): Promise<boolean> {
-  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-  if (!clipboard) return Promise.resolve(false);
-  const copied = typeof ClipboardItem !== "undefined" && clipboard.write
-    ? clipboard.write([new ClipboardItem({ "text/plain": key.then((text) => new Blob([text], { type: "text/plain" })) })])
-    : key.then((text) => clipboard.writeText(text));
-  return copied.then(() => true, () => false);
-}
+/** A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept. */
+const createLink = () => sendJson<{ link: string }>("/api/bank/token", "POST", {}).then((result) => result.link);
 
 const switchTestMode = (on: boolean) =>
   fetch("/api/bank/test-mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }), keepalive: true }).catch(() => undefined);
@@ -34,22 +25,24 @@ const switchTestMode = (on: boolean) =>
  * "Connect balance texts", iPhone only: add the Send to Alfred shortcut, turn on one
  * Message automation, then wait for the first text, which shows as its card.
  */
-export function BalanceTextsScreens({ active, guide: version, start = "intro", first: shownFirst = null, onDone }: {
+export function BalanceTextsScreens({ active, guide: version, start = "intro", link: startLink = "add", first: shownFirst = null, onDone }: {
   active: boolean;
   /** The Shortcuts steps that match this iPhone's iOS. */
   guide: GuideVersion;
   /** For the design preview: open on a later screen. */
   start?: TextsPhase;
+  /** Where Add Send to Alfred opens: `linking` when the shortcut has just come back with ?linked=1. */
+  link?: ShortcutStep;
   /** For the design preview: the text the last screen shows. */
   first?: FirstText | null;
   onDone: () => void;
 }) {
   const [phase, setPhase] = useState<TextsPhase>(start);
   const [first, setFirst] = useState<FirstText | null>(shownFirst);
-  const [copied, setCopied] = useState(start !== "intro");
+  const [link, dispatchLink] = useReducer(linkStep, startLink);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const key = useRef<Promise<string> | null>(null);
+  const linkUrl = useRef<Promise<string> | null>(null);
   // Test mode as it was before "Text myself a test", so the step only undoes its own change.
   const testModeWas = useRef<boolean | null>(null);
   const turnedTestModeOn = useRef(false);
@@ -66,40 +59,43 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", f
   };
   const leave = () => { restoreTestMode(); onDone(); };
 
-  const keyNow = () => {
-    if (!key.current) {
-      const made = createKey();
-      key.current = made;
-      made.catch(() => { if (key.current === made) key.current = null; });
+  // Made when the shortcut is added, so Link to my account can open Shortcuts straight from the tap.
+  const linkNow = () => {
+    if (!linkUrl.current) {
+      const made = createLink();
+      linkUrl.current = made;
+      made.catch(() => { if (linkUrl.current === made) linkUrl.current = null; });
     }
-    return key.current;
+    return linkUrl.current;
   };
 
-  const setUp = () => {
+  const addShortcut = () => {
     setError("");
-    void copyKey(keyNow()).then(setCopied);
-    setPhase("shortcut");
+    linkNow().catch(() => undefined);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    window.location.assign(SHORTCUT_ICLOUD_URL ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
+    window.setTimeout(() => dispatchLink("add"), 800);
   };
 
-  const addShortcut = async () => {
+  const linkAccount = async () => {
     setError("");
     setBusy(true);
-    const made = keyNow();
-    const done = await copyKey(made);
-    setCopied(done);
     try {
-      await made;
+      const url = await linkNow();
+      dispatchLink("link");
+      window.location.href = url;
     } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
+    } finally {
       setBusy(false);
-      setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again.");
-      return;
     }
-    setBusy(false);
-    if (!done) { setError("Your key couldn't be copied. Try again."); return; }
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
-    window.setTimeout(() => setPhase("automation"), 800);
   };
+
+  // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it.
+  useEffect(() => {
+    if (!active || phase !== "shortcut" || link !== "linking") return;
+    return watchLinked(() => dispatchLink("linked"));
+  }, [active, phase, link]);
 
   const textMyself = () => {
     if (testModeWas.current === false && !turnedTestModeOn.current) {
@@ -177,7 +173,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", f
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={setUp}>Set it up</button>
+          <button type="button" className="btn primary" onClick={() => setPhase("shortcut")}>Set it up</button>
           <button type="button" className="btn secondary" onClick={leave}>Not now</button>
         </div>
       </section>
@@ -188,21 +184,29 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", f
           <p className="bt-step">Step 1 of 3</p>
           <h2>Add Send to Alfred</h2>
           <div className="bt-sheet" aria-hidden="true">
-            <span className="bt-app"><Bot size={52} /></span>
+            <span className="bt-app"><Bot size={52} />{link === "linked" ? <span className="bt-badge"><Icon name="check" /></span> : null}</span>
             <b>Send to Alfred</b>
-            <span className="bt-ios">Add Shortcut</span>
+            {link === "add" ? <span className="bt-ios">Add Shortcut</span> : null}
           </div>
-          <div className="bt-list">
-            <div className="bt-row">
-              <span className="bt-key"><Icon name="lock" /></span>
-              <span className="bt-text"><b>Your key is copied</b><small>Paste it when Shortcuts asks</small></span>
-              {copied ? <span className="bt-chip good">Copied</span> : null}
-            </div>
-          </div>
+          {link === "add" ? null : (
+            <ol className="bt-list" aria-live="polite">
+              <Row done title="Shortcut added" />
+              {link === "linked" ? <Row done title="Linked to your account" /> : <Row waiting title="Linked to your account" />}
+            </ol>
+          )}
         </div>
         <div className="actions">
           {error && phase === "shortcut" ? <p className="err" role="alert">{error}</p> : null}
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void addShortcut()}>Add to Shortcuts</button>
+          {link === "add" ? (
+            <button type="button" className="btn primary" onClick={addShortcut}>Add the shortcut</button>
+          ) : link === "linked" ? (
+            <button type="button" className="btn primary" onClick={() => setPhase(nextPhase("shortcut", guide))}>Next</button>
+          ) : (
+            <>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void linkAccount()}>Link to my account</button>
+              <button type="button" className="btn secondary" onClick={addShortcut}>Add it again</button>
+            </>
+          )}
         </div>
       </section>
 
@@ -373,12 +377,16 @@ function FirstCard({ first, busy, onConfirm, onCancel }: { first: FirstText; bus
 }
 
 /** The step outside onboarding: leaving it goes back to Settings. */
-export function BalanceTextsOnly({ guide }: { guide: GuideVersion }) {
+export function BalanceTextsOnly({ guide, linked = false }: {
+  guide: GuideVersion;
+  /** The shortcut opened Alfred with ?linked=1 after saving the key: open on Add Send to Alfred and check. */
+  linked?: boolean;
+}) {
   const router = useRouter();
   return (
     <div className="alfred-onboarding">
       <div className="stage">
-        <BalanceTextsScreens active guide={guide} onDone={() => router.push("/settings")} />
+        <BalanceTextsScreens active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings")} />
       </div>
     </div>
   );

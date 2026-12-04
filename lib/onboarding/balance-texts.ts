@@ -100,6 +100,61 @@ export function textsPhases(guide: ShortcutsGuide): TextsPhase[] {
   return ["intro", "shortcut", "automation", ...guide.steps.map((_, index): TextsPhase => `guide-${index + 1}`), "waiting", "connected"];
 }
 
+/**
+ * Step 1, Add Send to Alfred: add the shortcut, then link it to the account.
+ * `linking` looks like `added` but checks with Alfred until the shortcut has brought the key back.
+ */
+export type ShortcutStep = "add" | "added" | "linking" | "linked";
+/** Add the shortcut and Add it again, Link to my account, and Alfred hearing from the shortcut. */
+export type LinkEvent = "add" | "link" | "linked";
+const AFTER: Record<LinkEvent, ShortcutStep> = { add: "added", link: "linking", linked: "linked" };
+
+export function linkStep(step: ShortcutStep, event: LinkEvent): ShortcutStep {
+  return step === "linked" ? step : AFTER[event];
+}
+
+export const LINK_POLL_MS = 2000;
+
+async function isLinked(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/bank/token", { cache: "no-store" });
+    const result = (await response.json()) as { ok?: boolean; linked?: boolean };
+    return result.ok === true && result.linked === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Asks Alfred whether the shortcut has linked: now, every LINK_POLL_MS while the page shows, and whenever
+ * the person comes back to it from Shortcuts. Calls onLinked once, then stops. Returns stop.
+ */
+export function watchLinked(onLinked: () => void): () => void {
+  let stopped = false;
+  let checking = false;
+  const check = async () => {
+    if (stopped || checking || document.visibilityState === "hidden") return;
+    checking = true;
+    const linked = await isLinked();
+    checking = false;
+    if (!linked || stopped) return;
+    stop();
+    onLinked();
+  };
+  const onEvent = () => void check();
+  const timer = setInterval(onEvent, LINK_POLL_MS);
+  document.addEventListener("visibilitychange", onEvent);
+  window.addEventListener("focus", onEvent);
+  function stop() {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onEvent);
+    window.removeEventListener("focus", onEvent);
+  }
+  onEvent();
+  return stop;
+}
+
 /** Next and Done on the guide, and Show me step by step on the video: the screen after this one. */
 export function nextPhase(phase: TextsPhase, guide: ShortcutsGuide): TextsPhase {
   const phases = textsPhases(guide);
