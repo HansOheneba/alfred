@@ -19,7 +19,7 @@ export const EMAIL_OTP_EXPIRY_SECONDS = 60 * 60;
  * production and staging. Supabase allows 6 to 10 and quietly uses 6 for
  * anything else. Change this and that setting together.
  */
-export const EMAIL_OTP_LENGTH = 8;
+export const EMAIL_OTP_LENGTH = 6;
 
 /** What a code field keeps of what was typed or pasted: digits only, at most one code long. */
 export function emailOtpDigits(raw: string): string {
