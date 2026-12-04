@@ -129,3 +129,24 @@ describe("notifications", () => {
     expect(switchFor(html, "budget-alerts-label")).not.toContain("disabled");
   });
 });
+
+describe("Automated logging in Settings", () => {
+  const alfredCard = (html: string) => html.slice(html.indexOf('aria-label="Alfred"'), html.indexOf('aria-label="App"'));
+
+  it("an iPhone gets the row first in the Alfred card, opening the setup", () => {
+    const card = alfredCard(screen({}, { automatedLogging: "not_set_up" }));
+    expect(card.indexOf("Automated logging")).toBeLessThan(card.indexOf("Notifications"));
+    expect(card).toContain('href="/onboarding/texts"');
+    expect(card).toContain("Not set up");
+  });
+
+  it("says On once texts reach Alfred", () => {
+    const card = alfredCard(screen({}, { automatedLogging: "on" }));
+    expect(card).toContain(">On<");
+    expect(card).not.toContain("Not set up");
+  });
+
+  it("other devices don't get it", () => {
+    expect(screen()).not.toContain("Automated logging");
+  });
+});

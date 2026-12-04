@@ -15,7 +15,7 @@ import { POST as homeRoute } from "@/app/api/announcements/route";
 import { SomethingNewInChat, SomethingNewSheet, sendAnnouncementAnswer } from "@/app/components/something-new";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { ANNOUNCEMENTS, type Audience } from "@/lib/announcements/catalog";
-import { announceOnHome, answerAnnouncement, coveredByOnboarding, openAnnouncements } from "@/lib/announcements/store";
+import { announceOnHome, answerAnnouncement, answerNotNow, coveredByOnboarding, openAnnouncements } from "@/lib/announcements/store";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -186,6 +186,28 @@ describe("Not now asks Alfred nothing", () => {
     expect(network).not.toHaveBeenCalled();
     network.mockRestore();
     expect(await openAnnouncements(settings, AMA)).toEqual(new Set());
+  });
+
+  it("Not now puts their answer and Alfred's pointer to Settings in Chat, once", async () => {
+    hooks.requireOwner.mockResolvedValue({ profile: { profileId: AMA, setup: { onboarded: true } }, settings: { supabase: settings } });
+    await announceOnHome({ settings, log: new MemoryMessageLog(), ownerId: AMA, audience: onIphone, now });
+    const post = () => answerRoute(new Request("https://alfred.example/api/announcements/answer", {
+      method: "POST", headers: { origin: "https://alfred.example", "content-type": "application/json" }, body: JSON.stringify({ id: "balance-texts", answer: "not_now" }),
+    }));
+    expect((await post()).status).toBe(200);
+    expect((await post()).status).toBe(200); // Tapped again, or from the pop-up after Chat: no second reply.
+    const { rows } = await db.query<{ role: string; body: string }>("select role, body from public.messages where owner_id = $1 and meta is null order by created_at, role desc", [AMA]);
+    expect(rows).toEqual([
+      { role: "user", body: "Not now" },
+      { role: "assistant", body: "No problem. You can set it up any time in Settings, under Automated logging." },
+    ]);
+  });
+
+  it("Set it up first means no Not now reply later", async () => {
+    const log = new MemoryMessageLog();
+    await answerAnnouncement(settings, AMA, "balance-texts", "set_up", now);
+    await answerNotNow({ settings, log, ownerId: AMA, id: "balance-texts", now });
+    expect(await log.listRecent(AMA, 10)).toEqual([]);
   });
 
   it("refuses other sites and unknown announcements or answers", async () => {
