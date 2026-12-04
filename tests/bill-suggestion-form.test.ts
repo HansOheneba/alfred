@@ -103,12 +103,13 @@ describe("renewal suggestion confirmation", () => {
     expect(text(card.value)).toContain("Confirmed bills · fixed amounts"); expect(text(card.value)).toContain("100.00"); expect(text(card.value)).toContain("20.00"); expect(text(card.value)).not.toContain("120.00");
     expect(text(card.value)).toContain("1 variable bill is not included in this total"); expect(text(card.value)).toContain("Unconfirmed suggestions. Estimates are not included");
   });
-  it("shows readable saving status and passes the saved plan to the receipt only after success", async () => {
+  it("keeps Save bill spinning while it saves, says so to screen readers, and passes the saved plan to the receipt only after success", async () => {
     let finish!: () => void;
     const action = vi.fn(() => new Promise<void>(resolve => { finish = resolve; })), saved = vi.fn();
     const screen = new Screen(() => BillForm({ initial: { name: "Sample service", nextDate: "2026-11-18", cadence: "monthly", amount: "72.5" }, currency: "GHS", today: "2026-11-04", onCancel: vi.fn(), onSaved: saved, onAction: action })).render();
     (nodes(screen.value).find(node => node.type === "form")!.props.onSubmit as (event: { preventDefault(): void }) => void)({ preventDefault: vi.fn() }); screen.render();
-    expect(text(screen.value)).toContain("Saving your bill…"); expect(screen.field("Name").props.disabled).toBe(true); expect(saved).not.toHaveBeenCalled();
+    const save = screen.button("Save bill"); expect(save.props.disabled).toBe(true); expect(save.props["aria-busy"]).toBe(true); expect(text(screen.value)).not.toContain("Saving…");
+    expect(text(nodes(screen.value).find(node => node.props.role === "status"))).toBe("Saving your bill…"); expect(screen.field("Name").props.disabled).toBe(true); expect(saved).not.toHaveBeenCalled();
     finish(); await Promise.resolve(); await Promise.resolve();
     expect(saved).toHaveBeenCalledWith({ name: "Sample service", nextDate: "2026-11-18", cadence: "monthly", amount: "72.50", currency: "GHS" });
   });

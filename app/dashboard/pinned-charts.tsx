@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DrawnChartView } from "@/app/chat/drawn-chart";
 import { buttonClassName } from "@/app/components/button-styles";
 import { requestMutationJson } from "@/app/components/mutation-request";
+import { BusyLabel } from "@/app/components/status";
 import type { DrawnChart } from "@/lib/finance/charts";
 import "./pinned-charts.css";
 
@@ -41,7 +42,7 @@ export function PinnedCharts({ pinned }: { pinned: { id: string; chart: DrawnCha
           <DrawnChartView
             key={id}
             chart={chart}
-            footer={<button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-pinned-remove" })} disabled={removing === id} onClick={() => void remove(id)}>{removing === id ? "Removing…" : "Remove"}</button>}
+            footer={<button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-pinned-remove" })} disabled={removing === id} aria-busy={removing === id} onClick={() => void remove(id)}><BusyLabel busy={removing === id}>Remove</BusyLabel></button>}
           />
         ))}
       </div>

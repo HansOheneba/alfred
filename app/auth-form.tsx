@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition
 import { useRouter } from "next/navigation";
 
 import { AuthScreen } from "@/app/components/auth-screen";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel, Spinner } from "@/app/components/status";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
 import { Icon } from "@/app/onboarding/parts";
@@ -17,6 +17,8 @@ import { paymentSignInReturn } from "@/app/chat/payment-link";
 type AuthMode = "sign-in" | "sign-up";
 type Method = "code" | "password";
 type Screen = "credentials" | "verify";
+/** What is underway: a code on its way, a sign-in, or the trip to Google. */
+type Action = "send" | "resend" | "verify" | "password" | "google";
 
 /** Pages a team member signs in to come back to: the waitlist invite they opened, or a back-office tab. */
 const TEAM_RETURN = /^\/(?:invite\/[0-9a-f]{64}|(?:team\/)?(?:waitlist|feedback|usage|log))$/;
@@ -56,9 +58,11 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [returnedSeen, setReturnedSeen] = useState(false);
   const error = typedError || (returnedSeen ? "" : googleSignInError(returned) ?? "");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Action | null>(null);
   const [navigating, startNavigation] = useTransition();
-  const working = busy || navigating;
+  const working = busy !== null || navigating;
+  /** The button for what is underway spins; signed in, the submit keeps spinning while the next page loads. */
+  const spins = (action: Action) => busy === action || (navigating && (action === "verify" || action === "password"));
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -95,7 +99,7 @@ export function AuthForm({ mode, returnTo, preview }: {
   }
 
   async function sendCode() {
-    setBusy(true);
+    setBusy("send");
     clearFeedback();
     try {
       if (!(await issueCode())) return;
@@ -104,7 +108,7 @@ export function AuthForm({ mode, returnTo, preview }: {
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -114,7 +118,7 @@ export function AuthForm({ mode, returnTo, preview }: {
   }
 
   async function onResend() {
-    setBusy(true);
+    setBusy("resend");
     clearFeedback();
     try {
       if (!(await issueCode())) return;
@@ -124,7 +128,7 @@ export function AuthForm({ mode, returnTo, preview }: {
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -138,7 +142,7 @@ export function AuthForm({ mode, returnTo, preview }: {
 
   async function onVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
+    setBusy("verify");
     clearFeedback();
     try {
       const supabase = createSupabaseBrowserClient();
@@ -151,13 +155,13 @@ export function AuthForm({ mode, returnTo, preview }: {
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
+    setBusy("password");
     clearFeedback();
     try {
       const supabase = createSupabaseBrowserClient();
@@ -170,12 +174,12 @@ export function AuthForm({ mode, returnTo, preview }: {
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onGoogle() {
-    setBusy(true);
+    setBusy("google");
     clearFeedback();
     try {
       const supabase = createSupabaseBrowserClient();
@@ -186,11 +190,11 @@ export function AuthForm({ mode, returnTo, preview }: {
       // On success the browser is already leaving for Google.
       if (oauthError) {
         setError("Alfred couldn't open Google sign-in. Try again or use your email.");
-        setBusy(false);
+        setBusy(null);
       }
     } catch {
       setError("Alfred could not reach the sign-in service.");
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -217,8 +221,8 @@ export function AuthForm({ mode, returnTo, preview }: {
   const google = googleSignInOn() ? (
     <>
       <div className="auth-or" aria-hidden="true"><span>or</span></div>
-      <button type="button" disabled={working} onClick={() => void onGoogle()} className={googleButtonClass}>
-        <GoogleMark />
+      <button type="button" disabled={working} aria-busy={spins("google")} onClick={() => void onGoogle()} className={googleButtonClass}>
+        {spins("google") ? <Spinner className="size-5" /> : <GoogleMark />}
         Continue with Google
       </button>
     </>
@@ -265,11 +269,11 @@ export function AuthForm({ mode, returnTo, preview }: {
               </div>
             </div>
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={working} aria-busy={working} aria-label={signUp ? "Create account" : "Sign in"} className={`${primaryButtonClass} auth-submit`}>
-              {working ? <Spinner className="size-4" /> : signUp ? "Create account" : "Sign in"}
+            <button type="submit" disabled={working} aria-busy={spins("verify")} className={`${primaryButtonClass} auth-submit`}>
+              <BusyLabel busy={spins("verify")}>{signUp ? "Create account" : "Sign in"}</BusyLabel>
             </button>
-            <button type="button" className="auth-link auth-resend" disabled={working} onClick={() => void onResend()}>
-              Send a new code
+            <button type="button" className="auth-link auth-resend" disabled={working} aria-busy={spins("resend")} onClick={() => void onResend()}>
+              <BusyLabel busy={spins("resend")}>Send a new code</BusyLabel>
             </button>
           </form>
         </div>
@@ -314,8 +318,8 @@ export function AuthForm({ mode, returnTo, preview }: {
               Forgot password?
             </button>
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={working} aria-busy={working} aria-label="Sign in" className={primaryButtonClass}>
-              {working ? <Spinner className="size-4" /> : "Sign in"}
+            <button type="submit" disabled={working} aria-busy={spins("password")} className={primaryButtonClass}>
+              <BusyLabel busy={spins("password")}>Sign in</BusyLabel>
             </button>
             {google}
             <button type="button" className="auth-link auth-switch" disabled={working} onClick={() => chooseMethod("code")}>
@@ -327,8 +331,8 @@ export function AuthForm({ mode, returnTo, preview }: {
           <form className="auth-form" onSubmit={onRequestCode} aria-busy={working}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={working} aria-busy={working} aria-label={working ? "Send me a code" : undefined} className={primaryButtonClass}>
-              {working ? <Spinner className="size-4" /> : "Send me a code"}
+            <button type="submit" disabled={working} aria-busy={spins("send")} className={primaryButtonClass}>
+              <BusyLabel busy={spins("send")}>Send me a code</BusyLabel>
             </button>
             {google}
             {signUp ? null : (

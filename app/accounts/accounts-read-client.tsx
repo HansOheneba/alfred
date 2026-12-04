@@ -8,6 +8,7 @@ import { formatMinor, toMinor } from "@/lib/finance/money";
 import { categoryList } from "@/lib/finance/categories";
 import { usePrivacyMask } from "@/app/components/app-shell";
 import { useCustomCategories } from "@/app/components/category-catalog";
+import { Spinner } from "@/app/components/status";
 import { Button, Dialog } from "@/app/components/ui";
 import { Select } from "@/app/components/select";
 import { TemporalInput } from "@/app/components/temporal-input";
@@ -158,7 +159,7 @@ export function AccountsReadClient({ initialView, initialError = "", initialUpda
     {error ? <div className="alfred-accounts-message is-error" role="alert">{error} <Button size="sm" onClick={() => { void load({ ...selection.current, page: "0" }, true); }}>Reload latest records</Button></div> : null}
     {notice ? <div className="alfred-accounts-message is-success" role="status">{notice}{receipt ? <><ul>{receipt.changes.map((change, index) => <li key={index}>{change}</li>)}</ul>{receipt.movementIds.length ? <Button size="sm" onClick={() => { void openMovement(receipt.movementIds[0]); }}>View entry</Button> : null}<Button size="sm" variant="ghost" onClick={() => { setReceipt(null); setNotice(""); }}>Dismiss</Button></> : null}{undoReceipt ? <Button size="sm" disabled={!writable} onClick={() => { void run(receipt!.requests.map(() => ({ type: "undo" })), "This change was undone. Original source evidence is preserved."); }}>Undo this change</Button> : null}</div> : null}
     {view.availability !== "ready" ? <p className="alfred-accounts-message" role="status">Account storage is not set up yet. Changes cannot be saved yet. Your existing data is kept.</p> : null}
-    {busy ? <p role="status" className="alfred-accounts-saveProgress">Saving your change…</p> : null}
+    {busy ? <p role="status" className="alfred-accounts-saveProgress"><Spinner />Saving your change…</p> : null}
     <section className="alfred-accounts-summary alfred-accounts-balanceCard" aria-label="Account summary">
       <div className="alfred-accounts-total"><div className="alfred-accounts-balanceLabel"><span>Total account balance</span><Glyph /></div><strong>{view.balances.totalMinor === null ? "—" : money(view.balances.totalMinor)}</strong><p className="alfred-accounts-balanceFreshness">Latest reported balances · Not live</p>{view.balances.missingCount ? <p className="alfred-accounts-balanceWarning">{view.balances.missingCount} included accounts need a reported balance. Total is incomplete.</p> : null}
         {view.facets.currencies.length > 1 ? <Field label="Balance currency"><Select value={view.currency} disabled={busy} onChange={event => { void load({ ...selection.current, currency: event.target.value }); }}>{view.facets.currencies.map(currency => <option key={currency}>{currency}</option>)}</Select></Field> : null}</div>

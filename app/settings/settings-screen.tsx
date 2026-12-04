@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
+import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
 import { setHomeScreen } from "@/app/settings/actions";
@@ -253,8 +254,8 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       const response = await fetch("/api/account/data", { method: "DELETE" });
       const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
       if (!response.ok || !body?.ok) throw new Error(body?.text || "Your data could not be deleted. Nothing was changed, so try again.");
-      // A full load, so every page is fresh and nothing deleted shows from before. A soft push followed by a
-      // refresh could reload Settings instead and leave this page stuck on "Deleting…".
+      // A full load, so every page is fresh and nothing deleted shows from before; the button spins until then.
+      // A soft push followed by a refresh could reload Settings instead and leave this page stuck spinning.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
       window.location.assign("/dashboard");
     } catch (problem) {
@@ -270,7 +271,7 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       <Problem text={error} />
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
-        <button type="button" className="btn go" onClick={() => void remove()} disabled={busy}>{busy ? "Deleting…" : "Delete everything"}</button>
+        <button type="button" className="btn go" onClick={() => void remove()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Delete everything</BusyLabel></button>
       </div>
     </Page>
   );
@@ -300,7 +301,7 @@ function CloseAccountPage({ onBack }: { onBack: () => void }) {
       <Problem text={error} />
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
-        <button type="button" className="btn go" onClick={() => void close()} disabled={busy}>{busy ? "Closing…" : "Close my account"}</button>
+        <button type="button" className="btn go" onClick={() => void close()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Close my account</BusyLabel></button>
       </div>
     </Page>
   );
@@ -446,8 +447,8 @@ export function FeedbackPage({ onBack, request = fetch }: { onBack: () => void; 
       <Problem text={error} />
       <div className="foot">
         <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
-        <button type="button" className="btn" disabled={busy || adding || !body.trim()} onClick={() => void send()}>
-          {busy ? "Sending…" : failed ? "Try again" : "Send"}
+        <button type="button" className="btn" disabled={busy || adding || !body.trim()} aria-busy={busy} onClick={() => void send()}>
+          <BusyLabel busy={busy}>{failed ? "Try again" : "Send"}</BusyLabel>
         </button>
       </div>
     </Page>
@@ -498,6 +499,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
           type="button"
           className="btn"
           disabled={!changed || busy}
+          aria-busy={busy}
           onClick={async () => {
             setBusy(true);
             const problem = await onSave(name.trim());
@@ -506,7 +508,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
             if (!problem) onBack();
           }}
         >
-          {busy ? "Saving…" : <span>Save<span className="web-only"> changes</span></span>}
+          <BusyLabel busy={busy}><span>Save<span className="web-only"> changes</span></span></BusyLabel>
         </button>
       </div>
     </Page>
@@ -585,10 +587,10 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
       <div className="grow" />
       <Problem text={error} />
       {!waiting
-        ? <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>
+        ? <button type="button" className="btn" disabled={busy || !valid} aria-busy={busy} onClick={() => void send()}><BusyLabel busy={busy}>Send code</BusyLabel></button>
         : step === "current"
-          ? <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirmCurrent()}>{busy ? "Checking…" : "Continue"}</button>
-          : <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>}
+          ? <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} aria-busy={busy} onClick={() => void confirmCurrent()}><BusyLabel busy={busy}>Continue</BusyLabel></button>
+          : <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} aria-busy={busy} onClick={() => void confirm()}><BusyLabel busy={busy}>Change email</BusyLabel></button>}
     </Page>
   );
 }
@@ -659,7 +661,7 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
       ) : null}
       <div className="grow" />
       <Problem text={error} />
-      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} onClick={() => void save(needsCode)}>{busy ? "Saving…" : "Save password"}</button>
+      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} aria-busy={busy} onClick={() => void save(needsCode)}><BusyLabel busy={busy}>Save password</BusyLabel></button>
     </Page>
   );
 }
@@ -790,7 +792,7 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
           <Radios label="Move its payments to" value={moveTo} disabled={busy} options={mergeTargets(removing, mine).map((name) => ({ value: name, label: name }))} onPick={setMoveTo} />
         </section>
         <Problem text={error} />
-        <button type="button" className="btn remove-category" disabled={busy} onClick={() => void remove()}>{busy ? "Removing…" : "Remove category"}</button>
+        <button type="button" className="btn remove-category" disabled={busy} aria-busy={busy} onClick={() => void remove()}><BusyLabel busy={busy}>Remove category</BusyLabel></button>
       </Page>
     );
   }
@@ -809,7 +811,7 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
             <Radios label="Kind" value={kind} disabled={busy} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Money in" }]} onPick={setKind} />
           </section>
           <Problem text={error} />
-          <button type="submit" className="btn" disabled={busy || !name.trim()}>{busy ? "Adding…" : "Add category"}</button>
+          <button type="submit" className="btn" disabled={busy || !name.trim()} aria-busy={busy}><BusyLabel busy={busy}>Add category</BusyLabel></button>
         </form>
       </Page>
     );

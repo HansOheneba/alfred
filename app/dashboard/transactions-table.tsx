@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
 import { isAccountingRow } from "@/app/dashboard/accounting-row-action";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel, Spinner } from "@/app/components/status";
 import { Select } from "@/app/components/select";
 import { TemporalInput } from "@/app/components/temporal-input";
 import { Button, Card, ConfirmDialog, Dialog, DialogActions, EmptyState, Field, inputClass, sendJson } from "@/app/components/ui";
@@ -398,7 +398,7 @@ function EditDialog({ row, onClose, onSaved }: { row: LedgerRow; onClose: () => 
         <TransactionChanges review={review} />
         {review.splitsFee ? <p className="text-sm text-muted">The fee is split into its own Fees entry. Combined payment and fee: <span className="amount tabular-nums">{formatMinor(toMinor(review.changes.amount ?? row.amount), row.currency)}</span>.</p> : null}
         {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
-        <DialogActions><Button onClick={() => { setReview(null); setError(""); }} disabled={busy}>Back</Button><Button variant="primary" onClick={() => void save()} disabled={busy} aria-busy={busy}>{busy ? <><Spinner />Saving…</> : "Save changes"}</Button></DialogActions>
+        <DialogActions><Button onClick={() => { setReview(null); setError(""); }} disabled={busy}>Back</Button><Button variant="primary" onClick={() => void save()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Save changes</BusyLabel></Button></DialogActions>
       </div> : <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
