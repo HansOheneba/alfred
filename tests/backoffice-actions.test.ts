@@ -293,6 +293,14 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect(await sentences()).toEqual(["sent an invite to kofi@example.com", "sent an invite to new@example.com"]);
   });
 
+  it("never invites an email that already has an account, and shows them as joined", async () => {
+    await addPerson(db, AMA, "ama@example.com", "Ama Mensah");
+    expect(await invite("live", "ama@example.com")).toMatchObject({ ok: false, reason: "refused" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await waitlist()).find((entry) => entry.email === "ama@example.com")?.state).toBe("joined");
+    expect(await sendAgain("live", "ama@example.com")).toMatchObject({ ok: false, reason: "refused" });
+  });
+
   it("sends someone invited from Settings the same invite again, never the waitlist one", async () => {
     await invite("live", "new@example.com");
     expect(await sendAgain("live", "new@example.com")).toMatchObject({ ok: true });

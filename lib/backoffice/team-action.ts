@@ -110,11 +110,16 @@ export const TAKE_BACK = "update public.waitlist set invited_at = null where ema
 export const STILL_INVITED = `select email, created_at = invited_at as team_invited from public.waitlist
   where email = $1 and invited_at is not null and account_created_at is null`;
 
-/** From Settings: on the list or not, they're in at once, unless they already are. */
-export const INVITE = `insert into public.waitlist (email, invited_at) values ($1, now())
-  on conflict (email) do update set invited_at = now(), declined_at = null
-  where public.waitlist.invited_at is null and public.waitlist.account_created_at is null
-  returning email, created_at = invited_at as team_invited`;
+/**
+ * From Settings: on the list or not, they're in at once, unless they already are. A new row
+ * for an email that already has an account is marked joined as it's made, so it isn't returned.
+ */
+export const INVITE = `with saved as (
+    insert into public.waitlist (email, invited_at) values ($1, now())
+    on conflict (email) do update set invited_at = now(), declined_at = null
+    where public.waitlist.invited_at is null and public.waitlist.account_created_at is null
+    returning email, created_at = invited_at as team_invited, account_created_at
+  ) select email, team_invited from saved where account_created_at is null`;
 
 /** Declining someone waiting, or taking back an invite with no account yet and declining them. */
 export const DECLINE = `update public.waitlist set declined_at = now(), invited_at = null
