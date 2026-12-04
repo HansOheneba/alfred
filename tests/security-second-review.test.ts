@@ -3,6 +3,11 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
+
+/** A code as long as the ones Supabase sends. */
+const SAMPLE_CODE = "4819205736".slice(0, EMAIL_OTP_LENGTH);
+
 import { signInReturn } from "@/app/auth-form";
 import { handleAction, type ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
@@ -37,7 +42,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fictional-service-key");
   mocks.allow.mockResolvedValue(true);
   mocks.send.mockResolvedValue({ ok: true });
-  mocks.generateLink.mockResolvedValue({ data: { properties: { email_otp: "481920", verification_type: "magiclink" } }, error: null });
+  mocks.generateLink.mockResolvedValue({ data: { properties: { email_otp: SAMPLE_CODE, verification_type: "magiclink" } }, error: null });
 });
 
 describe("invite-only, at the database", () => {

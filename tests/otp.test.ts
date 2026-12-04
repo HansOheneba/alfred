@@ -2,10 +2,61 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { GenerateLinkParams, GenerateLinkResponse } from "@supabase/auth-js";
 
-import { EMAIL_OTP_EXPIRY_SECONDS, formatEmailOtpExpiry } from "@/lib/auth/email-otp";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { AuthForm } from "@/app/auth-form";
+import { CodeBoxes } from "@/app/settings/settings-screen";
+import { EMAIL_OTP_EXPIRY_SECONDS, EMAIL_OTP_LENGTH, emailOtpDigits, formatEmailOtpExpiry, isEmailOtp } from "@/lib/auth/email-otp";
 import { createEmailOtp, publicOtpError } from "@/lib/auth/issue-otp";
 import { ALFRED_EMAIL_AVATAR_URL, otpExpiryLine } from "@/lib/email/otp-template";
 import { formatFromAddress, otpEmail, sendResendEmail } from "@/lib/email/resend";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
+
+const SIGN_IN_CODE = "6543210987".slice(0, EMAIL_OTP_LENGTH);
+const FALLBACK_CODE = "1112223334".slice(0, EMAIL_OTP_LENGTH);
+
+describe("email code length", () => {
+  it("is one Supabase allows", () => {
+    expect(Number.isInteger(EMAIL_OTP_LENGTH)).toBe(true);
+    expect(EMAIL_OTP_LENGTH).toBeGreaterThanOrEqual(6);
+    expect(EMAIL_OTP_LENGTH).toBeLessThanOrEqual(10);
+  });
+
+  it("keeps only digits, at most one code long", () => {
+    expect(emailOtpDigits("12 34-56ab78 90 12")).toBe("123456789012".slice(0, EMAIL_OTP_LENGTH));
+    expect(emailOtpDigits("abc")).toBe("");
+  });
+
+  it("accepts a whole code and nothing shorter, longer or not digits", () => {
+    const whole = "1234567890".slice(0, EMAIL_OTP_LENGTH);
+    expect(isEmailOtp(whole)).toBe(true);
+    expect(isEmailOtp(whole.slice(1))).toBe(false);
+    expect(isEmailOtp(`${whole}1`)).toBe(false);
+    expect(isEmailOtp(`${whole.slice(1)}x`)).toBe(false);
+  });
+
+  it("refuses to send a code that isn't that long, so a changed Supabase setting can't slip past the screen", async () => {
+    for (const code of ["1234", "1234567890123".slice(0, EMAIL_OTP_LENGTH + 1), "123456789".slice(0, EMAIL_OTP_LENGTH - 1)]) {
+      const issued = await createEmailOtp("sign-in", "person@example.com", async () => link(code, "magiclink"));
+      expect(issued).toEqual({ ok: false, text: "Alfred could not send that code." });
+    }
+  });
+
+  it("shows one box per digit on the sign-in screen", () => {
+    const markup = renderToStaticMarkup(createElement(AuthForm, { mode: "sign-in", preview: { screen: "verify", email: "person@example.com", code: "12" } }));
+    const digits = markup.match(/<div class="auth-digits"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
+    expect(digits.match(/<span/g)).toHaveLength(EMAIL_OTP_LENGTH);
+    expect(markup).toContain(`pattern="[0-9]{${EMAIL_OTP_LENGTH}}"`);
+  });
+
+  it("shows one box per digit when changing email or password in Settings", () => {
+    const markup = renderToStaticMarkup(createElement(CodeBoxes, { value: "12", onChange: () => {}, labelledBy: "label" }));
+    expect(markup.match(/<span/g)).toHaveLength(EMAIL_OTP_LENGTH);
+    expect(markup).toContain(`maxLength="${EMAIL_OTP_LENGTH}"`);
+  });
+});
 
 describe("otp email", () => {
   it("formats a bare address with the Alfred name", () => {
@@ -78,10 +129,10 @@ describe("otp email", () => {
     const calls: GenerateLinkParams[] = [];
     const issued = await createEmailOtp("sign-in", "person@example.com", async (params) => {
       calls.push(params);
-      return link("654321", "magiclink");
+      return link(SIGN_IN_CODE, "magiclink");
     });
     expect(calls).toEqual([{ type: "magiclink", email: "person@example.com" }]);
-    expect(issued).toEqual({ ok: true, code: "654321", verifyType: "magiclink" });
+    expect(issued).toEqual({ ok: true, code: SIGN_IN_CODE, verifyType: "magiclink" });
   });
 
   it("falls back to a sign-in code when the signup email already exists", async () => {
@@ -91,10 +142,10 @@ describe("otp email", () => {
       if (params.type === "signup") {
         return { data: null, error: { message: "A user with this email address has already been registered" } } as unknown as GenerateLinkResponse;
       }
-      return link("111222", "magiclink");
+      return link(FALLBACK_CODE, "magiclink");
     });
     expect(types).toEqual(["signup", "magiclink"]);
-    expect(issued).toEqual({ ok: true, code: "111222", verifyType: "magiclink" });
+    expect(issued).toEqual({ ok: true, code: FALLBACK_CODE, verifyType: "magiclink" });
   });
 
   it("hides provider details in public errors", () => {
