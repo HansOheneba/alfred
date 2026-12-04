@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen } from "@/app/dashboard/home";
 import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
+import { SomethingNewOnHome } from "@/app/components/something-new";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { loadOverview } from "@/lib/web/overview";
 import { setupRows, setupSteps } from "@/lib/web/home-setup";
@@ -72,6 +73,7 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         tracked={overview.ledger.tracked ?? []}
         steps={setupSteps({ rows: setupRows(overview.summary.monthly, overview.firstPage.rows), budgetCount: overview.ledger.budgets.length + (overview.ledger.tracked?.length ?? 0) })}
       />
+      <SomethingNewOnHome />
     </AppShell>
   );
 }

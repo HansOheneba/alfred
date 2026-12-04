@@ -1,6 +1,7 @@
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
+import type { AnnouncementId } from "@/lib/announcements/catalog";
 
 export type ChatChannel = "web" | "telegram";
 
@@ -35,6 +36,8 @@ export type ChatMessageRecord = {
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
   /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
   weekly?: WeeklyNote;
+  /** "Something new": Alfred telling them about a feature, with Set it up and Not now under it. */
+  announcement?: AnnouncementId;
 };
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
@@ -57,6 +60,7 @@ export type NewChatMessage = {
   budgetOffer?: BudgetOfferNote;
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: WeeklyNote;
+  announcement?: AnnouncementId;
 };
 
 export interface MessageLog {
@@ -125,6 +129,7 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: message.budgetOffer,
       checkinAsk: message.checkinAsk,
       weekly: message.weekly,
+      announcement: message.announcement,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -147,6 +152,7 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: row.budgetOffer,
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
       ...(row.weekly ? { weekly: row.weekly } : {}),
+      ...(row.announcement ? { announcement: row.announcement } : {}),
     };
   }
 }

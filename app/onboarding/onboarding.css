@@ -4,7 +4,7 @@
 .alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
 .alfred-onboarding button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .alfred-onboarding button:focus-visible,.alfred-onboarding input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.alfred-onboarding svg.i{width:1em;height:1em;display:block;flex:none}
+:is(.alfred-onboarding,.bt-picture) svg.i{width:1em;height:1em;display:block;flex:none}
 
 
 .alfred-onboarding .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:scale(1.04);
@@ -104,7 +104,7 @@
 .alfred-onboarding .choice:hover{background:var(--surface-2)}
 .alfred-onboarding .choice:active{transform:scale(.985)}
 @keyframes ob-rise{to{opacity:1;transform:none}}
-.alfred-onboarding .tile{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;color:var(--fg);background:var(--bgc);transition:transform .4s var(--spring);line-height:32px}
+:is(.alfred-onboarding,.bt-picture) .tile{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;color:var(--fg);background:var(--bgc);transition:transform .4s var(--spring);line-height:32px}
 .alfred-onboarding .choice .txt{flex:1;min-width:0}
 .alfred-onboarding .choice .l{font-size:16px;font-weight:500;line-height:24px}
 .alfred-onboarding .choice .s{font-size:12px;color:var(--muted);line-height:16px;margin-top:1px}
@@ -456,6 +456,7 @@
 }
 
 /* ---------- Connect balance texts (iPhone only) ---------- */
+/* The picture (.bt-picture) is reused outside onboarding: in Chat and the Something new pop-up. */
 .alfred-onboarding .bt .scroll{flex:1;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:16px;padding:4px 20px 16px}
 .alfred-onboarding .bt h2{margin:0;font-family:var(--font-sans);font-weight:700;font-size:28px;line-height:34px;color:var(--ink)}
 .alfred-onboarding .bt .bt-step{margin:0;font-size:13px;font-weight:600;line-height:16px;color:var(--accent)}
@@ -463,9 +464,9 @@
 .alfred-onboarding .bt .btn{height:44px;width:100%;padding:0 16px 0 12px;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-.1px}
 .alfred-onboarding .bt .btn.secondary{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
 .alfred-onboarding .bt .err{margin:0}
-.alfred-onboarding .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.alfred-onboarding .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
-.alfred-onboarding .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
+:is(.alfred-onboarding,.bt-picture) .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+:is(.alfred-onboarding,.bt-picture) .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
+:is(.alfred-onboarding,.bt-picture) .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
 .alfred-onboarding .bt-pre{white-space:pre-wrap}
 .alfred-onboarding .bt-list{list-style:none;margin:0;padding:6px 16px;background:var(--surface);border:1px solid var(--line);border-radius:24px}
 .alfred-onboarding .bt-row{display:flex;align-items:center;gap:12px;padding:12px 0}
@@ -483,16 +484,16 @@
 .alfred-onboarding .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
 .alfred-onboarding .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
 .alfred-onboarding .bt-ios{width:100%;padding:14px 16px;border-radius:14px;background:#0a85ff;color:#fff;text-align:center;font-size:16px;font-weight:600;line-height:19px}
-.alfred-onboarding .bt-hero{border-radius:24px;background:var(--hero)}
-.alfred-onboarding .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
-.alfred-onboarding .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
-.alfred-onboarding .bt-sms b{font-size:12px;font-weight:600;line-height:14px;color:var(--hero-muted)}
-.alfred-onboarding .bt-sms span{font-size:14px;line-height:19px;color:var(--hero-ink)}
-.alfred-onboarding .bt-down{font-size:22px;color:var(--hero-muted)}
-.alfred-onboarding .bt-card{align-self:stretch;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
-.alfred-onboarding .bt-card-top{display:flex;align-items:center;gap:12px}
-.alfred-onboarding .bt-card .tile{border-radius:12px;font-size:20px;line-height:20px}
-.alfred-onboarding .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
+:is(.alfred-onboarding,.bt-picture) .bt-hero{border-radius:24px;background:var(--hero)}
+:is(.alfred-onboarding,.bt-picture) .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
+:is(.alfred-onboarding,.bt-picture) .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
+:is(.alfred-onboarding,.bt-picture) .bt-sms b{font-size:12px;font-weight:600;line-height:14px;color:var(--hero-muted)}
+:is(.alfred-onboarding,.bt-picture) .bt-sms span{font-size:14px;line-height:19px;color:var(--hero-ink)}
+:is(.alfred-onboarding,.bt-picture) .bt-down{font-size:22px;color:var(--hero-muted)}
+:is(.alfred-onboarding,.bt-picture) .bt-card{align-self:stretch;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+:is(.alfred-onboarding,.bt-picture) .bt-card-top{display:flex;align-items:center;gap:12px}
+:is(.alfred-onboarding,.bt-picture) .bt-card .tile{border-radius:12px;font-size:20px;line-height:20px}
+:is(.alfred-onboarding,.bt-picture) .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
 .alfred-onboarding .bt-card-buttons{display:flex;gap:10px}
 .alfred-onboarding .bt-card-buttons .btn{flex:1;min-width:0}
 .alfred-onboarding .bt-listen{display:flex;justify-content:center;padding:32px 0}
