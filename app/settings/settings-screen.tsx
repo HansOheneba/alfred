@@ -11,6 +11,7 @@ import { setHomeScreen } from "@/app/settings/actions";
 import { useDeviceNotifications, type DeviceNotifications } from "@/app/settings/device-notifications";
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
+import { EMAIL_OTP_LENGTH, emailOtpDigits, isEmailOtp } from "@/lib/auth/email-otp";
 import { useCustomCategories, useRefreshCategories } from "@/app/components/category-catalog";
 import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
@@ -592,13 +593,13 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
       {!waiting
         ? <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>
         : step === "current"
-          ? <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirmCurrent()}>{busy ? "Checking…" : "Continue"}</button>
-          : <button type="button" className="btn" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>}
+          ? <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirmCurrent()}>{busy ? "Checking…" : "Continue"}</button>
+          : <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>}
     </Page>
   );
 }
 
-/** Six boxes over one input, so typing, pasting and the phone's code suggestion all just work. */
+/** One box per code digit over one input, so typing, pasting and the phone's code suggestion all just work. */
 export function CodeBoxes({ value, onChange, labelledBy }: { value: string; onChange: (value: string) => void; labelledBy: string }) {
   return (
     <div className="code">
@@ -607,11 +608,11 @@ export function CodeBoxes({ value, onChange, labelledBy }: { value: string; onCh
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus
-        maxLength={6}
+        maxLength={EMAIL_OTP_LENGTH}
         value={value}
-        onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
+        onChange={(event) => onChange(emailOtpDigits(event.target.value))}
       />
-      {Array.from({ length: 6 }, (_, index) => <span key={index} className={index === Math.min(value.length, 5) ? "next" : undefined} aria-hidden="true">{value[index] ?? ""}</span>)}
+      {Array.from({ length: EMAIL_OTP_LENGTH }, (_, index) => <span key={index} className={index === Math.min(value.length, EMAIL_OTP_LENGTH - 1) ? "next" : undefined} aria-hidden="true">{value[index] ?? ""}</span>)}
     </div>
   );
 }
@@ -664,7 +665,7 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
       ) : null}
       <div className="grow" />
       <Problem text={error} />
-      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && code.length !== 6)} onClick={() => void save(needsCode)}>{busy ? "Saving…" : "Save password"}</button>
+      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} onClick={() => void save(needsCode)}>{busy ? "Saving…" : "Save password"}</button>
     </Page>
   );
 }

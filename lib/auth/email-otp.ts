@@ -11,6 +11,26 @@
  */
 export const EMAIL_OTP_EXPIRY_SECONDS = 60 * 60;
 
+/**
+ * Digits in an email code, and so the number of boxes every code screen shows.
+ *
+ * Supabase Auth picks the length, not Alfred: it must equal "Email OTP Length"
+ * (dashboard: Authentication → Email; Management API `mailer_otp_length`) on
+ * production and staging. Supabase allows 6 to 10 and quietly uses 6 for
+ * anything else. Change this and that setting together.
+ */
+export const EMAIL_OTP_LENGTH = 6;
+
+/** What a code field keeps of what was typed or pasted: digits only, at most one code long. */
+export function emailOtpDigits(raw: string): string {
+  return raw.replace(/\D/g, "").slice(0, EMAIL_OTP_LENGTH);
+}
+
+/** A whole code: exactly EMAIL_OTP_LENGTH digits. */
+export function isEmailOtp(code: string): boolean {
+  return code.length === EMAIL_OTP_LENGTH && /^\d+$/.test(code);
+}
+
 export function formatEmailOtpExpiry(seconds: number): string {
   if (!Number.isInteger(seconds) || seconds < 1) {
     throw new Error("Email OTP expiry must be a positive whole number of seconds.");
