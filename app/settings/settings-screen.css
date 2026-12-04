@@ -1,5 +1,5 @@
 /* Settings, from the redesign's "Mobile / Settings", "Your profile", "Change email", "Add a password" and "Reminders" frames. */
-.alfred-prefs{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 120px;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
+.alfred-prefs{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 0;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
 .alfred-prefs .i{width:1em;height:1em;flex:none;display:block}
 .alfred-prefs h2,.alfred-prefs p{margin:0}
 .alfred-prefs button{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
