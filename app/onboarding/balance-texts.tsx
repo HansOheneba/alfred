@@ -7,13 +7,12 @@ import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import type { FirstText } from "@/lib/bank/first-text";
 import { formatAmount } from "@/lib/finance/money";
-import { SAMPLE_TEXT_HREF, SHORTCUT_FILE, SHORTCUTS_APP } from "@/lib/onboarding/balance-texts";
+import { GUIDE_PICTURES, GUIDE_STEPS, GUIDE_VIDEO, nextPhase, SAMPLE_TEXT_HREF, SHORTCUT_FILE, SHORTCUTS_APP, TEXTS_PHASES, type TextsPhase } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
 
-export type TextsPhase = "intro" | "shortcut" | "automation" | "waiting" | "connected";
-const PHASES: TextsPhase[] = ["intro", "shortcut", "automation", "waiting", "connected"];
+export type { TextsPhase };
 const POLL_MS = 3000;
 
 const createKey = () => sendJson<{ token: string }>("/api/bank/token", "POST", {}).then((result) => result.token);
@@ -53,7 +52,7 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
   const testModeWas = useRef<boolean | null>(null);
   const turnedTestModeOn = useRef(false);
 
-  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : PHASES.indexOf(id) < PHASES.indexOf(phase) ? " off" : "");
+  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : TEXTS_PHASES.indexOf(id) < TEXTS_PHASES.indexOf(phase) ? " off" : "");
   const shown = (id: TextsPhase) => ({ "aria-hidden": !(active && phase === id), inert: !(active && phase === id) });
 
   const restoreTestMode = () => {
@@ -203,18 +202,38 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
         <div className="scroll">
           <p className="bt-step">Step 2 of 3</p>
           <h2>Make it automatic</h2>
-          <ol className="bt-list">
-            <Row n={1} title={<span className="bt-pre">{"Automation  →  +  →  Message"}</span>} detail="In the Shortcuts app" />
-            <Row n={2} title="Message contains" end={<span className="bt-chip">Balance</span>} />
-            <Row n={3} title="Run Immediately" end={<span className="bt-toggle" aria-hidden="true" />} />
-            <Row n={4} title="Pick Send to Alfred" end={<span className="bt-app mini" aria-hidden="true"><Bot size={22} /></span>} />
-          </ol>
+          <div className="bt-player">
+            <div className="bt-player-screen">
+              <GuidePicture name="poster" alt="The Automation screen in the Shortcuts app" />
+              {GUIDE_VIDEO ? <video src={GUIDE_VIDEO} autoPlay muted loop playsInline aria-label="Setting up the automation in Shortcuts" /> : null}
+            </div>
+          </div>
+          <a className="bt-link" href={SHORTCUTS_APP}>Open Shortcuts<Icon name="arrow-out" /></a>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => { window.location.href = SHORTCUTS_APP; }}>Open Shortcuts</button>
+          <button type="button" className="btn primary" onClick={() => setPhase(nextPhase("automation"))}>Show me step by step</button>
           <button type="button" className="btn secondary" onClick={() => setPhase("waiting")}>I&apos;ve done it</button>
         </div>
       </section>
+
+      {GUIDE_STEPS.map((step, index) => {
+        const id = `guide-${index + 1}` as TextsPhase;
+        const last = index === GUIDE_STEPS.length - 1;
+        return (
+          <section key={id} className={`screen bt${screenClass(id)}`} aria-label={step.title.join("")} {...shown(id)}>
+            <div className="pad-top" />
+            <div className="scroll">
+              <p className="bt-step">{index + 1} of {GUIDE_STEPS.length}</p>
+              <h2>{step.title.map((part, at) => (at % 2 ? <span key={at} className="bt-tap">{part}</span> : part))}</h2>
+              <GuidePicture name={step.picture} alt={step.alt} width={step.width} height={step.height} className="bt-shot" />
+            </div>
+            <div className="actions">
+              <button type="button" className="btn primary" onClick={() => setPhase(nextPhase(id))}>{last ? "Done" : "Next"}</button>
+              <a className="btn secondary" href={SHORTCUTS_APP}>Open Shortcuts</a>
+            </div>
+          </section>
+        );
+      })}
 
       <section className={`screen bt${screenClass("waiting")}`} aria-label="Waiting for your first balance text" {...shown("waiting")}>
         <div className="pad-top" />
@@ -255,12 +274,23 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
   );
 }
 
-function Row({ n, done, waiting, title, detail, end }: { n?: number; done?: boolean; waiting?: boolean; title: ReactNode; detail?: string; end?: ReactNode }) {
+/** A drawing of a Shortcuts screen, in the version that matches the theme. */
+function GuidePicture({ name, alt, width = 224, height = 501, className = "" }: { name: string; alt: string; width?: number; height?: number; className?: string }) {
+  return (
+    <>
+      {(["light", "dark"] as const).map((theme) => (
+        // eslint-disable-next-line @next/next/no-img-element -- a fixed drawing in /public, already sized for phones
+        <img key={theme} className={`${className} bt-${theme}`.trim()} src={`${GUIDE_PICTURES}/${name}-${theme}.png`} alt={alt} width={width} height={height} />
+      ))}
+    </>
+  );
+}
+
+function Row({ n, done, waiting, title, detail }: { n?: number; done?: boolean; waiting?: boolean; title: ReactNode; detail?: string }) {
   return (
     <li className="bt-row">
       {done ? <span className="bt-num ok"><Icon name="check" /></span> : waiting ? <span className="bt-num waiting" /> : <span className="bt-num">{n}</span>}
       <span className="bt-text"><b>{title}</b>{detail ? <small>{detail}</small> : null}</span>
-      {end}
     </li>
   );
 }
