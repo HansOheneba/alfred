@@ -19,6 +19,9 @@ import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages } from "@/lib/bank/service";
+import { transferProvider } from "@/lib/account-rules/types";
+import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
+import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
 import type { UserProfile } from "@/lib/config";
 import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
 
@@ -67,6 +70,7 @@ function phoneSends(text: string): string | null {
 }
 
 const profile = (): UserProfile => ({ profileId: OWNER, telegramUserId: null, spreadsheetId: "", currency: "GHS", timezone: "Africa/Accra", preferredName: "Fictional", communicationPreference: "concise" });
+async function saved(): Promise<AccountingState> { return (await loadAccountingState(settings, OWNER)).state; }
 
 async function count(table: string): Promise<number> {
   return (await db.query<{ n: number }>(`select count(*)::int as n from public.${table} where owner_id = $1`, [OWNER])).rows[0].n;
@@ -197,6 +201,79 @@ describe("the same text twice", () => {
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
     expect(await messages()).toHaveLength(4);
+  });
+});
+
+const MOMO = "mtn-wallet", ABSA = "absa-current", HUBTEL = "hubtel-wallet", GCB = "gcb-card";
+/** The person's own accounts, with the last four digits each one's texts use. */
+async function ownAccounts() {
+  const at = "2026-11-01T00:00:00.000Z";
+  const accounts = [
+    { id: MOMO, label: "MTN MoMo", provider: "MTN MoMo", suffix: "0111" },
+    { id: ABSA, label: "Absa current", provider: "Absa", suffix: "1234" },
+    { id: HUBTEL, label: "Hubtel wallet", provider: "Hubtel", suffix: null },
+    { id: GCB, label: "GCB prepaid card", provider: "GCB", suffix: "4321" },
+  ];
+  const state = { ...emptyAccountingState(OWNER), accounts: accounts.map(({ id, label, provider }) => ({ id, label, provider, currency: "GHS", includeInCash: true, createdAt: at })) };
+  await db.query("insert into accounting_states(owner_id, revision, state) values($1, 0, $2::jsonb)", [OWNER, JSON.stringify(state)]);
+  const bindings = accounts.filter((row) => row.suffix).map((row, index) => ({ id: `00000000-0000-4000-8000-00000000000${index + 1}`, accountId: row.id, provider: transferProvider(row.provider), accountSuffix: row.suffix, currency: "GHS", active: true, createdAt: at, revision: 1 }));
+  await db.query("insert into account_rule_states(owner_id, revision, state) values($1, 1, $2::jsonb)", [OWNER, JSON.stringify({ ownerId: OWNER, revision: 1, rules: [], bindings })]);
+}
+
+const momoToAbsa = {
+  out: "Payment made for GHS 100.00 to ABSA BANK 0000001234 Current Balance: GHS 400.00 Available Balance: GHS 400.00. Reference: savings. Transaction ID: 52100000021. Fee charged: GHS 1.00",
+  in: "GHS 100.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 2,100.00",
+};
+const absaToMomo = {
+  out: "Transfer of GHS100 from your account ending 1234 to 233240000111 AKUA SAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000021",
+  in: "Payment received for GHS 100.00 from ABSA BANK Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: from bank. Transaction ID: 52100000022.",
+};
+const hubtelToMomo = {
+  // Hubtel's total includes its fee; MoMo receives the rest.
+  out: "GHS 101.00 was withdrawn from your Hubtel wallet. Available balance: GHS 99.00. Fee charged: GHS 1.00. Transaction ID: 88100000031.",
+  in: "Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 600.00 . Available Balance: GHS 600.00. Reference: wallet. Transaction ID: 52100000031.",
+};
+const cardToMomo = {
+  out: "Dear AKUA SAMPLE. Your Prepaid Card 4321 has been debited with amount of : 50.00 GHANA CEDIS. Your balance is 20.00",
+  in: "Payment received for GHS 50.00 from GCB PREPAID 5000004321 Current Balance: GHS 650.00 . Available Balance: GHS 650.00. Reference: card to wallet. Transaction ID: 52100000041.",
+};
+
+describe("money moving between the person's own accounts", () => {
+  beforeEach(ownAccounts);
+
+  it.each([
+    ["MoMo to bank", momoToAbsa, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["bank to MoMo", absaToMomo, []],
+    ["Hubtel wallet to MoMo, fee inside the total", hubtelToMomo, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["card to MoMo", cardToMomo, []],
+  ])("%s logs one transfer and only the fee as spending, whichever side arrives first", async (_label, pair, spending) => {
+    for (const order of [[pair.out, pair.in], [pair.in, pair.out]]) {
+      await db.exec("truncate bank_messages cascade; truncate transactions cascade; truncate accounting_events cascade;");
+      await db.query("update accounting_states set revision = 0, state = jsonb_set(jsonb_set(state, '{transfers}', '[]'::jsonb), '{revision}', '0'::jsonb) where owner_id = $1", [OWNER]);
+      await live(order[0], "2026-12-04T09:00:00Z");
+      await live(order[1], "2026-12-04T09:02:00Z");
+      expect((await messages()).map((row) => [row.direction, row.kind, row.status])).toEqual(expect.arrayContaining([["out", "transfer_own", "transfer"], ["in", "transfer_own", "transfer"]]));
+      expect((await saved()).transfers).toHaveLength(1);
+      expect(await counted()).toEqual(spending);
+    }
+  });
+
+  it("treats one side alone as a transfer when it names the person's own account", async () => {
+    await live(absaToMomo.out, "2026-12-04T09:00:00Z");
+    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", kind: "transfer_own", status: "transfer" })]);
+    expect(await counted()).toEqual([]);
+  });
+
+  it("asks about a payment to someone else's number instead of calling it a transfer", async () => {
+    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051", "2026-12-04T09:00:00Z");
+    expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
+  });
+
+  it("never pairs two sides on equal amounts alone", async () => {
+    await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
+    await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
+    expect((await messages()).every((row) => row.kind === "payment" && row.status === "needs_label")).toBe(true);
+    expect((await saved()).transfers).toHaveLength(0);
   });
 });
 

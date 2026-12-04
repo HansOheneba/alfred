@@ -75,6 +75,8 @@ export interface BankStore {
   getRule(ownerId: string, payeeKey: string): Promise<PayeeRule | null>;
   saveRule(ownerId: string, rule: PayeeRule): Promise<void>;
   accountNames(ownerId: string): Promise<string[]>;
+  /** Last four digits of the person's own accounts, from the accounts they've linked to their texts. */
+  ownAccountSuffixes(ownerId: string): Promise<string[]>;
   /** Remembers another name on the person's own accounts. */
   addAccountName(ownerId: string, name: string): Promise<void>;
   /** Last digits of accounts whose texts aren't the person's money, from their notebook. */
@@ -153,16 +155,20 @@ export async function listAccountingBankMessages(settings: SupabaseSettings, own
 
 /** Bounded automatic-transfer preflight. Never fetches an owner's full message history per arriving SMS. */
 export type BankTransferWindow = { messages: BankMessage[]; complete: boolean };
+/** SQL: two texts of opposite directions carry the same transfer, the debit possibly including a fee that didn't arrive. */
+const sentAmount = (x: string, y: string) =>
+  `(${x}.amount=${y}.amount or (${x}.direction='out' and ${x}.fee>0 and ${x}.amount-${x}.fee=${y}.amount) or (${y}.direction='out' and ${y}.fee>0 and ${y}.amount-${y}.fee=${x}.amount))`;
+
 export async function listBankTransferWindow(settings: SupabaseSettings, ownerId: string, newBankIds: string[]): Promise<BankTransferWindow> {
   if (!newBankIds.length) return { messages: [], complete: true };
   const rows = await query<MessageRow>(settings, `select ${columns} from public.bank_messages b
     where b.owner_id=$1::uuid and (b.id=any($2::uuid[]) or (
       b.amount>0 and b.kind in ('payment','transfer_own') and b.status in ('needs_label','transfer') and b.transaction_id is null
       and exists(select 1 from public.bank_messages pivot where pivot.owner_id=$1::uuid and pivot.id=any($2::uuid[])
-        and pivot.amount=b.amount and pivot.currency=b.currency
-        and ((b.direction<>pivot.direction and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
+        and pivot.currency=b.currency
+        and ((b.direction<>pivot.direction and ${sentAmount("b", "pivot")} and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
           or (b.direction=pivot.direction and exists(select 1 from public.bank_messages peer
-            where peer.owner_id=$1::uuid and peer.amount=pivot.amount and peer.currency=pivot.currency and peer.direction<>pivot.direction
+            where peer.owner_id=$1::uuid and ${sentAmount("peer", "pivot")} and ${sentAmount("peer", "b")} and peer.currency=pivot.currency and peer.direction<>pivot.direction
               and peer.kind in ('payment','transfer_own') and peer.status in ('needs_label','transfer') and peer.transaction_id is null
               and peer.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes'
               and b.occurred_at between peer.occurred_at-interval '10 minutes' and peer.occurred_at+interval '10 minutes'))))))
@@ -274,6 +280,16 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
       const rows = await query<{ account_names: string }>(settings, "select account_names from public.profiles where id = $1::uuid", [ownerId]);
       return splitNames(rows[0]?.account_names ?? "");
     },
+    async ownAccountSuffixes(ownerId) {
+      const rows = await query<{ suffix: string }>(
+        settings,
+        `select distinct right(binding->>'accountSuffix', 4) as suffix from public.account_rule_states s
+          cross join lateral jsonb_array_elements(coalesce(s.state->'bindings', '[]'::jsonb)) binding
+         where s.owner_id = $1::uuid and (binding->>'active')::boolean and binding->>'accountSuffix' ~ '^[0-9]{4,}$'`,
+        [ownerId],
+      );
+      return rows.map((row) => row.suffix);
+    },
     async deleteRule(ownerId, payeeKey) {
       await query(settings, "delete from public.payee_rules where owner_id = $1::uuid and payee_key = $2", [ownerId, payeeKey]);
     },
@@ -355,6 +371,7 @@ export class MemoryBankStore implements BankStore {
   messages: (BankMessage & { textHash: string })[] = [];
   rules = new Map<string, PayeeRule>();
   names: string[] = [];
+  suffixes: string[] = [];
   /** The person's notebook, whose account notes say which accounts to ignore. */
   notebook: MemoryNotebookStore | null = null;
   undo: { changes: LabelChange[]; at: Date } | null = null;
@@ -416,6 +433,9 @@ export class MemoryBankStore implements BankStore {
   }
   async accountNames() {
     return this.names;
+  }
+  async ownAccountSuffixes() {
+    return this.suffixes;
   }
   async addAccountName(_ownerId: string, name: string) {
     if (!this.names.some((item) => item.toLowerCase() === name.toLowerCase())) this.names.push(name);
