@@ -43,21 +43,14 @@ export async function answerAnnouncement(settings: SupabaseSettings, ownerId: st
   );
 }
 
-/** Which answer chips Alfred's message in Chat still has. */
-export type AnnouncementChips = "both" | "set_up" | "none";
-
-/**
- * Not answered yet: both chips. Answered but not set up: Set it up stays, so a
- * Not now (or a pop-up closed by mistake) is never the last chance. Set up: none.
- */
-export async function openAnnouncements(settings: SupabaseSettings, ownerId: string): Promise<Map<AnnouncementId, AnnouncementChips>> {
-  const rows = await query<{ announcement: AnnouncementId; answered: boolean }>(
+/** Seen but not answered yet: Chat keeps their answer chips. */
+export async function openAnnouncements(settings: SupabaseSettings, ownerId: string): Promise<Set<AnnouncementId>> {
+  const rows = await query<{ announcement: AnnouncementId }>(
     settings,
-    `select announcement, answer is not null as answered from public.announcements where owner_id = $1::uuid`,
+    `select announcement from public.announcements where owner_id = $1::uuid and answer is null`,
     [ownerId],
   );
-  if (rows.length === 0 || (await balanceTextsConnected(settings, ownerId))) return new Map();
-  return new Map(rows.map((row) => [row.announcement, row.answered ? "set_up" : "both"]));
+  return new Set(rows.map((row) => row.announcement));
 }
 
 /** Onboarding showed these features on this device, so they are never announced to this person. */

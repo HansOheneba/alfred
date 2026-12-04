@@ -24,12 +24,12 @@ import { deliverOwnerMessageNotifications } from "@/lib/notifications/messages";
 import { pushConfiguration } from "@/lib/notifications/push";
 import { openBudgetOffers, postBudgetOffersSafely } from "@/lib/web/chat-budget-offers";
 import { goneReceiptPayments, settledReceipts } from "@/lib/web/chat-receipts";
-import { openAnnouncements, type AnnouncementChips } from "@/lib/announcements/store";
+import { openAnnouncements } from "@/lib/announcements/store";
 import type { AnnouncementId } from "@/lib/announcements/catalog";
 
 export const maxDuration = 60;
 
-function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlyMap<AnnouncementId, AnnouncementChips> = new Map()) {
+function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return {
     ...(actionId ? { actionId } : {}),
     ...(cardExpired ? { cardExpired } : {}),
@@ -47,7 +47,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
-    ...(message.announcement ? { announcement: { id: message.announcement, chips: announcementsOpen.get(message.announcement) ?? "none" } } : {}),
+    ...(message.announcement ? { announcement: { id: message.announcement, open: announcementsOpen.has(message.announcement) } } : {}),
   };
 }
 
@@ -61,7 +61,7 @@ async function goneReceipts(settings: Parameters<typeof goneReceiptPayments>[0],
   return chatReadDeadline(goneReceiptPayments(settings, ownerId, history), 2500).catch((error) => (logError("web_chat_receipts", error), new Set<string>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlyMap<AnnouncementId, AnnouncementChips> = new Map()) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
     return present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
@@ -69,9 +69,9 @@ function presentAll(history: ChatMessageRecord[], cards: Map<string, string | nu
 }
 
 /** Which "Something new" messages still take an answer; failing to look closes them rather than blocking the history. */
-async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Map<AnnouncementId, AnnouncementChips>> {
-  if (!history.some((message) => message.announcement)) return new Map();
-  return chatReadDeadline(openAnnouncements(settings, ownerId), 2500).catch((error) => (logError("web_chat_announcements", error), new Map<AnnouncementId, AnnouncementChips>()));
+async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<AnnouncementId>> {
+  if (!history.some((message) => message.announcement)) return new Set();
+  return chatReadDeadline(openAnnouncements(settings, ownerId), 2500).catch((error) => (logError("web_chat_announcements", error), new Set<AnnouncementId>()));
 }
 
 /** Match openChoices' message gate before asking the browser for another authenticated read. */

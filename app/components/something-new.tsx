@@ -85,10 +85,9 @@ export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose
 }
 
 /** Under Alfred's message in Chat: the picture, then Set it up and Not now until either place has an answer. */
-export function SomethingNewInChat({ id, chips }: { id: AnnouncementId; chips: "both" | "set_up" | "none" }) {
-  // Not now goes once either place has an answer; Set it up stays until the feature is set up.
+export function SomethingNewInChat({ id, open }: { id: AnnouncementId; open: boolean }) {
+  // Closed by the server once either place has an answer, or here as soon as Not now is saved.
   const [state, setState] = useState<"open" | "busy" | "failed" | "answered">("open");
-  const notNowShown = chips === "both" && state !== "answered";
   const setUp = useSetUp(id);
   const notNow = async () => {
     setState("busy");
@@ -97,10 +96,10 @@ export function SomethingNewInChat({ id, chips }: { id: AnnouncementId; chips: "
   return (
     <div className="alfred-something-new-chat">
       {PICTURES[id]}
-      {chips !== "none" ? (
+      {open && state !== "answered" ? (
         <div className="alfred-something-new-chips" role="group" aria-label={ANNOUNCEMENTS[id].title}>
           <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => { setState("busy"); void setUp(); }}>Set it up</button>
-          {notNowShown ? <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void notNow()}>Not now</button> : null}
+          <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void notNow()}>Not now</button>
           {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
         </div>
       ) : null}
