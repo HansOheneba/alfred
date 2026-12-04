@@ -209,9 +209,10 @@ function parseAbsa(text: string): Parsed | null | undefined {
     };
   }
 
-  // "Transfer of GHS100 from your account ending 9746 to 233598921110 MITCH IVAN ABAKAH on 11/10/26 18:33 was successful. WALLET TxnID 17917435530888"
+  // "Transfer of GHS100 from your account ending 9746 to 233240000111 AKUA SAMPLE on 11/10/26 18:33 was successful. WALLET TxnID 17900000000001".
+  // The number arrives masked from the iPhone Shortcut: "to ****0111 AKUA SAMPLE".
   const transfer = text.match(
-    new RegExp(`Transfer of GHS\\s*${MONEY}\\s+from your account ending\\s*(\\d{3,})\\s+to\\s+(?:(\\d{6,})\\s+)?(.+?)\\s+on\\s+(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})\\s+(\\d{1,2}):(\\d{2})\\s+was successful`, "i"),
+    new RegExp(`Transfer of GHS\\s*${MONEY}\\s+from your account ending\\s*(\\d{3,})\\s+to\\s+(?:(\\d{6,}|\\*{2,}\\d{4})\\s+)?(.+?)\\s+on\\s+(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})\\s+(\\d{1,2}):(\\d{2})\\s+was successful`, "i"),
   );
   if (transfer) {
     const amount = amountOf(transfer[1]);
@@ -325,7 +326,7 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
   // Hubtel telling the receiver someone sent them money through the Hubtel app:
   // "KOFI MENSAH 233200000000 has sent you GHS 80.00 via https://hbtl.co/app with a Note: rent".
   // The money itself lands in the receiver's MoMo, which texts it as from "Credit.Inv"; ingest links the two.
-  const hubtelSent = text.match(new RegExp(`^\\s*([A-Za-z][A-Za-z .'-]{1,80}?)\\s+(?:\\+?\\d{9,15}\\s+)?has sent you GHS\\s*${MONEY}`, "i"));
+  const hubtelSent = text.match(new RegExp(`^\\s*([A-Za-z][A-Za-z .'-]{1,80}?)\\s+(?:(?:\\+?\\d{9,15}|\\*{2,}\\d{4})\\s+)?has sent you GHS\\s*${MONEY}`, "i"));
   if (hubtelSent) {
     const amount = amountOf(hubtelSent[2]);
     if (!amount) return null;

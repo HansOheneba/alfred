@@ -8,20 +8,13 @@ import { logError, logInfo } from "@/lib/log";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
+import { screenSmsText } from "@/lib/bank/sms-filter";
+import { readSmsForward, SmsRequestError, type SmsForward, type SmsIngestResponse } from "@/lib/bank/sms-request";
 
 export const maxDuration = 60;
 
-const MAX_TEXT = 4000;
-const MAX_JSON_DEPTH = 8;
-const MAX_JSON_FIELDS = 512;
-const TEXT_KEYS = ["text", "content", "message", "body", "msg", "sms"];
-const SENDER_KEYS = ["sender", "from", "address"];
-const LOGGED_KEYS = new Set([...TEXT_KEYS, ...SENDER_KEYS, "source", "receivedat"]);
-
-type Forwarded = { text: string; sender: string | null; source: "shortcut"; receivedAt?: Date; jsonKeys?: string };
-
 class ForwardedBodyError extends Error {
-  constructor(readonly reason: "too_large" | "complex_body" | "unreadable_body", readonly status: number) {
+  constructor(readonly reason: "too_large" | "complex_body" | "unreadable_body" | "bad_request", readonly status: number) {
     super("That request could not be read.");
   }
 }
@@ -56,77 +49,10 @@ async function readBoundedText(request: Request): Promise<string> {
   }
 }
 
-/** Reject pathological wrappers before looking up fields. JSON.parse itself
- * only receives the bounded body; the subsequent traversal has its own budget. */
-function requireSimpleJSON(record: Record<string, unknown>): void {
-  const pending: { value: object; depth: number }[] = [{ value: record, depth: 0 }];
-  let fields = 0;
-  while (pending.length) {
-    const { value, depth } = pending.pop()!;
-    if (depth > MAX_JSON_DEPTH) throw new ForwardedBodyError("complex_body", 400);
-    const entries = Object.entries(value);
-    fields += entries.length;
-    if (fields > MAX_JSON_FIELDS) throw new ForwardedBodyError("complex_body", 400);
-    for (const [, child] of entries) {
-      if (child && typeof child === "object") pending.push({ value: child, depth: depth + 1 });
-    }
-  }
-}
-
-/** Finds a field by name inside bounded Shortcut wrappers, ignoring case. */
-function pick(record: Record<string, unknown>, keys: string[]): string {
-  for (const [key, value] of Object.entries(record)) {
-    if (keys.includes(key.toLowerCase()) && typeof value === "string" && value.trim()) return value;
-  }
-  for (const value of Object.values(record)) {
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      const nested = pick(value as Record<string, unknown>, keys);
-      if (nested) return nested;
-    }
-  }
-  return "";
-}
-
-function receivedAt(value: unknown, now: number): Date | undefined {
-  if (typeof value !== "string") return undefined;
-  const date = new Date(value);
-  const time = date.getTime();
-  // Never in the future, and never older than a delayed Shortcut retry could be.
-  return Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 45 * 86_400_000 ? date : undefined;
-}
-
-/**
- * Reads the message out of whatever the sender managed to send: JSON with
- * any reasonable key, a form, or the raw text itself.
- */
-function readForwarded(raw: string, contentType: string): Forwarded {
-  const trimmed = raw.trim();
-  let record: Record<string, unknown> | null = null;
-  if (trimmed.startsWith("{")) {
-    try {
-      const json = JSON.parse(trimmed) as unknown;
-      if (json && typeof json === "object" && !Array.isArray(json)) record = json as Record<string, unknown>;
-    } catch {
-      record = null;
-    }
-  } else if (contentType.includes("application/x-www-form-urlencoded")) {
-    record = Object.fromEntries(new URLSearchParams(trimmed));
-  }
-  if (!record) return { text: trimmed.slice(0, MAX_TEXT), sender: null, source: "shortcut" };
-  requireSimpleJSON(record);
-  return {
-    text: pick(record, TEXT_KEYS).trim().slice(0, MAX_TEXT),
-    sender: pick(record, SENDER_KEYS).trim().slice(0, 80) || null,
-    source: "shortcut",
-    receivedAt: receivedAt(record.receivedAt, Date.now()),
-    jsonKeys: Object.keys(record).map((key) => key.toLowerCase()).filter((key) => LOGGED_KEYS.has(key)).join(","),
-  };
-}
-
 /**
  * Records why a forwarded message was refused, without the message itself:
- * known content type, numeric declared length and recognized JSON key names.
- * Arbitrary headers/field names may themselves contain private text.
+ * known content type and numeric declared length. Header values and field
+ * names may themselves contain private text.
  */
 function logRejected(request: Request, reason: string, extra: Record<string, string | number | boolean> = {}): void {
   logInfo("sms_ingest_rejected", {
@@ -137,8 +63,14 @@ function logRejected(request: Request, reason: string, extra: Record<string, str
   });
 }
 
+function reply(body: SmsIngestResponse, status = 200): Response {
+  return Response.json(body, { status });
+}
+
 /**
- * Receives bank and mobile money texts forwarded by the iPhone Shortcut. Authenticated by the person's own forwarding secret, not a session.
+ * Receives one payment text from the iPhone Shortcut. Authenticated by the
+ * person's own forwarding secret, not a session. The phone has already
+ * filtered and cleaned the text; the same check runs again here.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
@@ -147,25 +79,25 @@ export async function POST(request: Request): Promise<Response> {
   const token = header.replace(/^Bearer\s+/i, "").trim() || request.headers.get("x-alfred-key")?.trim() || "";
   if (!token) {
     logRejected(request, "missing_key");
-    return Response.json({ ok: false, text: "Missing forwarding key." }, { status: 401 });
+    return reply({ ok: false, error: "missing_key", text: "Missing forwarding key." }, 401);
   }
 
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > LIMITS.maxBodyBytes) {
     await request.body?.cancel().catch(() => {});
     logRejected(request, "too_large");
-    return Response.json({ ok: false }, { status: 413 });
+    return reply({ ok: false, error: "too_large", text: "That message is too long." }, 413);
   }
 
   let raw: string;
-  let input: Forwarded;
+  let input: SmsForward;
   try {
     raw = await readBoundedText(request);
-    input = readForwarded(raw, request.headers.get("content-type") ?? "");
+    input = readSmsForward(raw, Date.now());
   } catch (error) {
-    const failure = error instanceof ForwardedBodyError ? error : new ForwardedBodyError("unreadable_body", 400);
+    const failure = error instanceof ForwardedBodyError ? error : new ForwardedBodyError("bad_request", 400);
     logRejected(request, failure.reason);
-    return Response.json({ ok: false, text: failure.message }, { status: failure.status });
+    return reply({ ok: false, error: failure.status === 413 ? "too_large" : "bad_request", text: error instanceof SmsRequestError ? error.message : failure.message }, failure.status);
   }
 
   try {
@@ -173,30 +105,36 @@ export async function POST(request: Request): Promise<Response> {
     const profile = await ownerForToken(settings, token);
     if (!profile) {
       logRejected(request, "invalid_key");
-      return Response.json({ ok: false, text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, { status: 401 });
+      return reply({ ok: false, error: "invalid_key", text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, 401);
     }
-    if (!input.text) {
+    if (input.kind === "ping") {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
-      logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0, ...(input.jsonKeys ? { jsonKeys: input.jsonKeys } : {}) });
+      logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });
       await query(settings, "update public.ingest_tokens set last_empty_at = now() where owner_id = $1::uuid", [profile.profileId]);
-      return Response.json({ ok: false, text: "The message arrived empty." }, { status: 400 });
+      return reply({ ok: false, error: "empty", text: "The message arrived empty." }, 400);
     }
     const limiter = new DbRateLimiter(settings, 60, 60_000);
     if (!(await limiter.allow(`ingest:${profile.profileId}`, Date.now()))) {
-      return Response.json({ ok: false, text: "Too many messages at once." }, { status: 429 });
+      return reply({ ok: false, error: "rate_limited", text: "Too many messages at once." }, 429);
     }
-    const result = await ingestBankMessages(settings, profile, input.text, { channel: input.source, sender: input.sender, receivedAt: input.receivedAt });
+    const screened = screenSmsText(input.text);
+    if (screened.kind === "dropped") {
+      logRejected(request, screened.reason);
+      return reply({ ok: false, error: "dropped", reason: screened.reason, text: "That isn't a payment text, so Alfred didn't keep it." }, 422);
+    }
+    const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt });
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
     // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
-    return Response.json({
+    return reply({
       ok: true,
+      outcome: "logged",
       found: result.found,
       duplicates: result.duplicates,
       needsLabel: result.outcomes.filter((item) => item.outcome === "needs_label").length,
     });
   } catch (error) {
     logError("sms_ingest", error);
-    return Response.json({ ok: false, text: "Alfred couldn't read that message." }, { status: 500 });
+    return reply({ ok: false, error: "failed", text: "Alfred couldn't read that message." }, 500);
   }
 }

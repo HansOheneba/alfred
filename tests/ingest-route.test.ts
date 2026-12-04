@@ -21,6 +21,7 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
 import { POST } from "@/app/api/ingest/sms/route";
 
 const KEY = { authorization: "Bearer alf_test" };
+const PAYMENT = "Payment made for GHS 5.00 to FICTIONAL SHOP Current Balance: GHS 95.00 Available Balance: GHS 95.00.";
 
 function logged(spy: { mock: { calls: unknown[][] } }): Record<string, unknown>[] {
   return spy.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>);
@@ -44,7 +45,7 @@ describe("SMS ingest", () => {
 
   it("logs a missing key", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const response = await POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", body: "GHS 5.00" }));
+    const response = await POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", body: JSON.stringify({ text: PAYMENT }) }));
     expect(response.status).toBe(401);
     expect(logged(info)).toEqual([expect.objectContaining({ event: "sms_ingest_rejected", reason: "missing_key" })]);
   });
@@ -67,29 +68,40 @@ describe("SMS ingest", () => {
     expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_empty_at"), ["owner-1"]);
   });
 
-  it("logs JSON key names but not their values", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const response = await send(JSON.stringify({ text: "", sender: "MobileMoney GHS secret" }), { "content-type": "application/json" });
+  it("treats a JSON body with empty text as the same ping", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send(JSON.stringify({ text: "  " }), { "content-type": "application/json" });
     expect(response.status).toBe(400);
-    const [entry] = logged(info);
-    expect(entry).toMatchObject({ reason: "no_text", jsonKeys: "text,sender", blankBody: false });
-    expect(JSON.stringify(entry)).not.toContain("MobileMoney");
+    expect(await response.json()).toMatchObject({ ok: false, error: "empty" });
+    expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["plain text", "Payment made for GHS 5.00", {}],
-    ["JSON with text", JSON.stringify({ text: "Payment made for GHS 5.00" }), { "content-type": "application/json" }],
-    ["JSON with a capitalised Content key", JSON.stringify({ Content: "Payment made for GHS 5.00" }), {}],
-    ["nested JSON", JSON.stringify({ message: { content: "Payment made for GHS 5.00" } }), {}],
-    ["a form", "text=Payment+made+for+GHS+5.00", { "content-type": "application/x-www-form-urlencoded" }],
-  ])("reads the message from %s", async (_label, body, headers) => {
-    const response = await send(body, headers);
+  it("logs a payment text with the time it reached the phone", async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const response = await send(JSON.stringify({ text: PAYMENT, receivedAt: at }), { "content-type": "application/json" });
     expect(response.status).toBe(200);
-    expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Payment made for GHS 5.00", expect.objectContaining({ channel: "shortcut" }));
+    expect(await response.json()).toEqual({ ok: true, outcome: "logged", found: 1, duplicates: 0, needsLabel: 0 });
+    expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), PAYMENT, { channel: "shortcut", receivedAt: new Date(at) });
   });
 
   it("ignores a received time in the future", async () => {
-    await send(JSON.stringify({ text: "GHS 5.00", source: "mac", receivedAt: new Date(Date.now() + 86_400_000).toISOString() }));
+    await send(JSON.stringify({ text: PAYMENT, receivedAt: new Date(Date.now() + 86_400_000).toISOString() }));
     expect(mocks.ingestBankMessages.mock.calls[0][3].receivedAt).toBeUndefined();
+  });
+
+  it.each([
+    ["a verification code", "Your verification code is 482913. Your GHS 20.00 balance is ready.", "credential"],
+    ["a personal text", "I still owe you the GHS 50 balance", "no_payment_phrase"],
+  ])("drops %s that a changed Shortcut sent, and keeps nothing", async (_label, text, reason) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send(JSON.stringify({ text }));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ ok: false, error: "dropped", reason });
+    expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
+  });
+
+  it("masks a long number the Shortcut left in before anything is stored", async () => {
+    await send(JSON.stringify({ text: `${PAYMENT} Reference: call 0241234567. Transaction ID: 52135797424.` }));
+    expect(mocks.ingestBankMessages.mock.calls[0][2]).toBe(`${PAYMENT} Reference: call ****4567. Transaction ID: 52135797424.`);
   });
 });
