@@ -27,7 +27,7 @@ import { questionFor } from "@/lib/bank/notify";
 import { openThread } from "@/lib/conversation/thread";
 import { welcomeFor } from "@/lib/conversation/welcome";
 import { decidePaymentAnswer, nearbyIds, nearbyPayments, openLabelProposal, proposeLabels, type Proposal } from "@/lib/conversation/proposals";
-import { asksEitherOr, handleAction, saveConfirmation, type ActionContext, type Delivery } from "@/lib/finance/action-router";
+import { asksEitherOr, handleAction, saveConfirmation, shownAs, type ActionContext, type Delivery } from "@/lib/finance/action-router";
 import {
   askedGroupId, describeGroup, fileAndAskNext, groundedOutcome, groupLines, groupQuestion, nextGroup, outcomeWords, SKIP_GROUP, SORT_QUESTION, sortIntent,
   type MovementSorter, type SortGroup, type SortOutcome,
@@ -885,7 +885,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   // An answer built from lookups is kept as the model wrote it: the voice only sees the snapshot and would undo it.
   // Every figure in it must come from the results; if not, the results are shown plainly instead.
   // A stock fallback is never reworded: reworded, it read as "I'm sorry, I can't reply to that just now".
-  if (turn.unread) return { ...delivery, intent: intentOf(action) };
+  if (turn.unread) return { ...delivery, intent: intentOf(shownAs(action)) };
   if (!turn.lookedUp && turn.deps.voice) ctx.progress?.("Putting it into words");
   const voiced = turn.lookedUp ? groundedInLookups(delivery, turn) : await voiceDelivery(turn.deps.voice, action, delivery, {
     userText: turn.text,
@@ -894,7 +894,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
     cue: turn.cue,
     state: stateLines(turn),
   });
-  return { ...voiced, intent: intentOf(action) };
+  return { ...voiced, intent: intentOf(shownAs(action)) };
 }
 
 /** What's true right now, so the voice never contradicts it ("the books are quiet" with payments waiting). */
@@ -925,7 +925,7 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
   const receipts = parts.flatMap((part) => part.receipts ?? []);
-  const intent = action.type === "several" ? action.actions.map((item) => intentOf(item)).join("+").slice(0, 60) : parts[0].intent;
+  const intent = action.type === "several" ? action.actions.map((item) => intentOf(shownAs(item))).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
   return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
 }
