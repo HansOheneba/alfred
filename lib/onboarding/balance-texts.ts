@@ -5,8 +5,16 @@ export const SAMPLE_TEXT = "Payment received for GHS 1.00 from Alfred Test. Curr
 export const SAMPLE_TEXT_HREF = `sms:&body=${encodeURIComponent(SAMPLE_TEXT)}`;
 /** The file's name is the name the shortcut imports as. */
 export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
-/** The shortcut shared from iCloud (icloud.com/shortcuts/…), which opens in any browser. Null until Pyro shares the rebuilt one. */
-export const SHORTCUT_ICLOUD_URL: string | null = null;
+/**
+ * The shortcut shared from iCloud, which opens in any browser, keyed by the Alfred host it sends to.
+ * Each build points at one host, so a host without its own link gets the file instead.
+ */
+const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
+  "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/b1601cf1138c422583ba25836b12ee51",
+};
+export function shortcutIcloudUrl(host: string): string | null {
+  return SHORTCUT_ICLOUD_URLS[host] ?? null;
+}
 export const SHORTCUTS_APP = "shortcuts://";
 
 /**

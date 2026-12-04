@@ -7,7 +7,7 @@ import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import type { FirstText } from "@/lib/bank/first-text";
 import { formatAmount } from "@/lib/finance/money";
-import { linkStep, nextPhase, SAMPLE_TEXT_HREF, SHORTCUT_ICLOUD_URL, shortcutFileHref, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, watchLinked, type GuideVersion, type ShortcutStep, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { linkStep, nextPhase, SAMPLE_TEXT_HREF, shortcutFileHref, shortcutIcloudUrl, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, watchLinked, type GuideVersion, type ShortcutStep, type TextsPhase } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
@@ -73,7 +73,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", l
     setError("");
     linkNow().catch(() => undefined);
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    window.location.assign(SHORTCUT_ICLOUD_URL ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
+    window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
     window.setTimeout(() => dispatchLink("add"), 800);
   };
 

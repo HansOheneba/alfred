@@ -20,3 +20,12 @@ describe("Add the shortcut on an iPhone", () => {
     }
   });
 });
+
+describe("the iCloud link for Add the shortcut", () => {
+  it("is the staging shortcut on staging and nothing elsewhere, so other hosts get the file", async () => {
+    const { shortcutIcloudUrl } = await import("@/lib/onboarding/balance-texts");
+    expect(shortcutIcloudUrl("alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/b1601cf1138c422583ba25836b12ee51");
+    expect(shortcutIcloudUrl("alfred.designtechie.com")).toBeNull();
+    expect(shortcutIcloudUrl("localhost:3000")).toBeNull();
+  });
+});
