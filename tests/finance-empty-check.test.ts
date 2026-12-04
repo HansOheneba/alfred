@@ -18,7 +18,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   const migrationDir = new URL("../supabase/migrations/", import.meta.url);
   for (const name of (await readdir(migrationDir)).filter((name) => name.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, migrationDir), "utf8"));
   harness.query.mockImplementation(async (_settings: unknown, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);

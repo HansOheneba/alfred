@@ -9,7 +9,7 @@ describe("Delete my data", () => {
   let db: PGlite;
   beforeAll(async () => {
     db = new PGlite();
-    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
     for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
     for (const owner of [OWNER, OTHER]) {
       await db.query("insert into auth.users(id) values($1)", [owner]);

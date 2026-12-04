@@ -191,6 +191,17 @@ export type BankAccess = {
 /** What an offer runs straight through, so its own rule decides whether to ask. */
 const SAVED_BY_RULE = new Set<FinanceAction["type"]>(["create_transaction", "set_budget"]);
 
+/**
+ * The action a reply is really shown as: a question offering one spend, money in or budget is
+ * handled as that action, with its own card, so the reply is filed under that action too and a
+ * typed yes finds the card. Any other action is shown as itself.
+ */
+export function shownAs(action: FinanceAction): FinanceAction {
+  if (action.type !== "clarify") return action;
+  const offered = offeredActions(action.offer);
+  return offered.length === 1 && SAVED_BY_RULE.has(offered[0].type) && !asksEitherOr(safeClarification(action.question)) ? offered[0] : action;
+}
+
 export async function handleAction(action: FinanceAction, ctx: ActionContext): Promise<Delivery> {
   switch (action.type) {
     case "get_bills": case "create_bill": case "update_bill": case "set_bill_active": case "delete_bill":
@@ -212,7 +223,7 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       if (offered.length === 0 || asksEitherOr(question)) return { kind: "text", text: question };
       // A spend, money in or a budget follows the same rule however the model put it: a spend or money in always
       // shows its own card, a budget asks only when it always would. A question about it never decides that.
-      if (offered.length === 1 && SAVED_BY_RULE.has(offered[0].type)) return handleAction(offered[0], ctx);
+      if (shownAs(action) !== action) return handleAction(offered[0], ctx);
       return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: offered });
     }
     case "chat":

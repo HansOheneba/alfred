@@ -1,0 +1,65 @@
+{
+  "id": "new-log-after-confirmed-edit",
+  "title": "A new amount right after a confirmed edit is a new entry, not a stray yes",
+  "source": "Real conversation, 2026-12-03 (rewritten)",
+  "tags": [
+    "conversation",
+    "logging",
+    "real-failure"
+  ],
+  "now": "2026-12-03T17:30:00.000Z",
+  "name": "Ama",
+  "setup": {
+    "transactions": [
+      {
+        "date": "2026-12-03",
+        "type": "expense",
+        "amount": "18.00",
+        "category": "Transport",
+        "description": "trotro fare"
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "body": "trotro fare 18"
+      },
+      {
+        "role": "assistant",
+        "body": "Saved GH₵18.00 trotro fare (Transport)."
+      }
+    ]
+  },
+  "steps": [
+    {
+      "say": "actually 20"
+    },
+    {
+      "say": "Confirm"
+    },
+    {
+      "say": "savings 50",
+      "expect": {
+        "notReply": "nothing waiting"
+      }
+    },
+    {
+      "tap": "confirm",
+      "ifAsked": true
+    }
+  ],
+  "final": {
+    "transactions": [
+      {
+        "type": "expense",
+        "amount": "20.00",
+        "category": "Transport"
+      },
+      {
+        "type": "expense",
+        "amount": "50.00",
+        "category": "Savings"
+      }
+    ]
+  }
+}
