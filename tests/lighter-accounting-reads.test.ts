@@ -32,7 +32,7 @@ function ledger(edits: number): AccountingState {
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const file of readdirSync("supabase/migrations").filter((file) => file.endsWith(".sql") && file < MIGRATION).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   transport.query.mockImplementation(async (_settings, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
   await db.query("insert into auth.users(id) values($1::uuid),($2::uuid),($3::uuid)", [OWNER, IMPORTER, OTHER]);

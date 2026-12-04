@@ -137,7 +137,7 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     db = new PGlite();
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-      create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+      create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
     // An account made before onboarding existed: the migration counts it as onboarded.
     const directory = new URL("../supabase/migrations/", import.meta.url);
     const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();

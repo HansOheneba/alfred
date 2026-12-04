@@ -24,7 +24,7 @@ const settings={supabase:{}} as StudioSettings;
 const query:OverviewTransactionQuery={preset:'this_month',category:null,filters:{search:'',type:'all',category:'all',sort:'date-desc'}};
 let db:PGlite;
 beforeAll(async()=>{
- db=new PGlite();await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid()returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+ db=new PGlite();await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid()returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
  for(const file of readdirSync('supabase/migrations').filter(file=>file.endsWith('.sql')).sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
  io.query.mockImplementation(async(_settings,sql:string,values:unknown[]=[])=>{try{return(await db.query(sql,values)).rows;}catch(error){const value=error as {message:string;code?:string};throw new DatabaseError(value.message,value.code);}});
  await db.query('insert into auth.users(id)values($1::uuid)',[OWNER]);
