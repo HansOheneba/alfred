@@ -230,7 +230,10 @@ function LogCard({ payee, detail, amount, look, buttons }: { payee: string; deta
   );
 }
 
-/** The step outside onboarding: leaving it goes back to Settings. */
+/**
+ * The step outside onboarding: leaving it goes back to Settings. Next keeps the page alive after leaving it,
+ * so each new visit from Settings starts over (keyed on bfcacheId), while Back still returns to the same screen.
+ */
 export function BalanceTextsOnly({ guide, linked = false }: {
   guide: GuideVersion;
   /** The shortcut opened Alfred with ?linked=1 after saving the key: open on Add Send to Alfred and check. */
@@ -240,7 +243,7 @@ export function BalanceTextsOnly({ guide, linked = false }: {
   return (
     <div className="alfred-onboarding">
       <div className="stage">
-        <BalanceTextsScreens active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings")} />
+        <BalanceTextsScreens key={router.bfcacheId} active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings")} />
       </div>
     </div>
   );
