@@ -43,6 +43,6 @@ export function shortcutLinkUrl(link: ShortcutLink): string {
  */
 export function stagingPass(env: Readonly<Record<string, string | undefined>>, projectRef: AlfredProjectRef): string | undefined {
   if (projectRef !== ALFRED_STAGING_PROJECT_REF || env.VERCEL_ENV === "production") return undefined;
-  const pass = env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
+  const pass = (env.ALFRED_STAGING_PASS ?? env.VERCEL_AUTOMATION_BYPASS_SECRET)?.trim();
   return pass && PASS.test(pass) ? pass : undefined;
 }
