@@ -7,7 +7,7 @@ import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import type { FirstText } from "@/lib/bank/first-text";
 import { formatAmount } from "@/lib/finance/money";
-import { GUIDE_PICTURES, GUIDE_STEPS, GUIDE_VIDEO, nextPhase, SAMPLE_TEXT_HREF, SHORTCUT_FILE, SHORTCUTS_APP, TEXTS_PHASES, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { GUIDE_PICTURES, GUIDE_STEPS, GUIDE_VIDEO, nextPhase, SAMPLE_TEXT_HREF, shortcutFileHref, SHORTCUTS_APP, TEXTS_PHASES, type TextsPhase } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
@@ -92,7 +92,8 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
     }
     setBusy(false);
     if (!done) { setError("Your key couldn't be copied. Try again."); return; }
-    window.location.assign(SHORTCUT_FILE);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
     window.setTimeout(() => setPhase("automation"), 800);
   };
 

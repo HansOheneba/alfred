@@ -1,8 +1,19 @@
+import { phoneBrowser, type DeviceHints } from "@/lib/web/home-screen";
+
 /** The made-up text "Text myself a test" fills in. The person sends it to their own number; no money moves. */
 export const SAMPLE_TEXT = "Payment received for GHS 1.00 from Alfred Test. Current Balance: GHS 1.00. Transaction ID: 0000000000";
 export const SAMPLE_TEXT_HREF = `sms:&body=${encodeURIComponent(SAMPLE_TEXT)}`;
 export const SHORTCUT_FILE = "/send-to-alfred.shortcut";
 export const SHORTCUTS_APP = "shortcuts://";
+
+/**
+ * Where "Add the shortcut" goes. Only Safari hands a .shortcut file to the Shortcuts app; Chrome and the
+ * other iPhone browsers save it to Files, where it does nothing. From those, open the same file in Safari.
+ */
+export function shortcutFileHref(origin: string, hints: DeviceHints): string {
+  const browser = phoneBrowser(hints);
+  return browser?.startsWith("ios-") && browser !== "ios-safari" ? `x-safari-${origin}${SHORTCUT_FILE}` : SHORTCUT_FILE;
+}
 
 /** Balance texts reach Alfred through an iPhone Shortcut, so only an iPhone gets the step, and only while bank texts are on. */
 export function showsBalanceTexts(userAgent: string | null, bankTextsOn: boolean): boolean {
