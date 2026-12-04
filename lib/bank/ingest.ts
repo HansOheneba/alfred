@@ -152,6 +152,8 @@ export async function prepareBankText(
   text: string,
   options: IngestOptions,
 ): Promise<PreparedBankText> {
+  // A declined card payment moved no money: never logged, and never worth asking the model about.
+  if (isDeclined(text)) return { parsed: [], readBy: "rules" };
   const now = options.receivedAt ?? deps.now;
   // Texts from MoMo, GCB and Hubtel that the rules skipped are notices, not payments.
   const knownSender = /gcb|hubtel|momo|mobile ?money|\bmtn\b/i.test(options.sender ?? "");

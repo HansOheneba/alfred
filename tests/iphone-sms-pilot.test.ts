@@ -18,6 +18,8 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { newIngestToken } from "@/lib/bank/store";
+import { ingestBankMessages } from "@/lib/bank/service";
+import type { UserProfile } from "@/lib/config";
 import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
 
 const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -63,6 +65,8 @@ function phoneSends(text: string): string | null {
   if (new RegExp(filter.credential, "i").test(text) || !new RegExp(filter.payment, "i").test(text)) return null;
   return text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement);
 }
+
+const profile = (): UserProfile => ({ profileId: OWNER, telegramUserId: null, spreadsheetId: "", currency: "GHS", timezone: "Africa/Accra", preferredName: "Fictional", communicationPreference: "concise" });
 
 async function count(table: string): Promise<number> {
   return (await db.query<{ n: number }>(`select count(*)::int as n from public.${table} where owner_id = $1`, [OWNER])).rows[0].n;
@@ -165,6 +169,12 @@ async function messages() {
     "select source, direction, amount::text, kind, status, counterparty from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows;
 }
 
+/** What counts as spending or income: active transactions, as type, category and amount. */
+async function counted() {
+  return (await db.query<{ type: string; category: string; amount: string }>(
+    "select type, category, amount::text from transactions where owner_id = $1 and status = 'active' order by type, category, amount", [OWNER])).rows;
+}
+
 describe("the same text twice", () => {
   it("logs a MoMo payment once, by its transaction ID", async () => {
     const text = SMS_FILTER_TEXTS[0].text;
@@ -187,5 +197,24 @@ describe("the same text twice", () => {
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
     expect(await messages()).toHaveLength(4);
+  });
+});
+
+describe("payments that don't or don't yet count", () => {
+  it("never logs a declined card payment, and never asks the model about it", async () => {
+    const declined = "Your card transaction of GHS 75.56 at SAMPLESTREAM has been declined due to insufficient funds. Available balance is GHS 20.00.";
+    expect(phoneSends(declined)).toBeNull();
+    // Even if a changed Shortcut sent it, ingest keeps nothing.
+    const result = await ingestBankMessages(settings, profile(), declined, { channel: "shortcut" });
+    expect(result.found).toBe(0);
+    expect(await messages()).toEqual([]);
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("keeps a card hold pending, and asks before a later debit of the same amount counts", async () => {
+    await live("Transaction of USD 5.99 equivalent to GHS 75.56 earmarked on your account ending 1234 as of 04 Dec 2026 09:00 at SAMPLESTREAM_P47E4EAB37_STOCKHOLM_SE. Available balance is GHS 3321.31.", "2026-12-04T09:00:00Z");
+    await live("GHS 75.56 has been debited to your account ending 1234 as of 05 Dec 2026 10:00. Your available balance is 3,245.75", "2026-12-05T10:00:00Z");
+    expect((await messages()).map((row) => [row.kind, row.status])).toEqual([["card_hold", "needs_label"], ["hold_settle", "needs_label"]]);
+    expect(await counted()).toEqual([]);
   });
 });
