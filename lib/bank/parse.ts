@@ -366,10 +366,15 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
   };
 }
 
-function fingerprint(message: Parsed): string {
+/**
+ * The same payment's identity in every copy of its text. Without an ID, the
+ * time written in the text itself tells apart two equal payments to the same
+ * person; the time a copy arrived never does, so a resent text still matches.
+ */
+function fingerprint(message: Parsed, writtenAt: string): string {
   const key = message.externalId
     ? `${message.source}|id|${message.externalId}`
-    : `${message.source}|${message.direction}|${message.amount}|${message.balance ?? ""}|${message.counterparty.toLowerCase()}`;
+    : `${message.source}|${message.direction}|${message.amount}|${message.balance ?? ""}|${message.counterparty.toLowerCase()}${writtenAt ? `|${writtenAt}` : ""}`;
   return createHash("sha256").update(key).digest("hex");
 }
 
@@ -414,7 +419,8 @@ export function parseBankText(
       : inline
         ? new Date(localTime(Number(inline[1]), Number(inline[2]) - 1, Number(inline[3]), Number(inline[4]), Number(inline[5]), options.now, options.timeZone)).toISOString()
         : (header?.time ?? (next ? new Date(Date.parse(next.time) - 60_000).toISOString() : options.now.toISOString()));
-    results.push({ ...parsed, occurredAt, dated: Boolean(at || inline || header || next), fingerprint: fingerprint(result) });
+    const writtenAt = at ? [at.year, at.month + 1, at.day, at.hour, at.minute].join("-") : inline ? inline.slice(1, 6).map(Number).join("-") : "";
+    results.push({ ...parsed, occurredAt, dated: Boolean(at || inline || header || next), fingerprint: fingerprint(result, writtenAt) });
   });
   return results;
 }

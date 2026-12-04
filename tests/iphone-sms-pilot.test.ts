@@ -150,3 +150,42 @@ describe("the app's view of test mode", () => {
     expect((await turn(true)).status).toBe(409);
   });
 });
+
+/** Sends a text the way the phone does, at a given time. */
+async function live(text: string, at: string): Promise<{ found: number; duplicates: number }> {
+  const sent = phoneSends(text);
+  if (sent === null) throw new Error(`The phone would keep this text: ${text}`);
+  const response = await forward({ text: sent, receivedAt: at });
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+async function messages() {
+  return (await db.query<{ source: string; direction: string; amount: string; kind: string; status: string; counterparty: string }>(
+    "select source, direction, amount::text, kind, status, counterparty from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows;
+}
+
+describe("the same text twice", () => {
+  it("logs a MoMo payment once, by its transaction ID", async () => {
+    const text = SMS_FILTER_TEXTS[0].text;
+    expect(await live(text, "2026-12-04T09:00:00Z")).toMatchObject({ found: 1, duplicates: 0 });
+    expect(await live(text, "2026-12-04T09:05:00Z")).toMatchObject({ found: 1, duplicates: 1 });
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it("logs an Absa debit once when it has no transaction ID", async () => {
+    const text = "GHS 100.00 has been debited to your account ending 1234 as of 11 Nov 2026 18:33. Your available balance is 1,947.22";
+    await live(text, "2026-11-11T18:34:00Z");
+    expect(await live(text, "2026-11-11T18:40:00Z")).toMatchObject({ duplicates: 1 });
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it("logs two unrelated payments of the same amount, to different people or at different times", async () => {
+    await live("Payment made for GHS 10.00 to AKUA SAMPLE Current Balance: GHS 90.00 Available Balance: GHS 90.00. Transaction ID: 52100000011.", "2026-12-04T09:00:00Z");
+    await live("Payment made for GHS 10.00 to KWAME EXAMPLE Current Balance: GHS 80.00 Available Balance: GHS 80.00. Transaction ID: 52100000012.", "2026-12-04T09:01:00Z");
+    // No transaction ID and no balance: only the time in the text tells these apart.
+    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
+    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
+    expect(await messages()).toHaveLength(4);
+  });
+});
