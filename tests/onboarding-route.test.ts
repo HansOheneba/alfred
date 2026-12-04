@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   openOwnerProfile: vi.fn(),
   save: vi.fn(),
   status: vi.fn(),
+  covered: vi.fn(),
   redirect: vi.fn((to: string) => { throw Object.assign(new Error("redirect"), { to }); }),
 }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
@@ -14,6 +15,7 @@ vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: mocks.openAccount, openOwnerProfile: mocks.openOwnerProfile }));
 vi.mock("@/lib/onboarding/store", () => ({ saveOnboarding: mocks.save, loadOnboardingStatus: mocks.status }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("@/lib/announcements/store", () => ({ coveredByOnboarding: mocks.covered }));
 
 import { GET, POST } from "@/app/api/onboarding/route";
 import { signedInAccount } from "@/app/signed-in";
@@ -47,6 +49,13 @@ describe("POST /api/onboarding", () => {
     expect(await response.json()).toEqual({ ok: true, tracked: ["Transport"] });
     expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ ownerId: user.id, answers: body }));
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("tells Something new that onboarding showed this device its features, so they aren't announced again", async () => {
+    const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)";
+    const request = new Request("https://alfred.example/api/onboarding", { method: "POST", headers: { origin: "https://alfred.example", "content-type": "application/json", "user-agent": iphone }, body: JSON.stringify(body) });
+    expect((await POST(request)).status).toBe(200);
+    expect(mocks.covered).toHaveBeenCalledWith(expect.anything(), user.id, { userAgent: iphone, bankTextsOn: true }, expect.any(Date));
   });
 
   it("refuses other sites, signed-out people, uninvited people and bad answers", async () => {

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen } from "@/app/dashboard/home";
 import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
+import { SomethingNewPreview } from "@/app/ui-preview/something-new";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import type { TrackedCard } from "@/lib/finance/budget-offer";
 import type { LedgerBudget } from "@/lib/web/ledger";
@@ -14,14 +15,14 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
 const budget = (category: string, spent: number, limit: number): LedgerBudget =>
   ({ budgetId: category, period: "2026-11", category, amount: (limit / 100).toFixed(2), currency: "GHS", spentMinor: spent, budgetMinor: limit, remainingMinor: limit - spent });
 
-/** Home with the design's made-up numbers, for checking it without signing in. Never in a production build. */
-export default function HomeStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
+/** Home with the design's made-up numbers, for checking it without signing in. ?new=balance-texts opens the Something new pop-up over it. Never in a production build. */
+export default function HomeStudy({ searchParams }: { searchParams: Promise<{ state?: string; new?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
-  const { state } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; new?: string }> }) {
+  const { state, new: announced } = await searchParams;
   // "tracking": categories picked at onboarding, a few weeks of spending, one limit offered.
   if (state === "tracking") return <AppShell current="dashboard" name="Ama"><Tracking /></AppShell>;
   // "new": nothing at all. "starting": budgets from onboarding, nothing logged yet. "started": earned and budgeted, no spend yet.
@@ -45,6 +46,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string 
         hasPayments={state === "started" || !fresh}
         steps={setupSteps({ rows: state === "started" ? [{ type: "income" }] : fresh ? [] : [{ type: "income" }, { type: "expense" }], budgetCount: setUp ? 4 : fresh ? 0 : 3 })}
       />
+      <SomethingNewPreview id={announced} />
     </AppShell>
   );
 }

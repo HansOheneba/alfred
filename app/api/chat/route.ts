@@ -24,10 +24,12 @@ import { deliverOwnerMessageNotifications } from "@/lib/notifications/messages";
 import { pushConfiguration } from "@/lib/notifications/push";
 import { openBudgetOffers, postBudgetOffersSafely } from "@/lib/web/chat-budget-offers";
 import { goneReceiptPayments, settledReceipts } from "@/lib/web/chat-receipts";
+import { openAnnouncements } from "@/lib/announcements/store";
+import type { AnnouncementId } from "@/lib/announcements/catalog";
 
 export const maxDuration = 60;
 
-function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set()) {
+function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return {
     ...(actionId ? { actionId } : {}),
     ...(cardExpired ? { cardExpired } : {}),
@@ -45,6 +47,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
+    ...(message.announcement ? { announcement: { id: message.announcement, open: announcementsOpen.has(message.announcement) } } : {}),
   };
 }
 
@@ -58,11 +61,17 @@ async function goneReceipts(settings: Parameters<typeof goneReceiptPayments>[0],
   return chatReadDeadline(goneReceiptPayments(settings, ownerId, history), 2500).catch((error) => (logError("web_chat_receipts", error), new Set<string>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set()) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
-    return present(message, card ?? null, card === null, offersOpen, gone);
+    return present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
   });
+}
+
+/** Which "Something new" messages still take an answer; failing to look closes them rather than blocking the history. */
+async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<AnnouncementId>> {
+  if (!history.some((message) => message.announcement)) return new Set();
+  return chatReadDeadline(openAnnouncements(settings, ownerId), 2500).catch((error) => (logError("web_chat_announcements", error), new Set<AnnouncementId>()));
 }
 
 /** Match openChoices' message gate before asking the browser for another authenticated read. */
@@ -107,11 +116,11 @@ export async function GET(request?: Request): Promise<Response> {
       })();
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);
       const history = posted > 0 ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
-      const [open, gone] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history)]);
+      const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
       const offers = owner && history.some((message) => message.budgetOffer)
         ? await chatReadDeadline(openBudgetOffers(owner, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()))
         : new Set<string>();
-      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
+      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
     }
     if (part === "choices") {
       // No 80-message history or accounting hydration is needed to offer the
@@ -141,9 +150,9 @@ export async function GET(request?: Request): Promise<Response> {
     const choices = profile
       ? await chatReadDeadline(openChoices(profile, createStudioDeps(settings), paymentEntry?.state === "ready" ? paymentEntry.message : requestedPayment.length ? undefined : history.at(-1)), 2500).catch((error) => (logError("web_chat_choices", error), []))
       : [];
-    const [open, gone] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history)]);
+    const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
     const offers = profile ? await chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>())) : new Set<string>();
-    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
+    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
   } catch (error) {
     logError("web_chat_history", error);
     return Response.json({ ok: false, text: userFacingError(error) }, { status: 500, headers });

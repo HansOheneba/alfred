@@ -1,0 +1,14 @@
+/* "Something new": the pop-up over Home and the picture under Alfred's message in Chat. */
+.alfred-something-new { padding:0; }
+/* The design dims Home behind the pop-up without blurring it. */
+.alfred-something-new::backdrop { backdrop-filter:none; background:rgb(0 0 0 / .55); }
+.alfred-something-new .alfred-sheet-handle { display:block; }
+.alfred-something-new-body { display:flex; flex-direction:column; align-items:center; gap:16px; padding:16px 20px max(20px,env(safe-area-inset-bottom)); overflow-y:auto; max-height:inherit; }
+.alfred-something-new-pill { padding:4px 12px; border:1px solid var(--line-strong); border-radius:999px; font-size:13px; line-height:16px; font-weight:500; color:var(--ink); }
+.alfred-something-new h2 { margin:0; font-size:28px; line-height:34px; font-weight:700; letter-spacing:-.4px; text-align:center; color:var(--ink); }
+.alfred-something-new .bt-picture { align-self:stretch; }
+.alfred-something-new-actions { align-self:stretch; display:flex; gap:12px; }
+.alfred-something-new-actions > .alfred-button { flex:1; min-width:0; border-radius:999px; }
+.alfred-something-new-chat { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+.alfred-something-new-chat .bt-picture { max-width:340px; }
+.alfred-something-new-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
