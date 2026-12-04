@@ -25,7 +25,7 @@ const tables = ['notification_preferences', 'push_subscriptions', 'notification_
 try {
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;
-    create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+    create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
   for (const name of all.filter(name => name < expected[0])) {
     await db.exec(await readFile(new URL(name, directory), 'utf8'));
     await db.query('insert into alfred_schema_migrations(filename) values($1)', [name]);

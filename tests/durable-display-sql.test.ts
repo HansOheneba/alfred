@@ -42,7 +42,7 @@ async function abi() {
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const file of readdirSync("supabase/migrations").filter(file => file.endsWith(".sql") && file !== FILE).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   absentBeforeMigration = await one<boolean>("select to_regprocedure('alfred_display.readiness()') is null as value");
   originalAbis = await abi();

@@ -21,7 +21,7 @@ const fixtureArchive=async(sourceApp,namespace,exportedAt,datasets)=>readArchive
 try {
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
-    create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+    create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
   const migrationDir=new URL('../supabase/migrations/',import.meta.url);
   const migrations=(await readdir(migrationDir)).filter(name=>name.endsWith('.sql')).sort();
   for(const name of migrations) {

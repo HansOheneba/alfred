@@ -17,7 +17,7 @@ describe("native setup readiness with actual PostgreSQL catalog", () => {
     expect((await db.query("select to_regclass('public.bank_messages') as table_name")).rows).toEqual([{ table_name: null }]);
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;
-      create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}'::jsonb);`);
+      create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
     const directory = new URL("../supabase/migrations/", import.meta.url);
     const files = (await readdir(directory)).filter(name => name.endsWith(".sql")).sort();
     for (const file of files.filter(name => name < "20261103233000")) {

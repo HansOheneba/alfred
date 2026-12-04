@@ -140,7 +140,7 @@ describe("the database must hold every amount the app accepts", () => {
     const { readdirSync, readFileSync } = await import("node:fs");
     const { AMOUNT_WIDTH_READY_SQL } = await import("@/lib/supabase/finance-capabilities");
     const db = new PGlite();
-    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
     for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d+\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
     expect((await db.query<{ ready: boolean }>(AMOUNT_WIDTH_READY_SQL)).rows[0].ready).toBe(true);
     await db.exec("alter table public.budgets alter column amount type numeric(12,2)");
