@@ -25,7 +25,8 @@ function tabs(markup: string) {
   return bars.map((bar) => Object.fromEntries([...bar.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, href, inner]) => [href, inner])));
 }
 const spinning = (tab: string) => tab.includes("alfred-spin");
-const icon = (tab: string) => tab.includes("alfred-navIcon-cut");
+/** The tab's own icon, filled when it's the open tab and outlined otherwise. */
+const icon = (tab: string) => /<svg[^>]*class="alfred-navIcon/.test(tab) && !spinning(tab);
 
 describe("main tabs show they are loading", () => {
   it("swaps the tapped tab's icon for a spinner while its page loads, in both bars", () => {
