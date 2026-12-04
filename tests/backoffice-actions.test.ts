@@ -14,7 +14,7 @@ import { ALFRED_STAGING_PROJECT_REF, ALFRED_SUPABASE_PROJECT_REF } from "@/lib/c
 import { availableSources, pageSource, SOURCES, STAGING_APP_URL } from "@/lib/backoffice/sources";
 import { INSERT_TEAM_LOG } from "@/lib/backoffice/team-action";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
-import { INVITE_EMAIL_SUBJECT, REMINDER_EMAIL_SUBJECT } from "@/lib/email/invite-template";
+import { INVITE_EMAIL_SUBJECT, REMINDER_EMAIL_SUBJECT, TEAM_INVITE_EMAIL_SUBJECT } from "@/lib/email/invite-template";
 
 const PYRO = "00000000-0000-4000-8000-0000000000b1";
 const HANS = "00000000-0000-4000-8000-0000000000b2";
@@ -286,9 +286,17 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect(await invite("live", "new@example.com")).toEqual({ ok: true, value: { email: "new@example.com", emailed: true } });
     expect(await invite("live", "new@example.com")).toMatchObject({ ok: false, reason: "refused" });
     expect(await invite("live", "kofi@example.com")).toMatchObject({ ok: true });
-    expect(sentEmails().map((email) => email.subject)).toEqual([INVITE_EMAIL_SUBJECT, INVITE_EMAIL_SUBJECT]);
+    // new@ never joined the waitlist, so is invited to try Alfred; kofi@ joined it, so is told they're off it.
+    expect(sentEmails().map((email) => [email.to[0], email.subject])).toEqual([["new@example.com", TEAM_INVITE_EMAIL_SUBJECT], ["kofi@example.com", INVITE_EMAIL_SUBJECT]]);
+    expect(sentEmails()[0]!.text).not.toContain("waitlist");
     expect((await waitlist()).filter((entry) => entry.state === "invited").map((entry) => entry.email).sort()).toEqual(["kofi@example.com", "new@example.com"]);
     expect(await sentences()).toEqual(["sent an invite to kofi@example.com", "sent an invite to new@example.com"]);
+  });
+
+  it("sends someone invited from Settings the same invite again, never the waitlist one", async () => {
+    await invite("live", "new@example.com");
+    expect(await sendAgain("live", "new@example.com")).toMatchObject({ ok: true });
+    expect(sentEmails().map((email) => email.subject)).toEqual([TEAM_INVITE_EMAIL_SUBJECT, TEAM_INVITE_EMAIL_SUBJECT]);
   });
 
   describe("marking feedback", () => {
