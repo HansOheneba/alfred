@@ -10,9 +10,11 @@ The file name is the name the shortcut imports as. It asks nothing on import.
 
 Alfred's "Link to my account" button runs it with `alfred-link:{"key":"alf_…","pass":"…"}`
 as input (lib/bank/shortcut-link.ts). Then it:
-  1. saves that dictionary to Shortcuts/Alfred/link.json;
-  2. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
-  3. opens Alfred again at /onboarding/texts?linked=1, with the staging pass when there is one.
+  1. asks "Switch Alfred account?" when link.json already holds a different key, and stops on Cancel,
+     so a web page can't quietly send this iPhone's payment texts to someone else's account;
+  2. saves that dictionary to Shortcuts/Alfred/link.json;
+  3. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
+  4. opens Alfred again at /onboarding/texts?linked=1, with the staging pass when there is one.
 
 A Message automation runs it with the text as input. Then it reads the key and pass from
 link.json (and stops if there is none) and:
@@ -81,6 +83,11 @@ def action(identifier: str, **params) -> dict:
     return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{identifier}", "WFWorkflowActionParameters": params}
 
 
+def if_differs(group: str, value: dict, other: dict) -> dict:
+    # 5: is not.
+    return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=5, WFInput=variable(value), WFConditionalActionString=token(other))
+
+
 def if_value(group: str, value: dict, present: bool) -> dict:
     # 100: has any value. 101: does not have any value.
     return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=100 if present else 101, WFInput=variable(value))
@@ -133,8 +140,33 @@ def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool
     return action("downloadurl", **params)
 
 
+def confirm_switch(key: dict) -> list[dict]:
+    """Ask before a different key replaces the saved one. Cancel stops the shortcut."""
+    file_id, dict_id, saved_id = uid(), uid(), uid()
+    has_saved, differs = uid(), uid()
+    saved = output(saved_id, "Dictionary Value")
+    return [
+        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(LINK_FILE), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
+        dictionary(dict_id, output(file_id, "File")),
+        value_for(saved_id, dict_id, "key"),
+        if_value(has_saved, saved, True),
+        if_differs(differs, saved, key),
+        action(
+            "alert",
+            UUID=uid(),
+            WFAlertActionTitle="Switch Alfred account?",
+            WFAlertActionMessage="Payment texts from this iPhone will go to a different Alfred account.",
+            WFAlertActionCancelButtonShown=True,
+            WFAlertActionOKButtonTitle="Switch",
+            WFAlertActionCancelButtonTitle="Cancel",
+        ),
+        end_if(differs),
+        end_if(has_saved),
+    ]
+
+
 def link_actions(host: str, message: dict) -> list[dict]:
-    """Input from "Link to my account": save the key and pass, tell Alfred, go back to Alfred."""
+    """Input from "Link to my account": confirm a switch, save the key and pass, tell Alfred, go back to Alfred."""
     is_link, json_id, dict_id, key_id, pass_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid()
     linking, has_pass = uid(), uid()
     key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
@@ -156,6 +188,7 @@ def link_actions(host: str, message: dict) -> list[dict]:
         value_for(pass_id, dict_id, "pass"),
         match(key_ok, KEY_PATTERN, key),
         *stop_unless(output(key_ok, "Matches")),
+        *confirm_switch(key),
         action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(LINK_FILE), WFSaveFileOverwrite=True),
         post(host, key, pass_, link=True),
         # Staging sits behind Vercel's sign-in; the pass in the address lets Safari through.

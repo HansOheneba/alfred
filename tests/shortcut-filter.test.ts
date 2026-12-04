@@ -79,8 +79,9 @@ describe("the built Shortcut", () => {
   it("links first, then reads the saved key, then filters and posts", () => {
     expect(built().WFWorkflowActions.map(id).filter((name) => name !== "conditional")).toEqual([
       "gettext",
-      // A link from Alfred: read it, check the key, save it, tell Alfred, go back to Alfred.
+      // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, go back to Alfred.
       "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "text.match", "exit",
+      "documentpicker.open", "detect.dictionary", "getvalueforkey", "alert",
       "documentpicker.save", "downloadurl", "openurl", "openurl", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
@@ -94,10 +95,44 @@ describe("the built Shortcut", () => {
     const save = params.find((item) => "WFFileDestinationPath" in item)!;
     expect(plain(save.WFFileDestinationPath)).toBe(LINK_FILE);
     expect(save).toMatchObject({ WFAskWhereToSave: false, WFSaveFileOverwrite: true });
-    const open = params.find((item) => "WFGetFilePath" in item)!;
-    expect(plain(open.WFGetFilePath)).toBe(LINK_FILE);
-    expect(open).toMatchObject({ WFFileErrorIfNotFound: false, WFShowFilePicker: false });
-    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "key", "pass"]);
+    const opens = params.filter((item) => "WFGetFilePath" in item);
+    expect(opens).toHaveLength(2);
+    for (const open of opens) {
+      expect(plain(open.WFGetFilePath)).toBe(LINK_FILE);
+      expect(open).toMatchObject({ WFFileErrorIfNotFound: false, WFShowFilePicker: false });
+    }
+    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "key", "key", "pass"]);
+  });
+
+  it("asks before a different key replaces the saved one, and only then", () => {
+    const actions = built().WFWorkflowActions;
+    const at = (name: string, from = 0) => actions.findIndex((item, index) => index >= from && id(item) === name);
+    const open = at("documentpicker.open");
+    const saved = at("getvalueforkey", open);
+    const alert = at("alert");
+    const save = at("documentpicker.save");
+    expect(open).toBeLessThan(save);
+    expect(alert).toBeLessThan(save);
+    const uuid = (index: number) => actions[index].WFWorkflowActionParameters.UUID;
+    const savedKey = { OutputName: "Dictionary Value", OutputUUID: uuid(saved), Type: "ActionOutput" };
+    const newKey = actions[at("getvalueforkey")].WFWorkflowActionParameters.UUID;
+    // The alert sits inside two Ifs: a saved key exists, and it is not the new key.
+    const [hasSaved, differs, endDiffers, endHasSaved] = [alert - 2, alert - 1, alert + 1, alert + 2].map((index) => actions[index]);
+    expect(hasSaved.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 0, WFCondition: 100, WFInput: { Variable: { Value: savedKey } } });
+    expect(differs.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 0, WFCondition: 5, WFInput: { Variable: { Value: savedKey } } });
+    const compared = differs.WFWorkflowActionParameters.WFConditionalActionString as { Value: { string: string; attachmentsByRange: Record<string, unknown> } };
+    expect(compared.Value.string).toBe("\ufffc");
+    expect(Object.values(compared.Value.attachmentsByRange)).toEqual([{ OutputName: "Dictionary Value", OutputUUID: newKey, Type: "ActionOutput" }]);
+    expect(endDiffers.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: differs.WFWorkflowActionParameters.GroupingIdentifier });
+    expect(endHasSaved.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: hasSaved.WFWorkflowActionParameters.GroupingIdentifier });
+    // Cancel stops the shortcut, so nothing is saved or sent.
+    expect(actions[alert].WFWorkflowActionParameters).toMatchObject({
+      WFAlertActionTitle: "Switch Alfred account?",
+      WFAlertActionMessage: "Payment texts from this iPhone will go to a different Alfred account.",
+      WFAlertActionCancelButtonShown: true,
+      WFAlertActionOKButtonTitle: "Switch",
+      WFAlertActionCancelButtonTitle: "Cancel",
+    });
   });
 
   it("only treats input starting with the link marker as a link", () => {
