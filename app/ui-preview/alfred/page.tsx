@@ -83,7 +83,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   })) : state === "something-new" ? [
     message("n1", "user", "bolt 48", "2026-11-29T08:02:00.000Z"),
     message("n2", "assistant", "Recorded: GHS 48.00 — Transport\nToday · Expense", "2026-11-29T08:02:02.000Z"),
-    message("n3", "assistant", ANNOUNCEMENTS["balance-texts"].chat, "2026-11-29T09:12:00.000Z", { announcement: { id: "balance-texts", open: true } }),
+    message("n3", "assistant", ANNOUNCEMENTS["balance-texts"].chat, "2026-11-29T09:12:00.000Z", { announcement: { id: "balance-texts", chips: "both" } }),
   ] : state === "confirm" ? [
     message("c1", "user", "delete the okada one", "2026-11-29T08:02:00.000Z"),
     message("c2", "assistant", "Remove Okada (GH₵7.00, 29 Nov 2026)?\nThis removes it from your records and totals.", "2026-11-29T08:02:02.000Z", { actionId: "study-confirm" }),

@@ -24,7 +24,7 @@ export type ThreadMessage = {
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: ChatMessageRecord["weekly"];
   /** "Something new": open until they answer it here or on Home. */
-  announcement?: { id: NonNullable<ChatMessageRecord["announcement"]>; open: boolean };
+  announcement?: { id: NonNullable<ChatMessageRecord["announcement"]>; chips: "both" | "set_up" | "none" };
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {

@@ -549,7 +549,7 @@ export function ChatPanel({
             ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
-            ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
+            ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, chips: "both" as const } } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -871,7 +871,7 @@ export function ChatPanel({
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
-                    {message.announcement && message.id !== revealing ? <SomethingNewInChat id={message.announcement.id} open={message.announcement.open} /> : null}
+                    {message.announcement && message.id !== revealing ? <SomethingNewInChat id={message.announcement.id} chips={message.announcement.chips} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>

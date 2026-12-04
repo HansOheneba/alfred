@@ -97,7 +97,7 @@ describe("showing it once", () => {
     expect(thread).toHaveLength(1);
     expect(thread[0]).toMatchObject({ role: "assistant", body: ANNOUNCEMENTS["balance-texts"].chat, announcement: "balance-texts", intent: "announcement:balance-texts" });
     // Seen but not answered: Chat keeps its answer chips.
-    expect(await openAnnouncements(settings, AMA)).toEqual(new Set(["balance-texts"]));
+    expect(await openAnnouncements(settings, AMA)).toEqual(new Map([["balance-texts", "both"]]));
   });
 
   it("is per person, so another device of the same person shows nothing either", async () => {
@@ -127,12 +127,20 @@ describe("showing it once", () => {
 });
 
 describe("an answer in one place closes both", () => {
-  it("Not now on Home closes Chat's chips, and the pop-up never comes back", async () => {
+  it("Not now on Home takes Not now off Chat's message but keeps Set it up, and the pop-up never comes back", async () => {
     const log = new MemoryMessageLog();
     await announceOnHome({ settings, log, ownerId: AMA, audience: onIphone, now });
+    expect(await openAnnouncements(settings, AMA)).toEqual(new Map([["balance-texts", "both"]]));
     await answerAnnouncement(settings, AMA, "balance-texts", "not_now", now);
-    expect(await openAnnouncements(settings, AMA)).toEqual(new Set());
+    expect(await openAnnouncements(settings, AMA)).toEqual(new Map([["balance-texts", "set_up"]]));
     expect(await announceOnHome({ settings, log, ownerId: AMA, audience: onIphone, now })).toBeNull();
+  });
+
+  it("Set it up goes from Chat once balance texts are connected", async () => {
+    await announceOnHome({ settings, log: new MemoryMessageLog(), ownerId: AMA, audience: onIphone, now });
+    await answerAnnouncement(settings, AMA, "balance-texts", "not_now", now);
+    await db.query("insert into public.ingest_tokens (owner_id, token_hash, last_used_at) values ($1, 'h1', now())", [AMA]);
+    expect(await openAnnouncements(settings, AMA)).toEqual(new Map());
   });
 
   it("the first answer stands: a later tap elsewhere changes nothing", async () => {
@@ -143,17 +151,20 @@ describe("an answer in one place closes both", () => {
     expect(rows).toEqual([{ answer: "set_up", answered_at: now }]);
   });
 
-  it("Chat shows the chips only while it's open, and the picture never has Cancel or Confirm", () => {
-    const open = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", open: true }));
+  it("Chat shows both chips until an answer, then Set it up alone, and the picture never has Cancel or Confirm", () => {
+    const open = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", chips: "both" }));
     expect(open).toContain("Set it up");
     expect(open).toContain("Not now");
     expect(open).toContain("Kofi Chop Bar");
     expect(open).not.toContain("Cancel");
     expect(open).not.toContain("Confirm");
-    const answered = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", open: false }));
-    expect(answered).toContain("Kofi Chop Bar");
-    expect(answered).not.toContain("Set it up");
+    const answered = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", chips: "set_up" }));
+    expect(answered).toContain("Set it up");
     expect(answered).not.toContain("Not now");
+    const setUp = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", chips: "none" }));
+    expect(setUp).toContain("Kofi Chop Bar");
+    expect(setUp).not.toContain("Set it up");
+    expect(setUp).not.toContain("Not now");
   });
 
   it("the pop-up has the design's pill, title and two answers, and its picture has no Cancel or Confirm", () => {
@@ -185,7 +196,7 @@ describe("Not now asks Alfred nothing", () => {
     expect(response.status).toBe(200);
     expect(network).not.toHaveBeenCalled();
     network.mockRestore();
-    expect(await openAnnouncements(settings, AMA)).toEqual(new Set());
+    expect(await openAnnouncements(settings, AMA)).toEqual(new Map([["balance-texts", "set_up"]]));
   });
 
   it("refuses other sites and unknown announcements or answers", async () => {
