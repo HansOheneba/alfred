@@ -53,6 +53,7 @@ describe("the staging pass", () => {
 
   it("is left out when Vercel doesn't expose one, or it isn't safe to put in an address", () => {
     expect(stagingPass({ VERCEL_ENV: "preview" }, ALFRED_STAGING_PROJECT_REF)).toBeUndefined();
+    expect(stagingPass({ VERCEL_ENV: "preview", ALFRED_STAGING_PASS: PASS }, ALFRED_STAGING_PROJECT_REF)).toBe(PASS);
     expect(stagingPass({ ...env, VERCEL_AUTOMATION_BYPASS_SECRET: "a&b=c d/e?f" }, ALFRED_STAGING_PROJECT_REF)).toBeUndefined();
   });
 });
