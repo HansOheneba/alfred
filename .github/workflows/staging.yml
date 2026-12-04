@@ -122,6 +122,8 @@ jobs:
             "NEXT_PUBLIC_SUPABASE_ANON_KEY=$STAGING_SUPABASE_PUBLISHABLE_KEY"
             "NEXT_PUBLIC_ALFRED_APP_URL=$STAGING_APP_URL"
             "NEXT_PUBLIC_ALFRED_SITE_URL=$STAGING_SITE_URL"
+            # The iPhone SMS pilot is tried on staging first, so bank texts are on here.
+            "ALFRED_BANK_TEXTS=on"
           )
           private=(
             "SUPABASE_DB_PASSWORD=$STAGING_DB_PASSWORD"
