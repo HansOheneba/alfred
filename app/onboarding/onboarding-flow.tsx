@@ -9,7 +9,7 @@ import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { homeScreenGuide, phoneBrowser, type HomeScreenGuide, type PhoneBrowser } from "@/lib/web/home-screen";
 import { HomeScreenScreen } from "./home-screen";
-import { BalanceTextsScreens, type TextsPhase } from "./balance-texts";
+import { BalanceTextsScreens, type GuideVersion, type TextsPhase } from "./balance-texts";
 import type { FirstText } from "@/lib/bank/first-text";
 import { afterSave, afterTexts } from "@/lib/onboarding/balance-texts";
 
@@ -42,7 +42,7 @@ const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
 /** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
-export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, balanceTexts = false, textsStart, textsFirst }: {
+export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart, textsFirst }: {
   ownerId: string;
   name: string;
   currency: string;
@@ -52,8 +52,8 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   start?: Screen;
   /** For the design preview: show the home screen steps for this browser instead of the one in use. */
   browser?: PhoneBrowser;
-  /** An iPhone with bank texts on: offer to connect balance texts once the answers are saved. */
-  balanceTexts?: boolean;
+  /** An iPhone with bank texts on: offer to connect balance texts once the answers are saved, with the Shortcuts steps for its iOS. */
+  textsGuide?: GuideVersion;
   /** For the design preview: open balance texts on a later screen, with this first text. */
   textsStart?: TextsPhase;
   textsFirst?: FirstText;
@@ -156,7 +156,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
       const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const result = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string };
       if (!response.ok || !result.ok) throw new Error(result.text || "Alfred couldn't save that. Try again.");
-      go(afterSave({ balanceTexts, homeScreen: guide !== null }));
+      go(afterSave({ balanceTexts: textsGuide !== undefined, homeScreen: guide !== null }));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't save that. Try again.");
     } finally {
@@ -212,7 +212,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
         <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
 
-        {balanceTexts ? <BalanceTextsScreens active={screen === "texts"} start={textsStart} first={textsFirst} onDone={fromTexts} /> : null}
+        {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} first={textsFirst} onDone={fromTexts} /> : null}
 
         <HomeScreenScreen active={screen === "home"} guide={guide} onNext={toFirst} />
 
