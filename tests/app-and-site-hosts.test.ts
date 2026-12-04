@@ -39,7 +39,7 @@ describe("the website and the app on their own addresses", () => {
   });
 
   it("keeps /api and form posts answering on the website's address", async () => {
-    for (const path of ["/api/chat", "/api/waitlist", "/api/collector/health"]) expect((await visit(path, SITE)).headers.get("location")).toBeNull();
+    for (const path of ["/api/chat", "/api/waitlist", "/api/ingest/sms"]) expect((await visit(path, SITE)).headers.get("location")).toBeNull();
     expect((await visit("/settings", SITE, { method: "POST" })).headers.get("location")).toBeNull();
   });
 

@@ -119,7 +119,7 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
 function addDay(day:string):string{return new Date(Date.parse(day+"T12:00:00Z")+86_400_000).toISOString().slice(0,10);}
 async function recentAcceptedAlert(settings:SupabaseSettings,ownerId:string,now:Date):Promise<boolean> {
   // Conservatively suppress weekly notices when no recent accepted provider
-  // alert exists. This is not claimed to be a collector health/heartbeat check.
+  // alert exists. This is not a delivery health check.
   const rows=await query<{fresh:boolean}>(settings,`select exists(select 1 from public.bank_messages where owner_id=$1::uuid and channel in ('mac','shortcut') and created_at>$2::timestamptz-interval '48 hours') as fresh`,[ownerId,now.toISOString()]);
   return rows[0]?.fresh===true;
 }

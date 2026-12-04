@@ -16,6 +16,8 @@ export const chatTextSchema = z
     newTopic: z.literal(true).optional(),
     /** Sent by a tap outside chat (a usual spend): always asks with a Confirm card before saving. */
     ask: z.literal(true).optional(),
+    /** The "Always for …" switch was on: remember the answer for the payee. */
+    remember: z.literal(true).optional(),
   })
   .strict();
 
@@ -35,5 +37,7 @@ export const chatChoiceSchema = z
       .or(z.string().regex(/^m:[A-Za-z0-9_-]{1,80}:(?:\*|[\p{L}\p{N}][\p{L}\p{N} &'’().,/-]{0,39})$/iu)),
     clientId,
     replyToPayment,
+    /** The "Always for …" switch was on: remember this answer for the payee. */
+    remember: z.literal(true).optional(),
   })
   .strict();

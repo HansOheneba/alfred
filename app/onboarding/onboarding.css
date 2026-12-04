@@ -454,3 +454,52 @@
   .alfred-onboarding .done .btn{width:100%}
   .alfred-onboarding .done .btn.quiet-light{margin-top:4px}
 }
+
+/* ---------- Connect balance texts (iPhone only) ---------- */
+.alfred-onboarding .bt .scroll{flex:1;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:16px;padding:4px 20px 16px}
+.alfred-onboarding .bt h2{margin:0;font-family:var(--font-sans);font-weight:700;font-size:28px;line-height:34px;color:var(--ink)}
+.alfred-onboarding .bt .bt-step{margin:0;font-size:13px;font-weight:600;line-height:16px;color:var(--accent)}
+.alfred-onboarding .bt .actions{display:grid;gap:10px;padding:16px 20px max(34px,env(safe-area-inset-bottom,0px))}
+.alfred-onboarding .bt .btn{height:44px;width:100%;padding:0 16px 0 12px;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-.1px}
+.alfred-onboarding .bt .btn.secondary{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.alfred-onboarding .bt .err{margin:0}
+.alfred-onboarding .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.alfred-onboarding .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
+.alfred-onboarding .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
+.alfred-onboarding .bt-pre{white-space:pre-wrap}
+.alfred-onboarding .bt-list{list-style:none;margin:0;padding:6px 16px;background:var(--surface);border:1px solid var(--line);border-radius:24px}
+.alfred-onboarding .bt-row{display:flex;align-items:center;gap:12px;padding:12px 0}
+.alfred-onboarding .bt-row + .bt-row{border-top:1px solid var(--line)}
+.alfred-onboarding .bt-num{width:26px;height:26px;border-radius:999px;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:16px;background:var(--accent-soft);color:var(--accent)}
+.alfred-onboarding .bt-num.ok{background:var(--income-soft);color:var(--income);font-size:16px}
+.alfred-onboarding .bt-num.waiting{background:none;border:1px dashed var(--line)}
+.alfred-onboarding .bt-chip{flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;line-height:16px;background:var(--accent-soft);color:var(--accent)}
+.alfred-onboarding .bt-chip.good{background:var(--income-soft);color:var(--income)}
+.alfred-onboarding .bt-toggle{position:relative;flex:none;width:48px;height:28px;border-radius:999px;background:var(--accent)}
+.alfred-onboarding .bt-toggle::after{content:"";position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.alfred-onboarding .bt-app{flex:none;width:72px;height:72px;border-radius:18px;display:grid;place-items:center;background:var(--hero)}
+.alfred-onboarding .bt-app.mini{width:28px;height:28px;border-radius:8px}
+.alfred-onboarding .bt-key{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--accent-soft);color:var(--accent)}
+.alfred-onboarding .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
+.alfred-onboarding .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
+.alfred-onboarding .bt-ios{width:100%;padding:14px 16px;border-radius:14px;background:#0a85ff;color:#fff;text-align:center;font-size:16px;font-weight:600;line-height:19px}
+.alfred-onboarding .bt-hero{border-radius:24px;background:var(--hero)}
+.alfred-onboarding .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
+.alfred-onboarding .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
+.alfred-onboarding .bt-sms b{font-size:12px;font-weight:600;line-height:14px;color:var(--hero-muted)}
+.alfred-onboarding .bt-sms span{font-size:14px;line-height:19px;color:var(--hero-ink)}
+.alfred-onboarding .bt-down{font-size:22px;color:var(--hero-muted)}
+.alfred-onboarding .bt-card{align-self:stretch;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+.alfred-onboarding .bt-card-top{display:flex;align-items:center;gap:12px}
+.alfred-onboarding .bt-card .tile{border-radius:12px;font-size:20px;line-height:20px}
+.alfred-onboarding .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
+.alfred-onboarding .bt-card-buttons{display:flex;gap:10px}
+.alfred-onboarding .bt-card-buttons .btn{flex:1;min-width:0}
+.alfred-onboarding .bt-listen{display:flex;justify-content:center;padding:32px 0}
+.alfred-onboarding .bt-rings{position:relative;width:150px;height:150px}
+.alfred-onboarding .bt-rings > i{position:absolute;inset:0;border-radius:50%;background:#fff;opacity:.1}
+.alfred-onboarding .bt-rings > i + i{inset:16px;opacity:.16}
+.alfred-onboarding .bt-rings .alfred{position:absolute;left:32px;top:32px}
+.alfred-onboarding .bt-top{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 0}
+.alfred-onboarding .bt-top h2{line-height:33px}
+.alfred-onboarding .bt-top p{margin:0;font-size:16px;line-height:19px;color:var(--muted);text-align:center}

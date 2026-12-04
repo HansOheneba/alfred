@@ -1,19 +1,33 @@
 """Builds the "Send to Alfred" iPhone shortcut as an unsigned plist.
 
-Sign it on a Mac with:
-  shortcuts sign --mode anyone --input send-to-alfred.unsigned.shortcut --output ../public/send-to-alfred.shortcut
+    python3 shortcuts/build-send-to-alfred.py [--host https://app.alfred.designtechie.com] [--out FILE]
 
-The shortcut never asks for text: with no input it sends an empty ping
-(so Alfred's Settings can show the automation fired without the message)
-and stops. The forwarding key is asked for once, when it's imported.
+The host defaults to staging. Sign the result on a Mac with:
+
+    shortcuts sign --mode anyone --input FILE --output public/send-to-alfred.shortcut
+
+A Message automation on the word "bal" runs it with the text as input. On the
+phone it:
+  1. sends an empty ping and stops when there is no input, so Settings can
+     show that the automation fired;
+  2. stops on a one-time code, verification code, PIN or password;
+  3. stops unless a payment phrase has its own amount attached;
+  4. cuts long numbers to their last four digits;
+  5. posts {text, receivedAt} as JSON.
+The patterns come from shortcuts/sms-filter.json (`npm run shortcut:filter`),
+the same table the server checks with. The forwarding key and the staging
+pass are asked for when the shortcut is imported, never built in.
 """
 
+import argparse
+import json
 import plistlib
-import sys
 import uuid
+from pathlib import Path
 
-ENDPOINT = "https://alfred.hansopoku.com/api/ingest/sms"
+STAGING = "https://alfred-staging.designtechie.com"
 OBJ = "￼"
+FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
 
 
 def uid() -> str:
@@ -28,126 +42,131 @@ def output(action_uuid: str, name: str) -> dict:
     return {"OutputName": name, "OutputUUID": action_uuid, "Type": "ActionOutput"}
 
 
-key_id, input_id, match_id, if_group, money_group = uid(), uid(), uid(), uid(), uid()
-MONEY_PATTERN = r"\b(GHS|GHC|GH₵|GH¢|CEDIS)"
-
-
-def post(body: dict | None) -> dict:
-    headers = [
-        {
-            "WFItemType": 0,
-            "WFKey": text("Authorization"),
-            "WFValue": {
-                "Value": {"string": f"Bearer {OBJ}", "attachmentsByRange": {"{7, 1}": output(key_id, "Text")}},
-                "WFSerializationType": "WFTextTokenString",
-            },
-        },
-        {"WFItemType": 0, "WFKey": text("Content-Type"), "WFValue": text("text/plain; charset=utf-8")},
-    ]
-    params = {
-        "UUID": uid(),
-        "WFURL": ENDPOINT,
-        "WFHTTPMethod": "POST",
-        "ShowHeaders": True,
-        "WFHTTPHeaders": {"Value": {"WFDictionaryFieldValueItems": headers}, "WFSerializationType": "WFDictionaryFieldValue"},
-        "WFHTTPBodyType": "File",
+def token(attachment: dict, before: str = "") -> dict:
+    """A text field holding one variable, optionally after fixed text."""
+    return {
+        "Value": {"string": f"{before}{OBJ}", "attachmentsByRange": {f"{{{len(before)}, 1}}": attachment}},
+        "WFSerializationType": "WFTextTokenString",
     }
-    if body is not None:
-        params["WFRequestVariable"] = {"Value": body, "WFSerializationType": "WFTextTokenAttachment"}
-    return {"WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl", "WFWorkflowActionParameters": params}
 
 
-actions = [
-    # 0: the forwarding key, filled in by the import question.
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
-        "WFWorkflowActionParameters": {"UUID": key_id, "WFTextActionText": text("alf_PASTE_YOUR_KEY")},
-    },
-    # 1: the message iOS passed in, as text.
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
-        "WFWorkflowActionParameters": {
-            "UUID": input_id,
-            "WFTextActionText": {
-                "Value": {"string": OBJ, "attachmentsByRange": {"{0, 1}": {"Type": "ExtensionInput"}}},
-                "WFSerializationType": "WFTextTokenString",
-            },
-        },
-    },
-    # 2: if it has any value…
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
-        "WFWorkflowActionParameters": {
+def variable(attachment: dict) -> dict:
+    return {"Type": "Variable", "Variable": {"Value": attachment, "WFSerializationType": "WFTextTokenAttachment"}}
+
+
+def action(identifier: str, **params) -> dict:
+    return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{identifier}", "WFWorkflowActionParameters": params}
+
+
+def if_value(group: str, value: dict, present: bool) -> dict:
+    # 100: has any value. 101: does not have any value.
+    return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=100 if present else 101, WFInput=variable(value))
+
+
+def otherwise(group: str) -> dict:
+    return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=1)
+
+
+def end_if(group: str) -> dict:
+    return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
+
+
+def match(match_id: str, pattern: str, source: dict) -> dict:
+    return action("text.match", UUID=match_id, WFMatchTextPattern=pattern, WFMatchTextCaseSensitive=False, text=token(source))
+
+
+def build(host: str) -> dict:
+    key_id, pass_id, input_id = uid(), uid(), uid()
+    credential_id, payment_id, masked_id, date_id = uid(), uid(), uid(), uid()
+    has_input, is_credential, no_payment = uid(), uid(), uid()
+    message = output(input_id, "Text")
+
+    def post(body: dict | None) -> dict:
+        headers = [
+            {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(output(key_id, "Text"), "Bearer ")},
+            {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(output(pass_id, "Text"))},
+        ]
+        params = {
             "UUID": uid(),
-            "GroupingIdentifier": if_group,
-            "WFControlFlowMode": 0,
-            "WFCondition": 100,
-            "WFInput": {"Type": "Variable", "Variable": {"Value": output(input_id, "Text"), "WFSerializationType": "WFTextTokenAttachment"}},
-        },
-    },
-    # …and mentions money, send it. Other texts never leave the phone, so one automation can watch every message.
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.text.match",
-        "WFWorkflowActionParameters": {
-            "UUID": match_id,
-            "WFMatchTextPattern": MONEY_PATTERN,
-            "WFMatchTextCaseSensitive": False,
-            "text": {
-                "Value": {"string": OBJ, "attachmentsByRange": {"{0, 1}": output(input_id, "Text")}},
-                "WFSerializationType": "WFTextTokenString",
-            },
-        },
-    },
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
-        "WFWorkflowActionParameters": {
-            "UUID": uid(),
-            "GroupingIdentifier": money_group,
-            "WFControlFlowMode": 0,
-            "WFCondition": 100,
-            "WFInput": {"Type": "Variable", "Variable": {"Value": output(match_id, "Matches"), "WFSerializationType": "WFTextTokenAttachment"}},
-        },
-    },
-    post(output(input_id, "Text")),
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
-        "WFWorkflowActionParameters": {"UUID": uid(), "GroupingIdentifier": money_group, "WFControlFlowMode": 2},
-    },
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
-        "WFWorkflowActionParameters": {"UUID": uid(), "GroupingIdentifier": if_group, "WFControlFlowMode": 1},
-    },
-    # …otherwise an empty ping, so Settings knows the automation ran without the message.
-    post(None),
-    {
-        "WFWorkflowActionIdentifier": "is.workflow.actions.conditional",
-        "WFWorkflowActionParameters": {"UUID": uid(), "GroupingIdentifier": if_group, "WFControlFlowMode": 2},
-    },
-]
-
-shortcut = {
-    "WFWorkflowActions": actions,
-    "WFWorkflowClientVersion": "2700.0.4",
-    "WFWorkflowMinimumClientVersion": 900,
-    "WFWorkflowMinimumClientVersionString": "900",
-    "WFWorkflowHasOutputFallback": False,
-    "WFWorkflowHasShortcutInputVariables": True,
-    # Run as an action with no input: carry on (the empty ping), never "Ask for text".
-    "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorDoNothing", "Parameters": {}},
-    "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59412, "WFWorkflowIconStartColor": 4292093695},
-    "WFWorkflowImportQuestions": [
-        {
-            "ActionIndex": 0,
-            "Category": "Parameter",
-            "ParameterKey": "WFTextActionText",
-            "Text": "Paste your Alfred forwarding key from Settings → Bank messages (it starts with alf_).",
-            "DefaultValue": "",
+            "WFURL": f"{host.rstrip('/')}/api/ingest/sms",
+            "WFHTTPMethod": "POST",
+            "ShowHeaders": True,
+            "WFHTTPHeaders": {"Value": {"WFDictionaryFieldValueItems": headers}, "WFSerializationType": "WFDictionaryFieldValue"},
         }
-    ],
-    "WFWorkflowInputContentItemClasses": ["WFStringContentItem", "WFRichTextContentItem", "WFGenericFileContentItem"],
-    "WFWorkflowOutputContentItemClasses": [],
-    "WFWorkflowTypes": ["ActionExtension"],
-}
+        if body is not None:
+            params["WFHTTPBodyType"] = "JSON"
+            params["WFJSONValues"] = {"Value": {"WFDictionaryFieldValueItems": [
+                {"WFItemType": 0, "WFKey": text(name), "WFValue": token(value)} for name, value in body.items()
+            ]}, "WFSerializationType": "WFDictionaryFieldValue"}
+        return action("downloadurl", **params)
 
-with open(sys.argv[1] if len(sys.argv) > 1 else "send-to-alfred.unsigned.shortcut", "wb") as handle:
-    plistlib.dump(shortcut, handle, fmt=plistlib.FMT_XML)
+    actions = [
+        # 0 and 1: filled in by the import questions.
+        action("gettext", UUID=key_id, WFTextActionText=text("")),
+        action("gettext", UUID=pass_id, WFTextActionText=text("")),
+        # 2: the message iOS passed in, as text.
+        action("gettext", UUID=input_id, WFTextActionText=token({"Type": "ExtensionInput"})),
+        if_value(has_input, message, True),
+        match(credential_id, FILTER["credential"], message),
+        if_value(is_credential, output(credential_id, "Matches"), True),
+        action("exit"),
+        end_if(is_credential),
+        match(payment_id, FILTER["payment"], message),
+        if_value(no_payment, output(payment_id, "Matches"), False),
+        action("exit"),
+        end_if(no_payment),
+        action(
+            "text.replace",
+            UUID=masked_id,
+            WFInput=token(message),
+            WFReplaceTextRegularExpression=True,
+            WFReplaceTextCaseSensitive=False,
+            WFReplaceTextFind=FILTER["mask"]["pattern"],
+            WFReplaceTextReplace=FILTER["mask"]["replacement"],
+        ),
+        action("format.date", UUID=date_id, WFDateFormatStyle="ISO 8601", WFISO8601IncludeTime=True, WFDate=token({"Type": "CurrentDate"})),
+        post({"text": output(masked_id, "Updated Text"), "receivedAt": output(date_id, "Formatted Date")}),
+        otherwise(has_input),
+        post(None),
+        end_if(has_input),
+    ]
+
+    return {
+        "WFWorkflowActions": actions,
+        "WFWorkflowClientVersion": "2700.0.4",
+        "WFWorkflowMinimumClientVersion": 900,
+        "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowHasOutputFallback": False,
+        "WFWorkflowHasShortcutInputVariables": True,
+        # Run as an action with no input: carry on (the empty ping), never "Ask for text".
+        "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorDoNothing", "Parameters": {}},
+        "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59412, "WFWorkflowIconStartColor": 4292093695},
+        "WFWorkflowImportQuestions": [
+            {
+                "ActionIndex": 0,
+                "Category": "Parameter",
+                "ParameterKey": "WFTextActionText",
+                "Text": "Paste your Alfred forwarding key from Settings (it starts with alf_).",
+                "DefaultValue": "",
+            },
+            {
+                "ActionIndex": 1,
+                "Category": "Parameter",
+                "ParameterKey": "WFTextActionText",
+                "Text": "Staging pass. Leave this blank unless Alfred gave you one.",
+                "DefaultValue": "",
+            },
+        ],
+        "WFWorkflowInputContentItemClasses": ["WFStringContentItem", "WFRichTextContentItem", "WFGenericFileContentItem"],
+        "WFWorkflowOutputContentItemClasses": [],
+        "WFWorkflowTypes": ["ActionExtension"],
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default=STAGING, help="Alfred's address; the endpoint is <host>/api/ingest/sms")
+    parser.add_argument("--out", default="send-to-alfred.unsigned.shortcut")
+    args = parser.parse_args()
+    with open(args.out, "wb") as handle:
+        plistlib.dump(build(args.host), handle, fmt=plistlib.FMT_XML)

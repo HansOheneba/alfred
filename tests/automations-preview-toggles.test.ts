@@ -352,7 +352,7 @@ describe("production boundaries and responsive preview markup", () => {
     expect(html).toContain("flex flex-col gap-6 md:flex-row md:items-start");
     expect(html).toContain("min-w-0 flex-1"); expect(html).toContain("flex flex-wrap items-center justify-between gap-3");
     expect(html).toContain("Demo · sample choices only");
-    expect(html).toContain("Manage sync"); expect(html).toContain("Reminders");
+    expect(html).toContain("Reminders");
     expect(html).not.toContain("Scheduled push recovery");
     expect(html).not.toContain("Push delivery is currently off");
     expect(html).not.toContain("Scheduled recovery has recently checked in");

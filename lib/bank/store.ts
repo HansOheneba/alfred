@@ -153,16 +153,20 @@ export async function listAccountingBankMessages(settings: SupabaseSettings, own
 
 /** Bounded automatic-transfer preflight. Never fetches an owner's full message history per arriving SMS. */
 export type BankTransferWindow = { messages: BankMessage[]; complete: boolean };
+/** SQL: two texts of opposite directions carry the same transfer, the debit possibly including a fee that didn't arrive. */
+const sentAmount = (x: string, y: string) =>
+  `(${x}.amount=${y}.amount or (${x}.direction='out' and ${x}.fee>0 and ${x}.amount-${x}.fee=${y}.amount) or (${y}.direction='out' and ${y}.fee>0 and ${y}.amount-${y}.fee=${x}.amount))`;
+
 export async function listBankTransferWindow(settings: SupabaseSettings, ownerId: string, newBankIds: string[]): Promise<BankTransferWindow> {
   if (!newBankIds.length) return { messages: [], complete: true };
   const rows = await query<MessageRow>(settings, `select ${columns} from public.bank_messages b
     where b.owner_id=$1::uuid and (b.id=any($2::uuid[]) or (
       b.amount>0 and b.kind in ('payment','transfer_own') and b.status in ('needs_label','transfer') and b.transaction_id is null
       and exists(select 1 from public.bank_messages pivot where pivot.owner_id=$1::uuid and pivot.id=any($2::uuid[])
-        and pivot.amount=b.amount and pivot.currency=b.currency
-        and ((b.direction<>pivot.direction and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
+        and pivot.currency=b.currency
+        and ((b.direction<>pivot.direction and ${sentAmount("b", "pivot")} and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
           or (b.direction=pivot.direction and exists(select 1 from public.bank_messages peer
-            where peer.owner_id=$1::uuid and peer.amount=pivot.amount and peer.currency=pivot.currency and peer.direction<>pivot.direction
+            where peer.owner_id=$1::uuid and ${sentAmount("peer", "pivot")} and ${sentAmount("peer", "b")} and peer.currency=pivot.currency and peer.direction<>pivot.direction
               and peer.kind in ('payment','transfer_own') and peer.status in ('needs_label','transfer') and peer.transaction_id is null
               and peer.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes'
               and b.occurred_at between peer.occurred_at-interval '10 minutes' and peer.occurred_at+interval '10 minutes'))))))

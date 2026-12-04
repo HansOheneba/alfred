@@ -1,0 +1,319 @@
+// The iPhone SMS pilot end to end: the phone's filter, the real route and the
+// real ingest, on an in-memory PostgreSQL with every migration applied.
+import { readFileSync, readdirSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER, type SupabaseSettings } from "@/lib/config";
+
+const hooks = vi.hoisted(() => ({ connect: vi.fn(), outside: vi.fn(), after: vi.fn(), readUnknown: vi.fn(), requireOwner: vi.fn() }));
+vi.mock("node:dns/promises", () => ({ resolve4: async () => ["127.0.0.1"] }));
+vi.mock("pg", () => ({ types: { setTypeParser: vi.fn() }, Pool: class { on() {} connect = hooks.connect; query = hooks.outside; async end() {} } }));
+vi.mock("next/server", () => ({ after: hooks.after }));
+vi.mock("@/lib/env", async (load) => ({ ...await load<typeof import("@/lib/env")>(), getDatabaseSettings: () => settings, getStudioSettings: () => ({ ai: { provider: "fixture" } }) }));
+// The only model call in ingest. Live ingest may use it; test mode never may.
+vi.mock("@/lib/web/api", async (load) => ({ ...await load<typeof import("@/lib/web/api")>(), requireOwner: hooks.requireOwner }));
+vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof import("@/lib/bank/read-unknown")>(), createUnknownTextReader: () => hooks.readUnknown }));
+
+import { POST } from "@/app/api/ingest/sms/route";
+import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
+import { newIngestToken } from "@/lib/bank/store";
+import { labelQuestion } from "@/lib/bank/ingest";
+import { parseBankText } from "@/lib/bank/parse";
+import { ingestBankMessages } from "@/lib/bank/service";
+import { transferProvider } from "@/lib/account-rules/types";
+import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
+import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
+import type { UserProfile } from "@/lib/config";
+import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
+
+const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const settings: SupabaseSettings = { host: ALFRED_SUPABASE_HOST, projectRef: ALFRED_SUPABASE_PROJECT_REF, user: ALFRED_SUPABASE_USER, database: "postgres", password: "synthetic-no-network" };
+let db: PGlite;
+let available = Promise.resolve();
+let key = "";
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
+  for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
+  // One session at a time, as the owner-serialized ingest transaction expects.
+  hooks.connect.mockImplementation(async () => {
+    const previous = available; let release!: () => void;
+    available = new Promise<void>((resolve) => { release = resolve; }); await previous;
+    return Object.assign(new EventEmitter(), { query: (text: string, values: unknown[] = []) => db.query(text, values), release });
+  });
+  hooks.outside.mockImplementation((text: string, values: unknown[] = []) => db.query(text, values));
+}, 60_000);
+afterAll(async () => { await available; await db.close(); });
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("No network in tests"); }));
+  await db.exec("truncate auth.users cascade; truncate public.api_rate_limits;");
+  await db.query("insert into auth.users(id) values($1)", [OWNER]);
+  await db.query("update profiles set currency='GHS', timezone='Africa/Accra', preferred_name='Fictional' where id=$1", [OWNER]);
+  const token = newIngestToken();
+  key = token.token;
+  await db.query("insert into ingest_tokens(owner_id, token_hash) values($1, $2)", [OWNER, token.hash]);
+});
+
+/** Posts what the phone would send, the way the Shortcut sends it. */
+function forward(body: Record<string, unknown>): Promise<Response> {
+  return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
+}
+
+/** The Shortcut's own steps on its generated patterns: null when the phone keeps the text. */
+function phoneSends(text: string): string | null {
+  const filter = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) as { credential: string; payment: string; mask: { pattern: string; replacement: string } };
+  if (new RegExp(filter.credential, "i").test(text) || !new RegExp(filter.payment, "i").test(text)) return null;
+  return text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement);
+}
+
+const profile = (): UserProfile => ({ profileId: OWNER, telegramUserId: null, spreadsheetId: "", currency: "GHS", timezone: "Africa/Accra", preferredName: "Fictional", communicationPreference: "concise" });
+async function saved(): Promise<AccountingState> { return (await loadAccountingState(settings, OWNER)).state; }
+
+async function count(table: string): Promise<number> {
+  return (await db.query<{ n: number }>(`select count(*)::int as n from public.${table} where owner_id = $1`, [OWNER])).rows[0].n;
+}
+
+async function ledgerCounts() {
+  return { messages: await count("bank_messages"), transactions: await count("transactions"), notices: await count("bank_notice_receipts"), resolutions: await count("bank_payment_resolutions"), deliveries: await count("notification_deliveries") };
+}
+
+describe("test mode", () => {
+  const payment = "Payment made for GHS 25.00 to AKUA SAMPLE Current Balance: GHS 100.00 Available Balance: GHS 100.00. Reference: call 0241234567. Transaction ID: 52100000001. Fee charged: GHS0.25";
+  const personal = "I still owe you the GHS 50 balance";
+  const code = "Your verification code is 482913. Your GHS 20.00 balance top-up will follow.";
+
+  it("lets only the payment leave the phone, reads it as live, and logs nothing", async () => {
+    await db.query("update ingest_tokens set test_mode = true where owner_id = $1", [OWNER]);
+    const sent = [payment, personal, code].map(phoneSends).filter((text): text is string => text !== null);
+    expect(sent).toEqual([payment.replace("0241234567", "****4567")]);
+
+    const before = await ledgerCounts();
+    const response = await forward({ text: sent[0], receivedAt: "2026-12-04T09:00:00.000Z" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, outcome: "test", receipt: {
+      dropped: false, receivedAt: "2026-12-04T09:00:00.000Z", amount: "25.00", currency: "GHS", direction: "out",
+      type: "payment", status: "would_ask", counterpartyHint: "AKUA SAMPLE", fee: "0.25", transactionId: "52100000001",
+    } });
+
+    expect(await ledgerCounts()).toEqual(before);
+    expect((await db.query<{ receipt: unknown }>("select receipt from sms_test_receipts where owner_id = $1", [OWNER])).rows).toHaveLength(1);
+    expect(JSON.stringify((await db.query("select * from sms_test_receipts")).rows)).not.toContain("Reference");
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hooks.after).not.toHaveBeenCalled();
+  });
+
+  it("treats a request marked test the same when the switch is off", async () => {
+    const response = await forward({ text: payment, test: true });
+    expect(await response.json()).toMatchObject({ outcome: "test", receipt: { dropped: false, amount: "25.00" } });
+    expect(await count("bank_messages")).toBe(0);
+  });
+
+  it("records why a text a changed Shortcut sent would have been dropped, without keeping it", async () => {
+    const before = await ledgerCounts();
+    for (const text of [personal, code]) await forward({ text, test: true });
+    const receipts = (await db.query<{ receipt: { dropped: boolean; reason: string } }>("select receipt from sms_test_receipts order by created_at, id")).rows.map((row) => row.receipt);
+    expect(receipts).toEqual([expect.objectContaining({ dropped: true, reason: "no_payment_phrase" }), expect.objectContaining({ dropped: true, reason: "credential" })]);
+    expect(JSON.stringify(receipts)).not.toContain("482913");
+    expect(await ledgerCounts()).toEqual(before);
+  });
+
+  it("never asks the model about a text the rules can't read", async () => {
+    const response = await forward({ text: "Credit Alert! Acct: ****5678 Amt: GHS 300.00 Desc: SALARY Bal: GHS 1,300.00", test: true });
+    expect(await response.json()).toMatchObject({ receipt: { dropped: true, reason: "unread" } });
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("keeps the latest twenty receipts", async () => {
+    for (let index = 0; index < 22; index += 1) await forward({ text: SMS_FILTER_TEXTS[index % 5].text, test: true });
+    expect(await count("sms_test_receipts")).toBe(20);
+  });
+});
+
+describe("the app's view of test mode", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { profileId: OWNER } }));
+  const turn = (on: boolean) => switchTestMode(new Request("https://alfred.test/api/bank/test-mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }));
+
+  it("turns test mode on, then shows what arrived as Test received, newest first", async () => {
+    expect((await turn(true)).status).toBe(200);
+    await forward({ text: SMS_FILTER_TEXTS[0].text });
+    await forward({ text: SMS_FILTER_TEXTS[1].text });
+    const body = await (await readTestMode()).json();
+    expect(body).toMatchObject({ ok: true, testMode: true, receipts: [{ amount: "40.00", direction: "in" }, { amount: "25.00", direction: "out" }] });
+    expect(await count("bank_messages")).toBe(0);
+  });
+
+  it("logs for real again once test mode is off", async () => {
+    await turn(true);
+    await turn(false);
+    expect(await (await forward({ text: SMS_FILTER_TEXTS[0].text })).json()).toMatchObject({ ok: true, outcome: "logged", found: 1 });
+    expect(await count("bank_messages")).toBe(1);
+  });
+
+  it("needs a forwarding key first", async () => {
+    await db.query("delete from ingest_tokens where owner_id = $1", [OWNER]);
+    expect((await turn(true)).status).toBe(409);
+  });
+});
+
+/** Sends a text the way the phone does, at a given time. */
+async function live(text: string, at: string): Promise<{ found: number; duplicates: number }> {
+  const sent = phoneSends(text);
+  if (sent === null) throw new Error(`The phone would keep this text: ${text}`);
+  const response = await forward({ text: sent, receivedAt: at });
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+async function messages() {
+  return (await db.query<{ source: string; direction: string; amount: string; kind: string; status: string; counterparty: string }>(
+    "select source, direction, amount::text, kind, status, counterparty from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows;
+}
+
+/** What counts as spending or income: active transactions, as type, category and amount. */
+async function counted() {
+  return (await db.query<{ type: string; category: string; amount: string }>(
+    "select type, category, amount::text from transactions where owner_id = $1 and status = 'active' order by type, category, amount", [OWNER])).rows;
+}
+
+describe("the same text twice", () => {
+  it("logs a MoMo payment once, by its transaction ID", async () => {
+    const text = SMS_FILTER_TEXTS[0].text;
+    expect(await live(text, "2026-12-04T09:00:00Z")).toMatchObject({ found: 1, duplicates: 0 });
+    expect(await live(text, "2026-12-04T09:05:00Z")).toMatchObject({ found: 1, duplicates: 1 });
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it("logs an Absa debit once when it has no transaction ID", async () => {
+    const text = "GHS 100.00 has been debited to your account ending 1234 as of 11 Nov 2026 18:33. Your available balance is 1,947.22";
+    await live(text, "2026-11-11T18:34:00Z");
+    expect(await live(text, "2026-11-11T18:40:00Z")).toMatchObject({ duplicates: 1 });
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it("logs two unrelated payments of the same amount, to different people or at different times", async () => {
+    await live("Payment made for GHS 10.00 to AKUA SAMPLE Current Balance: GHS 90.00 Available Balance: GHS 90.00. Transaction ID: 52100000011.", "2026-12-04T09:00:00Z");
+    await live("Payment made for GHS 10.00 to KWAME EXAMPLE Current Balance: GHS 80.00 Available Balance: GHS 80.00. Transaction ID: 52100000012.", "2026-12-04T09:01:00Z");
+    // No transaction ID and no balance: only the time in the text tells these apart.
+    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
+    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
+    expect(await messages()).toHaveLength(4);
+  });
+});
+
+const MOMO = "mtn-wallet", ABSA = "absa-current", HUBTEL = "hubtel-wallet", GCB = "gcb-card";
+/** The person's own accounts, with the last four digits each one's texts use. */
+async function ownAccounts() {
+  const at = "2026-11-01T00:00:00.000Z";
+  const accounts = [
+    { id: MOMO, label: "MTN MoMo", provider: "MTN MoMo", suffix: "0111" },
+    { id: ABSA, label: "Absa current", provider: "Absa", suffix: "1234" },
+    { id: HUBTEL, label: "Hubtel wallet", provider: "Hubtel", suffix: null },
+    { id: GCB, label: "GCB prepaid card", provider: "GCB", suffix: "4321" },
+  ];
+  const state = { ...emptyAccountingState(OWNER), accounts: accounts.map(({ id, label, provider }) => ({ id, label, provider, currency: "GHS", includeInCash: true, createdAt: at })) };
+  await db.query("insert into accounting_states(owner_id, revision, state) values($1, 0, $2::jsonb)", [OWNER, JSON.stringify(state)]);
+  const bindings = accounts.filter((row) => row.suffix).map((row, index) => ({ id: `00000000-0000-4000-8000-00000000000${index + 1}`, accountId: row.id, provider: transferProvider(row.provider), accountSuffix: row.suffix, currency: "GHS", active: true, createdAt: at, revision: 1 }));
+  await db.query("insert into account_rule_states(owner_id, revision, state) values($1, 1, $2::jsonb)", [OWNER, JSON.stringify({ ownerId: OWNER, revision: 1, rules: [], bindings })]);
+}
+
+const momoToAbsa = {
+  out: "Payment made for GHS 100.00 to ABSA BANK 0000001234 Current Balance: GHS 400.00 Available Balance: GHS 400.00. Reference: savings. Transaction ID: 52100000021. Fee charged: GHS 1.00",
+  in: "GHS 100.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 2,100.00",
+};
+const absaToMomo = {
+  out: "Transfer of GHS100 from your account ending 1234 to 233240000111 AKUA SAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000021",
+  in: "Payment received for GHS 100.00 from ABSA BANK Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: from bank. Transaction ID: 52100000022.",
+};
+const hubtelToMomo = {
+  // Hubtel's total includes its fee; MoMo receives the rest.
+  out: "GHS 101.00 was withdrawn from your Hubtel wallet. Available balance: GHS 99.00. Fee charged: GHS 1.00. Transaction ID: 88100000031.",
+  in: "Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 600.00 . Available Balance: GHS 600.00. Reference: wallet. Transaction ID: 52100000031.",
+};
+const cardToMomo = {
+  out: "Dear AKUA SAMPLE. Your Prepaid Card 4321 has been debited with amount of : 50.00 GHANA CEDIS. Your balance is 20.00",
+  in: "Payment received for GHS 50.00 from GCB PREPAID 5000004321 Current Balance: GHS 650.00 . Available Balance: GHS 650.00. Reference: card to wallet. Transaction ID: 52100000041.",
+};
+
+describe("money moving between the person's own accounts", () => {
+  beforeEach(ownAccounts);
+
+  it.each([
+    ["MoMo to bank", momoToAbsa, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["bank to MoMo", absaToMomo, []],
+    ["Hubtel wallet to MoMo, fee inside the total", hubtelToMomo, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["card to MoMo", cardToMomo, []],
+  ])("%s logs one transfer and only the fee as spending, whichever side arrives first", async (_label, pair, spending) => {
+    for (const order of [[pair.out, pair.in], [pair.in, pair.out]]) {
+      await db.exec("truncate bank_messages cascade; truncate transactions cascade; truncate accounting_events cascade;");
+      await db.query("update accounting_states set revision = 0, state = jsonb_set(jsonb_set(state, '{transfers}', '[]'::jsonb), '{revision}', '0'::jsonb) where owner_id = $1", [OWNER]);
+      await live(order[0], "2026-12-04T09:00:00Z");
+      await live(order[1], "2026-12-04T09:02:00Z");
+      expect((await messages()).map((row) => [row.direction, row.kind, row.status])).toEqual(expect.arrayContaining([["out", "transfer_own", "transfer"], ["in", "transfer_own", "transfer"]]));
+      expect((await saved()).transfers).toHaveLength(1);
+      expect(await counted()).toEqual(spending);
+    }
+  });
+
+  // A stranger's number can end in the same four digits as the person's own, so the match alone never decides.
+  for (const [name, text] of [
+    ["the person's own MoMo number", absaToMomo.out],
+    ["someone else's number", "Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051"],
+  ] as const) {
+    it(`asks yourself-or-someone-else when one side alone goes to ${name}`, async () => {
+      await live(text, "2026-12-04T09:00:00Z");
+      expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
+      expect(await counted()).toEqual([]);
+      const [parsed] = parseBankText(text, { now: new Date("2026-12-04T09:00:00Z"), timeZone: "UTC" });
+      const question = labelQuestion({ ...parsed, id: "q", ownerId: OWNER, currency: "GHS", kind: "payment", status: "needs_label", readBy: "rules" } as unknown as Parameters<typeof labelQuestion>[0], "UTC");
+      expect(question).toMatch(/went to the account ending \d{4} .*Was it to yourself or someone else\?$/);
+    });
+  }
+
+  it("never pairs two sides on equal amounts alone", async () => {
+    await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
+    await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
+    expect((await messages()).every((row) => row.kind === "payment" && row.status === "needs_label")).toBe(true);
+    expect((await saved()).transfers).toHaveLength(0);
+  });
+});
+
+describe("payments that don't or don't yet count", () => {
+  it("never logs a declined card payment, and never asks the model about it", async () => {
+    const declined = "Your card transaction of GHS 75.56 at SAMPLESTREAM has been declined due to insufficient funds. Available balance is GHS 20.00.";
+    expect(phoneSends(declined)).toBeNull();
+    // Even if a changed Shortcut sent it, ingest keeps nothing.
+    const result = await ingestBankMessages(settings, profile(), declined, { channel: "shortcut" });
+    expect(result.found).toBe(0);
+    expect(await messages()).toEqual([]);
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("keeps a card hold pending, and asks before a later debit of the same amount counts", async () => {
+    await live("Transaction of USD 5.99 equivalent to GHS 75.56 earmarked on your account ending 1234 as of 04 Dec 2026 09:00 at SAMPLESTREAM_P47E4EAB37_STOCKHOLM_SE. Available balance is GHS 3321.31.", "2026-12-04T09:00:00Z");
+    await live("GHS 75.56 has been debited to your account ending 1234 as of 05 Dec 2026 10:00. Your available balance is 3,245.75", "2026-12-05T10:00:00Z");
+    expect((await messages()).map((row) => [row.kind, row.status])).toEqual([["card_hold", "needs_label"], ["hold_settle", "needs_label"]]);
+    expect(await counted()).toEqual([]);
+  });
+});
+
+describe("refunds and reversals", () => {
+  const purchase = "Payment made for GHS 45.00 to SAMPLE SHOP Current Balance: GHS 155.00 Available Balance: GHS 155.00. Transaction ID: 52100000071.";
+
+  it("takes a refund off the spending it refunds", async () => {
+    await db.query("insert into payee_rules(owner_id, payee_key, category, description) values($1, 'sample shop', 'Personal', '')", [OWNER]);
+    await live(purchase, "2026-12-01T12:00:00Z");
+    await live("Refund of GHS 45.00 from SAMPLE SHOP has been credited to your wallet. Current Balance: GHS 200.00. Transaction ID: 52100000072.", "2026-12-03T08:00:00Z");
+    expect(await counted()).toEqual([{ type: "expense", category: "Personal", amount: "-45.00" }, { type: "expense", category: "Personal", amount: "45.00" }]);
+  });
+
+  it("logs a reversal with nothing to match as money in, marked as a refund", async () => {
+    await live("Your transaction of GHS 25.00 to KWAME EXAMPLE has been reversed. Current Balance: GHS 225.00. Transaction ID: 52100000081.", "2026-12-03T08:00:00Z");
+    expect(await counted()).toEqual([{ type: "income", category: "Refund", amount: "25.00" }]);
+  });
+});

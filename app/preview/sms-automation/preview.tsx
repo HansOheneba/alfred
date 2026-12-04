@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { Button, Card } from "@/app/components/ui";
-import { MacAutomationCard } from "@/app/settings/bank-section";
 import { DiscreetNotificationPreview, EMPTY_NOTIFICATION_PREFERENCES, NotificationsSection, type NotificationSettingsData } from "@/app/settings/notifications-section";
 
 const previewSettings: NotificationSettingsData = {
@@ -110,14 +109,13 @@ export function SmsAutomationPreview({ knownCopy, unknownCopy, uncertainCopy, ou
           </div>
         </div>
 
-        <div className="mt-8 grid items-start gap-5 lg:grid-cols-2">
-          <MacAutomationCard preview />
+        <div className="mt-8">
           <section id="notification-choices" aria-label="Notification choices preview" className="scroll-mt-6">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-medium">Your notification choices</h2><span className="text-xs text-faint">Preview controls only</span></div>
             <NotificationsSection preview initial={previewSettings} />
           </section>
         </div>
-        <p className="mt-8 border-t border-line pt-5 text-xs leading-6 text-faint">This demo preview uses fictional records. It does not read Messages, create credentials, request browser permission, register a device, change your settings or send notifications. Mac capture and live delivery remain off pending the required setup checks.</p>
+        <p className="mt-8 border-t border-line pt-5 text-xs leading-6 text-faint">This demo preview uses fictional records. It does not read Messages, create credentials, request browser permission, register a device, change your settings or send notifications. Live delivery remains off pending the required setup checks.</p>
       </div>
     </main>
   );

@@ -1,4 +1,4 @@
-import { accountOf, isOwnName, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
@@ -25,6 +25,8 @@ export type IngestDeps = {
   people?: PeopleStore | null;
   /** Reads texts from banks Alfred has no rules for. Without it, those texts are left out. */
   readUnknown?: UnknownTextReader | null;
+  /** Web chat: whether "Always for …" was on. An answer files once unless it was; unset keeps learning from answers. */
+  remember?: boolean;
 };
 
 export type IngestOutcome = {
@@ -34,6 +36,8 @@ export type IngestOutcome = {
   category?: string;
   /** Filed as someone's share of a bill, lowering `category`'s spending. */
   chipIn?: boolean;
+  /** Money back for an earlier payment: lowers that payment's category, or counts as Refund income. */
+  refund?: boolean;
   feeRecorded: boolean;
 };
 export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessage["readBy"] };
@@ -95,7 +99,7 @@ async function record(
   deps: IngestDeps,
   profile: UserProfile,
   message: BankMessage,
-  input: { type: "income" | "expense"; amount: string; category: string; description: string; suffix?: string; date?: string },
+  input: { type: "income" | "expense"; amount: string; category: string; description: string; suffix?: string; date?: string; notes?: string },
 ): Promise<string> {
   const id = deps.createId();
   const timestamp = deps.now.toISOString();
@@ -110,7 +114,7 @@ async function record(
     category: input.category,
     description: input.description.slice(0, 200),
     paymentMethod: paymentMethod(message),
-    notes: "",
+    notes: input.notes ?? "",
     status: "active",
     updatedAt: timestamp,
     sourceUpdateId: `bank:${message.id}${input.suffix ?? ""}`,
@@ -152,6 +156,8 @@ export async function prepareBankText(
   text: string,
   options: IngestOptions,
 ): Promise<PreparedBankText> {
+  // A declined card payment moved no money: never logged, and never worth asking the model about.
+  if (isDeclined(text)) return { parsed: [], readBy: "rules" };
   const now = options.receivedAt ?? deps.now;
   // Texts from MoMo, GCB and Hubtel that the rules skipped are notices, not payments.
   const knownSender = /gcb|hubtel|momo|mobile ?money|\bmtn\b/i.test(options.sender ?? "");
@@ -166,6 +172,36 @@ export async function prepareBankText(
     readBy = "model";
   }
   return { parsed, readBy };
+}
+
+/** What live ingest would do with a text, worked out without writing anything or calling a model. */
+export type BankTextPreview =
+  | { read: false; reason: "declined" | "unread" }
+  | {
+      read: true;
+      movement: ParsedBankMessage;
+      type: "payment" | "own_transfer" | "card_hold";
+      /** would_log: filed with no question. would_ask: Alfred asks what it was. pending: a card hold. */
+      status: "would_log" | "would_ask" | "pending";
+    };
+
+export async function previewBankText(
+  deps: Pick<IngestDeps, "bank" | "now">,
+  profile: UserProfile,
+  text: string,
+  options: Pick<IngestOptions, "receivedAt">,
+): Promise<BankTextPreview> {
+  if (isDeclined(text)) return { read: false, reason: "declined" };
+  // Live ingest hands texts the rules can't read to the model; test mode never calls it.
+  const [movement] = parseBankText(text, { now: options.receivedAt ?? deps.now, timeZone: profile.timezone, loose: false });
+  if (!movement) return { read: false, reason: "unread" };
+  if (movement.hold) return { read: true, movement, type: "card_hold", status: "pending" };
+  const { kind } = classify(movement, await deps.bank.accountNames(profile.profileId));
+  if (kind === "transfer_own") return { read: true, movement, type: "own_transfer", status: "would_log" };
+  if (kind !== "payment") return { read: true, movement, type: "payment", status: "would_log" };
+  const rule = learnable(movement.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(movement.counterparty)) : null;
+  const merchant = movement.direction === "out" && classifyPayee(movement.counterparty).kind === "merchant";
+  return { read: true, movement, type: "payment", status: rule || merchant ? "would_log" : "would_ask" };
 }
 
 /** Stores and classifies each parsed movement; used directly by in-memory callers. */
@@ -264,6 +300,11 @@ export async function ingestPreparedBankText(
       continue;
     }
 
+    if (item.refund) {
+      outcomes.push({ ...(await fileRefund(deps, profile, stored, categories)), feeRecorded });
+      continue;
+    }
+
     // Money from someone who owes the person, or to someone the person owes, is asked about even when Alfred knows the payee: it may be paying back.
     const settling = stored.direction === "in" ? owedBy : oweTo;
     if (deps.loans && learnable(stored.counterparty) && (await settling(deps.loans, profile.profileId, stored.counterparty))) {
@@ -309,6 +350,42 @@ export async function ingestPreparedBankText(
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
 }
+
+/** How far back a refund looks for the payment it gives back. */
+const REFUND_WINDOW_MS = 90 * 86_400_000;
+
+/**
+ * A refund or reversal lowers the spending of the payment it gives back: an
+ * earlier filed payment to the same counterparty for the same amount. With no
+ * such payment it counts as money in under Refund.
+ */
+async function fileRefund(deps: IngestDeps, profile: UserProfile, stored: BankMessage, categories: Awaited<ReturnType<typeof readCategories>>): Promise<Omit<IngestOutcome, "feeRecorded">> {
+  const at = Date.parse(stored.occurredAt);
+  const key = payeeKey(stored.counterparty);
+  const candidates = key
+    ? (await deps.bank.listBetween(profile.profileId, new Date(at - REFUND_WINDOW_MS).toISOString(), stored.occurredAt)).filter(
+        (item) => item.direction === "out" && item.currency === stored.currency && Number(item.amount) === Number(stored.amount) && item.transactionId && payeeKey(item.counterparty) === key,
+      )
+    : [];
+  const ledger = candidates.length ? await deps.ledger.listTransactions(profile.profileId) : [];
+  const refunded = new Set(ledger.filter((item) => item.status === "active" && item.description.startsWith(REFUND_PREFIX)).map((item) => item.notes));
+  const original = candidates
+    .map((item) => ledger.find((row) => row.transactionId === item.transactionId && row.status === "active" && row.type === "expense"))
+    .filter((row) => row && !refunded.has(row.transactionId))
+    .at(-1);
+  const name = stored.counterparty ? titleCase(stored.counterparty) : "";
+  if (original) {
+    const id = await record(deps, profile, stored, { type: "expense", amount: `-${stored.amount}`, category: original.category, description: `${REFUND_PREFIX}${original.description || name}`, notes: original.transactionId });
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: original.category, refund: true };
+  }
+  const category = normalizeCategory("Refund", "income", categories) ?? "Refund";
+  const id = await record(deps, profile, stored, { type: "income", amount: stored.amount, category, description: `${REFUND_PREFIX}${name || "Refund"}` });
+  await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+  return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, refund: true };
+}
+
+const REFUND_PREFIX = "Refund · ";
 
 /** Investments are a category: money put in is spending under Investment, money taken out comes back as Other. */
 export function investmentCategory(direction: BankMessage["direction"]): string {
@@ -562,7 +639,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
     change.transactionIds.push(id);
     // Someone who pays for other people may send money for other reasons too, so only a sender paying their own share is learned.
-    const remembers = options.learn !== false && !via && learnable(message.counterparty) && !looksLikeOwner(message.counterparty, profile.preferredName);
+    const remembers = options.learn !== false && deps.remember !== false && !via && learnable(message.counterparty) && !looksLikeOwner(message.counterparty, profile.preferredName);
     if (remembers) {
       const key = payeeKey(message.counterparty);
       change.rule = { payeeKey: key, previous: await deps.bank.getRule(profile.profileId, key) };
@@ -606,7 +683,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     change.transactionIds.push(feeId);
   }
   const changes = [change];
-  const remembers = options.learn !== false && learnable(message.counterparty) && !VAGUE.has(category) && !looksLikeOwner(message.counterparty, profile.preferredName);
+  const remembers = options.learn !== false && deps.remember !== false && learnable(message.counterparty) && !VAGUE.has(category) && !looksLikeOwner(message.counterparty, profile.preferredName);
   let alsoFiled = 0;
   if (remembers) {
     const key = payeeKey(message.counterparty);
@@ -756,6 +833,13 @@ function baseQuestion(
     return message.direction === "in"
       ? `${money} came in from ${who} · ${when}. That looks like you. Was it your own money moving from another account, or something else?`
       : `${money} went to ${who} · ${when}. That looks like you. Was it a transfer to your own account, or something else?`;
+  }
+  // A last-4 match can't tell the person's own account from a stranger's, so always ask.
+  const [suffix] = namedAccountSuffixes(message);
+  if (suffix) {
+    return message.direction === "in"
+      ? `${money} came in from the account ending ${suffix} · ${when}. Was it from yourself or someone else?`
+      : `${money} went to the account ending ${suffix} · ${when}. Was it to yourself or someone else?`;
   }
   const payee = classifyPayee(message.counterparty);
   if (payee.kind === "channel") {

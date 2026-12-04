@@ -2,13 +2,13 @@
 
 This is preparation for an operator-approved release, not evidence that live
 collection or notifications are running. Hans owns merge and deployment. The
-eight drafts, secret configuration, scheduler registration, Mac permissions and
-device consent have not been applied or activated by this handoff.
+eight drafts, secret configuration, scheduler registration and device consent
+have not been applied or activated by this handoff.
 
 ## Confirm the target before any change
 
 The runtime fixes Alfred's database project and ingestion destination in
-`lib/config.ts` and the collector transport. Use only that existing production
+`lib/config.ts`. Use only that existing production
 project through its normal authorized connection. Do not copy Money Dashboard
 credentials, create another project, broaden access, inspect SMS bodies, or
 change existing financial records. The publication checkout contains only
@@ -37,9 +37,10 @@ eligible queued, never-attempted payment-notification jobs with the current
 enabled preference epoch; it does not rewrite finance records or send anything.
 Review counts of affected queue metadata before applying it. Never reset
 already-attempted or ambiguous delivery rows just to make them eligible sooner.
-The seventh adds an owner-scoped function for removing a saved Mac status entry.
-It does not stop collection, revoke a forwarding key, delete saved alerts or
-change financial records. An active Mac can report its status again.
+The third, fifth and seventh added storage and functions for the Mac collector,
+which has since been removed. Migration `20261204100000_drop_mac_collector.sql`
+drops those tables and functions. Old `bank_messages` rows with
+`channel = 'mac'` are kept.
 The eighth adds a separate, off-by-default outgoing-announcement choice and the
 v2 atomic activity-notice writer. Existing incoming consent is unchanged. It
 does not announce imported history or create additional financial transactions.
@@ -69,8 +70,8 @@ a scheduler, contacts Alfred or uses a real account.
 
 Supply Alfred's own `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and
 `ALFRED_NOTIFICATION_CRON_SECRET` through the normal secret-management process.
-Do not generate or disclose them in chat. A new forwarding key or signing
-identity is a separate credential action, not implied by preparing code.
+Do not generate or disclose them in chat. A new forwarding key is a separate
+credential action, not implied by preparing code.
 
 Register a scheduler that sends an authenticated **POST** to
 `/api/notifications/dispatch` every 60–300 seconds. Its Authorization header is
@@ -103,41 +104,18 @@ account lookup can create missing empty account companion rows. No preference,
 subscription, notification or financial transaction is created by the settings
 lookup itself. Do not treat a generic 503 as proof of a particular missing table.
 
-## Install and connect the Mac separately
+## Verify with a real alert
 
-Confirm the app's supported architecture/minimum OS and a stable signed,
-notarized distribution build before calling it a general-user release. Review
-the static sandbox and Messages database/WAL/SHM read-only scope on the target
-OS. Full Disk Access is a distinct user-granted permission; neither a build nor
-an entitlement inspection proves real access. Never replace the launcher or
-broaden entitlements to route around a denial.
-
-An installation can copy an inactive app; it must not launch, grant permissions,
-register autostart, connect an account or start collection as a side effect.
-Account configuration requires the intended Alfred forwarding key privately,
-the explicit selected provider subset, and confirmation of the displayed name
-and email. Then obtain action-time permission for future-only initialization,
-service activation and actual forwarding. Keep Money Dashboard's installed
-collector and state unchanged.
-
-Verify actual processing with one naturally arriving eligible alert only after
-authorization. Distinguish successful Mac access, local capture, durable Alfred
-acknowledgement, new financial records and device display; they are separate
-results. Do not fabricate a bank SMS or send a real push merely to turn a check
+Texts arrive from the iPhone Shortcut. Verify actual processing with one
+naturally arriving eligible alert only after authorization. Distinguish durable
+Alfred acknowledgement, new financial records and device display; they are
+separate results. Do not fabricate a bank SMS or send a real push merely to turn a check
 green. Keep raw text, amounts, keys, sender details and personal payloads out of
 test reports.
 
 ## Current blockers
 
-- PR #26 was merged on 3 November. The Money-style native setup and outgoing
-  chat-announcement follow-up remain local pending review/publication. The new
-  Mac setup checks `setupProtocol: 1` and `setupReady: true` from the existing-key
-  identity endpoint before reading Messages or enabling background operation.
-  These flags come from an actual catalog read, not an environment assertion;
-  device-push configuration is separate. An older endpoint or missing schema
-  keeps automatic collection off.
 - No authorized production database catalog/ledger result is available in this
   local checkout. Live migration state remains unverified.
-- Production secret configuration, actual recovery schedule registration,
-  stable distribution identity/notarization, Mac permission grants and real
-  delivery are separate operator/user actions still awaiting review.
+- Production secret configuration, actual recovery schedule registration and
+  real delivery are separate operator/user actions still awaiting review.

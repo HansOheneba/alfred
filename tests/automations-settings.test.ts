@@ -11,16 +11,13 @@ const sample: NotificationSettingsData = { ownerId: "00000000-0000-4000-8000-000
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Automations settings placement", () => {
-  it("groups SMS capture and inactive notification choices without starting anything", () => {
+  it("shows inactive notification choices without starting anything", () => {
     const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
     const html = renderToStaticMarkup(createElement(AutomationsSection, { preview: true, initialNotifications: sample }));
     expect(html).toContain(">Automations</h2>");
-    expect(html).toContain("Automatic sync");
     expect(html).toContain("Alfred in chat");
     expect(html).toContain("Device notifications");
-    expect(html).toContain('href="#automations-notifications"');
     expect(html.match(/aria-checked="false"/g)).toHaveLength(7);
-    expect(html).toContain("Manage sync");
     expect(html).not.toContain("Scheduled push recovery");
     expect(html).not.toContain("Create forwarding key");
     expect(fetcher).not.toHaveBeenCalled();
@@ -30,7 +27,6 @@ describe("Automations settings placement", () => {
     const html = renderToStaticMarkup(createElement(AutomationsSection, { ownerId: sample.ownerId }));
     expect(html).toContain("Loading your choices…");
     expect(html).toContain("Checking this device…");
-    expect(html).toContain('href="/settings#bank"');
     expect(html).not.toContain('aria-checked="true"');
     expect(fetcher).not.toHaveBeenCalled();
   });

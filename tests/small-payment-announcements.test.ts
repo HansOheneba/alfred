@@ -101,7 +101,7 @@ describe('small payment ingestion through accounting review and durable chat ann
     expect((await db.query('select * from transactions')).rows).toHaveLength(0);
   });
 
-  it('does not reclassify or announce a previously skipped alert when the collector retries it', async () => {
+  it('does not reclassify or announce a previously skipped alert when the Shortcut sends it again', async () => {
     const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
     const deps = { bank, ledger, now, createId: () => '22222222-2222-4222-8222-222222222222' };
     const first = await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now });

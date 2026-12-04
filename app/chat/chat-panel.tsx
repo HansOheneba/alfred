@@ -293,6 +293,8 @@ export function ChatPanel({
   const { restore: restoreDraftFocus } = useChatDraftFocus(draftScope);
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
+  // "Always for …" under a payment question: a tapped or typed answer remembers the payee only when it's on.
+  const [alwaysFor, setAlwaysFor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [newTopic, setNewTopic] = useState(false);
@@ -602,6 +604,8 @@ export function ChatPanel({
     setStep(null);
     setRevealing(null);
     const shownChoices = choices;
+    const remembering = alwaysFor && (typeof body.text === "string" || typeof body.choice === "string") && shownChoices.flat().some((item) => item.remember !== undefined);
+    setAlwaysFor(false);
     threadRefresh.current?.cancel();
     setChoices([]);
     const bodyClientId = typeof body.clientId === "string" ? body.clientId : undefined;
@@ -641,7 +645,7 @@ export function ChatPanel({
       const response = await requestData("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json", accept: `${TURN_STREAM}, application/json` },
-        body: JSON.stringify({ ...body, clientId: turnId, ...(paymentLinkId(ownerId) ? { expectedOwnerId: paymentLinkId(ownerId) } : {}), ...((typeof body.text === "string" || typeof body.choice === "string") ? { replyToPayment: replyToPayment ?? null } : {}), ...(startsNewTopic ? { newTopic: true } : {}) }),
+        body: JSON.stringify({ ...body, clientId: turnId, ...(remembering ? { remember: true } : {}), ...(paymentLinkId(ownerId) ? { expectedOwnerId: paymentLinkId(ownerId) } : {}), ...((typeof body.text === "string" || typeof body.choice === "string") ? { replyToPayment: replyToPayment ?? null } : {}), ...(startsNewTopic ? { newTopic: true } : {}) }),
       });
       const { ok: responseOk, payload } = await readTurnResponse<{
         ok?: boolean;
@@ -865,7 +869,7 @@ export function ChatPanel({
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
-                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
+                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
                 </article>
               ) : (
@@ -978,8 +982,9 @@ function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatCho
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
 }
 
-function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
+function AnswerChoices({ choices, always, onAlways, onChoose }: { choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
   const items = choices.flat();
+  const payee = items.find((item) => item.choice !== undefined && item.remember)?.remember;
   return (
     <div className="alfred-chat-answers" role="group" aria-label="Answer Alfred's question">
       <div className="alfred-chat-answers-chips">
@@ -987,6 +992,13 @@ function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoos
           ? <Link key={`${item.href}:${index}`} className="alfred-chat-answer-chip" href={item.href}>{item.label} <span aria-hidden="true">↗</span></Link>
           : <button key={`${item.choice}:${index}`} className="alfred-chat-answer-chip" type="button" data-kind={suggestedChoice(item) ? "suggested" : undefined} onClick={() => onChoose(item)}>{item.label}</button>)}
       </div>
+      {payee ? (
+        <div className="alfred-chat-remember">
+          <span id="alfred-chat-remember-title" className="alfred-chat-remember-title">Always for {payee}</span>
+          <span id="alfred-chat-remember-detail" className="alfred-chat-remember-detail">Next time, no question</span>
+          <button type="button" role="switch" aria-checked={always} aria-labelledby="alfred-chat-remember-title" aria-describedby="alfred-chat-remember-detail" className="alfred-chat-remember-switch" onClick={() => onAlways(!always)}><span aria-hidden="true" /></button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -229,11 +229,11 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
     const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
     if (!profile) return Response.json({ ok: false, text: "Your profile is not ready yet." }, { status: 500 });
     const turn = text.success
-      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic }
+      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic, ...(text.data.remember ? { remember: text.data.remember } : {}) }
       : decision.success
         ? { decision: decision.data.decision, actionId: decision.data.actionId, clientId: decision.data.clientId }
         : choice.success
-          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment }
+          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment, ...(choice.data.remember ? { remember: choice.data.remember } : {}) }
           : null;
     if (!turn) return Response.json({ ok: false, text: "Send a text message." }, { status: 400 });
     // A usual spend tapped on the check-in or its notification always gets a Confirm card.

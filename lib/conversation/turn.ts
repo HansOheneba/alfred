@@ -160,7 +160,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
 
   const ingest: IngestDeps | null = deps.bank
-    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
+    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, ...(ctx.rememberPayee !== undefined ? { remember: ctx.rememberPayee } : {}) }
     : null;
   if (!options.newTopic && noticeFocus && ingest && isPaymentSkipRequest(text)) {
     const source = await ingest.bank.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId);
