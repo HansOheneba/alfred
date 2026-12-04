@@ -1,6 +1,10 @@
+import { createECDH, generateKeyPairSync, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
 import { pushPlatform } from "@/lib/notifications/platform";
+import { announcementPayload, encryptedBody, sendAnnouncementPush, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 // Alfred opened from an iPhone's Home Screen: no Safari token, still an iPhone.
@@ -19,5 +23,81 @@ describe("which phone a notification subscription is on", () => {
 
   it("counts computers, tablets and unknown browsers as neither", () => {
     for (const ua of [MAC, IPAD, ANDROID_TABLET, "", null, undefined]) expect(pushPlatform(ua)).toBe("other");
+  });
+});
+
+// Synthetic keys; nothing here reaches a real push service.
+function phone(endpoint = "https://web.push.apple.com/synthetic-no-send"): PushSubscriptionRecord {
+  const client = createECDH("prime256v1"); client.generateKeys();
+  return { endpoint, expirationTime: null, keys: { p256dh: client.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") } };
+}
+function vapid(): PushConfiguration {
+  const jwk = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ format: "jwk" });
+  return { publicKey: Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, "base64url"), Buffer.from(jwk.y!, "base64url")]).toString("base64url"), privateKey: jwk.d!, subject: "mailto:synthetic@example.invalid" };
+}
+const ANNOUNCEMENT_ID = "33333333-3333-4333-8333-333333333333";
+
+/** The push worker, run on its own, with what it shows and opens recorded. */
+async function pushWorker() {
+  const source = await readFile(new URL("../public/alfred-push-sw.js", import.meta.url), "utf8");
+  const handlers = new Map<string, (event: unknown) => void>();
+  const shown: { title: string; options: { body: string; data: { kind: string }; tag?: string } }[] = [];
+  const opened: string[] = [];
+  let done: Promise<unknown> | undefined;
+  const worker = {
+    location: { origin: "https://alfred.example" },
+    registration: { showNotification: async (title: string, options: (typeof shown)[number]["options"]) => { shown.push({ title, options }); } },
+    clients: { matchAll: async () => [], openWindow: async (url: string) => { opened.push(url); } },
+    addEventListener: (name: string, fn: (event: unknown) => void) => handlers.set(name, fn),
+  };
+  vm.runInNewContext(source, { self: worker, URL, Object, setTimeout, clearTimeout });
+  return {
+    shown, opened,
+    async push(payload: unknown) { handlers.get("push")!({ data: { json: () => payload }, waitUntil: (p: Promise<unknown>) => { done = p; } }); await done; },
+    async tap(index: number) { handlers.get("notificationclick")!({ notification: { close: () => {}, data: shown[index].options.data }, waitUntil: (p: Promise<unknown>) => { done = p; } }); await done; },
+  };
+}
+
+describe("an announcement on the phone", () => {
+  const announcement = { id: ANNOUNCEMENT_ID, title: "Something new in Alfred", text: "Your MoMo payment texts can now log themselves." };
+
+  it("is titled with the team's title, says the message, and opens Chat", async () => {
+    const worker = await pushWorker();
+    await worker.push(announcementPayload(announcement));
+    expect(worker.shown).toEqual([{ title: announcement.title, options: { body: announcement.text, data: { kind: "message" }, tag: `alfred-announcement-${ANNOUNCEMENT_ID}` } }]);
+    await worker.tap(0);
+    expect(worker.opened).toEqual(["https://alfred.example/chat"]);
+  });
+
+  it("still shows as Alfred's message on a phone whose worker predates announcements", async () => {
+    const worker = await pushWorker();
+    const { announcement: _ignored, ...older } = announcementPayload(announcement);
+    await worker.push(older);
+    expect(worker.shown[0]).toMatchObject({ title: "New message", options: { body: announcement.text } });
+    await worker.tap(0);
+    expect(worker.opened).toEqual(["https://alfred.example/chat"]);
+  });
+
+  it("puts the message on one line for the lock screen and refuses anything too long or odd", () => {
+    expect(announcementPayload({ ...announcement, text: "First line.\n\nSecond   line." }).notification.body).toBe("First line. Second line.");
+    expect(() => announcementPayload({ ...announcement, title: "x".repeat(81) })).toThrow();
+    expect(() => announcementPayload({ ...announcement, text: "x".repeat(401) })).toThrow();
+    expect(() => announcementPayload({ ...announcement, title: "Bad\u202etitle" })).toThrow();
+    expect(() => announcementPayload({ ...announcement, id: "not-an-id" })).toThrow();
+  });
+
+  it("fits a push even at the longest title and message in wide characters", async () => {
+    await expect(encryptedBody(phone(), announcementPayload({ id: ANNOUNCEMENT_ID, title: "₵".repeat(80), text: "₵".repeat(400) }))).resolves.toBeInstanceOf(Uint8Array);
+  });
+
+  it("is kept for a day by the push service", async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    const response = await sendAnnouncementPush(phone(), vapid(), announcement, async (url, init) => {
+      calls.push({ url: String(url), headers: init?.headers as Record<string, string> });
+      return new Response(null, { status: 201 });
+    });
+    expect(response.status).toBe(201);
+    expect(calls[0].url).toBe("https://web.push.apple.com/synthetic-no-send");
+    expect(calls[0].headers).toMatchObject({ TTL: "86400", "Content-Encoding": "aes128gcm" });
   });
 });
