@@ -65,7 +65,7 @@
 .alfred-prefs .page .group .row .value{max-width:65%}
 .alfred-prefs .problem{margin:0;font-size:14px;line-height:20px;color:var(--danger);text-align:center}
 .alfred-prefs .link{align-self:flex-start;font-size:12px;line-height:16px;font-weight:500;color:var(--accent)}
-.alfred-prefs .code{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.alfred-prefs .code{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .alfred-prefs .code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent}
 .alfred-prefs .code span{display:grid;place-items:center;height:56px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
 .alfred-prefs .code input:focus~span.next{border:2px solid var(--accent)}

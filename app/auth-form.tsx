@@ -9,6 +9,7 @@ import { Spinner } from "@/app/components/status";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
 import { Icon } from "@/app/onboarding/parts";
+import { EMAIL_OTP_LENGTH, emailOtpDigits } from "@/lib/auth/email-otp";
 import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
@@ -205,7 +206,6 @@ export function AuthForm({ mode, returnTo, preview }: {
     clearFeedback();
     setScreen("credentials");
   };
-  const boxes = Math.max(6, code.length);
   const google = googleSignInOn() ? (
     <>
       <div className="auth-or" aria-hidden="true"><span>or</span></div>
@@ -240,19 +240,19 @@ export function AuthForm({ mode, returnTo, preview }: {
                   autoCapitalize="none"
                   spellCheck={false}
                   required
-                  pattern="[0-9]{6,8}"
-                  title="Enter the 6 to 8 digit code from your email."
+                  pattern={`[0-9]{${EMAIL_OTP_LENGTH}}`}
+                  title={`Enter the ${EMAIL_OTP_LENGTH} digit code from your email.`}
                   value={code}
                   aria-invalid={invalid}
-                  onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+                  onChange={(event) => setCode(emailOtpDigits(event.target.value))}
                   onFocus={() => setCodeFocused(true)}
                   onBlur={() => setCodeFocused(false)}
                   className={inputClass}
                 />
               </Field>
               <div className="auth-digits" aria-hidden="true">
-                {Array.from({ length: boxes }, (_, index) => (
-                  <span key={index} className={codeFocused && index === Math.min(code.length, boxes - 1) ? "on" : undefined}>{code[index] ?? ""}</span>
+                {Array.from({ length: EMAIL_OTP_LENGTH }, (_, index) => (
+                  <span key={index} className={codeFocused && index === Math.min(code.length, EMAIL_OTP_LENGTH - 1) ? "on" : undefined}>{code[index] ?? ""}</span>
                 ))}
               </div>
             </div>

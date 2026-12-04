@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
+
+/** A code as long as the ones Supabase sends. */
+const SAMPLE_CODE = "4819205736".slice(0, EMAIL_OTP_LENGTH);
+
 import { signedInRecently } from "@/lib/accounts/password-change";
 import { databaseLock, INVITE_GATE_SQL, PASSWORD_RULE_SQL, signUpClosed } from "@/lib/auth/invite-gate";
 import { callerBucket, callerNetworkBucket, ipv6Prefix64 } from "@/lib/security/caller";
@@ -49,7 +54,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fictional-service-key");
   mocks.allow.mockResolvedValue(true);
   mocks.send.mockResolvedValue({ ok: true });
-  mocks.generateLink.mockResolvedValue({ data: { properties: { email_otp: "481920", verification_type: "magiclink" } }, error: null });
+  mocks.generateLink.mockResolvedValue({ data: { properties: { email_otp: SAMPLE_CODE, verification_type: "magiclink" } }, error: null });
   mocks.updateUserById.mockResolvedValue({ data: {}, error: null });
 });
 
@@ -167,7 +172,7 @@ describe("asking for a sign-in code", () => {
 
   it("answers before anything about the email is looked up, the same for members and strangers", async () => {
     let release = () => {};
-    mocks.generateLink.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ data: { properties: { email_otp: "481920", verification_type: "magiclink" } }, error: null }); }));
+    mocks.generateLink.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ data: { properties: { email_otp: SAMPLE_CODE, verification_type: "magiclink" } }, error: null }); }));
     for (const known of [true, false]) {
       accounts(known);
       mocks.query.mockClear();

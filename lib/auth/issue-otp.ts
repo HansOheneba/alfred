@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 
 import type { GenerateLinkParams, GenerateLinkResponse } from "@supabase/auth-js";
 
+import { isEmailOtp } from "@/lib/auth/email-otp";
+
 export type OtpMode = "sign-in" | "sign-up";
 export type OtpVerifyType = "magiclink" | "signup";
 
@@ -65,7 +67,7 @@ function linkParams(mode: OtpMode, email: string): GenerateLinkParams {
 }
 
 function issued(code: string, verificationType: string): IssuedOtp | OtpFailure {
-  if (!/^\d{6,8}$/.test(code)) return { ok: false, text: "Alfred could not send that code." };
+  if (!isEmailOtp(code)) return { ok: false, text: "Alfred could not send that code." };
   if (verificationType !== "magiclink" && verificationType !== "signup") {
     return { ok: false, text: "Alfred could not send that code." };
   }
