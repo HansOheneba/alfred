@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { loadPersonReach, sendAnnouncement } from "@/lib/backoffice/announcements";
-import { BODY_MAX, TITLE_MAX, type PersonReach } from "@/lib/backoffice/audience";
+import { BODY_MAX, TITLE_MAX, type PersonReach, SHOW_ME } from "@/lib/backoffice/audience";
 import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { DATA_SOURCES, SOURCES } from "@/lib/backoffice/sources";
 import * as team from "@/lib/backoffice/team-action";
@@ -103,7 +103,7 @@ export async function setMonthlyLimit(from: unknown, usd: unknown): Promise<Acti
 const draft = z.discriminatedUnion("audience", [
   z.object({ audience: z.enum(["everyone", "iphone", "android"]) }),
   z.object({ audience: z.literal("person"), email: typedEmail }),
-]).and(z.object({ title: z.string().trim().min(1).max(TITLE_MAX), body: z.string().trim().min(1).max(BODY_MAX) }));
+]).and(z.object({ title: z.string().trim().min(1).max(TITLE_MAX), body: z.string().trim().min(1).max(BODY_MAX), showMe: z.enum(SHOW_ME).default("nothing") }));
 
 export async function announce(from: unknown, value: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, draft]).safeParse([from, value]);

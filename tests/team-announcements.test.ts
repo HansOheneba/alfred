@@ -142,4 +142,15 @@ describe.skipIf(!hasPglite)("an announcement in Chat", () => {
     expect(html).toContain("<p>Line one.\nLine two.</p>");
     expect(html).not.toContain("<button");
   });
+
+  it("has Show me when the team picked a page, opening that page; anything else stored is ignored", async () => {
+    const html = renderToStaticMarkup(createElement(TeamAnnouncementCard, { title: "Automated logging", text: "Set it up once.", showMe: "automated-logging" }));
+    expect(html).toContain('href="/onboarding/texts"');
+    expect(html).toContain(">Show me<");
+    await db.query(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
+      select id, owner_id, 'web', 'assistant', 'Odd.', 'team_announce_x2', 'announcement:team', '{"teamAnnouncement":{"title":"Odd","showMe":"https://elsewhere.example"}}'::jsonb
+      from public.conversations where owner_id = $1`, [AMA]);
+    const odd = (await createSupabaseMessageLog({} as never).listRecent(AMA, 5)).find((message) => message.body === "Odd.");
+    expect(odd?.teamAnnouncement).toEqual({ title: "Odd" });
+  });
 });

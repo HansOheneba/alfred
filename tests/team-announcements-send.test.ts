@@ -100,6 +100,18 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     expect(log.map((entry) => entry && sentence(entry))).toEqual(["sent “Something new in Alfred” to Android phones"]);
   });
 
+  it("puts Show me on the card only for one of the fixed pages", async () => {
+    await addPhone(db, KOFI, "android");
+    await sendAnnouncement("live", { title: "Automated logging", body: "Set it up once.", audience: "android", showMe: "automated-logging" }, { config, fetcher: accept });
+    await sendAnnouncement("live", { title: "Just news", body: "Nothing to open.", audience: "android", showMe: "nothing" }, { config, fetcher: accept });
+    const [withPage, plain] = await chat(KOFI);
+    expect(withPage.meta).toEqual({ teamAnnouncement: { title: "Automated logging", showMe: "automated-logging" } });
+    expect(plain.meta).toEqual({ teamAnnouncement: { title: "Just news" } });
+    const stored = (await db.query<{ show_me: string | null }>("select show_me from public.team_announcements order by created_at")).rows.map((row) => row.show_me);
+    expect(stored).toEqual(["automated-logging", null]);
+    await expect(db.query("update public.team_announcements set show_me = 'https://elsewhere.example'")).rejects.toThrow();
+  });
+
   it("sends to everyone: every live phone, and one card per person however many phones they have", async () => {
     await addPhone(db, AMA, "iphone");
     await addPhone(db, AMA, "other");

@@ -1,6 +1,6 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { DatabaseError } from "@/lib/errors";
-import type { ChatChart, ChatMessageRecord, MessageLog, NewChatMessage } from "@/lib/accounts/messages";
+import { teamAnnouncementNote, type ChatChart, type ChatMessageRecord, type MessageLog, type NewChatMessage } from "@/lib/accounts/messages";
 import { query } from "@/lib/supabase/connection";
 
 type MessageRow = {
@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown } } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown } } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -32,7 +32,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
     ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
     ...(row.meta?.announcement ? { announcement: row.meta.announcement } : {}),
-    ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: { title: row.meta.teamAnnouncement.title } } : {}),
+    ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.showMe) } : {}),
   };
 }
 
