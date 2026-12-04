@@ -161,11 +161,7 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
         <div className="pad-top" />
         <div className="scroll">
           <h2>Want Alfred to log your balance texts for you?</h2>
-          <div className="bt-hero bt-preview" aria-hidden="true">
-            <div className="bt-sms"><b>MoMo</b><span>Payment of GHS 45.00 to KOFI CHOP BAR. Balance GHS 312.40</span></div>
-            <Icon name="caret-down" className="i bt-down" />
-            <LogCard payee="Kofi Chop Bar" detail="Eating out" amount="GHS 45.00" look={categoryLook("Eating out")} />
-          </div>
+          <BalanceTextsPicture />
           <ol className="bt-list">
             <Row n={1} title="Add the shortcut" />
             <Row n={2} title="Turn on the automation" />
@@ -269,15 +265,32 @@ function Row({ n, done, waiting, title, detail, end }: { n?: number; done?: bool
   );
 }
 
+/**
+ * A MoMo text turning into Alfred's log card. Outside onboarding it goes
+ * without the card's Cancel and Confirm, so they aren't taken for real choices.
+ */
+export function BalanceTextsPicture({ buttons = true }: { buttons?: boolean }) {
+  return (
+    <div className="bt-picture">
+      <div className="bt-hero bt-preview" aria-hidden="true">
+        <div className="bt-sms"><b>MoMo</b><span>Payment of GHS 45.00 to KOFI CHOP BAR. Balance GHS 312.40</span></div>
+        <Icon name="caret-down" className="i bt-down" />
+        <LogCard payee="Kofi Chop Bar" detail="Eating out" amount="GHS 45.00" look={categoryLook("Eating out")} buttons={buttons} />
+      </div>
+    </div>
+  );
+}
+
 type Look = { tone: Parameters<typeof tile>[0]; icon: IconName };
 
 /** A payment as Alfred's Confirm card shows it: what it was, its category, the amount, then Cancel and Confirm. */
-function LogCard({ payee, detail, amount, look, busy, onConfirm, onCancel }: {
+function LogCard({ payee, detail, amount, look, busy, buttons = true, onConfirm, onCancel }: {
   payee: string;
   detail: string;
   amount: string;
   look: Look;
   busy?: boolean;
+  buttons?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }) {
@@ -289,7 +302,7 @@ function LogCard({ payee, detail, amount, look, busy, onConfirm, onCancel }: {
         <span className="bt-text"><b>{payee}</b><small>{detail}</small></span>
         <strong>{amount}</strong>
       </div>
-      <div className="bt-card-buttons">
+      {buttons ? <div className="bt-card-buttons">
         {live ? (
           <>
             <button type="button" className="btn secondary" disabled={busy} onClick={onCancel}>Cancel</button>
@@ -298,7 +311,7 @@ function LogCard({ payee, detail, amount, look, busy, onConfirm, onCancel }: {
         ) : (
           <><span className="btn secondary">Cancel</span><span className="btn primary">Confirm</span></>
         )}
-      </div>
+      </div> : null}
     </div>
   );
 }
