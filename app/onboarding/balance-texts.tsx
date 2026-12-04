@@ -243,7 +243,7 @@ export function BalanceTextsOnly({ guide, linked = false }: {
   return (
     <div className="alfred-onboarding">
       <div className="stage">
-        <BalanceTextsScreens key={router.bfcacheId} active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings")} />
+        <BalanceTextsScreens key={router.bfcacheId} active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings?open=automated-logging")} />
       </div>
     </div>
   );
