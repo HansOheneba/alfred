@@ -39,10 +39,12 @@ const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
 /** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
-export function OnboardingFlow({ name: startName, currency, start = "welcome", browser }: {
+export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser }: {
   ownerId: string;
   name: string;
   currency: string;
+  /** The currencies to offer first, from where the person is. */
+  nearby?: readonly string[];
   /** For the design preview: open on a later screen. */
   start?: Screen;
   /** For the design preview: show the home screen steps for this browser instead of the one in use. */
@@ -193,7 +195,7 @@ export function OnboardingFlow({ name: startName, currency, start = "welcome", b
               if (line.kind === "alfred") return <div key={line.id} className="msg-a"><Words segs={line.segs} /></div>;
               const done = (value: unknown) => answer.current?.(value);
               if (line.widget === "name") return <NamePicker key={line.id} initial={startName} onDone={done} />;
-              return <CurrencyPicker key={line.id} onDone={done} />;
+              return <CurrencyPicker key={line.id} nearby={nearby} onDone={done} />;
             })}
           </div>
         </section>

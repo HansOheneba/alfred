@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { BUDGET_PICKS, INCOME_BRACKETS, bracketFor, type BudgetPick, type IncomeBracket } from "@/lib/onboarding/answers";
 import { ICONS, type IconName } from "./icons";
 import { allCurrencies, capitalised, currencyName, flagFor } from "@/lib/finance/currency-names";
+import { DEFAULT_CURRENCIES } from "@/lib/finance/nearby-currencies";
 
 export type Cat = "groceries" | "transport" | "eating" | "rent" | "utilities" | "data" | "income" | "invest" | "other";
 
@@ -73,13 +74,12 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
 
 export type CurrencyAnswer = { code: string; label: string };
 
-/** The first few people in Alfred use most; any other currency is a search away. */
-const COMMON_CURRENCIES = ["USD", "GHS", "NGN"];
-
-
-/** "First, which money do you use day to day?" ("Onboarding v2 / 0b Currency"). */
-export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) => void }) {
-  const [picked, setPicked] = useState("USD");
+/**
+ * "First, which money do you use day to day?" ("Onboarding v2 / 0b Currency"). Offers the
+ * currencies used where the person is first, their own picked; any other is a search away.
+ */
+export function CurrencyPicker({ nearby = DEFAULT_CURRENCIES, onDone }: { nearby?: readonly string[]; onDone: (answer: CurrencyAnswer) => void }) {
+  const [picked, setPicked] = useState(nearby[0]);
   const [searching, setSearching] = useState(false);
   const [find, setFind] = useState("");
   const { phase, leave } = useLeave(onDone);
@@ -92,11 +92,11 @@ export function CurrencyPicker({ onDone }: { onDone: (answer: CurrencyAnswer) =>
     if (fromSearch) requestAnimationFrame(() => foot.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
   const all = useMemo(() => {
-    return allCurrencies(COMMON_CURRENCIES).map((code) => ({ code, name: capitalised(currencyName(code)) }));
-  }, []);
+    return allCurrencies(nearby).map((code) => ({ code, name: capitalised(currencyName(code)) }));
+  }, [nearby]);
   const term = find.trim().toLowerCase();
   const found = term ? all.filter((item) => item.code.toLowerCase().includes(term) || item.name.toLowerCase().includes(term)).slice(0, 6) : [];
-  const common = COMMON_CURRENCIES.map((code) => ({ code, name: capitalised(currencyName(code)) }));
+  const common = nearby.map((code) => ({ code, name: capitalised(currencyName(code)) }));
   const shown = searching ? found : common;
   const extra = !common.some((item) => item.code === picked) && !searching ? [{ code: picked, name: capitalised(currencyName(picked)) }] : [];
   return (
