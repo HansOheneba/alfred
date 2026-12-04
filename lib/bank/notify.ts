@@ -32,6 +32,7 @@ function summaryLine(outcome: IngestOutcome): string | null {
   const message = outcome.message;
   const money = formatAmount(message.amount, message.currency);
   const who = message.counterparty ? titleCase(message.counterparty) : "";
+  if (outcome.outcome === "recorded" && outcome.refund) return `Counted ${money}${who ? ` back from ${who}` : " back"} as a refund.`;
   if (outcome.outcome === "recorded" && outcome.chipIn) return `Counted ${money}${who ? ` from ${who}` : ""} as their share of ${outcome.category}.`;
   if (outcome.outcome === "recorded") return `Filed ${money}${who ? ` to ${who}` : ""} under ${outcome.category}.`;
   // A bank's second text about a payment another text already covers: nothing new to say.

@@ -73,7 +73,7 @@ function unknownReader(database: SupabaseSettings) {
 /** How long a burst of forwarded texts must go quiet before Alfred sums it up. */
 export const ANNOUNCE_QUIET_MS = 6_000;
 
-function outcomeOf(message: BankMessage, filed: Map<string, { category: string; chipIn: boolean }>, invested: Map<string, string>): IngestOutcome {
+function outcomeOf(message: BankMessage, filed: Map<string, { category: string; chipIn: boolean; refund: boolean }>, invested: Map<string, string>): IngestOutcome {
   const settled = ["needs_label", "recorded", "matched", "transfer", "loan", "skipped", "invested"] as const;
   const outcome = settled.find((status) => status === message.status) ?? "recorded";
   const transaction = message.transactionId ? filed.get(message.transactionId) : undefined;
@@ -82,6 +82,7 @@ function outcomeOf(message: BankMessage, filed: Map<string, { category: string; 
     outcome,
     category: message.status === "invested" ? invested.get(message.id) ?? "an investment" : transaction?.category,
     chipIn: transaction?.chipIn,
+    refund: transaction?.refund,
     feeRecorded: Boolean(message.feeTransactionId),
   };
 }
@@ -103,13 +104,13 @@ export async function announceWhenQuiet(
   if (claimed.length === 0 || !token) return;
   const ids = claimed.map((item) => item.transactionId).filter((id): id is string => Boolean(id));
   const rows = ids.length
-    ? await query<{ transaction_id: string; category: string; chip_in: boolean }>(
+    ? await query<{ transaction_id: string; category: string; chip_in: boolean; refund: boolean }>(
         settings,
-        "select transaction_id::text, category, amount < 0 as chip_in from public.transactions where owner_id = $1::uuid and transaction_id::text = any($2::text[])",
+        "select transaction_id::text, category, amount < 0 as chip_in, description like 'Refund · %' as refund from public.transactions where owner_id = $1::uuid and transaction_id::text = any($2::text[])",
         [profile.profileId, ids],
       )
     : [];
-  const filed = new Map(rows.map((row) => [row.transaction_id, { category: row.category, chipIn: row.chip_in }]));
+  const filed = new Map(rows.map((row) => [row.transaction_id, { category: row.category, chipIn: row.chip_in && !row.refund, refund: row.refund }]));
   // Which investment each payment went into, by the bank message it came from.
   const investedIds = claimed.filter((item) => item.status === "invested").map((item) => item.id);
   const investedRows = investedIds.length

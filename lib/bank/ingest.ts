@@ -34,6 +34,8 @@ export type IngestOutcome = {
   category?: string;
   /** Filed as someone's share of a bill, lowering `category`'s spending. */
   chipIn?: boolean;
+  /** Money back for an earlier payment: lowers that payment's category, or counts as Refund income. */
+  refund?: boolean;
   feeRecorded: boolean;
 };
 export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessage["readBy"] };
@@ -95,7 +97,7 @@ async function record(
   deps: IngestDeps,
   profile: UserProfile,
   message: BankMessage,
-  input: { type: "income" | "expense"; amount: string; category: string; description: string; suffix?: string; date?: string },
+  input: { type: "income" | "expense"; amount: string; category: string; description: string; suffix?: string; date?: string; notes?: string },
 ): Promise<string> {
   const id = deps.createId();
   const timestamp = deps.now.toISOString();
@@ -110,7 +112,7 @@ async function record(
     category: input.category,
     description: input.description.slice(0, 200),
     paymentMethod: paymentMethod(message),
-    notes: "",
+    notes: input.notes ?? "",
     status: "active",
     updatedAt: timestamp,
     sourceUpdateId: `bank:${message.id}${input.suffix ?? ""}`,
@@ -296,6 +298,11 @@ export async function ingestPreparedBankText(
       continue;
     }
 
+    if (item.refund) {
+      outcomes.push({ ...(await fileRefund(deps, profile, stored, categories)), feeRecorded });
+      continue;
+    }
+
     // Money from someone who owes the person, or to someone the person owes, is asked about even when Alfred knows the payee: it may be paying back.
     const settling = stored.direction === "in" ? owedBy : oweTo;
     if (deps.loans && learnable(stored.counterparty) && (await settling(deps.loans, profile.profileId, stored.counterparty))) {
@@ -341,6 +348,42 @@ export async function ingestPreparedBankText(
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
 }
+
+/** How far back a refund looks for the payment it gives back. */
+const REFUND_WINDOW_MS = 90 * 86_400_000;
+
+/**
+ * A refund or reversal lowers the spending of the payment it gives back: an
+ * earlier filed payment to the same counterparty for the same amount. With no
+ * such payment it counts as money in under Refund.
+ */
+async function fileRefund(deps: IngestDeps, profile: UserProfile, stored: BankMessage, categories: Awaited<ReturnType<typeof readCategories>>): Promise<Omit<IngestOutcome, "feeRecorded">> {
+  const at = Date.parse(stored.occurredAt);
+  const key = payeeKey(stored.counterparty);
+  const candidates = key
+    ? (await deps.bank.listBetween(profile.profileId, new Date(at - REFUND_WINDOW_MS).toISOString(), stored.occurredAt)).filter(
+        (item) => item.direction === "out" && item.currency === stored.currency && Number(item.amount) === Number(stored.amount) && item.transactionId && payeeKey(item.counterparty) === key,
+      )
+    : [];
+  const ledger = candidates.length ? await deps.ledger.listTransactions(profile.profileId) : [];
+  const refunded = new Set(ledger.filter((item) => item.status === "active" && item.description.startsWith(REFUND_PREFIX)).map((item) => item.notes));
+  const original = candidates
+    .map((item) => ledger.find((row) => row.transactionId === item.transactionId && row.status === "active" && row.type === "expense"))
+    .filter((row) => row && !refunded.has(row.transactionId))
+    .at(-1);
+  const name = stored.counterparty ? titleCase(stored.counterparty) : "";
+  if (original) {
+    const id = await record(deps, profile, stored, { type: "expense", amount: `-${stored.amount}`, category: original.category, description: `${REFUND_PREFIX}${original.description || name}`, notes: original.transactionId });
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: original.category, refund: true };
+  }
+  const category = normalizeCategory("Refund", "income", categories) ?? "Refund";
+  const id = await record(deps, profile, stored, { type: "income", amount: stored.amount, category, description: `${REFUND_PREFIX}${name || "Refund"}` });
+  await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+  return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, refund: true };
+}
+
+const REFUND_PREFIX = "Refund · ";
 
 /** Investments are a category: money put in is spending under Investment, money taken out comes back as Other. */
 export function investmentCategory(direction: BankMessage["direction"]): string {

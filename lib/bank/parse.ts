@@ -31,6 +31,8 @@ export type ParsedBankMessage = {
   raw: string;
   /** A card payment the bank has put on hold ("earmarked"); it counts now, and a later debit may be the same payment. */
   hold?: boolean;
+  /** Money back for an earlier payment: a refund or a reversal. */
+  refund?: boolean;
 };
 
 type Parsed = Omit<ParsedBankMessage, "occurredAt" | "dated" | "fingerprint"> & {
@@ -337,6 +339,17 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     if (!amount) return null;
     const note = clean(text.match(/with a Note:\s*(.+)$/i)?.[1] ?? "").replace(/[.\s]+$/, "");
     return { source: "hubtel", externalId, direction: "in", amount, fee: "0.00", counterparty: clean(hubtelSent[1]).slice(0, 120), reference: /^other$/i.test(note) ? "" : note.slice(0, 160), balance: null, raw: text };
+  }
+
+  // Refunds and reversals (best effort: wordings vary by provider). The counterparty is who the original payment was with.
+  const refund =
+    text.match(new RegExp(`\\b(?:Refund|Reversal) of GHS\\s*${MONEY}\\s+(?:from|to|for|by)\\s+(.+?)\\s+(?:has been|was|is)\\b`, "i")) ??
+    text.match(new RegExp(`\\b(?:transaction|payment|transfer) of GHS\\s*${MONEY}\\s+(?:to|at|from)\\s+(.+?)\\s+(?:has been|was) (?:reversed|refunded)`, "i"));
+  if (refund) {
+    const amount = amountOf(refund[1]);
+    if (!amount) return null;
+    const balance = momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true);
+    return { source: hint ?? (/hubtel/i.test(text) ? "hubtel" : "momo"), externalId, direction: "in", amount, fee: "0.00", counterparty: clean(refund[2]).slice(0, 120), reference, balance, raw: text, refund: true };
   }
 
   // Other mobile money wordings: an amount plus a clear direction word.

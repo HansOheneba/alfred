@@ -218,3 +218,19 @@ describe("payments that don't or don't yet count", () => {
     expect(await counted()).toEqual([]);
   });
 });
+
+describe("refunds and reversals", () => {
+  const purchase = "Payment made for GHS 45.00 to SAMPLE SHOP Current Balance: GHS 155.00 Available Balance: GHS 155.00. Transaction ID: 52100000071.";
+
+  it("takes a refund off the spending it refunds", async () => {
+    await db.query("insert into payee_rules(owner_id, payee_key, category, description) values($1, 'sample shop', 'Personal', '')", [OWNER]);
+    await live(purchase, "2026-12-01T12:00:00Z");
+    await live("Refund of GHS 45.00 from SAMPLE SHOP has been credited to your wallet. Current Balance: GHS 200.00. Transaction ID: 52100000072.", "2026-12-03T08:00:00Z");
+    expect(await counted()).toEqual([{ type: "expense", category: "Personal", amount: "-45.00" }, { type: "expense", category: "Personal", amount: "45.00" }]);
+  });
+
+  it("logs a reversal with nothing to match as money in, marked as a refund", async () => {
+    await live("Your transaction of GHS 25.00 to KWAME EXAMPLE has been reversed. Current Balance: GHS 225.00. Transaction ID: 52100000081.", "2026-12-03T08:00:00Z");
+    expect(await counted()).toEqual([{ type: "income", category: "Refund", amount: "25.00" }]);
+  });
+});
