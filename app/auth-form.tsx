@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 
 import { AuthScreen } from "@/app/components/auth-screen";
@@ -57,6 +57,8 @@ export function AuthForm({ mode, returnTo, preview }: {
   const error = typedError || (returnedSeen ? "" : googleSignInError(returned) ?? "");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [navigating, startNavigation] = useTransition();
+  const working = busy || navigating;
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -126,6 +128,14 @@ export function AuthForm({ mode, returnTo, preview }: {
     }
   }
 
+  /** Signed in: the next page loads in a transition, so the button spins until it is on screen, not just until the code is accepted. */
+  function goOn() {
+    startNavigation(() => {
+      router.push(signInReturn(returnTo));
+      router.refresh();
+    });
+  }
+
   async function onVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -137,8 +147,7 @@ export function AuthForm({ mode, returnTo, preview }: {
         setError(verifyError.message);
         return;
       }
-      router.push(signInReturn(returnTo));
-      router.refresh();
+      goOn();
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
@@ -157,8 +166,7 @@ export function AuthForm({ mode, returnTo, preview }: {
         setError(signInError.message);
         return;
       }
-      router.push(signInReturn(returnTo));
-      router.refresh();
+      goOn();
     } catch {
       setError("Alfred could not reach the sign-in service.");
     } finally {
@@ -209,7 +217,7 @@ export function AuthForm({ mode, returnTo, preview }: {
   const google = googleSignInOn() ? (
     <>
       <div className="auth-or" aria-hidden="true"><span>or</span></div>
-      <button type="button" disabled={busy} onClick={() => void onGoogle()} className={googleButtonClass}>
+      <button type="button" disabled={working} onClick={() => void onGoogle()} className={googleButtonClass}>
         <GoogleMark />
         Continue with Google
       </button>
@@ -220,7 +228,7 @@ export function AuthForm({ mode, returnTo, preview }: {
     return (
       <AuthScreen verify>
         <div className="auth-swap auth-verify">
-          <button type="button" className="auth-back" disabled={busy} onClick={changeEmail} aria-label="Use a different email">
+          <button type="button" className="auth-back" disabled={working} onClick={changeEmail} aria-label="Use a different email">
             <Icon name="caret-left" />
             <span className="auth-only-web">Use a different email</span>
           </button>
@@ -228,7 +236,7 @@ export function AuthForm({ mode, returnTo, preview }: {
             <h1 className="auth-heading">Check your email</h1>
             <p className="auth-sub break-all">{email}</p>
           </header>
-          <form className="auth-form" onSubmit={onVerify} aria-busy={busy}>
+          <form className="auth-form" onSubmit={onVerify} aria-busy={working}>
             <div className="auth-code">
               <Field label="Code">
                 <input
@@ -257,10 +265,10 @@ export function AuthForm({ mode, returnTo, preview }: {
               </div>
             </div>
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={busy} aria-busy={busy} aria-label={signUp ? "Create account" : "Sign in"} className={`${primaryButtonClass} auth-submit`}>
-              {busy ? <Spinner className="size-4" /> : signUp ? "Create account" : "Sign in"}
+            <button type="submit" disabled={working} aria-busy={working} aria-label={signUp ? "Create account" : "Sign in"} className={`${primaryButtonClass} auth-submit`}>
+              {working ? <Spinner className="size-4" /> : signUp ? "Create account" : "Sign in"}
             </button>
-            <button type="button" className="auth-link auth-resend" disabled={busy} onClick={() => void onResend()}>
+            <button type="button" className="auth-link auth-resend" disabled={working} onClick={() => void onResend()}>
               Send a new code
             </button>
           </form>
@@ -280,7 +288,7 @@ export function AuthForm({ mode, returnTo, preview }: {
       <div key={method} className="auth-swap">
         <h1 className="auth-heading">{signUp ? "Create an account" : "Welcome back"}</h1>
         {method === "password" && !signUp ? (
-          <form className="auth-form" onSubmit={onPassword} aria-busy={busy}>
+          <form className="auth-form" onSubmit={onPassword} aria-busy={working}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <div className="auth-password">
               <Field label="Password">
@@ -302,29 +310,29 @@ export function AuthForm({ mode, returnTo, preview }: {
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
-            <button type="button" className="auth-link auth-forgot" disabled={busy} onClick={forgotPassword}>
+            <button type="button" className="auth-link auth-forgot" disabled={working} onClick={forgotPassword}>
               Forgot password?
             </button>
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={busy} aria-busy={busy} aria-label="Sign in" className={primaryButtonClass}>
-              {busy ? <Spinner className="size-4" /> : "Sign in"}
+            <button type="submit" disabled={working} aria-busy={working} aria-label="Sign in" className={primaryButtonClass}>
+              {working ? <Spinner className="size-4" /> : "Sign in"}
             </button>
             {google}
-            <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("code")}>
+            <button type="button" className="auth-link auth-switch" disabled={working} onClick={() => chooseMethod("code")}>
               Use an email code instead
             </button>
             {agree}
           </form>
         ) : (
-          <form className="auth-form" onSubmit={onRequestCode} aria-busy={busy}>
+          <form className="auth-form" onSubmit={onRequestCode} aria-busy={working}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
             <Feedback error={error} notice={notice} />
-            <button type="submit" disabled={busy} aria-busy={busy} aria-label={busy ? "Send me a code" : undefined} className={primaryButtonClass}>
-              {busy ? <Spinner className="size-4" /> : "Send me a code"}
+            <button type="submit" disabled={working} aria-busy={working} aria-label={working ? "Send me a code" : undefined} className={primaryButtonClass}>
+              {working ? <Spinner className="size-4" /> : "Send me a code"}
             </button>
             {google}
             {signUp ? null : (
-              <button type="button" className="auth-link auth-switch" disabled={busy} onClick={() => chooseMethod("password")}>
+              <button type="button" className="auth-link auth-switch" disabled={working} onClick={() => chooseMethod("password")}>
                 Sign in with a password
               </button>
             )}
