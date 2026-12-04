@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { bankTextsOn } from "@/lib/bank/switch";
-import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
+import { shortcutsGuideFor, showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { BalanceTextsOnly } from "../balance-texts";
 import "../onboarding.css";
 
@@ -32,6 +32,7 @@ async function SignedInBalanceTexts() {
       </main>
     );
   }
-  if (!showsBalanceTexts((await headers()).get("user-agent"), bankTextsOn())) redirect("/settings");
-  return <BalanceTextsOnly />;
+  const userAgent = (await headers()).get("user-agent");
+  if (!showsBalanceTexts(userAgent, bankTextsOn())) redirect("/settings");
+  return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} />;
 }

@@ -7,12 +7,12 @@ import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import type { FirstText } from "@/lib/bank/first-text";
 import { formatAmount } from "@/lib/finance/money";
-import { GUIDE_PICTURES, GUIDE_STEPS, GUIDE_VIDEO, nextPhase, SAMPLE_TEXT_HREF, shortcutFileHref, SHORTCUTS_APP, TEXTS_PHASES, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { nextPhase, SAMPLE_TEXT_HREF, shortcutFileHref, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
 
-export type { TextsPhase };
+export type { GuideVersion, TextsPhase };
 const POLL_MS = 3000;
 
 const createKey = () => sendJson<{ token: string }>("/api/bank/token", "POST", {}).then((result) => result.token);
@@ -34,8 +34,10 @@ const switchTestMode = (on: boolean) =>
  * "Connect balance texts", iPhone only: add the Send to Alfred shortcut, turn on one
  * Message automation, then wait for the first text, which shows as its card.
  */
-export function BalanceTextsScreens({ active, start = "intro", first: shownFirst = null, onDone }: {
+export function BalanceTextsScreens({ active, guide: version, start = "intro", first: shownFirst = null, onDone }: {
   active: boolean;
+  /** The Shortcuts steps that match this iPhone's iOS. */
+  guide: GuideVersion;
   /** For the design preview: open on a later screen. */
   start?: TextsPhase;
   /** For the design preview: the text the last screen shows. */
@@ -52,7 +54,9 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
   const testModeWas = useRef<boolean | null>(null);
   const turnedTestModeOn = useRef(false);
 
-  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : TEXTS_PHASES.indexOf(id) < TEXTS_PHASES.indexOf(phase) ? " off" : "");
+  const guide = SHORTCUTS_GUIDES[version];
+  const phases = textsPhases(guide);
+  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : phases.indexOf(id) < phases.indexOf(phase) ? " off" : "");
   const shown = (id: TextsPhase) => ({ "aria-hidden": !(active && phase === id), inert: !(active && phase === id) });
 
   const restoreTestMode = () => {
@@ -167,6 +171,10 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
             <Row n={2} title="Turn on the automation" />
             <Row n={3} title="Check it works" />
           </ol>
+          <div className="bt-trust">
+            <span className="bt-lock"><Icon name="lock" /></span>
+            <span className="bt-text"><b>Only payment texts reach Alfred.</b><small>Codes, chats and everything else stay on your phone.</small></span>
+          </div>
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={setUp}>Set it up</button>
@@ -205,31 +213,31 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
           <h2>Make it automatic</h2>
           <div className="bt-player">
             <div className="bt-player-screen">
-              <GuidePicture name="poster" alt="The Automation screen in the Shortcuts app" />
-              {GUIDE_VIDEO ? <video src={GUIDE_VIDEO} autoPlay muted loop playsInline aria-label="Setting up the automation in Shortcuts" /> : null}
+              <GuidePicture pictures={guide.pictures} name="poster" alt="The Shortcuts app" />
+              {guide.video ? <video src={guide.video} autoPlay muted loop playsInline aria-label="Setting up the automation in Shortcuts" /> : null}
             </div>
           </div>
           <a className="bt-link" href={SHORTCUTS_APP}>Open Shortcuts<Icon name="arrow-out" /></a>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setPhase(nextPhase("automation"))}>Show me step by step</button>
+          <button type="button" className="btn primary" onClick={() => setPhase(nextPhase("automation", guide))}>Show me step by step</button>
           <button type="button" className="btn secondary" onClick={() => setPhase("waiting")}>I&apos;ve done it</button>
         </div>
       </section>
 
-      {GUIDE_STEPS.map((step, index) => {
-        const id = `guide-${index + 1}` as TextsPhase;
-        const last = index === GUIDE_STEPS.length - 1;
+      {guide.steps.map((step, index) => {
+        const id: TextsPhase = `guide-${index + 1}`;
+        const last = index === guide.steps.length - 1;
         return (
           <section key={id} className={`screen bt${screenClass(id)}`} aria-label={step.title.join("")} {...shown(id)}>
             <div className="pad-top" />
             <div className="scroll">
-              <p className="bt-step">{index + 1} of {GUIDE_STEPS.length}</p>
+              <p className="bt-step">{index + 1} of {guide.steps.length}</p>
               <h2>{step.title.map((part, at) => (at % 2 ? <span key={at} className="bt-tap">{part}</span> : part))}</h2>
-              <GuidePicture name={step.picture} alt={step.alt} width={step.width} height={step.height} className="bt-shot" />
+              <GuidePicture pictures={guide.pictures} name={step.picture} alt={step.alt} width={step.width} height={step.height} className="bt-shot" />
             </div>
             <div className="actions">
-              <button type="button" className="btn primary" onClick={() => setPhase(nextPhase(id))}>{last ? "Done" : "Next"}</button>
+              <button type="button" className="btn primary" onClick={() => setPhase(nextPhase(id, guide))}>{last ? "Done" : "Next"}</button>
               <a className="btn secondary" href={SHORTCUTS_APP}>Open Shortcuts</a>
             </div>
           </section>
@@ -276,12 +284,12 @@ export function BalanceTextsScreens({ active, start = "intro", first: shownFirst
 }
 
 /** A drawing of a Shortcuts screen, in the version that matches the theme. */
-function GuidePicture({ name, alt, width = 224, height = 501, className = "" }: { name: string; alt: string; width?: number; height?: number; className?: string }) {
+function GuidePicture({ pictures, name, alt, width = 224, height = 501, className = "" }: { pictures: string; name: string; alt: string; width?: number; height?: number; className?: string }) {
   return (
     <>
       {(["light", "dark"] as const).map((theme) => (
         // eslint-disable-next-line @next/next/no-img-element -- a fixed drawing in /public, already sized for phones
-        <img key={theme} className={`${className} bt-${theme}`.trim()} src={`${GUIDE_PICTURES}/${name}-${theme}.png`} alt={alt} width={width} height={height} />
+        <img key={theme} className={`${className} bt-${theme}`.trim()} src={`${pictures}/${name}-${theme}.png`} alt={alt} width={width} height={height} />
       ))}
     </>
   );
@@ -365,12 +373,12 @@ function FirstCard({ first, busy, onConfirm, onCancel }: { first: FirstText; bus
 }
 
 /** The step outside onboarding: leaving it goes back to Settings. */
-export function BalanceTextsOnly() {
+export function BalanceTextsOnly({ guide }: { guide: GuideVersion }) {
   const router = useRouter();
   return (
     <div className="alfred-onboarding">
       <div className="stage">
-        <BalanceTextsScreens active onDone={() => router.push("/settings")} />
+        <BalanceTextsScreens active guide={guide} onDone={() => router.push("/settings")} />
       </div>
     </div>
   );
