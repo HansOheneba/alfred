@@ -1,8 +1,5 @@
 import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-screen";
 
-/** The made-up text "Text myself a test" fills in. The person sends it to their own number; no money moves. */
-export const SAMPLE_TEXT = "Payment received for GHS 1.00 from Alfred Test. Current Balance: GHS 1.00. Transaction ID: 0000000000";
-export const SAMPLE_TEXT_HREF = `sms:&body=${encodeURIComponent(SAMPLE_TEXT)}`;
 /** The file's name is the name the shortcut imports as. */
 export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
 /**
@@ -36,7 +33,7 @@ export function afterSave({ balanceTexts, homeScreen }: { balanceTexts: boolean;
   return balanceTexts ? "texts" : afterTexts({ homeScreen });
 }
 
-/** Not now, Wait for a real one and Continue all leave the step the same way. */
+/** Not now, I've done it and Done all leave the step the same way. */
 export function afterTexts({ homeScreen }: { homeScreen: boolean }): "home" | "first" {
   return homeScreen ? "home" : "first";
 }
@@ -101,11 +98,11 @@ export function shortcutsGuideFor(userAgent: string | null): GuideVersion {
   return belowFrozen ? "automation-tab" : "ios27";
 }
 
-export type TextsPhase = "intro" | "shortcut" | "automation" | `guide-${number}` | "waiting" | "connected";
+export type TextsPhase = "intro" | "shortcut" | "automation" | `guide-${number}`;
 
 /** The screens of the step, in order. Make it automatic is a video, then one screen per Shortcuts action. */
 export function textsPhases(guide: ShortcutsGuide): TextsPhase[] {
-  return ["intro", "shortcut", "automation", ...guide.steps.map((_, index): TextsPhase => `guide-${index + 1}`), "waiting", "connected"];
+  return ["intro", "shortcut", "automation", ...guide.steps.map((_, index): TextsPhase => `guide-${index + 1}`)];
 }
 
 /**
@@ -163,8 +160,8 @@ export function watchLinked(onLinked: () => void): () => void {
   return stop;
 }
 
-/** Next and Done on the guide, and Show me step by step on the video: the screen after this one. */
-export function nextPhase(phase: TextsPhase, guide: ShortcutsGuide): TextsPhase {
+/** Next and Done on the guide, and Show me step by step on the video: the screen after this one, or null once the last step is done. */
+export function nextPhase(phase: TextsPhase, guide: ShortcutsGuide): TextsPhase | null {
   const phases = textsPhases(guide);
-  return phases[Math.min(phases.indexOf(phase) + 1, phases.length - 1)];
+  return phases[phases.indexOf(phase) + 1] ?? null;
 }

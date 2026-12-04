@@ -22,7 +22,7 @@ const rows = (markup: string) =>
 describe("Add Send to Alfred", () => {
   it("1a: shows the shortcut to add and one button, with no key to copy", () => {
     const screen = addSendToAlfred("add");
-    expect(text(screen)).toContain("Step 1 of 3 Add Send to Alfred Send to Alfred Add Shortcut");
+    expect(text(screen)).toContain("Step 1 of 2 Add Send to Alfred Send to Alfred Add Shortcut");
     expect(buttons(screen)).toEqual(["Add the shortcut"]);
     expect(rows(screen)).toEqual([]);
     expect(text(screen)).not.toMatch(/key|paste|copied/i);

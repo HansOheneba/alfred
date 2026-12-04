@@ -51,12 +51,13 @@ describe("which Shortcuts steps an iPhone gets", () => {
 });
 
 describe("the intro", () => {
-  it("says only payment texts reach Alfred, under the three steps and above the buttons", () => {
+  it("lists the two steps, then says only payment texts reach Alfred, above the buttons", () => {
     for (const guide of ["ios27", "automation-tab"] as const) {
       const screen = screenAt("intro", guide);
       const words = text(screen);
       expect(words).toContain("Only payment texts reach Alfred.Codes, chats and everything else stay on your phone.");
-      expect(words.indexOf("Check it works")).toBeLessThan(words.indexOf("Only payment texts reach Alfred."));
+      expect(words).toContain("Add the shortcut2Turn on the automationOnly payment texts reach Alfred.");
+      expect(words).not.toContain("Check it works");
       expect(buttons(screen)).toEqual(["Set it up", "Not now"]);
     }
   });
@@ -65,7 +66,7 @@ describe("the intro", () => {
 describe("Make it automatic", () => {
   it("opens on the video with Open Shortcuts, Show me step by step and I've done it", () => {
     const screen = screenAt("automation");
-    expect(text(screen)).toContain("Step 2 of 3");
+    expect(text(screen)).toContain("Step 2 of 2");
     expect(text(screen)).toContain("Make it automatic");
     expect(screen).toContain(`<a class="bt-link" href="${SHORTCUTS_APP}">Open Shortcuts`);
     expect(buttons(screen)).toEqual(["Show me step by step", "I've done it"]);
@@ -99,12 +100,10 @@ describe("Make it automatic", () => {
     vi.doUnmock("@/lib/onboarding/balance-texts");
   });
 
-  it("Show me step by step opens the first step; I've done it goes straight to waiting", () => {
+  it("Show me step by step opens the first step", () => {
     expect(nextPhase("automation", SHORTCUTS_GUIDES.ios27)).toBe("guide-1");
     expect(text(screenAt("guide-1"))).toContain("1 of 7");
     expect(text(screenAt("guide-1", "automation-tab"))).toContain("1 of 6");
-    // I've done it keeps today's behaviour: the button sets Waiting directly.
-    expect(text(screenAt("waiting"))).toContain("Waiting for your first balance text");
   });
 });
 
@@ -136,7 +135,7 @@ describe.each([
     });
   });
 
-  it("has Next and Open Shortcuts on every screen but the last, where Done goes on to Waiting", () => {
+  it("has Next and Open Shortcuts on every screen but the last, where Done finishes the setup", () => {
     for (let at = 1; at < n; at++) {
       const here: TextsPhase = `guide-${at}`;
       expect(buttons(screenAt(here, version))).toEqual(["Next", "Open Shortcuts"]);
@@ -145,7 +144,7 @@ describe.each([
     const last = screenAt(`guide-${n}`, version);
     expect(buttons(last)).toEqual(["Done", "Open Shortcuts"]);
     expect(last).toContain(`href="${SHORTCUTS_APP}"`);
-    expect(nextPhase(`guide-${n}`, guide)).toBe("waiting");
+    expect(nextPhase(`guide-${n}`, guide)).toBeNull();
   });
 });
 

@@ -495,14 +495,6 @@
 :is(.alfred-onboarding,.bt-picture) .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
 .alfred-onboarding .bt-card-buttons{display:flex;gap:10px}
 .alfred-onboarding .bt-card-buttons .btn{flex:1;min-width:0}
-.alfred-onboarding .bt-listen{display:flex;justify-content:center;padding:32px 0}
-.alfred-onboarding .bt-rings{position:relative;width:150px;height:150px}
-.alfred-onboarding .bt-rings > i{position:absolute;inset:0;border-radius:50%;background:#fff;opacity:.1}
-.alfred-onboarding .bt-rings > i + i{inset:16px;opacity:.16}
-.alfred-onboarding .bt-rings .alfred{position:absolute;left:32px;top:32px}
-.alfred-onboarding .bt-top{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 0}
-.alfred-onboarding .bt-top h2{line-height:33px}
-.alfred-onboarding .bt-top p{margin:0;font-size:16px;line-height:19px;color:var(--muted);text-align:center}
 /* Make it automatic: the video, then one Shortcuts action per screen. Drawings come in a light and a dark version. */
 .alfred-onboarding .bt-dark,:root[data-theme="dark"] .alfred-onboarding .bt-light{display:none}
 :root[data-theme="dark"] .alfred-onboarding .bt-dark{display:block}
