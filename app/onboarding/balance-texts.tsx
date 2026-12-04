@@ -1,0 +1,333 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { categoryLook } from "@/app/components/category-look";
+import { sendJson } from "@/app/components/ui";
+import type { FirstText } from "@/lib/bank/first-text";
+import { formatAmount } from "@/lib/finance/money";
+import { SAMPLE_TEXT_HREF, SHORTCUT_FILE, SHORTCUTS_APP } from "@/lib/onboarding/balance-texts";
+import { Bot } from "./bot";
+import { Icon, tile } from "./parts";
+import type { IconName } from "./icons";
+
+export type TextsPhase = "intro" | "shortcut" | "automation" | "waiting" | "connected";
+const PHASES: TextsPhase[] = ["intro", "shortcut", "automation", "waiting", "connected"];
+const POLL_MS = 3000;
+
+const createKey = () => sendJson<{ token: string }>("/api/bank/token", "POST", {}).then((result) => result.token);
+
+/** Copies the key while the tap still counts: Safari takes a promise for the text, so the key can arrive after the tap. */
+function copyKey(key: Promise<string>): Promise<boolean> {
+  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  if (!clipboard) return Promise.resolve(false);
+  const copied = typeof ClipboardItem !== "undefined" && clipboard.write
+    ? clipboard.write([new ClipboardItem({ "text/plain": key.then((text) => new Blob([text], { type: "text/plain" })) })])
+    : key.then((text) => clipboard.writeText(text));
+  return copied.then(() => true, () => false);
+}
+
+const switchTestMode = (on: boolean) =>
+  fetch("/api/bank/test-mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }), keepalive: true }).catch(() => undefined);
+
+/**
+ * "Connect balance texts", iPhone only: add the Send to Alfred shortcut, turn on one
+ * Message automation, then wait for the first text, which shows as its card.
+ */
+export function BalanceTextsScreens({ active, start = "intro", first: shownFirst = null, onDone }: {
+  active: boolean;
+  /** For the design preview: open on a later screen. */
+  start?: TextsPhase;
+  /** For the design preview: the text the last screen shows. */
+  first?: FirstText | null;
+  onDone: () => void;
+}) {
+  const [phase, setPhase] = useState<TextsPhase>(start);
+  const [first, setFirst] = useState<FirstText | null>(shownFirst);
+  const [copied, setCopied] = useState(start !== "intro");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const key = useRef<Promise<string> | null>(null);
+  // Test mode as it was before "Text myself a test", so the step only undoes its own change.
+  const testModeWas = useRef<boolean | null>(null);
+  const turnedTestModeOn = useRef(false);
+
+  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : PHASES.indexOf(id) < PHASES.indexOf(phase) ? " off" : "");
+  const shown = (id: TextsPhase) => ({ "aria-hidden": !(active && phase === id), inert: !(active && phase === id) });
+
+  const restoreTestMode = () => {
+    if (!turnedTestModeOn.current) return;
+    turnedTestModeOn.current = false;
+    void switchTestMode(false);
+  };
+  const leave = () => { restoreTestMode(); onDone(); };
+
+  const keyNow = () => {
+    if (!key.current) {
+      const made = createKey();
+      key.current = made;
+      made.catch(() => { if (key.current === made) key.current = null; });
+    }
+    return key.current;
+  };
+
+  const setUp = () => {
+    setError("");
+    void copyKey(keyNow()).then(setCopied);
+    setPhase("shortcut");
+  };
+
+  const addShortcut = async () => {
+    setError("");
+    setBusy(true);
+    const made = keyNow();
+    const done = await copyKey(made);
+    setCopied(done);
+    try {
+      await made;
+    } catch (failure) {
+      setBusy(false);
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again.");
+      return;
+    }
+    setBusy(false);
+    if (!done) { setError("Your key couldn't be copied. Try again."); return; }
+    window.location.assign(SHORTCUT_FILE);
+    window.setTimeout(() => setPhase("automation"), 800);
+  };
+
+  const textMyself = () => {
+    if (testModeWas.current === false && !turnedTestModeOn.current) {
+      turnedTestModeOn.current = true;
+      void switchTestMode(true);
+    }
+    window.location.href = SAMPLE_TEXT_HREF;
+  };
+
+  // Waiting: learn whether test mode is on, then check for the first text until it comes.
+  useEffect(() => {
+    if (!active || phase !== "waiting") return;
+    let stopped = false;
+    let timer = 0;
+    if (testModeWas.current === null) {
+      fetch("/api/bank/test-mode", { cache: "no-store" })
+        .then((response) => response.json() as Promise<{ ok?: boolean; testMode?: boolean }>)
+        .then((result) => { if (result.ok && testModeWas.current === null) testModeWas.current = result.testMode === true; })
+        .catch(() => undefined);
+    }
+    const check = async () => {
+      try {
+        const response = await fetch("/api/bank/first-text", { cache: "no-store" });
+        const result = (await response.json()) as { ok?: boolean; first?: FirstText | null };
+        if (!stopped && result.ok && result.first) {
+          setFirst(result.first);
+          setPhase("connected");
+          return;
+        }
+      } catch {
+        // Offline for a moment: the next check tries again.
+      }
+      if (!stopped) timer = window.setTimeout(() => void check(), POLL_MS);
+    };
+    void check();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [active, phase]);
+
+  // A test text has done its job: real texts log again from here.
+  useEffect(() => {
+    if (phase !== "connected" || !turnedTestModeOn.current) return;
+    turnedTestModeOn.current = false;
+    void switchTestMode(false);
+  }, [phase]);
+
+  const cancelFirst = async () => {
+    if (first?.mode !== "live" || !first.transactionId) return leave();
+    setBusy(true);
+    setError("");
+    try {
+      await sendJson("/api/transactions", "DELETE", { transactionId: first.transactionId });
+      leave();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "That couldn't be removed. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <section className={`screen bt${screenClass("intro")}`} aria-label="Log your balance texts" {...shown("intro")}>
+        <div className="pad-top" />
+        <div className="scroll">
+          <h2>Want Alfred to log your balance texts for you?</h2>
+          <div className="bt-hero bt-preview" aria-hidden="true">
+            <div className="bt-sms"><b>MoMo</b><span>Payment of GHS 45.00 to KOFI CHOP BAR. Balance GHS 312.40</span></div>
+            <Icon name="caret-down" className="i bt-down" />
+            <LogCard payee="Kofi Chop Bar" detail="Eating out" amount="GHS 45.00" look={categoryLook("Eating out")} />
+          </div>
+          <ol className="bt-list">
+            <Row n={1} title="Add the shortcut" />
+            <Row n={2} title="Turn on the automation" />
+            <Row n={3} title="Check it works" />
+          </ol>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={setUp}>Set it up</button>
+          <button type="button" className="btn secondary" onClick={leave}>Not now</button>
+        </div>
+      </section>
+
+      <section className={`screen bt${screenClass("shortcut")}`} aria-label="Add Send to Alfred" {...shown("shortcut")}>
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 1 of 3</p>
+          <h2>Add Send to Alfred</h2>
+          <div className="bt-sheet" aria-hidden="true">
+            <span className="bt-app"><Bot size={52} /></span>
+            <b>Send to Alfred</b>
+            <span className="bt-ios">Add Shortcut</span>
+          </div>
+          <div className="bt-list">
+            <div className="bt-row">
+              <span className="bt-key"><Icon name="lock" /></span>
+              <span className="bt-text"><b>Your key is copied</b><small>Paste it when Shortcuts asks</small></span>
+              {copied ? <span className="bt-chip good">Copied</span> : null}
+            </div>
+          </div>
+        </div>
+        <div className="actions">
+          {error && phase === "shortcut" ? <p className="err" role="alert">{error}</p> : null}
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void addShortcut()}>Add to Shortcuts</button>
+        </div>
+      </section>
+
+      <section className={`screen bt${screenClass("automation")}`} aria-label="Make it automatic" {...shown("automation")}>
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 2 of 3</p>
+          <h2>Make it automatic</h2>
+          <ol className="bt-list">
+            <Row n={1} title={<span className="bt-pre">{"Automation  →  +  →  Message"}</span>} detail="In the Shortcuts app" />
+            <Row n={2} title="Message contains" end={<span className="bt-chip">Balance</span>} />
+            <Row n={3} title="Run Immediately" end={<span className="bt-toggle" aria-hidden="true" />} />
+            <Row n={4} title="Pick Send to Alfred" end={<span className="bt-app mini" aria-hidden="true"><Bot size={22} /></span>} />
+          </ol>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => { window.location.href = SHORTCUTS_APP; }}>Open Shortcuts</button>
+          <button type="button" className="btn secondary" onClick={() => setPhase("waiting")}>I&apos;ve done it</button>
+        </div>
+      </section>
+
+      <section className={`screen bt${screenClass("waiting")}`} aria-label="Waiting for your first balance text" {...shown("waiting")}>
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 3 of 3</p>
+          <h2>Waiting for your first balance text</h2>
+          <div className="bt-hero bt-listen" aria-hidden="true">
+            <span className="bt-rings"><i /><i /><Bot size={86} /></span>
+          </div>
+          <ol className="bt-list" aria-live="polite">
+            <Row done title="Shortcut added" />
+            <Row done title="Automation on" />
+            <Row waiting title="First balance text" detail="Pay or get paid with MoMo" />
+          </ol>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={textMyself}>Text myself a test</button>
+          <button type="button" className="btn secondary" onClick={leave}>Wait for a real one</button>
+        </div>
+      </section>
+
+      <section className={`screen bt${screenClass("connected")}`} aria-label={first?.mode === "test" ? "Test received" : "Connected"} {...shown("connected")}>
+        <div className="pad-top" />
+        <div className="scroll">
+          <div className="bt-top">
+            <Bot size={110} mood={phase === "connected" ? "happy" : null} />
+            <h2>{first?.mode === "test" ? "Test received" : "Connected"}</h2>
+            <p>Here&apos;s your first one.</p>
+          </div>
+          {first ? <FirstCard first={first} busy={busy} onConfirm={leave} onCancel={() => void cancelFirst()} /> : null}
+        </div>
+        <div className="actions">
+          {error && phase === "connected" ? <p className="err" role="alert">{error}</p> : null}
+          <button type="button" className="btn primary" onClick={leave}>Continue</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Row({ n, done, waiting, title, detail, end }: { n?: number; done?: boolean; waiting?: boolean; title: ReactNode; detail?: string; end?: ReactNode }) {
+  return (
+    <li className="bt-row">
+      {done ? <span className="bt-num ok"><Icon name="check" /></span> : waiting ? <span className="bt-num waiting" /> : <span className="bt-num">{n}</span>}
+      <span className="bt-text"><b>{title}</b>{detail ? <small>{detail}</small> : null}</span>
+      {end}
+    </li>
+  );
+}
+
+type Look = { tone: Parameters<typeof tile>[0]; icon: IconName };
+
+/** A payment as Alfred's Confirm card shows it: what it was, its category, the amount, then Cancel and Confirm. */
+function LogCard({ payee, detail, amount, look, busy, onConfirm, onCancel }: {
+  payee: string;
+  detail: string;
+  amount: string;
+  look: Look;
+  busy?: boolean;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+}) {
+  const live = Boolean(onConfirm);
+  return (
+    <div className="bt-card">
+      <div className="bt-card-top">
+        <span className="tile" style={tile(look.tone)}><Icon name={look.icon} /></span>
+        <span className="bt-text"><b>{payee}</b><small>{detail}</small></span>
+        <strong>{amount}</strong>
+      </div>
+      <div className="bt-card-buttons">
+        {live ? (
+          <>
+            <button type="button" className="btn secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={onConfirm}>Confirm</button>
+          </>
+        ) : (
+          <><span className="btn secondary">Cancel</span><span className="btn primary">Confirm</span></>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FirstCard({ first, busy, onConfirm, onCancel }: { first: FirstText; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const type = first.direction === "in" ? "income" : "expense";
+  const category = first.mode === "live" ? first.category : null;
+  const plain = first.direction === "in" ? "Money in" : "Spent";
+  return (
+    <LogCard
+      payee={first.payee || plain}
+      detail={category ?? plain}
+      amount={formatAmount(first.amount, first.currency)}
+      look={categoryLook(category ?? "", type)}
+      busy={busy}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
+}
+
+/** The step outside onboarding: leaving it goes back to Settings. */
+export function BalanceTextsOnly() {
+  const router = useRouter();
+  return (
+    <div className="alfred-onboarding">
+      <div className="stage">
+        <BalanceTextsScreens active onDone={() => router.push("/settings")} />
+      </div>
+    </div>
+  );
+}
