@@ -9,7 +9,7 @@ import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { homeScreenGuide, phoneBrowser, type HomeScreenGuide, type PhoneBrowser } from "@/lib/web/home-screen";
 import { HomeScreenScreen } from "./home-screen";
-import { BalanceTextsScreens, type GuideVersion, type TextsPhase } from "./balance-texts";
+import { BalanceTextsScreens, type GuideVersion, type ShortcutStep, type TextsPhase } from "./balance-texts";
 import type { FirstText } from "@/lib/bank/first-text";
 import { afterSave, afterTexts } from "@/lib/onboarding/balance-texts";
 
@@ -42,7 +42,7 @@ const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
 /** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
-export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart, textsFirst }: {
+export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart, textsLink, textsFirst }: {
   ownerId: string;
   name: string;
   currency: string;
@@ -56,6 +56,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   textsGuide?: GuideVersion;
   /** For the design preview: open balance texts on a later screen, with this first text. */
   textsStart?: TextsPhase;
+  textsLink?: ShortcutStep;
   textsFirst?: FirstText;
 }) {
   const [name, setName] = useState(startName);
@@ -212,7 +213,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
         <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
 
-        {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} first={textsFirst} onDone={fromTexts} /> : null}
+        {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} link={textsLink} first={textsFirst} onDone={fromTexts} /> : null}
 
         <HomeScreenScreen active={screen === "home"} guide={guide} onNext={toFirst} />
 

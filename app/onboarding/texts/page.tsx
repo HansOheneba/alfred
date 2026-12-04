@@ -11,18 +11,20 @@ import "../onboarding.css";
 
 export const metadata: Metadata = { title: "Automated logging" };
 
+type Search = { searchParams: Promise<{ linked?: string | string[] }> };
+
 /** The balance texts step on its own, for people who skipped it in onboarding or finished onboarding before it existed. */
-export default function BalanceTextsPage() {
+export default function BalanceTextsPage({ searchParams }: Search) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
   // The account and the device are request data, so they load inside Suspense.
   return (
     <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
-      <SignedInBalanceTexts />
+      <SignedInBalanceTexts searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SignedInBalanceTexts() {
+async function SignedInBalanceTexts({ searchParams }: Search) {
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");
   if (account.kind === "error") {
@@ -34,5 +36,7 @@ async function SignedInBalanceTexts() {
   }
   const userAgent = (await headers()).get("user-agent");
   if (!showsBalanceTexts(userAgent, bankTextsOn())) redirect("/settings");
-  return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} />;
+  // The shortcut comes back here with ?linked=1 once it has saved the key.
+  const { linked } = await searchParams;
+  return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} linked={linked === "1"} />;
 }

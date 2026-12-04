@@ -3,7 +3,18 @@ import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-scre
 /** The made-up text "Text myself a test" fills in. The person sends it to their own number; no money moves. */
 export const SAMPLE_TEXT = "Payment received for GHS 1.00 from Alfred Test. Current Balance: GHS 1.00. Transaction ID: 0000000000";
 export const SAMPLE_TEXT_HREF = `sms:&body=${encodeURIComponent(SAMPLE_TEXT)}`;
-export const SHORTCUT_FILE = "/send-to-alfred.shortcut";
+/** The file's name is the name the shortcut imports as. */
+export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
+/**
+ * The shortcut shared from iCloud, which opens in any browser, keyed by the Alfred host it sends to.
+ * Each build points at one host, so a host without its own link gets the file instead.
+ */
+const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
+  "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/b1601cf1138c422583ba25836b12ee51",
+};
+export function shortcutIcloudUrl(host: string): string | null {
+  return SHORTCUT_ICLOUD_URLS[host] ?? null;
+}
 export const SHORTCUTS_APP = "shortcuts://";
 
 /**
@@ -95,6 +106,61 @@ export type TextsPhase = "intro" | "shortcut" | "automation" | `guide-${number}`
 /** The screens of the step, in order. Make it automatic is a video, then one screen per Shortcuts action. */
 export function textsPhases(guide: ShortcutsGuide): TextsPhase[] {
   return ["intro", "shortcut", "automation", ...guide.steps.map((_, index): TextsPhase => `guide-${index + 1}`), "waiting", "connected"];
+}
+
+/**
+ * Step 1, Add Send to Alfred: add the shortcut, then link it to the account.
+ * `linking` looks like `added` but checks with Alfred until the shortcut has brought the key back.
+ */
+export type ShortcutStep = "add" | "added" | "linking" | "linked";
+/** Add the shortcut and Add it again, Link to my account, and Alfred hearing from the shortcut. */
+export type LinkEvent = "add" | "link" | "linked";
+const AFTER: Record<LinkEvent, ShortcutStep> = { add: "added", link: "linking", linked: "linked" };
+
+export function linkStep(step: ShortcutStep, event: LinkEvent): ShortcutStep {
+  return step === "linked" ? step : AFTER[event];
+}
+
+export const LINK_POLL_MS = 2000;
+
+async function isLinked(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/bank/token", { cache: "no-store" });
+    const result = (await response.json()) as { ok?: boolean; linked?: boolean };
+    return result.ok === true && result.linked === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Asks Alfred whether the shortcut has linked: now, every LINK_POLL_MS while the page shows, and whenever
+ * the person comes back to it from Shortcuts. Calls onLinked once, then stops. Returns stop.
+ */
+export function watchLinked(onLinked: () => void): () => void {
+  let stopped = false;
+  let checking = false;
+  const check = async () => {
+    if (stopped || checking || document.visibilityState === "hidden") return;
+    checking = true;
+    const linked = await isLinked();
+    checking = false;
+    if (!linked || stopped) return;
+    stop();
+    onLinked();
+  };
+  const onEvent = () => void check();
+  const timer = setInterval(onEvent, LINK_POLL_MS);
+  document.addEventListener("visibilitychange", onEvent);
+  window.addEventListener("focus", onEvent);
+  function stop() {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onEvent);
+    window.removeEventListener("focus", onEvent);
+  }
+  onEvent();
+  return stop;
 }
 
 /** Next and Done on the guide, and Show me step by step on the video: the screen after this one. */

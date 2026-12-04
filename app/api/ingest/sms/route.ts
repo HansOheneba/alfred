@@ -111,6 +111,8 @@ export async function POST(request: Request): Promise<Response> {
       return reply({ ok: false, error: "invalid_key", text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, 401);
     }
     const { profile } = owner;
+    // "Link to my account" saved the key on the phone. ownerForToken has already noted it arrived.
+    if (input.kind === "ping" && request.headers.get("x-alfred-link") === "1") return reply({ ok: true, outcome: "linked" });
     if (input.kind === "ping") {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });
