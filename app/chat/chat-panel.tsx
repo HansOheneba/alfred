@@ -9,6 +9,7 @@ import { followUpsFor, type Suggestion } from "@/app/chat/follow-ups";
 import type { WeeklyLetterCard as WeeklyLetterCardData } from "@/lib/reminders/comeback";
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
+import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
 import { useChatContextController } from "@/app/chat/chat-context-control";
@@ -63,6 +64,7 @@ type ServerMessage = {
   checkinAsk?: ThreadMessage["checkinAsk"];
   weekly?: ThreadMessage["weekly"];
   announcement?: ThreadMessage["announcement"];
+  teamAnnouncement?: ThreadMessage["teamAnnouncement"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -524,7 +526,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown } } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -550,6 +552,7 @@ export function ChatPanel({
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
             ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
+            ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: { title: row.meta.teamAnnouncement.title } } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -853,6 +856,8 @@ export function ChatPanel({
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
+                    ) : message.teamAnnouncement ? (
+                      <TeamAnnouncementCard title={message.teamAnnouncement.title} text={message.text} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
@@ -1184,6 +1189,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.announcement ? { announcement: message.announcement } : {}),
+    ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
