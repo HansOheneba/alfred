@@ -9,7 +9,7 @@ import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { BalanceTextsOnly } from "../balance-texts";
 import "../onboarding.css";
 
-export const metadata: Metadata = { title: "Connect balance texts" };
+export const metadata: Metadata = { title: "Automated logging" };
 
 /** The balance texts step on its own, for people who skipped it in onboarding or finished onboarding before it existed. */
 export default function BalanceTextsPage() {
