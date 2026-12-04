@@ -13,7 +13,7 @@ const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
   "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/b1601cf1138c422583ba25836b12ee51",
 };
 export function shortcutIcloudUrl(host: string): string | null {
-  return SHORTCUT_ICLOUD_URLS[host] ?? null;
+  return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
 }
 export const SHORTCUTS_APP = "shortcuts://";
 
