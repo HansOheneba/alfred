@@ -145,7 +145,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     <div className="flex flex-col gap-5">
       <Card title="Bank messages">
         <p className="text-sm leading-6 text-muted">
-          Send selected bank and mobile-money alerts to Alfred. He records the ones he recognises, asks about uncertain ones, and can mention new incoming alerts in chat.
+          Send selected bank and mobile-money alerts to Alfred. Alfred records the ones that look clear, asks about the rest, and can mention new incoming alerts in chat.
         </p>
 
         {connected ? (
@@ -288,7 +288,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         {bank.needsLabel.length > 0 ? (
           <NeedsLabel items={bank.needsLabel} />
         ) : (
-          <EmptyState>Nothing waiting. Alfred files payments he recognises on his own.</EmptyState>
+          <EmptyState>Nothing waiting. Payments Alfred recognises are filed straight away.</EmptyState>
         )}
       </Card>
 
