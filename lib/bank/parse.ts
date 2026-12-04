@@ -479,8 +479,8 @@ export function purposeOf(message: { raw: string; counterparty: string }): strin
  * "to ABSA BANK 0000001234", "to 233240000111", "from GCB PREPAID ****4321".
  * The text's own account ("your account ending 1234") is never the other side.
  */
-export function namedAccountSuffixes(parsed: Pick<ParsedBankMessage, "counterparty" | "reference">): string[] {
-  return [...`${parsed.counterparty} ${parsed.reference}`.matchAll(/(?:\*{2,}|(?<!\d)\d{2,})(\d{4})(?!\d)/g)].filter((match) => match[0].length >= 6).map((match) => match[1]);
+export function namedAccountSuffixes(parsed: { counterparty: string; reference?: string | null }): string[] {
+  return [...`${parsed.counterparty} ${parsed.reference ?? ""}`.matchAll(/(?:\*{2,}|(?<!\d)\d{2,})(\d{4})(?!\d)/g)].filter((match) => match[0].length >= 6).map((match) => match[1]);
 }
 
 export function payeeKey(counterparty: string): string {
