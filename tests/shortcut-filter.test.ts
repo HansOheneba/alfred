@@ -18,9 +18,9 @@ function onThePhone(filter: Filter, text: string): { send: "ping" } | { send: "t
   return { send: "text", text: text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement) };
 }
 
-function built(host?: string): { WFWorkflowActions: Action[]; WFWorkflowImportQuestions: unknown[] } {
+function built(host?: string, linkFile?: string): { WFWorkflowActions: Action[]; WFWorkflowImportQuestions: unknown[] } {
   const out = join(mkdtempSync(join(tmpdir(), "alfred-shortcut-")), "Send to Alfred.unsigned.shortcut");
-  execFileSync("python3", ["shortcuts/build-send-to-alfred.py", "--out", out, ...(host ? ["--host", host] : [])]);
+  execFileSync("python3", ["shortcuts/build-send-to-alfred.py", "--out", out, ...(host ? ["--host", host] : []), ...(linkFile ? ["--link-file", linkFile] : [])]);
   return JSON.parse(execFileSync("python3", ["-c", "import json, plistlib, sys; print(json.dumps(plistlib.load(open(sys.argv[1], 'rb'))))", out], { encoding: "utf8" }));
 }
 
@@ -80,8 +80,8 @@ describe("the built Shortcut", () => {
     expect(built().WFWorkflowActions.map(id).filter((name) => name !== "conditional")).toEqual([
       "gettext",
       // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, go back to Alfred.
-      "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "text.match", "exit",
-      "documentpicker.open", "detect.dictionary", "getvalueforkey", "alert",
+      "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "getvalueforkey", "text.match", "exit",
+      "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "gettext", "text.match", "alert",
       "documentpicker.save", "downloadurl", "openurl", "openurl", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
@@ -101,38 +101,50 @@ describe("the built Shortcut", () => {
       expect(plain(open.WFGetFilePath)).toBe(LINK_FILE);
       expect(open).toMatchObject({ WFFileErrorIfNotFound: false, WFShowFilePicker: false });
     }
-    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "key", "key", "pass"]);
+    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "account", "account", "key", "key", "pass"]);
   });
 
-  it("asks before a different key replaces the saved one, and only then", () => {
+  it("asks before a link for someone else replaces the saved one, and only then", () => {
     const actions = built().WFWorkflowActions;
     const at = (name: string, from = 0) => actions.findIndex((item, index) => index >= from && id(item) === name);
+    const params = (index: number) => actions[index].WFWorkflowActionParameters;
+    const value = (index: number) => ({ OutputName: "Dictionary Value", OutputUUID: params(index).UUID, Type: "ActionOutput" });
+    const newKey = at("getvalueforkey");
+    const newAccount = newKey + 2;
     const open = at("documentpicker.open");
-    const saved = at("getvalueforkey", open);
+    const savedAccount = at("getvalueforkey", open);
+    const savedKey = savedAccount + 1;
+    expect([params(newAccount).WFDictionaryKey, params(savedAccount).WFDictionaryKey, params(savedKey).WFDictionaryKey]).toEqual(["account", "account", "key"]);
+
+    // The four values go into one text, as variables in a text field: saved account|new account|saved key|new key.
+    const joined = at("gettext", open);
+    const both = params(joined).WFTextActionText as { Value: { string: string; attachmentsByRange: Record<string, unknown> }; WFSerializationType: string };
+    expect(both.WFSerializationType).toBe("WFTextTokenString");
+    expect(both.Value.string).toBe("\ufffc|\ufffc|\ufffc|\ufffc");
+    expect(both.Value.attachmentsByRange).toEqual({ "{0, 1}": value(savedAccount), "{2, 1}": value(newAccount), "{4, 1}": value(savedKey), "{6, 1}": value(newKey) });
+
+    // A fixed pattern decides, then a plain "has any value" If asks: no If compares two variables.
+    const check = at("text.match", joined);
+    expect(params(check)).toMatchObject({ WFMatchTextPattern: SWITCH, WFMatchTextCaseSensitive: true });
+    expect(JSON.stringify(actions)).not.toContain("WFConditionalActionString");
     const alert = at("alert");
-    const save = at("documentpicker.save");
-    expect(open).toBeLessThan(save);
-    expect(alert).toBeLessThan(save);
-    const uuid = (index: number) => actions[index].WFWorkflowActionParameters.UUID;
-    const savedKey = { OutputName: "Dictionary Value", OutputUUID: uuid(saved), Type: "ActionOutput" };
-    const newKey = actions[at("getvalueforkey")].WFWorkflowActionParameters.UUID;
-    // The alert sits inside two Ifs: a saved key exists, and it is not the new key.
-    const [hasSaved, differs, endDiffers, endHasSaved] = [alert - 2, alert - 1, alert + 1, alert + 2].map((index) => actions[index]);
-    expect(hasSaved.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 0, WFCondition: 100, WFInput: { Variable: { Value: savedKey } } });
-    expect(differs.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 0, WFCondition: 5, WFInput: { Variable: { Value: savedKey } } });
-    const compared = differs.WFWorkflowActionParameters.WFConditionalActionString as { Value: { string: string; attachmentsByRange: Record<string, unknown> } };
-    expect(compared.Value.string).toBe("\ufffc");
-    expect(Object.values(compared.Value.attachmentsByRange)).toEqual([{ OutputName: "Dictionary Value", OutputUUID: newKey, Type: "ActionOutput" }]);
-    expect(endDiffers.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: differs.WFWorkflowActionParameters.GroupingIdentifier });
-    expect(endHasSaved.WFWorkflowActionParameters).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: hasSaved.WFWorkflowActionParameters.GroupingIdentifier });
+    expect(params(alert - 1)).toMatchObject({ WFControlFlowMode: 0, WFCondition: 100, WFInput: { Variable: { Value: { OutputName: "Matches", OutputUUID: params(check).UUID } } } });
+    expect(params(alert + 1)).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: params(alert - 1).GroupingIdentifier });
+    expect(alert).toBeLessThan(at("documentpicker.save"));
     // Cancel stops the shortcut, so nothing is saved or sent.
-    expect(actions[alert].WFWorkflowActionParameters).toMatchObject({
+    expect(params(alert)).toMatchObject({
       WFAlertActionTitle: "Switch Alfred account?",
       WFAlertActionMessage: "Payment texts from this iPhone will go to a different Alfred account.",
       WFAlertActionCancelButtonShown: true,
       WFAlertActionOKButtonTitle: "Switch",
       WFAlertActionCancelButtonTitle: "Cancel",
     });
+  });
+
+  it("keeps the link somewhere else only when asked, for the check on a Mac", () => {
+    const params = built(undefined, "Alfred-test/link.json").WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
+    const paths = params.flatMap((item) => [item.WFGetFilePath, item.WFFileDestinationPath]).filter(Boolean).map(plain);
+    expect(paths).toEqual(["Alfred-test/link.json", "Alfred-test/link.json", "Alfred-test/link.json"]);
   });
 
   it("only treats input starting with the link marker as a link", () => {
@@ -142,7 +154,7 @@ describe("the built Shortcut", () => {
 
   it("runs the committed patterns and posts JSON to staging by default", () => {
     const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
-    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", committed.credential, committed.payment]);
+    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", SWITCH, committed.credential, committed.payment]);
     expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
     const [link, text, ping] = params.filter((item) => "WFURL" in item);
     for (const post of [link, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
@@ -168,5 +180,38 @@ describe("the built Shortcut", () => {
     const posts = actions.filter((item) => "WFURL" in item.WFWorkflowActionParameters);
     expect(posts.every((item) => item.WFWorkflowActionParameters.WFURL === "https://app.alfred.designtechie.com/api/ingest/sms")).toBe(true);
     expect(JSON.stringify(actions)).not.toContain("alfred-staging");
+  });
+});
+
+const SWITCH = execFileSync("python3", ["-c", "import importlib.util as u; s = u.spec_from_file_location('b', 'shortcuts/build-send-to-alfred.py'); m = u.module_from_spec(s); s.loader.exec_module(m); print(m.SWITCH_PATTERN)"], { encoding: "utf8" }).trim();
+
+describe("when relinking asks Switch Alfred account?", () => {
+  const [me, you] = ["0123456789abcdef", "fedcba9876543210"];
+  const [oldKey, newKey] = [`alf_${"a".repeat(32)}`, `alf_${"b".repeat(32)}`];
+  // saved account, new account, saved key, new key → asks?
+  const cases: [string, string, string, string, boolean, string][] = [
+    ["", me, "", newKey, false, "first link, nothing saved"],
+    [me, me, oldKey, newKey, false, "my own account again, with a new key"],
+    [me, you, oldKey, newKey, true, "someone else's account"],
+    [me, you, oldKey, oldKey, true, "someone else's account, even with the same key"],
+    ["", me, oldKey, newKey, true, "a link saved before links carried an account, with a different key"],
+    ["", me, newKey, newKey, false, "a link saved before links carried an account, with the same key"],
+    [me, "", oldKey, newKey, true, "a new link without an account and a different key"],
+  ];
+  const joined = cases.map(([savedAccount, account, savedKey, key]) => `${savedAccount}|${account}|${savedKey}|${key}`);
+
+  it.each(cases)("%s|%s|…: %s (%s)", (savedAccount, account, savedKey, key, asks) => {
+    expect(new RegExp(SWITCH).test(`${savedAccount}|${account}|${savedKey}|${key}`)).toBe(asks);
+  });
+
+  it.runIf(process.platform === "darwin")("answers the same in the ICU engine the phone uses", () => {
+    const script = `ObjC.import("Foundation");
+      function run(argv) {
+        const input = JSON.parse(argv[0]);
+        const regex = $.NSRegularExpression.regularExpressionWithPatternOptionsError(input.pattern, 0, null);
+        return JSON.stringify(input.texts.map((text) => regex.numberOfMatchesInStringOptionsRange(text, 0, $.NSMakeRange(0, text.length)) > 0));
+      }`;
+    const icu = JSON.parse(execFileSync("osascript", ["-l", "JavaScript", "-e", script, JSON.stringify({ pattern: SWITCH, texts: joined })], { encoding: "utf8" }));
+    expect(icu).toEqual(cases.map((item) => item[4]));
   });
 });

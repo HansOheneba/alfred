@@ -1,41 +1,60 @@
 import { describe, expect, it } from "vitest";
 
 import { ALFRED_STAGING_PROJECT_REF, ALFRED_SUPABASE_PROJECT_REF } from "@/lib/config";
-import { linkPayload, readLinkPayload, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { linkPayload, readLinkPayload, shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
 
 const KEY = "alf_AbC-dEf_0123456789abcdefghijKLMN";
 const PASS = "Zq3t9VbN2mK7xYw4Lr8sPa6Hd1Fg5JcE";
+const OWNER = "5b0a7c1e-2f43-4d7a-9c10-0000000000b1";
+const ACCOUNT = shortcutAccount(OWNER);
 
 describe("the link payload", () => {
-  it.each([{ key: KEY }, { key: KEY, pass: PASS }])("reads back what it wrote: %o", (link) => {
+  it.each([{ key: KEY, account: ACCOUNT }, { key: KEY, pass: PASS, account: ACCOUNT }])("reads back what it wrote: %o", (link) => {
     expect(readLinkPayload(linkPayload(link))).toEqual(link);
   });
 
   it("starts with the marker and leaves out a missing pass", () => {
-    expect(linkPayload({ key: KEY })).toBe(`alfred-link:{"key":"${KEY}"}`);
-    expect(linkPayload({ key: KEY, pass: "" })).toBe(`alfred-link:{"key":"${KEY}"}`);
+    expect(linkPayload({ key: KEY, account: ACCOUNT })).toBe(`alfred-link:{"key":"${KEY}","account":"${ACCOUNT}"}`);
+    expect(linkPayload({ key: KEY, pass: "", account: ACCOUNT })).toBe(`alfred-link:{"key":"${KEY}","account":"${ACCOUNT}"}`);
   });
 
   it.each([
     "Payment received for GHS 1.00 from Alfred Test.",
     "alfred-link:not json",
     `alfred-link:{"key":"alf_short"}`,
-    `alfred-link:{"pass":"${PASS}"}`,
+    `alfred-link:{"pass":"${PASS}","account":"${ACCOUNT}"}`,
+    `alfred-link:{"key":"${KEY}"}`,
+    `alfred-link:{"key":"${KEY}","account":"${OWNER}"}`,
     `ALFRED-LINK:{"key":"${KEY}"}x`,
   ])("is null for anything that isn't a link: %s", (input) => {
     expect(readLinkPayload(input)).toBeNull();
   });
 });
 
+describe("the account a link is for", () => {
+  it("is the same on every link one person makes, and differs between people", () => {
+    expect(shortcutAccount(OWNER)).toBe(ACCOUNT);
+    expect(shortcutAccount("5b0a7c1e-2f43-4d7a-9c10-0000000000b2")).not.toBe(ACCOUNT);
+  });
+
+  it("is 16 hex characters that give away neither the id nor the email", () => {
+    expect(ACCOUNT).toMatch(/^[0-9a-f]{16}$/);
+    expect(OWNER.replace(/-/g, "")).not.toContain(ACCOUNT);
+    const url = shortcutLinkUrl({ key: KEY, account: ACCOUNT });
+    expect(url).not.toContain(OWNER);
+    expect(url).not.toMatch(/%40|@/);
+  });
+});
+
 describe("the Link to my account address", () => {
   it("runs Send to Alfred with the payload as text, every part encoded", () => {
-    const url = shortcutLinkUrl({ key: KEY, pass: PASS });
+    const url = shortcutLinkUrl({ key: KEY, pass: PASS, account: ACCOUNT });
     expect(url.startsWith("shortcuts://run-shortcut?name=Send%20to%20Alfred&input=text&text=alfred-link%3A%7B%22key%22%3A%22")).toBe(true);
     expect(url).not.toMatch(/[{}"\s]/);
     const params = new URL(url).searchParams;
     expect(params.get("name")).toBe("Send to Alfred");
     expect(params.get("input")).toBe("text");
-    expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, pass: PASS });
+    expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, pass: PASS, account: ACCOUNT });
   });
 });
 

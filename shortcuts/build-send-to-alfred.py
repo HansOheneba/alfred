@@ -1,6 +1,6 @@
 """Builds the "Send to Alfred" iPhone shortcut as an unsigned plist.
 
-    python3 shortcuts/build-send-to-alfred.py [--host https://app.alfred.designtechie.com] [--out FILE]
+    python3 shortcuts/build-send-to-alfred.py [--host https://app.alfred.designtechie.com] [--out FILE] [--link-file PATH]
 
 The host defaults to staging. Sign the result on a Mac with:
 
@@ -8,10 +8,11 @@ The host defaults to staging. Sign the result on a Mac with:
 
 The file name is the name the shortcut imports as. It asks nothing on import.
 
-Alfred's "Link to my account" button runs it with `alfred-link:{"key":"alf_…","pass":"…"}`
+Alfred's "Link to my account" button runs it with `alfred-link:{"key":"alf_…","pass":"…","account":"…"}`
 as input (lib/bank/shortcut-link.ts). Then it:
-  1. asks "Switch Alfred account?" when link.json already holds a different key, and stops on Cancel,
-     so a web page can't quietly send this iPhone's payment texts to someone else's account;
+  1. asks "Switch Alfred account?" when link.json already holds a different account (or, for a link.json
+     saved before links carried one, a different key), and stops on Cancel, so a web page can't quietly
+     send this iPhone's payment texts to someone else's account;
   2. saves that dictionary to Shortcuts/Alfred/link.json;
   3. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
   4. opens Alfred again at /onboarding/texts?linked=1, with the staging pass when there is one.
@@ -40,6 +41,13 @@ FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
 LINK_MARKER = "alfred-link:"
 LINK_FILE = "Alfred/link.json"
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
+# Run on "saved account|new account|saved key|new key". It matches, and the shortcut asks, when both accounts
+# are there and differ, or when one is missing and a saved key differs from the new one. Only fixed patterns:
+# iOS 27 dropped the compare value of an "If … is not <variable>" built here, so no If compares two variables.
+SWITCH_PATTERN = (
+    r"^(?:([0-9a-f]{16})\|(?!\1\|)[0-9a-f]{16}\|"
+    r"|(?![0-9a-f]{16}\|[0-9a-f]{16}\|)[^|]*\|[^|]*\|(alf_[A-Za-z0-9_-]+)\|(?!\2$))"
+)
 
 
 def uid() -> str:
@@ -81,11 +89,6 @@ def attachment(value: dict) -> dict:
 
 def action(identifier: str, **params) -> dict:
     return {"WFWorkflowActionIdentifier": f"is.workflow.actions.{identifier}", "WFWorkflowActionParameters": params}
-
-
-def if_differs(group: str, value: dict, other: dict) -> dict:
-    # 5: is not.
-    return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=5, WFInput=variable(value), WFConditionalActionString=token(other))
 
 
 def if_value(group: str, value: dict, present: bool) -> dict:
@@ -140,17 +143,18 @@ def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool
     return action("downloadurl", **params)
 
 
-def confirm_switch(key: dict) -> list[dict]:
-    """Ask before a different key replaces the saved one. Cancel stops the shortcut."""
-    file_id, dict_id, saved_id = uid(), uid(), uid()
-    has_saved, differs = uid(), uid()
-    saved = output(saved_id, "Dictionary Value")
+def confirm_switch(key: dict, account: dict, link_file: str) -> list[dict]:
+    """Ask before a link for someone else replaces the saved one. Cancel stops the shortcut."""
+    file_id, dict_id, saved_key_id, saved_account_id, both_id, switch_id, asks = uid(), uid(), uid(), uid(), uid(), uid(), uid()
+    saved_key, saved_account = output(saved_key_id, "Dictionary Value"), output(saved_account_id, "Dictionary Value")
     return [
-        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(LINK_FILE), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
+        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(link_file), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
         dictionary(dict_id, output(file_id, "File")),
-        value_for(saved_id, dict_id, "key"),
-        if_value(has_saved, saved, True),
-        if_differs(differs, saved, key),
+        value_for(saved_account_id, dict_id, "account"),
+        value_for(saved_key_id, dict_id, "key"),
+        action("gettext", UUID=both_id, WFTextActionText=tokens(saved_account, "|", account, "|", saved_key, "|", key)),
+        match(switch_id, SWITCH_PATTERN, output(both_id, "Text"), case_sensitive=True),
+        if_value(asks, output(switch_id, "Matches"), True),
         action(
             "alert",
             UUID=uid(),
@@ -160,16 +164,15 @@ def confirm_switch(key: dict) -> list[dict]:
             WFAlertActionOKButtonTitle="Switch",
             WFAlertActionCancelButtonTitle="Cancel",
         ),
-        end_if(differs),
-        end_if(has_saved),
+        end_if(asks),
     ]
 
 
-def link_actions(host: str, message: dict) -> list[dict]:
-    """Input from "Link to my account": confirm a switch, save the key and pass, tell Alfred, go back to Alfred."""
-    is_link, json_id, dict_id, key_id, pass_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid()
+def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
+    """Input from "Link to my account": confirm a switch, save the key, pass and account, tell Alfred, go back to Alfred."""
+    is_link, json_id, dict_id, key_id, pass_id, account_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid(), uid()
     linking, has_pass = uid(), uid()
-    key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
+    key, pass_, account = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value"), output(account_id, "Dictionary Value")
     back = f"{host}/onboarding/texts?linked=1"
     return [
         match(is_link, f"^{LINK_MARKER}", message, case_sensitive=True),
@@ -186,10 +189,11 @@ def link_actions(host: str, message: dict) -> list[dict]:
         dictionary(dict_id, output(json_id, "Updated Text")),
         value_for(key_id, dict_id, "key"),
         value_for(pass_id, dict_id, "pass"),
+        value_for(account_id, dict_id, "account"),
         match(key_ok, KEY_PATTERN, key),
         *stop_unless(output(key_ok, "Matches")),
-        *confirm_switch(key),
-        action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(LINK_FILE), WFSaveFileOverwrite=True),
+        *confirm_switch(key, account, link_file),
+        action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(link_file), WFSaveFileOverwrite=True),
         post(host, key, pass_, link=True),
         # Staging sits behind Vercel's sign-in; the pass in the address lets Safari through.
         if_value(has_pass, pass_, True),
@@ -202,7 +206,7 @@ def link_actions(host: str, message: dict) -> list[dict]:
     ]
 
 
-def build(host: str) -> dict:
+def build(host: str, link_file: str = LINK_FILE) -> dict:
     host = host.rstrip("/")
     input_id, file_id, dict_id, key_id, pass_id = uid(), uid(), uid(), uid(), uid()
     credential_id, payment_id, masked_id, date_id = uid(), uid(), uid(), uid()
@@ -213,9 +217,9 @@ def build(host: str) -> dict:
     actions = [
         # The message iOS passed in, or the link from Alfred, as text.
         action("gettext", UUID=input_id, WFTextActionText=token({"Type": "ExtensionInput"})),
-        *link_actions(host, message),
+        *link_actions(host, message, link_file),
         # The key and pass saved by the link. Not linked yet: stop quietly.
-        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(LINK_FILE), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
+        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(link_file), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
         dictionary(dict_id, output(file_id, "File")),
         value_for(key_id, dict_id, "key"),
         value_for(pass_id, dict_id, "pass"),
@@ -267,6 +271,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default=STAGING, help="Alfred's address; the endpoint is <host>/api/ingest/sms")
     parser.add_argument("--out", default="Send to Alfred.unsigned.shortcut")
+    parser.add_argument("--link-file", default=LINK_FILE, help="where in the Shortcuts folder the link is kept; only the check changes it")
     args = parser.parse_args()
     with open(args.out, "wb") as handle:
-        plistlib.dump(build(args.host), handle, fmt=plistlib.FMT_XML)
+        plistlib.dump(build(args.host, args.link_file), handle, fmt=plistlib.FMT_XML)

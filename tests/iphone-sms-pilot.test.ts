@@ -18,7 +18,7 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
-import { readLinkPayload } from "@/lib/bank/shortcut-link";
+import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { labelQuestion } from "@/lib/bank/ingest";
 import { parseBankText } from "@/lib/bank/parse";
@@ -172,7 +172,7 @@ describe("Link to my account", () => {
   it("shows linked once the shortcut's link ping arrives with the new key, without counting it as an empty run", async () => {
     const made = (await (await makeKey()).json()) as { token: string; link: string };
     const payload = new URL(made.link).searchParams.get("text") ?? "";
-    expect(readLinkPayload(payload)).toEqual({ key: made.token });
+    expect(readLinkPayload(payload)).toEqual({ key: made.token, account: shortcutAccount(OWNER) });
     expect(await linked()).toBe(false);
 
     const response = await linkPing(made.token);
