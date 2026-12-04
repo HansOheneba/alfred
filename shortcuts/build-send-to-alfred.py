@@ -210,7 +210,7 @@ def build(host: str, link_file: str = LINK_FILE) -> dict:
     host = host.rstrip("/")
     input_id, file_id, dict_id, key_id, pass_id = uid(), uid(), uid(), uid(), uid()
     credential_id, payment_id, masked_id, date_id = uid(), uid(), uid(), uid()
-    has_input, is_credential, no_payment = uid(), uid(), uid()
+    has_text, has_input, is_credential, no_payment = uid(), uid(), uid(), uid()
     message = output(input_id, "Text")
     key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
 
@@ -224,7 +224,9 @@ def build(host: str, link_file: str = LINK_FILE) -> dict:
         value_for(key_id, dict_id, "key"),
         value_for(pass_id, dict_id, "pass"),
         *stop_unless(key),
-        if_value(has_input, message, True),
+        # An empty Text still "has any value", so look for a character instead.
+        match(has_text, r"\S", message),
+        if_value(has_input, output(has_text, "Matches"), True),
         match(credential_id, FILTER["credential"], message),
         if_value(is_credential, output(credential_id, "Matches"), True),
         action("exit"),

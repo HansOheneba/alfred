@@ -12,7 +12,8 @@ const committed = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) 
 
 /** The Shortcut's steps, in order, on the patterns it was built with. */
 function onThePhone(filter: Filter, text: string): { send: "ping" } | { send: "text"; text: string } | { send: "nothing" } {
-  if (!text) return { send: "ping" };
+  // An empty Text still "has any value" in Shortcuts, so the shortcut looks for a character.
+  if (!/\S/.test(text)) return { send: "ping" };
   if (new RegExp(filter.credential, "i").test(text)) return { send: "nothing" };
   if (!new RegExp(filter.payment, "i").test(text)) return { send: "nothing" };
   return { send: "text", text: text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement) };
@@ -40,6 +41,7 @@ describe("the Shortcut's filter", () => {
 
   it("sends the empty ping when the automation gives it nothing", () => {
     expect(onThePhone(committed, "")).toEqual({ send: "ping" });
+    expect(onThePhone(committed, " \n")).toEqual({ send: "ping" });
   });
 
   // iOS Shortcuts runs these patterns with ICU (NSRegularExpression), as macOS does.
@@ -85,7 +87,8 @@ describe("the built Shortcut", () => {
       "documentpicker.save", "downloadurl", "openurl", "openurl", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
-      "text.match", "exit", "text.match", "exit", "text.replace", "format.date", "downloadurl",
+      // A message with text: drop codes and non-payments, mask, post. No text: the empty ping.
+      "text.match", "text.match", "exit", "text.match", "exit", "text.replace", "format.date", "downloadurl",
       "downloadurl",
     ]);
   });
@@ -154,7 +157,7 @@ describe("the built Shortcut", () => {
 
   it("runs the committed patterns and posts JSON to staging by default", () => {
     const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
-    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", SWITCH, committed.credential, committed.payment]);
+    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", SWITCH, "\\S", committed.credential, committed.payment]);
     expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
     const [link, text, ping] = params.filter((item) => "WFURL" in item);
     for (const post of [link, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
@@ -166,6 +169,16 @@ describe("the built Shortcut", () => {
     expect(headers(text)).not.toContain("x-alfred-link");
     expect(ping).not.toHaveProperty("WFHTTPBodyType");
     expect(headers(ping)).not.toContain("x-alfred-link");
+  });
+
+  it("sends the empty ping when the input has no character, since an empty Text still has a value", () => {
+    const actions = built().WFWorkflowActions;
+    const hasText = actions.findIndex((item) => item.WFWorkflowActionParameters.WFMatchTextPattern === "\\S");
+    expect(actions[hasText + 1].WFWorkflowActionParameters).toMatchObject({
+      WFControlFlowMode: 0,
+      WFCondition: 100,
+      WFInput: { Variable: { Value: { OutputName: "Matches", OutputUUID: actions[hasText].WFWorkflowActionParameters.UUID } } },
+    });
   });
 
   it("opens Alfred again after linking, with the staging pass in the address only when there is one", () => {
