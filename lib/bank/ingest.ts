@@ -139,10 +139,8 @@ async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: 
   return match?.transactionId ?? null;
 }
 
-function classify(parsed: ParsedBankMessage, names: string[], suffixes: string[]) {
+function classify(parsed: ParsedBankMessage, names: string[]) {
   if (isOwnName(`${parsed.counterparty} ${withoutRecipient(parsed.reference)}`, names)) return { kind: "transfer_own", status: "transfer" } as const;
-  // The other side is one of the person's own accounts by its number, even before that account's own text arrives.
-  if (namedAccountSuffixes(parsed).some((suffix) => suffixes.includes(suffix))) return { kind: "transfer_own", status: "transfer" } as const;
   if (parsed.direction === "in" && /\bloan\b/i.test(parsed.counterparty)) return { kind: "loan_in", status: "loan" } as const;
   // Loading the person's own prepaid card moves their own money; the card's spending is what counts.
   if (parsed.direction === "in" && /\bprepaid card top-?up\b/i.test(parsed.counterparty)) return { kind: "transfer_own", status: "transfer" } as const;
@@ -196,7 +194,7 @@ export async function previewBankText(
   const [movement] = parseBankText(text, { now: options.receivedAt ?? deps.now, timeZone: profile.timezone, loose: false });
   if (!movement) return { read: false, reason: "unread" };
   if (movement.hold) return { read: true, movement, type: "card_hold", status: "pending" };
-  const { kind } = classify(movement, await deps.bank.accountNames(profile.profileId), await deps.bank.ownAccountSuffixes(profile.profileId));
+  const { kind } = classify(movement, await deps.bank.accountNames(profile.profileId));
   if (kind === "transfer_own") return { read: true, movement, type: "own_transfer", status: "would_log" };
   if (kind !== "payment") return { read: true, movement, type: "payment", status: "would_log" };
   const rule = learnable(movement.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(movement.counterparty)) : null;
@@ -218,7 +216,6 @@ export async function ingestPreparedBankText(
   const { parsed, readBy } = prepared;
   const categories = await readCategories(deps.ledger, profile.profileId);
   const names = await deps.bank.accountNames(profile.profileId);
-  const suffixes = await deps.bank.ownAccountSuffixes(profile.profileId);
   const ignored = await deps.bank.ignoredAccounts(profile.profileId);
   const outcomes: IngestOutcome[] = [];
   const durableMessageIds: string[] = [];
@@ -228,7 +225,7 @@ export async function ingestPreparedBankText(
     // Texts from an account that isn't the person's money, like a parent's they manage, are left out entirely.
     const account = accountOf(item.raw);
     if (account && ignored.includes(account)) continue;
-    const { kind, status } = classify(item, names, suffixes);
+    const { kind, status } = classify(item, names);
     const stored = await deps.bank.insertMessage({
       ownerId: profile.profileId,
       source: item.source,
@@ -834,6 +831,13 @@ function baseQuestion(
     return message.direction === "in"
       ? `${money} came in from ${who} · ${when}. That looks like you. Was it your own money moving from another account, or something else?`
       : `${money} went to ${who} · ${when}. That looks like you. Was it a transfer to your own account, or something else?`;
+  }
+  // A last-4 match can't tell the person's own account from a stranger's, so always ask.
+  const [suffix] = namedAccountSuffixes(message);
+  if (suffix) {
+    return message.direction === "in"
+      ? `${money} came in from the account ending ${suffix} · ${when}. Was it from yourself or someone else?`
+      : `${money} went to the account ending ${suffix} · ${when}. Was it to yourself or someone else?`;
   }
   const payee = classifyPayee(message.counterparty);
   if (payee.kind === "channel") {

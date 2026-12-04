@@ -75,8 +75,6 @@ export interface BankStore {
   getRule(ownerId: string, payeeKey: string): Promise<PayeeRule | null>;
   saveRule(ownerId: string, rule: PayeeRule): Promise<void>;
   accountNames(ownerId: string): Promise<string[]>;
-  /** Last four digits of the person's own accounts, from the accounts they've linked to their texts. */
-  ownAccountSuffixes(ownerId: string): Promise<string[]>;
   /** Remembers another name on the person's own accounts. */
   addAccountName(ownerId: string, name: string): Promise<void>;
   /** Last digits of accounts whose texts aren't the person's money, from their notebook. */
@@ -280,16 +278,6 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
       const rows = await query<{ account_names: string }>(settings, "select account_names from public.profiles where id = $1::uuid", [ownerId]);
       return splitNames(rows[0]?.account_names ?? "");
     },
-    async ownAccountSuffixes(ownerId) {
-      const rows = await query<{ suffix: string }>(
-        settings,
-        `select distinct right(binding->>'accountSuffix', 4) as suffix from public.account_rule_states s
-          cross join lateral jsonb_array_elements(coalesce(s.state->'bindings', '[]'::jsonb)) binding
-         where s.owner_id = $1::uuid and (binding->>'active')::boolean and binding->>'accountSuffix' ~ '^[0-9]{4,}$'`,
-        [ownerId],
-      );
-      return rows.map((row) => row.suffix);
-    },
     async deleteRule(ownerId, payeeKey) {
       await query(settings, "delete from public.payee_rules where owner_id = $1::uuid and payee_key = $2", [ownerId, payeeKey]);
     },
@@ -371,7 +359,6 @@ export class MemoryBankStore implements BankStore {
   messages: (BankMessage & { textHash: string })[] = [];
   rules = new Map<string, PayeeRule>();
   names: string[] = [];
-  suffixes: string[] = [];
   /** The person's notebook, whose account notes say which accounts to ignore. */
   notebook: MemoryNotebookStore | null = null;
   undo: { changes: LabelChange[]; at: Date } | null = null;
@@ -433,9 +420,6 @@ export class MemoryBankStore implements BankStore {
   }
   async accountNames() {
     return this.names;
-  }
-  async ownAccountSuffixes() {
-    return this.suffixes;
   }
   async addAccountName(_ownerId: string, name: string) {
     if (!this.names.some((item) => item.toLowerCase() === name.toLowerCase())) this.names.push(name);

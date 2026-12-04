@@ -18,6 +18,8 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { newIngestToken } from "@/lib/bank/store";
+import { labelQuestion } from "@/lib/bank/ingest";
+import { parseBankText } from "@/lib/bank/parse";
 import { ingestBankMessages } from "@/lib/bank/service";
 import { transferProvider } from "@/lib/account-rules/types";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
@@ -258,16 +260,20 @@ describe("money moving between the person's own accounts", () => {
     }
   });
 
-  it("treats one side alone as a transfer when it names the person's own account", async () => {
-    await live(absaToMomo.out, "2026-12-04T09:00:00Z");
-    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", kind: "transfer_own", status: "transfer" })]);
-    expect(await counted()).toEqual([]);
-  });
-
-  it("asks about a payment to someone else's number instead of calling it a transfer", async () => {
-    await live("Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051", "2026-12-04T09:00:00Z");
-    expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
-  });
+  // A stranger's number can end in the same four digits as the person's own, so the match alone never decides.
+  for (const [name, text] of [
+    ["the person's own MoMo number", absaToMomo.out],
+    ["someone else's number", "Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051"],
+  ] as const) {
+    it(`asks yourself-or-someone-else when one side alone goes to ${name}`, async () => {
+      await live(text, "2026-12-04T09:00:00Z");
+      expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
+      expect(await counted()).toEqual([]);
+      const [parsed] = parseBankText(text, { now: new Date("2026-12-04T09:00:00Z"), timeZone: "UTC" });
+      const question = labelQuestion({ ...parsed, id: "q", ownerId: OWNER, currency: "GHS", kind: "payment", status: "needs_label", readBy: "rules" } as unknown as Parameters<typeof labelQuestion>[0], "UTC");
+      expect(question).toMatch(/went to the account ending \d{4} .*Was it to yourself or someone else\?$/);
+    });
+  }
 
   it("never pairs two sides on equal amounts alone", async () => {
     await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
