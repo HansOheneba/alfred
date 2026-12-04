@@ -82,3 +82,13 @@ export function screenSmsText(text: string): SmsScreen {
   if (!phrase) return { kind: "dropped", reason: "no_payment_phrase" };
   return { kind: "payment", text: maskLongDigits(text), phrase: phrase.id };
 }
+
+/** The patterns the Shortcut runs, written to shortcuts/sms-filter.json by scripts/export-sms-filter.ts. */
+export function shortcutFilter() {
+  return {
+    credential: CREDENTIAL_PATTERN,
+    payment: PAYMENT_PATTERN,
+    mask: LONG_DIGITS,
+    phrases: PAYMENT_PHRASES.map(({ id, coverage }) => ({ id, coverage })),
+  };
+}

@@ -1,0 +1,98 @@
+{
+  "credential": "\\b(?:OTP|one[- ]?time|verification|verify|passcode|password|PIN)\\b|\\b(?:security|access|auth\\w*|confirmation|login|reset|sign[- ]?in|your)\\s+code\\b|\\bcode\\s*(?:is|:)",
+  "payment": "(?:Payment made for (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:Payment received for (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:Payment for (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*to\\b)|(?:Your payment of (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+to\\b)|(?:(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+has been (?:debited|credited)\\b)|(?:Transfer of (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+from your account)|(?:Transaction of (?:[A-Z]{3}\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+equivalent to\\s+)?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+earmarked)|(?:(?:debited with\\s+amount|credited with an amount) of\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:GHANA CEDIS|GHS))|(?:card has been debited\\s*(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+was deposited into your Hubtel wallet)|(?:(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+was withdrawn from your Hubtel wallet)|(?:has sent you (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\b(?:refund(?:ed)?|revers(?:al|ed))\\b(?:(?!bal)[\\s\\S]){0,60}?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?|(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?(?:(?!bal)[\\s\\S]){0,60}?\\b(?:refunded|reversed|reversal|refund)\\b)|(?:(?:has been|was) (?:credited|debited) with (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\b(?:Credit|Debit) Alert\\b(?:(?!bal)[\\s\\S]){0,80}?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\bAmt\\s*[:.]?\\s*(?:(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?|\\d[\\d,]*(?:\\.\\d+)?\\s*(?:GHS|GHC)))|(?:\\bAcct\\b(?:(?!bal)[\\s\\S]){0,80}?\\b(?:debited|credited|Dr|Cr)\\b(?:(?!bal)[\\s\\S]){0,40}?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\btransfer of (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\bcash (?:out|in)\\b(?:(?!bal)[\\s\\S]){0,30}?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\b(?:withdrawal|deposit)\\b(?:(?!bal)[\\s\\S]){0,30}?(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:\\bYou have (?:received|sent|paid|bought|withdrawn|deposited) (?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?)|(?:(?:GHS|GHC|GH₵|GH¢|CEDIS?)\\s*:?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s+(?:sent to|received from|paid to|transferred to)\\b)",
+  "mask": {
+    "pattern": "(?<![\\d.,])(?<!(?:GHS|GHC|GH₵|GH¢|USD|transaction id|txn ?id|trans id)[\\s:.#]{0,3})\\d{2,}(\\d{4})(?![\\d,]|\\.\\d)",
+    "replacement": "****$1"
+  },
+  "phrases": [
+    {
+      "id": "momo-payment-made",
+      "coverage": "tested"
+    },
+    {
+      "id": "momo-payment-received",
+      "coverage": "tested"
+    },
+    {
+      "id": "momo-payment-for",
+      "coverage": "tested"
+    },
+    {
+      "id": "momo-payment-completed",
+      "coverage": "tested"
+    },
+    {
+      "id": "absa-debited-credited",
+      "coverage": "tested"
+    },
+    {
+      "id": "absa-transfer",
+      "coverage": "tested"
+    },
+    {
+      "id": "absa-card-hold",
+      "coverage": "tested"
+    },
+    {
+      "id": "gcb-prepaid-card",
+      "coverage": "tested"
+    },
+    {
+      "id": "gcb-visa-card",
+      "coverage": "tested"
+    },
+    {
+      "id": "hubtel-deposited",
+      "coverage": "tested"
+    },
+    {
+      "id": "hubtel-withdrawn",
+      "coverage": "tested"
+    },
+    {
+      "id": "hubtel-sent-you",
+      "coverage": "tested"
+    },
+    {
+      "id": "refund-reversal",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "credited-debited-with",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "credit-debit-alert",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "amt",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "acct-debited-credited",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "transfer-of",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "cash-out-in",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "withdrawal-deposit",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "you-have",
+      "coverage": "best_effort"
+    },
+    {
+      "id": "amount-sent",
+      "coverage": "best_effort"
+    }
+  ]
+}
