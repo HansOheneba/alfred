@@ -25,6 +25,8 @@ export type IngestDeps = {
   people?: PeopleStore | null;
   /** Reads texts from banks Alfred has no rules for. Without it, those texts are left out. */
   readUnknown?: UnknownTextReader | null;
+  /** Web chat: whether "Always for …" was on. An answer files once unless it was; unset keeps learning from answers. */
+  remember?: boolean;
 };
 
 export type IngestOutcome = {
@@ -637,7 +639,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
     change.transactionIds.push(id);
     // Someone who pays for other people may send money for other reasons too, so only a sender paying their own share is learned.
-    const remembers = options.learn !== false && !via && learnable(message.counterparty) && !looksLikeOwner(message.counterparty, profile.preferredName);
+    const remembers = options.learn !== false && deps.remember !== false && !via && learnable(message.counterparty) && !looksLikeOwner(message.counterparty, profile.preferredName);
     if (remembers) {
       const key = payeeKey(message.counterparty);
       change.rule = { payeeKey: key, previous: await deps.bank.getRule(profile.profileId, key) };
@@ -681,7 +683,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     change.transactionIds.push(feeId);
   }
   const changes = [change];
-  const remembers = options.learn !== false && learnable(message.counterparty) && !VAGUE.has(category) && !looksLikeOwner(message.counterparty, profile.preferredName);
+  const remembers = options.learn !== false && deps.remember !== false && learnable(message.counterparty) && !VAGUE.has(category) && !looksLikeOwner(message.counterparty, profile.preferredName);
   let alsoFiled = 0;
   if (remembers) {
     const key = payeeKey(message.counterparty);

@@ -229,7 +229,7 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
     const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
     if (!profile) return Response.json({ ok: false, text: "Your profile is not ready yet." }, { status: 500 });
     const turn = text.success
-      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic }
+      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic, ...(text.data.remember ? { remember: text.data.remember } : {}) }
       : decision.success
         ? { decision: decision.data.decision, actionId: decision.data.actionId, clientId: decision.data.clientId }
         : choice.success

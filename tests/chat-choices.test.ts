@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { chatChoices } from "@/lib/accounts/chat-choices";
-import { chatChoiceSchema } from "@/lib/accounts/chat-request";
+import { chatChoiceSchema, chatTextSchema } from "@/lib/accounts/chat-request";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { ingestBankText } from "@/lib/bank/ingest";
 import { askNext, chooseLabel, currentQuestion } from "@/lib/bank/reply";
@@ -195,5 +195,23 @@ describe("Always for this payee in the web chat", () => {
     const result = await handleProfileTurn(owner, { choice: transport, clientId: "synthetic-remember-on", remember: true }, deps);
     expect(result.text).toContain("I'll file Ellen Ohenewa Obeng-Darko as Transport from now on.");
     expect(await bank.getRule(owner.profileId, "ellen ohenewa obeng darko")).toMatchObject({ category: "Transport" });
+  });
+});
+
+describe("Always for this payee when the answer is typed", () => {
+  it.each([[false, null], [true, "Transport"]] as const)("remember %s: files the typed answer, and remembers only when switched on", async (remember, rule) => {
+    const { deps, owner, bank, store } = await webSetup();
+    // The model reads "Transport" as the answer to the question just asked.
+    const interpret = vi.fn(async (request: { waiting?: { current?: unknown } }) => ({ type: "label_payments", answers: [{ items: [request.waiting!.current], action: "category", category: "Transport", description: "" }] }));
+    deps.interpret = interpret as unknown as StudioDeps["interpret"];
+    const result = await handleProfileTurn(owner, { text: "Transport", clientId: `synthetic-typed-${remember}`, ...(remember ? { remember: true as const } : {}) }, deps);
+    expect(interpret).toHaveBeenCalledTimes(1);
+    expect((await store.listTransactions(owner.profileId)).filter((item) => item.category === "Transport")).toHaveLength(1);
+    expect(result.text.includes("from now on")).toBe(remember);
+    expect((await bank.getRule(owner.profileId, "ellen ohenewa obeng darko"))?.category ?? null).toBe(rule);
+  });
+
+  it("accepts the switch with a typed answer", () => {
+    expect(chatTextSchema.safeParse({ text: "Transport", clientId: "6f1b2c3d-4444-4444-8444-000000000003", remember: true }).success).toBe(true);
   });
 });

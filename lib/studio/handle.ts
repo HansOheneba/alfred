@@ -109,7 +109,7 @@ export async function handleStudioTurn(input: StudioTurn, deps: StudioDeps): Pro
 export async function handleProfileTurn(
   profile: UserProfile,
   input:
-    | { text: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean }
+    | { text: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean; remember?: true }
     | { decision: "confirm" | "cancel"; actionId: string; clientId?: string }
     | { choice: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; remember?: true },
   deps: StudioDeps,
@@ -177,7 +177,9 @@ export async function handleProfileTurn(
     sorting: deps.sorting ?? null,
     progress: stepper(deps.progress),
   };
-  const labelling = ingestFor(deps, now);
+  // Chat answers file once unless "Always for …" was switched on.
+  ctx.rememberPayee = "remember" in input && input.remember === true;
+  const labelling = ingestFor(deps, now, ctx.rememberPayee);
   ctx.labelPayments = labelling ? proposedLabelApplier(labelling, profile) : null;
 
   let result: StudioResult;
@@ -291,9 +293,9 @@ async function answerText(
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
 }
 
-function ingestFor(deps: StudioDeps, now: Date): IngestDeps | null {
+function ingestFor(deps: StudioDeps, now: Date, remember = false): IngestDeps | null {
   return deps.bank
-    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
+    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, remember }
     : null;
 }
 
@@ -302,7 +304,7 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const merchant = parseMerchantChoice(choice);
   if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
   ctx.progress?.("Filing that payment");
-  const ingest = ingestFor(deps, ctx.now);
+  const ingest = ingestFor(deps, ctx.now, remember);
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
