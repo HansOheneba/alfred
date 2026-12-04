@@ -173,3 +173,27 @@ describe("payment-choice financial outcomes", () => {
     expect(interpret).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Always for this payee in the web chat", () => {
+  it("names the payee on the category taps the switch can remember", async () => {
+    const { ingest, owner } = await setup();
+    await askNext(ingest, owner);
+    const choices = chatChoices((await currentQuestion(ingest, owner))?.buttons).flat();
+    expect(choices.find((choice) => choice.label === "Transport")?.remember).toBe("Ellen Ohenewa Obeng-Darko");
+  });
+
+  it("files the payment once when the switch is off", async () => {
+    const { deps, owner, bank, transport } = await webSetup();
+    const result = await handleProfileTurn(owner, { choice: transport, clientId: "synthetic-remember-off" }, deps);
+    expect(result.text).not.toContain("from now on");
+    expect(await bank.getRule(owner.profileId, "ellen ohenewa obeng darko")).toBeNull();
+  });
+
+  it("remembers the payee when the switch is on", async () => {
+    const { deps, owner, bank, transport } = await webSetup();
+    expect(chatChoiceSchema.safeParse({ choice: transport, clientId: "6f1b2c3d-4444-4444-8444-000000000002", remember: true }).success).toBe(true);
+    const result = await handleProfileTurn(owner, { choice: transport, clientId: "synthetic-remember-on", remember: true }, deps);
+    expect(result.text).toContain("I'll file Ellen Ohenewa Obeng-Darko as Transport from now on.");
+    expect(await bank.getRule(owner.profileId, "ellen ohenewa obeng darko")).toMatchObject({ category: "Transport" });
+  });
+});

@@ -35,5 +35,7 @@ export const chatChoiceSchema = z
       .or(z.string().regex(/^m:[A-Za-z0-9_-]{1,80}:(?:\*|[\p{L}\p{N}][\p{L}\p{N} &'’().,/-]{0,39})$/iu)),
     clientId,
     replyToPayment,
+    /** The "Always for …" switch was on: remember this answer for the payee. */
+    remember: z.literal(true).optional(),
   })
   .strict();

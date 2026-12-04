@@ -1,7 +1,7 @@
 import { LIMITS } from "@/lib/config";
 
 /** A button that sends a callback to Alfred, or one that opens a link. */
-export type InlineButton = { text: string; callbackData: string; url?: undefined } | { text: string; url: string; callbackData?: undefined };
+export type InlineButton = { text: string; callbackData: string; url?: undefined; /** Web chat only: the payee this answer can be remembered for. */ remember?: string } | { text: string; url: string; callbackData?: undefined };
 
 export type TelegramSender = {
   /** Buttons in one row, or several rows when given as nested arrays. */

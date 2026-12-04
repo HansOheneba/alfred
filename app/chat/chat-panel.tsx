@@ -865,7 +865,7 @@ export function ChatPanel({
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
-                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
+                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item, remember) => void send({ choice: item.choice, ...(remember ? { remember: true } : {}) }, item.label)} /> : null}
                   </div>
                 </article>
               ) : (
@@ -978,15 +978,24 @@ function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatCho
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
 }
 
-function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
+function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoose: (item: Extract<ChatChoice, { choice: string }>, remember: boolean) => void }) {
   const items = choices.flat();
+  const payee = items.find((item) => item.choice !== undefined && item.remember)?.remember;
+  const [always, setAlways] = useState(false);
   return (
     <div className="alfred-chat-answers" role="group" aria-label="Answer Alfred's question">
       <div className="alfred-chat-answers-chips">
         {items.map((item, index) => item.href !== undefined
           ? <Link key={`${item.href}:${index}`} className="alfred-chat-answer-chip" href={item.href}>{item.label} <span aria-hidden="true">↗</span></Link>
-          : <button key={`${item.choice}:${index}`} className="alfred-chat-answer-chip" type="button" data-kind={suggestedChoice(item) ? "suggested" : undefined} onClick={() => onChoose(item)}>{item.label}</button>)}
+          : <button key={`${item.choice}:${index}`} className="alfred-chat-answer-chip" type="button" data-kind={suggestedChoice(item) ? "suggested" : undefined} onClick={() => onChoose(item, always && item.remember !== undefined)}>{item.label}</button>)}
       </div>
+      {payee ? (
+        <div className="alfred-chat-remember">
+          <span id="alfred-chat-remember-title" className="alfred-chat-remember-title">Always for {payee}</span>
+          <span id="alfred-chat-remember-detail" className="alfred-chat-remember-detail">Next time, no question</span>
+          <button type="button" role="switch" aria-checked={always} aria-labelledby="alfred-chat-remember-title" aria-describedby="alfred-chat-remember-detail" className="alfred-chat-remember-switch" onClick={() => setAlways(!always)}><span aria-hidden="true" /></button>
+        </div>
+      ) : null}
     </div>
   );
 }

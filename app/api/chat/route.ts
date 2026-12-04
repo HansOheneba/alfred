@@ -233,7 +233,7 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
       : decision.success
         ? { decision: decision.data.decision, actionId: decision.data.actionId, clientId: decision.data.clientId }
         : choice.success
-          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment }
+          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment, ...(choice.data.remember ? { remember: choice.data.remember } : {}) }
           : null;
     if (!turn) return Response.json({ ok: false, text: "Send a text message." }, { status: 400 });
     // A usual spend tapped on the check-in or its notification always gets a Confirm card.
