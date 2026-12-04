@@ -85,7 +85,10 @@ describe("notification API authorization and private responses",()=>{
  it("subscription operations derive ownership and do not send a notification",async()=>{
   const subscription={endpoint:"https://fcm.googleapis.com/fcm/send/fixture",keys:{p256dh:"fixture",auth:"fixture"}};
   expect(await (await POST(request("/api/notifications/subscriptions","POST",subscription))).json()).toEqual({ok:true,deviceId:"device"});
-  expect(mocks.subscribe).toHaveBeenCalledWith(ownerId,subscription);expect(mocks.dispatch).not.toHaveBeenCalled();
+  expect(mocks.subscribe).toHaveBeenCalledWith(ownerId,subscription,"other");expect(mocks.dispatch).not.toHaveBeenCalled();
+  // The phone is read from the browser that subscribed, for the team's announcements.
+  const fromIphone=request("/api/notifications/subscriptions","POST",subscription);fromIphone.headers.set("user-agent","Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
+  await POST(fromIphone);expect(mocks.subscribe).toHaveBeenLastCalledWith(ownerId,subscription,"iphone");
   const id="00000000-0000-4000-8000-000000000010";
   expect((await DELETE(request("/api/notifications/subscriptions","DELETE",{id}))).status).toBe(200);expect(mocks.unsubscribe).toHaveBeenCalledWith(ownerId,{id});
  });

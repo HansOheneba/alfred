@@ -38,7 +38,11 @@ export type ChatMessageRecord = {
   weekly?: WeeklyNote;
   /** "Something new": Alfred telling them about a feature, with Set it up and Not now under it. */
   announcement?: AnnouncementId;
+  /** An announcement the team sent from the back office: its title over the message, in a card. */
+  teamAnnouncement?: TeamAnnouncementNote;
 };
+
+export type TeamAnnouncementNote = { title: string };
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
 

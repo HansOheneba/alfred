@@ -48,6 +48,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.announcement ? { announcement: { id: message.announcement, open: announcementsOpen.has(message.announcement) } } : {}),
+    ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
   };
 }
 

@@ -3,9 +3,13 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { loadPersonReach, sendAnnouncement } from "@/lib/backoffice/announcements";
+import { BODY_MAX, TITLE_MAX, type PersonReach } from "@/lib/backoffice/audience";
 import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
-import { DATA_SOURCES } from "@/lib/backoffice/source";
+import { DATA_SOURCES, SOURCES } from "@/lib/backoffice/sources";
 import * as team from "@/lib/backoffice/team-action";
+import { logError } from "@/lib/log";
+import { teamGate } from "@/lib/waitlist/team-gate";
 
 /**
  * The back office's buttons. Each one checks the team gate itself and logs who pressed it.
@@ -93,4 +97,29 @@ export async function addFeedbackNote(from: unknown, feedbackId: unknown, body: 
 export async function setMonthlyLimit(from: unknown, usd: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, limit]).safeParse([from, usd]);
   return parsed.success ? done(team.setMonthlyLimit(...parsed.data)) : invalid;
+}
+
+/** What the team typed in New announcement. One person needs an email that looks like one. */
+const draft = z.discriminatedUnion("audience", [
+  z.object({ audience: z.enum(["everyone", "iphone", "android"]) }),
+  z.object({ audience: z.literal("person"), email: typedEmail }),
+]).and(z.object({ title: z.string().trim().min(1).max(TITLE_MAX), body: z.string().trim().min(1).max(BODY_MAX) }));
+
+export async function announce(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, draft]).safeParse([from, value]);
+  return parsed.success ? done(sendAnnouncement(...parsed.data)) : invalid;
+}
+
+/** The phones One person would reach, for the line beside Send. Only a team member gets an answer. */
+export async function personReach(from: unknown, value: unknown): Promise<PersonReach | null> {
+  const parsed = z.tuple([source, typedEmail]).safeParse([from, value]);
+  if (!parsed.success) return null;
+  try {
+    if ((await teamGate()).kind !== "member") return null;
+    const target = SOURCES[parsed.data[0]]();
+    return target ? await loadPersonReach(target.settings, parsed.data[1]) : null;
+  } catch (error) {
+    logError("team_person_reach", error);
+    return null;
+  }
 }

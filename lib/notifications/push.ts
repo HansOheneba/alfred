@@ -216,6 +216,34 @@ export async function sendBudgetAlertPush(subscription: PushSubscriptionRecord, 
   return sendPlainPush(subscription, config, () => budgetAlertPayload(text, budgetId), { TTL: "43200", Urgency: "normal" }, fetcher);
 }
 
+/** The team's announcement: its title and message, as the team wrote them. Tapping opens Chat, where the same card waits. */
+export type AnnouncementPush = { id: string; title: string; text: string };
+
+/**
+ * Sent as a "message" so a phone still on an older worker shows it as Alfred's message and
+ * opens Chat; a current worker reads `announcement` and shows the team's own title.
+ */
+export function announcementPayload({ id, title, text }: AnnouncementPush) {
+  const cleanTitle = title.trim(), cleanText = text.replace(/\s+/g, " ").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error("Invalid announcement id.");
+  if (!cleanTitle || cleanTitle.length > 80 || CONTROL_CHARACTERS.test(cleanTitle)) throw new Error("Invalid announcement title.");
+  if (!cleanText || cleanText.length > 400 || CONTROL_CHARACTERS.test(cleanText)) throw new Error("Invalid announcement text.");
+  const tag = `alfred-announcement-${id}`;
+  return {
+    web_push: 8030,
+    kind: "message" as const,
+    // Older workers drop a message text over 180 and say "Alfred sent you a message" instead.
+    message: { id, ...(cleanText.length <= 180 ? { text: cleanText } : {}) },
+    announcement: { title: cleanTitle, text: cleanText },
+    notification: { title: cleanTitle, body: cleanText, navigate: DASHBOARD_URL + "/chat", silent: false, tag },
+  };
+}
+
+/** Kept for a day, so a phone that's off when it goes still gets it. */
+export async function sendAnnouncementPush(subscription: PushSubscriptionRecord, config: PushConfiguration, announcement: AnnouncementPush, fetcher: PushFetcher = fetch): Promise<Response> {
+  return sendPlainPush(subscription, config, () => announcementPayload(announcement), { TTL: "86400", Urgency: "normal" }, fetcher);
+}
+
 async function sendPlainPush(subscription: PushSubscriptionRecord, config: PushConfiguration, payload: () => object, headers: Record<string, string>, fetcher: PushFetcher): Promise<Response> {
   let auth: string, body: Bytes;
   try { auth = await authorization(subscription.endpoint, config); } catch { throw new PushFailure("authorization"); }

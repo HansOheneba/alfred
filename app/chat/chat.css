@@ -478,3 +478,9 @@
 .alfred-chat-remember-switch[aria-checked="true"] > span { background: var(--accent); box-shadow: none; }
 .alfred-chat-remember-switch[aria-checked="true"] > span::after { left: 21px; }
 .alfred-chat-remember-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* An announcement from the team, from Figma "Row · alfred · announcement": a purple card with New, the title and the message. */
+.alfred-production-chat-announcement { box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: min(284px, 100%); padding: 16px; border-radius: 20px; background: var(--hero); color: var(--hero-ink); }
+.alfred-production-chat-announcementPill { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 510; }
+.alfred-production-chat-announcement > h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 590; letter-spacing: -.1px; overflow-wrap: anywhere; }
+.alfred-production-chat-announcement > p { margin: 0; font-size: 14px; line-height: 20px; letter-spacing: -.1px; white-space: pre-wrap; overflow-wrap: anywhere; }
