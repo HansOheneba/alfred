@@ -4,6 +4,7 @@ import { query } from "@/lib/supabase/connection";
 import { validateSubscription, type QueuedPushKind, type PushSubscriptionRecord } from "./push";
 import { paymentPushDetails, type PaymentPushContext } from "./payment-copy";
 import { paymentTargetId } from "./payment-target";
+import type { PushPlatform } from "./platform";
 import { loadOwnTransferNotice } from "@/lib/bank/own-transfers";
 
 export type NotificationPreferences = {
@@ -109,13 +110,13 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
       const rows=await execute<{id:string;created_at:Date|string}>(settings,`select id::text,created_at from public.push_subscriptions where owner_id=$1::uuid and (expires_at is null or expires_at>now()) order by created_at`,[ownerId]);
       return rows.map(r=>({id:r.id,createdAt:date(r.created_at)!}));
     },
-    async subscribe(ownerId:string,input:unknown):Promise<string> {
+    async subscribe(ownerId:string,input:unknown,platform:PushPlatform="other"):Promise<string> {
       const subscription=await validateSubscription(input);
       const hash=createHash("sha256").update(subscription.endpoint).digest("hex");
-      const rows=await execute<{id:string}>(settings,`insert into public.push_subscriptions as s(owner_id,endpoint_hash,subscription,expires_at)
-        values($1::uuid,$2,$3::jsonb,$4::timestamptz)
-        on conflict(endpoint_hash) do update set subscription=excluded.subscription,expires_at=excluded.expires_at,updated_at=now()
-        where s.owner_id=excluded.owner_id returning id::text`,[ownerId,hash,JSON.stringify(subscription),subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null]);
+      const rows=await execute<{id:string}>(settings,`insert into public.push_subscriptions as s(owner_id,endpoint_hash,subscription,expires_at,platform)
+        values($1::uuid,$2,$3::jsonb,$4::timestamptz,$5)
+        on conflict(endpoint_hash) do update set subscription=excluded.subscription,expires_at=excluded.expires_at,platform=excluded.platform,updated_at=now()
+        where s.owner_id=excluded.owner_id returning id::text`,[ownerId,hash,JSON.stringify(subscription),subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,platform]);
       if(!rows[0]) throw Error("This browser subscription cannot be reassigned. Unsubscribe in the browser and enable it again.");
       return rows[0].id;
     },
