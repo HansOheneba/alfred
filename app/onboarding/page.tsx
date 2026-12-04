@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
+import { nearbyCurrencies } from "@/lib/finance/nearby-currencies";
 import { loadOnboardingStatus } from "@/lib/onboarding/store";
 import { OnboardingFlow } from "./onboarding-flow";
 import "./onboarding.css";
@@ -31,5 +33,7 @@ async function SignedInOnboarding() {
   }
   const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
   if (status.onboarded) redirect("/chat");
-  return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim() || account.googleFirstName || ""} currency={account.profile.currency} />;
+  // Vercel names the country the connection comes from; elsewhere (local, other hosts) there's none and the defaults show.
+  const nearby = nearbyCurrencies((await headers()).get("x-vercel-ip-country"));
+  return <OnboardingFlow ownerId={account.userId} name={account.profile.preferredName.trim() || account.googleFirstName || ""} currency={account.profile.currency} nearby={nearby} />;
 }
