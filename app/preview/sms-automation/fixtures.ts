@@ -8,7 +8,7 @@ export function localAutomationPreviewAllowed(environment: Record<string, string
 
 export function paymentMentionPreviewCopies(): { knownCopy: string; unknownCopy: string; uncertainCopy: string; outgoingKnownCopy: string; outgoingUnknownCopy: string; outgoingUncertainCopy: string } {
   const fixture: MentionCandidate = {
-    id: "11111111-1111-4111-8111-111111111111", ownerId: "preview-owner", channel: "mac",
+    id: "11111111-1111-4111-8111-111111111111", ownerId: "preview-owner", channel: "shortcut",
     direction: "in", kind: "payment", amount: "250.00", currency: "GHS", counterparty: "Sample Sender",
     occurredAt: "2026-11-03T11:30:00.000Z", createdAt: "2026-11-03T11:30:00.000Z",
     status: "recorded", transactionId: "22222222-2222-4222-8222-222222222222", feeTransactionId: null, readBy: "rules",

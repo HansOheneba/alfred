@@ -16,7 +16,7 @@ const bankId = "11111111-1111-4111-8111-111111111111";
 type SampleState = "paired" | "candidate" | "incoming" | "outgoing" | "slow-history" | "retry-payment" | "proposal";
 
 /** Closed sample transport. No branch delegates to fetch, a real account, a
- * notification provider, classification storage or the Messages collector. */
+ * notification provider or classification storage. */
 export function createTransferChatSample(state: SampleState, ordinary?: PaymentQuestionSample) {
   const questionState = state === "slow-history" || state === "retry-payment" || state === "proposal" ? "incoming" : state;
   const transferState = state === "paired" ? "paired" : "candidate";

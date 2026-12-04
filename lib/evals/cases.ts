@@ -59,7 +59,7 @@ export const evalCaseSchema = z.object({
   now: z.string().datetime(),
   name: z.string().default("Hans"),
   setup: z.object({
-    /** Raw bank SMS, read the way the Mac collector would send them. */
+    /** Raw bank SMS, read the way the iPhone Shortcut sends them. */
     bankTexts: z.array(z.string()).default([]),
     payments: z.array(paymentSchema).default([]),
     /** A payment alert Alfred sent, asking what this payment was for. */

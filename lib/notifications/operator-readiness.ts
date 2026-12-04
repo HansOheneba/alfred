@@ -33,15 +33,10 @@ export function operatorEnvironment(env: PushEnvironment = process.env): Operato
   };
 }
 
-const requiredTables = ["notification_preferences", "push_subscriptions", "notification_deliveries", "bank_notice_receipts", "collector_event_receipts", "notification_recovery_health", "collector_health"];
+const requiredTables = ["notification_preferences", "push_subscriptions", "notification_deliveries", "bank_notice_receipts", "notification_recovery_health"];
 const requiredFunctions = [
   "public.alfred_notifications_schema_20261103_v1()",
   "public.alfred_record_bank_notice(uuid,uuid,text,text,boolean,text,uuid,boolean,jsonb)",
-  "public.alfred_claim_collector_event(uuid,text,text)",
-  "public.alfred_complete_collector_event(uuid,text,text,uuid,uuid[])",
-  "public.alfred_release_collector_event(uuid,text,text,uuid)",
-  "public.alfred_record_collector_health(uuid,uuid,text,integer,integer,integer,integer,integer,timestamp with time zone,timestamp with time zone)",
-  "public.alfred_forget_collector_health(uuid,uuid)",
   "public.alfred_record_bank_activity_notice(uuid,uuid,text,text,boolean,text,uuid,boolean,jsonb,jsonb)",
   "public.alfred_bank_notice_readiness(uuid,uuid,timestamp with time zone)",
 ];

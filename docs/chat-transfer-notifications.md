@@ -32,7 +32,7 @@ or account edits take precedence, and duplicate identities remain ambiguous.
 This compatibility fallback needs no database migration or repeat upload. It
 trusts archives validated and stored by the import pipeline; matching does not
 rebuild each archived ZIP or recheck every checksum. It cannot create a missing
-SMS leg or release a held collector alert.
+SMS leg.
 
 The owner-serialized ingest transaction stores both bank dispositions and the
 accounting transfer link together, with source fingerprints, revision checks

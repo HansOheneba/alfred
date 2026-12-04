@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MacAutomationCard } from "@/app/settings/bank-section";
 import { connectNotificationDevice, DiscreetNotificationPreview, EMPTY_NOTIFICATION_PREFERENCES, NotificationsSection, parseNotificationSettings, readNotificationSettings, type NotificationConnectionActions } from "@/app/settings/notifications-section";
 import { localAutomationPreviewAllowed, paymentMentionPreviewCopies } from "@/app/preview/sms-automation/fixtures";
 import { EMPTY_SAMPLE_REPLY, sampleReplyReducer, SmsAutomationPreview } from "@/app/preview/sms-automation/preview";
@@ -180,8 +179,6 @@ describe("clear inactive defaults and local preview", () => {
     expect(html).toContain("Demo · sample choices only. Nothing will be sent.");
     expect(html).toContain("not a bank confirmation");
     expect(html).not.toContain("payment has cleared");
-    expect(html).toContain("Managed on your Mac");
-    expect(html).toContain("Manage sync");
   });
   it("uses the real message builder to distinguish known purpose, missing purpose and uncertainty", () => {
     const copies = paymentMentionPreviewCopies();
@@ -196,16 +193,6 @@ describe("clear inactive defaults and local preview", () => {
     expect(copies.outgoingUnknownCopy).toContain("What was this for?");
     expect(copies.outgoingUncertainCopy).toMatch(/possible outgoing payment alert/);
     expect(copies.outgoingUncertainCopy.toLowerCase()).not.toMatch(/cleared|settled|filed under/);
-  });
-  it("does not present a forwarding key or browser choice as Mac installation or delivery", () => {
-    const html = renderToStaticMarkup(createElement(MacAutomationCard));
-    expect(html).toContain("cannot verify that it is installed, running or delivering");
-    expect(html).toContain("GCB, generic MTN/Telecel and Achieve are not included");
-    expect(html).toContain("Messages from before your first Start stay out");
-    expect(html).toContain("catches up on eligible alerts received while paused");
-    expect(html).toContain("without a new chat announcement");
-    expect(html).toContain("Forwarded alerts are stored in Alfred");
-    expect(html).toContain("Unfamiliar alerts may be processed by its AI provider");
   });
 });
 

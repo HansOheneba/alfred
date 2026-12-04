@@ -2,7 +2,6 @@ import { after } from "next/server";
 
 import { announceWhenQuiet, ingestBankMessages, ownerForToken } from "@/lib/bank/service";
 import { deliverBankAutomation } from "@/lib/bank/automation";
-import { collectorExpectedOwner, createCollectorReceiptStore, readCollectorSubmission, storedCollectorReceipt, type CollectorEnvelope } from "@/lib/bank/collector-receipts";
 import { LIMITS } from "@/lib/config";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
@@ -19,7 +18,7 @@ const TEXT_KEYS = ["text", "content", "message", "body", "msg", "sms"];
 const SENDER_KEYS = ["sender", "from", "address"];
 const LOGGED_KEYS = new Set([...TEXT_KEYS, ...SENDER_KEYS, "source", "receivedat"]);
 
-type Forwarded = { text: string; sender: string | null; source: "shortcut" | "mac"; receivedAt?: Date; jsonKeys?: string };
+type Forwarded = { text: string; sender: string | null; source: "shortcut"; receivedAt?: Date; jsonKeys?: string };
 
 class ForwardedBodyError extends Error {
   constructor(readonly reason: "too_large" | "complex_body" | "unreadable_body", readonly status: number) {
@@ -92,7 +91,7 @@ function receivedAt(value: unknown, now: number): Date | undefined {
   if (typeof value !== "string") return undefined;
   const date = new Date(value);
   const time = date.getTime();
-  // A relayed text can be a few weeks old after the Mac was off; never in the future.
+  // Never in the future, and never older than a delayed Shortcut retry could be.
   return Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 45 * 86_400_000 ? date : undefined;
 }
 
@@ -118,7 +117,7 @@ function readForwarded(raw: string, contentType: string): Forwarded {
   return {
     text: pick(record, TEXT_KEYS).trim().slice(0, MAX_TEXT),
     sender: pick(record, SENDER_KEYS).trim().slice(0, 80) || null,
-    source: record.source === "mac" ? "mac" : "shortcut",
+    source: "shortcut",
     receivedAt: receivedAt(record.receivedAt, Date.now()),
     jsonKeys: Object.keys(record).map((key) => key.toLowerCase()).filter((key) => LOGGED_KEYS.has(key)).join(","),
   };
@@ -139,8 +138,7 @@ function logRejected(request: Request, reason: string, extra: Record<string, str
 }
 
 /**
- * Receives bank and mobile money texts forwarded by an iPhone Shortcut or the
- * Mac relay. Authenticated by the person's own forwarding secret, not a session.
+ * Receives bank and mobile money texts forwarded by the iPhone Shortcut. Authenticated by the person's own forwarding secret, not a session.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
@@ -161,21 +159,9 @@ export async function POST(request: Request): Promise<Response> {
 
   let raw: string;
   let input: Forwarded;
-  let collector: CollectorEnvelope | null;
-  let expectedCollectorOwner: string | null = null;
   try {
     raw = await readBoundedText(request);
-    const submission = readCollectorSubmission(raw);
-    collector = submission?.envelope ?? null;
-    if (submission) {
-      // Protocol 2 never runs the legacy alias picker. Apply the same shape
-      // bound, then ingest only the exact top-level fields that were hashed.
-      requireSimpleJSON(JSON.parse(raw));
-      const time = receivedAt(submission.receivedAt, Date.now());
-      if (!time) throw new ForwardedBodyError("unreadable_body", 400);
-      expectedCollectorOwner = collectorExpectedOwner(request.headers.get("x-alfred-collector-owner"));
-      input = { text: submission.text, sender: submission.sender, receivedAt: time, source: "mac" };
-    } else input = readForwarded(raw, request.headers.get("content-type") ?? "");
+    input = readForwarded(raw, request.headers.get("content-type") ?? "");
   } catch (error) {
     const failure = error instanceof ForwardedBodyError ? error : new ForwardedBodyError("unreadable_body", 400);
     logRejected(request, failure.reason);
@@ -189,9 +175,6 @@ export async function POST(request: Request): Promise<Response> {
       logRejected(request, "invalid_key");
       return Response.json({ ok: false, text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, { status: 401 });
     }
-    if (collector && profile.profileId.toLowerCase() !== expectedCollectorOwner) {
-      return Response.json({ ok: false, text: "The connected Alfred account changed. Keep this alert pending and reconnect the intended account." }, { status: 409 });
-    }
     if (!input.text) {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0, ...(input.jsonKeys ? { jsonKeys: input.jsonKeys } : {}) });
@@ -202,50 +185,16 @@ export async function POST(request: Request): Promise<Response> {
     if (!(await limiter.allow(`ingest:${profile.profileId}`, Date.now()))) {
       return Response.json({ ok: false, text: "Too many messages at once." }, { status: 429 });
     }
-    const receipts = collector ? createCollectorReceiptStore(settings) : null;
-    const claim = collector && receipts ? await receipts.claim(profile.profileId, collector) : null;
-    if (collector && claim?.status === "stored") {
-      after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
-      return Response.json({ ok: true, found: 0, duplicates: 0, needsLabel: 0,
-        collectorReceipt: storedCollectorReceipt(profile.profileId, collector, claim.receiptId, true) });
-    }
-    if (claim?.status === "busy" || claim?.status === "conflict") {
-      return Response.json({ ok: false, text: claim.status === "busy" ? "That alert is still being processed. Keep it pending." : "That alert's identity changed. Keep it for review." }, { status: 409 });
-    }
-    let completed = false;
-    try {
     const result = await ingestBankMessages(settings, profile, input.text, { channel: input.source, sender: input.sender, receivedAt: input.receivedAt });
-    // Includes duplicate retries: delivery recovery is separate from the ledger
-    // and must not require a linked Telegram chat or a fresh insertion.
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
     // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
-    let collectorReceipt;
-    if (collector && receipts && claim?.status === "acquired") {
-      // Every parsed movement needs owned durable evidence. Parser-only counts
-      // and intentionally ignored/unrecognized text are not deletion authority.
-      const messageIds = result.durableMessageIds ?? [];
-      if (result.found < 1 || messageIds.length !== result.found) {
-        return Response.json({ ok: true, found: result.found, duplicates: result.duplicates, needsLabel: result.outcomes.filter(item => item.outcome === "needs_label").length,
-          collectorReceipt: { version: 2, ...collector, ownerId: profile.profileId, disposition: "pending_review" } }, { status: 202 });
-      }
-      const receiptId = await receipts.complete(profile.profileId, collector, claim.claimToken, messageIds);
-      if (!receiptId) throw new Error("Collector durable receipt could not be confirmed.");
-      collectorReceipt = storedCollectorReceipt(profile.profileId, collector, receiptId);
-      completed = true;
-    }
     return Response.json({
       ok: true,
       found: result.found,
       duplicates: result.duplicates,
       needsLabel: result.outcomes.filter((item) => item.outcome === "needs_label").length,
-      ...(collectorReceipt ? { collectorReceipt } : {}),
     });
-    } finally {
-      if (!completed && collector && receipts && claim?.status === "acquired") {
-        await receipts.release(profile.profileId, collector, claim.claimToken).catch(() => {});
-      }
-    }
   } catch (error) {
     logError("sms_ingest", error);
     return Response.json({ ok: false, text: "Alfred couldn't read that message." }, { status: 500 });

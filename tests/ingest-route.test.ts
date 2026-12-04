@@ -88,16 +88,6 @@ describe("SMS ingest", () => {
     expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Payment made for GHS 5.00", expect.objectContaining({ channel: "shortcut" }));
   });
 
-  it("files Mac relay texts under their own channel with the time they arrived", async () => {
-    const at = new Date(Date.now() - 3_600_000).toISOString();
-    await send(JSON.stringify({ text: "Payment made for GHS 5.00", sender: "MobileMoney", source: "mac", receivedAt: at }));
-    expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Payment made for GHS 5.00", {
-      channel: "mac",
-      sender: "MobileMoney",
-      receivedAt: new Date(at),
-    });
-  });
-
   it("ignores a received time in the future", async () => {
     await send(JSON.stringify({ text: "GHS 5.00", source: "mac", receivedAt: new Date(Date.now() + 86_400_000).toISOString() }));
     expect(mocks.ingestBankMessages.mock.calls[0][3].receivedAt).toBeUndefined();
