@@ -7,7 +7,7 @@ import { SettingsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
-import { balanceTextsConnected } from "@/lib/announcements/store";
+import { loadAutomatedLogging } from "@/lib/bank/automated-logging-store";
 import { bankTextsOn } from "@/lib/bank/switch";
 import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
@@ -53,7 +53,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
     // Automated logging is an iPhone Shortcut, so only an iPhone gets the row; it still opens if the check fails.
     headers().then(async (request) => {
       if (!showsBalanceTexts(request.get("user-agent"), bankTextsOn())) return null;
-      return (await balanceTextsConnected(database, account.userId).catch(() => false)) ? "on" as const : "not_set_up" as const;
+      return loadAutomatedLogging(database, account.userId).catch(() => ({ status: "not_set_up" as const }));
     }),
   ]);
   return (
@@ -67,8 +67,8 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         budgetAlerts={budgetAlerts}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
         automatedLogging={automatedLogging}
-        // "Different time" on a check-in opens Reminders straight away.
-        start={open === "notifications" ? "notifications" : undefined}
+        // "Different time" on a check-in opens Reminders straight away; leaving Automated logging setup comes back to it.
+        start={open === "notifications" ? "notifications" : open === "automated-logging" && automatedLogging ? "automated-logging" : undefined}
       />
     </AppShell>
   );
