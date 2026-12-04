@@ -17,6 +17,8 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
+import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
+import { readLinkPayload } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { labelQuestion } from "@/lib/bank/ingest";
 import { parseBankText } from "@/lib/bank/parse";
@@ -158,6 +160,40 @@ describe("the app's view of test mode", () => {
   it("needs a forwarding key first", async () => {
     await db.query("delete from ingest_tokens where owner_id = $1", [OWNER]);
     expect((await turn(true)).status).toBe(409);
+  });
+});
+
+describe("Link to my account", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { profileId: OWNER } }));
+  const linked = async () => ((await (await readLinked()).json()) as { linked: boolean }).linked;
+  /** The shortcut's link ping: no body, the saved key, and the link header. */
+  const linkPing = (token: string) => POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "x-alfred-link": "1" } }));
+
+  it("shows linked once the shortcut's link ping arrives with the new key, without counting it as an empty run", async () => {
+    const made = (await (await makeKey()).json()) as { token: string; link: string };
+    const payload = new URL(made.link).searchParams.get("text") ?? "";
+    expect(readLinkPayload(payload)).toEqual({ key: made.token });
+    expect(await linked()).toBe(false);
+
+    const response = await linkPing(made.token);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, outcome: "linked" });
+    expect(await linked()).toBe(true);
+    expect((await db.query<{ last_empty_at: string | null }>("select last_empty_at from ingest_tokens where owner_id = $1", [OWNER])).rows[0].last_empty_at).toBeNull();
+  });
+
+  it("is not linked again after a new key, and an old key's ping doesn't count", async () => {
+    await linkPing(key);
+    expect(await linked()).toBe(true);
+    await makeKey();
+    expect(await linked()).toBe(false);
+    expect((await linkPing(key)).status).toBe(401);
+    expect(await linked()).toBe(false);
+  });
+
+  it("is not linked without a key", async () => {
+    await db.query("delete from ingest_tokens where owner_id = $1", [OWNER]);
+    expect(await linked()).toBe(false);
   });
 });
 

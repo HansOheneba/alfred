@@ -19,6 +19,7 @@ export type SmsForward =
 /** What the route answers. */
 export type SmsIngestResponse =
   | { ok: true; outcome: "logged"; found: number; duplicates: number; needsLabel: number }
+  | { ok: true; outcome: "linked" }
   | { ok: true; outcome: "test"; receipt: SmsTestReceipt }
   | { ok: false; error: "dropped"; reason: DropReason; text: string }
   | { ok: false; error: "empty" | "bad_request" | "missing_key" | "invalid_key" | "too_large" | "rate_limited" | "failed"; text: string };
