@@ -40,7 +40,7 @@ beforeAll(async () => {
       body text not null, client_id text, intent text, meta jsonb, created_at timestamptz not null default now());
     create unique index on public.messages (owner_id, client_id, role) where client_id is not null;
   `);
-  const migration = readFileSync("supabase/migrations/20261204110000_announcements.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20261204120000_announcements.sql", "utf8");
   await db.exec(migration);
   await db.exec(migration); // Safe to run twice.
   hooks.query.mockImplementation(async (_settings: unknown, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows);
