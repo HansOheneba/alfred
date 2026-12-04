@@ -2,6 +2,13 @@
 export const AUDIENCES = ["everyone", "iphone", "android", "person"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 export const AUDIENCE_LABEL: Record<Audience, string> = { everyone: "Everyone", iphone: "iPhone", android: "Android", person: "One person" };
+/** Where Show me under an announcement in Chat opens. Only these pages, never a typed address. */
+export const SHOW_ME = ["nothing", "automated-logging", "budgets", "activity", "settings"] as const;
+export type ShowMe = (typeof SHOW_ME)[number];
+export type ShowMePage = Exclude<ShowMe, "nothing">;
+export const SHOW_ME_LABEL: Record<ShowMe, string> = { nothing: "Nothing", "automated-logging": "Automated logging", budgets: "Budgets", activity: "Activity", settings: "Settings" };
+export const SHOW_ME_HREF: Record<ShowMePage, string> = { "automated-logging": "/onboarding/texts", budgets: "/budgets", activity: "/activity", settings: "/settings" };
+export const isShowMePage = (value: unknown): value is ShowMePage => typeof value === "string" && value !== "nothing" && (SHOW_ME as readonly string[]).includes(value);
 export const TITLE_MAX = 80;
 export const BODY_MAX = 400;
 
