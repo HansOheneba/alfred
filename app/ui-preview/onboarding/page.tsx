@@ -5,11 +5,10 @@ import { OnboardingFlow, type Screen } from "@/app/onboarding/onboarding-flow";
 import "@/app/onboarding/onboarding.css";
 import { nearbyCurrencies } from "@/lib/finance/nearby-currencies";
 import type { PhoneBrowser } from "@/lib/web/home-screen";
-import type { TextsPhase } from "@/app/onboarding/balance-texts";
+import { TEXTS_PHASES } from "@/lib/onboarding/balance-texts";
 import type { FirstText } from "@/lib/bank/first-text";
 
 const SCREENS: Screen[] = ["welcome", "checkins", "reminders", "texts", "home", "first"];
-const STEPS: TextsPhase[] = ["intro", "shortcut", "automation", "waiting", "connected"];
 /** Made-up first texts for the last balance texts screen: a logged payment, or a test text that logged nothing. */
 const FIRST: Record<"live" | "test", FirstText> = {
   live: { mode: "live", direction: "out", amount: "45.00", currency: "GHS", payee: "Kofi Chop Bar", category: "Eating out", transactionId: null },
@@ -34,7 +33,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ screen?: string
       browser={BROWSERS.find((item) => item === browser)}
       nearby={nearbyCurrencies(country)}
       balanceTexts={device === "iphone"}
-      textsStart={STEPS.find((item) => item === step)}
+      textsStart={TEXTS_PHASES.find((item) => item === step)}
       textsFirst={FIRST[mode === "test" ? "test" : "live"]}
     />
   );

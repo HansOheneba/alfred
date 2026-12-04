@@ -41,7 +41,7 @@ html[data-theme="dark"] .alfred-app {
 .alfred-chatMessageAlert > a { display:flex; min-height:44px; align-items:center; gap:4px; margin-left:auto; white-space:nowrap; color:var(--accent); font-size:13px; font-weight:500; }
 .alfred-chatMessageAlert > button { display:grid; place-items:center; min-width:36px; min-height:44px; font-size:24px; color:var(--muted); border-radius:8px; }
 .alfred-chatMessageAlert :is(a,button):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-@media(max-width:760px) { .alfred-chatMessageAlert { right:16px; bottom:calc(84px + env(safe-area-inset-bottom)); gap:12px; padding:14px; } }
+@media(max-width:760px) { .alfred-chatMessageAlert { right:16px; bottom:calc(var(--alfred-tab-bar) + 12px); gap:12px; padding:14px; } }
 .alfred-mutationRecovery { box-sizing:border-box; width:calc(100% - 32px); max-width:560px; margin:48px auto; padding:28px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
 .alfred-mutationRecovery h1 { margin:0; font-size:24px; font-weight:600; line-height:32px; letter-spacing:-.025em; }
 .alfred-mutationRecovery h1:focus { outline:none; }
@@ -51,15 +51,6 @@ html[data-theme="dark"] .alfred-app {
 @media(max-width:760px) { .alfred-mutationRecovery { margin-block:32px; padding:24px; } .alfred-mutationRecovery > button { width:100%; } }
 .alfred-ui-skip { position: fixed; left: 16px; top: -80px; z-index: 80; padding: 12px; background: var(--surface); border: 2px solid var(--accent); border-radius: 8px; }
 .alfred-ui-skip:focus { top: 8px; }
-.alfred-ui-dock { position: fixed; left: 50%; bottom: max(20px,env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; display: flex; gap: 4px; padding: 8px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 36px #153b2924; }
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger) { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; transition: color 150ms,background 150ms,transform var(--dur-fast) var(--ease-out); }
-/* Dock items give way on press; the icon lands with a small squash when it becomes the current page. */
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger):active { transform: scale(.95); }
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] svg { animation: alfred-dock-land 240ms var(--ease-out); }
-@keyframes alfred-dock-land { 0% { transform: translateY(-2px); } 55% { transform: scale(1.08,.9); } 100% { transform: none; } }
-.alfred-ui-dock svg { width: 16px; height: 16px; flex-shrink: 0; }
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger):hover { background: var(--surface-2); color: var(--ink); }
 .alfred-app :is(a,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 body:has(dialog[open]) .alfred-ui-dock { visibility: hidden; pointer-events: none; }
 
@@ -172,19 +163,12 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 
 }
 @media (max-width: 760px) {
-  .alfred-ui-pageShell { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
   .alfred-ui-headerInner { padding: 12px 16px; min-height: 64px; gap: 12px; }
   .alfred-ui-pageTitle { display: none; }
   .alfred-ui-headerActions { gap: 4px; }
   .alfred-ui-privacy { min-width: 44px; min-height: 44px; justify-content: center; }
   .alfred-ui-privacy span { display: none; }
   .alfred-ui-themeButton { min-height: 44px; padding-inline: 8px; }
-  .alfred-ui-dock { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); width: min(calc(100% - 12px),560px); min-height: 72px; padding: 4px; border-radius: 20px; bottom: max(12px,env(safe-area-inset-bottom)); gap: 0; }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { flex-direction: column; gap: 4px; min-width: 0; min-height: 56px; padding: 4px 0; font-size: 12px; line-height: 16px; border-radius: 12px; }
-  .alfred-ui-dock svg { width: 20px; height: 20px; }
-  /* Six tabs (with Projects) need a little less room per label. */
-  .alfred-ui-dock[data-count="6"] :is(a,.alfred-chatNav-trigger) { font-size: 11px; letter-spacing: -.01em; }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .alfred-ui-dashboard { gap: 20px; padding: 24px 16px 12px; }
   .alfred-ui-heading h1 { font-size: 28px; }
   .alfred-ui-controls { gap: 12px; }
@@ -216,7 +200,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-ui-metricHint { font-size: 12px; }
   .alfred-ui-transactions section > div:has(> input) { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { transition: none; } .alfred-ui-dock :is(a,.alfred-chatNav-trigger):active { transform: none; } .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] :is(svg) , .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"]::before { animation: none; } }
 
 .alfred-ui-summary .alfred-weekly-comparison { grid-column: 1 / -1; align-self: start; }
 
@@ -229,8 +212,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 .alfred-ui-dashboard > section, .alfred-ui-trends > section, .alfred-ui-insights { border-radius: 16px; }
 .alfred-ui-dashboard .alfred-ui-ranges button, .alfred-ui-dashboard .alfred-ui-trends button, .alfred-ui-dashboard > section > div:first-child button { min-height: 44px; }
 @media (max-width: 760px) {
-  .alfred-ui-dock { min-height: 72px; padding: 4px; border-radius: 20px; gap: 0; }
-  .alfred-ui-pageShell { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
   .alfred-ui-headerInner { min-height: 64px; padding-block: 8px; }
   .alfred-ui-headerActions { gap: 4px; }
   .alfred-ui-talk { min-height: 44px; }
@@ -245,10 +226,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 @media (max-width: 360px) { .alfred-ui-totalValue { font-size: 28px; line-height: 36px; } .alfred-ui-metricValue { font-size: 16px; line-height: 24px; } }
 .alfred-app .alfred-ui-dashboard button { min-height: 44px; }
 .alfred-ui-trends > section > div:first-child, .alfred-ui-insightsHeader { min-height: 56px; align-items: center; }
-@media (max-width: 360px) {
-  .alfred-ui-dock { width: calc(100% - 8px); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) span { letter-spacing: -.04em; }
-}
 
 
 .alfred-app { min-height: 100dvh; }
@@ -266,7 +243,7 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-app .alfred-ui-themeButton { min-width: 44px; }
 }
 
-@media (max-width: 360px) { .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { font-size: 11px; } .alfred-ui-metric { padding: 12px; } }
+@media (max-width: 360px) { .alfred-ui-metric { padding: 12px; } }
 
 /* Chat owns the app viewport; only its message thread scrolls. */
 .alfred-chat-viewport { position:fixed; top:var(--alfred-chat-offset-top,0px); left:0; width:100%; height:var(--alfred-chat-viewport-height,100dvh); min-height:0; overflow:hidden; background:var(--surface); }
@@ -274,13 +251,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 .alfred-app-chat .alfred-ui-fill > .alfred-ui-main { padding-top:0; padding-bottom:104px; }
 .alfred-app-chat .alfred-ui-main > :not(.alfred-production-chat) { min-height:0; overflow-y:auto; }
 @media(max-width:760px) {
-  .alfred-ui-dock { left:0; bottom:0; transform:none; width:100%; max-width:none; min-height:calc(64px + env(safe-area-inset-bottom)); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); gap:0; border-radius:0; border:0; box-shadow:0 -1px 0 var(--line); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { min-height:56px; border-radius:8px; }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] { background:transparent; position:relative; color:var(--accent); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"]::before { content:""; position:absolute; top:0; left:calc(50% - 12px); width:24px; height:4px; border-radius:0 0 4px 4px; background:var(--accent); animation:alfred-dock-indicator var(--dur-base) var(--ease-out); }
-  @keyframes alfred-dock-indicator { from { transform:scaleX(.3); opacity:0; } to { transform:none; opacity:1; } }
-  .alfred-ui-pageShell { padding-bottom:calc(88px + env(safe-area-inset-bottom)); }
-  .alfred-app-chat .alfred-ui-fill > .alfred-ui-main { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
   .alfred-chat-viewport[data-keyboard-open="true"] .alfred-ui-dock { visibility:hidden; pointer-events:none; }
   .alfred-app-chat[data-keyboard-open="true"] .alfred-ui-fill > .alfred-ui-main { padding-bottom:0; }
 }
@@ -288,7 +258,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 .alfred-ui-pageShell.alfred-chat-viewport { display:flex; flex-direction:column; min-height:0; height:var(--alfred-chat-viewport-height,100dvh); padding-bottom:0; }
 .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { display:flex; flex:1; flex-direction:column; min-height:0; overflow:hidden; padding-top:0; padding-bottom:104px; }
 @media(max-width:760px) {
-  .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
   .alfred-ui-pageShell.alfred-chat-viewport[data-keyboard-open="true"] > .alfred-ui-main { padding-bottom:0; }
 }
 
@@ -332,27 +301,26 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 /* Redesign tabs: filled two-tone icons; the current tab turns purple with no background. */
 .alfred-navIcon { width: 20px; height: 20px; flex-shrink: 0; }
 .alfred-navIcon-cut { fill: var(--surface); }
-.alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"],
-.alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: transparent; }
+.alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: transparent; }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { color: var(--faint); }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) > span:last-child { color: var(--muted); }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
 .alfred-ui-header { border-bottom-color: var(--line); }
 
-/* Phones: the tab bar floats over the page as a glass pill. */
+/* Phones: a plain tab bar along the bottom, edge to edge, from "Tab Bar" in the design file. Five equal tabs,
+   names under the icons, the open one purple with no background. --alfred-tab-bar is its height, for anything
+   that has to sit above it or scroll clear of it. */
+:root { --alfred-tab-bar: 0px; }
 @media (max-width: 760px) {
-  .alfred-ui-dock { left: 20px; right: 20px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; width: auto; max-width: 520px; margin-inline: auto; min-height: 66px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 8px 28px rgb(29 28 39 / .12); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) { min-height: 52px; gap: 2px; padding: 0; border-radius: 999px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger) > span:last-child { color: var(--muted); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"]::before { content: none; }
-  .alfred-ui-dock :is(a,.alfred-chatNav-trigger):hover { background: transparent; }
+  :root { --alfred-tab-bar: calc(49.5px + env(safe-area-inset-bottom)); }
+  .alfred-ui-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); box-sizing: border-box; height: var(--alfred-tab-bar); padding: 0 4px env(safe-area-inset-bottom); border-top: .5px solid var(--line); background: var(--surface); }
+  .alfred-ui-dock a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; height: 49px; padding-top: 6px; box-sizing: border-box; color: var(--muted); font-size: 10px; line-height: 12px; font-weight: 500; letter-spacing: .1px; white-space: nowrap; }
+  .alfred-ui-dock a[aria-current="page"] { color: var(--accent); }
+  .alfred-ui-dock a:focus-visible { outline-offset: -2px; border-radius: 8px; }
   .alfred-ui-dock .alfred-navIcon { width: 24px; height: 24px; }
-  .alfred-ui-pageShell { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  .alfred-app-chat .alfred-ui-fill > .alfred-ui-main, .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
-  :root[data-theme="dark"] .alfred-ui-dock { box-shadow: 0 8px 28px rgb(0 0 0 / .4); }
+  .alfred-ui-pageShell { padding-bottom: calc(var(--alfred-tab-bar) + 24px); }
+  .alfred-app-chat .alfred-ui-fill > .alfred-ui-main, .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { padding-bottom: var(--alfred-tab-bar); }
 }
-@media (max-width: 380px) { .alfred-ui-dock { left: 8px; right: 8px; padding-inline: 4px; } }
 
 /* Web top bar, from "Web / Overview · Top nav": mascot and name on the left, the tabs in a centred pill. */
 @media (min-width: 761px) {

@@ -467,7 +467,6 @@
 :is(.alfred-onboarding,.bt-picture) .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 :is(.alfred-onboarding,.bt-picture) .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
 :is(.alfred-onboarding,.bt-picture) .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
-.alfred-onboarding .bt-pre{white-space:pre-wrap}
 .alfred-onboarding .bt-list{list-style:none;margin:0;padding:6px 16px;background:var(--surface);border:1px solid var(--line);border-radius:24px}
 .alfred-onboarding .bt-row{display:flex;align-items:center;gap:12px;padding:12px 0}
 .alfred-onboarding .bt-row + .bt-row{border-top:1px solid var(--line)}
@@ -476,10 +475,7 @@
 .alfred-onboarding .bt-num.waiting{background:none;border:1px dashed var(--line)}
 .alfred-onboarding .bt-chip{flex:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;line-height:16px;background:var(--accent-soft);color:var(--accent)}
 .alfred-onboarding .bt-chip.good{background:var(--income-soft);color:var(--income)}
-.alfred-onboarding .bt-toggle{position:relative;flex:none;width:48px;height:28px;border-radius:999px;background:var(--accent)}
-.alfred-onboarding .bt-toggle::after{content:"";position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .alfred-onboarding .bt-app{flex:none;width:72px;height:72px;border-radius:18px;display:grid;place-items:center;background:var(--hero)}
-.alfred-onboarding .bt-app.mini{width:28px;height:28px;border-radius:8px}
 .alfred-onboarding .bt-key{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--accent-soft);color:var(--accent)}
 .alfred-onboarding .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
 .alfred-onboarding .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
@@ -504,3 +500,13 @@
 .alfred-onboarding .bt-top{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px 0}
 .alfred-onboarding .bt-top h2{line-height:33px}
 .alfred-onboarding .bt-top p{margin:0;font-size:16px;line-height:19px;color:var(--muted);text-align:center}
+/* Make it automatic: the video, then one Shortcuts action per screen. Drawings come in a light and a dark version. */
+.alfred-onboarding .bt-dark,:root[data-theme="dark"] .alfred-onboarding .bt-light{display:none}
+:root[data-theme="dark"] .alfred-onboarding .bt-dark{display:block}
+.alfred-onboarding .bt-tap{color:var(--accent)}
+.alfred-onboarding .bt-player{flex:1 1 0;min-height:280px;max-height:515px;aspect-ratio:238/515;align-self:center;box-sizing:border-box;padding:7px;border-radius:44px;background:#0a0a0a;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.alfred-onboarding .bt-player-screen{position:relative;height:100%;border-radius:37px;overflow:hidden;background:#000}
+.alfred-onboarding .bt-player-screen img,.alfred-onboarding .bt-player-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.alfred-onboarding .bt-link{align-self:center;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;line-height:18px;color:var(--accent);text-decoration:none}
+.alfred-onboarding .bt-link .i{font-size:16px}
+.alfred-onboarding .bt-shot{flex:1 1 0;min-height:280px;width:100%;max-width:350px;align-self:center;object-fit:contain;object-position:center top}
