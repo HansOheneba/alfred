@@ -12,11 +12,11 @@ set search_path = public
 as $$
 begin
   if new.account_created_at is null then
-    -- Read through jsonb so a users table without an email column (test databases) still works.
-    select u.created_at into new.account_created_at
+    -- Read through jsonb so a users table without email or created_at columns (test databases) still works.
+    select coalesce((to_jsonb(u) ->> 'created_at')::timestamptz, now()) into new.account_created_at
     from auth.users u
     where lower(to_jsonb(u) ->> 'email') = new.email
-    order by u.created_at
+    order by to_jsonb(u) ->> 'created_at'
     limit 1;
   end if;
   return new;
@@ -31,6 +31,6 @@ create trigger waitlist_mark_existing_account
   for each row execute function public.waitlist_mark_existing_account();
 
 -- Catch up rows made after their account, like an invite sent to someone already signed up.
-update public.waitlist w set account_created_at = u.created_at
+update public.waitlist w set account_created_at = coalesce((to_jsonb(u) ->> 'created_at')::timestamptz, now())
 from auth.users u
 where w.email = lower(to_jsonb(u) ->> 'email') and w.account_created_at is null;
