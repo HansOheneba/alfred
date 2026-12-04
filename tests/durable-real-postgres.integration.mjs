@@ -129,7 +129,7 @@ export async function runIntegratedPostgresChecks({ binaryDirectory, output } = 
     report.version = (await control.query('select version() as version')).rows[0].version;
     report.durability = (await control.query("select current_setting('fsync') as fsync,current_setting('full_page_writes') as full_page_writes,current_setting('synchronous_commit') as synchronous_commit,current_setting('listen_addresses') as listen_addresses")).rows[0];
     assert.equal(report.durability.listen_addresses, '');
-    await control.query("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+    await control.query("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
     const migrationFiles = (await readdir(resolve(ROOT, 'supabase/migrations'))).filter(file => file.endsWith('.sql')).sort().map(file => `supabase/migrations/${file}`);
     report.baseCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
     report.migrations = migrationFiles;

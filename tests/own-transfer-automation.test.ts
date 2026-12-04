@@ -30,7 +30,7 @@ const incoming = (amount = "1.00", id = "92300000001", sender = "Credit.Inv") =>
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
   // Isolated one-session PostgreSQL rehearsal, not a claim of simultaneous-session lock scheduling.
   transport.connect.mockImplementation(async () => {

@@ -50,7 +50,7 @@ async function stage({ id = `synthetic-${++serial}`, sourceOwner = owner, malfor
   return {id,next,base,archiveId,movement};
 }
 try {
-  await db.exec(`create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+  await db.exec(`create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
   const migrationDir=new URL('../supabase/migrations/',import.meta.url);
   for(const name of (await readdir(migrationDir)).filter(name=>name.endsWith('.sql')).sort()) await db.exec(await readFile(new URL(name,migrationDir),'utf8'));
   await rows('insert into auth.users(id) values($1::uuid),($2::uuid)',[owner,stranger]);

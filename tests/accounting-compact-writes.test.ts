@@ -66,7 +66,7 @@ async function seed(count = 12, historyCount = 5): Promise<AccountingState> {
 
 beforeAll(async () => {
   db = new PGlite();
-  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const file of readdirSync("supabase/migrations").filter(file => file.endsWith(".sql") && file !== MIGRATION).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   oldAbi = await legacyAbi();
   await db.exec(readFileSync(`supabase/migrations/${MIGRATION}`, "utf8"));

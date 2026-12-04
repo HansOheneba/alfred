@@ -27,7 +27,7 @@ import { questionFor } from "@/lib/bank/notify";
 import { openThread } from "@/lib/conversation/thread";
 import { welcomeFor } from "@/lib/conversation/welcome";
 import { decidePaymentAnswer, nearbyIds, nearbyPayments, openLabelProposal, proposeLabels, type Proposal } from "@/lib/conversation/proposals";
-import { asksEitherOr, handleAction, saveConfirmation, type ActionContext, type Delivery } from "@/lib/finance/action-router";
+import { asksEitherOr, handleAction, saveConfirmation, shownAs, type ActionContext, type Delivery } from "@/lib/finance/action-router";
 import {
   askedGroupId, describeGroup, fileAndAskNext, groundedOutcome, groupLines, groupQuestion, nextGroup, outcomeWords, SKIP_GROUP, SORT_QUESTION, sortIntent,
   type MovementSorter, type SortGroup, type SortOutcome,
@@ -276,6 +276,10 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(read)));
       // Still a yes with nothing to settle: point that out once, so it becomes what was offered, not a dead end.
       if (isConfirmation(action)) ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NO_CARD_NOTE})`)));
+    } else if (amountsSaid(text).size > 0) {
+      // A message with an amount in it ("savings 40") isn't a yes to anything, least of all with
+      // nothing waiting: read it once more as the new request it is, never a dead end.
+      ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NEW_REQUEST_NOTE})`)));
     }
   }
   // An amount bigger than one payment can hold can't become a card, so the model talks around it instead:
@@ -449,6 +453,9 @@ const SLIP_NOTES: Record<Slip, string> = {
 };
 
 /** For a yes to an offer in words, read a second time as a yes again: no card is waiting for it. */
+/** For a message with an amount, read as a yes while nothing waits: it's a new request, not an answer. */
+const NEW_REQUEST_NOTE = "Note from the app, not the person: no Yes/No card is waiting and Alfred asked nothing, so answer_confirmation does nothing here. This message is a new request in its own right: answer it with the action that does it, like create_transaction, or ask in chat what they meant.";
+
 const NO_CARD_NOTE = "Note from the app, not the person: no Yes/No card is waiting, so answer_confirmation does nothing here. Do what Alfred offered with the action that does it, like create_transaction, or answer in chat.";
 
 /** What a chat reply stands on when it isn't saved: plain and true, never a total or a promise. */
@@ -878,7 +885,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   // An answer built from lookups is kept as the model wrote it: the voice only sees the snapshot and would undo it.
   // Every figure in it must come from the results; if not, the results are shown plainly instead.
   // A stock fallback is never reworded: reworded, it read as "I'm sorry, I can't reply to that just now".
-  if (turn.unread) return { ...delivery, intent: intentOf(action) };
+  if (turn.unread) return { ...delivery, intent: intentOf(shownAs(action)) };
   if (!turn.lookedUp && turn.deps.voice) ctx.progress?.("Putting it into words");
   const voiced = turn.lookedUp ? groundedInLookups(delivery, turn) : await voiceDelivery(turn.deps.voice, action, delivery, {
     userText: turn.text,
@@ -887,7 +894,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
     cue: turn.cue,
     state: stateLines(turn),
   });
-  return { ...voiced, intent: intentOf(action) };
+  return { ...voiced, intent: intentOf(shownAs(action)) };
 }
 
 /** What's true right now, so the voice never contradicts it ("the books are quiet" with payments waiting). */
@@ -918,7 +925,7 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
   const receipts = parts.flatMap((part) => part.receipts ?? []);
-  const intent = action.type === "several" ? action.actions.map((item) => intentOf(item)).join("+").slice(0, 60) : parts[0].intent;
+  const intent = action.type === "several" ? action.actions.map((item) => intentOf(shownAs(item))).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
   return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
 }

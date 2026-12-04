@@ -66,7 +66,7 @@ function wrapper() {
 }
 beforeAll(async () => {
   db=new PGlite();
-  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+  await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   const migrations=readdirSync("supabase/migrations").filter(name=>name.endsWith(".sql")).sort();
   for(const name of migrations)await db.exec(readFileSync(`supabase/migrations/${name}`,"utf8"));
   report.migrationCount=migrations.length;

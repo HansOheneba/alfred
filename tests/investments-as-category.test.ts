@@ -35,7 +35,7 @@ describe("what people already recorded as investments", () => {
   let db: PGlite;
   beforeAll(async () => {
     db = new PGlite();
-    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);");
+    await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
     for (const file of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d+\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
     await db.query("insert into auth.users(id) values($1::uuid)", [OWNER]);
     await db.query("insert into public.profiles(id) values($1::uuid) on conflict do nothing", [OWNER]);

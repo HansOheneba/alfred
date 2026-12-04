@@ -11,7 +11,7 @@ const directory=new URL('../supabase/migrations/',import.meta.url);
 const migration=async(name)=>readFile(new URL(name,directory),'utf8');
 async function variant(sql,expected,label){await db.exec('begin');try{await db.exec(sql);equal(await ready(),expected,label);}finally{await db.exec('rollback');}}
 try{
- await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb);`);
+ await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
  equal(await ready(),{rules:false,portability:false},'absent schema fails closed without referencing missing functions or types');
  for(const name of (await readdir(directory)).filter(name=>name.endsWith('.sql')&&name<'20261102170000').sort())await db.exec(await migration(name));
  equal(await ready(),{rules:false,portability:false},'existing finance baseline has no implicit new-feature capability');
