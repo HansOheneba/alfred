@@ -8,6 +8,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { categoryLook as baseLook, toneStyle, type CategoryLook } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
+import { LinkPendingIcon } from "@/app/components/link-pending";
 import { Icon } from "@/app/onboarding/parts";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import { CATEGORY_ICONS, CATEGORY_TONES, isCategoryIcon, isCategoryTone, type CategoryIcon, type CategoryStyleTone } from "@/lib/finance/category-style";
@@ -31,7 +32,7 @@ export { ADD_FROM_ACTIVITY, TELL_ALFRED, backFrom, tellAlfred, type TellAlfredFr
 export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
   return (
     <div className="alfred-add">
-      <Link href={href} className="fab"><Icon name="chat-circle-dots" />Tell Alfred</Link>
+      <Link href={href} className="fab"><LinkPendingIcon className="size-5"><Icon name="chat-circle-dots" /></LinkPendingIcon>Tell Alfred</Link>
     </div>
   );
 }

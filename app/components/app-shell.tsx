@@ -12,6 +12,7 @@ import { ChatMessageAlert, ChatUnreadBadge, useMessageAlerts } from "@/app/chat/
 import { getMutationRecoveryServerSnapshot, getMutationRecoverySnapshot, MUTATION_UNCONFIRMED_MESSAGE, subscribeMutationRecovery } from "./mutation-request";
 import { serializeBrowserPreferenceWrite } from "@/lib/portability/browser-preferences-lock";
 import { CheckinTakeover } from "./checkin-takeover";
+import { LinkPendingIcon } from "./link-pending";
 import "./app-ui.css";
 import "./header-controls.css";
 
@@ -259,7 +260,7 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   const messages = useMessageAlerts(ownerId, current);
   useFollowPhone();
   const nav = NAV;
-  const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><NavIcon icon={item.icon} />{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
+  const navIcon = (item: typeof NAV[number]) => <span className="alfred-chatNavIcon"><LinkPendingIcon className="alfred-navIcon alfred-navSpinner"><NavIcon icon={item.icon} /></LinkPendingIcon>{item.section === "chat" ? <ChatUnreadBadge count={messages.count} /> : null}</span>;
   return <div ref={viewport} className={`alfred-app${chat ? " alfred-app-chat alfred-chat-viewport" : ""}${redesigned ? " alfred-app-redesign" : ""}`}>
     <div className={`alfred-ui-pageShell${fill || chat ? " alfred-ui-fill" : ""}`}>
       <a className="alfred-ui-skip" href="#app-content">Skip to content</a>
