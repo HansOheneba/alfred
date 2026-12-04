@@ -4,10 +4,18 @@
 
 The host defaults to staging. Sign the result on a Mac with:
 
-    shortcuts sign --mode anyone --input FILE --output public/send-to-alfred.shortcut
+    shortcuts sign --mode anyone --input FILE --output "public/Send to Alfred.shortcut"
 
-A Message automation on the word "bal" runs it with the text as input. On the
-phone it:
+The file name is the name the shortcut imports as. It asks nothing on import.
+
+Alfred's "Link to my account" button runs it with `alfred-link:{"key":"alf_…","pass":"…"}`
+as input (lib/bank/shortcut-link.ts). Then it:
+  1. saves that dictionary to Shortcuts/Alfred/link.json;
+  2. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
+  3. opens Alfred again at /onboarding/texts?linked=1, with the staging pass when there is one.
+
+A Message automation runs it with the text as input. Then it reads the key and pass from
+link.json (and stops if there is none) and:
   1. sends an empty ping and stops when there is no input, so Settings can
      show that the automation fired;
   2. stops on a one-time code, verification code, PIN or password;
@@ -15,8 +23,7 @@ phone it:
   4. cuts long numbers to their last four digits;
   5. posts {text, receivedAt} as JSON.
 The patterns come from shortcuts/sms-filter.json (`npm run shortcut:filter`),
-the same table the server checks with. The forwarding key and the staging
-pass are asked for when the shortcut is imported, never built in.
+the same table the server checks with.
 """
 
 import argparse
@@ -28,6 +35,9 @@ from pathlib import Path
 STAGING = "https://alfred-staging.designtechie.com"
 OBJ = "￼"
 FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
+LINK_MARKER = "alfred-link:"
+LINK_FILE = "Alfred/link.json"
+KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
 
 
 def uid() -> str:
@@ -42,16 +52,29 @@ def output(action_uuid: str, name: str) -> dict:
     return {"OutputName": name, "OutputUUID": action_uuid, "Type": "ActionOutput"}
 
 
+def tokens(*parts: str | dict) -> dict:
+    """A text field of fixed text and variables, in order."""
+    string, ranges = "", {}
+    for part in parts:
+        if isinstance(part, str):
+            string += part
+        else:
+            ranges[f"{{{len(string)}, 1}}"] = part
+            string += OBJ
+    return {"Value": {"string": string, "attachmentsByRange": ranges}, "WFSerializationType": "WFTextTokenString"}
+
+
 def token(attachment: dict, before: str = "") -> dict:
     """A text field holding one variable, optionally after fixed text."""
-    return {
-        "Value": {"string": f"{before}{OBJ}", "attachmentsByRange": {f"{{{len(before)}, 1}}": attachment}},
-        "WFSerializationType": "WFTextTokenString",
-    }
+    return tokens(before, attachment)
 
 
 def variable(attachment: dict) -> dict:
     return {"Type": "Variable", "Variable": {"Value": attachment, "WFSerializationType": "WFTextTokenAttachment"}}
+
+
+def attachment(value: dict) -> dict:
+    return {"Value": value, "WFSerializationType": "WFTextTokenAttachment"}
 
 
 def action(identifier: str, **params) -> dict:
@@ -71,41 +94,99 @@ def end_if(group: str) -> dict:
     return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=2)
 
 
-def match(match_id: str, pattern: str, source: dict) -> dict:
-    return action("text.match", UUID=match_id, WFMatchTextPattern=pattern, WFMatchTextCaseSensitive=False, text=token(source))
+def stop_unless(value: dict) -> list[dict]:
+    group = uid()
+    return [if_value(group, value, False), action("exit"), end_if(group)]
+
+
+def match(match_id: str, pattern: str, source: dict, case_sensitive: bool = False) -> dict:
+    return action("text.match", UUID=match_id, WFMatchTextPattern=pattern, WFMatchTextCaseSensitive=case_sensitive, text=token(source))
+
+
+def dictionary(dict_id: str, source: dict) -> dict:
+    return action("detect.dictionary", UUID=dict_id, WFInput=attachment(source))
+
+
+def value_for(value_id: str, dict_id: str, key: str) -> dict:
+    return action("getvalueforkey", UUID=value_id, WFGetDictionaryValueType="Value", WFDictionaryKey=key, WFInput=attachment(output(dict_id, "Dictionary")))
+
+
+def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool = False) -> dict:
+    headers = [
+        {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(key, "Bearer ")},
+        {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(pass_)},
+    ]
+    if link:
+        headers.append({"WFItemType": 0, "WFKey": text("x-alfred-link"), "WFValue": text("1")})
+    params = {
+        "UUID": uid(),
+        "WFURL": f"{host}/api/ingest/sms",
+        "WFHTTPMethod": "POST",
+        "ShowHeaders": True,
+        "WFHTTPHeaders": {"Value": {"WFDictionaryFieldValueItems": headers}, "WFSerializationType": "WFDictionaryFieldValue"},
+    }
+    if body is not None:
+        params["WFHTTPBodyType"] = "JSON"
+        params["WFJSONValues"] = {"Value": {"WFDictionaryFieldValueItems": [
+            {"WFItemType": 0, "WFKey": text(name), "WFValue": token(value)} for name, value in body.items()
+        ]}, "WFSerializationType": "WFDictionaryFieldValue"}
+    return action("downloadurl", **params)
+
+
+def link_actions(host: str, message: dict) -> list[dict]:
+    """Input from "Link to my account": save the key and pass, tell Alfred, go back to Alfred."""
+    is_link, json_id, dict_id, key_id, pass_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid()
+    linking, has_pass = uid(), uid()
+    key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
+    back = f"{host}/onboarding/texts?linked=1"
+    return [
+        match(is_link, f"^{LINK_MARKER}", message, case_sensitive=True),
+        if_value(linking, output(is_link, "Matches"), True),
+        action(
+            "text.replace",
+            UUID=json_id,
+            WFInput=token(message),
+            WFReplaceTextRegularExpression=True,
+            WFReplaceTextCaseSensitive=True,
+            WFReplaceTextFind=f"^{LINK_MARKER}",
+            WFReplaceTextReplace="",
+        ),
+        dictionary(dict_id, output(json_id, "Updated Text")),
+        value_for(key_id, dict_id, "key"),
+        value_for(pass_id, dict_id, "pass"),
+        match(key_ok, KEY_PATTERN, key),
+        *stop_unless(output(key_ok, "Matches")),
+        action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(LINK_FILE), WFSaveFileOverwrite=True),
+        post(host, key, pass_, link=True),
+        # Staging sits behind Vercel's sign-in; the pass in the address lets Safari through.
+        if_value(has_pass, pass_, True),
+        action("openurl", UUID=uid(), WFInput=tokens(f"{back}&x-vercel-protection-bypass=", pass_, "&x-vercel-set-bypass-cookie=true")),
+        otherwise(has_pass),
+        action("openurl", UUID=uid(), WFInput=text(back)),
+        end_if(has_pass),
+        action("exit"),
+        end_if(linking),
+    ]
 
 
 def build(host: str) -> dict:
-    key_id, pass_id, input_id = uid(), uid(), uid()
+    host = host.rstrip("/")
+    input_id, file_id, dict_id, key_id, pass_id = uid(), uid(), uid(), uid(), uid()
     credential_id, payment_id, masked_id, date_id = uid(), uid(), uid(), uid()
     has_input, is_credential, no_payment = uid(), uid(), uid()
     message = output(input_id, "Text")
-
-    def post(body: dict | None) -> dict:
-        headers = [
-            {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(output(key_id, "Text"), "Bearer ")},
-            {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(output(pass_id, "Text"))},
-        ]
-        params = {
-            "UUID": uid(),
-            "WFURL": f"{host.rstrip('/')}/api/ingest/sms",
-            "WFHTTPMethod": "POST",
-            "ShowHeaders": True,
-            "WFHTTPHeaders": {"Value": {"WFDictionaryFieldValueItems": headers}, "WFSerializationType": "WFDictionaryFieldValue"},
-        }
-        if body is not None:
-            params["WFHTTPBodyType"] = "JSON"
-            params["WFJSONValues"] = {"Value": {"WFDictionaryFieldValueItems": [
-                {"WFItemType": 0, "WFKey": text(name), "WFValue": token(value)} for name, value in body.items()
-            ]}, "WFSerializationType": "WFDictionaryFieldValue"}
-        return action("downloadurl", **params)
+    key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
 
     actions = [
-        # 0 and 1: filled in by the import questions.
-        action("gettext", UUID=key_id, WFTextActionText=text("")),
-        action("gettext", UUID=pass_id, WFTextActionText=text("")),
-        # 2: the message iOS passed in, as text.
+        # The message iOS passed in, or the link from Alfred, as text.
         action("gettext", UUID=input_id, WFTextActionText=token({"Type": "ExtensionInput"})),
+        *link_actions(host, message),
+        # The key and pass saved by the link. Not linked yet: stop quietly.
+        action("documentpicker.open", UUID=file_id, WFGetFilePath=text(LINK_FILE), WFFileErrorIfNotFound=False, WFShowFilePicker=False),
+        dictionary(dict_id, output(file_id, "File")),
+        value_for(key_id, dict_id, "key"),
+        value_for(pass_id, dict_id, "pass"),
+        *stop_unless(key),
         if_value(has_input, message, True),
         match(credential_id, FILTER["credential"], message),
         if_value(is_credential, output(credential_id, "Matches"), True),
@@ -125,9 +206,9 @@ def build(host: str) -> dict:
             WFReplaceTextReplace=FILTER["mask"]["replacement"],
         ),
         action("format.date", UUID=date_id, WFDateFormatStyle="ISO 8601", WFISO8601IncludeTime=True, WFDate=token({"Type": "CurrentDate"})),
-        post({"text": output(masked_id, "Updated Text"), "receivedAt": output(date_id, "Formatted Date")}),
+        post(host, key, pass_, {"text": output(masked_id, "Updated Text"), "receivedAt": output(date_id, "Formatted Date")}),
         otherwise(has_input),
-        post(None),
+        post(host, key, pass_),
         end_if(has_input),
     ]
 
@@ -141,22 +222,8 @@ def build(host: str) -> dict:
         # Run as an action with no input: carry on (the empty ping), never "Ask for text".
         "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorDoNothing", "Parameters": {}},
         "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59412, "WFWorkflowIconStartColor": 4292093695},
-        "WFWorkflowImportQuestions": [
-            {
-                "ActionIndex": 0,
-                "Category": "Parameter",
-                "ParameterKey": "WFTextActionText",
-                "Text": "Paste your Alfred forwarding key from Settings (it starts with alf_).",
-                "DefaultValue": "",
-            },
-            {
-                "ActionIndex": 1,
-                "Category": "Parameter",
-                "ParameterKey": "WFTextActionText",
-                "Text": "Staging pass. Leave this blank unless Alfred gave you one.",
-                "DefaultValue": "",
-            },
-        ],
+        # The key arrives through "Link to my account", so nothing is asked on import.
+        "WFWorkflowImportQuestions": [],
         "WFWorkflowInputContentItemClasses": ["WFStringContentItem", "WFRichTextContentItem", "WFGenericFileContentItem"],
         "WFWorkflowOutputContentItemClasses": [],
         "WFWorkflowTypes": ["ActionExtension"],
@@ -166,7 +233,7 @@ def build(host: str) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--host", default=STAGING, help="Alfred's address; the endpoint is <host>/api/ingest/sms")
-    parser.add_argument("--out", default="send-to-alfred.unsigned.shortcut")
+    parser.add_argument("--out", default="Send to Alfred.unsigned.shortcut")
     args = parser.parse_args()
     with open(args.out, "wb") as handle:
         plistlib.dump(build(args.host), handle, fmt=plistlib.FMT_XML)

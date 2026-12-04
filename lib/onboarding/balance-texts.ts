@@ -3,7 +3,10 @@ import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-scre
 /** The made-up text "Text myself a test" fills in. The person sends it to their own number; no money moves. */
 export const SAMPLE_TEXT = "Payment received for GHS 1.00 from Alfred Test. Current Balance: GHS 1.00. Transaction ID: 0000000000";
 export const SAMPLE_TEXT_HREF = `sms:&body=${encodeURIComponent(SAMPLE_TEXT)}`;
-export const SHORTCUT_FILE = "/send-to-alfred.shortcut";
+/** The file's name is the name the shortcut imports as. */
+export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
+/** The shortcut shared from iCloud (icloud.com/shortcuts/…), which opens in any browser. Null until Pyro shares the rebuilt one. */
+export const SHORTCUT_ICLOUD_URL: string | null = null;
 export const SHORTCUTS_APP = "shortcuts://";
 
 /**

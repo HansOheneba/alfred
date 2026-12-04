@@ -18,8 +18,8 @@ function onThePhone(filter: Filter, text: string): { send: "ping" } | { send: "t
   return { send: "text", text: text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement) };
 }
 
-function built(host?: string): { WFWorkflowActions: { WFWorkflowActionIdentifier: string; WFWorkflowActionParameters: Record<string, unknown> }[]; WFWorkflowImportQuestions: { ActionIndex: number; Text: string }[] } {
-  const out = join(mkdtempSync(join(tmpdir(), "alfred-shortcut-")), "send-to-alfred.unsigned.shortcut");
+function built(host?: string): { WFWorkflowActions: Action[]; WFWorkflowImportQuestions: unknown[] } {
+  const out = join(mkdtempSync(join(tmpdir(), "alfred-shortcut-")), "Send to Alfred.unsigned.shortcut");
   execFileSync("python3", ["shortcuts/build-send-to-alfred.py", "--out", out, ...(host ? ["--host", host] : [])]);
   return JSON.parse(execFileSync("python3", ["-c", "import json, plistlib, sys; print(json.dumps(plistlib.load(open(sys.argv[1], 'rb'))))", out], { encoding: "utf8" }));
 }
@@ -61,30 +61,77 @@ describe("the Shortcut's filter", () => {
   });
 });
 
-describe("the built Shortcut", () => {
-  it("runs the committed patterns and posts JSON to staging by default", () => {
-    const shortcut = built();
-    const params = shortcut.WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
-    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual([committed.credential, committed.payment]);
-    expect(params.find((item) => "WFReplaceTextFind" in item)).toMatchObject({ WFReplaceTextFind: committed.mask.pattern, WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
-    const posts = params.filter((item) => "WFURL" in item);
-    expect(posts.map((item) => item.WFURL)).toEqual(["https://alfred-staging.designtechie.com/api/ingest/sms", "https://alfred-staging.designtechie.com/api/ingest/sms"]);
-    expect(posts[0]).toMatchObject({ WFHTTPBodyType: "JSON" });
-    expect(JSON.stringify(posts[0].WFJSONValues)).toContain('"text"');
-    expect(JSON.stringify(posts[0].WFJSONValues)).toContain('"receivedAt"');
-    expect(posts[1]).not.toHaveProperty("WFHTTPBodyType");
-  });
+type Action = { WFWorkflowActionIdentifier: string; WFWorkflowActionParameters: Record<string, unknown> };
+const LINK_FILE = "Alfred/link.json";
+const id = (item: Action) => item.WFWorkflowActionIdentifier.replace("is.workflow.actions.", "");
+const plain = (field: unknown) => (field as { Value: { string: string } }).Value.string;
+const headers = (post: Record<string, unknown>) => JSON.stringify(post.WFHTTPHeaders);
 
-  it("asks for the key and the staging pass on import and bakes in neither", () => {
+describe("the built Shortcut", () => {
+  it("asks nothing on import and bakes in no key", () => {
     const shortcut = built();
-    expect(shortcut.WFWorkflowImportQuestions.map((item) => item.ActionIndex)).toEqual([0, 1]);
+    expect(shortcut.WFWorkflowImportQuestions).toEqual([]);
     const raw = JSON.stringify(shortcut);
     expect(raw).toContain("x-vercel-protection-bypass");
     expect(raw).not.toMatch(/alf_[A-Za-z0-9_-]{4,}/);
   });
 
+  it("links first, then reads the saved key, then filters and posts", () => {
+    expect(built().WFWorkflowActions.map(id).filter((name) => name !== "conditional")).toEqual([
+      "gettext",
+      // A link from Alfred: read it, check the key, save it, tell Alfred, go back to Alfred.
+      "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "text.match", "exit",
+      "documentpicker.save", "downloadurl", "openurl", "openurl", "exit",
+      // A message: the saved key, or stop.
+      "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
+      "text.match", "exit", "text.match", "exit", "text.replace", "format.date", "downloadurl",
+      "downloadurl",
+    ]);
+  });
+
+  it("saves the link to the Shortcuts folder without asking, and reads it from there", () => {
+    const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
+    const save = params.find((item) => "WFFileDestinationPath" in item)!;
+    expect(plain(save.WFFileDestinationPath)).toBe(LINK_FILE);
+    expect(save).toMatchObject({ WFAskWhereToSave: false, WFSaveFileOverwrite: true });
+    const open = params.find((item) => "WFGetFilePath" in item)!;
+    expect(plain(open.WFGetFilePath)).toBe(LINK_FILE);
+    expect(open).toMatchObject({ WFFileErrorIfNotFound: false, WFShowFilePicker: false });
+    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "key", "pass"]);
+  });
+
+  it("only treats input starting with the link marker as a link", () => {
+    const first = built().WFWorkflowActions[1].WFWorkflowActionParameters;
+    expect(first).toMatchObject({ WFMatchTextPattern: "^alfred-link:", WFMatchTextCaseSensitive: true });
+  });
+
+  it("runs the committed patterns and posts JSON to staging by default", () => {
+    const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
+    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", committed.credential, committed.payment]);
+    expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
+    const [link, text, ping] = params.filter((item) => "WFURL" in item);
+    for (const post of [link, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
+    expect(headers(link)).toContain("x-alfred-link");
+    expect(link).not.toHaveProperty("WFHTTPBodyType");
+    expect(text).toMatchObject({ WFHTTPBodyType: "JSON" });
+    expect(JSON.stringify(text.WFJSONValues)).toContain('"text"');
+    expect(JSON.stringify(text.WFJSONValues)).toContain('"receivedAt"');
+    expect(headers(text)).not.toContain("x-alfred-link");
+    expect(ping).not.toHaveProperty("WFHTTPBodyType");
+    expect(headers(ping)).not.toContain("x-alfred-link");
+  });
+
+  it("opens Alfred again after linking, with the staging pass in the address only when there is one", () => {
+    const [withPass, without] = built().WFWorkflowActions.filter((item) => id(item) === "openurl").map((item) => item.WFWorkflowActionParameters.WFInput as { Value: { string: string; attachmentsByRange: Record<string, unknown> } });
+    expect(withPass.Value.string).toBe("https://alfred-staging.designtechie.com/onboarding/texts?linked=1&x-vercel-protection-bypass=\ufffc&x-vercel-set-bypass-cookie=true");
+    expect(Object.keys(withPass.Value.attachmentsByRange)).toHaveLength(1);
+    expect(without.Value.string).toBe("https://alfred-staging.designtechie.com/onboarding/texts?linked=1");
+  });
+
   it("points at another host when asked", () => {
-    const posts = built("https://app.alfred.designtechie.com").WFWorkflowActions.filter((item) => "WFURL" in item.WFWorkflowActionParameters);
+    const actions = built("https://app.alfred.designtechie.com/").WFWorkflowActions;
+    const posts = actions.filter((item) => "WFURL" in item.WFWorkflowActionParameters);
     expect(posts.every((item) => item.WFWorkflowActionParameters.WFURL === "https://app.alfred.designtechie.com/api/ingest/sms")).toBe(true);
+    expect(JSON.stringify(actions)).not.toContain("alfred-staging");
   });
 });

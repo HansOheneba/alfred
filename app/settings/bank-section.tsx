@@ -11,6 +11,7 @@ import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } 
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
+import { SHORTCUT_FILE } from "@/lib/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -191,7 +192,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         <ol className="flex flex-col gap-3 text-sm text-muted">
           <Step n={1}>
             After approving iPhone forwarding, you can open{" "}
-            <a href="/send-to-alfred.shortcut" className="font-medium text-accent underline underline-offset-2">
+            <a href={SHORTCUT_FILE} className="font-medium text-accent underline underline-offset-2">
               the Send to Alfred shortcut
             </a>{" "}
             and tap <span className={em}>Add Shortcut</span>. When it asks, paste your forwarding key.
