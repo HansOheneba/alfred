@@ -1,6 +1,7 @@
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
+import { isShowMePage, type ShowMePage } from "@/lib/backoffice/audience";
 
 export type ChatChannel = "web" | "telegram";
 
@@ -39,7 +40,13 @@ export type ChatMessageRecord = {
   teamAnnouncement?: TeamAnnouncementNote;
 };
 
-export type TeamAnnouncementNote = { title: string };
+/** showMe is one of the fixed pages Show me opens (lib/backoffice/audience), never an address. */
+export type TeamAnnouncementNote = { title: string; showMe?: ShowMePage };
+
+/** A team announcement read back from a stored message; a Show me that isn't one of the fixed pages is dropped. */
+export function teamAnnouncementNote(title: string, showMe: unknown): TeamAnnouncementNote {
+  return isShowMePage(showMe) ? { title, showMe } : { title };
+}
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
 

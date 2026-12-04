@@ -3,7 +3,7 @@ import { logError } from "@/lib/log";
 import { PushFailure, pushConfiguration, sendAnnouncementPush, type PushConfiguration, type PushFetcher, type PushSubscriptionRecord } from "@/lib/notifications/push";
 import { query } from "@/lib/supabase/connection";
 import { ACCOUNT_BY_EMAIL, teamAction } from "@/lib/backoffice/team-action";
-import type { Audience, PersonReach, Reach } from "@/lib/backoffice/audience";
+import { isShowMePage, type Audience, type PersonReach, type Reach, type ShowMe } from "@/lib/backoffice/audience";
 import type { DataSource } from "@/lib/backoffice/source";
 
 /**
@@ -11,7 +11,7 @@ import type { DataSource } from "@/lib/backoffice/source";
  * phones, each person reached also finding it as a card from Alfred in Chat.
  */
 
-export type Draft = { title: string; body: string } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; email: string });
+export type Draft = { title: string; body: string; showMe?: ShowMe } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; email: string });
 
 export type SentAnnouncement = { id: string; title: string; audience: Audience; email: string | null; delivered: number; sentAt: string };
 export type SendResult = { people: number; phones: number; delivered: number };
@@ -34,8 +34,8 @@ export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from 
   where ${LIVE} and case $1::text when 'everyone' then true when 'person' then s.owner_id = $2::uuid else s.platform = $1::text end
   order by s.created_at`;
 
-export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_owner_id, target_email, sent_by, phones)
-  values ($1, $2, $3, $4::uuid, $5, $6::uuid, $7) returning id::text`;
+export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_owner_id, target_email, sent_by, phones, show_me)
+  values ($1, $2, $3, $4::uuid, $5, $6::uuid, $7, $8) returning id::text`;
 
 /**
  * One card from Alfred in each reached person's chat. The intent (at most 40 characters) keeps the
@@ -43,7 +43,7 @@ export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title
  * makes a repeat of the same send a no-op.
  */
 export const INSERT_CHAT_CARDS = `insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
-  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_build_object('title', $3::text))
+  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_strip_nulls(jsonb_build_object('title', $3::text, 'showMe', $5::text)))
   from public.conversations c where c.owner_id = any($4::uuid[])
   on conflict (owner_id, client_id, role) where client_id is not null do nothing
   returning owner_id`;
@@ -113,9 +113,10 @@ export const sendAnnouncement = (source: DataSource, draft: Draft, options: Send
     const phones = await query<Phone>(settings, PHONES, [draft.audience, personId]);
     if (!phones.length && !personId) return { refused: "No phones to send to yet." };
     const email = draft.audience === "person" ? draft.email : null;
-    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, personId, email, memberId, phones.length]))[0].id;
+    const showMe = isShowMePage(draft.showMe) ? draft.showMe : null;
+    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, personId, email, memberId, phones.length, showMe]))[0].id;
     const owners = personId ? [personId] : [...new Set(phones.map((phone) => phone.owner_id))];
-    const people = (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners])).length;
+    const people = (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners, showMe])).length;
     const push = { id, title: draft.title, text: draft.body };
     const delivered = await pushAll(settings, phones, (phone) => sendAnnouncementPush(phone.subscription, config, push, options.fetcher), {
       concurrency: options.concurrency ?? PUSH_CONCURRENCY, budgetMs: options.budgetMs ?? PUSH_BUDGET_MS, clock: options.clock ?? Date.now,
