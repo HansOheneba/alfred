@@ -276,6 +276,10 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(read)));
       // Still a yes with nothing to settle: point that out once, so it becomes what was offered, not a dead end.
       if (isConfirmation(action)) ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NO_CARD_NOTE})`)));
+    } else if (amountsSaid(text).size > 0) {
+      // A message with an amount in it ("savings 40") isn't a yes to anything, least of all with
+      // nothing waiting: read it once more as the new request it is, never a dead end.
+      ({ action, context, cue, unread, lookedUp, found } = await interpretWithContext(request(`${read}\n\n(${NEW_REQUEST_NOTE})`)));
     }
   }
   // An amount bigger than one payment can hold can't become a card, so the model talks around it instead:
@@ -449,6 +453,9 @@ const SLIP_NOTES: Record<Slip, string> = {
 };
 
 /** For a yes to an offer in words, read a second time as a yes again: no card is waiting for it. */
+/** For a message with an amount, read as a yes while nothing waits: it's a new request, not an answer. */
+const NEW_REQUEST_NOTE = "Note from the app, not the person: no Yes/No card is waiting and Alfred asked nothing, so answer_confirmation does nothing here. This message is a new request in its own right: answer it with the action that does it, like create_transaction, or ask in chat what they meant.";
+
 const NO_CARD_NOTE = "Note from the app, not the person: no Yes/No card is waiting, so answer_confirmation does nothing here. Do what Alfred offered with the action that does it, like create_transaction, or answer in chat.";
 
 /** What a chat reply stands on when it isn't saved: plain and true, never a total or a promise. */

@@ -62,6 +62,22 @@ describe("a yes to a question Alfred asked in plain words", () => {
     expect(state.interpret).toHaveBeenCalledTimes(1);
   });
 
+  it("reads a message with an amount again when it came back as a yes with nothing waiting", async () => {
+    const SAVINGS: InterpretedAction = {
+      type: "create_transaction",
+      explicit: true,
+      transactions: [{ transaction_type: "expense", amount: "50.00", currency: "GHS", category: "Savings", description: "Savings", date: "2026-11-05" }],
+    };
+    const state = setup((request) => request.text.includes("new request in its own right") ? SAVINGS : { type: "answer_confirmation", decision: "confirm" });
+    await state.alfredAsked("Updated GH₵20.00 trotro fare (Transport).");
+    const result = await handleProfileTurn(state.owner, { text: "savings 50", clientId: "after-edit" }, state.deps);
+    expect(result.text).not.toContain("nothing waiting");
+    expect(state.interpret).toHaveBeenCalledTimes(2);
+    expect(result.actionId).toBeTruthy();
+    await handleProfileTurn(state.owner, { decision: "confirm", actionId: result.actionId!, clientId: "savings-confirm" }, state.deps);
+    expect(await state.store.listTransactions(state.owner.profileId)).toMatchObject([{ amount: "50.00", category: "Savings" }]);
+  });
+
   it("tells the model a plain question has nothing saved behind it", () => {
     const lines = openThread({
       history: [{ ownerId: "o", role: "assistant", channel: "web", body: QUESTION, clientId: "c", createdAt: NOW.toISOString(), intent: "clarify" } as never],
