@@ -133,15 +133,14 @@ describe("notifications", () => {
 describe("Automated logging in Settings", () => {
   const alfredCard = (html: string) => html.slice(html.indexOf('aria-label="Alfred"'), html.indexOf('aria-label="App"'));
 
-  it("an iPhone gets the row first in the Alfred card, opening the setup", () => {
-    const card = alfredCard(screen({}, { automatedLogging: "not_set_up" }));
+  it("an iPhone gets the row first in the Alfred card", () => {
+    const card = alfredCard(screen({}, { automatedLogging: { status: "not_set_up" } }));
     expect(card.indexOf("Automated logging")).toBeLessThan(card.indexOf("Notifications"));
-    expect(card).toContain('href="/onboarding/texts"');
     expect(card).toContain("Not set up");
   });
 
   it("says On once texts reach Alfred", () => {
-    const card = alfredCard(screen({}, { automatedLogging: "on" }));
+    const card = alfredCard(screen({}, { automatedLogging: { status: "on", lastText: null } }));
     expect(card).toContain(">On<");
     expect(card).not.toContain("Not set up");
   });

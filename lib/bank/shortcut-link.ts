@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config";
 
 /** The name the shortcut imports as, from public/Send to Alfred.shortcut. "Link to my account" runs it by this name. */
@@ -5,16 +7,28 @@ export const SHORTCUT_NAME = "Send to Alfred";
 /** What the shortcut looks for at the start of its input to know it is being linked, not sent a text. */
 export const LINK_MARKER = "alfred-link:";
 
-/** What "Link to my account" hands the shortcut, which saves it to Shortcuts/Alfred/link.json. */
-export type ShortcutLink = { key: string; pass?: string };
+/**
+ * What "Link to my account" hands the shortcut, which saves it to Shortcuts/Alfred/link.json.
+ * `account` stays the same for one person across links, so the shortcut asks before switching only to someone else.
+ */
+export type ShortcutLink = { key: string; pass?: string; account: string };
 
 const KEY = /^alf_[A-Za-z0-9_-]{20,64}$/;
+const ACCOUNT = /^[0-9a-f]{16}$/;
 /** The shortcut puts the pass into a web address as it is, so only plain characters may pass. */
 const PASS = /^[A-Za-z0-9_-]{8,128}$/;
 
-/** `alfred-link:{"key":"alf_…","pass":"…"}`. The shortcut parses everything after the marker as a dictionary. */
-export function linkPayload(link: ShortcutLink): string {
-  return `${LINK_MARKER}${JSON.stringify(link.pass ? { key: link.key, pass: link.pass } : { key: link.key })}`;
+/**
+ * Who a link is for, without saying who: the same for every link one person makes, different between people.
+ * It sits in a web address and on the phone, so it is a hash, never the id or email.
+ */
+export function shortcutAccount(ownerId: string): string {
+  return createHash("sha256").update(`alfred-shortcut-account:${ownerId}`).digest("hex").slice(0, 16);
+}
+
+/** `alfred-link:{"key":"alf_…","pass":"…","account":"…"}`. The shortcut parses everything after the marker as a dictionary. */
+export function linkPayload({ key, pass, account }: ShortcutLink): string {
+  return `${LINK_MARKER}${JSON.stringify(pass ? { key, pass, account } : { key, account })}`;
 }
 
 /** The shortcut's own reading of its input: a link, or null for anything else (a bank text). */
@@ -27,9 +41,9 @@ export function readLinkPayload(input: string): ShortcutLink | null {
     return null;
   }
   if (!value || typeof value !== "object") return null;
-  const { key, pass } = value as Record<string, unknown>;
-  if (typeof key !== "string" || !KEY.test(key)) return null;
-  return typeof pass === "string" && pass ? { key, pass } : { key };
+  const { key, pass, account } = value as Record<string, unknown>;
+  if (typeof key !== "string" || !KEY.test(key) || typeof account !== "string" || !ACCOUNT.test(account)) return null;
+  return typeof pass === "string" && pass ? { key, pass, account } : { key, account };
 }
 
 /** Where "Link to my account" goes: runs the shortcut with the link as its text. */

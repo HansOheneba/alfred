@@ -1,11 +1,12 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BalanceTextsOnly, BalanceTextsScreens } from "@/app/onboarding/balance-texts";
 import { LINK_POLL_MS, linkStep, nextPhase, SHORTCUTS_GUIDES, watchLinked, type ShortcutStep } from "@/lib/onboarding/balance-texts";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const router = vi.hoisted(() => ({ push: () => undefined, bfcacheId: "visit-1" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const shownScreen = (markup: string) => {
   const shown = markup.split("<section").filter((section) => /class="screen bt on"/.test(section));
@@ -22,7 +23,7 @@ const rows = (markup: string) =>
 describe("Add Send to Alfred", () => {
   it("1a: shows the shortcut to add and one button, with no key to copy", () => {
     const screen = addSendToAlfred("add");
-    expect(text(screen)).toContain("Step 1 of 3 Add Send to Alfred Send to Alfred Add Shortcut");
+    expect(text(screen)).toContain("Step 1 of 2 Add Send to Alfred Send to Alfred Add Shortcut");
     expect(buttons(screen)).toEqual(["Add the shortcut"]);
     expect(rows(screen)).toEqual([]);
     expect(text(screen)).not.toMatch(/key|paste|copied/i);
@@ -64,6 +65,19 @@ describe("Add Send to Alfred", () => {
     expect(screen).toContain('aria-label="Add Send to Alfred"');
     expect(buttons(screen)).toEqual(["Link to my account", "Add it again"]);
     expect(shownScreen(renderToStaticMarkup(createElement(BalanceTextsOnly, { guide: "ios27" })))).toContain('aria-label="Log your balance texts"');
+  });
+
+  it("starts over on each new visit from Settings and keeps its place on Back", () => {
+    // Next keeps a left page alive; a new key is a fresh set of screens, the same key keeps them.
+    const screensKey = (bfcacheId: string) => {
+      router.bfcacheId = bfcacheId;
+      const page = BalanceTextsOnly({ guide: "ios27" }) as ReactElement<{ children: ReactElement<{ children: ReactElement }> }>;
+      const screens = page.props.children.props.children;
+      expect(screens.type).toBe(BalanceTextsScreens);
+      return screens.key;
+    };
+    expect(screensKey("visit-1")).toBe(screensKey("visit-1"));
+    expect(screensKey("visit-2")).not.toBe(screensKey("visit-1"));
   });
 });
 

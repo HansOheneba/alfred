@@ -10,7 +10,6 @@ import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { homeScreenGuide, phoneBrowser, type HomeScreenGuide, type PhoneBrowser } from "@/lib/web/home-screen";
 import { HomeScreenScreen } from "./home-screen";
 import { BalanceTextsScreens, type GuideVersion, type ShortcutStep, type TextsPhase } from "./balance-texts";
-import type { FirstText } from "@/lib/bank/first-text";
 import { afterSave, afterTexts } from "@/lib/onboarding/balance-texts";
 
 /** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. On an iPhone, connecting balance texts comes next; on a phone, adding Alfred to the home screen comes before the first spend. */
@@ -42,7 +41,7 @@ const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
 /** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
-export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart, textsLink, textsFirst }: {
+export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart, textsLink }: {
   ownerId: string;
   name: string;
   currency: string;
@@ -54,10 +53,9 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   browser?: PhoneBrowser;
   /** An iPhone with bank texts on: offer to connect balance texts once the answers are saved, with the Shortcuts steps for its iOS. */
   textsGuide?: GuideVersion;
-  /** For the design preview: open balance texts on a later screen, with this first text. */
+  /** For the design preview: open balance texts on a later screen. */
   textsStart?: TextsPhase;
   textsLink?: ShortcutStep;
-  textsFirst?: FirstText;
 }) {
   const [name, setName] = useState(startName);
   const [screen, setScreen] = useState<Screen>(start);
@@ -213,7 +211,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
         <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
 
-        {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} link={textsLink} first={textsFirst} onDone={fromTexts} /> : null}
+        {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} link={textsLink} onDone={fromTexts} /> : null}
 
         <HomeScreenScreen active={screen === "home"} guide={guide} onNext={toFirst} />
 

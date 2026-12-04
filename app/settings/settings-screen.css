@@ -13,7 +13,7 @@
 .alfred-prefs .who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .alfred-prefs .who b{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-prefs .who small{font-size:12px;line-height:16px;color:var(--hero-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.alfred-prefs .go{font-size:18px}
+.alfred-prefs span.go{font-size:18px}
 
 /* Groups of rows */
 .alfred-prefs .group{display:flex;flex-direction:column;gap:8px}
@@ -180,3 +180,6 @@
   .alfred-prefs .feedback-text{font-size:14px;letter-spacing:-.1px}
   .alfred-prefs .page .feedback-sent{padding:24px 0 8px}
 }
+
+/* Automated logging: On is a good state */
+.alfred-prefs .row .value.good{color:var(--success)}

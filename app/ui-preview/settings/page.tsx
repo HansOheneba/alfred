@@ -4,12 +4,26 @@ import { Suspense } from "react";
 import { AppShell } from "@/app/components/app-shell";
 import { FixedCategoryCatalog } from "@/app/components/category-catalog";
 import { SettingsScreen } from "@/app/settings/settings-screen";
+import type { AutomatedLogging } from "@/lib/bank/automated-logging";
 
-const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance", "delete", "close-account"] as const;
+const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance", "delete", "close-account", "automated-logging", "unlink", "turn-off"] as const;
 /** Two categories of their own, as Alfred makes them from chat. */
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
-/** Settings with the design's made-up person, for checking it without signing in. ?logging=on|off shows the iPhone's Automated logging row. Never in a production build. */
+/** The design's states: a text at 10:56 today, and the last one on Monday before it was unlinked. */
+const LOGGING: Record<string, AutomatedLogging> = {
+  on: { status: "on", lastText: todayAt(10, 56) },
+  unlinked: { status: "not_linked", lastText: new Date(Date.parse(todayAt(8, 14)) - 4 * 86_400_000).toISOString() },
+  off: { status: "not_set_up" },
+};
+
+function todayAt(hours: number, minutes: number): string {
+  const at = new Date();
+  at.setUTCHours(hours, minutes, 0, 0); // Accra, the made-up person's time zone, is UTC.
+  return at.toISOString();
+}
+
+/** Settings with the design's made-up person, for checking it without signing in. ?logging=on|unlinked|off shows the iPhone's Automated logging row. Never in a production build. */
 export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; logging?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -33,7 +47,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ screen?: string
         home="overview"
         start={start}
         previewDevice={device === "on" ? true : device === "off" ? false : undefined}
-        automatedLogging={logging === "on" ? "on" : logging === "off" ? "not_set_up" : null}
+        automatedLogging={LOGGING[logging ?? ""] ?? null}
       />
       </FixedCategoryCatalog>
     </AppShell>

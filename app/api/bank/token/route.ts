@@ -1,4 +1,4 @@
-import { shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
@@ -39,7 +39,11 @@ export async function POST(): Promise<Response> {
        on conflict (owner_id) do update set token_hash = excluded.token_hash, created_at = now(), last_used_at = null`,
       [owner.profile.profileId, hash],
     );
-    const link = shortcutLinkUrl({ key: token, pass: stagingPass(process.env, owner.settings.supabase.projectRef) });
+    const link = shortcutLinkUrl({
+      key: token,
+      pass: stagingPass(process.env, owner.settings.supabase.projectRef),
+      account: shortcutAccount(owner.profile.profileId),
+    });
     return Response.json({ ok: true, token, link }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     logError("ingest_token", error);
