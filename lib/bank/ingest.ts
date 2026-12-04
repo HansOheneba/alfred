@@ -1,4 +1,4 @@
-import { accountOf, isOwnName, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
@@ -166,6 +166,36 @@ export async function prepareBankText(
     readBy = "model";
   }
   return { parsed, readBy };
+}
+
+/** What live ingest would do with a text, worked out without writing anything or calling a model. */
+export type BankTextPreview =
+  | { read: false; reason: "declined" | "unread" }
+  | {
+      read: true;
+      movement: ParsedBankMessage;
+      type: "payment" | "own_transfer" | "card_hold";
+      /** would_log: filed with no question. would_ask: Alfred asks what it was. pending: a card hold. */
+      status: "would_log" | "would_ask" | "pending";
+    };
+
+export async function previewBankText(
+  deps: Pick<IngestDeps, "bank" | "now">,
+  profile: UserProfile,
+  text: string,
+  options: Pick<IngestOptions, "receivedAt">,
+): Promise<BankTextPreview> {
+  if (isDeclined(text)) return { read: false, reason: "declined" };
+  // Live ingest hands texts the rules can't read to the model; test mode never calls it.
+  const [movement] = parseBankText(text, { now: options.receivedAt ?? deps.now, timeZone: profile.timezone, loose: false });
+  if (!movement) return { read: false, reason: "unread" };
+  if (movement.hold) return { read: true, movement, type: "card_hold", status: "pending" };
+  const { kind } = classify(movement, await deps.bank.accountNames(profile.profileId));
+  if (kind === "transfer_own") return { read: true, movement, type: "own_transfer", status: "would_log" };
+  if (kind !== "payment") return { read: true, movement, type: "payment", status: "would_log" };
+  const rule = learnable(movement.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(movement.counterparty)) : null;
+  const merchant = movement.direction === "out" && classifyPayee(movement.counterparty).kind === "merchant";
+  return { read: true, movement, type: "payment", status: rule || merchant ? "would_log" : "would_ask" };
 }
 
 /** Stores and classifies each parsed movement; used directly by in-memory callers. */

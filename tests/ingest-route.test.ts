@@ -33,7 +33,7 @@ function send(body: string, headers: Record<string, string> = {}): Promise<Respo
 
 describe("SMS ingest", () => {
   beforeEach(() => {
-    mocks.ownerForToken.mockResolvedValue({ profileId: "owner-1" });
+    mocks.ownerForToken.mockResolvedValue({ profile: { profileId: "owner-1", currency: "GHS" }, testMode: false });
     mocks.ingestBankMessages.mockResolvedValue({ outcomes: [], duplicates: 0, found: 1 });
     mocks.query.mockResolvedValue([]);
   });

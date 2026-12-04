@@ -157,6 +157,11 @@ export function cardMerchant(value: string): string {
   return clean(kept.join(" ")).slice(0, 120);
 }
 
+/** A card payment the bank refused. It moved no money, so it is never logged. */
+export function isDeclined(text: string): boolean {
+  return /transaction has been declined|declined due to insufficient/i.test(text);
+}
+
 const DATE_WORDS = "(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+(\\d{4})\\s+(\\d{1,2}):(\\d{2})";
 
 /**
@@ -164,7 +169,7 @@ const DATE_WORDS = "(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|D
  * Absa texts that move no money, like a declined card payment.
  */
 function parseAbsa(text: string): Parsed | null | undefined {
-  if (/transaction has been declined|declined due to insufficient/i.test(text)) return null;
+  if (isDeclined(text)) return null;
 
   // "Transaction of [USD 5.99 equivalent to] GHS 75.56 earmarked on your account ending 9746 as of 07 Oct 2026 13:37 at APPLE.COM/BILL… Available balance is GHS 3321.31."
   const hold = text.match(

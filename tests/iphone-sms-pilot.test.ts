@@ -1,0 +1,152 @@
+// The iPhone SMS pilot end to end: the phone's filter, the real route and the
+// real ingest, on an in-memory PostgreSQL with every migration applied.
+import { readFileSync, readdirSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER, type SupabaseSettings } from "@/lib/config";
+
+const hooks = vi.hoisted(() => ({ connect: vi.fn(), outside: vi.fn(), after: vi.fn(), readUnknown: vi.fn(), requireOwner: vi.fn() }));
+vi.mock("node:dns/promises", () => ({ resolve4: async () => ["127.0.0.1"] }));
+vi.mock("pg", () => ({ types: { setTypeParser: vi.fn() }, Pool: class { on() {} connect = hooks.connect; query = hooks.outside; async end() {} } }));
+vi.mock("next/server", () => ({ after: hooks.after }));
+vi.mock("@/lib/env", async (load) => ({ ...await load<typeof import("@/lib/env")>(), getDatabaseSettings: () => settings, getStudioSettings: () => ({ ai: { provider: "fixture" } }) }));
+// The only model call in ingest. Live ingest may use it; test mode never may.
+vi.mock("@/lib/web/api", async (load) => ({ ...await load<typeof import("@/lib/web/api")>(), requireOwner: hooks.requireOwner }));
+vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof import("@/lib/bank/read-unknown")>(), createUnknownTextReader: () => hooks.readUnknown }));
+
+import { POST } from "@/app/api/ingest/sms/route";
+import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
+import { newIngestToken } from "@/lib/bank/store";
+import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
+
+const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const settings: SupabaseSettings = { host: ALFRED_SUPABASE_HOST, projectRef: ALFRED_SUPABASE_PROJECT_REF, user: ALFRED_SUPABASE_USER, database: "postgres", password: "synthetic-no-network" };
+let db: PGlite;
+let available = Promise.resolve();
+let key = "";
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
+  for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
+  // One session at a time, as the owner-serialized ingest transaction expects.
+  hooks.connect.mockImplementation(async () => {
+    const previous = available; let release!: () => void;
+    available = new Promise<void>((resolve) => { release = resolve; }); await previous;
+    return Object.assign(new EventEmitter(), { query: (text: string, values: unknown[] = []) => db.query(text, values), release });
+  });
+  hooks.outside.mockImplementation((text: string, values: unknown[] = []) => db.query(text, values));
+}, 60_000);
+afterAll(async () => { await available; await db.close(); });
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("No network in tests"); }));
+  await db.exec("truncate auth.users cascade; truncate public.api_rate_limits;");
+  await db.query("insert into auth.users(id) values($1)", [OWNER]);
+  await db.query("update profiles set currency='GHS', timezone='Africa/Accra', preferred_name='Fictional' where id=$1", [OWNER]);
+  const token = newIngestToken();
+  key = token.token;
+  await db.query("insert into ingest_tokens(owner_id, token_hash) values($1, $2)", [OWNER, token.hash]);
+});
+
+/** Posts what the phone would send, the way the Shortcut sends it. */
+function forward(body: Record<string, unknown>): Promise<Response> {
+  return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
+}
+
+/** The Shortcut's own steps on its generated patterns: null when the phone keeps the text. */
+function phoneSends(text: string): string | null {
+  const filter = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) as { credential: string; payment: string; mask: { pattern: string; replacement: string } };
+  if (new RegExp(filter.credential, "i").test(text) || !new RegExp(filter.payment, "i").test(text)) return null;
+  return text.replace(new RegExp(filter.mask.pattern, "gi"), filter.mask.replacement);
+}
+
+async function count(table: string): Promise<number> {
+  return (await db.query<{ n: number }>(`select count(*)::int as n from public.${table} where owner_id = $1`, [OWNER])).rows[0].n;
+}
+
+async function ledgerCounts() {
+  return { messages: await count("bank_messages"), transactions: await count("transactions"), notices: await count("bank_notice_receipts"), resolutions: await count("bank_payment_resolutions"), deliveries: await count("notification_deliveries") };
+}
+
+describe("test mode", () => {
+  const payment = "Payment made for GHS 25.00 to AKUA SAMPLE Current Balance: GHS 100.00 Available Balance: GHS 100.00. Reference: call 0241234567. Transaction ID: 52100000001. Fee charged: GHS0.25";
+  const personal = "I still owe you the GHS 50 balance";
+  const code = "Your verification code is 482913. Your GHS 20.00 balance top-up will follow.";
+
+  it("lets only the payment leave the phone, reads it as live, and logs nothing", async () => {
+    await db.query("update ingest_tokens set test_mode = true where owner_id = $1", [OWNER]);
+    const sent = [payment, personal, code].map(phoneSends).filter((text): text is string => text !== null);
+    expect(sent).toEqual([payment.replace("0241234567", "****4567")]);
+
+    const before = await ledgerCounts();
+    const response = await forward({ text: sent[0], receivedAt: "2026-12-04T09:00:00.000Z" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, outcome: "test", receipt: {
+      dropped: false, receivedAt: "2026-12-04T09:00:00.000Z", amount: "25.00", currency: "GHS", direction: "out",
+      type: "payment", status: "would_ask", counterpartyHint: "AKUA SAMPLE", fee: "0.25", transactionId: "52100000001",
+    } });
+
+    expect(await ledgerCounts()).toEqual(before);
+    expect((await db.query<{ receipt: unknown }>("select receipt from sms_test_receipts where owner_id = $1", [OWNER])).rows).toHaveLength(1);
+    expect(JSON.stringify((await db.query("select * from sms_test_receipts")).rows)).not.toContain("Reference");
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(hooks.after).not.toHaveBeenCalled();
+  });
+
+  it("treats a request marked test the same when the switch is off", async () => {
+    const response = await forward({ text: payment, test: true });
+    expect(await response.json()).toMatchObject({ outcome: "test", receipt: { dropped: false, amount: "25.00" } });
+    expect(await count("bank_messages")).toBe(0);
+  });
+
+  it("records why a text a changed Shortcut sent would have been dropped, without keeping it", async () => {
+    const before = await ledgerCounts();
+    for (const text of [personal, code]) await forward({ text, test: true });
+    const receipts = (await db.query<{ receipt: { dropped: boolean; reason: string } }>("select receipt from sms_test_receipts order by created_at, id")).rows.map((row) => row.receipt);
+    expect(receipts).toEqual([expect.objectContaining({ dropped: true, reason: "no_payment_phrase" }), expect.objectContaining({ dropped: true, reason: "credential" })]);
+    expect(JSON.stringify(receipts)).not.toContain("482913");
+    expect(await ledgerCounts()).toEqual(before);
+  });
+
+  it("never asks the model about a text the rules can't read", async () => {
+    const response = await forward({ text: "Credit Alert! Acct: ****5678 Amt: GHS 300.00 Desc: SALARY Bal: GHS 1,300.00", test: true });
+    expect(await response.json()).toMatchObject({ receipt: { dropped: true, reason: "unread" } });
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("keeps the latest twenty receipts", async () => {
+    for (let index = 0; index < 22; index += 1) await forward({ text: SMS_FILTER_TEXTS[index % 5].text, test: true });
+    expect(await count("sms_test_receipts")).toBe(20);
+  });
+});
+
+describe("the app's view of test mode", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { profileId: OWNER } }));
+  const turn = (on: boolean) => switchTestMode(new Request("https://alfred.test/api/bank/test-mode", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) }));
+
+  it("turns test mode on, then shows what arrived as Test received, newest first", async () => {
+    expect((await turn(true)).status).toBe(200);
+    await forward({ text: SMS_FILTER_TEXTS[0].text });
+    await forward({ text: SMS_FILTER_TEXTS[1].text });
+    const body = await (await readTestMode()).json();
+    expect(body).toMatchObject({ ok: true, testMode: true, receipts: [{ amount: "40.00", direction: "in" }, { amount: "25.00", direction: "out" }] });
+    expect(await count("bank_messages")).toBe(0);
+  });
+
+  it("logs for real again once test mode is off", async () => {
+    await turn(true);
+    await turn(false);
+    expect(await (await forward({ text: SMS_FILTER_TEXTS[0].text })).json()).toMatchObject({ ok: true, outcome: "logged", found: 1 });
+    expect(await count("bank_messages")).toBe(1);
+  });
+
+  it("needs a forwarding key first", async () => {
+    await db.query("delete from ingest_tokens where owner_id = $1", [OWNER]);
+    expect((await turn(true)).status).toBe(409);
+  });
+});

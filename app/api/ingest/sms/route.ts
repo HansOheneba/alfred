@@ -9,6 +9,9 @@ import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { screenSmsText } from "@/lib/bank/sms-filter";
+import { previewBankText } from "@/lib/bank/ingest";
+import { createSupabaseBankStore } from "@/lib/bank/store";
+import { recordTestReceipt, testReceipt } from "@/lib/bank/sms-test-mode";
 import { readSmsForward, SmsRequestError, type SmsForward, type SmsIngestResponse } from "@/lib/bank/sms-request";
 
 export const maxDuration = 60;
@@ -102,11 +105,12 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const settings = getDatabaseSettings();
-    const profile = await ownerForToken(settings, token);
-    if (!profile) {
+    const owner = await ownerForToken(settings, token);
+    if (!owner) {
       logRejected(request, "invalid_key");
       return reply({ ok: false, error: "invalid_key", text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, 401);
     }
+    const { profile } = owner;
     if (input.kind === "ping") {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });
@@ -118,6 +122,14 @@ export async function POST(request: Request): Promise<Response> {
       return reply({ ok: false, error: "rate_limited", text: "Too many messages at once." }, 429);
     }
     const screened = screenSmsText(input.text);
+    if (input.test || owner.testMode) {
+      // Read exactly as live, then keep only a receipt: no message, transaction, notice or model call.
+      const receivedAt = input.receivedAt ?? new Date();
+      const preview = screened.kind === "payment" ? await previewBankText({ bank: createSupabaseBankStore(settings), now: new Date() }, profile, screened.text, { receivedAt }) : null;
+      const receipt = testReceipt(screened, preview, receivedAt, profile.currency);
+      await recordTestReceipt(settings, profile.profileId, receipt);
+      return reply({ ok: true, outcome: "test", receipt });
+    }
     if (screened.kind === "dropped") {
       logRejected(request, screened.reason);
       return reply({ ok: false, error: "dropped", reason: screened.reason, text: "That isn't a payment text, so Alfred didn't keep it." }, 422);

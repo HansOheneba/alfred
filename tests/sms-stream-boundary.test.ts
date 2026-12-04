@@ -38,7 +38,7 @@ function padded(text: string, bytes: number): Uint8Array {
 beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  mocks.ownerForToken.mockResolvedValue({ profileId: "fixture-owner" });
+  mocks.ownerForToken.mockResolvedValue({ profile: { profileId: "fixture-owner", currency: "GHS" }, testMode: false });
   mocks.ingestBankMessages.mockResolvedValue({ outcomes: [], duplicates: 0, found: 1 });
   mocks.query.mockResolvedValue([]);
 });

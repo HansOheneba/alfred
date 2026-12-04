@@ -20,7 +20,7 @@ const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", messageId = "22222222-22
 const start = new Date("2026-11-03T12:00:00Z");
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(start);
-  mocks.owner.mockImplementation(async () => { vi.setSystemTime(start.getTime() + 3_000); return { profileId: ownerId }; });
+  mocks.owner.mockImplementation(async () => { vi.setSystemTime(start.getTime() + 3_000); return { profile: { profileId: ownerId }, testMode: false }; });
   mocks.ingest.mockImplementation(async () => { vi.setSystemTime(start.getTime() + 12_000); return { outcomes: [], found: 1, duplicates: 0, durableMessageIds: [messageId] }; });
   mocks.preferences.mockResolvedValue({ paymentMentions: false, paymentPush: false, billReminders: false, weeklyOverview: false });
 });
