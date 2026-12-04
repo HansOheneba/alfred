@@ -36,10 +36,15 @@ export const STRENGTHS: { value: ReminderStrength; label: string; detail: string
 
 const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 
+export type AutomatedLogging = "on" | "not_set_up";
+const AUTOMATED_LOGGING_HREF = "/onboarding/texts";
+
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
   initial: AccountSettings;
+  /** iPhone only: whether payment texts reach Alfred yet. Null hides the row. */
+  automatedLogging?: AutomatedLogging | null;
   /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
   previewDevice?: boolean;
   email: string;
@@ -110,6 +115,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       </Group>
 
       <Group title="Alfred">
+        {automatedLogging ? <Row icon="chat-circle-dots" label="Automated logging" value={automatedLogging === "on" ? "On" : "Not set up"} href={AUTOMATED_LOGGING_HREF} /> : null}
         <Row own="bell-ringing" label="Notifications" value={notificationsStatus(device)} onClick={() => setScreen("notifications")} />
       </Group>
 

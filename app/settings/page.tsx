@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,6 +7,9 @@ import { SettingsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
+import { balanceTextsConnected } from "@/lib/announcements/store";
+import { bankTextsOn } from "@/lib/bank/switch";
+import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
@@ -42,11 +45,16 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
     );
   }
   // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, cookieStore, { open }] = await Promise.all([
+  const [strength, budgetAlerts, cookieStore, { open }, automatedLogging] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
     loadBudgetAlerts(database, account.userId).catch(() => true),
     cookies(),
     searchParams,
+    // Automated logging is an iPhone Shortcut, so only an iPhone gets the row; it still opens if the check fails.
+    headers().then(async (request) => {
+      if (!showsBalanceTexts(request.get("user-agent"), bankTextsOn())) return null;
+      return (await balanceTextsConnected(database, account.userId).catch(() => false)) ? "on" as const : "not_set_up" as const;
+    }),
   ]);
   return (
     <AppShell current="settings" ownerId={account.userId} name={account.profile.preferredName.trim()}>
@@ -58,6 +66,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         strength={strength}
         budgetAlerts={budgetAlerts}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
+        automatedLogging={automatedLogging}
         // "Different time" on a check-in opens Reminders straight away.
         start={open === "notifications" ? "notifications" : undefined}
       />

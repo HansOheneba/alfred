@@ -84,14 +84,17 @@ export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose
   );
 }
 
-/** Under Alfred's message in Chat: the picture, then Set it up and Not now until either place has an answer. */
-export function SomethingNewInChat({ id, open }: { id: AnnouncementId; open: boolean }) {
+/** Under Alfred's message in Chat: the picture, then Set it up and Not now until either place has an answer. Not now brings Alfred's reply. */
+export function SomethingNewInChat({ id, open, onAnswered }: { id: AnnouncementId; open: boolean; onAnswered?: () => void }) {
   // Closed by the server once either place has an answer, or here as soon as Not now is saved.
   const [state, setState] = useState<"open" | "busy" | "failed" | "answered">("open");
   const setUp = useSetUp(id);
   const notNow = async () => {
     setState("busy");
-    setState((await sendAnnouncementAnswer(id, "not_now")) ? "answered" : "failed");
+    const saved = await sendAnnouncementAnswer(id, "not_now");
+    setState(saved ? "answered" : "failed");
+    // Their Not now and Alfred's reply are in Chat now.
+    if (saved) onAnswered?.();
   };
   return (
     <div className="alfred-something-new-chat">

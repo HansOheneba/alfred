@@ -9,14 +9,14 @@ const SCREENS = ["profile", "email", "password", "currency", "categories", "noti
 /** Two categories of their own, as Alfred makes them from chat. */
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
-/** Settings with the design's made-up person, for checking it without signing in. Never in a production build. */
-export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string }> }) {
+/** Settings with the design's made-up person, for checking it without signing in. ?logging=on|off shows the iPhone's Automated logging row. Never in a production build. */
+export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; logging?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string }> }) {
-  const { screen, name, device } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; logging?: string }> }) {
+  const { screen, name, device, logging } = await searchParams;
   const start = SCREENS.find((item) => item === screen);
   return (
     <AppShell current="settings" name="Ama">
@@ -33,6 +33,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ screen?: string
         home="overview"
         start={start}
         previewDevice={device === "on" ? true : device === "off" ? false : undefined}
+        automatedLogging={logging === "on" ? "on" : logging === "off" ? "not_set_up" : null}
       />
       </FixedCategoryCatalog>
     </AppShell>

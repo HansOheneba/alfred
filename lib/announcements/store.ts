@@ -30,17 +30,32 @@ async function release(settings: SupabaseSettings, ownerId: string, id: Announce
   await query(settings, `delete from public.announcements where owner_id = $1::uuid and announcement = $2::text and answer is null`, [ownerId, id]);
 }
 
-/** The first answer stands; later ones change nothing. Works for one never shown too. */
-export async function answerAnnouncement(settings: SupabaseSettings, ownerId: string, id: AnnouncementId, answer: AnnouncementAnswer | "onboarding", now: Date): Promise<void> {
-  await query(
+/** The first answer stands; later ones change nothing. Works for one never shown too. True only for the first answer. */
+export async function answerAnnouncement(settings: SupabaseSettings, ownerId: string, id: AnnouncementId, answer: AnnouncementAnswer | "onboarding", now: Date): Promise<boolean> {
+  const rows = await query<{ announcement: string }>(
     settings,
     `insert into public.announcements (owner_id, announcement, seen_at, answer, answered_at)
      values ($1::uuid, $2::text, $4::timestamptz, $3::text, $4::timestamptz)
      on conflict (owner_id, announcement) do update
-       set answer = coalesce(public.announcements.answer, excluded.answer),
-           answered_at = coalesce(public.announcements.answered_at, excluded.answered_at)`,
+       set answer = excluded.answer, answered_at = excluded.answered_at
+       where public.announcements.answer is null
+     returning announcement`,
     [ownerId, id, answer, now.toISOString()],
   );
+  return rows.length > 0;
+}
+
+/**
+ * Not now, from Chat or the pop-up: their answer and Alfred's reply go into
+ * Chat, so they know where to find it later. Only the first answer gets them,
+ * and Alfred isn't asked anything: the reply is fixed.
+ */
+export async function answerNotNow(input: { settings: SupabaseSettings; log: MessageLog; ownerId: string; id: AnnouncementId; now: Date }): Promise<void> {
+  const { settings, log, ownerId, id, now } = input;
+  if (!(await answerAnnouncement(settings, ownerId, id, "not_now", now))) return;
+  const clientId = `announce_${id}_not_now`;
+  await log.append({ ownerId, role: "user", channel: "web", body: "Not now", clientId, intent: `announcement:${id}` });
+  await log.append({ ownerId, role: "assistant", channel: "web", body: ANNOUNCEMENTS[id].notNow, clientId, intent: `announcement:${id}` });
 }
 
 /** Seen but not answered yet: Chat keeps their answer chips. */
