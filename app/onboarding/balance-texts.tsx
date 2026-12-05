@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
@@ -228,6 +228,30 @@ function PlayMark() {
   return <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6a.8.8 0 0 0 1.2.7l8.9-5.8a.8.8 0 0 0 0-1.4l-8.9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor" /></svg>;
 }
 
+/**
+ * The video's file, fetched by the page once it's on screen. On staging every file is behind its sign-in
+ * cookie, and iOS loads a video's src without the page's cookies, so the video gets the file from the page.
+ */
+function useVideoFile(path: string, shown: boolean): string {
+  const [file, setFile] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shown || file) return;
+    let gone = false;
+    fetch(path, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
+      .then((blob) => { if (!gone) setFile(URL.createObjectURL(blob)); })
+      .catch(() => undefined);
+    return () => { gone = true; };
+  }, [path, shown, file]);
+  useEffect(() => () => { if (file) URL.revokeObjectURL(file); }, [file]);
+  return file ?? path;
+}
+
+function ThemedVideo({ path, ...props }: { path: string; shown: boolean } & Omit<ComponentProps<"video">, "src">) {
+  const { shown, ...rest } = props;
+  return <video {...rest} src={useVideoFile(path, shown)} />;
+}
+
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [playing, setPlaying] = useState(false);
@@ -261,11 +285,12 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
     <div className="bt-player">
       <div className={guide.video ? "bt-phone video" : "bt-phone"}>
         {guide.video ? THEMES.map((theme) => (
-          <video
+          <ThemedVideo
             key={theme}
             ref={keep}
             className={`bt-${theme}`}
-            src={themed(guide.video!, theme)}
+            path={themed(guide.video!, theme)}
+            shown={shown}
             poster={themed(guide.poster, theme)}
             muted
             loop
