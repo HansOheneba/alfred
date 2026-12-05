@@ -56,7 +56,7 @@ self.addEventListener('push', event => {
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
   let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, checkinOpen = false, budget = null;
-  let checkinActions = null, checkinSay = null, checkinGentle = false, checkinLetter = false;
+  let checkinActions = null, checkinSay = null, checkinGentle = false, checkinLetter = false, announcement = null;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -64,6 +64,13 @@ self.addEventListener('push', event => {
       const id = paymentTarget(supplied.message.id);
       const text = supplied.message.text;
       if (id) message = { id, ...(typeof text === 'string' && text.trim().length > 0 && text.length <= 180 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) ? { text: text.trim() } : {}) };
+    }
+    // The team's announcement rides on a message, so older workers still show it as one.
+    if (supplied.kind === 'message' && message && supplied.announcement && typeof supplied.announcement === 'object') {
+      const title = typeof supplied.announcement.title === 'string' ? supplied.announcement.title.trim() : '';
+      const text = typeof supplied.announcement.text === 'string' ? supplied.announcement.text.trim() : '';
+      const plain = value => value.length > 0 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(value);
+      if (plain(title) && title.length <= 80 && plain(text) && text.length <= 400) announcement = { title, text };
     }
     if (supplied.kind === 'checkin' && supplied.checkin && typeof supplied.checkin === 'object') {
       checkin = plainText(supplied.checkin.text); const title = plainText(supplied.checkin.title); checkinTitle = title && title.length <= 40 ? title : null; checkinOpen = supplied.checkin.open === true;
@@ -114,6 +121,12 @@ self.addEventListener('push', event => {
     // One per budget and kind: nearly used up, then over.
     event.waitUntil(self.registration.showNotification(notice.title, {
       body: budget?.text || notice.body, data: { kind }, tag: budget?.id ? 'alfred-budget-' + budget.id : 'alfred-budget',
+    }));
+    return;
+  }
+  if (announcement) {
+    event.waitUntil(self.registration.showNotification(announcement.title, {
+      body: announcement.text, data: { kind }, tag: 'alfred-announcement-' + message.id,
     }));
     return;
   }

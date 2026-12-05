@@ -1,10 +1,11 @@
 import { isDataSource, type DataSource } from "@/lib/backoffice/source";
+import { AUDIENCES, type Audience } from "@/lib/backoffice/audience";
 import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 
 /** Who on the team did what, one row per change. */
 export type TeamLogKind =
   | "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit"
-  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded" | "deleted_account";
+  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded" | "deleted_account" | "announced";
 
 /** What a team action writes to the log. */
 export type TeamLogWrite =
@@ -24,7 +25,11 @@ export type TeamLogWrite =
   /** Invited from Settings. */
   | { kind: "invited"; email: string; emailed: boolean }
   /** The person who sent the feedback was emailed that it was seen or fixed. */
-  | { kind: "feedback_emailed"; name: string; status: "seen" | "done" };
+  | { kind: "feedback_emailed"; name: string; status: "seen" | "done" }
+  /** An announcement sent from the back office; delivered is the phones the push service took. */
+  | { kind: "announced"; title: string; audience: Audience; email: string | null; delivered: number };
+
+const ANNOUNCED_TO: Record<Exclude<Audience, "person">, string> = { everyone: "everyone", iphone: "iPhones", android: "Android phones" };
 
 export type TeamLogEntry = TeamLogWrite & { id: string; actorId: string; actorName: string; at: string; source: DataSource };
 
@@ -47,6 +52,7 @@ export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kin
   declined_many: (entry) => `declined ${people(entry.emails.length)}`,
   invited: (entry) => `sent an invite to ${entry.email}`,
   feedback_emailed: (entry) => `emailed ${entry.name} that their report was ${entry.status === "seen" ? "seen" : "fixed"}`,
+  announced: (entry) => `sent “${entry.title}” to ${entry.audience === "person" ? entry.email ?? "one person" : ANNOUNCED_TO[entry.audience]}`,
 };
 
 export function sentence(entry: TeamLogWrite): string {
@@ -86,6 +92,8 @@ function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; 
       return { kind: write.kind, subject: write.name, detail: { status: write.status } };
     case "changed_limit":
       return { kind: write.kind, subject: `$${formatLimit(write.usd)}`, detail: { usd: write.usd } };
+    case "announced":
+      return { kind: write.kind, subject: write.title, detail: { audience: write.audience, delivered: write.delivered, ...(write.email ? { email: write.email } : {}) } };
   }
 }
 
@@ -121,6 +129,10 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
       return detail.status === "seen" || detail.status === "done" ? { ...base, kind: row.kind, name: row.subject, status: detail.status } : null;
     case "changed_limit":
       return typeof detail.usd === "number" ? { ...base, kind: row.kind, usd: detail.usd } : null;
+    case "announced":
+      return typeof detail.audience === "string" && (AUDIENCES as readonly string[]).includes(detail.audience) && typeof detail.delivered === "number"
+        ? { ...base, kind: row.kind, title: row.subject, audience: detail.audience as Audience, email: typeof detail.email === "string" ? detail.email : null, delivered: detail.delivered }
+        : null;
     default:
       return null;
   }
