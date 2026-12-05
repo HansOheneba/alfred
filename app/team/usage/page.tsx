@@ -5,11 +5,12 @@ import { Suspense } from "react";
 import { listWhen, shortDay } from "@/lib/backoffice/dates";
 import type { ModelPurpose } from "@/lib/backoffice/model-use";
 import { loadUsage, parseUsageRange, RANGE_LABEL, USAGE_RANGES, type Bar, type EveryoneScope, type PersonScope, type UsageRange, type UsageReport } from "@/lib/backoffice/usage";
-import { setMonthlyLimit } from "../actions";
+import { deleteAccount, setMonthlyLimit, suspendAccount, unsuspendAccount } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, teamPlace } from "../place";
 import { tabHref, TeamLoading, TeamShell, type TeamPlace } from "../team-shell";
 import { LimitControl } from "./limit-control";
+import { PersonAccount } from "./person-actions";
 import { PersonPicker } from "./person-picker";
 
 type Props = { searchParams: Promise<{ range?: string; person?: string; source?: string }> };
@@ -57,7 +58,14 @@ async function Usage({ searchParams }: Props) {
       </div>
       {scope.kind === "everyone"
         ? <Everyone report={report} scope={scope} place={place} now={now} />
-        : <Person report={report} scope={scope} now={now} />}
+        : <Person report={report} scope={scope} now={now} account={scope.email ? (
+          <PersonAccount
+            email={scope.email} suspended={scope.suspended} everyoneHref={href({ person: null })}
+            suspend={suspendAccount.bind(null, place.source, scope.email)}
+            unsuspend={unsuspendAccount.bind(null, place.source, scope.email)}
+            remove={deleteAccount.bind(null, place.source, scope.email)}
+          />
+        ) : null} />}
     </TeamShell>
   );
 }
@@ -131,9 +139,10 @@ function Everyone({ report, scope, place, now }: { report: UsageReport; scope: E
 }
 
 /** One person, as Figma "Usage · One person": their tiles and dates, no people table and no monthly limit. */
-function Person({ report, scope, now }: { report: UsageReport; scope: PersonScope; now: Date }) {
+function Person({ report, scope, now, account }: { report: UsageReport; scope: PersonScope; now: Date; account: React.ReactNode }) {
   return (
     <>
+      {account}
       <div className="team-counts">
         <Tile label="Joined" value={shortDay(scope.joined)} />
         <Tile label="Last active" value={scope.lastActive ? lastActive(scope.lastActive, now) : "Not yet"} />

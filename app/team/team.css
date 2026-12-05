@@ -21,7 +21,17 @@
 .team-main { display: flex; flex-direction: column; gap: 32px; width: min(880px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 80px; }
 .team-main--feedback, .team-main--usage { width: min(1200px, calc(100% - 40px)); }
 .team-main--usage, .team-main--log { gap: 24px; }
-.team-loading { color: var(--muted); }
+/* Loading skeletons, in each tab's own layout. */
+.team-skelChip { width: 88px; height: 36px; border-radius: 999px; }
+.team-skelLabel { width: 72px; height: 14px; margin: 3px 0; }
+.team-skelValue { width: 56px; height: 24px; margin: 4px 0; }
+.team-skelTitle { width: 140px; height: 16px; margin: 4px 0; }
+.team-skelLine { width: 60%; max-width: 280px; height: 14px; }
+.team-skelCaption { width: 40%; max-width: 160px; height: 12px; margin-top: 4px; }
+.team-skelEnd { flex: none; width: 72px; height: 14px; }
+.team-skelIcon { flex: 0 0 32px; height: 32px; border-radius: 999px; }
+.team-skelChart { width: 100%; height: 160px; margin-top: 16px; border-radius: 12px; }
+.team-skelDetail { flex: 1 0 0; min-height: 360px; display: flex; flex-direction: column; gap: 12px; }
 
 /* Shared pieces */
 .team-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -68,6 +78,7 @@
 .team-row > div:first-child { flex: 1 0 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .team-row strong { font-weight: 510; overflow-wrap: anywhere; }
 .team-row-actions { display: flex; align-items: center; gap: 16px; }
+.team-account > div:first-child { flex-direction: row; align-items: center; gap: 8px; }
 .team-row-actions .team-error { max-width: 200px; }
 .team-more { position: relative; }
 .team-more > .alfred-button { width: 44px; padding: 0; justify-content: center; font-size: 20px; }
@@ -89,6 +100,10 @@
 /* Feedback: list on the left, the chosen one on the right. */
 .team-feedbackBody { display: flex; align-items: flex-start; gap: 24px; }
 .team-feedbackList { flex: 0 0 420px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.team-feedbackBody[data-empty="true"] .team-feedbackList { flex: 1 1 auto; }
+.team-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 20px; text-align: center; color: var(--muted); font-weight: 510; }
+.team-emptyIcon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.team-emptyIcon svg { width: 24px; height: 24px; }
 .team-feedbackItem { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; transition: border-color var(--dur-fast); }
 .team-feedbackItem:hover { border-color: var(--line-strong); }
 .team-feedbackItem[aria-current="true"] { border: 1.5px solid var(--accent); padding: 13.5px 15.5px; }
@@ -200,7 +215,8 @@
 .team-logRow > p { min-width: 0; overflow-wrap: anywhere; }
 .team-logRow > p > b { font-weight: 510; }
 .team-logRow > span:last-child { margin-left: auto; flex-shrink: 0; }
-.team-initial { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 510; }
+.team-personIcon { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.team-personIcon svg { width: 18px; height: 18px; }
 
 /* Narrower screens: the same pieces, stacked. */
 @media (max-width: 1023px) {

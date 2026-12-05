@@ -17,7 +17,8 @@ export async function migratedDatabase(): Promise<Database> {
   const db = new PGlite();
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb, created_at timestamptz default now());`);
+    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb, banned_until timestamptz, created_at timestamptz default now());
+    create table auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users on delete cascade);`);
   const directory = resolve("supabase/migrations");
   // " 2.sql" files are iCloud's duplicates, never real migrations.
   for (const name of readdirSync(directory).filter((name) => name.endsWith(".sql") && !/ \d+\.sql$/.test(name)).sort()) {

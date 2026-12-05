@@ -4,7 +4,8 @@ import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 /** Who on the team did what, one row per change. */
 export type TeamLogKind =
   | "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit"
-  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded" | "deleted_account";
+  | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded" | "deleted_account"
+  | "suspended_account" | "unsuspended_account";
 
 /** What a team action writes to the log. */
 export type TeamLogWrite =
@@ -14,6 +15,8 @@ export type TeamLogWrite =
   | { kind: "reminded"; email: string; emailed: boolean }
   | { kind: "took_back"; email: string }
   | { kind: "deleted_account"; email: string }
+  | { kind: "suspended_account"; email: string }
+  | { kind: "unsuspended_account"; email: string }
   | { kind: "feedback_status"; preview: string; status: FeedbackStatus }
   | { kind: "feedback_note"; preview: string }
   | { kind: "changed_limit"; usd: number }
@@ -37,6 +40,8 @@ export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kin
   let_in: (entry) => `let in ${entry.email}`,
   took_back: (entry) => `took back the invite for ${entry.email}`,
   deleted_account: (entry) => `deleted the account for ${entry.email}`,
+  suspended_account: (entry) => `suspended the account for ${entry.email}`,
+  unsuspended_account: (entry) => `turned the account for ${entry.email} back on`,
   sent_again: (entry) => `sent the invite again to ${entry.email}`,
   reminded: (entry) => `reminded ${entry.email} that their account is ready`,
   feedback_status: (entry) => `marked “${entry.preview}” as ${STATUS_LABEL[entry.status]}`,
@@ -74,6 +79,8 @@ function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; 
       return { kind: write.kind, subject: write.email, detail: write.emailed ? {} : { emailed: false } };
     case "took_back":
     case "deleted_account":
+    case "suspended_account":
+    case "unsuspended_account":
       return { kind: write.kind, subject: write.email, detail: {} };
     case "let_in_many":
     case "declined_many":
@@ -107,6 +114,8 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
       return { ...base, kind: row.kind, email: row.subject, emailed: detail.emailed !== false };
     case "took_back":
     case "deleted_account":
+    case "suspended_account":
+    case "unsuspended_account":
       return { ...base, kind: row.kind, email: row.subject };
     case "let_in_many":
     case "declined_many":
