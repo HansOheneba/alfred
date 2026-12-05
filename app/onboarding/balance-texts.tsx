@@ -5,7 +5,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type CSSPropertie
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
-import { screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
@@ -79,7 +79,8 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
     try {
       const url = await linkNow();
       dispatch("link");
-      window.location.href = url;
+      // The same place the shortcut used to open itself: the setup screen, on Step 2, checking.
+      window.location.href = comeBackTo(url, `${window.location.origin}/onboarding/texts?linked=1`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
     } finally {

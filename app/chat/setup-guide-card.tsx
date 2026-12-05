@@ -7,7 +7,7 @@ import { BalanceTextsPicture, GuideVideo, linkMaker, openAddShortcut, ShortcutTi
 import "@/app/onboarding/onboarding.css";
 import "@/app/components/something-new.css";
 import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
-import { SHORTCUT_EDITOR, SHORTCUTS_GUIDES, shortcutsGuideFor, watchLinked } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, shortcutsGuideFor, watchLinked } from "@/lib/onboarding/balance-texts";
 import { SETUP_CARDS, type SetupMove, type SetupStep } from "@/lib/onboarding/chat-setup";
 
 /** Moves the walkthrough on. A tap on a card that has moved on still counts: Chat then shows where it is. */
@@ -102,7 +102,7 @@ function LinkActions({ onMoved }: ActionsProps) {
     setError("");
     setLinking(true);
     try {
-      window.location.href = await chatLink();
+      window.location.href = comeBackTo(await chatLink(), window.location.href);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn’t link your shortcut. Try again.");
     } finally {
