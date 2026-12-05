@@ -12,6 +12,10 @@ describe('deterministic money-in and money-out announcements',()=>{
   const notice=paymentActivityMention(row())!;expect(notice.intent).toBe('automation:outgoing-payment');expect(notice.body).toContain('outgoing payment alert for GH₵30.00 to Synthetic shop');expect(notice.body).toContain('What was this for?');expect(notice.body).toContain('in fees');expect(notice.requiresPurpose).toBe(true);expect(notice.ledgerChanged).toBe(false);expect(notice.body).not.toMatch(/bank confirmed|settled|payment complete/i);
   expect(incomingPaymentMention(row())).toBeNull();
  });
+ it.each([['out','Money out','to'],['in','Money in','from']] as const)('says an automation payment filed under %s was logged, with nothing to answer',(direction,category,word)=>{
+  const notice=paymentActivityMention(row({channel:'shortcut',direction,fee:'0.00',status:'recorded',transactionId:txn,purpose:{...purpose,category,description:'Payment to Synthetic shop'}}))!;
+  expect(notice.body).toBe(`Logged GH₵30.00 ${word} Synthetic shop · ${category}.`);expect(notice.requiresPurpose).toBe(false);expect(notice.ledgerChanged).toBe(true);
+ });
  it('uses owned classification for an existing outgoing entry and does not count a match again',()=>{
   const notice=paymentActivityMention(row({status:'matched',transactionId:txn,purpose}))!;
   expect(notice.body).toContain('only counted once');expect(notice.body).toContain('Food');expect(notice.ledgerChanged).toBe(false);expect(notice.requiresPurpose).toBe(false);

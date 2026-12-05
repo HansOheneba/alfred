@@ -154,7 +154,7 @@ export async function listAccountingBankMessages(settings: SupabaseSettings, own
 /** Bounded automatic-transfer preflight. Never fetches an owner's full message history per arriving SMS. */
 export type BankTransferWindow = { messages: BankMessage[]; complete: boolean };
 /** SQL: two texts of opposite directions carry the same transfer, the debit possibly including a fee that didn't arrive. */
-const sentAmount = (x: string, y: string) =>
+export const sentAmount = (x: string, y: string) =>
   `(${x}.amount=${y}.amount or (${x}.direction='out' and ${x}.fee>0 and ${x}.amount-${x}.fee=${y}.amount) or (${y}.direction='out' and ${y}.fee>0 and ${y}.amount-${y}.fee=${x}.amount))`;
 
 export async function listBankTransferWindow(settings: SupabaseSettings, ownerId: string, newBankIds: string[]): Promise<BankTransferWindow> {

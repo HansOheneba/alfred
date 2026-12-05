@@ -351,6 +351,18 @@ export async function ingestPreparedBankText(
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
 }
 
+/** Automation texts log on their own, never with a question: money in or money out. */
+export const AUTOMATIC_CATEGORY = { in: "Money in", out: "Money out" } as const;
+
+/** Files a payment the automation picked up that nothing else explained. Money out counts as spending, money in as income. */
+export async function logAutomatically(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<IngestOutcome> {
+  const direction = message.direction === "out" ? "out" : "in";
+  const category = AUTOMATIC_CATEGORY[direction];
+  const id = await record(deps, profile, message, { type: direction === "out" ? "expense" : "income", amount: message.amount, category, description: describe(message) });
+  await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
+  return { message: { ...message, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded: Boolean(message.feeTransactionId) };
+}
+
 /** How far back a refund looks for the payment it gives back. */
 const REFUND_WINDOW_MS = 90 * 86_400_000;
 

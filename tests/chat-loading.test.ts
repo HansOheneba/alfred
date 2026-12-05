@@ -146,9 +146,10 @@ describe("optional Chat finance context", () => {
     expect(markup).not.toContain("Start with an expense or income, or");
   });
 
-  it("shows Get Started from the server's empty-account check without loading the summary", () => {
+  it("shows no getting-started line under the conversation, even for an empty account", () => {
     const markup = renderToStaticMarkup(createElement(ChatPanel, { ownerId: OWNER, name: "Fictional reviewer", initialMessages: history, financialsEmpty: true }));
-    expect(markup).toContain("Start with an expense or income, or");
+    expect(markup).not.toContain("Start with an expense or income");
+    expect(markup).not.toContain('aria-label="Getting started"');
     expect(markup).not.toContain('aria-label="Show conversation context"');
     expect(mocks.loadLedger).not.toHaveBeenCalled();
   });

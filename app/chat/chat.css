@@ -240,9 +240,6 @@
 .alfred-production-chat-composerRow > button svg { width:20px; height:20px; }
 .alfred-production-chat-composerRow .alfred-production-chat-send { grid-column:3; grid-row:1; }
 .alfred-production-chat-composerRow > textarea { grid-column:2; grid-row:1; display:block; box-sizing:border-box; resize:none; outline:none; width:100%; min-width:0; height:44px; min-height:44px; max-height:min(160px,max(44px,calc(var(--alfred-chat-viewport-height,100dvh) * .24))); overflow-y:auto; overscroll-behavior:contain; padding:10px 0; border:0; border-radius:0; box-shadow:none; color:var(--ink); background:transparent; font-size:16px; line-height:24px; }
-.alfred-production-chat-gettingStarted { width:100%; max-width:800px; margin:16px auto 0; padding-top:12px; border-top:1px solid var(--line); }
-.alfred-production-chat-gettingStarted > p { color:var(--muted); font-size:12px; line-height:20px; }
-.alfred-production-chat-gettingStarted a { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--accent); }
 @media(max-width:600px) {
   .alfred-production-chat-composeArea { width:calc(100% - 32px); padding:0 0 8px; }
   .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { padding-block:24px 16px; }

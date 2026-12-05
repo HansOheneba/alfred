@@ -1,9 +1,9 @@
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
+import { AUTOMATIC_CATEGORY, ingestPreparedBankText, logAutomatically, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
-import { createSupabaseBankStore, hashIngestToken, type BankMessage } from "@/lib/bank/store";
+import { createSupabaseBankStore, hashIngestToken, sentAmount, type BankMessage } from "@/lib/bank/store";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { newTransactionId } from "@/lib/finance/ids";
 import { createSupabasePeopleStore } from "@/lib/people/store";
@@ -48,7 +48,11 @@ export async function ingestBankMessages(
   if (prepared.parsed.length === 0) return { outcomes: [], duplicates: 0, found: 0, durableMessageIds: [] };
   return withBankIngestTransaction(settings, profile.profileId, async () => {
     const result = await ingestPreparedBankText(deps, profile, prepared, options);
-    const pairedIds = await reconcileNewOwnTransfers(settings, profile, result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status) && !outcome.message.transactionId).map((outcome) => outcome.message.id));
+    const fresh = result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status) && !outcome.message.transactionId).map((outcome) => outcome.message.id);
+    const automatic = options.channel === "shortcut";
+    // A leg the automation already logged may be the other half of this transfer: open it again so the two can pair.
+    const reopened = automatic ? await reopenAutomaticPeers(settings, deps, profile.profileId, fresh) : new Map<string, string>();
+    const pairedIds = await reconcileNewOwnTransfers(settings, profile, fresh);
     // Return the committed classification, including a pair recognized when the second leg arrived.
     for (const outcome of result.outcomes) {
       if (!pairedIds.has(outcome.message.id)) continue;
@@ -57,8 +61,48 @@ export async function ingestBankMessages(
         outcome.message = current; outcome.outcome = "transfer";
       }
     }
+    if (automatic) {
+      // Automation never asks: whatever is still unexplained is logged as money in or money out.
+      for (const outcome of result.outcomes) {
+        if (outcome.outcome !== "needs_label" || outcome.message.kind !== "payment") continue;
+        const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
+        if (current?.status === "needs_label" && current.kind === "payment") Object.assign(outcome, await logAutomatically(deps, profile, current));
+      }
+      // A reopened leg that didn't pair after all goes back to how it was logged.
+      for (const [messageId, transactionId] of reopened) {
+        const current = await deps.bank.getMessage(profile.profileId, messageId);
+        if (current?.status !== "needs_label") continue;
+        await deps.ledger.updateTransaction(profile.profileId, transactionId, { status: "active" });
+        await deps.bank.updateMessage(profile.profileId, messageId, { status: "recorded", transactionId });
+      }
+    }
     return result;
   });
+}
+
+/**
+ * Automation legs logged as money in or money out within ten minutes of a new
+ * opposite leg of the same amount (less any fee). Each is reopened, its entry
+ * set aside, so transfer pairing can see it. Returns message id → entry id.
+ */
+async function reopenAutomaticPeers(
+  settings: SupabaseSettings,
+  deps: { bank: ReturnType<typeof createSupabaseBankStore>; ledger: ReturnType<typeof createSupabaseFinanceStore> },
+  ownerId: string,
+  freshIds: string[],
+): Promise<Map<string, string>> {
+  if (freshIds.length === 0) return new Map();
+  const rows = await query<{ id: string; transaction_id: string }>(settings, `select b.id::text, b.transaction_id::text from public.bank_messages b
+    join public.transactions t on t.owner_id=b.owner_id and t.transaction_id::text=b.transaction_id::text
+    where b.owner_id=$1::uuid and b.channel='shortcut' and b.kind='payment' and b.status='recorded' and t.status='active' and t.category=any($3::text[])
+      and exists(select 1 from public.bank_messages p where p.owner_id=$1::uuid and p.id=any($2::uuid[]) and p.currency=b.currency and p.direction<>b.direction
+        and ${sentAmount("b", "p")} and b.occurred_at between p.occurred_at-interval '10 minutes' and p.occurred_at+interval '10 minutes')`,
+    [ownerId, freshIds, Object.values(AUTOMATIC_CATEGORY)]);
+  for (const row of rows) {
+    await deps.ledger.updateTransaction(ownerId, row.transaction_id, { status: "deleted" });
+    await deps.bank.updateMessage(ownerId, row.id, { status: "needs_label", transactionId: null });
+  }
+  return new Map(rows.map((row) => [row.id, row.transaction_id]));
 }
 
 /** The model reader for unfamiliar banks, or null when Claude isn't configured. */
