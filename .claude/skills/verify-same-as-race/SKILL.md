@@ -5,7 +5,7 @@ description: Check every order of events around Chat's "Same one / Separate paym
 
 # Verify the Same one race
 
-When an automation text may repeat an earlier one, Chat asks "Is this the same payment as …?" or "Is this the other side of …?" with Same one and Separate payment. `answerLookalike` (lib/bank/lookalikes.ts) settles the tap with separate awaited store calls. It holds no lock and no DB transaction (lib/studio/handle.ts `answerSameAs` passes the plain stores). A new bank text can be filed between those calls, the person can tap twice, and the request can die between two writes. This check runs every order of those events within a small bound and checks four promises after each one.
+When an automation text may repeat an earlier one, Chat asks "Is this the same payment as …?" or "Is this the other side of …?" with Same one and Separate payment. `answerLookalike` (lib/bank/lookalikes.ts) settles the tap with several store calls. lib/studio/handle.ts `answerSameAs` runs it through `deps.bankLock`, which in production is `withBankIngestTransaction`: one DB transaction under the same per-person lock incoming texts take. A new bank text can arrive around the tap, the person can tap twice, and the request can die. This check runs every order of those events within a small bound and checks four promises after each one.
 
 ## Run it
 
@@ -33,13 +33,14 @@ Two fixtures, in `verification/same-as-race/harness.ts`:
 Scenarios per fixture, in `verification/same-as-race/scenarios.ts`: two taps plus N (Same+Same, Same+Separate, Separate+Separate); one tap that may die before any of its store calls, alone, with N, or with a second tap. A dead tap is followed either by nothing or by a retry tap. At most one death per run.
 
 - **Real code**: `answerLookalike` and `findLookalike`, `pairAutomationTransfers` and `automationTransferPairs`, `logAutomatically`, on `MemoryBankStore` and `MemoryFinanceStore`.
-- **Yield points**: every store call a tap makes (`getMessage`, `listBetween`, `updateTransaction`, `updateMessage`). Each runs as one step.
+- **A tap is one atomic step**, because `answerSameAs` runs it under `bankLock`. A tap that dies before or during it leaves nothing, the way a rolled-back transaction does. The mutations marked `unlocked` drop that assumption: every store call a tap makes (`getMessage`, `listBetween`, `updateTransaction`, `updateMessage`) is then its own step, and a death leaves whatever ran.
 - **N is one atomic step**. `ingestBankMessages` (service.ts) runs it inside `withBankIngestTransaction` (lib/supabase/connection.ts): one DB transaction plus a per-owner advisory lock. The harness reproduces service.ts lines 50-88 for one fresh text in `ingestNewText`.
 - **Mirrored, not run**: the SQL in `reopenAutomaticPeers` and `loggedLateSides` (service.ts) is copied into `loggedSides`, with `sentAmount` from lib/bank/store.ts. `reconcileNewOwnTransfers` is left out because it pairs only through saved accounts, and the fixtures have none. `prepareBankText`/`ingestPreparedBankText` are left out too: N is inserted the way they leave an unexplained shortcut payment (`payment`/`needs_label`).
 
 ## Not covered
 
-- Real Postgres. Locking, the advisory lock and READ COMMITTED isolation are assumed, not checked. The model is right only if a statement from a tap sees N's transaction either entirely or not at all.
+- Real Postgres. Locking, the advisory lock and READ COMMITTED isolation are assumed, not checked. The model is right only if a tap and N, both under `withBankIngestTransaction`, see each other's work entirely or not at all.
+- That `answerSameAs` really passes its writes through `bankLock` is checked by a unit test, "settles Same one inside the person's bank-text lock", in tests/late-text-in-chat.test.ts, not by this harness. That production wires `bankLock` to `withBankIngestTransaction` is read from `createStudioDeps`, not run.
 - `createSupabaseFinanceStore().updateTransaction` is a select followed by an update (lib/supabase/finance-store.ts). The model treats it as one step.
 - `answerSameAs`'s own `findLookalike` call before `answerLookalike` (a read only), Chat messages, and the question's buttons.
 - Fees, more than one earlier candidate (Chat offers up to three), saved accounts, and more than three actors or one death.
@@ -47,10 +48,11 @@ Scenarios per fixture, in `verification/same-as-race/scenarios.ts`: two taps plu
 
 ## Current findings
 
-`FINDINGS` in `same-as-race.test.ts` lists them. The test fails if one goes away, so remove the entry when a fix lands.
+None. `FINDINGS` in `same-as-race.test.ts` is empty; add an entry, with its counterexample, when the check finds a new one.
 
-- **consistency, when a tap dies**. `answerLookalike` deletes L's entry, then updates L. If the request dies between the two, L stays `recorded` and points to a deleted entry. Steps: tapA `bank.getMessage(L)`, tapA `bank.listBetween`, tapA `ledger.updateTransaction(L's entry, deleted)`, then tapA dies before `bank.updateMessage(L, …)`. The same happens on the opposite-direction path. A retry tap repairs it, because L still counts and the question is still open.
-- **one-other-side, with no race at all**. After Same one marks L and E as `transfer_own`/`transfer`, N arrives and `pairAutomationTransfers` pairs N with L too. `open` in automation-transfers.ts treats every unmatched-looking `transfer_own`/`transfer` text as open, and nothing records that L is already E's other side. The only competitor check (`sidesOfOne(E, L)`) fails because E and L had no proof in the texts, which is exactly why Chat asked. Result: L, E and N are all own money, and one of the two GH₵25.00 debits drops out of spending.
+Two were found and fixed on 5 December 2026:
+- **consistency, when a tap died** between deleting L's entry and updating L. Fixed by settling the tap under `bankLock` (handle.ts `answerSameAs`, `createStudioDeps`).
+- **one-other-side**: after Same one joined L and E as own money, N could pair with L too, so one credit cancelled two debits. Fixed in `automationTransferPairs`: a side already marked as own money beside an opposite own-money text it could belong to (`joined`) is never taken by a third text.
 
 ## Is it a real bug or the harness?
 
@@ -72,17 +74,19 @@ Read the counterexample's steps against the code. Each step names the actor and 
 
 The `each property can fail` block runs broken variants of the tap by rewriting its store calls. Each one must break its property in a scenario where the real code keeps it:
 - Same one deletes the entry but never updates the message: breaks **consistency**.
+- Same one runs without the lock: breaks **consistency** (a tap dies between its writes).
+- Same one runs without the lock, and N lands halfway: breaks **one-other-side**.
 - Same one writes nothing but still replies "Got it": breaks **count-once**.
 - The earlier side keeps its entry when both become own money: breaks **own-money**.
 
-**one-other-side** has no mutation. The finding above is its failing case, and the opposite-direction "tap may die + second tap" scenario, which has no N, passes it. Once the finding is fixed, add a mutation for it.
+The `joined` check in `automationTransferPairs` has no mutation of its own, because the harness can't rewrite lib code. To see that it matters, delete its two `|| … joined(…)` clauses: three opposite-direction scenarios with N then fail **one-other-side**. Put them back afterwards.
 
 ## Coverage record
 
 | Check | Covers |
 | --- | --- |
-| consistency, count-once, own-money | lib/bank/lookalikes.ts `findLookalike`, `answerLookalike`; lib/studio/handle.ts `answerSameAs` (store wiring only) |
-| N arrives (all four) | lib/bank/service.ts `ingestBankMessages` lines 50-88, `reopenAutomaticPeers`, `loggedLateSides` (mirrored); lib/bank/automation-transfers.ts `pairAutomationTransfers`, `automationTransferPairs`, `sidesOfOne`, `open`; lib/bank/ingest.ts `logAutomatically` |
+| consistency, count-once, own-money | lib/bank/lookalikes.ts `findLookalike`, `answerLookalike`; lib/studio/handle.ts `answerSameAs` and `bankLock` (assumed atomic; the unit test checks the wiring) |
+| N arrives (all four) | lib/bank/service.ts `ingestBankMessages` lines 50-88, `reopenAutomaticPeers`, `loggedLateSides` (mirrored); lib/bank/automation-transfers.ts `pairAutomationTransfers`, `automationTransferPairs`, `sidesOfOne`, `open`, `joined`; lib/bank/ingest.ts `logAutomatically` |
 | store semantics | lib/bank/store.ts `MemoryBankStore` (`updateMessage`, `getMessage`, `listBetween`, `insertMessage`); lib/finance/memory-store.ts `updateTransaction`, `appendTransaction` |
 | one-other-side | the same as N arrives, plus `answerLookalike`'s opposite-direction branch |
 

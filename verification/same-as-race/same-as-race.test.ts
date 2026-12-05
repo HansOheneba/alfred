@@ -9,16 +9,7 @@ import { SCENARIOS } from "./scenarios";
  * tolerances: each was reported with its counterexample. When a fix lands, the
  * test fails until the entry is removed.
  */
-const FINDINGS: Record<string, Property[]> = {
-  // A tap that dies between its two writes leaves L pointing at a deleted entry (lookalikes.ts:118-119, 123-124).
-  "same-direction: Same one (may crash)": ["consistency"],
-  "same-direction: Same one (may crash) + N arrives": ["consistency"],
-  "opposite-direction: Same one (may crash)": ["consistency"],
-  "opposite-direction: Same one (may crash) + N arrives": ["consistency", "one-other-side"],
-  // After Same one joins L and E, a new text N can still claim L (automation-transfers.ts:26-27 treats every transfer_own/transfer text as open).
-  "opposite-direction: Same one + Same one + N arrives": ["one-other-side"],
-  "opposite-direction: Same one + Separate payment + N arrives": ["one-other-side"],
-};
+const FINDINGS: Record<string, Property[]> = {};
 
 const show = (property: Property, example: Counterexample) =>
   `${property}: ${PROPERTIES[property]}\n  broken: ${example.detail}\n  ${example.steps.map((step, index) => `${index + 1}. ${step}`).join("\n  ")}`;
@@ -53,6 +44,20 @@ const MUTATIONS: Mutation[] = [
     name: "Same one writes nothing but still says Got it",
     breaks: "count-once",
     rewrite: ({ method, args }) => ["updateMessage", "updateTransaction"].includes(method) ? null : args,
+  },
+  {
+    // The fix for the first finding: without answerSameAs's lock, a tap that dies between its two writes leaves L pointing at a deleted entry.
+    name: "Same one runs without the lock",
+    breaks: "consistency",
+    unlocked: true,
+    rewrite: ({ args }) => args,
+  },
+  {
+    // Without the lock, N can land between the tap's writes and claim L while L is own money and E isn't yet.
+    name: "Same one runs without the lock, and N lands halfway",
+    breaks: "one-other-side",
+    unlocked: true,
+    rewrite: ({ args }) => args,
   },
   {
     name: "the earlier side keeps its entry when both become own money",

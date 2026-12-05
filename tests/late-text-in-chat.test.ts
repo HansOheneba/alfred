@@ -131,6 +131,22 @@ describe("a text that may repeat an earlier one", () => {
     expect(await openChoices(state.owner, state.deps, notice)).toEqual([]);
   });
 
+  it("settles Same one inside the person's bank-text lock, so a new text can't land halfway", async () => {
+    const state = setup();
+    const { notice } = await twice(state);
+    let inLock = false;
+    const writes: boolean[] = [];
+    const update = state.store.updateTransaction.bind(state.store);
+    state.store.updateTransaction = async (...args) => { writes.push(inLock); return update(...args); };
+    const locked: string[] = [];
+    state.deps.bankLock = async <T,>(owner: string, work: () => Promise<T>) => { locked.push(owner); inLock = true; try { return await work(); } finally { inLock = false; } };
+    const choices = await openChoices(state.owner, state.deps, notice);
+    await handleProfileTurn(state.owner, { choice: choices[0][0].choice!, clientId: "locked" }, state.deps);
+    expect(locked).toEqual([state.owner.profileId]);
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes.every(Boolean)).toBe(true);
+  });
+
   it("changes nothing for Separate payment", async () => {
     const state = setup();
     const { notice } = await twice(state);

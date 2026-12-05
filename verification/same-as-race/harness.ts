@@ -141,6 +141,8 @@ export type Mutation = {
   name: string;
   breaks: Property;
   rewrite: (call: { store: "bank" | "ledger"; method: string; args: unknown[] }, world: World) => unknown[] | null;
+  /** The tap runs without answerSameAs's lock (handle.ts), so every store call is its own step and a death leaves what ran. */
+  unlocked?: true;
 };
 
 class Scheduler {
@@ -181,13 +183,13 @@ function describeCall(world: World, store: string, method: string, args: unknown
 }
 
 /** The stores as one actor sees them: each call waits for the scheduler first. */
-function gated<T extends object>(target: T, store: "bank" | "ledger", actor: string, scheduler: Scheduler, world: World, mutation?: Mutation): T {
+function gated<T extends object>(target: T, store: "bank" | "ledger", actor: string, scheduler: Scheduler, world: World, mutation?: Mutation, gate = true): T {
   return new Proxy(target, {
     get(object, property) {
       const value = Reflect.get(object, property) as unknown;
       if (typeof value !== "function") return value;
       return async (...args: unknown[]) => {
-        await scheduler.gate(actor, describeCall(world, store, String(property), args));
+        if (gate) await scheduler.gate(actor, describeCall(world, store, String(property), args));
         const call = mutation ? mutation.rewrite({ store, method: String(property), args }, world) : args;
         if (!call) return undefined;
         const result = await (value as (...input: unknown[]) => Promise<unknown>).apply(object, call);
@@ -225,9 +227,13 @@ async function runOnce(scenario: Scenario, choose: (count: number) => number, mu
     }
     const answer: Answer = { name: actor.name, sameOne: actor.sameOne, result: null };
     answers.push(answer);
-    const bank = gated<BankStore>(world.bank, "bank", actor.name, scheduler, world, mutation);
-    const ledger = gated<FinanceStore>(world.ledger, "ledger", actor.name, scheduler, world, mutation);
+    // answerSameAs (handle.ts) runs the answer under withBankIngestTransaction: one step that takes the person's lock
+    // and commits all of it, or, if the tap dies, rolls all of it back. Without the lock, each store call is a step.
+    const locked = !mutation?.unlocked;
+    const bank = gated<BankStore>(world.bank, "bank", actor.name, scheduler, world, mutation, !locked);
+    const ledger = gated<FinanceStore>(world.ledger, "ledger", actor.name, scheduler, world, mutation, !locked);
     await scheduler.start(actor.name, async () => {
+      if (locked) await scheduler.gate(actor.name, "takes the bank-text lock and settles the answer in one transaction (answerSameAs)");
       try {
         answer.result = await answerLookalike(bank, ledger, OWNER, world.ids.L, actor.sameOne ? world.ids.E : null);
       } catch (error) {

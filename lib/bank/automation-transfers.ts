@@ -61,9 +61,12 @@ export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessag
     if (sidesOfOne(a, b, ownNames)) possible.push({ outgoing: a, incoming: b });
   }
   // Every pair involving either side, including ones with no new text, so an older open text can't be claimed twice.
+  // A side already marked as own money beside an opposite text it could belong to may be joined to it (the person said
+  // so in Chat, with no proof in the texts): a third text never takes it, or one side would cancel out two.
+  const joined = (side: BankMessage, other: BankMessage) => other.kind === "transfer_own" && pairable(side, other) && withinLate(side, other);
   return possible.filter(({ outgoing, incoming }) =>
-    !pool.some((other) => other.id !== incoming.id && other.id !== outgoing.id && sidesOfOne(outgoing, other, ownNames)) &&
-    !pool.some((other) => other.id !== outgoing.id && other.id !== incoming.id && sidesOfOne(other, incoming, ownNames)));
+    !pool.some((other) => other.id !== incoming.id && other.id !== outgoing.id && (sidesOfOne(outgoing, other, ownNames) || outgoing.kind === "transfer_own" && joined(outgoing, other))) &&
+    !pool.some((other) => other.id !== outgoing.id && other.id !== incoming.id && (sidesOfOne(other, incoming, ownNames) || incoming.kind === "transfer_own" && joined(incoming, other))));
 }
 
 /** Words that mark a bank, wallet, card or payment rail, never a person: "Hubtel Wallet", "Credit.Inv", "ABSA BANK". */

@@ -22,6 +22,7 @@ import { createPaymentResolutionDeps, type PaymentResolutionDeps } from "@/lib/b
 import { answerPaymentResolution } from "@/lib/bank/payment-resolution-conversation";
 import { chatChoices, type ChatChoice } from "@/lib/accounts/chat-choices";
 import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
+import { withBankIngestTransaction } from "@/lib/supabase/connection";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { answerLookalike, asksSameAs, findLookalike, lookalikeQuestion, parseSameAsChoice, sameAsChoice } from "@/lib/bank/lookalikes";
@@ -86,6 +87,8 @@ export type StudioDeps = {
   /** Deterministic, owner-scoped pairing of the two captured bank alerts. */
   transferConversations?: TransferConversationDeps | null;
   paymentResolutions?: PaymentResolutionDeps | null;
+  /** Runs work as one database change under the person's bank-text lock, the one incoming texts take. */
+  bankLock?: (<T>(ownerId: string, work: () => Promise<T>) => Promise<T>) | null;
   /** The Accounts page's Needs attention list, for sorting it in chat. */
   sorting?: MovementSorter | null;
   /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
@@ -342,7 +345,10 @@ async function answerSameAs(picked: { lateId: string; earlierId: string | null }
   const said = !picked.earlierId ? "Separate payment" : open && open.earlier.length > 1
     ? lookalikeQuestion(open, ctx.profile.timezone).buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId))?.text ?? "Same one"
     : "Same one";
-  const answer = deps.bank ? await answerLookalike(deps.bank, ctx.store, ctx.profile.profileId, picked.lateId, picked.earlierId) : { text: "That question is closed. Nothing was changed.", changed: false };
+  const bank = deps.bank, ownerId = ctx.profile.profileId;
+  // One change under the same lock as incoming texts: a new text never lands halfway through, and a failure leaves nothing half done.
+  const settle = () => bank ? answerLookalike(bank, ctx.store, ownerId, picked.lateId, picked.earlierId) : Promise.resolve({ text: "That question is closed. Nothing was changed.", changed: false });
+  const answer = deps.bankLock ? await deps.bankLock(ownerId, settle) : await settle();
   if (deps.messages) {
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId });
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: answer.text, channel: "web", clientId, intent: "bank:same-as", ledgerChanged: answer.changed });
@@ -498,6 +504,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     accountRuleCommands: createAccountRuleBotDeps(settings.supabase),
     transferConversations: bankTextsOn() ? createTransferConversationDeps(settings.supabase) : null,
     paymentResolutions: bankTextsOn() ? createPaymentResolutionDeps(settings.supabase) : null,
+    bankLock: bankTextsOn() ? (ownerId, work) => withBankIngestTransaction(settings.supabase, ownerId, work) : null,
     sorting: bankTextsOn() ? createSupabaseSorter(settings.supabase) : null,
   };
 }
