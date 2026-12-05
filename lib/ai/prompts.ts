@@ -4,6 +4,7 @@ import { categoryList } from "@/lib/finance/categories";
 import type { CategoryRecord } from "@/lib/finance/types";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { addDays, formatDisplayDate } from "@/lib/finance/dates";
+import { FEATURE_LINES } from "@/lib/ai/features";
 
 export type RecentTransaction = {
   transactionId: string;
@@ -229,6 +230,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "In chat, never offer to make a change or ask the user to confirm or cancel: chat can't change anything. When they want something changed, use the action that does it now (it asks for confirmation itself when needed).",
     "Descriptions are short and specific, in the user's words, such as Waakye, Uber to work, or October salary. Avoid vague words like Payment or Expense.",
     `Budget periods are YYYY-MM. This month is ${input.today.slice(0, 7)}.`,
+    ...FEATURE_LINES,
     ...(input.setup ?? []),
     NOTEBOOK_HEADING,
     input.about?.length ? input.about.join("\n") : "Nothing yet.",

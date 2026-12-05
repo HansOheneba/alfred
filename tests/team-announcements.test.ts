@@ -13,7 +13,7 @@ import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { toThreadMessage } from "@/lib/accounts/thread";
 import { GOT_IT_REPLY, gotIt, isMessageId } from "@/lib/accounts/team-announcement-reply";
-import { historyBody } from "@/lib/finance/context";
+import { historyBody } from "@/lib/ai/features";
 
 import { pushPlatform } from "@/lib/notifications/platform";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
