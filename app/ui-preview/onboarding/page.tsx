@@ -5,7 +5,7 @@ import { OnboardingFlow, type Screen } from "@/app/onboarding/onboarding-flow";
 import "@/app/onboarding/onboarding.css";
 import { nearbyCurrencies } from "@/lib/finance/nearby-currencies";
 import type { PhoneBrowser } from "@/lib/web/home-screen";
-import type { GuideVersion, TextsPhase } from "@/lib/onboarding/balance-texts";
+import type { GuideFit, TextsPhase } from "@/lib/onboarding/balance-texts";
 
 const SCREENS: Screen[] = ["welcome", "checkins", "reminders", "texts", "home", "first"];
 const TEXTS_STEPS: TextsPhase[] = ["intro", "add", "link", "linking", "automation", "video", "done"];
@@ -19,7 +19,7 @@ export default function OnboardingStudy({ searchParams }: { searchParams: Promis
 
 async function Study({ searchParams }: { searchParams: Promise<{ screen?: string; currency?: string; browser?: string; country?: string; device?: string; step?: string; ios?: string }> }) {
   const { screen, currency, browser, country, device, step, ios } = await searchParams;
-  const textsGuide: GuideVersion = Number(ios) > 0 && Number(ios) < 27 ? "automation-tab" : "ios27";
+  const textsGuide: GuideFit = ios === "unsure" ? "unsure" : Number(ios) > 0 && Number(ios) < 27 ? "automation-tab" : "ios27";
   return (
     <OnboardingFlow
       ownerId="preview"

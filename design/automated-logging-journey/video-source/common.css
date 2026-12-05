@@ -1,0 +1,47 @@
+/* Shared by index.html (iOS 27) and automation-tab.html (iOS 17-26). */
+@font-face { font-family: "SFV"; src: url("file:///System/Library/Fonts/SFNS.ttf"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 350px; height: 620px; overflow: hidden; }
+body { font-family: "SFV", -apple-system, system-ui, sans-serif; background: var(--bg); -webkit-font-smoothing: antialiased; }
+body.light { --bg: #ffffff; --ink: #1C1C1E; --accent: #6941C6; --blue: #007aff; --tok: rgba(0,122,255,0.18);
+  --ph: #8a8a8e; --typed: #000; --on: #34c759; --off: #e9e9ea; --press: rgba(0,0,0,0.08);
+  --finger: rgba(60,60,67,0.32); --fingerRim: rgba(255,255,255,0.9); --dim: 0.18;
+  --edbg: #f2f2f7; --card: #ffffff; --text: #000; --div: #e5e5ea; --xc: #c7c7cc; --sub: #8a8a8e; --line: #c7c7cc;
+  --chevbg: #e5e5ea; --frame: #e8e4ef; --green: #34c759; --yellow: #ffcc00; --cardShadow: 0 1px 2px rgba(0,0,0,0.04); }
+body.dark { --bg: #1C1C1E; --ink: #ffffff; --accent: #B9A4F0; --blue: #0a84ff; --tok: rgba(10,132,255,0.18);
+  --ph: #8e8e93; --typed: #fff; --on: #30d158; --off: #39393d; --press: rgba(255,255,255,0.12);
+  --finger: rgba(235,235,245,0.40); --fingerRim: rgba(255,255,255,0.75); --dim: 0.45;
+  --edbg: #000000; --card: #2c2c2e; --text: #fff; --div: #3a3a3c; --xc: #48484a; --sub: #8e8e93; --line: #3a3a3c;
+  --chevbg: #2c2c2e; --frame: #41413d; --green: #30d158; --yellow: #ffd60a; --cardShadow: none; }
+
+#caption { position: absolute; left: 0; top: 0; width: 350px; height: 69px; }
+.cap { position: absolute; left: 0; right: 0; top: 0; height: 69px; display: flex; align-items: center;
+  justify-content: center; color: var(--ink); font-size: 21px; font-weight: 600; letter-spacing: -0.2px; }
+
+#phone { position: absolute; left: 0; top: 69px; width: 350px; height: 551px; overflow: hidden;
+  border-radius: 28px; isolation: isolate; }
+#frame { position: absolute; inset: 0; border: 1px solid var(--frame); border-radius: 28px; z-index: 60; pointer-events: none; }
+.layer { position: absolute; left: 0; top: 0; width: 350px; height: 551px; will-change: transform; }
+.layer > img.art { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
+.edge { border-radius: 28px; }
+#dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+.press { position: absolute; background: var(--press); opacity: 0; }
+.caret { display: inline-block; width: 2px; height: 20px; background: var(--blue); border-radius: 1px; margin-left: 1px; }
+
+/* Alfred's Chat, where they go back to: Alfred's line, the step 3 card, and the message bar. */
+#L_alfred { background: var(--bg); }
+#L_alfred .said { position: absolute; left: 18px; top: 74px; color: var(--ink); font-size: 16px; }
+#acard { position: absolute; left: 14px; top: 108px; width: 322px; height: 140px; box-sizing: border-box; padding: 16px 16px 0;
+  border-radius: 22px; background: var(--card); border: 1px solid var(--div); }
+#acard .cnt { color: var(--sub); font-size: 13px; font-weight: 600; }
+#acard .ttl { margin-top: 4px; color: var(--ink); font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+#acard .chips { position: absolute; left: 16px; top: 86px; display: flex; gap: 8px; }
+#acard .chip2 { height: 36px; padding: 0 16px; border-radius: 18px; display: flex; align-items: center; font-size: 15px; font-weight: 600; }
+#adone { background: var(--accent); color: var(--bg); position: relative; overflow: hidden; }
+#aopen { border: 1.5px solid var(--div); color: var(--ink); }
+#abar { position: absolute; left: 14px; right: 14px; top: 480px; height: 44px; border-radius: 22px; border: 1px solid var(--div);
+  color: var(--sub); font-size: 16px; display: flex; align-items: center; padding-left: 16px; }
+#homebar { position: absolute; left: 115px; top: 538px; width: 120px; height: 5px; border-radius: 3px; background: var(--ink); opacity: 0; z-index: 55; }
+#finger { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
+  background: var(--finger); border: 2px solid var(--fingerRim); box-shadow: 0 3px 10px rgba(0,0,0,0.18); z-index: 50; }
+#ripple { position: absolute; left: 0; top: 0; border-radius: 50%; border: 2.5px solid var(--accent); z-index: 49; opacity: 0; }

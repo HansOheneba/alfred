@@ -514,3 +514,10 @@
 :is(.alfred-onboarding,.bt-picture) .bt-scrub input{flex:1;min-width:0;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--accent),var(--accent)) 0 50%/var(--played,0%) 4px no-repeat,linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 4px no-repeat;border-radius:2px}
 :is(.alfred-onboarding,.bt-picture) .bt-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 :is(.alfred-onboarding,.bt-picture) .bt-scrub input::-moz-range-thumb{width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface)}
+
+.bt-guide-pick{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+.bt-pick{display:flex;flex-direction:column;align-items:center;gap:12px}
+.bt-pick p{margin:0;font-size:16px;line-height:22px;font-weight:600;color:var(--ink)}
+.bt-pick-options{display:flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.bt-pick-options button{height:36px;padding:0 16px;border-radius:999px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;cursor:pointer;transition:background .2s,color .2s}
+.bt-pick-options button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink)}

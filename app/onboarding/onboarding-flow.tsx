@@ -9,7 +9,7 @@ import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
 import { CheckinsScreen, RemindersScreen, type Slot } from "./screens";
 import { homeScreenGuide, phoneBrowser, type HomeScreenGuide, type PhoneBrowser } from "@/lib/web/home-screen";
 import { HomeScreenScreen } from "./home-screen";
-import { BalanceTextsScreens, type GuideVersion, type TextsPhase } from "./balance-texts";
+import { BalanceTextsScreens, type GuideFit, type TextsPhase } from "./balance-texts";
 import { afterSave, afterTexts } from "@/lib/onboarding/balance-texts";
 
 /** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. On an iPhone, connecting balance texts comes next; on a phone, adding Alfred to the home screen comes before the first spend. */
@@ -52,7 +52,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   /** For the design preview: show the home screen steps for this browser instead of the one in use. */
   browser?: PhoneBrowser;
   /** An iPhone with bank texts on: offer to connect balance texts once the answers are saved, with the video for its iOS. */
-  textsGuide?: GuideVersion;
+  textsGuide?: GuideFit;
   /** For the design preview: open balance texts on a later screen. */
   textsStart?: TextsPhase;
 }) {

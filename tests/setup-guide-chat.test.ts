@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 import { POST as stepRoute } from "@/app/api/onboarding/texts/chat-step/route";
 import { SetupGuideCard, sendSetupStep } from "@/app/chat/setup-guide-card";
+import { AutomationGuide } from "@/app/onboarding/balance-texts";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { buildSystemPromptParts } from "@/lib/ai/prompts";
 import { converse, type TurnDeps } from "@/lib/conversation/turn";
@@ -18,7 +19,7 @@ import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
 import { MemoryLearningLog } from "@/lib/learning/log";
-import { SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
+import { SETUP_NEEDS_NEWER_IOS, SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
@@ -248,18 +249,24 @@ describe("each step's card", () => {
     expect(html).toContain(">Add it again</button>");
   });
 
-  it("step 3: the guide video in both themes, muted and inline with its still, then Done and Open Shortcuts", () => {
+  it("step 3: asks which iOS until the phone says, then Done and Open Shortcuts", () => {
     const html = card("automation");
     expect(html).toContain(">Step 3 of 3<");
     expect(html).toContain("<h2>Last step: turn on the automation</h2>");
+    // Rendered before the browser is known, so it asks; on the phone the browser's version decides when it can.
+    expect(html).toContain("Which iOS is your iPhone on?");
+    expect(html).toContain(">Done</button>");
+    expect(html).toMatch(/<a[^>]*href="shortcuts:\/\/open-shortcut\?name=Send%20to%20Alfred"[^>]*>Open Shortcuts<\/a>/);
+  });
+
+  it("step 3 on a known iOS 27: the guide video in both themes, muted and inline with its still", () => {
+    const html = renderToStaticMarkup(createElement(AutomationGuide, { fit: "ios27", shown: true }));
     for (const theme of ["light", "dark"]) {
       expect(html).toContain(`src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.mp4"`);
       expect(html).toContain(`poster="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
     }
     expect(html).toMatch(/<video[^>]*playsInline=""/);
     expect(html).toMatch(/<video[^>]*muted=""/);
-    expect(html).toContain(">Done</button>");
-    expect(html).toMatch(/<a[^>]*href="shortcuts:\/\/open-shortcut\?name=Send%20to%20Alfred"[^>]*>Open Shortcuts<\/a>/);
   });
 
   it("done: Almost there and what happens next, with nothing to tap", () => {
@@ -311,6 +318,14 @@ describe("asking Alfred how to set it up", () => {
       expect(reply.text).toBe(SETUP_ON_IPHONE_ONLY);
       expect(reply.setupGuide).toBeUndefined();
     }
+  });
+
+  it("says an iPhone too old for the automation needs updating, with no card", async () => {
+    const OLD_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
+    const reply = await turn(() => IPHONE_BANK, OLD_IPHONE).said("how do I set up automated logging?");
+    expect(reply.text).toBe(SETUP_NEEDS_NEWER_IOS);
+    expect(reply.text).toContain("iOS 17 or later");
+    expect(reply.setupGuide).toBeUndefined();
   });
 
   it("says it's switched off while bank texts are off", async () => {

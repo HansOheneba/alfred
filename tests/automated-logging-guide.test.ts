@@ -5,12 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { BalanceTextsScreens } from "@/app/onboarding/balance-texts";
-import { shortcutsGuideFor, SHORTCUTS_GUIDES, themed, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { iosTooOld, shortcutsGuideFor, showsBalanceTexts, SHORTCUTS_GUIDES, themed, type GuideFit, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 /** The one screen a person sees when the step opens on `start`. */
-function screenAt(start: TextsPhase, guide: GuideVersion = "ios27", Screens = BalanceTextsScreens) {
+function screenAt(start: TextsPhase, guide: GuideFit = "ios27", Screens = BalanceTextsScreens) {
   const markup = renderToStaticMarkup(createElement(Screens, { active: true, guide, start, onDone: () => undefined }));
   const shown = markup.split("<section").filter((section) => /class="screen bt on"/.test(section));
   expect(shown).toHaveLength(1);
@@ -42,11 +42,30 @@ describe("which video an iPhone gets", () => {
   it("outside Safari, trusts only an iOS number below the frozen 18_6 as old", () => {
     for (const old of [UA.chrome17, UA.homeScreen17]) expect(shortcutsGuideFor(old)).toBe("automation-tab");
     // Edge's Version/18.0 is Edge's own, not the iOS version.
-    for (const frozen of [UA.chromeFrozen, UA.edgeFrozen, UA.homeScreenFrozen]) expect(shortcutsGuideFor(frozen)).toBe("ios27");
+    // The frozen 18_6 could be iOS 18, 26 or 27, so they pick.
+    for (const frozen of [UA.chromeFrozen, UA.edgeFrozen, UA.homeScreenFrozen]) expect(shortcutsGuideFor(frozen)).toBe("unsure");
   });
 
-  it("gives the newest video when the phone can't be told", () => {
-    for (const unknown of ["", null, "Mozilla/5.0 (iPhone)"]) expect(shortcutsGuideFor(unknown)).toBe("ios27");
+  it("lets them pick when the phone can't be told", () => {
+    for (const unknown of ["", null, "Mozilla/5.0 (iPhone)"]) expect(shortcutsGuideFor(unknown)).toBe("unsure");
+  });
+
+  it("asks which iOS before showing a video, with both choices", () => {
+    const screen = screenAt("video", "unsure");
+    expect(screen).toContain("Which iOS is your iPhone on?");
+    expect(screen).toMatch(/role="radio" aria-checked="false"[^>]*>iOS 27</);
+    expect(screen).toMatch(/role="radio" aria-checked="false"[^>]*>iOS 26 or earlier</);
+    expect(screen).not.toContain("<video");
+  });
+
+  it("leaves out iPhones too old for the automation, and only those", () => {
+    const old = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
+    expect(iosTooOld(old)).toBe(true);
+    expect(showsBalanceTexts(old, true)).toBe(false);
+    for (const ua of [UA.safari17, UA.homeScreen17, UA.homeScreenFrozen, UA.safari27]) {
+      expect(iosTooOld(ua)).toBe(false);
+      expect(showsBalanceTexts(ua, true)).toBe(true);
+    }
   });
 });
 
@@ -101,15 +120,15 @@ describe("the video", () => {
     expect(buttons(screen)).toEqual(["Done", "Open Shortcuts"]);
   });
 
-  it("shows only the still, with Play drawn on it, where there is no video yet", () => {
+  it("gives iOS 26 and earlier their own video, from the Automation tab", () => {
     const screen = screenAt("video", "automation-tab");
-    expect(SHORTCUTS_GUIDES["automation-tab"].video).toBeNull();
-    expect(screen).not.toContain("<video");
-    expect(screen).not.toContain("bt-scrub");
-    expect(screen).toContain('<span class="bt-play" aria-hidden="true">');
     for (const theme of ["light", "dark"] as const) {
+      const src = themed(SHORTCUTS_GUIDES["automation-tab"].video!, theme);
       const poster = themed(SHORTCUTS_GUIDES["automation-tab"].poster, theme);
-      expect(screen).toContain(`src="${poster}"`);
+      expect(src).toContain("/automation-tab/");
+      expect(screen).toContain(`src="${src}"`);
+      expect(screen).toContain(`poster="${poster}"`);
+      expect(existsSync(path.join("public", src))).toBe(true);
       expect(existsSync(path.join("public", poster))).toBe(true);
     }
   });

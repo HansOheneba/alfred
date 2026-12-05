@@ -5,12 +5,12 @@ import { useCallback, useEffect, useReducer, useRef, useState, type ComponentPro
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
-import { comeBackTo, screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
 
-export type { GuideVersion, TextsPhase };
+export type { GuideFit, GuideVersion, TextsPhase };
 
 /** A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept. */
 const createLink = () => sendJson<{ link: string }>("/api/bank/token", "POST", {}).then((result) => result.link);
@@ -52,10 +52,10 @@ type TaskState = "todo" | "now" | "next" | "done";
 type Checklist = readonly [TaskState, TaskState, TaskState];
 
 /** "Connect balance texts", iPhone only: add the Send to Alfred shortcut, link it to the account, then turn on one Message automation. */
-export function BalanceTextsScreens({ active, guide: version, start = "intro", onDone }: {
+export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDone }: {
   active: boolean;
   /** The video that matches this iPhone's iOS. */
-  guide: GuideVersion;
+  guide: GuideFit;
   /** Where to open: `linking` when the shortcut has just come back with ?linked=1, a later screen in the design preview. */
   start?: TextsPhase;
   onDone: () => void;
@@ -163,7 +163,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
         <div className="scroll">
           <p className="bt-step">Step 3 of 3</p>
           <h2>Turn on the automation</h2>
-          <GuideVideo guide={SHORTCUTS_GUIDES[version]} shown={at("video")} />
+          <AutomationGuide fit={fit} shown={at("video")} />
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => dispatch("watched")}>Done</button>
@@ -226,6 +226,39 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
 /** A play triangle whose centre of mass sits on the circle's centre, so it looks centred. */
 function PlayMark() {
   return <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6a.8.8 0 0 0 1.2.7l8.9-5.8a.8.8 0 0 0 0-1.4l-8.9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor" /></svg>;
+}
+
+const PICKS: { version: GuideVersion; label: string }[] = [{ version: "ios27", label: "iOS 27" }, { version: "automation-tab", label: "iOS 26 or earlier" }];
+
+/**
+ * The video for this iPhone's iOS. When its browser hides the version, they pick it once (kept on this device)
+ * and can switch, since iOS 27 turns the automation on in a different place.
+ */
+export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean }) {
+  const [picked, setPicked] = useState<GuideVersion | null>(null);
+  useEffect(() => {
+    if (fit !== "unsure") return;
+    const kept = window.localStorage.getItem(GUIDE_PICK_KEY);
+    if (kept === "ios27" || kept === "automation-tab") setPicked(kept);
+  }, [fit]);
+  if (fit !== "unsure") return <GuideVideo guide={SHORTCUTS_GUIDES[fit]} shown={shown} />;
+  const pick = (version: GuideVersion) => {
+    window.localStorage.setItem(GUIDE_PICK_KEY, version);
+    setPicked(version);
+  };
+  return (
+    <div className="bt-guide-pick">
+      <div className="bt-pick" role="radiogroup" aria-label="Which iOS is your iPhone on?">
+        {picked ? null : <p>Which iOS is your iPhone on?</p>}
+        <div className="bt-pick-options">
+          {PICKS.map(({ version, label }) => (
+            <button key={version} type="button" role="radio" aria-checked={picked === version} onClick={() => pick(version)}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {picked ? <GuideVideo key={picked} guide={SHORTCUTS_GUIDES[picked]} shown={shown} /> : null}
+    </div>
+  );
 }
 
 /**
@@ -369,7 +402,7 @@ function LogCard({ payee, detail, amount, look, buttons }: { payee: string; deta
  * so each new visit starts over (keyed on bfcacheId), while Back still returns to the same screen.
  */
 export function BalanceTextsOnly({ guide, start = "intro" }: {
-  guide: GuideVersion;
+  guide: GuideFit;
   /** `add` from Set it up on Home; `linking` when the shortcut opened Alfred with ?linked=1 after saving the key. */
   start?: TextsPhase;
 }) {
