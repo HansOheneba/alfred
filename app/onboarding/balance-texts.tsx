@@ -273,19 +273,24 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
     if (!shown) for (const video of videos.current) video.pause();
   }, [shown]);
 
-  // The first Play fetches the file through the page, so opening Chat or a setup screen downloads nothing.
-  // On staging every file is behind its sign-in cookie, and iOS loads a video's src without the page's cookies.
-  const toggle = async () => {
+  // The first Play streams the file, so it starts while the rest loads; opening Chat or a setup screen downloads nothing.
+  const toggle = () => {
     const video = visible();
     if (!video) return;
-    const file = video.dataset.file;
-    if (file && !video.dataset.fetched) {
-      video.dataset.fetched = "1";
-      const blob = await fetch(file, { credentials: "same-origin" }).then((response) => (response.ok ? response.blob() : null)).catch(() => null);
-      video.src = blob ? URL.createObjectURL(blob) : file;
-    }
+    if (!video.getAttribute("src") && video.dataset.file) video.src = video.dataset.file;
     if (video.paused) void video.play().catch(() => undefined);
     else video.pause();
+  };
+  // Staging puts every file behind its sign-in cookie, which iOS leaves off a video's own requests.
+  // When streaming is turned away, the page fetches the whole file with its cookie and plays that.
+  const fetchWhole = async (video: HTMLVideoElement) => {
+    const file = video.dataset.file;
+    if (!file || video.dataset.whole) return;
+    video.dataset.whole = "1";
+    const blob = await fetch(file, { credentials: "same-origin" }).then((response) => (response.ok ? response.blob() : null)).catch(() => null);
+    if (!blob) return;
+    video.src = URL.createObjectURL(blob);
+    void video.play().catch(() => undefined);
   };
   const seek = (at: number) => {
     for (const video of videos.current) moveTo(video, at);
@@ -319,9 +324,10 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
             playsInline
             preload="none"
             aria-label="Turning on the automation in Shortcuts"
-            onClick={() => void toggle()}
+            onClick={toggle}
             onPlay={() => { setPlaying(true); setStarted(true); }}
             onPause={() => setPlaying(false)}
+            onError={(event) => void fetchWhole(event.currentTarget)}
             onLoadedMetadata={(event) => timed(event.currentTarget)}
             onTimeUpdate={(event) => timed(event.currentTarget)}
           />
@@ -330,7 +336,7 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           <img key={theme} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="The Shortcuts app" width={224} height={501} />
         ))}
         {playing ? null : guide.video
-          ? <button type="button" className="bt-play" aria-label="Play" onClick={() => void toggle()}><PlayMark /></button>
+          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><PlayMark /></button>
           : <span className="bt-play" aria-hidden="true"><PlayMark /></span>}
       </div>
       {guide.video ? (
