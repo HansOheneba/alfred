@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 
+import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config";
 
-/** The name the shortcut imports as, from public/Send to Alfred.shortcut. "Link to my account" runs it by this name. */
-export const SHORTCUT_NAME = "Send to Alfred";
 /** What the shortcut looks for at the start of its input to know it is being linked, not sent a text. */
 export const LINK_MARKER = "alfred-link:";
 

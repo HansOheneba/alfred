@@ -5,7 +5,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type CSSPropertie
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
-import { screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUTS_APP, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
@@ -151,7 +151,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => dispatch("watched")}>Done</button>
-          <a className="btn secondary" href={SHORTCUTS_APP}>Open Shortcuts</a>
+          <a className="btn secondary" href={SHORTCUT_EDITOR}>Open Shortcuts</a>
         </div>
       </section>
 

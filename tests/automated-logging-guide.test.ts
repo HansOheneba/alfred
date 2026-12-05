@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { BalanceTextsScreens } from "@/app/onboarding/balance-texts";
-import { shortcutsGuideFor, SHORTCUTS_APP, SHORTCUTS_GUIDES, themed, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { shortcutsGuideFor, SHORTCUTS_GUIDES, themed, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -97,7 +97,7 @@ describe("the video", () => {
     }
     expect(screen).toContain('<button type="button" class="bt-play" aria-label="Play">');
     expect(screen).toContain('class="bt-scrub"');
-    expect(screen).toContain(`<a class="btn secondary" href="${SHORTCUTS_APP}">Open Shortcuts</a>`);
+    expect(screen).toContain('<a class="btn secondary" href="shortcuts://open-shortcut?name=Send%20to%20Alfred">Open Shortcuts</a>');
     expect(buttons(screen)).toEqual(["Done", "Open Shortcuts"]);
   });
 

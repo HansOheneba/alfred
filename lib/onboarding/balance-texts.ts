@@ -1,3 +1,4 @@
+import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-screen";
 
 /** The file's name is the name the shortcut imports as. */
@@ -12,7 +13,8 @@ const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
 export function shortcutIcloudUrl(host: string): string | null {
   return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
 }
-export const SHORTCUTS_APP = "shortcuts://";
+/** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
+export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
 /**
  * Where "Add the shortcut" goes. Only Safari hands a .shortcut file to the Shortcuts app; Chrome and the
