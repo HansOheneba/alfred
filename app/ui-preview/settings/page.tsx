@@ -10,9 +10,10 @@ const SCREENS = ["profile", "email", "password", "currency", "categories", "noti
 /** Two categories of their own, as Alfred makes them from chat. */
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
-/** The design's states: a text at 10:56 today, and the last one on Monday before it was unlinked. */
+/** The design's states: a text at 10:56 today, linked with no text yet, and the last one on Monday before it was unlinked. */
 const LOGGING: Record<string, AutomatedLogging> = {
   on: { status: "on", lastText: todayAt(10, 56) },
+  linked: { status: "on", lastText: null },
   unlinked: { status: "not_linked", lastText: new Date(Date.parse(todayAt(8, 14)) - 4 * 86_400_000).toISOString() },
   off: { status: "not_set_up" },
 };
@@ -23,7 +24,7 @@ function todayAt(hours: number, minutes: number): string {
   return at.toISOString();
 }
 
-/** Settings with the design's made-up person, for checking it without signing in. ?logging=on|unlinked|off shows the iPhone's Automated logging row. Never in a production build. */
+/** Settings with the design's made-up person, for checking it without signing in. ?logging=on|linked|unlinked|off shows the iPhone's Automated logging row. Never in a production build. */
 export default function SettingsStudy({ searchParams }: { searchParams: Promise<{ screen?: string; name?: string; device?: string; logging?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
