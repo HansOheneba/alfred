@@ -218,6 +218,11 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
  * Turning on the automation, in a phone. The video in the theme's version starts on Play and loops; tapping it
  * pauses, and the bar under the phone shows and moves its place. With no video yet, only its still shows.
  */
+/** A play triangle whose centre of mass sits on the circle's centre, so it looks centred. */
+function PlayMark() {
+  return <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6a.8.8 0 0 0 1.2.7l8.9-5.8a.8.8 0 0 0 0-1.4l-8.9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor" /></svg>;
+}
+
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [playing, setPlaying] = useState(false);
@@ -273,8 +278,8 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           <img key={theme} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="The Shortcuts app" width={224} height={501} />
         ))}
         {playing ? null : guide.video
-          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><Icon name="play" /></button>
-          : <span className="bt-play" aria-hidden="true"><Icon name="play" /></span>}
+          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><PlayMark /></button>
+          : <span className="bt-play" aria-hidden="true"><PlayMark /></span>}
       </div>
       {guide.video ? (
         // Kept in place but unseen until the video has said how long it is.
