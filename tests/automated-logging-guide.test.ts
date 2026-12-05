@@ -105,7 +105,7 @@ describe("the video", () => {
       const src = themed(SHORTCUTS_GUIDES.ios27.video!, theme);
       const poster = themed(SHORTCUTS_GUIDES.ios27.poster, theme);
       const video = screen.match(new RegExp(`<video class="bt-${theme}"[^>]*>`))?.[0] ?? "";
-      expect(video).toContain(`src="${src}"`);
+      expect(video).toContain(`data-file="${src}"`);
       expect(screen).toContain(`<img class="bt-${theme}" src="${poster}" alt="" aria-hidden="true"/>`);
       expect(video).toMatch(/ muted=""/);
       expect(video).toMatch(/ loop=""/);
@@ -126,7 +126,7 @@ describe("the video", () => {
       const src = themed(SHORTCUTS_GUIDES["automation-tab"].video!, theme);
       const poster = themed(SHORTCUTS_GUIDES["automation-tab"].poster, theme);
       expect(src).toContain("/automation-tab/");
-      expect(screen).toContain(`src="${src}"`);
+      expect(screen).toContain(`data-file="${src}"`);
       expect(screen).toContain(`<img class="bt-${theme}" src="${poster}"`);
       expect(existsSync(path.join("public", src))).toBe(true);
       expect(existsSync(path.join("public", poster))).toBe(true);
