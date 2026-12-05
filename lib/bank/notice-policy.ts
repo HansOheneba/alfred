@@ -14,3 +14,18 @@ export function isPaymentSkipRequest(text: string): boolean {
   return /^(?:(?:please|just)\s+)*(?:skip|ignore|dismiss)(?:\s+(?:it|this|that|this\s+(?:payment|notice|alert)|that\s+(?:payment|notice|alert)|the\s+(?:payment|notice|alert)|all(?:\s+of\s+them)?|them))?(?:\s+(?:for\s+now|please))?\s*[.!]*$/i.test(text.trim()) ||
     /^(?:(?:please|just)\s+)*leave\s+(?:it|this|that|this\s+payment|that\s+payment)\s+out(?:\s+for\s+now)?\s*[.!]*$/i.test(text.trim());
 }
+
+/**
+ * Saying a logged payment isn't real: a late or repeated text, one that never
+ * went through, or a plain "remove it". Not a purpose answer, and not a
+ * request to log anything new.
+ */
+export function disputesPayment(text: string): boolean {
+  const said = text.trim().toLowerCase().replace(/[’']/g, "'");
+  if (said.length > 240) return false;
+  return /\b(?:not|isn'?t|wasn'?t)\s+(?:an?\s+)?(?:actual|real|new|genuine)\s+(?:payment|transaction|one)\b/.test(said) ||
+    /\b(?:didn'?t|did\s+not|never)\s+(?:actually\s+)?(?:happen|go\s+through|come\s+through|went\s+through|pay)\b/.test(said) ||
+    /\b(?:late|old|delayed|repeated|duplicate)\s+(?:sms|text|message|notification|alert)\b/.test(said) ||
+    /\b(?:already\s+(?:logged|recorded|counted|saved)|counted\s+twice|logged\s+twice|double\s+counted)\b/.test(said) ||
+    /^(?:(?:please|pls|just)\s+)*(?:remove|delete|undo)\s+(?:it|this|that|this\s+one|that\s+one|this\s+payment|that\s+payment)(?:\s+please)?\s*[.!]*$/.test(said);
+}

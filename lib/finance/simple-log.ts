@@ -37,8 +37,8 @@ const EMOJI: Record<string, [string, string]> = {
   "💇": ["Haircut", "Personal"], "👕": ["Clothes", "Personal"], "🎬": ["Cinema", "Social"],
 };
 
-/** Words that make a short message something other than a spend: money in, plans, questions and commands. */
-const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|something)\b/i;
+/** Words that make a short message something other than a spend: money in, plans, questions, commands, and a currency on its own ("GHC 1.00" is an amount, not a thing bought). */
+const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|something|ghs|ghc|gh₵|cedis?|usd|dollars?|eur|euros?|gbp|pounds?|ngn|naira|kes|ksh)\b/i;
 
 /** Commands that are fine inside a name once the message says plainly it's a spend ("spent 3 on QA undo"). */
 const COMMANDS = /\b(?:undo|delete|remove|change|edit|fix)\b/gi;

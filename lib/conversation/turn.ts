@@ -22,7 +22,7 @@ import {
   type WaitingPayments,
 } from "@/lib/bank/reply";
 import type { BankMessage, BankStore } from "@/lib/bank/store";
-import { isPaymentSkipRequest, isUnresolvedPaymentNotice, PAYMENT_NOTICE_STAYS_PENDING } from "@/lib/bank/notice-policy";
+import { disputesPayment, isPaymentSkipRequest, isUnresolvedPaymentNotice, PAYMENT_NOTICE_STAYS_PENDING } from "@/lib/bank/notice-policy";
 import { questionFor } from "@/lib/bank/notify";
 import { openThread } from "@/lib/conversation/thread";
 import { welcomeFor } from "@/lib/conversation/welcome";
@@ -180,6 +180,14 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     // This is a new, explicit request rather than a purpose answer. The exact
     // user words supply one expense, and it always gets its own confirmation.
     return ordinaryReply({ ...(await handleAction(separateExpense, ctx)), intent: "create_transaction" });
+  }
+  // "That's a late text, not a real payment": offer to take out exactly the entry that alert logged.
+  if (noticeFocus && !options.newTopic && disputesPayment(text)) {
+    const source = await deps.bank?.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId);
+    const entry = source?.ownerId === ctx.profile.profileId && source.transactionId
+      ? (await ctx.store.listTransactions(ctx.profile.profileId)).find((item) => item.transactionId === source.transactionId && item.status === "active")
+      : null;
+    if (entry) return ordinaryReply({ ...(await handleAction({ type: "delete_transaction", transaction_id: entry.transactionId, description_query: null, undo_last: false }, ctx)), intent: "delete_transaction" });
   }
   if (noticeFocus !== undefined && isLabelUndo(text)) {
     return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Open Review to change a specific payment, or choose Ask something else for a separate request.", intent: "chat:other" }, true);

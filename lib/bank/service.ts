@@ -55,7 +55,13 @@ export async function ingestBankMessages(
     const reopened = automatic ? await reopenAutomaticPeers(settings, deps, profile.profileId, fresh) : new Map<string, string>();
     const pairedIds = await reconcileNewOwnTransfers(settings, profile, fresh);
     // Without saved accounts, the automation's texts can still prove both sides of a transfer on their own.
-    if (automatic) for (const id of await pairAutomationTransfers(deps.bank, profile.profileId, fresh.filter((id) => !pairedIds.has(id)))) pairedIds.add(id);
+    if (automatic) {
+      const unpaired = fresh.filter((id) => !pairedIds.has(id));
+      const { paired, released } = await pairAutomationTransfers(deps.bank, profile.profileId, unpaired, await loggedLateSides(settings, profile.profileId, unpaired));
+      for (const id of paired) pairedIds.add(id);
+      // A side logged hours earlier as money in or out was the person's own money after all.
+      for (const transactionId of released) await deps.ledger.updateTransaction(profile.profileId, transactionId, { status: "deleted" });
+    }
     // Return the committed classification, including a pair recognized when the second leg arrived.
     for (const outcome of result.outcomes) {
       if (!pairedIds.has(outcome.message.id)) continue;
@@ -105,6 +111,22 @@ async function reopenAutomaticPeers(
     await deps.ledger.updateTransaction(ownerId, row.transaction_id, { status: "deleted" });
     await deps.bank.updateMessage(ownerId, row.id, { status: "needs_label", transactionId: null });
   }
+  return new Map(rows.map((row) => [row.id, row.transaction_id]));
+}
+
+/**
+ * Automation texts logged as money in or money out up to a day either side of
+ * a new opposite text of the same amount (less any fee): its other side may
+ * have texted late. Returns message id → entry id.
+ */
+async function loggedLateSides(settings: SupabaseSettings, ownerId: string, freshIds: string[]): Promise<Map<string, string>> {
+  if (freshIds.length === 0) return new Map();
+  const rows = await query<{ id: string; transaction_id: string }>(settings, `select b.id::text, b.transaction_id::text from public.bank_messages b
+    join public.transactions t on t.owner_id=b.owner_id and t.transaction_id::text=b.transaction_id::text
+    where b.owner_id=$1::uuid and b.channel='shortcut' and b.kind='payment' and b.status='recorded' and t.status='active' and t.category=any($3::text[])
+      and exists(select 1 from public.bank_messages p where p.owner_id=$1::uuid and p.id=any($2::uuid[]) and p.currency=b.currency and p.direction<>b.direction
+        and ${sentAmount("b", "p")} and b.occurred_at between p.occurred_at-interval '24 hours' and p.occurred_at+interval '24 hours')`,
+    [ownerId, freshIds, Object.values(AUTOMATIC_CATEGORY)]);
   return new Map(rows.map((row) => [row.id, row.transaction_id]));
 }
 

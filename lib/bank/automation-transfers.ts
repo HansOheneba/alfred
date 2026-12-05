@@ -23,34 +23,47 @@ function railBridge(outgoing: BankMessage, incoming: BankMessage): boolean {
 }
 
 /** Still open to pairing: unexplained, or marked as own money but not yet matched to its other side. */
-const open = (message: BankMessage) => message.channel === "shortcut" && message.readBy === "rules" &&
+const open = (message: BankMessage) => message.channel === "shortcut" &&
   (message.kind === "payment" && message.status === "needs_label" && !message.transactionId || message.kind === "transfer_own" && message.status === "transfer");
+
+/** How late one side's text can arrive: some providers text hours after the money moved. */
+export const LATE_MS = 24 * 3_600_000;
+const withinLate = (a: BankMessage, b: BankMessage) => Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= LATE_MS;
+
+/**
+ * Whether two texts are the two sides of one transfer. Within ten minutes,
+ * proof they belong together or a known rail bridge is enough. A side that
+ * arrives later, up to a day, needs proof in the texts themselves: being
+ * marked as own money, or equal amounts on a rail, says nothing about which
+ * text it goes with.
+ */
+function sidesOfOne(outgoing: BankMessage, incoming: BankMessage, ownNames: string[]): boolean {
+  if (outgoing.direction !== "out" || incoming.direction !== "in" || !pairable(outgoing, incoming) || !differentPlaces(outgoing, incoming)) return false;
+  if (withinWindow(outgoing, incoming)) return positiveOwnTransferEvidence(outgoing, incoming, ownNames) || railBridge(outgoing, incoming);
+  return withinLate(outgoing, incoming) && positiveOwnTransferEvidence({ ...outgoing, kind: "payment" }, { ...incoming, kind: "payment" }, ownNames);
+}
 
 /**
  * Both sides of a transfer between the person's own money, read from automation
  * texts alone. No saved accounts: the texts must come from different places,
- * match in amount (less any fee the sender took), arrive within ten minutes,
- * and carry proof they belong together. A side with more than one possible
- * partner pairs with none.
+ * match in amount (less any fee the sender took), and carry proof they belong
+ * together. A side with more than one possible partner pairs with none.
+ * `logged` are texts the automation already logged as money in or out, which a
+ * late other side may still turn out to belong to.
  */
-export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessage[], ownNames: string[]): AutomationPair[] {
-  const pool = nearby.filter(open);
+export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessage[], ownNames: string[], logged: ReadonlySet<string> = new Set()): AutomationPair[] {
+  const pool = nearby.filter((message) => open(message) || logged.has(message.id));
   const freshIds = new Set(fresh.map((message) => message.id));
   const possible: AutomationPair[] = [];
   for (const a of pool) for (const b of pool) {
-    if (a.direction !== "out" || b.direction !== "in" || !(freshIds.has(a.id) || freshIds.has(b.id))) continue;
+    if (!(freshIds.has(a.id) || freshIds.has(b.id))) continue;
     if (a.kind === "transfer_own" && b.kind === "transfer_own") continue;
-    if (!pairable(a, b) || !withinWindow(a, b) || !differentPlaces(a, b)) continue;
-    if (!positiveOwnTransferEvidence(a, b, ownNames) && !railBridge(a, b)) continue;
-    possible.push({ outgoing: a, incoming: b });
+    if (sidesOfOne(a, b, ownNames)) possible.push({ outgoing: a, incoming: b });
   }
   // Every pair involving either side, including ones with no new text, so an older open text can't be claimed twice.
-  const rivals = (id: string) => pool.filter((other) => other.id !== id);
   return possible.filter(({ outgoing, incoming }) =>
-    possible.filter((row) => row.outgoing.id === outgoing.id).length === 1 &&
-    possible.filter((row) => row.incoming.id === incoming.id).length === 1 &&
-    !rivals(outgoing.id).some((other) => other.id !== incoming.id && other.direction === "in" && pairable(outgoing, other) && withinWindow(outgoing, other) && differentPlaces(outgoing, other) && (positiveOwnTransferEvidence(outgoing, other, ownNames) || railBridge(outgoing, other))) &&
-    !rivals(incoming.id).some((other) => other.id !== outgoing.id && other.direction === "out" && pairable(other, incoming) && withinWindow(other, incoming) && differentPlaces(other, incoming) && (positiveOwnTransferEvidence(other, incoming, ownNames) || railBridge(other, incoming))));
+    !pool.some((other) => other.id !== incoming.id && other.id !== outgoing.id && sidesOfOne(outgoing, other, ownNames)) &&
+    !pool.some((other) => other.id !== outgoing.id && other.id !== incoming.id && sidesOfOne(other, incoming, ownNames)));
 }
 
 /** Words that mark a bank, wallet, card or payment rail, never a person: "Hubtel Wallet", "Credit.Inv", "ABSA BANK". */
@@ -67,32 +80,42 @@ export function namesInPair(pair: AutomationPair): string[] {
     .map(titleCase);
 }
 
+/** How Chat names a place: the bank or wallet, or for a sender Alfred has no rules for, who it was. */
+export function placeName(source: string, counterparty?: string | null): string {
+  const name = counterparty?.trim().replace(/\s+/g, " ") ?? "";
+  if (source !== "other" || !name) return sourceName(source);
+  return name === name.toUpperCase() ? titleCase(name) : name;
+}
+
 /** How Chat names the two places: "from Absa to MoMo", or "between your Absa accounts". */
-export function movedBetween(outgoingSource: string, incomingSource: string): string {
-  return outgoingSource === incomingSource ? `between your ${sourceName(outgoingSource)} accounts` : `from ${sourceName(outgoingSource)} to ${sourceName(incomingSource)}`;
+export function movedBetween(outgoing: string, incoming: string): string {
+  return outgoing === incoming ? `between your ${outgoing} accounts` : `from ${outgoing} to ${incoming}`;
 }
 
 /**
  * Pairs new automation texts with their other side and marks both as the
  * person's own money moving. Any fee was already logged as spending at intake.
  * Names on a proven pair are remembered as the person's own, so a later single
- * side that names them counts as their own money too. Returns the paired ids.
+ * side that names them counts as their own money too. `logged` maps texts the
+ * automation already logged to their entry; one that pairs loses its entry,
+ * returned for the caller to take out. Returns the paired ids.
  */
-export async function pairAutomationTransfers(bank: BankStore, ownerId: string, freshIds: string[]): Promise<Set<string>> {
-  const paired = new Set<string>();
-  if (!freshIds.length) return paired;
+export async function pairAutomationTransfers(bank: BankStore, ownerId: string, freshIds: string[], logged: ReadonlyMap<string, string> = new Map()): Promise<{ paired: Set<string>; released: string[] }> {
+  const paired = new Set<string>(), released: string[] = [];
+  if (!freshIds.length) return { paired, released };
   const fresh = (await Promise.all(freshIds.map((id) => bank.getMessage(ownerId, id)))).filter((row): row is BankMessage => row !== null);
-  if (!fresh.length) return paired;
   const times = fresh.map((row) => Date.parse(row.occurredAt)).filter(Number.isFinite);
-  if (!times.length) return paired;
-  const nearby = await bank.listBetween(ownerId, new Date(Math.min(...times) - 600_000).toISOString(), new Date(Math.max(...times) + 600_000).toISOString());
+  if (!times.length) return { paired, released };
+  const nearby = await bank.listBetween(ownerId, new Date(Math.min(...times) - LATE_MS).toISOString(), new Date(Math.max(...times) + LATE_MS).toISOString());
   const names = await bank.accountNames(ownerId);
-  for (const pair of automationTransferPairs(fresh, nearby, names)) {
+  for (const pair of automationTransferPairs(fresh, nearby, names, new Set(logged.keys()))) {
     for (const side of [pair.outgoing, pair.incoming]) {
-      await bank.updateMessage(ownerId, side.id, { kind: "transfer_own", status: "transfer" });
+      const entry = logged.get(side.id);
+      await bank.updateMessage(ownerId, side.id, entry ? { kind: "transfer_own", status: "transfer", transactionId: null } : { kind: "transfer_own", status: "transfer" });
+      if (entry) released.push(entry);
       paired.add(side.id);
     }
     for (const name of namesInPair(pair)) await bank.addAccountName(ownerId, name);
   }
-  return paired;
+  return { paired, released };
 }
