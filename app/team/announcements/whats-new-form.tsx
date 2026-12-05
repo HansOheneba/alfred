@@ -35,7 +35,8 @@ export function WhatsNewForm({ reach, post, email }: { reach: Reach; post: (valu
 
   const change = (index: number, patch: Partial<Update>) => setUpdates((all) => all.map((update, at) => (at === index ? { ...update, ...patch } : update)));
   const written = updates.filter((update) => update.heading.trim());
-  const ready = title.trim() && written.length > 0 && (inApp(channel) ? reach.devices.everyone : 0) + (byEmail(channel) ? reach.emails.everyone : 0) > 0;
+  const fits = title.trim().length <= TITLE_MAX && updates.every((update) => update.heading.trim().length <= HEADING_MAX && update.line.trim().length <= LINE_MAX);
+  const ready = fits && title.trim() && written.length > 0 && (inApp(channel) ? reach.devices.everyone : 0) + (byEmail(channel) ? reach.emails.everyone : 0) > 0;
   const shown = written.map((update) => ({ icon: update.icon, heading: update.heading.trim(), line: update.line.trim() }));
   const send = () => start(async () => {
     const result = await post({ title: title.trim(), channel, updates: shown });
@@ -47,7 +48,7 @@ export function WhatsNewForm({ reach, post, email }: { reach: Reach; post: (valu
   return (
     <div className="team-compose">
       <form className="team-card team-announce" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); if (ready) { setError(null); setAsking(true); } }}>
-        <input className="team-field" type="text" name="title" placeholder="Title" aria-label="Title" autoComplete="off" maxLength={TITLE_MAX} required value={title} onChange={(event) => setTitle(event.target.value)} />
+        <input className="team-field" type="text" name="title" placeholder="Title" aria-label="Title" autoComplete="off" aria-invalid={title.trim().length > TITLE_MAX} required value={title} onChange={(event) => setTitle(event.target.value)} />
         <fieldset className="team-sendTo team-updates">
           <legend>Updates</legend>
           <ul>
@@ -59,8 +60,8 @@ export function WhatsNewForm({ reach, post, email }: { reach: Reach; post: (valu
                   </button>
                   {picking === index ? <IconPicker chosen={update.icon} onPick={(icon) => { change(index, { icon }); setPicking(null); }} onClose={() => setPicking(null)} /> : null}
                 </div>
-                <input className="team-field team-updateHeading" type="text" placeholder="Heading" aria-label="Heading" autoComplete="off" maxLength={HEADING_MAX} value={update.heading} onChange={(event) => change(index, { heading: event.target.value })} />
-                <input className="team-field" type="text" placeholder="One line about it" aria-label="One line about it" autoComplete="off" maxLength={LINE_MAX} value={update.line} onChange={(event) => change(index, { line: event.target.value })} />
+                <input className="team-field team-updateHeading" type="text" placeholder="Heading" aria-label="Heading" autoComplete="off" aria-invalid={update.heading.trim().length > HEADING_MAX} value={update.heading} onChange={(event) => change(index, { heading: event.target.value })} />
+                <textarea className="team-field team-updateLine" rows={1} placeholder="One line about it" aria-label="One line about it" aria-invalid={update.line.trim().length > LINE_MAX} value={update.line} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => change(index, { line: event.target.value.replace(/\s*\n\s*/g, " ") })} />
                 <button type="button" className="team-updateRemove" aria-label="Remove update" disabled={updates.length === 1} onClick={() => setUpdates((all) => all.filter((_, at) => at !== index))}>
                   <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z" /></svg>
                 </button>

@@ -126,7 +126,7 @@ export async function postWhatsNew(from: unknown, value: unknown): Promise<Actio
 }
 
 /** A What's new's body is its updates as text, so it may run past an announcement's message. */
-const updatesBodyMax = 2000;
+const updatesBodyMax = 3000;
 
 /** What the preview's Email tab draws: what's typed so far, so anything may still be empty. */
 const emailDraft = z.object({
