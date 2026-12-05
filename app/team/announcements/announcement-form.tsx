@@ -49,7 +49,8 @@ export function AnnouncementForm({ reach, people, announce, email }: {
 
   const chosen = people.filter((person) => picked.includes(person.email));
   const reached = reachOf(audience, channel, reach, chosen);
-  const ready = title.trim() && body.trim() && (audience === "person" ? chosen.length > 0 && (inApp(channel) || reached.emails > 0) : reached.devices + reached.emails > 0);
+  const fits = title.trim().length <= TITLE_MAX && body.trim().length <= BODY_MAX;
+  const ready = fits && title.trim() && body.trim() && (audience === "person" ? chosen.length > 0 && (inApp(channel) || reached.emails > 0) : reached.devices + reached.emails > 0);
   const target = audience === "person" ? chosenPeople(picked)
     : [...(inApp(channel) ? [deviceCount(reached.devices, audience)] : []), ...(byEmail(channel) ? [emailCount(reached.emails)] : [])].join(" and ");
   const send = () => start(async () => {
@@ -62,8 +63,8 @@ export function AnnouncementForm({ reach, people, announce, email }: {
   return (
     <div className="team-compose">
       <form className="team-card team-announce" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); if (ready) { setError(null); setAsking(true); } }}>
-        <input className="team-field" type="text" name="title" placeholder="Title" aria-label="Title" autoComplete="off" maxLength={TITLE_MAX} required value={title} onChange={(event) => setTitle(event.target.value)} />
-        <textarea className="team-field" name="message" placeholder="What do you want to tell people?" aria-label="Message" maxLength={BODY_MAX} required value={body} onChange={(event) => setBody(event.target.value)} />
+        <input className="team-field" type="text" name="title" placeholder="Title" aria-label="Title" autoComplete="off" aria-invalid={title.trim().length > TITLE_MAX} required value={title} onChange={(event) => setTitle(event.target.value)} />
+        <textarea className="team-field" name="message" placeholder="What do you want to tell people?" aria-label="Message" aria-invalid={body.trim().length > BODY_MAX} required value={body} onChange={(event) => setBody(event.target.value)} />
         <fieldset className="team-sendTo">
           <legend>Send to</legend>
           <div className="team-switch" role="group" aria-label="Send to">
