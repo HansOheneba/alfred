@@ -9,6 +9,7 @@ import { checkinsLaterToday, nothingToLog, pendingCheckin, skipRestOfToday } fro
 import { nothingReply, postFewerCheckins, postFreshStart, postKeepAnswer, postNothingToLog } from "@/lib/reminders/checkin-chat";
 import { fewerCheckins, freshStart } from "@/lib/reminders/comeback";
 import { loadCheckinPlan, resumeCheckins, saveCheckinPlan } from "@/lib/reminders/comeback-store";
+import { checkInToday } from "@/lib/milestones/store";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
@@ -58,13 +59,16 @@ export async function POST(request: Request): Promise<Response> {
   try {
     if (answer.answer === "nothing") {
       const answered = await nothingToLog(settings.supabase, user.id, now);
-      if (answer.chat) {
-        const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
-        if (profile) {
+      const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
+      if (profile) {
+        // From the full-screen check-in, Alfred's reply goes into the chat, with the Milestones card under it.
+        const log = answer.chat ? createSupabaseMessageLog(settings.supabase) : undefined;
+        if (log) {
           const transactions = await readReportingTransactions(createSupabaseFinanceStore(settings.supabase), user.id);
           const reply = nothingReply({ transactions, userId: user.id, currency: profile.currency, today: zonedYmd(now, profile.timezone) });
-          await postNothingToLog(createSupabaseMessageLog(settings.supabase), user.id, answered, reply);
+          await postNothingToLog(log, user.id, answered, reply);
         }
+        await checkInToday(settings.supabase, { ownerId: user.id, timezone: profile.timezone, now, source: "nothing", log });
       }
       return privateJSON({ ok: true });
     }

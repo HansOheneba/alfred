@@ -1,4 +1,5 @@
 import { clientTurnUpdateId, isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
+import type { MilestoneNote } from "@/lib/milestones/progress";
 import { executeConfirmed, handleAction, settleBeforeLog, type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { AHEAD_NOT_SAVED } from "@/lib/finance/said-day";
@@ -12,7 +13,7 @@ import type { InlineButton } from "@/lib/telegram/client";
  * How a confirmation settled, with a receipt for each payment it wrote. `actionId` is a new card the
  * answer led to (the new log's card after "Save it or drop it?"), shown on the same reply.
  */
-export type Settled = { text: string; context?: ConversationContext; receipts?: SaveReceipt[]; actionId?: string; buttons?: InlineButton[][] };
+export type Settled = { text: string; context?: ConversationContext; receipts?: SaveReceipt[]; actionId?: string; buttons?: InlineButton[][]; milestone?: MilestoneNote };
 
 export type Decision = "confirm" | "cancel";
 
@@ -103,7 +104,9 @@ export async function decidePending(
     }
     const confirmed = await executeConfirmed(payload.data, ctx);
     await ctx.store.updatePendingAction(pending.actionId, { status: "completed" }, ctx.profile.profileId);
-    return { text: confirmed.text, context: confirmed.context, ...(confirmed.receipts?.length ? { receipts: confirmed.receipts } : {}) };
+    // A log they told Alfred and just confirmed earns today for Milestones. Bank payments don't.
+    const milestone = payload.data.type === "create_transaction" && confirmed.receipts?.length ? await ctx.checkIn?.("log").catch(() => null) : null;
+    return { text: confirmed.text, context: confirmed.context, ...(confirmed.receipts?.length ? { receipts: confirmed.receipts } : {}), ...(milestone ? { milestone } : {}) };
   } catch (error) {
     // A failed save mustn't leave the confirmation stuck half-done, where a second
     // Yes finds nothing. One write that failed saved nothing, so its Yes can be

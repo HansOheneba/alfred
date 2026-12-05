@@ -4,10 +4,11 @@ import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/h
 import { isReminderStrength, saveReminderStrength } from "@/lib/reminders/strength-store";
 import { saveBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { saveNewsEmails } from "@/lib/email/news";
+import { saveMilestonesOn } from "@/lib/milestones/store";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** Changes how hard check-ins push (gentle, persistent or won't let go), or turns budget alerts or news emails on or off. */
+/** Changes how hard check-ins push (gentle, persistent or won't let go), or turns budget alerts, news emails or Milestones on or off. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
   const user = await getAuthUser();
@@ -37,6 +38,16 @@ export async function POST(request: Request): Promise<Response> {
       return privateJSON({ ok: true, newsEmails });
     } catch (error) {
       logError("news_emails_save", error);
+      return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
+    }
+  }
+  const milestones = (json as { milestones?: unknown } | null)?.milestones;
+  if (typeof milestones === "boolean") {
+    try {
+      await saveMilestonesOn(getStudioSettings().supabase, user.id, milestones);
+      return privateJSON({ ok: true, milestones });
+    } catch (error) {
+      logError("milestones_save", error);
       return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
     }
   }

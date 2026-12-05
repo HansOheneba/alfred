@@ -1,6 +1,7 @@
 import { readUpdates, type Update } from "@/lib/whats-new";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
+import type { MilestoneNote } from "@/lib/milestones/progress";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 
 export type ChatChannel = "web" | "telegram";
@@ -36,6 +37,8 @@ export type ChatMessageRecord = {
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
   /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
   weekly?: WeeklyNote;
+  /** Milestones: this week's progress, or the weekly goal reached, after a check-in. */
+  milestone?: MilestoneNote;
   /** A post the team sent from the back office: an announcement or a What's new, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
 };
@@ -70,6 +73,7 @@ export type NewChatMessage = {
   budgetOffer?: BudgetOfferNote;
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: WeeklyNote;
+  milestone?: MilestoneNote;
 };
 
 export interface MessageLog {
@@ -138,6 +142,7 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: message.budgetOffer,
       checkinAsk: message.checkinAsk,
       weekly: message.weekly,
+      milestone: message.milestone,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -160,6 +165,7 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: row.budgetOffer,
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
       ...(row.weekly ? { weekly: row.weekly } : {}),
+      ...(row.milestone ? { milestone: row.milestone } : {}),
     };
   }
 }

@@ -1,4 +1,6 @@
 import { DatabaseError } from "@/lib/errors";
+import type { MilestoneNote } from "@/lib/milestones/progress";
+import type { CheckinSource } from "@/lib/milestones/store";
 import { sourceName } from "@/lib/bank/parse";
 import type { BillStore } from "@/lib/finance/bills";
 import { handleBillManagement, executeBillManagement } from "@/lib/finance/bill-management";
@@ -178,6 +180,8 @@ export type ActionContext = {
   sorting?: MovementSorter | null;
   /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
   progress?: Progress | null;
+  /** Stamps today for Milestones (a confirmed log, or "nothing to log"); the card to show, if any. */
+  checkIn?: ((source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
 export type BankAccess = {
