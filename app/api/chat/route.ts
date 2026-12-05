@@ -1,3 +1,4 @@
+import { asksSameAs } from "@/lib/bank/lookalikes";
 import { after, connection } from "next/server";
 
 import { chatChoiceSchema, chatDecisionSchema, chatTextSchema } from "@/lib/accounts/chat-request";
@@ -81,7 +82,7 @@ async function announcementsStillOpen(settings: Parameters<typeof openAnnounceme
 function needsAnswerChoices(last: ChatMessageRecord | undefined): boolean {
   if (last?.role !== "assistant") return false;
   if (asksMerchant(last.body)) return true;
-  if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) return last.paymentNotice?.requiresPurpose === true;
+  if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) return last.paymentNotice?.requiresPurpose === true || Boolean(last.paymentNotice) && asksSameAs(last.body);
   return last.intent?.startsWith("bank:") === true;
 }
 

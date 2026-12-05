@@ -9,7 +9,8 @@ import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import type { InterpretedAction } from "@/lib/finance/schemas";
 import { simpleLog } from "@/lib/finance/simple-log";
-import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
+import { handleProfileTurn, openChoices, type StudioDeps } from "@/lib/studio/handle";
+import { findLookalike, lookalikeQuestion } from "@/lib/bank/lookalikes";
 import { expense, profile } from "./helpers";
 
 const NOW = new Date("2026-12-05T10:02:00.000Z");
@@ -92,5 +93,50 @@ describe("answering Alfred's question with an amount", () => {
   it("never reads a currency and an amount as a thing bought", () => {
     for (const text of ["GHC 1.00", "GHS 50", "1.00 cedis", "₵5"]) expect(simpleLog(text, "GHS")).toBeNull();
     expect(simpleLog("airtime 5", "GHS")).toMatchObject({ item: "Airtime", amount: "5.00" });
+  });
+});
+
+describe("a text that may repeat an earlier one", () => {
+  async function twice(state: ReturnType<typeof setup>) {
+    const sent = async (minutesAgo: number, hash: string) => {
+      const message = (await state.bank.insertMessage({
+        ownerId: state.owner.profileId, source: "momo", channel: "shortcut", externalId: null, direction: "out", kind: "payment",
+        amount: "25.00", fee: "0.00", currency: "GHS", counterparty: "AKUA SAMPLE", balance: null,
+        occurredAt: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(), status: "recorded", raw: "Fictional alert", textHash: hash,
+      }))!;
+      const entry = await state.store.appendTransaction(expense({ transactionId: `7a1b2c3d-5555-4555-8555-00000000000${hash === "first" ? 1 : 2}`, amount: "25.00", category: "Money out", description: "Akua Sample", transactionDate: "2026-12-05", sourceUpdateId: `bank:${message.id}` }));
+      await state.bank.updateMessage(state.owner.profileId, message.id, { transactionId: entry.transactionId });
+      return { message, entry };
+    };
+    const first = await sent(300, "first"), late = await sent(1, "late");
+    const open = (await findLookalike(state.bank, state.owner.profileId, late.message.id))!;
+    const question = lookalikeQuestion(open, state.owner.timezone);
+    const notice = await state.messages.append({ ownerId: state.owner.profileId, role: "assistant", channel: "web", body: `Logged GH₵25.00 to AKUA SAMPLE · Money out. ${question.text}`,
+      clientId: "late-notice", intent: "automation:outgoing-payment", paymentNotice: { bankMessageId: late.message.id, requiresPurpose: false } });
+    return { first, late, notice, question };
+  }
+
+  it("asks with Same one and Separate payment, and Same one counts it once", async () => {
+    const state = setup();
+    const { first, late, notice, question } = await twice(state);
+    expect(question.text).toMatch(/^Is this the same payment as the GH₵25\.00 to AKUA SAMPLE at \d{1,2}:\d{2} [ap]m\?$/);
+    const choices = await openChoices(state.owner, state.deps, notice);
+    expect(choices.flat().map((item) => item.label)).toEqual(["Same one", "Separate payment"]);
+    const reply = await handleProfileTurn(state.owner, { choice: choices[0][0].choice!, clientId: "same" }, state.deps);
+    expect(reply.text).toBe("Got it. The GH₵25.00 is only counted once.");
+    expect(state.interpret).not.toHaveBeenCalled();
+    const entries = await state.store.listTransactions(state.owner.profileId);
+    expect(entries.find((item) => item.transactionId === first.entry.transactionId)?.status).toBe("active");
+    expect(entries.find((item) => item.transactionId === late.entry.transactionId)?.status).toBe("deleted");
+    expect(await openChoices(state.owner, state.deps, notice)).toEqual([]);
+  });
+
+  it("changes nothing for Separate payment", async () => {
+    const state = setup();
+    const { notice } = await twice(state);
+    const choices = await openChoices(state.owner, state.deps, notice);
+    const reply = await handleProfileTurn(state.owner, { choice: choices[0][1].choice!, clientId: "separate" }, state.deps);
+    expect(reply.text).toBe("Okay, both stay as separate payments.");
+    expect((await state.store.listTransactions(state.owner.profileId)).every((item) => item.status === "active")).toBe(true);
   });
 });

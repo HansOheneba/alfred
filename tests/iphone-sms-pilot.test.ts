@@ -22,6 +22,9 @@ import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages } from "@/lib/bank/service";
 import { recoverPaymentActivityMentions } from "@/lib/bank/notices";
+import { answerLookalike } from "@/lib/bank/lookalikes";
+import { createSupabaseBankStore } from "@/lib/bank/store";
+import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { transferProvider } from "@/lib/account-rules/types";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
@@ -461,6 +464,70 @@ describe("texts that arrive late", () => {
     await recoverPaymentActivityMentions(settings, OWNER, now);
     expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows.map((row) => row.body))
       .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Your own money, not spending or income."]);
+  });
+
+  /** Writes Chat's messages for what arrived, and returns the newest one's text. */
+  async function chatSays(now: Date): Promise<string[]> {
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    return (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
+  }
+  async function mentionsOn(now: Date) {
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 20 * 3_600_000).toISOString()]);
+  }
+  const ids = async () => (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows.map((row) => row.id);
+  const ago = (now: Date, hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /** An Absa debit, and the same payment texted again in other words, each dated when it arrived (Accra is UTC). */
+  const debit = (iso: string) => { const d = new Date(iso); return `GHS 100.00 has been debited to your account ending 1234 as of ${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}. Your available balance is 1,900.00`; };
+  const sameDebit = (iso: string) => { const d = new Date(iso); return `Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} was successful.`; };
+
+  it("asks whether a later text is the same payment, and counts it once when it is", async () => {
+    const now = new Date();
+    await mentionsOn(now);
+    await live(debit(ago(now, 6)), ago(now, 6));
+    await chatSays(now);
+    await live(sameDebit(ago(now, 0.1)), ago(now, 0.1));
+    const chat = await chatSays(now);
+    expect(chat.at(-1)).toMatch(/Is this the same payment as the GH₵100\.00 (?:out of|to) .+ at \d{1,2}:\d{2} [ap]m\?$/);
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }, { type: "expense", category: "Money out", amount: "100.00" }]);
+    const [first, late] = await ids();
+    const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, first);
+    expect(answer).toEqual({ text: "Got it. The GH₵100.00 is only counted once.", changed: true });
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }]);
+    expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, first)).toMatchObject({ changed: false });
+  });
+
+  it("keeps both when they're separate payments", async () => {
+    const now = new Date();
+    await live(debit(ago(now, 6)), ago(now, 6));
+    await live(sameDebit(ago(now, 0.1)), ago(now, 0.1));
+    const [, late] = await ids();
+    expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, null)).toEqual({ text: "Okay, both stay as separate payments.", changed: false });
+    expect(await counted()).toHaveLength(2);
+  });
+
+  it("never asks about equal payments to different people", async () => {
+    const now = new Date();
+    await mentionsOn(now);
+    await live("Payment made for GHS 10.00 to AKUA SAMPLE Current Balance: GHS 90.00 Available Balance: GHS 90.00. Transaction ID: 52100000011.", ago(now, 3));
+    await live("Payment made for GHS 10.00 to KWAME EXAMPLE Current Balance: GHS 80.00 Available Balance: GHS 80.00. Transaction ID: 52100000012.", ago(now, 0.01));
+    expect((await chatSays(now)).some((body) => body.includes("Is this"))).toBe(false);
+  });
+
+  it("asks which earlier side a late text belongs to, and makes the chosen pair the person's own money", async () => {
+    const now = new Date();
+    await mentionsOn(now);
+    await live(meter.in, ago(now, 9));
+    await live(meter.in.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), ago(now, 8.8));
+    await chatSays(now);
+    await live(meter.out, ago(now, 0.01));
+    expect((await chatSays(now)).at(-1)).toMatch(/Is this one of these earlier payments\?$/);
+    const [first, , late] = await ids();
+    const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, first);
+    expect(answer).toEqual({ text: "Got it. Moved GH₵1.00 from ECG PowerApp to MoMo · Your own money, not spending or income.", changed: true });
+    expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "1.00" }]);
+    expect((await messages()).map((row) => row.kind)).toEqual(["transfer_own", "payment", "transfer_own"]);
   });
 });
 

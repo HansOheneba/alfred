@@ -24,6 +24,7 @@ import { chatChoices, type ChatChoice } from "@/lib/accounts/chat-choices";
 import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { answerLookalike, asksSameAs, findLookalike, lookalikeQuestion, parseSameAsChoice, sameAsChoice } from "@/lib/bank/lookalikes";
 import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
 import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
@@ -305,6 +306,8 @@ function ingestFor(deps: StudioDeps, now: Date, remember = false): IngestDeps | 
 async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null, remember = false): Promise<StudioResult> {
   const merchant = parseMerchantChoice(choice);
   if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
+  const lookalike = parseSameAsChoice(choice);
+  if (lookalike) return answerSameAs(lookalike, ctx, deps, clientId);
   ctx.progress?.("Filing that payment");
   const ingest = ingestFor(deps, ctx.now, remember);
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
@@ -331,6 +334,21 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
+}
+
+/** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
+async function answerSameAs(picked: { lateId: string; earlierId: string | null }, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<StudioResult> {
+  const open = deps.bank ? await findLookalike(deps.bank, ctx.profile.profileId, picked.lateId) : null;
+  const said = !picked.earlierId ? "Separate payment" : open && open.earlier.length > 1
+    ? lookalikeQuestion(open, ctx.profile.timezone).buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId))?.text ?? "Same one"
+    : "Same one";
+  const answer = deps.bank ? await answerLookalike(deps.bank, ctx.store, ctx.profile.profileId, picked.lateId, picked.earlierId) : { text: "That question is closed. Nothing was changed.", changed: false };
+  if (deps.messages) {
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId });
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: answer.text, channel: "web", clientId, intent: "bank:same-as", ledgerChanged: answer.changed });
+  }
+  const messages = clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+  return { text: answer.text, messages, choices: [], ...(answer.changed ? { ledgerChanged: true } : {}) };
 }
 
 /**
@@ -392,6 +410,10 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   const ingest = ingestFor(deps, deps.now());
   if (!ingest || last?.role !== "assistant") return [];
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) {
+    if (last.paymentNotice && !last.paymentNotice.requiresPurpose && asksSameAs(last.body) && deps.bank) {
+      const open = await findLookalike(deps.bank, profile.profileId, last.paymentNotice.bankMessageId);
+      return open ? chatChoices(lookalikeQuestion(open, profile.timezone).buttons) : [];
+    }
     if (!last.paymentNotice?.requiresPurpose) return [];
     return chatChoices((await currentQuestion(ingest, profile, { currentMessageId: last.paymentNotice.bankMessageId }))?.buttons);
   }
