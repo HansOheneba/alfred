@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { loadPeople, loadReach, loadSent } from "@/lib/backoffice/announcements";
 import { AUDIENCE_LABEL, byEmail, chosenPeople, deviceCount, emailCount, inApp } from "@/lib/backoffice/audience";
 import { sentWhen } from "@/lib/backoffice/dates";
-import { announce, postWhatsNew } from "../actions";
+import { announce, postWhatsNew, previewEmail } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
@@ -29,7 +29,7 @@ async function Announcements({ searchParams }: Props) {
   const now = new Date();
   return (
     <TeamShell current="announcements" place={place}>
-      <Compose reach={reach} people={people} announce={announce.bind(null, place.source)} post={postWhatsNew.bind(null, place.source)} />
+      <Compose reach={reach} people={people} announce={announce.bind(null, place.source)} post={postWhatsNew.bind(null, place.source)} email={previewEmail} />
       {sent.length ? (
         <section className="team-section" aria-label="Sent">
           <h2 className="team-title">Sent</h2>

@@ -7,6 +7,7 @@ import { AUDIENCE_LABEL, AUDIENCES, BODY_MAX, byEmail, CHANNEL_LABEL, CHANNELS, 
 import type { ActionResult } from "../actions";
 import { Confirm } from "../confirm";
 import { PeoplePicker } from "./people-picker";
+import { Preview, type EmailPreview } from "./preview";
 
 type Draft = { title: string; body: string; audience: Audience; channel: Channel; emails?: string[] };
 
@@ -31,10 +32,11 @@ export function reachLine(audience: Audience, channel: Channel, reach: Reach, ch
  * New announcement (Figma "Web / Team · Announcements"): a title, the message, who it goes to, how
  * (in app, email or both) and Send, which asks once. Choose people adds a picker of everyone's accounts. The action comes bound to the page's database.
  */
-export function AnnouncementForm({ reach, people, announce }: {
+export function AnnouncementForm({ reach, people, announce, email }: {
   reach: Reach;
   people: Person[];
   announce: (draft: Draft) => Promise<ActionResult>;
+  email: EmailPreview;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -58,7 +60,7 @@ export function AnnouncementForm({ reach, people, announce }: {
   });
 
   return (
-    <>
+    <div className="team-compose">
       <form className="team-card team-announce" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); if (ready) { setError(null); setAsking(true); } }}>
         <input className="team-field" type="text" name="title" placeholder="Title" aria-label="Title" autoComplete="off" maxLength={TITLE_MAX} required value={title} onChange={(event) => setTitle(event.target.value)} />
         <textarea className="team-field" name="message" placeholder="What do you want to tell people?" aria-label="Message" maxLength={BODY_MAX} required value={body} onChange={(event) => setBody(event.target.value)} />
@@ -86,12 +88,13 @@ export function AnnouncementForm({ reach, people, announce }: {
           <button type="submit" className={buttonClassName({ variant: "primary" })} disabled={!ready || busy}>Send</button>
         </div>
       </form>
+      <Preview draft={{ title: title.trim(), body: body.trim() }} email={email} />
       <Confirm
         open={asking} busy={busy} error={error}
         title={`${channel === "email" ? "Email" : "Send"} “${title.trim()}” to ${target}?`}
         confirm="Send"
         onConfirm={send} onClose={() => setAsking(false)}
       />
-    </>
+    </div>
   );
 }

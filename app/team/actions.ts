@@ -7,6 +7,8 @@ import { sendAnnouncement } from "@/lib/backoffice/announcements";
 import { BODY_MAX, CHANNELS, PEOPLE_MAX, TITLE_MAX } from "@/lib/backoffice/audience";
 import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { DATA_SOURCES } from "@/lib/backoffice/sources";
+import { announcementPreview } from "@/lib/email/announcement-template";
+import { teamGate } from "@/lib/waitlist/team-gate";
 import * as team from "@/lib/backoffice/team-action";
 import { HEADING_MAX, LINE_MAX, UPDATE_ICONS, UPDATES_MAX, updatesText } from "@/lib/whats-new";
 
@@ -121,4 +123,23 @@ export async function postWhatsNew(from: unknown, value: unknown): Promise<Actio
   if (!parsed.success) return invalid;
   const [where, post] = parsed.data;
   return done(sendAnnouncement(where, { ...post, audience: "everyone", body: updatesText(post.updates) }));
+}
+
+/** A What's new's body is its updates as text, so it may run past an announcement's message. */
+const updatesBodyMax = 2000;
+
+/** What the preview's Email tab draws: what's typed so far, so anything may still be empty. */
+const emailDraft = z.object({
+  title: z.string().max(TITLE_MAX),
+  body: z.string().max(updatesBodyMax),
+  updates: z.array(z.object({ icon: z.enum(UPDATE_ICONS), heading: z.string().max(HEADING_MAX), line: z.string().max(LINE_MAX) })).max(UPDATES_MAX).optional(),
+});
+
+/** The email a draft would send, drawn for the preview. Nothing is sent or logged. */
+export async function previewEmail(value: unknown): Promise<{ ok: true; html: string } | { ok: false }> {
+  const parsed = emailDraft.safeParse(value);
+  if (!parsed.success) return { ok: false };
+  const access = await teamGate().catch(() => null);
+  if (access?.kind !== "member") return { ok: false };
+  return { ok: true, html: await announcementPreview(parsed.data) };
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { buttonClassName } from "@/app/components/button-styles";
 import { UpdateIcon } from "@/app/components/update-icon";
 import type { Update } from "@/lib/whats-new";
+import "./team-announcement-card.css";
 
 /**
  * A post from the team (Figma "Announcement · option B", "Changelog · chat card"): a picture band
