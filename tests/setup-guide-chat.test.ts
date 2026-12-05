@@ -266,6 +266,9 @@ describe("each step's card", () => {
       expect(html).toContain(`<img class="bt-${theme}" src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
     }
     expect(html).toMatch(/<video[^>]*playsInline=""/);
+    // Opening Chat downloads no video; the first Play does.
+    expect(html).toMatch(/<video[^>]*preload="none"/);
+    expect(html).not.toMatch(/<video[^>]*autoPlay/);
     expect(html).toMatch(/<video[^>]*muted=""/);
   });
 
