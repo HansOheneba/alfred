@@ -1,10 +1,10 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { loadReach, loadSent } from "@/lib/backoffice/announcements";
-import { AUDIENCE_LABEL, phoneCount } from "@/lib/backoffice/audience";
+import { loadPeople, loadReach, loadSent } from "@/lib/backoffice/announcements";
+import { AUDIENCE_LABEL, chosenPeople, deviceCount } from "@/lib/backoffice/audience";
 import { sentWhen } from "@/lib/backoffice/dates";
-import { announce, personReach } from "../actions";
+import { announce } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
@@ -25,13 +25,13 @@ async function Announcements({ searchParams }: Props) {
   const gate = await teamOnly();
   if ("show" in gate) return gate.show;
   const { settings } = databaseOf(place);
-  const [reach, sent] = await Promise.all([loadReach(settings), loadSent(settings)]);
+  const [reach, people, sent] = await Promise.all([loadReach(settings), loadPeople(settings), loadSent(settings)]);
   const now = new Date();
   return (
     <TeamShell current="announcements" place={place}>
       <section className="team-section" aria-label="New announcement">
         <h2 className="team-title">New announcement</h2>
-        <AnnouncementForm reach={reach} announce={announce.bind(null, place.source)} personReach={personReach.bind(null, place.source)} />
+        <AnnouncementForm reach={reach} people={people} announce={announce.bind(null, place.source)} />
       </section>
       {sent.length ? (
         <section className="team-section" aria-label="Sent">
@@ -40,7 +40,7 @@ async function Announcements({ searchParams }: Props) {
             {sent.map((item) => (
               <div key={item.id} className="team-sentRow">
                 <strong>{item.title}</strong>
-                <span>{[sentWhen(item.sentAt, now), item.audience === "person" ? item.email ?? AUDIENCE_LABEL.person : AUDIENCE_LABEL[item.audience], phoneCount(item.delivered)].join(" · ")}</span>
+                <span>{[sentWhen(item.sentAt, now), item.audience === "person" ? chosenPeople(item.emails) : AUDIENCE_LABEL[item.audience], deviceCount(item.delivered)].join(" · ")}</span>
               </div>
             ))}
           </div>

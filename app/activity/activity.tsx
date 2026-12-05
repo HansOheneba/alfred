@@ -14,6 +14,7 @@ import { announceLedgerChange } from "@/app/components/ledger-events";
 import { brief, dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
+import { BusyLabel, Spinner } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import { dayNet, type LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
@@ -481,7 +482,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log,
           {log}
           {problem ? <p className="problem" role="alert">{problem}</p> : null}
           <div className="summary">
-            <h2>{busy && !list.rows.length ? "Searching…" : matchCount(list.total)}</h2>
+            <h2>{busy && !list.rows.length ? <Searching /> : matchCount(list.total)}</h2>
             {!list.nextCursor && list.rows.length ? <span>{signed(total >= 0 ? "+" : "−", money(Math.abs(total), currency))}</span> : null}
           </div>
           {list.rows.length ? (
@@ -539,7 +540,7 @@ function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query
           }} /> : null}
           {logging.problem ? <p className="problem" role="alert">{logging.problem}</p> : null}
           <div className="summary">
-            <h2>{list ? matchCount(list.total) : "Searching…"}</h2>
+            <h2>{list ? matchCount(list.total) : <Searching />}</h2>
             {list && !list.nextCursor && list.rows.length ? <span>{signed(net >= 0 ? "+" : "−", money(Math.abs(net), list.rows[0].currency))}</span> : null}
           </div>
           {list?.rows.length ? (
@@ -622,12 +623,17 @@ function Filters({ query, categories, methods, popover, anchor, onClose, onApply
   return <Sheet label="Filters" onClose={onClose}>{content}</Sheet>;
 }
 
+/** Where the match count goes, while the search runs: a spinner, said in words to screen readers. */
+function Searching() {
+  return <><Spinner /><span className="sr-only">Searching…</span></>;
+}
+
 /** Asking before a payment is removed, in the same words chat uses. */
 export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; busy: boolean; onRemove: () => void; onKeep: () => void }) {
   return (
     <div className="confirm" role="group" aria-label={removeQuestion(name)}>
       <p className="remove-note">{REMOVE_NOTE}</p>
-      <button type="button" className="btn danger" disabled={busy} onClick={onRemove}>{busy ? "Removing…" : "Remove"}</button>
+      <button type="button" className="btn danger" disabled={busy} aria-busy={busy} onClick={onRemove}><BusyLabel busy={busy}>Remove</BusyLabel></button>
       <button type="button" className="btn quiet" disabled={busy} onClick={onKeep}>Keep it</button>
     </div>
   );

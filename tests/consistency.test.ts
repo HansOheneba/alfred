@@ -91,7 +91,7 @@ describe("removing a payment", () => {
     const activity = renderToStaticMarkup(createElement(RemoveChoice, { name: "Bolt", busy: false, onRemove: () => {}, onKeep: () => {} }));
     expect(activity).toContain(REMOVE_NOTE);
     expect(activity).toContain('aria-label="Remove Bolt?"');
-    expect(activity).toContain(">Remove</button>");
+    expect(activity).toMatch(/<button[^>]*class="btn danger"[^>]*>(?:<span[^>]*>)+Remove<\/span>/);
   });
 });
 

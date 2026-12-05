@@ -222,9 +222,8 @@ export const ACCOUNT_BY_EMAIL = `select u.id::text as id, exists (select 1 from 
 
 /** Deletes someone's account for good, the same as Close account in their Settings. Never a teammate's. */
 export const deleteAccount = (source: DataSource, email: string) => teamAction<null>("team_delete_account", source, async (_member, target) => {
-  const found = (await query<{ id: string; team: boolean }>(target.settings, ACCOUNT_BY_EMAIL, [email]))[0];
-  if (!found) return { refused: "There’s no account with that email." };
-  if (found.team) return { refused: "That’s a teammate’s account. It can’t be deleted here." };
+  const found = await someoneElse(target, email, "deleted");
+  if ("refused" in found) return found;
   const bucket = target.storage();
   await closeAccount(target.settings, found.id, bucket ? async (paths) => {
     const { error } = await bucket.remove(paths);
@@ -232,6 +231,13 @@ export const deleteAccount = (source: DataSource, email: string) => teamAction<n
   } : null);
   return { value: null, log: { kind: "deleted_account", email } };
 });
+
+async function someoneElse(target: Source, email: string, verb: string): Promise<{ id: string } | { refused: string }> {
+  const found = (await query<{ id: string; team: boolean }>(target.settings, ACCOUNT_BY_EMAIL, [email]))[0];
+  if (!found) return { refused: "There’s no account with that email." };
+  if (found.team) return { refused: `That’s a teammate’s account. It can’t be ${verb} here.` };
+  return found;
+}
 
 // --- Feedback ---
 

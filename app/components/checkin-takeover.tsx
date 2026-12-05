@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { BusyLabel } from "@/app/components/status";
 import { Bot } from "@/app/onboarding/bot";
 import "@/app/onboarding/onboarding.css";
 import { logAgainHref, type LikelySpend } from "@/lib/reminders/comeback";
@@ -39,7 +40,8 @@ export function takeoverFor(pending: Pending | null, state: { seen: boolean; fro
  */
 export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
-  const [saving, setSaving] = useState(false);
+  /** What they tapped, while the chat it opens loads: "nothing", or a usual spend's words. */
+  const [leaving, setLeaving] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ownerId) return;
@@ -79,32 +81,31 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
 
   if (!pending || !ownerId) return null;
 
-  const logNow = () => {
+  const markSeen = () => {
     try { sessionStorage.setItem(seenKey(ownerId, pending), "1"); } catch { /* It may show again. */ }
-    setPending(null);
   };
+  const logNow = () => { markSeen(); setPending(null); };
   // Alfred answers in the chat. A full load reads the new messages even when Chat is already open,
-  // and keeps this shell free of the app router (it also renders outside it).
+  // and keeps this shell free of the app router (it also renders outside it). The screen stays up,
+  // its button spinning, until the chat replaces the page.
   const openChat = (href: string) => window.location.assign(href);
   const nothing = async () => {
-    setSaving(true);
-    try {
-      const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing", chat: true }) });
-      if (response.ok) { badge(false); setPending(null); openChat("/chat"); }
-    } finally {
-      setSaving(false);
-    }
+    setLeaving("nothing");
+    const response = await fetch("/api/checkins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: "nothing", chat: true }) }).catch(() => null);
+    if (response?.ok) { badge(false); openChat("/chat"); }
+    else setLeaving(null);
   };
   // A usual spend goes to Alfred in chat like anything they type, so it gets its Confirm card; nothing is saved from here.
-  const usual = (say: string) => { logNow(); openChat(logAgainHref(say)); };
+  const usual = (say: string) => { markSeen(); setLeaving(say); openChat(logAgainHref(say)); };
 
-  return <CheckinScreen pending={pending} saving={saving} onSomethingElse={logNow} onUsual={usual} onNothing={() => void nothing()} />;
+  return <CheckinScreen pending={pending} leaving={leaving} onSomethingElse={logNow} onUsual={usual} onNothing={() => void nothing()} />;
 }
 
 /** The full-screen check-in itself, as the design shows it. */
-export function CheckinScreen({ pending, saving = false, onSomethingElse, onUsual, onNothing }: {
+export function CheckinScreen({ pending, leaving = null, onSomethingElse, onUsual, onNothing }: {
   pending: Pending;
-  saving?: boolean;
+  /** The answer on its way to the chat: "nothing", or a usual spend's words. */
+  leaving?: string | null;
   onSomethingElse?: () => void;
   onUsual?: (say: string) => void;
   onNothing?: () => void;
@@ -128,12 +129,12 @@ export function CheckinScreen({ pending, saving = false, onSomethingElse, onUsua
         <div className="usual" role="group" aria-labelledby="alfred-takeover-usual">
           <div className="usual-k" id="alfred-takeover-usual">Usually around now</div>
           <div className="chips">
-            {stats.usual.map((item) => <button key={item.say} type="button" className="chip" onClick={() => onUsual?.(item.say)}>{item.label}</button>)}
+            {stats.usual.map((item) => <button key={item.say} type="button" className="chip" disabled={leaving !== null} aria-busy={leaving === item.say} onClick={() => onUsual?.(item.say)}><BusyLabel busy={leaving === item.say}>{item.label}</BusyLabel></button>)}
           </div>
         </div>
       ) : null}
       <Link ref={somethingElse} href={LOG_SOMETHING} className="btn go" onClick={onSomethingElse}>Something else</Link>
-      <button type="button" className="btn quiet" disabled={saving} onClick={onNothing}>{saving ? "Saving…" : "Nothing today"}</button>
+      <button type="button" className="btn quiet" disabled={leaving !== null} aria-busy={leaving === "nothing"} onClick={onNothing}><BusyLabel busy={leaving === "nothing"}>Nothing today</BusyLabel></button>
     </div>
   );
 }

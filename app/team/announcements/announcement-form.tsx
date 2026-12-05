@@ -1,61 +1,50 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
-import { AUDIENCE_LABEL, AUDIENCES, BODY_MAX, phoneCount, SHOW_ME, SHOW_ME_LABEL, TITLE_MAX, type Audience, type PersonReach, type Reach, type ShowMe } from "@/lib/backoffice/audience";
+import { AUDIENCE_LABEL, AUDIENCES, BODY_MAX, chosenPeople, deviceCount, peopleCount, SHOW_ME, SHOW_ME_LABEL, TITLE_MAX, type Audience, type Person, type Reach, type ShowMe } from "@/lib/backoffice/audience";
 import type { ActionResult } from "../actions";
 import { Confirm } from "../confirm";
+import { PeoplePicker } from "./people-picker";
 
-type Draft = { title: string; body: string; audience: Audience; showMe: ShowMe; email?: string };
+type Draft = { title: string; body: string; audience: Audience; showMe: ShowMe; emails?: string[] };
 
-const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
-/** The muted line beside Send: how many phones the current choice reaches. */
-export function reachLine(audience: Audience, reach: Reach, person: PersonReach | null): string {
-  if (audience !== "person") return `Reaches ${phoneCount(reach[audience], audience)}`;
-  if (!person) return "Reaches one person";
-  if (!person.found) return "There’s no account with that email.";
-  return person.phones ? `Reaches their ${phoneCount(person.phones)}` : "No phone yet. It goes to their chat.";
+/** The muted line beside Send: who and how many devices the current choice reaches. */
+export function reachLine(audience: Audience, reach: Reach, chosen: Person[]): string {
+  if (audience !== "person") return `Reaches ${deviceCount(reach[audience], audience)}`;
+  if (!chosen.length) return "Reaches no one yet";
+  const devices = chosen.reduce((sum, person) => sum + person.devices, 0);
+  if (chosen.length === 1) return devices ? `Reaches their ${deviceCount(devices)}` : "No device yet. It goes to their chat.";
+  return devices ? `Reaches ${peopleCount(chosen.length)} · ${deviceCount(devices)}` : `Reaches ${peopleCount(chosen.length)}, in their chat`;
 }
 
 /**
  * New announcement (Figma "Web / Team · Announcements"): a title, the message, who it goes to and
- * Send, which asks once. One person adds an email field. The actions come bound to the page's database.
+ * Send, which asks once. Choose people adds a picker of everyone's accounts. The action comes bound to the page's database.
  */
-export function AnnouncementForm({ reach, announce, personReach }: {
+export function AnnouncementForm({ reach, people, announce }: {
   reach: Reach;
+  people: Person[];
   announce: (draft: Draft) => Promise<ActionResult>;
-  personReach: (email: string) => Promise<PersonReach | null>;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<Audience>("everyone");
-  const [email, setEmail] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [showMe, setShowMe] = useState<ShowMe>("nothing");
-  const [person, setPerson] = useState<{ email: string; reach: PersonReach } | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const typed = email.trim().toLowerCase();
-  useEffect(() => {
-    if (audience !== "person" || !looksLikeEmail(typed)) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      void personReach(typed).then((found) => { if (current && found) setPerson({ email: typed, reach: found }); });
-    }, 400);
-    return () => { current = false; clearTimeout(timer); };
-  }, [audience, typed, personReach]);
-
-  const checked = audience === "person" && person?.email === typed ? person.reach : null;
-  const ready = title.trim() && body.trim() && (audience === "person" ? checked?.found : reach[audience] > 0);
-  const target = audience === "person" ? typed : phoneCount(reach[audience], audience);
+  const chosen = people.filter((person) => picked.includes(person.email));
+  const ready = title.trim() && body.trim() && (audience === "person" ? chosen.length > 0 : reach[audience] > 0);
+  const target = audience === "person" ? chosenPeople(picked) : deviceCount(reach[audience], audience);
   const send = () => start(async () => {
-    const result = await announce({ title: title.trim(), body: body.trim(), audience, showMe, ...(audience === "person" ? { email: typed } : {}) });
+    const result = await announce({ title: title.trim(), body: body.trim(), audience, showMe, ...(audience === "person" ? { emails: picked } : {}) });
     if (!result.ok) { setError(result.text); return; }
     setAsking(false);
-    setTitle(""); setBody(""); setEmail(""); setPerson(null); setShowMe("nothing");
+    setTitle(""); setBody(""); setPicked([]); setShowMe("nothing");
   });
 
   return (
@@ -71,7 +60,7 @@ export function AnnouncementForm({ reach, announce, personReach }: {
             ))}
           </div>
           {audience === "person" ? (
-            <input className="team-field" type="email" name="email" placeholder="name@example.com" aria-label="Email" autoComplete="off" maxLength={320} required value={email} onChange={(event) => setEmail(event.target.value)} />
+            <PeoplePicker people={people} picked={picked} onChange={setPicked} />
           ) : null}
         </fieldset>
         <fieldset className="team-sendTo team-showMe">
@@ -83,7 +72,7 @@ export function AnnouncementForm({ reach, announce, personReach }: {
           </div>
         </fieldset>
         <div className="team-sendRow">
-          <p role="status">{reachLine(audience, reach, checked)}</p>
+          <p role="status">{reachLine(audience, reach, chosen)}</p>
           <button type="submit" className={buttonClassName({ variant: "primary" })} disabled={!ready || busy}>Send</button>
         </div>
       </form>

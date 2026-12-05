@@ -324,7 +324,7 @@ describe("the Help and feedback screen", () => {
     for (const text of ["Help and feedback", "What’s it about", "Something broke", "Confusing", "An idea", "What happened", "Tell us what you saw", "Screenshots", "Add", "Cancel"]) expect(html).toContain(text);
     expect(html).toContain('role="radiogroup"');
     expect(html).toContain('aria-checked="false"');
-    expect(html).toMatch(/<button type="button" class="btn" disabled="">Send<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn" disabled=""[^>]*>(?:<span[^>]*>)+Send<\/span>/);
     expect(html).toContain('accept="image/*"');
   });
 });

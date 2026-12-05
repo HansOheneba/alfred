@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { AuthForm } from "@/app/auth-form";
+import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
@@ -36,7 +37,7 @@ describe("sign in as designed", () => {
     expect(markup).toContain("Check your email");
     expect(markup).toContain("ama@example.com");
     expect(markup).toContain('autoComplete="one-time-code"');
-    expect(markup.match(/<span( class="on")?>[0-9]?<\/span>/g)?.length).toBe(6);
+    expect(markup.match(/<span( class="on")?>[0-9]?<\/span>/g)?.length).toBe(EMAIL_OTP_LENGTH);
     expect(markup).toContain("Send a new code");
     expect(markup).toContain('aria-label="Use a different email"');
   });

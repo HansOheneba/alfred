@@ -107,6 +107,25 @@ html[data-privacy="masked"] svg :is(.tabular-nums, .amount) {
   animation: alfred-spin 0.7s linear infinite;
 }
 
+/* BusyLabel: the label and its spinner share one cell, so the button keeps the label's size while it spins. */
+.alfred-busyLabel {
+  display: inline-grid;
+  place-items: center;
+}
+
+.alfred-busyLabel > * {
+  grid-area: 1 / 1;
+}
+
+.alfred-busyLabel[data-busy] > .alfred-busyLabel-text {
+  opacity: 0;
+}
+
+.alfred-busyLabel-spin {
+  width: 1em;
+  height: 1em;
+}
+
 @keyframes alfred-pulse {
   50% {
     opacity: 0.45;

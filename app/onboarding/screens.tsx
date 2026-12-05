@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { BusyLabel } from "@/app/components/status";
 import { Bot } from "./bot";
 import { Icon, iconMarkup, reducedMotion, tile, type Cat } from "./parts";
 import type { IconName } from "./icons";
@@ -209,7 +210,7 @@ export function RemindersScreen({ active, level, onLevel, saving, error, onFinis
       </div>
       <div className="actions">
         {error ? <p className="err" role="alert">{error}</p> : null}
-        <button type="button" className="btn primary" disabled={saving} onClick={onFinish}>{saving ? "Saving…" : "Start using Alfred"}</button>
+        <button type="button" className="btn primary" disabled={saving} aria-busy={saving} onClick={onFinish}><BusyLabel busy={saving}>Start using Alfred</BusyLabel></button>
       </div>
     </section>
   );

@@ -46,6 +46,8 @@ export type PersonScope = {
   kind: "person";
   id: string;
   name: string;
+  /** Their sign-in email, for the team to act on the account; null if the sign-in is gone. */
+  email: string | null;
   joined: string;
   lastActive: string | null;
   messages: number;
@@ -256,7 +258,7 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
   const iso = (at: Date | null) => at?.toISOString() ?? null;
 
   const scope: EveryoneScope | PersonScope = person ? {
-    kind: "person", id: person.id, name: personName(person.name), joined: person.joined.toISOString(), lastActive: iso(person.last_active),
+    kind: "person", id: person.id, name: personName(person.name), email: person.email, joined: person.joined.toISOString(), lastActive: iso(person.last_active),
     messages: person.messages, logged: person.logged,
     steps: [
       { label: "Invited", at: iso(person.invited) },

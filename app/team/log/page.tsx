@@ -16,6 +16,14 @@ export default function LogPage({ searchParams }: Props) {
   return <Suspense fallback={<TeamLoading current="log" />}><Log searchParams={searchParams} /></Suspense>;
 }
 
+function PersonIcon() {
+  return (
+    <span className="team-personIcon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.5-8 5.5 0 .8.7 1.5 1.5 1.5h13c.8 0 1.5-.7 1.5-1.5 0-3-3.6-5.5-8-5.5Z" fill="currentColor" /></svg>
+    </span>
+  );
+}
+
 async function Log({ searchParams }: Props) {
   await connection();
   const { who, source } = await searchParams;
@@ -45,7 +53,7 @@ async function Log({ searchParams }: Props) {
           <div className="team-card team-rows">
             {day.map((entry) => (
               <div key={entry.id} className="team-logRow">
-                <span className="team-initial" aria-hidden="true">{entry.actorName.charAt(0).toUpperCase()}</span>
+                <PersonIcon />
                 <p><b>{entry.actorName}</b> {sentence(entry)}{entry.source === "staging" ? " on staging" : ""}</p>
                 <span className="team-caption">{clock(entry.at)}</span>
               </div>

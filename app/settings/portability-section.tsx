@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { plainImportMessage, specificImportWarnings } from "@/app/settings/portability-copy";
 
-import { Spinner } from "@/app/components/status";
+import { BusyLabel } from "@/app/components/status";
 import { Button, Card, ConfirmDialog, Field, inputClass } from "@/app/components/ui";
 import { DatasetCoverageList, NativeFeatureSummary, nativeSummaryBlocksImport, type DatasetCoverage, type NativeImportSummary } from "@/app/settings/native-import-summary";
 import { BrowserPreferenceReceiptView, BrowserPreferenceReview } from "@/app/settings/browser-preference-summary";
@@ -298,7 +298,9 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
 
   const stage = preview ? "review" : receipt ? "success" : "choose";
   const startAgain = () => { setPreview(null); setReceipt(null); setFile(null); setError(""); setNotice(""); };
-  const progress = busy === "preview" ? "Checking your file…" : busy === "confirm" ? "Importing your data…" : busy === "undo" ? "Checking and undoing this import…" : busy === "export" ? "Preparing your download…" : busy === "resume" ? "Resuming investment reminders…" : notice;
+  // The button that started the work spins; what it is doing is said to screen readers only.
+  const working = busy === "preview" ? "Checking your file…" : busy === "confirm" ? "Importing your data…" : busy === "undo" ? "Checking and undoing this import…" : busy === "export" ? "Preparing your download…" : busy === "resume" ? "Resuming investment reminders…" : "";
+  const progress = working || notice;
 
   return (
     <Card title={showTitle ? "Your data" : undefined}>
@@ -306,7 +308,7 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
         {stage === "choose" ? <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5">
             <div><h3 className="font-medium">Download my data</h3><p className="mt-1 text-sm leading-6 text-muted">Your financial records and settings. Keep the download private.</p></div>
-            <Button className="alfred-button--mobileFull" onClick={() => void exportArchive()} disabled={busy !== null} aria-busy={busy === "export"}>{busy === "export" ? <Spinner /> : null}Download my data</Button>
+            <Button className="alfred-button--mobileFull" onClick={() => void exportArchive()} disabled={busy !== null} aria-busy={busy === "export"}><BusyLabel busy={busy === "export"}>Download my data</BusyLabel></Button>
           </div>
           <section aria-labelledby="import-data-title" className="space-y-4">
             <h3 id="import-data-title" className="font-medium">Import data</h3>
@@ -314,11 +316,11 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
             {sampleFile ? <Button onClick={() => { setFile(sampleFile); setPreview(null); setError(""); setNotice(""); }} disabled={busy !== null}>Use sample file</Button> : null}
             {file ? <p className="break-words text-sm text-muted" role="status">{file.name}</p> : null}
             <p className="text-xs text-faint">ZIP files up to 20 MB.</p>
-            <Button variant="primary" className="alfred-button--mobileFull" onClick={() => void previewArchive()} disabled={!file || busy !== null} aria-busy={busy === "preview"}>{busy === "preview" ? <Spinner /> : null}Review import</Button>
+            <Button variant="primary" className="alfred-button--mobileFull" onClick={() => void previewArchive()} disabled={!file || busy !== null} aria-busy={busy === "preview"}><BusyLabel busy={busy === "preview"}>Review import</BusyLabel></Button>
           </section>
         </> : null}
 
-        {progress ? <p role="status" aria-live="polite" className="text-sm text-muted">{progress}</p> : null}
+        {progress ? <p role="status" aria-live="polite" className={working ? "sr-only" : "text-sm text-muted"}>{progress}</p> : null}
         {error ? <p ref={feedbackError} tabIndex={-1} role="alert" className="break-words rounded-xl border border-danger/40 p-3 text-sm leading-6 text-danger focus:outline-none">{error}</p> : null}
 
         {preview ? <section aria-labelledby="import-preview-title" className="space-y-5">
@@ -333,7 +335,7 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
           <Notes title="Before you import" items={specificImportWarnings(preview.warnings)} />
           {preview.coverage.some((item) => item.status !== "supported") ? <details className="text-sm"><summary className="cursor-pointer font-medium">What can be imported?</summary><div className="mt-3"><DatasetCoverageList coverage={preview.coverage} /></div></details> : null}
           <p className="text-xs leading-5 text-muted">Existing data won’t be overwritten. Importing does not connect bank messages or turn on reminders.</p>
-          {canConfirm ? <div className="alfred-buttonGroup--mobileStack flex flex-wrap gap-3"><Button variant="primary" className="alfred-button--mobileFull" onClick={() => void confirmImport()} disabled={busy !== null} aria-busy={busy === "confirm"}>{busy === "confirm" ? <Spinner /> : null}Confirm import</Button><Button variant="ghost" className="alfred-button--mobileFull" onClick={() => { setPreview(null); setError(""); }} disabled={busy !== null}>Back</Button></div> : <><p className="text-sm text-danger">Nothing has been imported. Resolve the issues above and review the file again.</p><Button onClick={() => setPreview(null)} disabled={busy !== null}>Choose another file</Button></>}
+          {canConfirm ? <div className="alfred-buttonGroup--mobileStack flex flex-wrap gap-3"><Button variant="primary" className="alfred-button--mobileFull" onClick={() => void confirmImport()} disabled={busy !== null} aria-busy={busy === "confirm"}><BusyLabel busy={busy === "confirm"}>Confirm import</BusyLabel></Button><Button variant="ghost" className="alfred-button--mobileFull" onClick={() => { setPreview(null); setError(""); }} disabled={busy !== null}>Back</Button></div> : <><p className="text-sm text-danger">Nothing has been imported. Resolve the issues above and review the file again.</p><Button onClick={() => setPreview(null)} disabled={busy !== null}>Choose another file</Button></>}
         </section> : null}
 
         {receipt && !preview ? <section aria-labelledby="import-receipt-title" className="space-y-5">

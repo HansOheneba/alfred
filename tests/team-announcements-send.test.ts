@@ -9,8 +9,8 @@ vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "jcenaxc
 vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
 import { reachLine } from "@/app/team/announcements/announcement-form";
-import { loadPersonReach, loadReach, loadSent, PUSH_BUDGET_MS, sendAnnouncement } from "@/lib/backoffice/announcements";
-import { phoneCount } from "@/lib/backoffice/audience";
+import { loadPeople, loadReach, loadSent, PUSH_BUDGET_MS, sendAnnouncement } from "@/lib/backoffice/announcements";
+import { deviceCount } from "@/lib/backoffice/audience";
 import { sentWhen } from "@/lib/backoffice/dates";
 import { logEntry, sentence, type TeamLogRow } from "@/lib/backoffice/team-log";
 import { ALFRED_STAGING_PROJECT_REF } from "@/lib/config";
@@ -76,9 +76,12 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     await addPhone(db, KOFI, "android");
     await addPhone(db, ESI, "android", undefined, true);
     expect(await loadReach(settings)).toEqual({ everyone: 3, iphone: 1, android: 1 });
-    expect(await loadPersonReach(settings, "ama@example.com")).toEqual({ found: true, phones: 2 });
-    expect(await loadPersonReach(settings, "esi@example.com")).toEqual({ found: true, phones: 0 });
-    expect(await loadPersonReach(settings, "nobody@example.com")).toEqual({ found: false });
+    expect(await loadPeople(settings)).toEqual([
+      { email: "ama@example.com", devices: 2 },
+      { email: "esi@example.com", devices: 0 },
+      { email: "kofi@example.com", devices: 1 },
+      { email: "pyro@example.com", devices: 0 },
+    ]);
   });
 
   it("sends to Android phones only: their notification, a card in their chat, a Sent row and a log line", async () => {
@@ -95,7 +98,7 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     expect(await chat(AMA)).toEqual([]);
 
     const [sent] = await loadSent(settings);
-    expect(sent).toMatchObject({ title: "Something new in Alfred", audience: "android", email: null, delivered: 1 });
+    expect(sent).toMatchObject({ title: "Something new in Alfred", audience: "android", emails: [], delivered: 1 });
     const log = (await db.query<TeamLogRow>("select l.id::text, l.actor_id::text, 'Pyro' as actor_name, l.kind, l.subject, l.detail, l.created_at from public.team_log l")).rows.map(logEntry);
     expect(log.map((entry) => entry && sentence(entry))).toEqual(["sent “Something new in Alfred” to Android phones"]);
   });
@@ -123,16 +126,28 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     expect(await chat(ESI)).toEqual([]);
   });
 
-  it("sends to one person: their phones, and their chat even with no phone", async () => {
+  it("sends to the people chosen: their devices, and their chat even with no device", async () => {
     await addPhone(db, AMA, "iphone");
-    const withPhone = await sendAnnouncement("live", { title: "Hello", body: "Just for you.", audience: "person", email: "ama@example.com" }, { config, fetcher: accept });
-    expect(withPhone).toEqual({ ok: true, value: { people: 1, phones: 1, delivered: 1 } });
-    const noPhone = await sendAnnouncement("live", { title: "Hello", body: "Just for you.", audience: "person", email: "esi@example.com" }, { config, fetcher: accept });
-    expect(noPhone).toEqual({ ok: true, value: { people: 1, phones: 0, delivered: 0 } });
+    await addPhone(db, KOFI, "android");
+    const one = await sendAnnouncement("live", { title: "Hello", body: "Just for you.", audience: "person", emails: ["esi@example.com"] }, { config, fetcher: accept });
+    expect(one).toEqual({ ok: true, value: { people: 1, phones: 0, delivered: 0 } });
     expect(await chat(ESI)).toHaveLength(1);
-    expect((await loadSent(settings)).map((item) => item.email)).toEqual(["esi@example.com", "ama@example.com"]);
-    expect(await sendAnnouncement("live", { title: "Hello", body: "Hi.", audience: "person", email: "nobody@example.com" }, { config, fetcher: accept }))
-      .toMatchObject({ ok: false, text: "There’s no account with that email." });
+    const two = await sendAnnouncement("live", { title: "Hello", body: "Just for you two.", audience: "person", emails: ["ama@example.com", "esi@example.com"] }, { config, fetcher: accept });
+    expect(two).toEqual({ ok: true, value: { people: 2, phones: 1, delivered: 1 } });
+    expect(await chat(KOFI)).toEqual([]);
+    expect((await loadSent(settings)).map((item) => item.emails)).toEqual([["ama@example.com", "esi@example.com"], ["esi@example.com"]]);
+    const log = (await db.query<TeamLogRow>("select l.id::text, l.actor_id::text, 'Pyro' as actor_name, l.kind, l.subject, l.detail, l.created_at from public.team_log l order by l.created_at")).rows.map(logEntry);
+    expect(log.map((entry) => entry && sentence(entry))).toEqual(["sent “Hello” to esi@example.com", "sent “Hello” to 2 people"]);
+    expect(await sendAnnouncement("live", { title: "Hello", body: "Hi.", audience: "person", emails: ["ama@example.com", "nobody@example.com"] }, { config, fetcher: accept }))
+      .toMatchObject({ ok: false, text: "There’s no account for nobody@example.com." });
+    await expect(db.query("insert into public.team_announcements (title, body, audience, sent_by) values ('T', 'B', 'person', $1)", [PYRO])).rejects.toThrow();
+  });
+
+  it("reads a send to one person from before people could be chosen", async () => {
+    await db.query("insert into public.team_announcements (title, body, audience, target_emails, sent_by) values ('Old', 'B', 'person', array['ama@example.com'], $1)", [PYRO]);
+    expect((await loadSent(settings))[0].emails).toEqual(["ama@example.com"]);
+    const old = logEntry({ id: "1", actor_id: PYRO, actor_name: "Pyro", kind: "announced", subject: "Old", detail: { audience: "person", delivered: 1, email: "ama@example.com" }, created_at: new Date() });
+    expect(old && sentence(old)).toBe("sent “Old” to ama@example.com");
   });
 
   it("forgets a phone the push service says is gone, and counts only the pushes it took", async () => {
@@ -160,7 +175,7 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     expect(await sendAnnouncement("live", { title: "T", body: "B", audience: "everyone" }, { config: null, fetcher: accept }))
       .toMatchObject({ ok: false, text: "Phone notifications aren’t switched on here." });
     expect(await sendAnnouncement("live", { title: "T", body: "B", audience: "android" }, { config, fetcher: accept }))
-      .toMatchObject({ ok: false, text: "No phones to send to yet." });
+      .toMatchObject({ ok: false, text: "No devices to send to yet." });
     expect(await loadSent(settings)).toEqual([]);
     expect(await chat(AMA)).toEqual([]);
   });
@@ -222,15 +237,17 @@ describe.skipIf(!hasPglite)("guessing the phone of subscriptions made before pla
 
 describe("the words on the page", () => {
   const reach = { everyone: 128, iphone: 52, android: 37 };
-  it("says how many phones the choice reaches", () => {
-    expect(reachLine("android", reach, null)).toBe("Reaches 37 Android phones");
-    expect(reachLine("iphone", { ...reach, iphone: 1 }, null)).toBe("Reaches 1 iPhone");
-    expect(reachLine("everyone", reach, null)).toBe("Reaches 128 phones");
-    expect(reachLine("person", reach, null)).toBe("Reaches one person");
-    expect(reachLine("person", reach, { found: true, phones: 2 })).toBe("Reaches their 2 phones");
-    expect(reachLine("person", reach, { found: true, phones: 0 })).toBe("No phone yet. It goes to their chat.");
-    expect(reachLine("person", reach, { found: false })).toBe("There’s no account with that email.");
-    expect(phoneCount(1_280)).toBe("1,280 phones");
+  it("says who and how many devices the choice reaches", () => {
+    const ama = { email: "ama@example.com", devices: 2 }, esi = { email: "esi@example.com", devices: 0 };
+    expect(reachLine("android", reach, [])).toBe("Reaches 37 Android phones");
+    expect(reachLine("iphone", { ...reach, iphone: 1 }, [])).toBe("Reaches 1 iPhone");
+    expect(reachLine("everyone", reach, [])).toBe("Reaches 128 devices");
+    expect(reachLine("person", reach, [])).toBe("Reaches no one yet");
+    expect(reachLine("person", reach, [ama])).toBe("Reaches their 2 devices");
+    expect(reachLine("person", reach, [esi])).toBe("No device yet. It goes to their chat.");
+    expect(reachLine("person", reach, [ama, esi])).toBe("Reaches 2 people · 2 devices");
+    expect(reachLine("person", reach, [esi, { ...esi, email: "kofi@example.com" }])).toBe("Reaches 2 people, in their chat");
+    expect(deviceCount(1_280)).toBe("1,280 devices");
   });
 
   it("dates a Sent row like the design: the time today, the day before that", () => {
