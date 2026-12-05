@@ -3,25 +3,33 @@
 import { useState, useTransition } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
-import { AUDIENCE_LABEL, AUDIENCES, BODY_MAX, chosenPeople, deviceCount, peopleCount, SHOW_ME, SHOW_ME_LABEL, TITLE_MAX, type Audience, type Person, type Reach, type ShowMe } from "@/lib/backoffice/audience";
+import { AUDIENCE_LABEL, AUDIENCES, BODY_MAX, byEmail, CHANNEL_LABEL, CHANNELS, chosenPeople, deviceCount, emailCount, inApp, peopleCount, TITLE_MAX, type Audience, type Channel, type Person, type Reach } from "@/lib/backoffice/audience";
 import type { ActionResult } from "../actions";
 import { Confirm } from "../confirm";
 import { PeoplePicker } from "./people-picker";
 
-type Draft = { title: string; body: string; audience: Audience; showMe: ShowMe; emails?: string[] };
+type Draft = { title: string; body: string; audience: Audience; channel: Channel; emails?: string[] };
 
-/** The muted line beside Send: who and how many devices the current choice reaches. */
-export function reachLine(audience: Audience, reach: Reach, chosen: Person[]): string {
-  if (audience !== "person") return `Reaches ${deviceCount(reach[audience], audience)}`;
+/** What one send reaches, in app and by email. */
+export function reachOf(audience: Audience, channel: Channel, reach: Reach, chosen: Person[]): { people: number; devices: number; emails: number } {
+  const devices = !inApp(channel) ? 0 : audience === "person" ? chosen.reduce((sum, person) => sum + person.devices, 0) : reach.devices[audience];
+  const emails = !byEmail(channel) ? 0 : audience === "person" ? chosen.filter((person) => person.news).length : reach.emails[audience];
+  return { people: chosen.length, devices, emails };
+}
+
+/** The muted line beside Send: who and how many devices and emails the current choice reaches. */
+export function reachLine(audience: Audience, channel: Channel, reach: Reach, chosen: Person[]): string {
+  const { devices, emails } = reachOf(audience, channel, reach, chosen);
+  const parts = [...(inApp(channel) ? [deviceCount(devices, audience)] : []), ...(byEmail(channel) ? [emailCount(emails)] : [])];
+  if (audience !== "person") return `Reaches ${parts.join(" · ")}`;
   if (!chosen.length) return "Reaches no one yet";
-  const devices = chosen.reduce((sum, person) => sum + person.devices, 0);
-  if (chosen.length === 1) return devices ? `Reaches their ${deviceCount(devices)}` : "No device yet. It goes to their chat.";
-  return devices ? `Reaches ${peopleCount(chosen.length)} · ${deviceCount(devices)}` : `Reaches ${peopleCount(chosen.length)}, in their chat`;
+  if (channel === "app" && !devices) return chosen.length === 1 ? "No device yet. It goes to their chat." : `Reaches ${peopleCount(chosen.length)}, in their chat`;
+  return `Reaches ${chosen.length === 1 ? "them" : peopleCount(chosen.length)} · ${parts.join(" · ")}`;
 }
 
 /**
- * New announcement (Figma "Web / Team · Announcements"): a title, the message, who it goes to and
- * Send, which asks once. Choose people adds a picker of everyone's accounts. The action comes bound to the page's database.
+ * New announcement (Figma "Web / Team · Announcements"): a title, the message, who it goes to, how
+ * (in app, email or both) and Send, which asks once. Choose people adds a picker of everyone's accounts. The action comes bound to the page's database.
  */
 export function AnnouncementForm({ reach, people, announce }: {
   reach: Reach;
@@ -32,19 +40,21 @@ export function AnnouncementForm({ reach, people, announce }: {
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState<Audience>("everyone");
   const [picked, setPicked] = useState<string[]>([]);
-  const [showMe, setShowMe] = useState<ShowMe>("nothing");
+  const [channel, setChannel] = useState<Channel>("app");
   const [asking, setAsking] = useState(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const chosen = people.filter((person) => picked.includes(person.email));
-  const ready = title.trim() && body.trim() && (audience === "person" ? chosen.length > 0 : reach[audience] > 0);
-  const target = audience === "person" ? chosenPeople(picked) : deviceCount(reach[audience], audience);
+  const reached = reachOf(audience, channel, reach, chosen);
+  const ready = title.trim() && body.trim() && (audience === "person" ? chosen.length > 0 && (inApp(channel) || reached.emails > 0) : reached.devices + reached.emails > 0);
+  const target = audience === "person" ? chosenPeople(picked)
+    : [...(inApp(channel) ? [deviceCount(reached.devices, audience)] : []), ...(byEmail(channel) ? [emailCount(reached.emails)] : [])].join(" and ");
   const send = () => start(async () => {
-    const result = await announce({ title: title.trim(), body: body.trim(), audience, showMe, ...(audience === "person" ? { emails: picked } : {}) });
+    const result = await announce({ title: title.trim(), body: body.trim(), audience, channel, ...(audience === "person" ? { emails: picked } : {}) });
     if (!result.ok) { setError(result.text); return; }
     setAsking(false);
-    setTitle(""); setBody(""); setPicked([]); setShowMe("nothing");
+    setTitle(""); setBody(""); setPicked([]);
   });
 
   return (
@@ -63,22 +73,22 @@ export function AnnouncementForm({ reach, people, announce }: {
             <PeoplePicker people={people} picked={picked} onChange={setPicked} />
           ) : null}
         </fieldset>
-        <fieldset className="team-sendTo team-showMe">
-          <legend>Show me opens</legend>
-          <div className="team-switch" role="group" aria-label="Show me opens">
-            {SHOW_ME.map((option) => (
-              <button key={option} type="button" aria-pressed={showMe === option} onClick={() => setShowMe(option)}>{SHOW_ME_LABEL[option]}</button>
+        <fieldset className="team-sendTo">
+          <legend>Send by</legend>
+          <div className="team-switch" role="group" aria-label="Send by">
+            {CHANNELS.map((option) => (
+              <button key={option} type="button" aria-pressed={channel === option} onClick={() => setChannel(option)}>{CHANNEL_LABEL[option]}</button>
             ))}
           </div>
         </fieldset>
         <div className="team-sendRow">
-          <p role="status">{reachLine(audience, reach, chosen)}</p>
+          <p role="status">{reachLine(audience, channel, reach, chosen)}</p>
           <button type="submit" className={buttonClassName({ variant: "primary" })} disabled={!ready || busy}>Send</button>
         </div>
       </form>
       <Confirm
         open={asking} busy={busy} error={error}
-        title={`Send “${title.trim()}” to ${target}?`}
+        title={`${channel === "email" ? "Email" : "Send"} “${title.trim()}” to ${target}?`}
         confirm="Send"
         onConfirm={send} onClose={() => setAsking(false)}
       />

@@ -40,7 +40,7 @@ const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "sys
 
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, home: initialHome, start, previewDevice }: {
   initial: AccountSettings;
   /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
   previewDevice?: boolean;
@@ -48,6 +48,8 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   hasPassword: boolean;
   strength: ReminderStrength;
   budgetAlerts?: boolean;
+  /** The team's news by email; off from Settings or the email's own stop link. */
+  newsEmails?: boolean;
   home: HomeScreen;
   /** For the design preview: open on one of the inner screens. */
   start?: Screen;
@@ -58,6 +60,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
   const [budgetAlerts, setBudgetAlerts] = useState(initialBudgetAlerts);
+  const [newsEmails, setNewsEmails] = useState(initialNewsEmails);
   const [alertsError, setAlertsError] = useState("");
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
   const [appearance, setAppearance] = useAppearanceChoice();
@@ -76,15 +79,14 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
     return response?.status === 400 && reply?.text ? reply.text : "Couldn’t save";
   };
 
-  /** Saves straight away and goes back if the save fails. */
-  const switchBudgetAlerts = async () => {
-    const next = !budgetAlerts;
-    setBudgetAlerts(next);
+  /** Saves a switch straight away and puts it back if the save fails. */
+  const flip = async (key: "budgetAlerts" | "newsEmails", next: boolean, set: (on: boolean) => void) => {
+    set(next);
     setAlertsError("");
-    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetAlerts: next }) }).catch(() => null);
+    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ [key]: next }) }).catch(() => null);
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     if (!response?.ok || !reply?.ok) {
-      setBudgetAlerts(!next);
+      set(!next);
       setAlertsError(reply?.text ?? "Couldn’t save");
     }
   };
@@ -160,7 +162,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
           alertsError={alertsError}
           onBack={close}
           onStrength={setStrength}
-          onBudgetAlerts={() => void switchBudgetAlerts()}
+          onBudgetAlerts={() => void flip("budgetAlerts", !budgetAlerts, setBudgetAlerts)}
+          newsEmails={newsEmails}
+          onNewsEmails={() => void flip("newsEmails", !newsEmails, setNewsEmails)}
           onSave={save}
         />
       ) : null}
@@ -904,7 +908,7 @@ function clock(time: string) {
  * switch off nothing can reach them, so the rest is greyed out and nothing
  * below shows as on.
  */
-export function NotificationsPage({ device, settings, strength, budgetAlerts, alertsError, onBack, onStrength, onBudgetAlerts, onSave }: {
+export function NotificationsPage({ device, settings, strength, budgetAlerts, newsEmails = true, alertsError, onBack, onStrength, onBudgetAlerts, onNewsEmails = () => {}, onSave }: {
   device: DeviceNotifications;
   settings: AccountSettings;
   strength: ReminderStrength;
@@ -913,6 +917,8 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
   onBack: () => void;
   onStrength: (value: ReminderStrength) => void;
   onBudgetAlerts: () => void;
+  newsEmails?: boolean;
+  onNewsEmails?: () => void;
   onSave: (change: Partial<AccountSettings>) => Promise<string>;
 }) {
   const [times, setTimes] = useState(() => Object.fromEntries(CHECK_INS.flatMap((item) => [[item.enabled, settings[item.enabled]], [item.time, settings[item.time]]])) as Pick<AccountSettings, (typeof CHECK_INS)[number]["enabled"] | (typeof CHECK_INS)[number]["time"]>);
@@ -988,6 +994,16 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
           </ul>
         </section>
       </div>
+      <section className="group" aria-label="Email">
+        <h2>Email</h2>
+        <ul className="card">
+          <li className="row">
+            <Glyph><Icon name="envelope-simple" /></Glyph>
+            <span className="label" id="news-emails-label">News from Alfred</span>
+            <button type="button" role="switch" aria-labelledby="news-emails-label" aria-checked={newsEmails} className="switch-button" onClick={onNewsEmails}><span className="switch" aria-hidden="true" /></button>
+          </li>
+        </ul>
+      </section>
       <Problem text={alertsError || error} />
     </Page>
   );

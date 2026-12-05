@@ -80,7 +80,7 @@ export async function interpretWithContext(input: {
   const thisMonth = today.slice(0, 7);
   const cue: ChatCue = {
     offTopicTurn: offTopicStreak(ownHistory) + 1,
-    history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: item.body.slice(0, 400) })),
+    history: ownHistory.slice(-8).map((item) => ({ role: item.role, body: historyBody(item).slice(0, 400) })),
     snapshot: snapshotLine(reporting, input.profile, input.now, input.text),
     attention: reporting.attention,
   };
@@ -276,4 +276,9 @@ export function attentionLine(attention: AttentionSummary): string {
     attention.hold ? `${attention.hold} on hold` : "",
   ].filter(Boolean);
   return `${attention.total} ${attention.total === 1 ? "movement needs" : "movements need"} attention on the Accounts page (${reasons.join(", ")}).`;
+}
+
+/** A team announcement reads as news from the team, with its title, so Alfred can talk about it. */
+export function historyBody(item: Pick<ChatMessageRecord, "body" | "teamAnnouncement">): string {
+  return item.teamAnnouncement ? `News from the Alfred team, “${item.teamAnnouncement.title}”: ${item.body}` : item.body;
 }

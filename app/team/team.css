@@ -337,7 +337,6 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
   .team-sendTo > .team-switch { display: flex; align-self: stretch; }
   .team-sendTo > .team-switch > button { flex: 1 1 auto; justify-content: center; padding-inline: 4px; white-space: nowrap; }
   .team-sendTo > .team-field, .team-people { width: 100%; }
-  .team-showMe > .team-switch { flex-wrap: wrap; }
   .team-sentRow { flex-direction: column; align-items: flex-start; gap: 2px; }
   .team-sentRow > span { flex-shrink: 1; }
 
