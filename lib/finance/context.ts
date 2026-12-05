@@ -21,6 +21,7 @@ import { simpleLog, simpleLogAction } from "@/lib/finance/simple-log";
 import { budgetCommand } from "@/lib/finance/budget-save";
 import { checksOnSafety, soundsLikeCrisis } from "@/lib/conversation/crisis";
 import { keepToStatedCurrency, wordsForCurrency } from "@/lib/finance/stated-currency";
+import { historyBody } from "@/lib/ai/features";
 
 export async function interpretWithContext(input: {
   services?: string[];
@@ -121,7 +122,7 @@ export async function interpretWithContext(input: {
       })),
       history: recentHistory.map((item) => ({
           role: item.role,
-          body: item.body.slice(0, 500),
+          body: historyBody(item).slice(0, 500),
         })),
       waiting: input.waiting,
       people: input.people,
@@ -276,9 +277,4 @@ export function attentionLine(attention: AttentionSummary): string {
     attention.hold ? `${attention.hold} on hold` : "",
   ].filter(Boolean);
   return `${attention.total} ${attention.total === 1 ? "movement needs" : "movements need"} attention on the Accounts page (${reasons.join(", ")}).`;
-}
-
-/** A team announcement reads as news from the team, with its title, so Alfred can talk about it. */
-export function historyBody(item: Pick<ChatMessageRecord, "body" | "teamAnnouncement">): string {
-  return item.teamAnnouncement ? `News from the Alfred team, “${item.teamAnnouncement.title}”: ${item.body}` : item.body;
 }

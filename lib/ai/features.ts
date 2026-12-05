@@ -1,0 +1,88 @@
+import type { ChatMessageRecord } from "@/lib/accounts/messages";
+import { WEEKLY_GOAL } from "@/lib/milestones/progress";
+
+/**
+ * What the app does beyond the conversation, so Alfred can explain any of it
+ * when someone asks ("What's this?"). Every Chat intent prefix the server
+ * writes belongs to one of these; tests/features-known.test.ts checks that.
+ */
+export const FEATURES: readonly { name: string; intents: readonly string[]; text: string }[] = [
+  {
+    name: "Milestones",
+    intents: ["milestone"],
+    text: `A day counts once they check in: a payment they confirm, "Nothing to log", or "Looks right" on the day's automatic payments. Only the first check-in of a day counts. The weekly goal is ${WEEKLY_GOAL} days between Monday and Sunday. After a check-in, Chat shows a card with this week's days (like "1 of ${WEEKLY_GOAL} days this week"), and Home has a Milestones card with the week, the streak and badges. The streak is weeks in a row that reached the goal; weeks before their first check-in never break it. Badges: First Week (the goal reached once), 7 Check-ins (seven days in all), 4 Weeks in a Row. It's about keeping up the habit of logging, never about how much they spend. They can turn Milestones off in Settings, under Reminders; days still count while it's off.`,
+  },
+  {
+    name: "Check-ins",
+    intents: ["checkin"],
+    text: "Morning, commute and evening reminders to log what they spent, at times they choose in Settings, under Reminders. \"Nothing to log\" answers one when there's nothing new, and Alfred then shows their spending so far; when more check-ins are due that day, Alfred asks whether they should still come. If they go quiet, the reminders change over the following days instead of repeating, and stop after two weeks until they come back.",
+  },
+  {
+    name: "Weekly letter",
+    intents: ["weekly"],
+    text: "On Sunday, a card in Chat sums up their week: how many payments they logged, how many days they checked in, what's left of this month's budgets, and the next bill coming up. After a quiet week it may ask whether to start fresh on Monday.",
+  },
+  {
+    name: "Budget suggestions",
+    intents: ["budget_offer"],
+    text: "After a few payments in a category with no budget, Alfred offers a monthly budget from their real spending, with Set it and Change under it. Nothing is saved until they choose.",
+  },
+  {
+    name: "Payments from bank texts",
+    intents: ["bank"],
+    text: "Payments read from their bank and mobile money texts are logged for them, or Alfred asks in Chat what one was for when it isn't clear. Each saved payment shows as a card with its amount and category.",
+  },
+  {
+    name: "Needs attention",
+    intents: ["sort"],
+    text: "Payments Alfred couldn't file yet wait on the Needs attention list. Alfred goes through them in Chat, one place at a time.",
+  },
+  {
+    name: "Account rules",
+    intents: ["account-rule"],
+    text: "Fixed rules for how one account's payments are filed, set with /rule commands; /rule help lists them.",
+  },
+  {
+    name: "News from the Alfred team",
+    intents: [],
+    text: "Announcements and What's new cards the Alfred team posts in Chat, with Got it under them.",
+  },
+];
+
+/** Intents of the conversation itself, not a feature: replies like chat:other, and the first welcome. */
+export const CORE_INTENTS: readonly string[] = ["chat", "welcome"];
+
+export const FEATURE_LINES = [
+  "The app's features, so you can explain them when asked what something is, like a card in Chat. Answer such questions with chat, in plain words, from these and the conversation:",
+  ...FEATURES.map((feature) => `${feature.name}: ${feature.text}`),
+];
+
+/** Card fields on a Chat message: everything but its words and bookkeeping. */
+type CardField = Exclude<keyof ChatMessageRecord, "id" | "role" | "body" | "channel" | "createdAt" | "clientId" | "intent" | "ledgerChanged" | "newTopic" | "paymentNotice">;
+
+const money = (minor: number, currency: string) => `${currency} ${(minor / 100).toFixed(2)}`;
+
+/**
+ * How a message with each card reads to the model. Adding a card to
+ * ChatMessageRecord without a line here fails to compile, so Alfred always
+ * knows what the person saw.
+ */
+const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, text: string) => string } = {
+  chart: (chart, text) => `${text} [Chart shown${"title" in chart ? `: ${chart.title}` : ""}]`,
+  receipts: (receipts, text) => `${text} [Saved card: ${receipts.map((item) => `${item.item}, ${item.currency} ${item.amount}, ${item.category}`).join("; ")}]`,
+  budgetOffer: (offer, text) => `${text} [Budget suggestion card: a monthly ${offer.category} budget of ${money(offer.minor, offer.currency)}, with Set it and Change]`,
+  checkinAsk: (_, text) => `${text} [Check-ins card: whether today's later check-ins should still come]`,
+  weekly: (weekly, text) => "card" in weekly
+    ? `${text} [Weekly letter card, ${weekly.card.title}: ${weekly.card.rows.map((row) => `${row.label} ${row.value}`).join(", ")}]`
+    : `${text} [Weekly letter: whether to start fresh on Monday, with Yes, start Monday]`,
+  milestone: (_, text) => `[Milestones card] ${text}`,
+  teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
+};
+
+/** What the model reads for one Chat message: its words, with any card shown alongside. */
+export function historyBody(item: Pick<ChatMessageRecord, "body" | CardField>): string {
+  return (Object.keys(CARDS) as CardField[]).reduce(
+    (text, field) => item[field] ? (CARDS[field] as (card: unknown, text: string) => string)(item[field], text) : text,
+    item.body,
+  );
+}

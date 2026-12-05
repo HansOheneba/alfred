@@ -17,7 +17,7 @@ import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { loadWhatsNew } from "@/lib/accounts/whats-new";
 import { loadSent, sendAnnouncement } from "@/lib/backoffice/announcements";
 import { logEntry, sentence, type TeamLogRow } from "@/lib/backoffice/team-log";
-import { historyBody } from "@/lib/finance/context";
+import { historyBody } from "@/lib/ai/features";
 import type { PushConfiguration } from "@/lib/notifications/push";
 import { readUpdates, updatesHeadline, updatesText, WHATS_NEW_TITLE, type Update } from "@/lib/whats-new";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
