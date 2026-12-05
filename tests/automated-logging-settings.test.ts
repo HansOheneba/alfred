@@ -183,10 +183,10 @@ describe("the Automated logging screen", () => {
     const unlinking = render({ status: "on", lastText: null }, "unlink");
     expect(unlinking).toContain("Unlink this iPhone?");
     expect(unlinking).toContain("Payment texts from this iPhone stop coming to Alfred until you link it again.");
-    expect(unlinking).toMatch(/class="btn go"[^>]*>Unlink</);
+    expect(unlinking).toMatch(/class="btn go"[^>]*>(<span[^>]*>)*Unlink</);
     const off = render({ status: "on", lastText: null }, "turn-off");
     expect(off).toContain("Turn off automated logging?");
     expect(off).toContain("Alfred stops taking payment texts. Delete the automation in the Shortcuts app on your iPhone too.");
-    expect(off).toMatch(/class="btn go"[^>]*>Turn off</);
+    expect(off).toMatch(/class="btn go"[^>]*>(<span[^>]*>)*Turn off</);
   });
 });

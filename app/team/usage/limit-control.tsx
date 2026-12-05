@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 
+import { BusyLabel } from "@/app/components/status";
 import type { ActionResult } from "../actions";
 
 /** "$1.84 of $20 this month", with Change limit to set a new monthly limit. */
@@ -37,7 +38,7 @@ export function LimitControl({ spent, limit, save }: { spent: string; limit: num
         <span>this month</span>
       </form>
       {error ? <span className="team-error" role="alert">{error}</span> : null}
-      <button type="submit" form="team-limit" className="team-link" disabled={busy}>Save</button>
+      <button type="submit" form="team-limit" className="team-link" disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Save</BusyLabel></button>
     </div>
   );
 }

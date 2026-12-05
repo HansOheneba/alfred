@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 
+import { BusyLabel } from "@/app/components/status";
 import { normaliseWaitlistEmail, WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 import { SiteIcon } from "./parts";
 
@@ -79,8 +80,8 @@ export function WaitlistForm({ id }: { id?: string }) {
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
         />
-        <button type="submit" className="beta-button" disabled={state.kind === "sending"}>
-          {state.kind === "sending" ? "Joining…" : "Join the beta"}
+        <button type="submit" className="beta-button" disabled={state.kind === "sending"} aria-busy={state.kind === "sending"}>
+          <BusyLabel busy={state.kind === "sending"}>Join the beta</BusyLabel>
         </button>
       </div>
       {error ? (

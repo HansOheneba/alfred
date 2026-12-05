@@ -2,7 +2,7 @@
 
 import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
-import { Spinner } from "@/app/components/status";
+import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import { buttonClassName, type ButtonSize, type ButtonVariant } from "./button-styles";
 import { Select } from "./select";
@@ -158,8 +158,8 @@ export function ConfirmDialog({
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy} aria-busy={busy} aria-label={confirmLabel}>
-          {busy ? <Spinner /> : confirmLabel}
+        <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy} aria-busy={busy}>
+          <BusyLabel busy={busy}>{confirmLabel}</BusyLabel>
         </Button>
       </DialogActions>
     </Dialog>

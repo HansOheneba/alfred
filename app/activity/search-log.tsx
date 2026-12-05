@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Spinner } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import { useCustomCategories } from "@/app/components/category-catalog";
 import { logLabel, searchPayment, type SearchPayment } from "@/lib/finance/search-payment";
@@ -86,7 +87,7 @@ export function useSearchLog(text: string, onChanged: () => void, currency: stri
 export function LogOption({ payment, saving, onLog }: { payment: SearchPayment; saving: boolean; onLog: () => void }) {
   return (
     <button type="button" className="log-option" onClick={onLog} disabled={saving} aria-busy={saving}>
-      <span className="log-mark"><Icon name="plus" /></span>
+      <span className="log-mark">{saving ? <Spinner /> : <Icon name="plus" />}</span>
       <span className="log-text">{logLabel(payment)}</span>
       <span className="log-tag">{payment.category}</span>
     </button>

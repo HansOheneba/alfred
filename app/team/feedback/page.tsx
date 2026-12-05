@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { clock, fullWhen, listWhen } from "@/lib/backoffice/dates";
-import { FEEDBACK_STATUSES, isFeedbackStatus, KIND_BADGE, marksFrom, STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
+import { chipLabel, FEEDBACK_STATUSES, isFeedbackStatus, KIND_BADGE, marksFrom, type FeedbackStatus } from "@/lib/backoffice/feedback";
 import { loadFeedback, loadTeam } from "@/lib/backoffice/reads";
 import type { FeedbackKind } from "@/lib/feedback/send";
 import { getDatabaseSettings } from "@/lib/env";
@@ -13,6 +13,7 @@ import { databaseOf, teamPlace } from "../place";
 import { BackLink } from "../back-link";
 import { tabHref, TeamLoading, TeamShell } from "../team-shell";
 import { AddNote, MarkButtons } from "./feedback-controls";
+import { FeedbackEmpty } from "./feedback-empty";
 
 type Props = { searchParams: Promise<{ status?: string; id?: string; source?: string }> };
 
@@ -43,12 +44,12 @@ async function Feedback({ searchParams }: Props) {
   const open = Boolean(params.id && selected);
   return (
     <TeamShell current="feedback" place={place} alone={open} lead={open ? <BackLink href={href({})} /> : undefined}>
-      <div className="team-feedbackBody" data-open={open}>
+      <div className="team-feedbackBody" data-open={open} data-empty={page.items.length ? undefined : "true"}>
         <div className="team-feedbackList">
           <nav className="team-chips" aria-label="Status">
             {FEEDBACK_STATUSES.map((option) => (
               <Link key={option} href={href({ status: option })} aria-current={option === status ? "true" : undefined}>
-                {STATUS_LABEL[option]} · {page.counts[option]}
+                {chipLabel(option, page.counts[option])}
               </Link>
             ))}
           </nav>
@@ -59,6 +60,7 @@ async function Feedback({ searchParams }: Props) {
               <span className="team-caption">{item.senderName}</span>
             </Link>
           ))}
+          {page.items.length ? null : <FeedbackEmpty status={status} />}
         </div>
         {selected ? (
           <article className="team-card team-feedbackDetail" aria-label="Feedback">

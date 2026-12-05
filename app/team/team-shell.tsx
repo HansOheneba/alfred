@@ -6,6 +6,7 @@ import { SOURCE_LABEL, withSource, type DataSource } from "@/lib/backoffice/sour
 import type { TeamTheme } from "@/lib/backoffice/theme";
 import type { TeamTab } from "@/lib/web/team-paths";
 import { TeamRoot } from "./team-root";
+import { TeamSkeleton } from "./team-skeleton";
 import "./team.css";
 
 export type { TeamTab };
@@ -129,7 +130,7 @@ export function TeamShell({ current, place, lead, alone = false, children }: {
   );
 }
 
-/** A thin status line for while a tab loads, in the frame so the page doesn't jump. */
+/** A tab's skeleton while it loads, in the frame so the page doesn't jump. */
 export function TeamLoading({ current }: { current: TeamTab }) {
-  return <TeamShell current={current}><p className="team-loading" role="status">Loading…</p></TeamShell>;
+  return <TeamShell current={current}><TeamSkeleton tab={current} /></TeamShell>;
 }

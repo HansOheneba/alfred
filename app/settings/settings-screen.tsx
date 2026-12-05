@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
+import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
 import { setHomeScreen } from "@/app/settings/actions";
@@ -255,13 +256,11 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /** Asks once before something that can't simply be taken back. `onConfirm` returns what went wrong, or "" once it's done. */
-function Confirm({ title, icon, text, action, doing, onBack, onConfirm }: {
+function Confirm({ title, icon, text, action, onBack, onConfirm }: {
   title: string;
   icon: ReactNode;
   text: string;
   action: string;
-  /** The button while it works, e.g. "Deleting…". */
-  doing: string;
   onBack: () => void;
   onConfirm: () => Promise<string>;
 }) {
@@ -284,7 +283,7 @@ function Confirm({ title, icon, text, action, doing, onBack, onConfirm }: {
       <Problem text={error} />
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
-        <button type="button" className="btn go" onClick={() => void go()} disabled={busy}>{busy ? doing : action}</button>
+        <button type="button" className="btn go" onClick={() => void go()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>{action}</BusyLabel></button>
       </div>
     </Page>
   );
@@ -305,12 +304,11 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       icon={<SettingsIcon name="trash" />}
       text="Every payment, budget and chat with Alfred goes for good, and you start fresh. Your account and settings stay."
       action="Delete everything"
-      doing="Deleting…"
       onBack={onBack}
       onConfirm={async () => {
         const { problem } = await callApi("/api/account/data", "DELETE", "Your data could not be deleted. Nothing was changed, so try again.");
         // A full load, so every page is fresh and nothing deleted shows from before. A soft push followed by a
-        // refresh could reload Settings instead and leave this page stuck on "Deleting…".
+        // refresh could reload Settings instead and leave this page stuck spinning.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
         if (!problem) window.location.assign("/dashboard");
         return problem;
@@ -326,7 +324,6 @@ function CloseAccountPage({ onBack }: { onBack: () => void }) {
       icon={<Icon name="user" />}
       text="Your account and everything in it go for good: every payment, budget and chat, your settings and any feedback you sent. You can’t undo this."
       action="Close my account"
-      doing="Closing…"
       onBack={onBack}
       onConfirm={async () => {
         const { problem } = await callApi("/api/account", "DELETE", "Your account couldn’t be closed. Try again.");
@@ -420,7 +417,6 @@ function UnlinkPage({ onBack, onDone }: { onBack: () => void; onDone: (next: Aut
       icon={<Icon name="device-mobile" />}
       text="Payment texts from this iPhone stop coming to Alfred until you link it again."
       action="Unlink"
-      doing="Unlinking…"
       onBack={onBack}
       onConfirm={async () => {
         const { problem, body } = await callApi("/api/bank/automation/unlink", "POST", "Alfred couldn't unlink this iPhone. Try again.");
@@ -438,7 +434,6 @@ function TurnOffPage({ onBack, onDone }: { onBack: () => void; onDone: () => voi
       icon={<Icon name="chat-circle-dots" />}
       text="Alfred stops taking payment texts. Delete the automation in the Shortcuts app on your iPhone too."
       action="Turn off"
-      doing="Turning off…"
       onBack={onBack}
       onConfirm={async () => {
         const { problem } = await callApi("/api/bank/token", "DELETE", "Alfred couldn't turn off automated logging. Try again.");
@@ -589,8 +584,8 @@ export function FeedbackPage({ onBack, request = fetch }: { onBack: () => void; 
       <Problem text={error} />
       <div className="foot">
         <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
-        <button type="button" className="btn" disabled={busy || adding || !body.trim()} onClick={() => void send()}>
-          {busy ? "Sending…" : failed ? "Try again" : "Send"}
+        <button type="button" className="btn" disabled={busy || adding || !body.trim()} aria-busy={busy} onClick={() => void send()}>
+          <BusyLabel busy={busy}>{failed ? "Try again" : "Send"}</BusyLabel>
         </button>
       </div>
     </Page>
@@ -641,6 +636,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
           type="button"
           className="btn"
           disabled={!changed || busy}
+          aria-busy={busy}
           onClick={async () => {
             setBusy(true);
             const problem = await onSave(name.trim());
@@ -649,7 +645,7 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
             if (!problem) onBack();
           }}
         >
-          {busy ? "Saving…" : <span>Save<span className="web-only"> changes</span></span>}
+          <BusyLabel busy={busy}><span>Save<span className="web-only"> changes</span></span></BusyLabel>
         </button>
       </div>
     </Page>
@@ -728,10 +724,10 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
       <div className="grow" />
       <Problem text={error} />
       {!waiting
-        ? <button type="button" className="btn" disabled={busy || !valid} onClick={() => void send()}>{busy ? "Sending…" : "Send code"}</button>
+        ? <button type="button" className="btn" disabled={busy || !valid} aria-busy={busy} onClick={() => void send()}><BusyLabel busy={busy}>Send code</BusyLabel></button>
         : step === "current"
-          ? <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirmCurrent()}>{busy ? "Checking…" : "Continue"}</button>
-          : <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} onClick={() => void confirm()}>{busy ? "Changing…" : "Change email"}</button>}
+          ? <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} aria-busy={busy} onClick={() => void confirmCurrent()}><BusyLabel busy={busy}>Continue</BusyLabel></button>
+          : <button type="button" className="btn" disabled={busy || !isEmailOtp(code)} aria-busy={busy} onClick={() => void confirm()}><BusyLabel busy={busy}>Change email</BusyLabel></button>}
     </Page>
   );
 }
@@ -802,7 +798,7 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
       ) : null}
       <div className="grow" />
       <Problem text={error} />
-      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} onClick={() => void save(needsCode)}>{busy ? "Saving…" : "Save password"}</button>
+      <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} aria-busy={busy} onClick={() => void save(needsCode)}><BusyLabel busy={busy}>Save password</BusyLabel></button>
     </Page>
   );
 }
@@ -933,7 +929,7 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
           <Radios label="Move its payments to" value={moveTo} disabled={busy} options={mergeTargets(removing, mine).map((name) => ({ value: name, label: name }))} onPick={setMoveTo} />
         </section>
         <Problem text={error} />
-        <button type="button" className="btn remove-category" disabled={busy} onClick={() => void remove()}>{busy ? "Removing…" : "Remove category"}</button>
+        <button type="button" className="btn remove-category" disabled={busy} aria-busy={busy} onClick={() => void remove()}><BusyLabel busy={busy}>Remove category</BusyLabel></button>
       </Page>
     );
   }
@@ -952,7 +948,7 @@ export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void
             <Radios label="Kind" value={kind} disabled={busy} options={[{ value: "expense", label: "Spending" }, { value: "income", label: "Money in" }]} onPick={setKind} />
           </section>
           <Problem text={error} />
-          <button type="submit" className="btn" disabled={busy || !name.trim()}>{busy ? "Adding…" : "Add category"}</button>
+          <button type="submit" className="btn" disabled={busy || !name.trim()} aria-busy={busy}><BusyLabel busy={busy}>Add category</BusyLabel></button>
         </form>
       </Page>
     );

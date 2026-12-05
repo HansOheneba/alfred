@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import Link from "next/link";
 
@@ -10,6 +10,7 @@ import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { brief, dayName, money, plain, plainBrief, signed, usedShare, wholeBrief } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
+import { BusyLabel } from "@/app/components/status";
 import { TrackedCard } from "@/app/components/tracked-card";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
@@ -185,18 +186,20 @@ function BudgetCard({ budget, currency, onOpen }: { budget: LedgerBudget; curren
 /** A new month starts empty; one tap carries last month's budgets over. */
 function CopyBudgets({ from, month, onDone }: { from: LedgerBudget[]; month: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  // The copied budgets show once the page refreshes; the button spins until they do.
+  const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState("");
   const copy = async () => {
     setBusy(true);
     setError("");
     const results = await Promise.all(from.map((item) => fetch("/api/budgets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ category: item.category, amount: item.amount, period: month }) }).then((response) => response.ok).catch(() => false)));
-    setBusy(false);
-    if (results.every(Boolean)) onDone();
+    if (results.every(Boolean)) startRefresh(onDone);
     else setError(results.some(Boolean) ? "Some budgets didn’t copy. Try again." : "Couldn’t copy them. Try again.");
+    setBusy(false);
   };
   return (
     <>
-      <button type="button" className="btn" disabled={busy} onClick={() => void copy()}>{busy ? "Copying…" : `Use ${monthName(from[0].period)}’s budgets`}</button>
+      <button type="button" className="btn" disabled={busy || refreshing} aria-busy={busy || refreshing} onClick={() => void copy()}><BusyLabel busy={busy || refreshing}>{`Use ${monthName(from[0].period)}’s budgets`}</BusyLabel></button>
       {error ? <p className="problem" role="alert">{error}</p> : null}
     </>
   );
@@ -293,6 +296,9 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
   const [category, setCategory] = useState(budget?.category ?? start?.category ?? "");
   const [amount, setAmount] = useState(budget ? plain(budget.budgetMinor).replace(/,/g, "") : start ? String(Math.round(start.minor / 100)) : "");
   const [busy, setBusy] = useState(false);
+  // Saved: the sheet stays, its button spinning, until the refreshed budgets are on screen.
+  const [refreshing, startRefresh] = useTransition();
+  const working = busy || refreshing;
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
   const amountField = useRef<HTMLInputElement>(null);
@@ -313,18 +319,18 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
     setError("");
     const response = await fetch("/api/budgets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ category, amount: amount.replace(/,/g, "").trim(), period: month }) }).catch(() => null);
     const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
-    setBusy(false);
-    if (response?.ok && body?.ok) onSaved();
+    if (response?.ok && body?.ok) startRefresh(onSaved);
     else setError(body?.text || "Couldn’t save that budget.");
+    setBusy(false);
   };
   const remove = async () => {
     if (!budget) return;
     setBusy(true);
     setError("");
     const response = await fetch("/api/budgets", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetId: budget.budgetId }) }).catch(() => null);
-    setBusy(false);
-    if (response?.ok) onSaved();
+    if (response?.ok) startRefresh(onSaved);
     else setError("Couldn’t remove that budget.");
+    setBusy(false);
   };
 
   return (
@@ -353,12 +359,12 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
       ) : null}
       {error ? <p className="problem" role="alert">{error}</p> : null}
       <div className="actions">
-        <button type="button" className="btn save" disabled={busy || !category || !(minor > 0)} onClick={() => void save()}>{busy && !removing ? "Saving…" : "Save"}</button>
+        <button type="button" className="btn save" disabled={working || !category || !(minor > 0)} aria-busy={working && !removing} onClick={() => void save()}><BusyLabel busy={working && !removing}>Save</BusyLabel></button>
         {budget ? (
           removing ? (
             <div className="confirm">
-              <button type="button" className="btn quiet" onClick={() => setRemoving(false)}>Keep it</button>
-              <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>Remove</button>
+              <button type="button" className="btn quiet" disabled={working} onClick={() => setRemoving(false)}>Keep it</button>
+              <button type="button" className="btn danger" disabled={working} aria-busy={working} onClick={() => void remove()}><BusyLabel busy={working}>Remove</BusyLabel></button>
             </div>
           ) : <button type="button" className="remove" onClick={() => setRemoving(true)}>Remove this budget</button>
         ) : null}

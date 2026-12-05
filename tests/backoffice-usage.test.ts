@@ -126,7 +126,7 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
     const report = await loadUsage({} as SupabaseSettings, "30d", NOW, AMA);
     expect(report.names).toEqual([{ id: AMA, name: "Ama Mensah" }, { id: KOJO, name: "Kojo Annan" }]);
     expect(report.scope).toEqual({
-      kind: "person", id: AMA, name: "Ama Mensah", joined: "2026-11-10T09:00:00.000Z", lastActive: "2026-12-03T08:00:00.000Z",
+      kind: "person", id: AMA, name: "Ama Mensah", email: "ama@example.com", joined: "2026-11-10T09:00:00.000Z", lastActive: "2026-12-03T08:00:00.000Z",
       messages: 3, logged: 1,
       steps: [
         { label: "Invited", at: "2026-11-09T09:00:00.000Z" },

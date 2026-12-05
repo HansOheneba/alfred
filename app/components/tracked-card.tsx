@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
 
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { money } from "@/app/components/money-format";
+import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import { offerText, type TrackedCard as Tracked } from "@/lib/finance/budget-offer";
 import "./tracked-card.css";
@@ -39,13 +40,19 @@ export function TrackedCard({ item, currency, month, onChange, onSaved, compact 
 }) {
   const look = useCategoryLook()(item.category);
   const [state, setState] = useState<"idle" | "busy" | "gone" | "failed">("idle");
+  // Both hand over to the page (a refresh, or the budget form); each button spins until that is on screen.
+  const [refreshing, startRefresh] = useTransition();
+  const [changing, startChange] = useTransition();
   const offer = state === "gone" ? null : item.offerMinor;
+  const setting = state === "busy" || refreshing;
 
   const set = async () => {
     if (!offer) return;
     setState("busy");
-    if (await setOfferedBudget(item.category, offer, month)) onSaved();
-    else setState("failed");
+    if (await setOfferedBudget(item.category, offer, month)) {
+      startRefresh(onSaved);
+      setState("idle");
+    } else setState("failed");
   };
   const notNow = async () => {
     setState("gone");
@@ -62,8 +69,8 @@ export function TrackedCard({ item, currency, month, onChange, onSaved, compact 
         <div className="tracked-offer">
           <p>{offerText(item.category, offer, currency)}</p>
           <div className="tracked-actions">
-            <button type="button" className="set" disabled={state === "busy"} onClick={() => void set()}>{state === "busy" ? "Setting…" : "Set it"}</button>
-            <button type="button" className="change" onClick={() => onChange(item.category, offer)}>Change</button>
+            <button type="button" className="set" disabled={setting || changing} aria-busy={setting} onClick={() => void set()}><BusyLabel busy={setting}>Set it</BusyLabel></button>
+            <button type="button" className="change" disabled={setting || changing} aria-busy={changing} onClick={() => startChange(() => onChange(item.category, offer))}><BusyLabel busy={changing}>Change</BusyLabel></button>
             <button type="button" className="not-now" aria-label="Not now" onClick={() => void notNow()}><Icon name="x" /></button>
           </div>
           {state === "failed" ? <p className="tracked-problem" role="alert">That budget couldn’t be set. Try again.</p> : null}

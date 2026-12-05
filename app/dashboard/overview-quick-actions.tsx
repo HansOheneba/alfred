@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Select } from "@/app/components/select";
 import { TemporalInput } from "@/app/components/temporal-input";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel } from "@/app/components/status";
 import { Button, Dialog, DialogActions, Field, inputClass, sendJson } from "@/app/components/ui";
 import { EXPENSE_CATEGORIES, categoryList, normalizeCategory } from "@/lib/finance/categories";
 import type { CategoryRecord } from "@/lib/finance/types";
@@ -90,7 +90,7 @@ function OverviewPlanAction({ kind, currency, today, budgets }: { kind: "budget"
       {open ? review ? <div className="alfred-overview-quickReview">
         <OverviewPlanSummary review={review} currency={currency} />
         {error ? <p className="alfred-overview-actionError" role="alert">{error}</p> : null}
-        <DialogActions><Button onClick={() => { setReview(null); setError(""); }} disabled={busy}>Back</Button><Button variant="primary" onClick={() => void save()} disabled={busy} aria-busy={busy}>{busy ? <><Spinner />Saving…</> : kind === "goal" ? "Create goal" : updateBudget ? "Update budget" : "Set budget"}</Button></DialogActions>
+        <DialogActions><Button onClick={() => { setReview(null); setError(""); }} disabled={busy}>Back</Button><Button variant="primary" onClick={() => void save()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>{kind === "goal" ? "Create goal" : updateBudget ? "Update budget" : "Set budget"}</BusyLabel></Button></DialogActions>
       </div> : <form className="alfred-overview-quickForm" onSubmit={prepare}>
         {draft.kind === "budget" ? <>
           <Field label="Category"><Select value={draft.category} onChange={event => setDraft({ ...draft, category: event.target.value })}>{categories.map(category => <option key={category} value={category}>{category}</option>)}</Select></Field>

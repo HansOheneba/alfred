@@ -14,7 +14,7 @@ describe("plain data transfer interface", () => {
     expect(markup).toContain("Download my data");
     expect(markup).toContain("Import data");
     expect(markup).toContain("Choose a ZIP file");
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>Review import<\/button>/);
+    expect(markup).toMatch(/<button[^>]*disabled[^>]*>(?:<span[^>]*>)+Review import<\/span>/);
     expect(markup).not.toContain("Confirm import");
     expect(markup).not.toContain("Your data is ready");
     for (const technical of ["schema", "SQL", "Postgres", "adapter", "Archive:", "Receipt:", "Dataset coverage", "JSON"]) expect(markup).not.toContain(technical);

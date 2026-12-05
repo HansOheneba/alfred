@@ -21,7 +21,17 @@
 .team-main { display: flex; flex-direction: column; gap: 32px; width: min(880px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 80px; }
 .team-main--feedback, .team-main--usage { width: min(1200px, calc(100% - 40px)); }
 .team-main--usage, .team-main--log { gap: 24px; }
-.team-loading { color: var(--muted); }
+/* Loading skeletons, in each tab's own layout. */
+.team-skelChip { width: 88px; height: 36px; border-radius: 999px; }
+.team-skelLabel { width: 72px; height: 14px; margin: 3px 0; }
+.team-skelValue { width: 56px; height: 24px; margin: 4px 0; }
+.team-skelTitle { width: 140px; height: 16px; margin: 4px 0; }
+.team-skelLine { width: 60%; max-width: 280px; height: 14px; }
+.team-skelCaption { width: 40%; max-width: 160px; height: 12px; margin-top: 4px; }
+.team-skelEnd { flex: none; width: 72px; height: 14px; }
+.team-skelIcon { flex: 0 0 32px; height: 32px; border-radius: 999px; }
+.team-skelChart { width: 100%; height: 160px; margin-top: 16px; border-radius: 12px; }
+.team-skelDetail { flex: 1 0 0; min-height: 360px; display: flex; flex-direction: column; gap: 12px; }
 
 /* Shared pieces */
 .team-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -89,6 +99,10 @@
 /* Feedback: list on the left, the chosen one on the right. */
 .team-feedbackBody { display: flex; align-items: flex-start; gap: 24px; }
 .team-feedbackList { flex: 0 0 420px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.team-feedbackBody[data-empty="true"] .team-feedbackList { flex: 1 1 auto; }
+.team-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 20px; text-align: center; color: var(--muted); font-weight: 510; }
+.team-emptyIcon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.team-emptyIcon svg { width: 24px; height: 24px; }
 .team-feedbackItem { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; transition: border-color var(--dur-fast); }
 .team-feedbackItem:hover { border-color: var(--line-strong); }
 .team-feedbackItem[aria-current="true"] { border: 1.5px solid var(--accent); padding: 13.5px 15.5px; }
@@ -206,6 +220,23 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
 .team-sendTo > legend { float: left; padding: 0; font-weight: 590; line-height: 24px; }
 .team-sendTo > legend + * { clear: left; }
 .team-sendTo > .team-field { width: min(360px, 100%); }
+/* Choose people: chips in a search box, and a list below that ticks each email on and off. */
+.team-people { position: relative; width: min(480px, 100%); }
+.team-peopleField { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; height: auto; min-height: 46px; padding: 6px 8px; border-radius: 23px; cursor: text; }
+.team-peopleField:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.team-peopleField > input { flex: 1 1 140px; min-width: 0; height: 32px; padding: 0 8px; border: 0; background: transparent; color: var(--ink); font: inherit; letter-spacing: -.1px; outline: none; }
+.team-peopleField > input::placeholder { color: var(--faint); }
+.team-peopleChip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 510; overflow-wrap: anywhere; }
+.team-peopleChip > button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; color: inherit; }
+.team-peopleChip > button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.team-peopleChip svg { width: 16px; height: 16px; }
+.team-peopleList { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; max-height: 296px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.team-peopleList > li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--ink); cursor: pointer; }
+.team-peopleList > li[data-active="true"] { background: var(--surface-2); }
+.team-peopleList > li > span:first-of-type { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-peopleCheck { width: 20px; height: 20px; flex: none; color: var(--faint); }
+.team-peopleList > li[aria-selected="true"] .team-peopleCheck { color: var(--accent); }
+.team-peopleDevices { flex: none; color: var(--muted); font-size: 13px; }
 .team-sendRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .team-sendRow > p { flex: 1 0 0; min-width: 0; font-weight: 590; line-height: 24px; opacity: .65; }
 .team-sentRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
@@ -217,7 +248,8 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
 .team-logRow > p { min-width: 0; overflow-wrap: anywhere; }
 .team-logRow > p > b { font-weight: 510; }
 .team-logRow > span:last-child { margin-left: auto; flex-shrink: 0; }
-.team-initial { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 510; }
+.team-personIcon { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.team-personIcon svg { width: 18px; height: 18px; }
 
 /*
  * Six tabs only fit between the brand and Live / Staging on a wide screen. Narrower, the side columns
@@ -304,7 +336,7 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
   .team-announce { padding: 16px; }
   .team-sendTo > .team-switch { display: flex; align-self: stretch; }
   .team-sendTo > .team-switch > button { flex: 1 1 auto; justify-content: center; padding-inline: 4px; white-space: nowrap; }
-  .team-sendTo > .team-field { width: 100%; }
+  .team-sendTo > .team-field, .team-people { width: 100%; }
   .team-showMe > .team-switch { flex-wrap: wrap; }
   .team-sentRow { flex-direction: column; align-items: flex-start; gap: 2px; }
   .team-sentRow > span { flex-shrink: 1; }

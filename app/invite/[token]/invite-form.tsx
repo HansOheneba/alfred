@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel } from "@/app/components/status";
 import { sendInvite, type InviteResult } from "./actions";
 
 const primary = buttonClassName({ variant: "primary", size: "md", className: "w-full" });
@@ -33,8 +33,8 @@ export function InviteForm({ token, email }: { token: string; email: string }) {
         <div className="auth-feedback" aria-live="polite">
           {result?.kind === "error" ? <p className="text-sm leading-5 text-danger" role="alert">{result.text}</p> : null}
         </div>
-        <button type="submit" disabled={busy} aria-busy={busy} aria-label="Send invite" className={primary}>
-          {busy ? <Spinner className="size-4" /> : "Send invite"}
+        <button type="submit" disabled={busy} aria-busy={busy} className={primary}>
+          <BusyLabel busy={busy}>Send invite</BusyLabel>
         </button>
       </form>
     </div>
