@@ -265,29 +265,32 @@ export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean 
  * The video's file, fetched by the page once it's on screen. On staging every file is behind its sign-in
  * cookie, and iOS loads a video's src without the page's cookies, so the video gets the file from the page.
  */
-function useVideoFile(path: string, shown: boolean): string {
+function useVideoFile(path: string, theme: Theme, shown: boolean): string {
   const [file, setFile] = useState<string | null>(null);
   useEffect(() => {
-    if (!shown || file) return;
+    // Only the version the page shows, so a phone downloads one video, not both.
+    const onScreen = (document.documentElement.dataset.theme === "dark" ? "dark" : "light") === theme;
+    if (!shown || file || !onScreen) return;
     let gone = false;
     fetch(path, { credentials: "same-origin" })
       .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
       .then((blob) => { if (!gone) setFile(URL.createObjectURL(blob)); })
       .catch(() => undefined);
     return () => { gone = true; };
-  }, [path, shown, file]);
+  }, [path, theme, shown, file]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file); }, [file]);
   return file ?? path;
 }
 
-function ThemedVideo({ path, ...props }: { path: string; shown: boolean } & Omit<ComponentProps<"video">, "src">) {
-  const { shown, ...rest } = props;
-  return <video {...rest} src={useVideoFile(path, shown)} />;
+function ThemedVideo({ path, theme, shown, ...rest }: { path: string; theme: Theme; shown: boolean } & Omit<ComponentProps<"video">, "src">) {
+  return <video {...rest} src={useVideoFile(path, theme, shown)} />;
 }
 
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [playing, setPlaying] = useState(false);
+  // Until it first plays, the still underneath shows; iOS draws nothing for a video it hasn't loaded.
+  const [started, setStarted] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
   // Both versions are on the page; the other theme's is hidden.
   const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
@@ -304,6 +307,7 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
   };
   const seek = (at: number) => {
     for (const video of videos.current) moveTo(video, at);
+    setStarted(true);
     setTime((now) => ({ ...now, at }));
   };
   const timed = useCallback((video: HTMLVideoElement) => setTime({ at: video.currentTime, length: video.duration || 0 }), []);
@@ -318,20 +322,25 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
     <div className="bt-player">
       <div className={guide.video ? "bt-phone video" : "bt-phone"}>
         {guide.video ? THEMES.map((theme) => (
+          // eslint-disable-next-line @next/next/no-img-element -- iOS loads a video's poster without staging's cookie; the page loads this with it
+          <img key={`still-${theme}`} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="" aria-hidden="true" />
+        )) : null}
+        {guide.video ? THEMES.map((theme) => (
           <ThemedVideo
             key={theme}
             ref={keep}
             className={`bt-${theme}`}
             path={themed(guide.video!, theme)}
+            theme={theme}
             shown={shown}
-            poster={themed(guide.poster, theme)}
+            style={started ? undefined : { opacity: 0 }}
             muted
             loop
             playsInline
             preload="metadata"
             aria-label="Turning on the automation in Shortcuts"
             onClick={toggle}
-            onPlay={() => setPlaying(true)}
+            onPlay={() => { setPlaying(true); setStarted(true); }}
             onPause={() => setPlaying(false)}
             onLoadedMetadata={(event) => timed(event.currentTarget)}
             onTimeUpdate={(event) => timed(event.currentTarget)}
