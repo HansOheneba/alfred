@@ -19,7 +19,7 @@ function setup() {
   const bank = new MemoryBankStore();
   const store = new MemoryFinanceStore();
   const messages = new MemoryMessageLog();
-  const interpret = vi.fn(async (_request: InterpretRequest): Promise<InterpretedAction> => ({ type: "chat", reply: "Which one?" } as InterpretedAction));
+  const interpret = vi.fn(async (_request: InterpretRequest): Promise<InterpretedAction> => ({ type: "chat", message: "Which one?" }));
   let sequence = 0, cards = 0;
   const deps: StudioDeps = {
     settings: {
