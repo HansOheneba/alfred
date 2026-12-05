@@ -26,9 +26,10 @@ const chatLink = linkMaker();
 const noSubscription = () => () => undefined;
 
 /** The video that matches this iPhone's iOS, as the setup screen picks it. */
-function AutomationVideo({ shown }: { shown: boolean }) {
+function AutomationVideo() {
   const fit = useSyncExternalStore(noSubscription, () => shortcutsGuideFor(navigator.userAgent), () => "unsure" as const);
-  return <AutomationGuide fit={fit} shown={shown} />;
+  // An earlier card still plays when they scroll back to it.
+  return <AutomationGuide fit={fit} shown />;
 }
 
 /** Each card's picture, the same as its setup screen's. */
@@ -36,7 +37,7 @@ const PICTURES: Record<SetupStep, (live: boolean) => ReactNode> = {
   offer: () => <BalanceTextsPicture buttons={false} />,
   add: () => <div className="bt-picture"><ShortcutTile /></div>,
   link: () => <div className="bt-picture"><ShortcutTile /></div>,
-  automation: (live) => <div className="bt-picture"><AutomationVideo shown={live} /></div>,
+  automation: () => <div className="bt-picture"><AutomationVideo /></div>,
   done: () => null,
 };
 

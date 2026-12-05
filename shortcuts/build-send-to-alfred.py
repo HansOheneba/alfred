@@ -171,14 +171,12 @@ def confirm_switch(key: dict, account: dict, link_file: str) -> list[dict]:
 
 
 def say_if_linked(post_id: str) -> list[dict]:
-    """Alfred answers the link with {"outcome": "linked"}. Say so either way, so they know whether to go back."""
-    reply_id, outcome_id, linked_id, linked = uid(), uid(), uid(), uid()
+    """Alfred answers the link with {"outcome": "linked"}. Read the reply as text, so it works however Shortcuts parses it."""
+    linked_id, linked = uid(), uid()
     def alert(title: str, message: str) -> dict:
         return action("alert", UUID=uid(), WFAlertActionTitle=title, WFAlertActionMessage=message, WFAlertActionCancelButtonShown=False)
     return [
-        dictionary(reply_id, output(post_id, "Contents of URL")),
-        value_for(outcome_id, reply_id, "outcome"),
-        match(linked_id, "^linked$", output(outcome_id, "Dictionary Value"), case_sensitive=True),
+        match(linked_id, r"\blinked\b", output(post_id, "Contents of URL"), case_sensitive=True),
         if_value(linked, output(linked_id, "Matches"), True),
         alert(*LINKED),
         otherwise(linked),
