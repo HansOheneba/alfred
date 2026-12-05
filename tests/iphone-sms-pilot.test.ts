@@ -21,6 +21,7 @@ import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
 import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages } from "@/lib/bank/service";
+import { recoverPaymentActivityMentions } from "@/lib/bank/notices";
 import { transferProvider } from "@/lib/account-rules/types";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
@@ -321,6 +322,75 @@ describe("money moving between the person's own accounts", () => {
     expect((await saved()).transfers).toHaveLength(0);
     expect(await counted()).toEqual(expect.arrayContaining([{ type: "expense", category: "Money out", amount: "70.00" }, { type: "income", category: "Money in", amount: "70.00" }]));
     expect(await counted()).toHaveLength(2);
+  });
+});
+
+describe("money moving between the person's own money, with no saved accounts", () => {
+  const absaDebitToMomo = {
+    out: "GHS 100.00 has been debited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 1,900.00",
+    in: "Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: . Transaction ID: 52100000071.",
+  };
+
+  it.each([
+    ["MoMo to bank, the bank named on the MoMo side", momoToAbsa, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["bank to MoMo, the bank named on the MoMo side", absaToMomo, []],
+    ["bank to MoMo, arriving from Credit.Inv", absaDebitToMomo, []],
+    ["Hubtel wallet to MoMo, fee inside the total", hubtelToMomo, [{ type: "expense", category: "Fees", amount: "1.00" }]],
+    ["card to MoMo, the card's last digits on the MoMo side", cardToMomo, []],
+  ])("%s logs one transfer and only the fee as spending, whichever side arrives first", async (_label, pair, spending) => {
+    for (const order of [[pair.out, pair.in], [pair.in, pair.out]]) {
+      await db.exec("truncate bank_messages cascade; truncate transactions cascade;");
+      await db.query("update profiles set account_names = '' where id = $1", [OWNER]);
+      await live(order[0], "2026-12-04T09:00:00Z");
+      await live(order[1], "2026-12-04T09:02:00Z");
+      expect((await messages()).map((row) => [row.direction, row.kind, row.status])).toEqual(expect.arrayContaining([["out", "transfer_own", "transfer"], ["in", "transfer_own", "transfer"]]));
+      expect(await counted()).toEqual(spending);
+      expect(await count("accounting_states")).toBe(0);
+    }
+  });
+
+  it("never pairs two sides on equal amounts alone", async () => {
+    await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
+    await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
+    expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "70.00" }, { type: "income", category: "Money in", amount: "70.00" }]);
+  });
+
+  it("pairs neither side when two texts could each be the other half", async () => {
+    await live(absaDebitToMomo.in, "2026-12-04T09:00:00Z");
+    await live(absaDebitToMomo.in.replace("52100000071", "52100000072").replace("500.00", "600.00").replace("500.00", "600.00"), "2026-12-04T09:01:00Z");
+    await live(absaDebitToMomo.out, "2026-12-04T09:02:00Z");
+    expect((await messages()).every((row) => row.kind === "payment")).toBe(true);
+  });
+
+  it("never pairs two texts from the same account", async () => {
+    await live("GHS 40.00 has been debited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 1,960.00", "2026-12-04T09:00:00Z");
+    await live("GHS 40.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,000.00", "2026-12-04T09:01:00Z");
+    expect((await messages()).every((row) => row.kind === "payment")).toBe(true);
+  });
+
+  it("remembers the name on a proven transfer, so a later single side to that name is the person's own money", async () => {
+    await live(absaToMomo.out, "2026-12-04T09:00:00Z");
+    await live(absaToMomo.in, "2026-12-04T09:01:00Z");
+    expect((await db.query<{ account_names: string }>("select account_names from profiles where id = $1", [OWNER])).rows[0].account_names).toBe("Akua Sample");
+    await db.exec("truncate bank_messages cascade; truncate transactions cascade;");
+    await live("Payment received for GHS 30.00 from AKUA SAMPLE Current Balance: GHS 530.00 . Available Balance: GHS 530.00. Reference: . Transaction ID: 52100000081.", "2026-12-05T10:00:00Z");
+    expect(await messages()).toEqual([expect.objectContaining({ kind: "transfer_own", status: "transfer" })]);
+    expect(await counted()).toEqual([]);
+  });
+
+  it("says once in Chat that the money moved, with the fee, and the earlier side's card goes", async () => {
+    const now = new Date();
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
+    await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    const chat = (await db.query<{ body: string; meta: Record<string, unknown> }>("select body, meta from messages where owner_id = $1 order by created_at", [OWNER])).rows;
+    expect(chat.map((row) => row.body)).toEqual([expect.stringMatching(/^Logged GH₵101\.00/), "Moved GH₵100.00 from Hubtel to MoMo · Your own money, not spending or income. The GH₵1.00 fee counts as spending."]);
+    expect(chat[0].meta.receipts).toBeUndefined();
+    expect(await count("bank_notice_receipts")).toBe(2);
+    expect(await recoverPaymentActivityMentions(settings, OWNER, now)).toBe(0);
   });
 });
 

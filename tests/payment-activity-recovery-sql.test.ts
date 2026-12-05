@@ -36,7 +36,7 @@ beforeAll(async () => {
     create table conversations(id uuid primary key default gen_random_uuid(),owner_id uuid unique references profiles(id));
     create table messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,owner_id uuid,channel text,role text,body text,client_id text,intent text,meta jsonb);
     create unique index msg_client on messages(owner_id,client_id,role) where client_id is not null;
-    create table bank_messages(id uuid primary key,owner_id uuid,channel text,
+    create table bank_messages(id uuid primary key,owner_id uuid,source text not null default 'momo',channel text,
       direction text check(direction in ('in','out')),
       kind text check(kind in ('payment','transfer_own','loan_in','unknown','loan_out','loan_repay','card_hold','hold_settle')),
       status text,amount numeric(12,2),fee numeric(12,2) default 0,currency text default 'GHS',

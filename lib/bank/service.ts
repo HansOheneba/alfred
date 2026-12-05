@@ -13,6 +13,7 @@ import { query, withBankIngestTransaction } from "@/lib/supabase/connection";
 import { createTelegramClient } from "@/lib/telegram/client";
 import { getStudioSettings } from "@/lib/env";
 import { reconcileNewOwnTransfers } from "@/lib/bank/own-transfers";
+import { pairAutomationTransfers } from "@/lib/bank/automation-transfers";
 
 /** The person a forwarding secret belongs to, if it's valid, and whether their texts are only being tested. */
 export async function ownerForToken(settings: SupabaseSettings, token: string): Promise<{ profile: UserProfile; testMode: boolean } | null> {
@@ -53,6 +54,8 @@ export async function ingestBankMessages(
     // A leg the automation already logged may be the other half of this transfer: open it again so the two can pair.
     const reopened = automatic ? await reopenAutomaticPeers(settings, deps, profile.profileId, fresh) : new Map<string, string>();
     const pairedIds = await reconcileNewOwnTransfers(settings, profile, fresh);
+    // Without saved accounts, the automation's texts can still prove both sides of a transfer on their own.
+    if (automatic) for (const id of await pairAutomationTransfers(deps.bank, profile.profileId, fresh.filter((id) => !pairedIds.has(id)))) pairedIds.add(id);
     // Return the committed classification, including a pair recognized when the second leg arrived.
     for (const outcome of result.outcomes) {
       if (!pairedIds.has(outcome.message.id)) continue;

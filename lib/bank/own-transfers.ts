@@ -67,13 +67,13 @@ export type TransferConversationDeps = {
 };
 
 type Bound = { message: BankMessage; movement: CashMovement; account: FinancialAccount };
-const sameMoney = (a: BankMessage, b: BankMessage) => a.currency === b.currency && toMinor(a.amount) > 0 && toMinor(a.amount) === toMinor(b.amount);
+export const sameMoney = (a: BankMessage, b: BankMessage) => a.currency === b.currency && toMinor(a.amount) > 0 && toMinor(a.amount) === toMinor(b.amount);
 /** The credit is what the debit sent: the same amount, or the debit less a fee the sender's text says it took out of it. */
 const sentAmount = (outgoing: BankMessage, incoming: BankMessage) => sameMoney(outgoing, incoming) ||
   outgoing.currency === incoming.currency && toMinor(incoming.amount) > 0 && toMinor(outgoing.fee) > 0 && toMinor(outgoing.amount) - toMinor(outgoing.fee) === toMinor(incoming.amount);
 /** Two texts that could be the two sides of one transfer, in either order. */
-const pairable = (a: BankMessage, b: BankMessage) => a.direction !== b.direction && (a.direction === "out" ? sentAmount(a, b) : sentAmount(b, a));
-const withinWindow = (a: BankMessage, b: BankMessage) => Number.isFinite(Date.parse(a.occurredAt)) && Number.isFinite(Date.parse(b.occurredAt)) && Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= WINDOW_MS;
+export const pairable = (a: BankMessage, b: BankMessage) => a.direction !== b.direction && (a.direction === "out" ? sentAmount(a, b) : sentAmount(b, a));
+export const withinWindow = (a: BankMessage, b: BankMessage) => Number.isFinite(Date.parse(a.occurredAt)) && Number.isFinite(Date.parse(b.occurredAt)) && Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= WINDOW_MS;
 
 function protectedMovement(state: AccountingState, movement: CashMovement, message: BankMessage): boolean {
   return movement.sourceMissing === true || movement.legacyClassification !== null || message.transactionId !== null ||
