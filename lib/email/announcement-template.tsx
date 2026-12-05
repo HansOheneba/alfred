@@ -1,6 +1,6 @@
 import { Link, Text } from "@react-email/components";
 
-import { AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
+import { ALFRED_EMAIL_AVATAR_URL, AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 import type { BatchEmail } from "@/lib/email/resend";
 import type { Update } from "@/lib/whats-new";
 
@@ -57,3 +57,14 @@ export async function announcementEmail({ title, body, updates, appUrl }: { titl
     };
   };
 }
+
+/**
+ * The email as the back office's preview shows it while the team writes: the same drawing, a stop
+ * link that goes nowhere, and Alfred's picture from the page's own address, which its policy allows.
+ */
+export async function announcementPreview({ title, body, updates }: { title: string; body: string; updates?: Update[] }): Promise<string> {
+  const html = await renderEmail(<AnnouncementEmail title={title} body={body} updates={updates} appUrl={PREVIEW_APP_URL} stop="#" />);
+  return html.replaceAll(ALFRED_EMAIL_AVATAR_URL, new URL(ALFRED_EMAIL_AVATAR_URL).pathname);
+}
+
+const PREVIEW_APP_URL = "https://app.alfred.designtechie.com";

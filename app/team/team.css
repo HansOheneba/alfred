@@ -19,7 +19,7 @@
 .team-lead, .team-tabBar { display: none; }
 
 .team-main { display: flex; flex-direction: column; gap: 32px; width: min(880px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 80px; }
-.team-main--feedback, .team-main--usage { width: min(1200px, calc(100% - 40px)); }
+.team-main--feedback, .team-main--usage, .team-main--announcements { width: min(1200px, calc(100% - 40px)); }
 .team-main--usage, .team-main--log { gap: 24px; }
 /* Loading skeletons, in each tab's own layout. */
 .team-skelChip { width: 88px; height: 36px; border-radius: 999px; }
@@ -212,6 +212,28 @@
 
 /* Announcements, from Figma "Web / Team · Announcements": the form card, Send to, the reach line beside Send, and the Sent list. */
 .team-main--announcements { gap: 24px; }
+/* Preview (Figma "… · What's new · Preview"): beside the form, what people will get as it's typed. Chat, Email or Notification. */
+.team-compose { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+.team-preview { display: flex; flex-direction: column; gap: 12px; padding: 16px; position: sticky; top: 24px; }
+.team-previewHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.team-previewHead > h2 { font-size: 14px; line-height: 20px; font-weight: 590; }
+.team-previewTabs :is(button) { padding: 6px 12px; font-size: 13px; }
+.team-previewStage { padding: 20px 16px; border-radius: 12px; background: var(--bg); }
+.team-previewChat { display: flex; align-items: flex-end; gap: 8px; }
+.team-previewAvatar { width: 28px; height: 28px; }
+.team-previewEmail { display: block; width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.team-previewNote { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 20px; background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+.team-previewNoteIcon { width: 32px; height: 32px; }
+.team-previewNote > div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: var(--ink); }
+.team-previewNote p { margin: 0; overflow-wrap: anywhere; }
+.team-previewNote p:first-child { display: flex; gap: 8px; }
+.team-previewNote strong { flex: 1; min-width: 0; font-weight: 590; }
+.team-previewNote small { font-size: 12px; line-height: 16px; color: var(--muted); }
+.team-previewNote p:last-child { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+@media (max-width: 1023px) {
+  .team-compose { grid-template-columns: minmax(0, 1fr); }
+  .team-preview { position: static; }
+}
 .team-announce { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 16px 20px; }
 .team-field { box-sizing: border-box; width: 100%; height: 46px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: -.1px; }
 textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; resize: vertical; }
