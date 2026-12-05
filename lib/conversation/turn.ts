@@ -59,7 +59,7 @@ import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/c
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
 import { repairedAmounts } from "@/lib/finance/repaired-amounts";
 import { withNumeralAmounts } from "@/lib/finance/word-amounts";
-import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
+import type { CategoryRecord, PendingActionRecord, TransactionRecord } from "@/lib/finance/types";
 
 /** What a conversation turn needs, from Telegram or the website. */
 export type TurnDeps = {
@@ -315,19 +315,21 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // A chat reply can't save anything or work out a total, so one that says a payment was or will be
   // saved, or quotes a figure from nowhere, gets one more reading with that pointed out. Only these
   // slips cost the extra call; if the second reading slips too, the reply says so plainly instead.
-  const slip = unread ? null : chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+  const saved = savedRowCheck(read, await ctx.store.listTransactions(ctx.profile.profileId));
+  const slip = unread ? null : chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone), saved);
   if (slip) {
     logInfo("chat_slip", { userId: ctx.profile.profileId, slip });
     const again = await interpretWithContext(request(`${read}\n\n(${SLIP_NOTES[slip]})`));
     if (!again.unread) ({ action, context, cue, unread, lookedUp, found } = again);
-    const still = chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+    const still = chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone), saved);
     // An answer from lookups that still slips is shown as the results themselves further on.
     if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
   asSpend(true);
   // A spend said plainly keeps its whole name: "QA r12 maybe sanity" is saved as that, never cut short.
   if (named?.named) action = withFullName(action, named, zonedYmd(ctx.now, ctx.profile.timezone));
-  seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
+  // Each lookup is traced as its tool and how many records it matched, never the words searched for.
+  seen.actions = [...(found ?? []).map(lookupTrace), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
 
@@ -398,7 +400,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     // Every save shows a Confirm / Cancel card; nothing here writes one straight away.
     parts.push(await perform(item, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort, unread }));
   }
-  return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId));
+  return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId, saved));
 }
 
 /** Stored with "What was the GH₵10.00 for?", so the next message is read as its answer. */
@@ -438,8 +440,8 @@ export const UNCONFIRMED_SAVE = "I didn't save that: nothing was written to your
  * with the reply. A chat, a question or a save that claims one without them is an error, so it's
  * logged and the person hears plainly that nothing was saved.
  */
-export function onlyTrueSaves(reply: TurnReply, actions: FinanceAction[], userId: string): TurnReply {
-  if (reply.kind !== "text" || reply.receipts?.length || !claimsSaved(reply.text)) return reply;
+export function onlyTrueSaves(reply: TurnReply, actions: FinanceAction[], userId: string, saved: SavedRowCheck = () => false): TurnReply {
+  if (reply.kind !== "text" || reply.receipts?.length || !claimsSaved(reply.text) || saved(reply.text)) return reply;
   if (!actions.length || !actions.every((item) => item.type === "chat" || item.type === "clarify" || item.type === "create_transaction")) return reply;
   logError("false_save_claim", new Error(`A ${actions.map((item) => item.type).join("+")} reply said it saved, but no row was written.`));
   logInfo("false_save_claim", { userId });
@@ -477,8 +479,8 @@ function slipSource(read: string, cue: ChatCue, found: { lines: string[] }[] | u
 }
 
 /** How a chat reply in this answer misleads, if it does: talk of saving, or a figure it made up. */
-export function chatSlip(action: InterpretedAction, source: string): Slip | null {
-  const chats = actionsOf(action).flatMap((item) => (item.type === "chat" ? [item.message] : []));
+export function chatSlip(action: InterpretedAction, source: string, saved: SavedRowCheck = () => false): Slip | null {
+  const chats = actionsOf(action).flatMap((item) => (item.type === "chat" && !saved(item.message) ? [item.message] : []));
   // A question with nothing offered has no buttons either, so one that asks for a confirm is the same slip.
   const questions = actionsOf(action).flatMap((item) => (item.type === "clarify" && offeredActions(item.offer).length === 0 ? [item.question] : []));
   if (chats.some(talksOfSaving) || [...chats, ...questions].some(asksForConfirm) || questions.some((question) => talksOfSaving(question) && !asksEitherOr(question))) return "save";
@@ -491,6 +493,28 @@ const MONEY = /(?:GH₵|GHS|US\$|USD|EUR|GBP|NGN|KES|[₵$€£₦])\s?\d[\d,]*(
 /** The amounts of money a reply states; other numbers (a date, a count, "2+2") aren't totals it could get wrong. */
 function moneyFigures(text: string): string[] {
   return text.match(MONEY) ?? [];
+}
+
+/** True when a reply that talks of saving only says that payments already in the records are saved. */
+type SavedRowCheck = (message: string) => boolean;
+
+const OFFER = /\?|\b(?:will|i'll|i will|shall|going to|let me|want me to|should i|can i)\b/i;
+const ASKING = /\?\s*$|^\s*(?:is|was|are|were|did|has|have|does|do|can you)\b|\b(?:don['’]?t|can['’]?t|cannot|do not)\s*see\b/i;
+
+/**
+ * "Yes, it's saved: GH₵3.00 yesterday" is true when a GH₵3.00 payment is in the records, whatever this turn
+ * wrote. It must name the amounts, every one must be a saved payment's, and it can't offer or promise a save.
+ * When the person is telling Alfred about a payment rather than asking, an amount they just gave doesn't count:
+ * that payment is the one that would need saving.
+ */
+function savedRowCheck(read: string, rows: TransactionRecord[]): SavedRowCheck {
+  const kept = new Set(rows.filter((row) => row.status === "active").map((row) => toMinor(row.amount)));
+  const told = ASKING.test(read) ? new Set<number>() : new Set([...amountsSaid(read)].map((amount) => toMinor(amount)));
+  return (message) => {
+    if (OFFER.test(message)) return false;
+    const amounts = moneyFigures(message).map((figure) => toMinor(figure.replace(/[^\d.]/g, "")));
+    return amounts.length > 0 && amounts.every((minor) => kept.has(minor) && !told.has(minor));
+  };
 }
 
 /** The answer without any undo, delete or correction: a message saying plainly it's a spend asks for none. */
@@ -981,6 +1005,12 @@ async function alfredAskedAboutPayment(messages: MessageLog | null | undefined, 
   const replies = (await messages.listRecent(ownerId, 8)).filter((item) => (!excludeClientId || item.clientId !== excludeClientId) && item.role === "assistant").slice(-3);
   const asked = replies.findLastIndex((item) => /^bank:/.test(item.intent ?? "") && item.body.includes("?"));
   return asked !== -1 && replies.slice(asked + 1).every((item) => !item.newTopic && !/^bank:/.test(item.intent ?? "") && !item.paymentNotice);
+}
+
+/** "look_up:transactions:2": a lookup's tool and how many records it matched ("?" when it doesn't say). */
+function lookupTrace(item: { query: string; lines: string[] }): string {
+  const first = item.lines[0] ?? "";
+  return `look_up:${item.query.split(",")[0]}:${/^(\d+) matching\b/.exec(first)?.[1] ?? (NOTHING_FOUND.test(first) ? "0" : "?")}`;
 }
 
 /** A lookup result line that only says nothing matched. */
