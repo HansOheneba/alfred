@@ -36,6 +36,9 @@ import type { FinanceStore } from "@/lib/finance/store";
 import { userFacingError } from "@/lib/telegram/messages";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { clientTurnUpdateId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
+import { zonedYmd } from "@/lib/finance/dates";
+import type { MilestoneNote } from "@/lib/milestones/progress";
+import { postMilestone, stampToday, type CheckinSource } from "@/lib/milestones/store";
 import { logError } from "@/lib/log";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
@@ -89,6 +92,8 @@ export type StudioDeps = {
   sorting?: MovementSorter | null;
   /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
   progress?: Progress | null;
+  /** Stamps today for Milestones; the card to show when it's the first check-in of the day. */
+  checkIn?: ((ownerId: string, timezone: string, now: Date, source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
 export async function handleStudioTurn(input: StudioTurn, deps: StudioDeps): Promise<StudioResult> {
@@ -176,6 +181,7 @@ export async function handleProfileTurn(
     learning: deps.learning ?? null,
     sorting: deps.sorting ?? null,
     progress: stepper(deps.progress),
+    checkIn: deps.checkIn ? (source) => deps.checkIn!(profile.profileId, profile.timezone, now, source) : null,
   };
   const labelling = ingestFor(deps, now);
   ctx.labelPayments = labelling ? proposedLabelApplier(labelling, profile) : null;
@@ -284,8 +290,9 @@ async function answerText(
       receipts: delivery.receipts,
     });
   }
+  const milestone = await milestoneCard(deps, ctx, delivery.milestone);
   const messages =
-    clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+    clientId && deps.messages ? [...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...milestone] : undefined;
   return delivery.kind === "confirm"
     ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages, ...(delivery.buttons ? { choices: chatChoices(delivery.buttons) } : {}) }
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
@@ -343,7 +350,7 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
   const answers = (draft: NonNullable<typeof drafts>[number], index: number) => asked === undefined ? draft.transactionType === "expense" : index === asked;
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
   const name = drafts?.find(answers)?.description ?? "That payment";
-  let said: string, result: { text: string; receipts?: SaveReceipt[]; choices?: ChatChoice[][] };
+  let said: string, result: { text: string; receipts?: SaveReceipt[]; choices?: ChatChoice[][]; milestone?: MilestoneNote };
   if (!pending || !drafts) {
     said = picked.category === ANOTHER_CATEGORY ? "Another category" : picked.category;
     result = { text: "That question is closed. Nothing was saved from it." };
@@ -367,7 +374,8 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId });
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: result.text, channel: "web", clientId, intent: "create_transaction", ledgerChanged: ledgerChanged(), receipts: result.receipts });
   }
-  const messages = clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+  const milestone = await milestoneCard(deps, ctx, result.milestone);
+  const messages = clientId && deps.messages ? [...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...milestone] : undefined;
   return { text: result.text, messages, choices: result.choices ?? [] };
 }
 
@@ -401,6 +409,12 @@ const STALE_CARD = "That question was replaced by a newer one, so nothing was sa
 async function replacedCard(actionId: string, ctx: ActionContext): Promise<boolean> {
   const pending = await ctx.store.getPendingAction(actionId, ctx.profile.profileId);
   return pending ? replacedByNewerCard(pending, await ctx.store.listPendingActions(ctx.profile.profileId)) : false;
+}
+
+/** The Milestones card under Alfred's answer, after a confirmed log earns today. */
+async function milestoneCard(deps: StudioDeps, ctx: ActionContext, note: MilestoneNote | undefined): Promise<ChatMessageRecord[]> {
+  if (!note || !deps.messages) return [];
+  return [await postMilestone(deps.messages, ctx.profile.profileId, zonedYmd(ctx.now, ctx.profile.timezone), note)];
 }
 
 async function answerDecision(
@@ -440,9 +454,10 @@ async function answerDecision(
       receipts: result.receipts,
     });
   }
+  const { buttons, milestone, ...settled } = result;
+  const earned = await milestoneCard(deps, ctx, milestone);
   const messages =
-    clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
-  const { buttons, ...settled } = result;
+    clientId && deps.messages ? [...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...earned] : undefined;
   return { ...settled, messages, ...(buttons ? { choices: chatChoices(buttons) } : {}) };
 }
 
@@ -463,6 +478,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
       return Date.now() * 1000 + sequence;
     },
     messages: createSupabaseMessageLog(settings.supabase),
+    checkIn: (ownerId, timezone, now, source) => stampToday(settings.supabase, ownerId, timezone, now, source),
     voice: createVoice(settings.ai, fetch, settings.supabase),
     bank: bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: createSupabaseLoanStore(settings.supabase),

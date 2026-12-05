@@ -468,3 +468,9 @@
 .alfred-production-chat-logCard > .alfred-production-chat-logDay { color: var(--muted); font-size: 13px; line-height: 18px; }
 .alfred-production-chat-decisionCard:has(.alfred-production-chat-logCard) .alfred-production-chat-decisions { justify-content: center; }
 
+
+/* Milestones: a card across the conversation, under Alfred's answer. */
+.alfred-production-chat-milestone{min-width:0;padding-right:24px}
+@media (max-width:760px){.alfred-production-chat-milestone{padding-right:0}}
+.alfred-app-redesign .alfred-production-chat-milestone{padding-left:36px}
+@media (max-width:760px){.alfred-app-redesign .alfred-production-chat-milestone{padding-left:0}}

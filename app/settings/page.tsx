@@ -10,6 +10,7 @@ import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { loadNewsEmails } from "@/lib/email/news";
+import { loadMilestonesOn } from "@/lib/milestones/store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
 export default function SettingsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
@@ -43,10 +44,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
     );
   }
   // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, newsEmails, cookieStore, { open }] = await Promise.all([
+  const [strength, budgetAlerts, newsEmails, milestones, cookieStore, { open }] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
     loadBudgetAlerts(database, account.userId).catch(() => true),
     loadNewsEmails(database, account.userId).catch(() => true),
+    loadMilestonesOn(database, account.userId).catch(() => true),
     cookies(),
     searchParams,
   ]);
@@ -60,6 +62,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         strength={strength}
         budgetAlerts={budgetAlerts}
         newsEmails={newsEmails}
+        milestones={milestones}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
         // "Different time" on a check-in opens Reminders straight away.
         start={open === "notifications" ? "notifications" : undefined}

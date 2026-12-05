@@ -32,6 +32,8 @@ import { SlidingWindowRateLimiter } from "@/lib/security/rate-limit";
 import type { AccountDirectory } from "@/lib/accounts/directory";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
+import type { MilestoneNote } from "@/lib/milestones/progress";
+import { stampToday, type CheckinSource } from "@/lib/milestones/store";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { createSheetsFinanceStore } from "@/lib/google/finance-store";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
@@ -72,6 +74,8 @@ export type HandlerDeps = {
   bankScreenshot?: ((profile: UserProfile, image: ImageText) => Promise<string | null>) | null;
   createId: () => string;
   createActionId: () => string;
+  /** Stamps today for Milestones when a log they told Alfred is confirmed. */
+  checkIn?: ((ownerId: string, timezone: string, now: Date, source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
 type Actor = {
@@ -385,6 +389,7 @@ function actionContext(
     labelPayments: deps.bank
       ? proposedLabelApplier({ bank: deps.bank, ledger: deps.store as FinanceStore, now: deps.now(), createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }, profile)
       : null,
+    checkIn: deps.checkIn ? (source) => deps.checkIn!(profile.profileId, profile.timezone, deps.now(), source) : null,
   };
 }
 
@@ -462,5 +467,6 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
     bankScreenshot: settings.supabase && bankTextsOn() ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,
     createId: newTransactionId,
     createActionId: newActionId,
+    checkIn: settings.supabase ? (ownerId, timezone, now, source) => stampToday(settings.supabase!, ownerId, timezone, now, source) : null,
   };
 }

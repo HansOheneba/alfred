@@ -9,6 +9,10 @@ import { loadOverview } from "@/lib/web/overview";
 import { setupRows, setupSteps } from "@/lib/web/home-setup";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
+import type { SupabaseSettings } from "@/lib/config";
+import { logError } from "@/lib/log";
+import { loadMilestones, loggedForYouToday } from "@/lib/milestones/store";
+import type { MilestonesHome } from "@/app/dashboard/milestones-card";
 
 type DashboardSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -58,9 +62,12 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
     );
   }
 
+  const milestones = await homeMilestones(account.settings.supabase, account.userId, account.profile.timezone);
+
   return (
     <AppShell current="dashboard" ownerId={account.userId} name={name}>
       <HomeScreen
+        milestones={milestones}
         name={name}
         currency={account.profile.currency}
         today={overview.ledger.today}
@@ -74,4 +81,16 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
       />
     </AppShell>
   );
+}
+
+/** Milestones for Home, or nothing when they're switched off or can't be read; Home never waits on them failing. */
+async function homeMilestones(settings: SupabaseSettings, ownerId: string, timezone: string): Promise<MilestonesHome | null> {
+  const now = new Date();
+  try {
+    const [progress, loggedForYou] = await Promise.all([loadMilestones(settings, ownerId, timezone, now), loggedForYouToday(settings, ownerId, timezone, now)]);
+    return progress ? { progress, loggedForYou } : null;
+  } catch (error) {
+    logError("milestones_home", error);
+    return null;
+  }
 }

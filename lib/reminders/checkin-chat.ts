@@ -24,6 +24,13 @@ export function nothingReply(input: { transactions: TransactionRecord[]; userId:
   return { text: "All right, nothing today." };
 }
 
+const NOTHING_TODAY = /^(?:nothing(?: (?:to log|new|today|spent|to log today|spent today))?|no spending(?: today)?|i (?:didn['’]?t|did not) spend anything(?: today)?|didn['’]?t spend anything(?: today)?)[.!]*$/i;
+
+/** A message that says only that there's nothing to log today, the same as the button. */
+export function saysNothingToday(text: string): boolean {
+  return NOTHING_TODAY.test(text.trim());
+}
+
 /** "this afternoon and this evening" */
 export function laterWords(slots: ReminderKind[]): string {
   const words = slots.map((slot) => WHEN[slot]);
