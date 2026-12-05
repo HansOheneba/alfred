@@ -9,6 +9,12 @@
 .alfred-something-new .bt-picture { align-self:stretch; }
 .alfred-something-new-actions { align-self:stretch; display:flex; gap:12px; }
 .alfred-something-new-actions > .alfred-button { flex:1; min-width:0; border-radius:999px; }
-.alfred-something-new-chat { display:flex; flex-direction:column; gap:12px; margin-top:12px; }
-.alfred-something-new-chat .bt-picture { max-width:340px; }
+/* In Chat the announcement is one card: pill, title, Alfred's words, picture, answers. */
+.alfred-something-new-chat { display:flex; flex-direction:column; align-items:flex-start; gap:12px; width:min(340px,100%); padding:16px; border:1px solid var(--line); border-radius:20px; background:var(--surface); box-sizing:border-box; }
+.alfred-something-new-chat h2 { margin:0; font-size:17px; line-height:22px; font-weight:600; letter-spacing:-.2px; color:var(--ink); }
+.alfred-something-new-chat > p { margin:0; font-size:14px; line-height:20px; letter-spacing:-.1px; color:var(--muted); }
+.alfred-something-new-chat .bt-picture { align-self:stretch; max-width:none; }
 .alfred-something-new-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.alfred-something-new-chat .bt-preview { padding:12px; border-radius:16px; }
+.alfred-something-new-chat .bt-card { padding:12px; border-radius:14px; }
+.alfred-something-new-chat .bt-card-top { gap:10px; }

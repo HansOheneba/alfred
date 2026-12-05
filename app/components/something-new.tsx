@@ -84,8 +84,13 @@ export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose
   );
 }
 
-/** Under Alfred's message in Chat: the picture, then Set it up and Not now until either place has an answer. Not now brings Alfred's reply. */
-export function SomethingNewInChat({ id, open, onAnswered }: { id: AnnouncementId; open: boolean; onAnswered?: () => void }) {
+/** Alfred's message, read without its "Something new:" lead-in, which the card's New pill already says. */
+export function announcementText(text: string): string {
+  return text.replace(/^Something new:\s*/i, "").replace(/^./, (first) => first.toUpperCase());
+}
+
+/** One card in Chat: New, the title, Alfred's message, the picture, then Set it up and Not now until either place has an answer. Not now brings Alfred's reply. */
+export function SomethingNewInChat({ id, text, open, onAnswered }: { id: AnnouncementId; text: string; open: boolean; onAnswered?: () => void }) {
   // Closed by the server once either place has an answer, or here as soon as Not now is saved.
   const [state, setState] = useState<"open" | "busy" | "failed" | "answered">("open");
   const setUp = useSetUp(id);
@@ -97,7 +102,10 @@ export function SomethingNewInChat({ id, open, onAnswered }: { id: AnnouncementI
     if (saved) onAnswered?.();
   };
   return (
-    <div className="alfred-something-new-chat">
+    <section className="alfred-something-new-chat" aria-label={ANNOUNCEMENTS[id].title}>
+      <span className="alfred-something-new-pill">New</span>
+      <h2>{ANNOUNCEMENTS[id].title}</h2>
+      <p>{announcementText(text)}</p>
       {PICTURES[id]}
       {open && state !== "answered" ? (
         <div className="alfred-something-new-chips" role="group" aria-label={ANNOUNCEMENTS[id].title}>
@@ -106,6 +114,6 @@ export function SomethingNewInChat({ id, open, onAnswered }: { id: AnnouncementI
           {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
