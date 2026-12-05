@@ -43,6 +43,8 @@ import { actionsOf, offeredActions, type FinanceAction, type InterpretedAction }
 import type { FinanceStore } from "@/lib/finance/store";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { createLookup } from "@/lib/conversation/lookups";
+import { bankTextsOn } from "@/lib/bank/switch";
+import { setupOffer, type SetupGuide } from "@/lib/onboarding/chat-setup";
 import { actionStep, stepper } from "@/lib/conversation/steps";
 import { rememberedAnswers } from "@/lib/conversation/remembered";
 import { remember } from "@/lib/learning/log";
@@ -75,6 +77,8 @@ export type TurnDeps = {
 /** Alfred's reply to one message, with buttons for Telegram and the intent stored with it. */
 export type TurnReply = Delivery & {
   intent?: string; buttons?: InlineButton[][]; paymentNotice?: ChatMessageRecord["paymentNotice"]; newTopic?: boolean;
+  /** The first card of setting up automated logging in Chat. */
+  setupGuide?: SetupGuide;
   /** The Yes/No card a typed yes or no just answered, so the screen stops showing it as open or as "Not saved". */
   settledActionId?: string;
 };
@@ -876,6 +880,8 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
     return { kind: "text", text: nothingWaiting(turn.cue.attention), intent: "ask_next" };
   }
   if (action.type === "file_movements") return fileMovements(action, turn);
+  // Fixed words and a card, never the model's: the walkthrough itself makes no model calls.
+  if (action.type === "set_up_texts") return { kind: "text", ...setupOffer(ctx.userAgent, bankTextsOn()), intent: "set_up_texts" };
   if (action.type === "answer_confirmation") {
     if (!turn.pending) return { kind: "text", text: "There's nothing waiting for a yes or no right now. What would you like me to do?", intent: "answer_confirmation" };
     const decided = await decidePending({ decision: action.decision, actionId: turn.pending, chatId: null }, ctx);
@@ -925,9 +931,11 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
   const receipts = parts.flatMap((part) => part.receipts ?? []);
+  // Chat shows one card per message, so a Confirm card beside it wins and the setup offer stays as words.
+  const setupGuide = confirm?.kind === "confirm" ? undefined : parts.find((part) => part.setupGuide)?.setupGuide;
   const intent = action.type === "several" ? action.actions.map((item) => intentOf(shownAs(item))).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
-  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
+  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), ...(setupGuide ? { setupGuide } : {}), intent };
 }
 
 /** The model settling a confirmation with a yes, alone or first among several actions. */

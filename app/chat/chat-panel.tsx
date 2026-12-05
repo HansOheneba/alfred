@@ -45,6 +45,7 @@ import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
 import { onLedgerChange } from "@/app/components/ledger-events";
 
 import { SomethingNewInChat } from "@/app/components/something-new";
+import { SetupGuideCard } from "@/app/chat/setup-guide-card";
 import "./chat.css";
 
 type ServerMessage = {
@@ -65,6 +66,7 @@ type ServerMessage = {
   weekly?: ThreadMessage["weekly"];
   announcement?: ThreadMessage["announcement"];
   teamAnnouncement?: ThreadMessage["teamAnnouncement"];
+  setupGuide?: ThreadMessage["setupGuide"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -526,7 +528,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown } } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -553,6 +555,7 @@ export function ChatPanel({
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
             ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
             ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.showMe) } : {}),
+            ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -831,7 +834,9 @@ export function ChatPanel({
   // that one never hands the buttons back to an older card (the server closes it too).
   const lastCard = messages.findLast((message) => message.role === "assistant" && message.actionId);
   const liveActionId = lastCard?.actionId && !lastCard.settled ? lastCard.actionId : null;
-  const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
+  // Setting up automated logging: only the newest card keeps its buttons, and while it waits on one, nothing else is suggested.
+  const liveSetupId = messages.findLast((message) => message.setupGuide)?.id;
+  const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && !(last.setupGuide && last.setupGuide.step !== "done") && text.length === 0;
 
   return (
     <div className="alfred-production-chat">
@@ -859,6 +864,8 @@ export function ChatPanel({
                     ) : message.announcement ? (
                       // A feature announcement is one card: Alfred's words, the picture and the answers together.
                       <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
+                    ) : message.setupGuide ? (
+                      <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
                       <TeamAnnouncementCard title={message.teamAnnouncement.title} text={message.text} showMe={message.teamAnnouncement.showMe} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
@@ -1187,6 +1194,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.announcement ? { announcement: message.announcement } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
+    ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };

@@ -49,6 +49,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.announcement ? { announcement: { id: message.announcement, open: announcementsOpen.has(message.announcement) } } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
+    ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
   };
 }
 
@@ -247,7 +248,8 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
           : null;
     if (!turn) return Response.json({ ok: false, text: "Send a text message." }, { status: 400 });
     // A usual spend tapped on the check-in or its notification always gets a Confirm card.
-    const deps = createStudioDeps(text.success && text.data.ask ? { ...settings, confirmTransactions: "always" } : settings);
+    // The device the message came from: setting up automated logging depends on it.
+    const deps = createStudioDeps({ ...settings, ...(text.success && text.data.ask ? { confirmTransactions: "always" as const } : {}), userAgent: request.headers.get("user-agent") });
     const result = await handleProfileTurn(profile, turn, progress ? { ...deps, progress } : deps);
     if (result.pending) {
       return Response.json({ ok: false, text: result.text, messages: (result.messages ?? []).map((message) => present(message)) }, { status: 409 });

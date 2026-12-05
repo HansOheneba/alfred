@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { bankTextsOn } from "@/lib/bank/switch";
 import { shortcutsGuideFor, showsBalanceTexts } from "@/lib/onboarding/balance-texts";
+import { SETUP_IN_CHAT_COOKIE } from "@/lib/onboarding/chat-setup";
 import { BalanceTextsOnly } from "../balance-texts";
 import "../onboarding.css";
 
@@ -38,5 +39,7 @@ async function SignedInBalanceTexts({ searchParams }: Search) {
   if (!showsBalanceTexts(userAgent, bankTextsOn())) redirect("/settings");
   // The shortcut comes back here with ?linked=1 once it has saved the key; Set it up on Home opens Step 1 with ?start=add.
   const { linked, start } = await searchParams;
+  // Linking from the walkthrough in Chat: Chat moves on by itself once it hears from the shortcut.
+  if (linked === "1" && (await cookies()).has(SETUP_IN_CHAT_COOKIE)) redirect("/chat");
   return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} start={linked === "1" ? "linking" : start === "add" ? "add" : "intro"} />;
 }

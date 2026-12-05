@@ -15,6 +15,28 @@ export type { GuideVersion, TextsPhase };
 /** A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept. */
 const createLink = () => sendJson<{ link: string }>("/api/bank/token", "POST", {}).then((result) => result.link);
 
+/**
+ * Link to my account's address, made once when the shortcut is added so the tap can open Shortcuts
+ * straight away. Each new key replaces the last, so it's made again only after a failure.
+ */
+export function linkMaker(): () => Promise<string> {
+  let made: Promise<string> | null = null;
+  return () => {
+    if (!made) {
+      const next = createLink();
+      made = next;
+      next.catch(() => { if (made === next) made = null; });
+    }
+    return made;
+  };
+}
+
+/** Add the shortcut: this host's iCloud link where it has one, else the file (through Safari from other iPhone browsers). */
+export function openAddShortcut(): void {
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
+}
+
 /** The three things the setup needs, as the checklist names them before and after each is done. */
 const TASKS = [
   { todo: "Add the shortcut", done: "Shortcut added" },
@@ -37,28 +59,17 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
   const [phase, dispatch] = useReducer(textsStep, start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const linkUrl = useRef<Promise<string> | null>(null);
+  const [linkNow] = useState(linkMaker);
 
   const screen = screenOf(phase);
   const at = (id: TextsScreen) => active && screen === id;
   const screenClass = (id: TextsScreen) => (at(id) ? " on" : TEXTS_SCREENS.indexOf(id) < TEXTS_SCREENS.indexOf(screen) ? " off" : "");
   const shown = (id: TextsScreen) => ({ className: `screen bt${screenClass(id)}`, "aria-hidden": !at(id), inert: !at(id) });
 
-  // Made when the shortcut is added, so Link to my account can open Shortcuts straight from the tap.
-  const linkNow = () => {
-    if (!linkUrl.current) {
-      const made = createLink();
-      linkUrl.current = made;
-      made.catch(() => { if (linkUrl.current === made) linkUrl.current = null; });
-    }
-    return linkUrl.current;
-  };
-
   const addShortcut = () => {
     setError("");
     linkNow().catch(() => undefined);
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
+    openAddShortcut();
     window.setTimeout(() => dispatch("add"), 800);
   };
 
@@ -172,7 +183,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
 }
 
 /** The shortcut as the Shortcuts app shows it: Alfred's tile and its name. */
-function ShortcutTile() {
+export function ShortcutTile() {
   return (
     <div className="bt-sheet" aria-hidden="true">
       <span className="bt-app"><Bot size={52} /></span>
@@ -207,7 +218,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
  * Turning on the automation, in a phone. The video in the theme's version starts on Play and loops; tapping it
  * pauses, and the bar under the phone shows and moves its place. With no video yet, only its still shows.
  */
-function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
+export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });

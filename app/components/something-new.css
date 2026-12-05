@@ -18,3 +18,9 @@
 .alfred-something-new-chat .bt-preview { padding:12px; border-radius:16px; }
 .alfred-something-new-chat .bt-card { padding:12px; border-radius:14px; }
 .alfred-something-new-chat .bt-card-top { gap:10px; }
+/* Setting up automated logging in Chat: one card per step, the announcement card's shape with the setup screens' pictures. */
+.alfred-setup-guide[data-step="offer"] > p { color:var(--ink); }
+.alfred-setup-guide .bt-sheet { padding:16px; border-radius:16px; }
+.alfred-setup-guide .bt-sheet b { font-size:17px; line-height:22px; }
+.alfred-setup-guide .bt-player { padding:12px 12px 14px; border-radius:20px; gap:14px; }
+.alfred-setup-guide .bt-phone { height:min(420px,52dvh); }
