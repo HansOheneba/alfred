@@ -18,7 +18,8 @@ import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
 import { MemoryLearningLog } from "@/lib/learning/log";
-import { SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_SWITCHED_OFF, type SetupStep } from "@/lib/onboarding/chat-setup";
+import { SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
+import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
@@ -73,8 +74,67 @@ async function offerInChat() {
     select id, owner_id, 'web', 'assistant', $2, 'set_up_texts', '{"setupGuide":{"step":"offer"}}'::jsonb from public.conversations where owner_id = $1`, [AMA, SETUP_OFFER]);
 }
 
+describe("after Done, waiting to hear from the automation", () => {
+  const log = createSupabaseMessageLog(settings);
+  const DONE = ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"];
+  // Done was tapped on 5 Dec just after 09:00.
+  const DAY_LATER = new Date("2026-12-06T09:01:00Z");
+  const HOURS_LATER = new Date("2026-12-05T20:00:00Z");
+  async function atDone() {
+    await offerInChat();
+    for (const step of ["add", "link", "automation", "done"]) await tap(step);
+  }
+  const loadChat = async (now: Date) => nudgeSetupIfQuiet(log, AMA, await log.listRecent(AMA, 80), now);
+
+  it("says You're all set when the automation's first text arrives, once", async () => {
+    await atDone();
+    await confirmSetupWorking(log, AMA);
+    await confirmSetupWorking(log, AMA);
+    expect((await thread()).slice(-2)).toEqual([DONE, ["assistant", SETUP_WORKING, null]]);
+    // Heard from it, so a day later there's nothing to nudge about.
+    expect(await loadChat(DAY_LATER)).toBe(false);
+    expect((await thread()).at(-1)).toEqual(["assistant", SETUP_WORKING, null]);
+  });
+
+  it("says nothing before Done, so a text mid-walkthrough doesn't claim it's on", async () => {
+    await offerInChat();
+    await tap("add");
+    const before = await thread();
+    await confirmSetupWorking(log, AMA);
+    expect(await thread()).toEqual(before);
+  });
+
+  it("waits a day, then says it may not be on and puts the last step back, once", async () => {
+    await atDone();
+    expect(await loadChat(HOURS_LATER)).toBe(false);
+    expect((await thread()).at(-1)).toEqual(DONE);
+    const network = vi.spyOn(globalThis, "fetch");
+    expect(await loadChat(DAY_LATER)).toBe(true);
+    expect(await loadChat(DAY_LATER)).toBe(false);
+    expect(network).not.toHaveBeenCalled();
+    network.mockRestore();
+    expect((await thread()).slice(-3)).toEqual([
+      DONE,
+      ["assistant", SETUP_QUIET, null],
+      ["assistant", "Last step: turn on the automation", "automation"],
+    ]);
+    // A text that arrives now is for the card they're back on, not the old Done.
+    await confirmSetupWorking(log, AMA);
+    expect((await thread()).at(-1)).toEqual(["assistant", "Last step: turn on the automation", "automation"]);
+  });
+
+  it("lets them tap Done again on the card it put back, and waits again from there", async () => {
+    await atDone();
+    await loadChat(DAY_LATER);
+    expect((await tap("done")).status).toBe(200);
+    expect((await thread()).slice(-2)).toEqual([["user", "Done", null], DONE]);
+    await confirmSetupWorking(log, AMA);
+    expect((await thread()).at(-1)).toEqual(["assistant", SETUP_WORKING, null]);
+  });
+});
+
 describe("moving through the walkthrough in Chat", () => {
-  it("goes from the offer to You're all set with the person's taps and Alfred's cards, asking no model", async () => {
+  it("goes from the offer to Almost there with the person's taps and Alfred's cards, asking no model", async () => {
     await offerInChat();
     const network = vi.spyOn(globalThis, "fetch");
     expect((await tap("add")).status).toBe(200);
@@ -93,7 +153,8 @@ describe("moving through the walkthrough in Chat", () => {
       ["assistant", "You’re linked.", null],
       ["assistant", "Last step: turn on the automation", "automation"],
       ["user", "Done", null],
-      ["assistant", "You’re all set. I’ll log your payments automatically as their texts arrive.", "done"],
+      // Done is only their word for it: Alfred waits to hear from the automation.
+      ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"],
     ]);
   });
 
@@ -201,10 +262,10 @@ describe("each step's card", () => {
     expect(html).toMatch(/<a[^>]*href="shortcuts:\/\/open-shortcut\?name=Send%20to%20Alfred"[^>]*>Open Shortcuts<\/a>/);
   });
 
-  it("done: You're all set and what happens next, with nothing to tap", () => {
+  it("done: Almost there and what happens next, with nothing to tap", () => {
     const html = card("done");
-    expect(html).toContain("<h2>You’re all set</h2>");
-    expect(html).toContain("I’ll log your payments automatically as their texts arrive.");
+    expect(html).toContain("<h2>Almost there</h2>");
+    expect(html).toContain("I’ll know it’s on when your next payment text comes through.");
     expect(html).not.toContain("<button");
   });
 

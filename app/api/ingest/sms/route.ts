@@ -5,6 +5,8 @@ import { deliverBankAutomation } from "@/lib/bank/automation";
 import { LIMITS } from "@/lib/config";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
+import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
+import { confirmSetupWorking } from "@/lib/onboarding/chat-setup";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
@@ -132,12 +134,16 @@ export async function POST(request: Request): Promise<Response> {
       await recordTestReceipt(settings, profile.profileId, receipt);
       return reply({ ok: true, outcome: "test", receipt });
     }
+    // A real text came through the automation, so it's on: the walkthrough waiting at Done can say so.
+    const heardFromAutomation = () => after(() => confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)));
     if (screened.kind === "dropped") {
       logRejected(request, screened.reason);
+      heardFromAutomation();
       return reply({ ok: false, error: "dropped", reason: screened.reason, text: "That isn't a payment text, so Alfred didn't keep it." }, 422);
     }
     const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt });
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
+    heardFromAutomation();
     // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
     return reply({

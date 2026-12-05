@@ -12,6 +12,7 @@ import { openConfirmations } from "@/lib/finance/pending";
 import type { Progress } from "@/lib/conversation/steps";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { logError } from "@/lib/log";
+import { nudgeSetupIfQuiet } from "@/lib/onboarding/chat-setup";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { asksMerchant } from "@/lib/finance/merchants";
 import { createStudioDeps, handleProfileTurn, openChoices } from "@/lib/studio/handle";
@@ -117,7 +118,8 @@ export async function GET(request?: Request): Promise<Response> {
         return { owner, posted };
       })();
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);
-      const history = posted > 0 ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
+      const nudged = await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
+      const history = posted > 0 || nudged ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
       const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
       const offers = owner && history.some((message) => message.budgetOffer)
         ? await chatReadDeadline(openBudgetOffers(owner, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()))
@@ -142,8 +144,14 @@ export async function GET(request?: Request): Promise<Response> {
     const profile = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 8000);
     // A limit offer that's just been earned goes into the conversation before it's read, once per category.
     if (profile && !requestedPayment.length) await chatReadDeadline(postBudgetOffersSafely(profile, settings, createSupabaseMessageLog(settings.supabase)), 3000).catch(() => undefined);
+    const log = createSupabaseMessageLog(settings.supabase);
+    const readRecent = async () => {
+      const first = await chatReadDeadline(log.listRecent(user.id, 80), 8000);
+      const nudged = !requestedPayment.length && await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
+      return nudged ? chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
+    };
     const [recent, paymentEntry] = await Promise.all([
-      chatReadDeadline(createSupabaseMessageLog(settings.supabase).listRecent(user.id, 80), 8000),
+      readRecent(),
       requestedPayment.length ? chatReadDeadline(loadPaymentChatEntry(settings.supabase, user.id, requestedPayment.length === 1 ? requestedPayment[0] : requestedPayment), 8000)
         .catch((error) => { logError("web_chat_payment_entry", error); return { state: "unavailable" } as const; }) : Promise.resolve(null),
     ]);
