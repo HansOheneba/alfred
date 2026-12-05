@@ -8,7 +8,7 @@ export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
  * Each build points at one host, so a host without its own link gets the file instead.
  */
 const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
-  "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/03fe865e6c2549f8a261f4cef8d2f085",
+  "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/e8feb767b61046de9e8cf0786a3de014",
 };
 export function shortcutIcloudUrl(host: string): string | null {
   return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
