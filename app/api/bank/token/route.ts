@@ -1,7 +1,9 @@
+import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
+import { offerSetupAgain } from "@/lib/onboarding/chat-setup";
 import { fail, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
@@ -57,7 +59,9 @@ export async function DELETE(): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
-    await query(owner.settings.supabase, "delete from public.ingest_tokens where owner_id = $1::uuid", [owner.profile.profileId]);
+    const removed = await query(owner.settings.supabase, "delete from public.ingest_tokens where owner_id = $1::uuid returning owner_id", [owner.profile.profileId]);
+    // Alfred offers the setup again in Chat; turning off stands even if that card can't be saved.
+    if (removed.length) await offerSetupAgain(createSupabaseMessageLog(owner.settings.supabase), owner.profile.profileId, "off", new Date()).catch((error) => logError("setup_offer_after_turn_off", error));
     return Response.json({ ok: true });
   } catch (error) {
     logError("ingest_token_delete", error);

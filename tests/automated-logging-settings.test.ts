@@ -53,6 +53,8 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
   });
   afterAll(async () => { vi.unstubAllEnvs(); await db?.close(); });
 
+  /** Alfred's "set it up again" cards in Chat, oldest first. */
+  const setupOffers = async () => (await db.query<{ body: string }>("select body from public.messages where owner_id = $1::uuid and meta->'setupGuide'->>'step' = 'offer' order by created_at", [OWNER])).rows.map((row) => row.body);
   const setUp = async () => {
     const { token, hash } = newIngestToken();
     await db.query("insert into public.ingest_tokens (owner_id, token_hash) values ($1::uuid, $2)", [OWNER, hash]);
@@ -92,11 +94,13 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
     const refused = await link(token);
     expect(refused.status).toBe(401);
     expect(await loadAutomatedLogging(settings, OWNER)).toEqual({ status: "not_linked", lastText: "2026-12-04T10:56:00.000Z" });
+    expect(await setupOffers()).toEqual(["Automated logging is unlinked. I can set it up again with you right here whenever you like."]);
   });
 
   it("Unlink with nothing set up changes nothing", async () => {
     expect((await unlink()).status).toBe(404);
     expect(await loadAutomatedLogging(settings, OWNER)).toEqual({ status: "not_set_up" });
+    expect(await setupOffers()).toEqual([]);
   });
 
   it("Turn off removes the setup and the key with it", async () => {
@@ -105,6 +109,7 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
     expect((await turnOff()).status).toBe(200);
     expect(await loadAutomatedLogging(settings, OWNER)).toEqual({ status: "not_set_up" });
     expect((await link(token)).status).toBe(401);
+    expect(await setupOffers()).toEqual(["Automated logging is off. I can set it up again with you right here whenever you like."]);
   });
 
   it("only the signed-in owner can unlink", async () => {
