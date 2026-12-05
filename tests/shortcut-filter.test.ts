@@ -84,7 +84,7 @@ describe("the built Shortcut", () => {
       // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, go back to Alfred.
       "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "getvalueforkey", "text.match", "exit",
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "gettext", "text.match", "alert",
-      "documentpicker.save", "downloadurl", "openurl", "openurl", "exit",
+      "documentpicker.save", "downloadurl", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
       // A message with text: drop codes and non-payments, mask, post. No text: the empty ping.
@@ -181,11 +181,8 @@ describe("the built Shortcut", () => {
     });
   });
 
-  it("opens Alfred again after linking, with the staging pass in the address only when there is one", () => {
-    const [withPass, without] = built().WFWorkflowActions.filter((item) => id(item) === "openurl").map((item) => item.WFWorkflowActionParameters.WFInput as { Value: { string: string; attachmentsByRange: Record<string, unknown> } });
-    expect(withPass.Value.string).toBe("https://alfred-staging.designtechie.com/onboarding/texts?linked=1&x-vercel-protection-bypass=\ufffc&x-vercel-set-bypass-cookie=true");
-    expect(Object.keys(withPass.Value.attachmentsByRange)).toHaveLength(1);
-    expect(without.Value.string).toBe("https://alfred-staging.designtechie.com/onboarding/texts?linked=1");
+  it("never opens Alfred itself after linking: Shortcuts goes back to the page that ran it", () => {
+    expect(built().WFWorkflowActions.filter((item) => id(item) === "openurl")).toEqual([]);
   });
 
   it("points at another host when asked", () => {

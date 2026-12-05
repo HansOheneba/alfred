@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ALFRED_STAGING_PROJECT_REF, ALFRED_SUPABASE_PROJECT_REF } from "@/lib/config";
 import { linkPayload, readLinkPayload, shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { comeBackTo } from "@/lib/onboarding/balance-texts";
 
 const KEY = "alf_AbC-dEf_0123456789abcdefghijKLMN";
 const PASS = "Zq3t9VbN2mK7xYw4Lr8sPa6Hd1Fg5JcE";
@@ -49,12 +50,19 @@ describe("the account a link is for", () => {
 describe("the Link to my account address", () => {
   it("runs Send to Alfred with the payload as text, every part encoded", () => {
     const url = shortcutLinkUrl({ key: KEY, pass: PASS, account: ACCOUNT });
-    expect(url.startsWith("shortcuts://run-shortcut?name=Send%20to%20Alfred&input=text&text=alfred-link%3A%7B%22key%22%3A%22")).toBe(true);
+    expect(url.startsWith("shortcuts://x-callback-url/run-shortcut?name=Send%20to%20Alfred&input=text&text=alfred-link%3A%7B%22key%22%3A%22")).toBe(true);
     expect(url).not.toMatch(/[{}"\s]/);
     const params = new URL(url).searchParams;
     expect(params.get("name")).toBe("Send to Alfred");
     expect(params.get("input")).toBe("text");
     expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, pass: PASS, account: ACCOUNT });
+  });
+
+  it("comes back to the page that asked, whether the shortcut finished, was cancelled or failed", () => {
+    const back = "https://alfred.example/chat";
+    const params = new URL(comeBackTo(shortcutLinkUrl({ key: KEY, account: ACCOUNT }), back)).searchParams;
+    expect([params.get("x-success"), params.get("x-cancel"), params.get("x-error")]).toEqual([back, back, back]);
+    expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, account: ACCOUNT });
   });
 });
 

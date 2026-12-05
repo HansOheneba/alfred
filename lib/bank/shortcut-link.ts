@@ -45,9 +45,12 @@ export function readLinkPayload(input: string): ShortcutLink | null {
   return typeof pass === "string" && pass ? { key, pass, account } : { key, account };
 }
 
-/** Where "Link to my account" goes: runs the shortcut with the link as its text. */
+/**
+ * Where "Link to my account" goes: runs the shortcut with the link as its text. The x-callback form lets the
+ * page add where Shortcuts comes back to once the shortcut is done (comeBackTo in lib/onboarding/balance-texts).
+ */
 export function shortcutLinkUrl(link: ShortcutLink): string {
-  return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(linkPayload(link))}`;
+  return `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(linkPayload(link))}`;
 }
 
 /**

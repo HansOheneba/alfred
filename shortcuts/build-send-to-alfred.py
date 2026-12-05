@@ -15,7 +15,7 @@ as input (lib/bank/shortcut-link.ts). Then it:
      send this iPhone's payment texts to someone else's account;
   2. saves that dictionary to Shortcuts/Alfred/link.json;
   3. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
-  4. opens Alfred again at /onboarding/texts?linked=1, with the staging pass when there is one.
+  4. stops. Alfred runs it through x-callback-url, so Shortcuts itself goes back to the page that asked.
 
 A Message automation runs it with the text as input. Then it reads the key and pass from
 link.json (and stops if there is none) and:
@@ -171,9 +171,8 @@ def confirm_switch(key: dict, account: dict, link_file: str) -> list[dict]:
 def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
     """Input from "Link to my account": confirm a switch, save the key, pass and account, tell Alfred, go back to Alfred."""
     is_link, json_id, dict_id, key_id, pass_id, account_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid(), uid()
-    linking, has_pass = uid(), uid()
+    linking = uid()
     key, pass_, account = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value"), output(account_id, "Dictionary Value")
-    back = f"{host}/onboarding/texts?linked=1"
     return [
         match(is_link, f"^{LINK_MARKER}", message, case_sensitive=True),
         if_value(linking, output(is_link, "Matches"), True),
@@ -195,12 +194,7 @@ def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
         *confirm_switch(key, account, link_file),
         action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(link_file), WFSaveFileOverwrite=True),
         post(host, key, pass_, link=True),
-        # Staging sits behind Vercel's sign-in; the pass in the address lets Safari through.
-        if_value(has_pass, pass_, True),
-        action("openurl", UUID=uid(), WFInput=tokens(f"{back}&x-vercel-protection-bypass=", pass_, "&x-vercel-set-bypass-cookie=true")),
-        otherwise(has_pass),
-        action("openurl", UUID=uid(), WFInput=text(back)),
-        end_if(has_pass),
+        # No Open URL: Alfred ran this through x-callback-url, so Shortcuts goes back to the page it came from.
         action("exit"),
         end_if(linking),
     ]
