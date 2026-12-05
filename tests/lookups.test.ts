@@ -78,7 +78,7 @@ describe("a question that needs a lookup", () => {
     expect(seen).toHaveLength(2);
     expect(seen[1].lookups?.[0].lines).toContain("Total expense: GH₵282.60");
     expect(result.text).toBe("You spent GH₵282.60 at Shoprite in October.");
-    expect(learning.traces[0].actions).toEqual(["look_up", "chat"]);
+    expect(learning.traces[0].actions).toEqual(["look_up:transactions:2", "chat"]);
   });
 
   it("shows the results plainly when the answer invents a figure", async () => {
