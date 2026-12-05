@@ -220,6 +220,23 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
 .team-sendTo > legend { float: left; padding: 0; font-weight: 590; line-height: 24px; }
 .team-sendTo > legend + * { clear: left; }
 .team-sendTo > .team-field { width: min(360px, 100%); }
+/* Choose people: chips in a search box, and a list below that ticks each email on and off. */
+.team-people { position: relative; width: min(480px, 100%); }
+.team-peopleField { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; height: auto; min-height: 46px; padding: 6px 8px; border-radius: 23px; cursor: text; }
+.team-peopleField:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.team-peopleField > input { flex: 1 1 140px; min-width: 0; height: 32px; padding: 0 8px; border: 0; background: transparent; color: var(--ink); font: inherit; letter-spacing: -.1px; outline: none; }
+.team-peopleField > input::placeholder { color: var(--faint); }
+.team-peopleChip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 510; overflow-wrap: anywhere; }
+.team-peopleChip > button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; color: inherit; }
+.team-peopleChip > button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.team-peopleChip svg { width: 16px; height: 16px; }
+.team-peopleList { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; max-height: 296px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+.team-peopleList > li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--ink); cursor: pointer; }
+.team-peopleList > li[data-active="true"] { background: var(--surface-2); }
+.team-peopleList > li > span:first-of-type { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-peopleCheck { width: 20px; height: 20px; flex: none; color: var(--faint); }
+.team-peopleList > li[aria-selected="true"] .team-peopleCheck { color: var(--accent); }
+.team-peopleDevices { flex: none; color: var(--muted); font-size: 13px; }
 .team-sendRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .team-sendRow > p { flex: 1 0 0; min-width: 0; font-weight: 590; line-height: 24px; opacity: .65; }
 .team-sentRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
@@ -319,7 +336,7 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
   .team-announce { padding: 16px; }
   .team-sendTo > .team-switch { display: flex; align-self: stretch; }
   .team-sendTo > .team-switch > button { flex: 1 1 auto; justify-content: center; padding-inline: 4px; white-space: nowrap; }
-  .team-sendTo > .team-field { width: 100%; }
+  .team-sendTo > .team-field, .team-people { width: 100%; }
   .team-showMe > .team-switch { flex-wrap: wrap; }
   .team-sentRow { flex-direction: column; align-items: flex-start; gap: 2px; }
   .team-sentRow > span { flex-shrink: 1; }
