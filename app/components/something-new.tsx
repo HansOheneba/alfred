@@ -8,7 +8,7 @@ import { buttonClassName } from "@/app/components/button-styles";
 import { sheetDragProps } from "@/app/components/sheet-drag";
 import { BalanceTextsPicture } from "@/app/onboarding/balance-texts";
 import "@/app/onboarding/onboarding.css";
-import { ANNOUNCEMENTS, type AnnouncementAnswer, type AnnouncementId } from "@/lib/announcements/catalog";
+import { ANNOUNCEMENTS, type AnnouncementId } from "@/lib/announcements/catalog";
 import "./something-new.css";
 
 /** Each announcement's picture; both forms show it the same way. */
@@ -21,10 +21,10 @@ const WALKTHROUGH: Record<AnnouncementId, boolean> = {
   "balance-texts": true,
 };
 
-/** Records Set it up or Not now. It goes to the announcement's own endpoint, never to the chat, so Alfred isn't asked anything. */
-export async function sendAnnouncementAnswer(id: AnnouncementId, answer: AnnouncementAnswer, request: typeof fetch = fetch): Promise<boolean> {
+/** Records Set it up. It goes to the announcement's own endpoint, never to the chat, so Alfred isn't asked anything. */
+export async function sendAnnouncementAnswer(id: AnnouncementId, request: typeof fetch = fetch): Promise<boolean> {
   try {
-    const response = await request("/api/announcements/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, answer }) });
+    const response = await request("/api/announcements/answer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, answer: "set_up" }) });
     return response.ok;
   } catch {
     return false;
@@ -35,7 +35,7 @@ export async function sendAnnouncementAnswer(id: AnnouncementId, answer: Announc
 function useSetUp(id: AnnouncementId) {
   const router = useRouter();
   return async () => {
-    await sendAnnouncementAnswer(id, "set_up");
+    await sendAnnouncementAnswer(id);
     router.push(ANNOUNCEMENTS[id].href);
   };
 }
@@ -57,16 +57,18 @@ export function SomethingNewOnHome() {
 export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const setUp = useSetUp(id);
   useEffect(() => {
     const node = ref.current;
     if (node && !node.open) node.showModal();
   }, []);
-  const notNow = () => {
+  /** The walkthrough happens in Chat, so it starts there and Chat opens. */
+  const walkthrough = async () => {
     setBusy(true);
-    void sendAnnouncementAnswer(id, "not_now");
-    onClose();
+    if (await sendAnnouncementAnswer(id) && await sendSetupStep("add")) router.push("/chat");
+    else setBusy(false);
   };
   return (
     <dialog
@@ -82,8 +84,8 @@ export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose
         <h2 id={titleId}>{ANNOUNCEMENTS[id].title}</h2>
         {PICTURES[id]}
         <div className="alfred-something-new-actions">
-          <button type="button" className={buttonClassName({ variant: "secondary" })} disabled={busy} onClick={notNow}>Not now</button>
-          <button type="button" className={buttonClassName({ variant: "primary" })} disabled={busy} onClick={() => { setBusy(true); void setUp(); }}>Set it up</button>
+          {WALKTHROUGH[id] ? <button type="button" className={buttonClassName({ variant: "secondary" })} disabled={busy} onClick={() => void walkthrough()}>Set it up for me</button> : null}
+          <button type="button" className={buttonClassName({ variant: "primary" })} disabled={busy} onClick={() => { setBusy(true); void setUp(); }}>{WALKTHROUGH[id] ? "Set it up in Settings" : "Set it up"}</button>
         </div>
       </div>
     </dialog>
@@ -97,8 +99,8 @@ export function announcementText(text: string): string {
 
 /**
  * One card in Chat: New, the title, Alfred's message, the picture, then the answers until either place has one.
- * Set it up for me starts the walkthrough right here in Chat; Set it up in Settings opens the setup screen;
- * Not now brings Alfred's reply. Each records the answer.
+ * Set it up for me starts the walkthrough right here in Chat; Set it up in Settings opens the setup screen.
+ * Each records the answer.
  */
 export function SomethingNewInChat({ id, text, open, onAnswered }: { id: AnnouncementId; text: string; open: boolean; onAnswered?: () => void }) {
   // Closed by the server once either place has an answer, or here as soon as the answer is saved.
@@ -106,16 +108,9 @@ export function SomethingNewInChat({ id, text, open, onAnswered }: { id: Announc
   const setUp = useSetUp(id);
   const walkthrough = async () => {
     setState("busy");
-    const saved = await sendAnnouncementAnswer(id, "set_up") && await sendSetupStep("add");
+    const saved = await sendAnnouncementAnswer(id) && await sendSetupStep("add");
     setState(saved ? "answered" : "failed");
     // Their Set it up for me and Alfred's first step are in Chat now.
-    if (saved) onAnswered?.();
-  };
-  const notNow = async () => {
-    setState("busy");
-    const saved = await sendAnnouncementAnswer(id, "not_now");
-    setState(saved ? "answered" : "failed");
-    // Their Not now and Alfred's reply are in Chat now.
     if (saved) onAnswered?.();
   };
   return (
@@ -128,7 +123,6 @@ export function SomethingNewInChat({ id, text, open, onAnswered }: { id: Announc
         <div className="alfred-something-new-chips" role="group" aria-label={ANNOUNCEMENTS[id].title}>
           {WALKTHROUGH[id] ? <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void walkthrough()}>Set it up for me</button> : null}
           <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => { setState("busy"); void setUp(); }}>{WALKTHROUGH[id] ? "Set it up in Settings" : "Set it up"}</button>
-          <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void notNow()}>Not now</button>
           {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
         </div>
       ) : null}
