@@ -103,6 +103,7 @@ describe("browser security headers", () => {
     expect(policy).not.toContain("vercel.live");
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("form-action 'self'");
+    expect(policy).toContain("media-src 'self' blob:;");
   });
 
   it("let the Vercel toolbar load on test builds and dev tools work locally", () => {
