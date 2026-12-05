@@ -262,28 +262,28 @@ export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean 
 }
 
 /**
- * The video's file, fetched by the page once it's on screen. On staging every file is behind its sign-in
- * cookie, and iOS loads a video's src without the page's cookies, so the video gets the file from the page.
+ * The video's file, fetched by the page once they tap Play, so opening Chat or a setup screen downloads nothing.
+ * On staging every file is behind its sign-in cookie, and iOS loads a video's src without the page's cookies.
  */
-function useVideoFile(path: string, theme: Theme, shown: boolean): string {
+function useVideoFile(path: string, theme: Theme, wanted: boolean): string {
   const [file, setFile] = useState<string | null>(null);
   useEffect(() => {
     // Only the version the page shows, so a phone downloads one video, not both.
     const onScreen = (document.documentElement.dataset.theme === "dark" ? "dark" : "light") === theme;
-    if (!shown || file || !onScreen) return;
+    if (!wanted || file || !onScreen) return;
     let gone = false;
     fetch(path, { credentials: "same-origin" })
       .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
       .then((blob) => { if (!gone) setFile(URL.createObjectURL(blob)); })
       .catch(() => undefined);
     return () => { gone = true; };
-  }, [path, theme, shown, file]);
+  }, [path, theme, wanted, file]);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file); }, [file]);
   return file ?? path;
 }
 
-function ThemedVideo({ path, theme, shown, ...rest }: { path: string; theme: Theme; shown: boolean } & Omit<ComponentProps<"video">, "src">) {
-  return <video {...rest} src={useVideoFile(path, theme, shown)} />;
+function ThemedVideo({ path, theme, wanted, ...rest }: { path: string; theme: Theme; wanted: boolean } & Omit<ComponentProps<"video">, "src">) {
+  return <video {...rest} src={useVideoFile(path, theme, wanted)} />;
 }
 
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
@@ -291,6 +291,8 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
   const [playing, setPlaying] = useState(false);
   // Until it first plays, the still underneath shows; iOS draws nothing for a video it hasn't loaded.
   const [started, setStarted] = useState(false);
+  // The first Play fetches the file; it starts on its own once it arrives.
+  const [wanted, setWanted] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
   // Both versions are on the page; the other theme's is hidden.
   const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
@@ -302,6 +304,7 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
   const toggle = () => {
     const video = visible();
     if (!video) return;
+    if (!wanted) return setWanted(true);
     if (video.paused) void video.play().catch(() => undefined);
     else video.pause();
   };
@@ -332,12 +335,13 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
             className={`bt-${theme}`}
             path={themed(guide.video!, theme)}
             theme={theme}
-            shown={shown}
+            wanted={wanted}
             style={started ? undefined : { opacity: 0 }}
             muted
             loop
             playsInline
-            preload="metadata"
+            preload={wanted ? "auto" : "none"}
+            autoPlay={wanted}
             aria-label="Turning on the automation in Shortcuts"
             onClick={toggle}
             onPlay={() => { setPlaying(true); setStarted(true); }}
