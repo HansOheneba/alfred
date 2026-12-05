@@ -48,7 +48,6 @@ export type PersonScope = {
   name: string;
   /** Their sign-in email, for the team to act on the account; null if the sign-in is gone. */
   email: string | null;
-  suspended: boolean;
   joined: string;
   lastActive: string | null;
   messages: number;
@@ -149,7 +148,6 @@ export const NAMES = "select id::text, preferred_name as name from public.profil
 
 /** One person's tiles and the day they reached each step: counts and dates only. */
 export const PERSON = `select p.id::text, p.preferred_name as name, u.email, p.created_at as joined,
-    coalesce(u.banned_until > now(), false) as suspended,
     (select max(m.created_at) from public.messages m where m.owner_id = p.id and m.role = 'user') as last_active,
     (select count(*) from public.messages m where m.owner_id = p.id and m.role = 'user' and m.created_at >= $2::timestamptz)::int as messages,
     (select count(*) from public.transactions t where t.user_id = p.id::text and t.status = 'active' and t.created_at >= $2::timestamptz)::int as logged,
@@ -165,7 +163,7 @@ export const PERSON = `select p.id::text, p.preferred_name as name, u.email, p.c
   where p.id = $1::uuid`;
 
 type PersonRow = {
-  id: string; name: string | null; email: string | null; suspended: boolean; joined: Date; last_active: Date | null; messages: number; logged: number;
+  id: string; name: string | null; email: string | null; joined: Date; last_active: Date | null; messages: number; logged: number;
   invited: Date; made_account: Date; finished_setup: Date | null; logged_something: Date | null; came_back: Date | null;
 };
 
@@ -260,7 +258,7 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
   const iso = (at: Date | null) => at?.toISOString() ?? null;
 
   const scope: EveryoneScope | PersonScope = person ? {
-    kind: "person", id: person.id, name: personName(person.name), email: person.email, suspended: person.suspended, joined: person.joined.toISOString(), lastActive: iso(person.last_active),
+    kind: "person", id: person.id, name: personName(person.name), email: person.email, joined: person.joined.toISOString(), lastActive: iso(person.last_active),
     messages: person.messages, logged: person.logged,
     steps: [
       { label: "Invited", at: iso(person.invited) },
