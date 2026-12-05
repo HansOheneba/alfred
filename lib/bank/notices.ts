@@ -157,7 +157,14 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
     const source={direction:candidate.direction,kind:candidate.kind,amount:candidate.amount,fee:candidate.fee,currency:candidate.currency,counterparty:candidate.counterparty,readBy:candidate.readBy,feeTransactionId:candidate.feeTransactionId,principalType:candidate.principalType,principalAmount:candidate.principalAmount,principalCurrency:candidate.principalCurrency};
     const result=await query<{written:boolean}>(settings,`select public.alfred_record_bank_activity_notice($1::uuid,$2::uuid,$3,$4,$5,$6,$7::uuid,$8::boolean,$9::jsonb,$10::jsonb) as written`,
       [ownerId,candidate.id,mention.clientId,mention.body,mention.ledgerChanged,candidate.status,candidate.transactionId,mention.requiresPurpose,candidate.purpose?JSON.stringify(candidate.purpose):null,JSON.stringify(source)]);
-    return result[0]?.written===true;
+    const written=result[0]?.written===true;
+    // A payment it logged shows the same saved card as one told to Alfred, so the record is right there in Chat.
+    if(written&&candidate.transactionId&&!mention.requiresPurpose&&['recorded','matched'].includes(candidate.status))
+      await query(settings,`update public.messages m set meta=coalesce(m.meta,'{}'::jsonb)||jsonb_build_object('receipts',jsonb_build_array(jsonb_build_object(
+          'transactionId',t.transaction_id::text,'item',t.description,'amount',t.amount::text,'currency',t.currency,'category',t.category,'date',t.transaction_date::text)))
+        from public.transactions t where m.owner_id=$1::uuid and m.client_id=$2 and t.owner_id=$1::uuid and t.transaction_id=$3::uuid and t.status='active'`,
+        [ownerId,mention.clientId,candidate.transactionId]).catch(()=>undefined);
+    return written;
   },deadlineAt);
 }
 /** Compatibility export: callers now recover each explicitly enabled direction. */
