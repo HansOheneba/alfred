@@ -7,15 +7,19 @@ import { byEmail, inApp, type Audience, type Channel, type Person, type Reach } 
 import { announcementEmail } from "@/lib/email/announcement-template";
 import { readResendConfig, sendResendBatch, type ResendConfig } from "@/lib/email/resend";
 import type { DataSource } from "@/lib/backoffice/source";
+import { updatesHeadline, type Update } from "@/lib/whats-new";
 
 /**
- * The team's announcements: a title and a message sent from the back office in app (to devices,
- * each person reached also finding it as a card from Alfred in Chat), by email, or both.
+ * The team's posts, sent from the back office in app (to devices, each person reached also finding
+ * it as a card from Alfred in Chat), by email, or both. An announcement is a title and a message;
+ * a What's new is a title and a list of updates, goes to everyone, and stays on the What's new page.
  */
 
-export type Draft = { title: string; body: string; channel: Channel } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; emails: string[] });
+export type Kind = "announcement" | "whats_new";
+/** With updates it's a What's new, and the body is the updates as text. */
+export type Draft = { title: string; body: string; channel: Channel; updates?: Update[] } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; emails: string[] });
 
-export type SentAnnouncement = { id: string; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; sentAt: string };
+export type SentAnnouncement = { id: string; kind: Kind; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; sentAt: string };
 export type SendResult = { people: number; phones: number; delivered: number; emailed: number };
 
 const LIVE = "(s.expires_at is null or s.expires_at > now())";
@@ -51,7 +55,7 @@ export const EMAIL_TO = `select lower(u.email) as email, e.stop_token::text as t
 
 export const PEOPLE_BY_EMAIL = "select id::text, lower(email) as email from auth.users where lower(email) = any($1::text[])";
 
-export const SENT = `select id::text, title, audience, channel, coalesce(target_emails, array_remove(array[target_email], null)) as emails, delivered, emailed, created_at
+export const SENT = `select id::text, kind, title, audience, channel, coalesce(target_emails, array_remove(array[target_email], null)) as emails, delivered, emailed, created_at
   from public.team_announcements order by created_at desc limit 50`;
 
 /** The devices a send goes to. $1 is the audience, $2 the people chosen for "person". */
@@ -59,8 +63,8 @@ export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from 
   where ${LIVE} and case $1::text when 'everyone' then true when 'person' then s.owner_id = any($2::uuid[]) else s.platform = $1::text end
   order by s.created_at`;
 
-export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, channel)
-  values ($1, $2, $3, $4::text[], $5::uuid, $6, $7) returning id::text`;
+export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, channel, kind, updates)
+  values ($1, $2, $3, $4::text[], $5::uuid, $6, $7, $8, $9::jsonb) returning id::text`;
 
 /**
  * One card from Alfred in each reached person's chat. The intent (at most 40 characters) keeps the
@@ -68,7 +72,7 @@ export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title
  * makes a repeat of the same send a no-op.
  */
 export const INSERT_CHAT_CARDS = `insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
-  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_build_object('title', $3::text))
+  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_build_object('title', $3::text) || case when jsonb_array_length($5::jsonb) > 0 then jsonb_build_object('updates', $5::jsonb) else '{}'::jsonb end)
   from public.conversations c where c.owner_id = any($4::uuid[])
   on conflict (owner_id, client_id, role) where client_id is not null do nothing
   returning owner_id`;
@@ -89,8 +93,8 @@ export async function loadPeople(settings: SupabaseSettings): Promise<Person[]> 
 }
 
 export async function loadSent(settings: SupabaseSettings): Promise<SentAnnouncement[]> {
-  const rows = await query<{ id: string; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; created_at: Date }>(settings, SENT);
-  return rows.map((row) => ({ id: row.id, title: row.title, audience: row.audience, channel: row.channel, emails: row.emails, delivered: row.delivered, emailed: row.emailed, sentAt: row.created_at.toISOString() }));
+  const rows = await query<{ id: string; kind: Kind; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; created_at: Date }>(settings, SENT);
+  return rows.map((row) => ({ id: row.id, kind: row.kind, title: row.title, audience: row.audience, channel: row.channel, emails: row.emails, delivered: row.delivered, emailed: row.emailed, sentAt: row.created_at.toISOString() }));
 }
 
 /** Pushes go a few at a time, and stop early enough to answer before the request runs out. */
@@ -129,7 +133,7 @@ type Recipient = { email: string; token: string };
 
 /** Sends the email in batches, each with its own stop link; the count is the emails Resend took. */
 async function emailAll(recipients: Recipient[], draft: Draft, appUrl: string, resend: ResendConfig, fetcher?: typeof fetch): Promise<number> {
-  const email = await announcementEmail({ title: draft.title, body: draft.body, appUrl });
+  const email = await announcementEmail({ title: draft.title, body: draft.body, updates: draft.updates, appUrl });
   let emailed = 0;
   for (let start = 0; start < recipients.length; start += EMAIL_BATCH) {
     const batch = recipients.slice(start, start + EMAIL_BATCH).map((person) => email(person.email, person.token));
@@ -149,6 +153,7 @@ async function emailAll(recipients: Recipient[], draft: Draft, appUrl: string, r
 export const sendAnnouncement = (source: DataSource, draft: Draft, options: SendOptions = {}) =>
   teamAction<SendResult>("team_announce", source, async (memberId, { settings, appUrl }) => {
     const app = inApp(draft.channel), mail = byEmail(draft.channel);
+    const kind: Kind = draft.updates?.length ? "whats_new" : "announcement";
     const config = !app ? null : options.config === undefined ? (process.env.ALFRED_PUSH_DELIVERY_ENABLED === "true" ? pushConfiguration().config : null) : options.config;
     if (app && !config) return { refused: "Phone notifications aren’t switched on here." };
     const resend = !mail ? null : options.resend === undefined ? readResendConfig() : options.resend;
@@ -165,10 +170,10 @@ export const sendAnnouncement = (source: DataSource, draft: Draft, options: Send
     if (mail) await query(settings, EMAIL_ROWS, [draft.audience, chosen]);
     const recipients = mail ? await query<Recipient>(settings, EMAIL_TO, [draft.audience, chosen]) : [];
     if (!phones.length && !(app && chosen) && !recipients.length) return { refused: mail && !app ? "No one to email yet." : "No devices to send to yet." };
-    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, emails, memberId, phones.length, draft.channel]))[0].id;
+    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, emails, memberId, phones.length, draft.channel, kind, JSON.stringify(draft.updates ?? [])]))[0].id;
     const owners = app ? chosen ?? [...new Set(phones.map((phone) => phone.owner_id))] : [];
-    const people = owners.length ? (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners])).length : 0;
-    const push = { id, title: draft.title, text: draft.body };
+    const people = owners.length ? (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners, JSON.stringify(draft.updates ?? [])])).length : 0;
+    const push = { id, title: draft.title, text: draft.updates?.length ? updatesHeadline(draft.updates) : draft.body };
     const [delivered, emailed] = await Promise.all([
       config && phones.length ? pushAll(settings, phones, (phone) => sendAnnouncementPush(phone.subscription, config, push, options.fetcher), {
         concurrency: options.concurrency ?? PUSH_CONCURRENCY, budgetMs: options.budgetMs ?? PUSH_BUDGET_MS, clock: options.clock ?? Date.now,
@@ -178,6 +183,6 @@ export const sendAnnouncement = (source: DataSource, draft: Draft, options: Send
     await query(settings, FINISH_ANNOUNCEMENT, [id, people, delivered, emailed]);
     return {
       value: { people, phones: phones.length, delivered, emailed },
-      log: { kind: "announced", title: draft.title, audience: draft.audience, channel: draft.channel, emails: emails ?? [], delivered, emailed },
+      log: { kind: "announced", post: kind, title: draft.title, audience: draft.audience, channel: draft.channel, emails: emails ?? [], delivered, emailed },
     };
   });

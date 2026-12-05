@@ -523,7 +523,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown } } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown } } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -548,7 +548,7 @@ export function ChatPanel({
             ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
-            ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.gotIt) } : {}),
+            ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -851,7 +851,7 @@ export function ChatPanel({
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
                     ) : message.teamAnnouncement ? (
-                      <TeamAnnouncementCard id={message.id} title={message.teamAnnouncement.title} text={message.text} gotIt={message.teamAnnouncement.gotIt} onGotIt={refreshThread} />
+                      <TeamAnnouncementCard id={message.id} title={message.teamAnnouncement.title} text={message.text} updates={message.teamAnnouncement.updates} gotIt={message.teamAnnouncement.gotIt} onGotIt={refreshThread} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.

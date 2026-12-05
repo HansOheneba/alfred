@@ -1,3 +1,4 @@
+import { readUpdates, type Update } from "@/lib/whats-new";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
@@ -35,16 +36,18 @@ export type ChatMessageRecord = {
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
   /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
   weekly?: WeeklyNote;
-  /** An announcement the team sent from the back office: its title over the message, in a card. */
+  /** A post the team sent from the back office: an announcement or a What's new, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
 };
 
-/** gotIt once they've tapped Got it, so the button goes. */
-export type TeamAnnouncementNote = { title: string; gotIt?: true };
+/** gotIt once they've tapped Got it, so the button goes; updates when it's a What's new. */
+export type TeamAnnouncementNote = { title: string; gotIt?: true; updates?: Update[] };
 
-/** A team announcement read back from a stored message. */
-export function teamAnnouncementNote(title: string, gotIt: unknown): TeamAnnouncementNote {
-  return gotIt === true ? { title, gotIt } : { title };
+/** A team post read back from a stored message's meta, or nothing if it isn't one. */
+export function teamAnnouncementNote(meta: { title?: unknown; gotIt?: unknown; updates?: unknown } | undefined): TeamAnnouncementNote | undefined {
+  if (typeof meta?.title !== "string") return undefined;
+  const updates = readUpdates(meta.updates);
+  return { title: meta.title, ...(meta.gotIt === true ? { gotIt: true as const } : {}), ...(updates.length ? { updates } : {}) };
 }
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };
