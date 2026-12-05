@@ -15,7 +15,7 @@ const SECTIONS: LegalSection[] = [
         <li><b>Your account.</b> Your email address, and your password if you set one. If you sign in with Google, the name and email on your Google account.</li>
         <li><b>What you tell Alfred when you start.</b> Your name, currency and time zone, roughly what you earn, where you keep your money and what you’re saving for.</li>
         <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, investments, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
-        <li><b>Your reminders and notifications.</b> When you want check-ins, and the devices you turn notifications on for.</li>
+        <li><b>Your reminders and notifications.</b> When you want check-ins, the devices you turn notifications on for, and whether you get news emails. Now and then the team sends news about Alfred, in Chat, by email, or as a notification if you’ve turned those on.</li>
         <li><b>Feedback you send.</b> What you write, up to three screenshots, and which browser you used.</li>
         <li><b>When you agreed to these pages.</b> The day you made your account and which version of this page and the Terms you agreed to.</li>
         <li><b>The waitlist.</b> If you join it, your email and the day you joined.</li>
@@ -42,7 +42,7 @@ const SECTIONS: LegalSection[] = [
           <li><b>Supabase</b> stores your account and everything in it, in Ireland.</li>
           <li><b>Vercel</b> runs the app, in Ireland.</li>
           <li><b>Anthropic</b>, in the USA. Its AI model, Claude, reads your messages and photos to write Alfred’s replies.</li>
-          <li><b>Resend</b>, a US company, sends Alfred’s emails: sign-in codes, invites, and your feedback to our team.</li>
+          <li><b>Resend</b>, a US company, sends Alfred’s emails: sign-in codes, invites, news about Alfred, and your feedback to our team.</li>
           <li><b>Google</b>, only if you sign in with Google. It tells us your name and email.</li>
           <li><b>Your phone or browser’s notification service</b>, only if you turn notifications on. Notifications never include amounts or what you bought.</li>
         </ul>
@@ -72,6 +72,7 @@ const SECTIONS: LegalSection[] = [
       <ul>
         <li><b>Download your data</b> from Settings: everything above, as spreadsheets.</li>
         <li><b>Change your details</b>, like your name, email, password or currency, in Settings.</li>
+        <li><b>Stop news emails</b> with the link at the bottom of any of them, or in Settings under Notifications.</li>
         <li><b>Delete your data</b> from Settings. Every payment, budget, investment and chat goes for good. Your account and settings stay, so you can start fresh.</li>
         <li><b>Close your account</b> from your profile in Settings. Your account and everything in it go for good.</li>
         <li><b>Ask us anything</b> about your data, or come off the waitlist, by emailing <ContactLink />. We’ll reply within 30 days.</li>

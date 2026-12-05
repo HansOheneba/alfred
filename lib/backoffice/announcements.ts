@@ -3,18 +3,20 @@ import { logError } from "@/lib/log";
 import { PushFailure, pushConfiguration, sendAnnouncementPush, type PushConfiguration, type PushFetcher, type PushSubscriptionRecord } from "@/lib/notifications/push";
 import { query } from "@/lib/supabase/connection";
 import { teamAction } from "@/lib/backoffice/team-action";
-import { isShowMePage, type Audience, type Person, type Reach, type ShowMe } from "@/lib/backoffice/audience";
+import { byEmail, inApp, type Audience, type Channel, type Person, type Reach } from "@/lib/backoffice/audience";
+import { announcementEmail } from "@/lib/email/announcement-template";
+import { readResendConfig, sendResendBatch, type ResendConfig } from "@/lib/email/resend";
 import type { DataSource } from "@/lib/backoffice/source";
 
 /**
- * The team's announcements: a title and a message sent from the back office to
- * devices, each person reached also finding it as a card from Alfred in Chat.
+ * The team's announcements: a title and a message sent from the back office in app (to devices,
+ * each person reached also finding it as a card from Alfred in Chat), by email, or both.
  */
 
-export type Draft = { title: string; body: string; showMe?: ShowMe } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; emails: string[] });
+export type Draft = { title: string; body: string; channel: Channel } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; emails: string[] });
 
-export type SentAnnouncement = { id: string; title: string; audience: Audience; emails: string[]; delivered: number; sentAt: string };
-export type SendResult = { people: number; phones: number; delivered: number };
+export type SentAnnouncement = { id: string; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; sentAt: string };
+export type SendResult = { people: number; phones: number; delivered: number; emailed: number };
 
 const LIVE = "(s.expires_at is null or s.expires_at > now())";
 
@@ -23,13 +25,33 @@ export const REACH = `select count(*)::int as everyone,
     count(*) filter (where s.platform = 'android')::int as android
   from public.push_subscriptions s where ${LIVE}`;
 
-/** Everyone with an account, for Choose people, with their live devices. */
-export const PEOPLE = `select lower(u.email) as email, (select count(*)::int from public.push_subscriptions s where s.owner_id = u.id and ${LIVE}) as devices
+/** Whether someone gets the team's news by email: on unless they turned it off. */
+const NEWS = "coalesce((select e.news from public.email_preferences e where e.owner_id = u.id), true)";
+const HAS_PLATFORM = (platform: string) => `exists (select 1 from public.push_subscriptions s where s.owner_id = u.id and ${LIVE} and s.platform = ${platform})`;
+
+/** The emails each choice reaches: accounts with news emails on, and for iPhone or Android, a live device of that kind. */
+export const EMAIL_REACH = `select count(*)::int as everyone,
+    count(*) filter (where ${HAS_PLATFORM("'iphone'")})::int as iphone,
+    count(*) filter (where ${HAS_PLATFORM("'android'")})::int as android
+  from auth.users u join public.profiles p on p.id = u.id where u.email is not null and ${NEWS}`;
+
+/** Everyone with an account, for Choose people, with their live devices and whether they get news emails. */
+export const PEOPLE = `select lower(u.email) as email, (select count(*)::int from public.push_subscriptions s where s.owner_id = u.id and ${LIVE}) as devices, ${NEWS} as news
   from auth.users u where u.email is not null order by lower(u.email) limit 5000`;
+
+/** Who an email send could go to. $1 is the audience, $2 the people chosen for "person". */
+const EMAIL_AUDIENCE = `u.email is not null and case $1::text when 'everyone' then true when 'person' then u.id = any($2::uuid[]) else ${HAS_PLATFORM("$1::text")} end`;
+/** Each of them gets a stop link, so each needs a row; one they already have is left alone. */
+export const EMAIL_ROWS = `insert into public.email_preferences (owner_id)
+  select u.id from auth.users u join public.profiles p on p.id = u.id where ${EMAIL_AUDIENCE}
+  on conflict (owner_id) do nothing`;
+export const EMAIL_TO = `select lower(u.email) as email, e.stop_token::text as token
+  from auth.users u join public.email_preferences e on e.owner_id = u.id
+  where ${EMAIL_AUDIENCE} and e.news order by lower(u.email)`;
 
 export const PEOPLE_BY_EMAIL = "select id::text, lower(email) as email from auth.users where lower(email) = any($1::text[])";
 
-export const SENT = `select id::text, title, audience, coalesce(target_emails, array_remove(array[target_email], null)) as emails, delivered, created_at
+export const SENT = `select id::text, title, audience, channel, coalesce(target_emails, array_remove(array[target_email], null)) as emails, delivered, emailed, created_at
   from public.team_announcements order by created_at desc limit 50`;
 
 /** The devices a send goes to. $1 is the audience, $2 the people chosen for "person". */
@@ -37,7 +59,7 @@ export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from 
   where ${LIVE} and case $1::text when 'everyone' then true when 'person' then s.owner_id = any($2::uuid[]) else s.platform = $1::text end
   order by s.created_at`;
 
-export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, show_me)
+export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, channel)
   values ($1, $2, $3, $4::text[], $5::uuid, $6, $7) returning id::text`;
 
 /**
@@ -46,17 +68,20 @@ export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title
  * makes a repeat of the same send a no-op.
  */
 export const INSERT_CHAT_CARDS = `insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
-  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_strip_nulls(jsonb_build_object('title', $3::text, 'showMe', $5::text)))
+  select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_build_object('title', $3::text))
   from public.conversations c where c.owner_id = any($4::uuid[])
   on conflict (owner_id, client_id, role) where client_id is not null do nothing
   returning owner_id`;
 
-export const FINISH_ANNOUNCEMENT = "update public.team_announcements set people = $2, delivered = $3 where id = $1::uuid";
+export const FINISH_ANNOUNCEMENT = "update public.team_announcements set people = $2, delivered = $3, emailed = $4 where id = $1::uuid";
 export const FORGET_PHONE = "delete from public.push_subscriptions where id = $1::uuid";
 
+type Counts = { everyone: number; iphone: number; android: number };
+const counts = (row: Counts | undefined): Counts => ({ everyone: row?.everyone ?? 0, iphone: row?.iphone ?? 0, android: row?.android ?? 0 });
+
 export async function loadReach(settings: SupabaseSettings): Promise<Reach> {
-  const row = (await query<Reach>(settings, REACH))[0];
-  return { everyone: row?.everyone ?? 0, iphone: row?.iphone ?? 0, android: row?.android ?? 0 };
+  const [devices, emails] = await Promise.all([query<Counts>(settings, REACH), query<Counts>(settings, EMAIL_REACH)]);
+  return { devices: counts(devices[0]), emails: counts(emails[0]) };
 }
 
 export async function loadPeople(settings: SupabaseSettings): Promise<Person[]> {
@@ -64,12 +89,12 @@ export async function loadPeople(settings: SupabaseSettings): Promise<Person[]> 
 }
 
 export async function loadSent(settings: SupabaseSettings): Promise<SentAnnouncement[]> {
-  const rows = await query<{ id: string; title: string; audience: Audience; emails: string[]; delivered: number; created_at: Date }>(settings, SENT);
-  return rows.map((row) => ({ id: row.id, title: row.title, audience: row.audience, emails: row.emails, delivered: row.delivered, sentAt: row.created_at.toISOString() }));
+  const rows = await query<{ id: string; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; created_at: Date }>(settings, SENT);
+  return rows.map((row) => ({ id: row.id, title: row.title, audience: row.audience, channel: row.channel, emails: row.emails, delivered: row.delivered, emailed: row.emailed, sentAt: row.created_at.toISOString() }));
 }
 
 /** Pushes go a few at a time, and stop early enough to answer before the request runs out. */
-export type SendOptions = { fetcher?: PushFetcher; config?: PushConfiguration | null; concurrency?: number; budgetMs?: number; clock?: () => number };
+export type SendOptions = { fetcher?: PushFetcher; config?: PushConfiguration | null; concurrency?: number; budgetMs?: number; clock?: () => number; resend?: ResendConfig | null; emailFetch?: typeof fetch };
 export const PUSH_CONCURRENCY = 10;
 export const PUSH_BUDGET_MS = 40_000;
 /** A send waits at most this long for one push (sendAnnouncementPush gives up at 15s), so it starts none after the budget less this. */
@@ -97,15 +122,37 @@ async function pushAll(settings: SupabaseSettings, phones: Phone[], send: (phone
   return delivered;
 }
 
+/** Resend takes up to 100 emails in one request. */
+export const EMAIL_BATCH = 100;
+
+type Recipient = { email: string; token: string };
+
+/** Sends the email in batches, each with its own stop link; the count is the emails Resend took. */
+async function emailAll(recipients: Recipient[], draft: Draft, appUrl: string, resend: ResendConfig, fetcher?: typeof fetch): Promise<number> {
+  const email = await announcementEmail({ title: draft.title, body: draft.body, appUrl });
+  let emailed = 0;
+  for (let start = 0; start < recipients.length; start += EMAIL_BATCH) {
+    const batch = recipients.slice(start, start + EMAIL_BATCH).map((person) => email(person.email, person.token));
+    const sent = await sendResendBatch(resend, batch, fetcher);
+    if (sent.ok) emailed += batch.length;
+    else logError("team_announcement_email", new Error(sent.message));
+  }
+  return emailed;
+}
+
 /**
- * Sends an announcement on the database the page shows: the row first, then the chat cards, then
- * the pushes, so a tap on the notification opens a chat that already has it. Chosen people get the
- * card even with no device.
+ * Sends an announcement on the database the page shows. In app: the row first, then the chat
+ * cards, then the pushes, so a tap on the notification opens a chat that already has it; chosen
+ * people get the card even with no device. By email: to everyone the choice covers who hasn't
+ * turned news emails off.
  */
 export const sendAnnouncement = (source: DataSource, draft: Draft, options: SendOptions = {}) =>
-  teamAction<SendResult>("team_announce", source, async (memberId, { settings }) => {
-    const config = options.config === undefined ? (process.env.ALFRED_PUSH_DELIVERY_ENABLED === "true" ? pushConfiguration().config : null) : options.config;
-    if (!config) return { refused: "Phone notifications aren’t switched on here." };
+  teamAction<SendResult>("team_announce", source, async (memberId, { settings, appUrl }) => {
+    const app = inApp(draft.channel), mail = byEmail(draft.channel);
+    const config = !app ? null : options.config === undefined ? (process.env.ALFRED_PUSH_DELIVERY_ENABLED === "true" ? pushConfiguration().config : null) : options.config;
+    if (app && !config) return { refused: "Phone notifications aren’t switched on here." };
+    const resend = !mail ? null : options.resend === undefined ? readResendConfig() : options.resend;
+    if (mail && !resend) return { refused: "Email isn’t set up here." };
     const emails = draft.audience === "person" ? [...new Set(draft.emails)] : null;
     let chosen: string[] | null = null;
     if (emails) {
@@ -114,19 +161,23 @@ export const sendAnnouncement = (source: DataSource, draft: Draft, options: Send
       if (missing) return { refused: `There’s no account for ${missing}.` };
       chosen = found.map((person) => person.id);
     }
-    const phones = await query<Phone>(settings, PHONES, [draft.audience, chosen]);
-    if (!phones.length && !chosen) return { refused: "No devices to send to yet." };
-    const showMe = isShowMePage(draft.showMe) ? draft.showMe : null;
-    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, emails, memberId, phones.length, showMe]))[0].id;
-    const owners = chosen ?? [...new Set(phones.map((phone) => phone.owner_id))];
-    const people = (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners, showMe])).length;
+    const phones = app ? await query<Phone>(settings, PHONES, [draft.audience, chosen]) : [];
+    if (mail) await query(settings, EMAIL_ROWS, [draft.audience, chosen]);
+    const recipients = mail ? await query<Recipient>(settings, EMAIL_TO, [draft.audience, chosen]) : [];
+    if (!phones.length && !(app && chosen) && !recipients.length) return { refused: mail && !app ? "No one to email yet." : "No devices to send to yet." };
+    const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, emails, memberId, phones.length, draft.channel]))[0].id;
+    const owners = app ? chosen ?? [...new Set(phones.map((phone) => phone.owner_id))] : [];
+    const people = owners.length ? (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners])).length : 0;
     const push = { id, title: draft.title, text: draft.body };
-    const delivered = await pushAll(settings, phones, (phone) => sendAnnouncementPush(phone.subscription, config, push, options.fetcher), {
-      concurrency: options.concurrency ?? PUSH_CONCURRENCY, budgetMs: options.budgetMs ?? PUSH_BUDGET_MS, clock: options.clock ?? Date.now,
-    });
-    await query(settings, FINISH_ANNOUNCEMENT, [id, people, delivered]);
+    const [delivered, emailed] = await Promise.all([
+      config && phones.length ? pushAll(settings, phones, (phone) => sendAnnouncementPush(phone.subscription, config, push, options.fetcher), {
+        concurrency: options.concurrency ?? PUSH_CONCURRENCY, budgetMs: options.budgetMs ?? PUSH_BUDGET_MS, clock: options.clock ?? Date.now,
+      }) : Promise.resolve(0),
+      resend && recipients.length ? emailAll(recipients, draft, appUrl, resend, options.emailFetch) : Promise.resolve(0),
+    ]);
+    await query(settings, FINISH_ANNOUNCEMENT, [id, people, delivered, emailed]);
     return {
-      value: { people, phones: phones.length, delivered },
-      log: { kind: "announced", title: draft.title, audience: draft.audience, emails: emails ?? [], delivered },
+      value: { people, phones: phones.length, delivered, emailed },
+      log: { kind: "announced", title: draft.title, audience: draft.audience, channel: draft.channel, emails: emails ?? [], delivered, emailed },
     };
   });

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { sendAnnouncement } from "@/lib/backoffice/announcements";
-import { BODY_MAX, PEOPLE_MAX, SHOW_ME, TITLE_MAX } from "@/lib/backoffice/audience";
+import { BODY_MAX, CHANNELS, PEOPLE_MAX, TITLE_MAX } from "@/lib/backoffice/audience";
 import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { DATA_SOURCES } from "@/lib/backoffice/sources";
 import * as team from "@/lib/backoffice/team-action";
@@ -97,11 +97,11 @@ export async function setMonthlyLimit(from: unknown, usd: unknown): Promise<Acti
   return parsed.success ? done(team.setMonthlyLimit(...parsed.data)) : invalid;
 }
 
-/** What the team typed in New announcement. Choose people needs at least one email. */
+/** What the team typed in New announcement, and how it goes out. Choose people needs at least one email. */
 const draft = z.discriminatedUnion("audience", [
   z.object({ audience: z.enum(["everyone", "iphone", "android"]) }),
   z.object({ audience: z.literal("person"), emails: z.array(typedEmail).min(1).max(PEOPLE_MAX) }),
-]).and(z.object({ title: z.string().trim().min(1).max(TITLE_MAX), body: z.string().trim().min(1).max(BODY_MAX), showMe: z.enum(SHOW_ME).default("nothing") }));
+]).and(z.object({ title: z.string().trim().min(1).max(TITLE_MAX), body: z.string().trim().min(1).max(BODY_MAX), channel: z.enum(CHANNELS) }));
 
 export async function announce(from: unknown, value: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, draft]).safeParse([from, value]);

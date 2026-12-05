@@ -1,5 +1,5 @@
 import { isDataSource, type DataSource } from "@/lib/backoffice/source";
-import { AUDIENCES, type Audience } from "@/lib/backoffice/audience";
+import { AUDIENCES, CHANNELS, type Audience, type Channel } from "@/lib/backoffice/audience";
 import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 
 /** Who on the team did what, one row per change. */
@@ -27,7 +27,7 @@ export type TeamLogWrite =
   /** The person who sent the feedback was emailed that it was seen or fixed. */
   | { kind: "feedback_emailed"; name: string; status: "seen" | "done" }
   /** An announcement sent from the back office; emails are the people chosen, delivered the devices the push service took. */
-  | { kind: "announced"; title: string; audience: Audience; emails: string[]; delivered: number };
+  | { kind: "announced"; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number };
 
 const ANNOUNCED_TO: Record<Exclude<Audience, "person">, string> = { everyone: "everyone", iphone: "iPhones", android: "Android phones" };
 
@@ -52,7 +52,10 @@ export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kin
   declined_many: (entry) => `declined ${people(entry.emails.length)}`,
   invited: (entry) => `sent an invite to ${entry.email}`,
   feedback_emailed: (entry) => `emailed ${entry.name} that their report was ${entry.status === "seen" ? "seen" : "fixed"}`,
-  announced: (entry) => `sent “${entry.title}” to ${entry.audience !== "person" ? ANNOUNCED_TO[entry.audience] : entry.emails.length === 1 ? entry.emails[0] : people(entry.emails.length)}`,
+  announced: (entry) => {
+    const to = entry.audience !== "person" ? ANNOUNCED_TO[entry.audience] : entry.emails.length === 1 ? entry.emails[0] : people(entry.emails.length);
+    return entry.channel === "email" ? `emailed “${entry.title}” to ${to}` : `sent “${entry.title}” to ${to}${entry.channel === "both" ? ", in app and by email" : ""}`;
+  },
 };
 
 export function sentence(entry: TeamLogWrite): string {
@@ -93,7 +96,7 @@ function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; 
     case "changed_limit":
       return { kind: write.kind, subject: `$${formatLimit(write.usd)}`, detail: { usd: write.usd } };
     case "announced":
-      return { kind: write.kind, subject: write.title, detail: { audience: write.audience, delivered: write.delivered, ...(write.emails.length ? { emails: write.emails } : {}) } };
+      return { kind: write.kind, subject: write.title, detail: { audience: write.audience, channel: write.channel, delivered: write.delivered, emailed: write.emailed, ...(write.emails.length ? { emails: write.emails } : {}) } };
   }
 }
 
@@ -131,7 +134,7 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
       return typeof detail.usd === "number" ? { ...base, kind: row.kind, usd: detail.usd } : null;
     case "announced":
       return typeof detail.audience === "string" && (AUDIENCES as readonly string[]).includes(detail.audience) && typeof detail.delivered === "number"
-        ? { ...base, kind: row.kind, title: row.subject, audience: detail.audience as Audience, emails: isStrings(detail.emails) ? detail.emails : typeof detail.email === "string" ? [detail.email] : [], delivered: detail.delivered }
+        ? { ...base, kind: row.kind, title: row.subject, audience: detail.audience as Audience, channel: typeof detail.channel === "string" && (CHANNELS as readonly string[]).includes(detail.channel) ? detail.channel as Channel : "app", emailed: typeof detail.emailed === "number" ? detail.emailed : 0, emails: isStrings(detail.emails) ? detail.emails : typeof detail.email === "string" ? [detail.email] : [], delivered: detail.delivered }
         : null;
     default:
       return null;

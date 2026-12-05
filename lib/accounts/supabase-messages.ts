@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; teamAnnouncement?: { title?: unknown; showMe?: unknown } } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown } } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -31,7 +31,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     ...(row.meta?.budgetOffer ? { budgetOffer: row.meta.budgetOffer } : {}),
     ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
     ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
-    ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.showMe) } : {}),
+    ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.gotIt) } : {}),
   };
 }
 

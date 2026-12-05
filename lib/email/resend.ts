@@ -72,3 +72,31 @@ export async function sendResendEmail(
   }
   return { ok: false, message };
 }
+
+/** One email of a batch: whom to, what, and any extra headers (List-Unsubscribe). */
+export type BatchEmail = EmailContent & { to: string; headers?: Record<string, string> };
+
+/** Sends up to 100 emails in one request to Resend; all or none are taken. */
+export async function sendResendBatch(config: ResendConfig, emails: BatchEmail[], fetchImpl: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; message: string }> {
+  let response: Response;
+  try {
+    response = await fetchImpl("https://api.resend.com/emails/batch", {
+      method: "POST",
+      headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(emails.map((email) => ({
+        from: config.from,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        ...(email.headers ? { headers: email.headers } : {}),
+      }))),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    return { ok: false, message: "Resend could not be reached." };
+  }
+  if (response.ok) return { ok: true };
+  const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+  return { ok: false, message: typeof body?.message === "string" && body.message.trim() ? body.message.trim() : `Resend returned ${response.status}.` };
+}

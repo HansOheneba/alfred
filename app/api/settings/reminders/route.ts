@@ -3,10 +3,11 @@ import { logError } from "@/lib/log";
 import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
 import { isReminderStrength, saveReminderStrength } from "@/lib/reminders/strength-store";
 import { saveBudgetAlerts } from "@/lib/reminders/budget-alerts";
+import { saveNewsEmails } from "@/lib/email/news";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** Changes how hard check-ins push (gentle, persistent or won't let go), or turns budget alerts on or off. */
+/** Changes how hard check-ins push (gentle, persistent or won't let go), or turns budget alerts or news emails on or off. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
   const user = await getAuthUser();
@@ -26,6 +27,16 @@ export async function POST(request: Request): Promise<Response> {
       return privateJSON({ ok: true, budgetAlerts });
     } catch (error) {
       logError("budget_alerts_save", error);
+      return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
+    }
+  }
+  const newsEmails = (json as { newsEmails?: unknown } | null)?.newsEmails;
+  if (typeof newsEmails === "boolean") {
+    try {
+      await saveNewsEmails(getStudioSettings().supabase, user.id, newsEmails);
+      return privateJSON({ ok: true, newsEmails });
+    } catch (error) {
+      logError("news_emails_save", error);
       return privateJSON({ ok: false, text: "Couldn’t save" }, 500);
     }
   }
