@@ -263,7 +263,7 @@ describe("each step's card", () => {
     const html = renderToStaticMarkup(createElement(AutomationGuide, { fit: "ios27", shown: true }));
     for (const theme of ["light", "dark"]) {
       expect(html).toContain(`src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.mp4"`);
-      expect(html).toContain(`poster="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
+      expect(html).toContain(`<img class="bt-${theme}" src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
     }
     expect(html).toMatch(/<video[^>]*playsInline=""/);
     expect(html).toMatch(/<video[^>]*muted=""/);
