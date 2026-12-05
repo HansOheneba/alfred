@@ -15,7 +15,7 @@ import { POST as homeRoute } from "@/app/api/announcements/route";
 import { SomethingNewInChat, SomethingNewSheet, sendAnnouncementAnswer } from "@/app/components/something-new";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { ANNOUNCEMENTS, type Audience } from "@/lib/announcements/catalog";
-import { announceOnHome, answerAnnouncement, answerNotNow, coveredByOnboarding, openAnnouncements } from "@/lib/announcements/store";
+import { announceOnHome, answerAnnouncement, coveredByOnboarding, openAnnouncements } from "@/lib/announcements/store";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -129,10 +129,10 @@ describe("showing it once", () => {
 });
 
 describe("an answer in one place closes both", () => {
-  it("Not now on Home closes Chat's chips, and the pop-up never comes back", async () => {
+  it("Set it up on Home closes Chat's chips, and the pop-up never comes back", async () => {
     const log = new MemoryMessageLog();
     await announceOnHome({ settings, log, ownerId: AMA, audience: onIphone, now });
-    await answerAnnouncement(settings, AMA, "balance-texts", "not_now", now);
+    await answerAnnouncement(settings, AMA, "balance-texts", "set_up", now);
     expect(await openAnnouncements(settings, AMA)).toEqual(new Set());
     expect(await announceOnHome({ settings, log, ownerId: AMA, audience: onIphone, now })).toBeNull();
   });
@@ -140,7 +140,7 @@ describe("an answer in one place closes both", () => {
   it("the first answer stands: a later tap elsewhere changes nothing", async () => {
     await announceOnHome({ settings, log: new MemoryMessageLog(), ownerId: AMA, audience: onIphone, now });
     await answerAnnouncement(settings, AMA, "balance-texts", "set_up", now);
-    await answerAnnouncement(settings, AMA, "balance-texts", "not_now", new Date("2026-12-05T09:00:00.000Z"));
+    await answerAnnouncement(settings, AMA, "balance-texts", "onboarding", new Date("2026-12-05T09:00:00.000Z"));
     const { rows } = await db.query<{ answer: string; answered_at: Date }>("select answer, answered_at from public.announcements where owner_id = $1", [AMA]);
     expect(rows).toEqual([{ answer: "set_up", answered_at: now }]);
   });
@@ -149,7 +149,8 @@ describe("an answer in one place closes both", () => {
     const open = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: true }));
     expect(open).toContain(">Set it up for me</button>");
     expect(open).toContain(">Set it up in Settings</button>");
-    expect(open).toContain(">Not now</button>");
+    expect(open.match(/<button/g)).toHaveLength(2);
+    expect(open).not.toContain("Not now");
     expect(open).toContain("Kofi Chop Bar");
     expect(open).not.toContain("Cancel");
     expect(open).not.toContain(">Confirm<");
@@ -157,7 +158,6 @@ describe("an answer in one place closes both", () => {
     expect(answered).toContain("Kofi Chop Bar");
     expect(answered).not.toContain(">Set it up for me</button>");
     expect(answered).not.toContain(">Set it up in Settings</button>");
-    expect(answered).not.toContain(">Not now</button>");
   });
 
   it("Chat shows one card: New, the title, Alfred's words without the lead-in, then the picture", () => {
@@ -170,65 +170,46 @@ describe("an answer in one place closes both", () => {
     expect(card.indexOf("I can log")).toBeLessThan(card.indexOf("Kofi Chop Bar"));
   });
 
-  it("the pop-up has the design's pill, title and two answers, and its picture has no Cancel or Confirm", () => {
+  it("the pop-up has the design's pill, title and the same two answers, and its picture has no Cancel or Confirm", () => {
     const sheet = renderToStaticMarkup(createElement(SomethingNewSheet, { id: "balance-texts", onClose: () => undefined }));
     expect(sheet).toContain(">New<");
     expect(sheet).toContain("Alfred can log your balance texts now");
-    expect(sheet.indexOf("Not now")).toBeLessThan(sheet.indexOf("Set it up"));
+    expect([...sheet.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1])).toEqual(["Set it up for me", "Set it up in Settings"]);
+    expect(sheet).not.toContain("Not now");
     expect(sheet).not.toContain("Cancel");
     expect(sheet).not.toContain("Confirm");
   });
 });
 
-describe("Not now asks Alfred nothing", () => {
-  it("Chat's Not now goes to the announcement's own endpoint, never to the chat", async () => {
+describe("an answer asks Alfred nothing", () => {
+  it("the answer goes to the announcement's own endpoint, never to the chat", async () => {
     const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true })));
-    expect(await sendAnnouncementAnswer("balance-texts", "not_now", request)).toBe(true);
+    expect(await sendAnnouncementAnswer("balance-texts", request)).toBe(true);
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][0]).toBe("/api/announcements/answer");
-    expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ id: "balance-texts", answer: "not_now" });
+    expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ id: "balance-texts", answer: "set_up" });
   });
 
-  it("the endpoint only records the answer: no network call, so no model call", async () => {
+  it("the endpoint only records the answer: no network call, so no model call, and nothing in Chat", async () => {
     hooks.requireOwner.mockResolvedValue({ profile: { profileId: AMA, setup: { onboarded: true } }, settings: { supabase: settings } });
     await announceOnHome({ settings, log: new MemoryMessageLog(), ownerId: AMA, audience: onIphone, now });
     const network = vi.spyOn(globalThis, "fetch");
     const response = await answerRoute(new Request("https://alfred.example/api/announcements/answer", {
-      method: "POST", headers: { origin: "https://alfred.example", "content-type": "application/json" }, body: JSON.stringify({ id: "balance-texts", answer: "not_now" }),
+      method: "POST", headers: { origin: "https://alfred.example", "content-type": "application/json" }, body: JSON.stringify({ id: "balance-texts", answer: "set_up" }),
     }));
     expect(response.status).toBe(200);
     expect(network).not.toHaveBeenCalled();
     network.mockRestore();
     expect(await openAnnouncements(settings, AMA)).toEqual(new Set());
-  });
-
-  it("Not now puts their answer and Alfred's pointer to Settings in Chat, once", async () => {
-    hooks.requireOwner.mockResolvedValue({ profile: { profileId: AMA, setup: { onboarded: true } }, settings: { supabase: settings } });
-    await announceOnHome({ settings, log: new MemoryMessageLog(), ownerId: AMA, audience: onIphone, now });
-    const post = () => answerRoute(new Request("https://alfred.example/api/announcements/answer", {
-      method: "POST", headers: { origin: "https://alfred.example", "content-type": "application/json" }, body: JSON.stringify({ id: "balance-texts", answer: "not_now" }),
-    }));
-    expect((await post()).status).toBe(200);
-    expect((await post()).status).toBe(200); // Tapped again, or from the pop-up after Chat: no second reply.
-    const { rows } = await db.query<{ role: string; body: string }>("select role, body from public.messages where owner_id = $1 and meta is null order by created_at, role desc", [AMA]);
-    expect(rows).toEqual([
-      { role: "user", body: "Not now" },
-      { role: "assistant", body: "No problem. You can set it up any time in Settings, under Automated logging." },
-    ]);
-  });
-
-  it("Set it up first means no Not now reply later", async () => {
-    const log = new MemoryMessageLog();
-    await answerAnnouncement(settings, AMA, "balance-texts", "set_up", now);
-    await answerNotNow({ settings, log, ownerId: AMA, id: "balance-texts", now });
-    expect(await log.listRecent(AMA, 10)).toEqual([]);
+    const { rows } = await db.query("select 1 from public.messages where owner_id = $1 and meta is null", [AMA]);
+    expect(rows).toEqual([]);
   });
 
   it("refuses other sites and unknown announcements or answers", async () => {
     hooks.requireOwner.mockResolvedValue({ profile: { profileId: AMA, setup: { onboarded: true } }, settings: { supabase: settings } });
     const post = (body: unknown, origin = "https://alfred.example") => answerRoute(new Request("https://alfred.example/api/announcements/answer", { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) }));
-    expect((await post({ id: "balance-texts", answer: "not_now" }, "https://elsewhere.example")).status).toBe(403);
-    expect((await post({ id: "something-else", answer: "not_now" })).status).toBe(400);
-    expect((await post({ id: "balance-texts", answer: "maybe" })).status).toBe(400);
+    expect((await post({ id: "balance-texts", answer: "set_up" }, "https://elsewhere.example")).status).toBe(403);
+    expect((await post({ id: "something-else", answer: "set_up" })).status).toBe(400);
+    expect((await post({ id: "balance-texts", answer: "not_now" })).status).toBe(400);
   });
 });

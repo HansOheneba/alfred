@@ -45,19 +45,6 @@ export async function answerAnnouncement(settings: SupabaseSettings, ownerId: st
   return rows.length > 0;
 }
 
-/**
- * Not now, from Chat or the pop-up: their answer and Alfred's reply go into
- * Chat, so they know where to find it later. Only the first answer gets them,
- * and Alfred isn't asked anything: the reply is fixed.
- */
-export async function answerNotNow(input: { settings: SupabaseSettings; log: MessageLog; ownerId: string; id: AnnouncementId; now: Date }): Promise<void> {
-  const { settings, log, ownerId, id, now } = input;
-  if (!(await answerAnnouncement(settings, ownerId, id, "not_now", now))) return;
-  const clientId = `announce_${id}_not_now`;
-  await log.append({ ownerId, role: "user", channel: "web", body: "Not now", clientId, intent: `announcement:${id}` });
-  await log.append({ ownerId, role: "assistant", channel: "web", body: ANNOUNCEMENTS[id].notNow, clientId, intent: `announcement:${id}` });
-}
-
 /** Seen but not answered yet: Chat keeps their answer chips. */
 export async function openAnnouncements(settings: SupabaseSettings, ownerId: string): Promise<Set<AnnouncementId>> {
   const rows = await query<{ announcement: AnnouncementId }>(
