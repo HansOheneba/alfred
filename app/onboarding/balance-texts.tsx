@@ -31,10 +31,14 @@ export function linkMaker(): () => Promise<string> {
   };
 }
 
+/** Alfred is running as the app added to the Home Screen, not in a browser tab. */
+export function onHomeScreen(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+}
+
 /** Add the shortcut: this host's iCloud link where it has one, else the file (through Safari from other iPhone browsers). */
 export function openAddShortcut(): void {
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-  window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
+  window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
 }
 
 /** The three things the setup needs, as the checklist names them before and after each is done. */
@@ -80,7 +84,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", o
       const url = await linkNow();
       dispatch("link");
       // The same place the shortcut used to open itself: the setup screen, on Step 2, checking.
-      window.location.href = comeBackTo(url, `${window.location.origin}/onboarding/texts?linked=1`);
+      window.location.href = comeBackTo(url, `${window.location.origin}/onboarding/texts?linked=1`, onHomeScreen());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
     } finally {
