@@ -8,9 +8,9 @@
 .alfred-add .fab{position:fixed;z-index:40;right:max(16px,calc(50vw - 280px));bottom:calc(96px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;text-decoration:none;box-shadow:0 10px 15px rgba(18,15,26,.14);transition:transform .15s var(--ease-out,ease-out)}
 .alfred-add .fab .i{font-size:20px}
 .alfred-add .fab:active{transform:scale(.96)}
-@media (max-width:760px){.alfred-add .fab{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+@media (max-width:760px){.alfred-add .fab{bottom:calc(var(--alfred-tab-bar) + 12px)}
   /* The page scrolls clear of both the tab bar and the floating button, so neither covers the last row. */
-  .alfred-ui-pageShell:has(.alfred-add .fab){padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))}}
+  .alfred-ui-pageShell:has(.alfred-add .fab){padding-bottom:calc(var(--alfred-tab-bar) + 76px)}}
 :is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .round{position:relative;display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:20px;flex:none;transition:transform .15s var(--ease-out,ease-out)}
 :is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .round:active{transform:scale(.94)}
 :is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs) .round.on::after{content:"";position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:999px;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
