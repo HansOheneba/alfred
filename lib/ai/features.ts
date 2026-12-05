@@ -33,6 +33,16 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
     text: "Payments read from their bank and mobile money texts are logged for them, or Alfred asks in Chat what one was for when it isn't clear. Each saved payment shows as a card with its amount and category.",
   },
   {
+    name: "Automated logging",
+    intents: ["setup"],
+    text: "On iPhone only: they add the Send to Alfred shortcut, link it to their account, and turn on a Message automation for texts containing \"Balance\". After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. Some card purchase texts don't contain \"Balance\", so not every payment comes through.",
+  },
+  {
+    name: "Something new",
+    intents: ["announcement"],
+    text: "A card in Chat telling them about a new feature, with Set it up and Not now under it.",
+  },
+  {
     name: "Needs attention",
     intents: ["sort"],
     text: "Payments Alfred couldn't file yet wait on the Needs attention list. Alfred goes through them in Chat, one place at a time.",
@@ -76,6 +86,8 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
     ? `${text} [Weekly letter card, ${weekly.card.title}: ${weekly.card.rows.map((row) => `${row.label} ${row.value}`).join(", ")}]`
     : `${text} [Weekly letter: whether to start fresh on Monday, with Yes, start Monday]`,
   milestone: (_, text) => `[Milestones card] ${text}`,
+  announcement: (id, text) => `[Something new card: ${id}] ${text}`,
+  setupGuide: (guide, text) => `[Automated logging setup card, step ${guide.step}] ${text}`,
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 
