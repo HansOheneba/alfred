@@ -252,6 +252,10 @@ export const financeActionSchema = z.discriminatedUnion("type", [
     skip: z.boolean().nullable().optional(),
   }),
   z.object({
+    /** Walk them through setting up automated logging, here in Chat; the server writes the reply. */
+    type: z.literal("set_up_texts"),
+  }),
+  z.object({
     /** Answer for a group of imported or held payments from the Needs attention list, by its number. */
     type: z.literal("file_movements"),
     group: z.number().int().min(1).max(8),

@@ -147,14 +147,16 @@ describe("an answer in one place closes both", () => {
 
   it("Chat shows the chips only while it's open, and the picture never has Cancel or Confirm", () => {
     const open = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: true }));
-    expect(open).toContain(">Set it up</button>");
+    expect(open).toContain(">Set it up for me</button>");
+    expect(open).toContain(">Set it up in Settings</button>");
     expect(open).toContain(">Not now</button>");
     expect(open).toContain("Kofi Chop Bar");
     expect(open).not.toContain("Cancel");
     expect(open).not.toContain(">Confirm<");
     const answered = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: false }));
     expect(answered).toContain("Kofi Chop Bar");
-    expect(answered).not.toContain(">Set it up</button>");
+    expect(answered).not.toContain(">Set it up for me</button>");
+    expect(answered).not.toContain(">Set it up in Settings</button>");
     expect(answered).not.toContain(">Not now</button>");
   });
 

@@ -154,6 +154,8 @@ export type ActionContext = {
   fromScreenshot?: boolean;
   /** What they wrote this turn, so a vague word asks only when it's their only clue. */
   said?: string;
+  /** The browser the message came from: automated logging is set up from an iPhone. */
+  userAgent?: string | null;
   pendingTtlMs: number;
   createId: () => string;
   createActionId: () => string;

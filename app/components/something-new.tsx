@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { sendSetupStep } from "@/app/chat/setup-guide-card";
 import { buttonClassName } from "@/app/components/button-styles";
 import { sheetDragProps } from "@/app/components/sheet-drag";
 import { BalanceTextsPicture } from "@/app/onboarding/balance-texts";
@@ -13,6 +14,11 @@ import "./something-new.css";
 /** Each announcement's picture; both forms show it the same way. */
 const PICTURES: Record<AnnouncementId, ReactNode> = {
   "balance-texts": <BalanceTextsPicture buttons={false} />,
+};
+
+/** Whether Chat can walk them through it right there, so Set it up for me sits beside Set it up in Settings. */
+const WALKTHROUGH: Record<AnnouncementId, boolean> = {
+  "balance-texts": true,
 };
 
 /** Records Set it up or Not now. It goes to the announcement's own endpoint, never to the chat, so Alfred isn't asked anything. */
@@ -89,11 +95,22 @@ export function announcementText(text: string): string {
   return text.replace(/^Something new:\s*/i, "").replace(/^./, (first) => first.toUpperCase());
 }
 
-/** One card in Chat: New, the title, Alfred's message, the picture, then Set it up and Not now until either place has an answer. Not now brings Alfred's reply. */
+/**
+ * One card in Chat: New, the title, Alfred's message, the picture, then the answers until either place has one.
+ * Set it up for me starts the walkthrough right here in Chat; Set it up in Settings opens the setup screen;
+ * Not now brings Alfred's reply. Each records the answer.
+ */
 export function SomethingNewInChat({ id, text, open, onAnswered }: { id: AnnouncementId; text: string; open: boolean; onAnswered?: () => void }) {
-  // Closed by the server once either place has an answer, or here as soon as Not now is saved.
+  // Closed by the server once either place has an answer, or here as soon as the answer is saved.
   const [state, setState] = useState<"open" | "busy" | "failed" | "answered">("open");
   const setUp = useSetUp(id);
+  const walkthrough = async () => {
+    setState("busy");
+    const saved = await sendAnnouncementAnswer(id, "set_up") && await sendSetupStep("add");
+    setState(saved ? "answered" : "failed");
+    // Their Set it up for me and Alfred's first step are in Chat now.
+    if (saved) onAnswered?.();
+  };
   const notNow = async () => {
     setState("busy");
     const saved = await sendAnnouncementAnswer(id, "not_now");
@@ -109,7 +126,8 @@ export function SomethingNewInChat({ id, text, open, onAnswered }: { id: Announc
       {PICTURES[id]}
       {open && state !== "answered" ? (
         <div className="alfred-something-new-chips" role="group" aria-label={ANNOUNCEMENTS[id].title}>
-          <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => { setState("busy"); void setUp(); }}>Set it up</button>
+          {WALKTHROUGH[id] ? <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void walkthrough()}>Set it up for me</button> : null}
+          <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => { setState("busy"); void setUp(); }}>{WALKTHROUGH[id] ? "Set it up in Settings" : "Set it up"}</button>
           <button type="button" className="alfred-chat-answer-chip" disabled={state === "busy"} onClick={() => void notNow()}>Not now</button>
           {state === "failed" ? <p className="alfred-production-chat-notSaved" role="alert">That couldn’t be saved. Try again.</p> : null}
         </div>

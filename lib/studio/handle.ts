@@ -165,6 +165,7 @@ export async function handleProfileTurn(
     chatId: STUDIO_CHAT_ID,
     confirmTransactions: deps.settings.confirmTransactions,
     fromScreenshot: deps.settings.fromScreenshot === true,
+    userAgent: deps.settings.userAgent ?? null,
     pendingTtlMs: LIMITS.pendingTtlMs,
     createId: deps.createId,
     createActionId: deps.createActionId,
@@ -284,6 +285,7 @@ async function answerText(
       paymentNotice: delivery.paymentNotice,
       newTopic: delivery.newTopic,
       receipts: delivery.receipts,
+      setupGuide: delivery.setupGuide,
     });
   }
   const messages =

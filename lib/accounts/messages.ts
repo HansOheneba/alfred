@@ -2,6 +2,7 @@ import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 import type { AnnouncementId } from "@/lib/announcements/catalog";
+import type { SetupGuide } from "@/lib/onboarding/chat-setup";
 import { isShowMePage, type ShowMePage } from "@/lib/backoffice/audience";
 
 export type ChatChannel = "web" | "telegram";
@@ -41,6 +42,8 @@ export type ChatMessageRecord = {
   announcement?: AnnouncementId;
   /** An announcement the team sent from the back office: its title over the message, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
+  /** One card of setting up automated logging in Chat. */
+  setupGuide?: SetupGuide;
 };
 
 /** showMe is one of the fixed pages Show me opens (lib/backoffice/audience), never an address. */
@@ -72,6 +75,7 @@ export type NewChatMessage = {
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: WeeklyNote;
   announcement?: AnnouncementId;
+  setupGuide?: SetupGuide;
 };
 
 export interface MessageLog {
@@ -141,6 +145,7 @@ export class MemoryMessageLog implements MessageLog {
       checkinAsk: message.checkinAsk,
       weekly: message.weekly,
       announcement: message.announcement,
+      setupGuide: message.setupGuide,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -164,6 +169,7 @@ export class MemoryMessageLog implements MessageLog {
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
       ...(row.weekly ? { weekly: row.weekly } : {}),
       ...(row.announcement ? { announcement: row.announcement } : {}),
+      ...(row.setupGuide ? { setupGuide: row.setupGuide } : {}),
     };
   }
 }
