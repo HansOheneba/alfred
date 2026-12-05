@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
-import { BalanceTextsPicture, GuideVideo, linkMaker, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
+import { BalanceTextsPicture, GuideVideo, linkMaker, onHomeScreen, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
 import "@/app/onboarding/onboarding.css";
 import "@/app/components/something-new.css";
 import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
@@ -102,7 +102,7 @@ function LinkActions({ onMoved }: ActionsProps) {
     setError("");
     setLinking(true);
     try {
-      window.location.href = comeBackTo(await chatLink(), window.location.href);
+      window.location.href = comeBackTo(await chatLink(), window.location.href, onHomeScreen());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn’t link your shortcut. Try again.");
     } finally {

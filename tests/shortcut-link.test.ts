@@ -60,9 +60,14 @@ describe("the Link to my account address", () => {
 
   it("comes back to the page that asked, whether the shortcut finished, was cancelled or failed", () => {
     const back = "https://alfred.example/chat";
-    const params = new URL(comeBackTo(shortcutLinkUrl({ key: KEY, account: ACCOUNT }), back)).searchParams;
+    const params = new URL(comeBackTo(shortcutLinkUrl({ key: KEY, account: ACCOUNT }), back, false)).searchParams;
     expect([params.get("x-success"), params.get("x-cancel"), params.get("x-error")]).toEqual([back, back, back]);
     expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, account: ACCOUNT });
+  });
+
+  it("sends nobody back from Alfred on the Home Screen, where iOS would open the browser instead", () => {
+    const link = shortcutLinkUrl({ key: KEY, account: ACCOUNT });
+    expect(comeBackTo(link, "https://alfred.example/chat", true)).toBe(link);
   });
 });
 

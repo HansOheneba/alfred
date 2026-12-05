@@ -13,14 +13,20 @@ const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
 export function shortcutIcloudUrl(host: string): string | null {
   return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
 }
-/** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
-/** Shortcuts opens `back` once the shortcut has finished, after Link to my account,, so people land on the page they left instead of a fresh one. */
-export function comeBackTo(link: string, back: string): string {
+
+/**
+ * After Link to my account, Shortcuts opens `back` once the shortcut has finished, so people land on the page
+ * they left instead of a fresh one. Not from Alfred on the Home Screen: iOS would open `back` in the browser,
+ * so Shortcuts stays put, they switch back to Alfred, and the page moves on by itself.
+ */
+export function comeBackTo(link: string, back: string, onHomeScreen: boolean): string {
+  if (onHomeScreen) return link;
   // Done, cancelled (Switch account? Cancel) or failed: each comes back to the same page.
   const to = encodeURIComponent(back);
   return `${link}&x-success=${to}&x-cancel=${to}&x-error=${to}`;
 }
 
+/** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
 export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
 /**
