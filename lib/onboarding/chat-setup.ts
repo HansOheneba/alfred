@@ -38,6 +38,8 @@ const MOVES: Record<SetupMove, { after: SetupStep | "anywhere"; said: string | n
 
 export const SETUP_OFFER = "I can set it up with you right here. It takes about two minutes on your iPhone.";
 export const SETUP_ON_IPHONE_ONLY = "Automated logging works on iPhone for now. Open Alfred on your iPhone and ask me there, and I’ll set it up with you.";
+export const SETUP_AGAIN = { unlinked: "Automated logging is unlinked.", off: "Automated logging is off." } as const;
+const SETUP_AGAIN_OFFER = "I can set it up again with you right here whenever you like.";
 export const SETUP_SWITCHED_OFF = "Automated logging is switched off for now, so there’s nothing to set up yet.";
 
 /** Alfred's answer to "how do I set it up?": the walkthrough's first card where this device can do it, plain words where it can't. */
@@ -45,6 +47,14 @@ export function setupOffer(userAgent: string | null | undefined, bankTextsOn: bo
   if (!bankTextsOn) return { text: SETUP_SWITCHED_OFF };
   if (!showsBalanceTexts(userAgent ?? null, true)) return { text: SETUP_ON_IPHONE_ONLY };
   return { text: SETUP_OFFER, setupGuide: { step: "offer" } };
+}
+
+/**
+ * Unlink or Turn off in Settings: Alfred puts the walkthrough's first card back in Chat, so setting it up
+ * again is one tap. Keyed on the time, so each one posts one card.
+ */
+export async function offerSetupAgain(log: MessageLog, ownerId: string, why: keyof typeof SETUP_AGAIN, now: Date): Promise<void> {
+  await log.append({ ownerId, role: "assistant", channel: "web", body: `${SETUP_AGAIN[why]} ${SETUP_AGAIN_OFFER}`, clientId: `setup_offer_${why}_${now.getTime()}`, intent: SETUP_INTENT, setupGuide: { step: "offer" } });
 }
 
 /** How many recent messages are searched for the walkthrough's newest card. */
