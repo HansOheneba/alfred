@@ -1,9 +1,9 @@
+import { readUpdates, type Update } from "@/lib/whats-new";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 import type { AnnouncementId } from "@/lib/announcements/catalog";
 import type { SetupGuide } from "@/lib/onboarding/chat-setup";
-import { isShowMePage, type ShowMePage } from "@/lib/backoffice/audience";
 
 export type ChatChannel = "web" | "telegram";
 
@@ -40,18 +40,20 @@ export type ChatMessageRecord = {
   weekly?: WeeklyNote;
   /** "Something new": Alfred telling them about a feature, with Set it up and Not now under it. */
   announcement?: AnnouncementId;
-  /** An announcement the team sent from the back office: its title over the message, in a card. */
+  /** A post the team sent from the back office: an announcement or a What's new, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
   /** One card of setting up automated logging in Chat. */
   setupGuide?: SetupGuide;
 };
 
-/** showMe is one of the fixed pages Show me opens (lib/backoffice/audience), never an address. */
-export type TeamAnnouncementNote = { title: string; showMe?: ShowMePage };
+/** gotIt once they've tapped Got it, so the button goes; updates when it's a What's new. */
+export type TeamAnnouncementNote = { title: string; gotIt?: true; updates?: Update[] };
 
-/** A team announcement read back from a stored message; a Show me that isn't one of the fixed pages is dropped. */
-export function teamAnnouncementNote(title: string, showMe: unknown): TeamAnnouncementNote {
-  return isShowMePage(showMe) ? { title, showMe } : { title };
+/** A team post read back from a stored message's meta, or nothing if it isn't one. */
+export function teamAnnouncementNote(meta: { title?: unknown; gotIt?: unknown; updates?: unknown } | undefined): TeamAnnouncementNote | undefined {
+  if (typeof meta?.title !== "string") return undefined;
+  const updates = readUpdates(meta.updates);
+  return { title: meta.title, ...(meta.gotIt === true ? { gotIt: true as const } : {}), ...(updates.length ? { updates } : {}) };
 }
 
 export type WeeklyNote = { card: WeeklyLetterCard } | { fresh: true };

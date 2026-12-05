@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
+import { UpdateIcon } from "@/app/components/update-icon";
+import type { WhatsNewPost } from "@/lib/accounts/whats-new";
+import type { Update } from "@/lib/whats-new";
 import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
@@ -26,7 +29,7 @@ import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
@@ -43,7 +46,7 @@ const AUTOMATED_LOGGING_SETUP = "/onboarding/texts";
 
 const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
   initial: AccountSettings;
   /** iPhone only: where the Send to Alfred shortcut stands. Null hides the row. */
   automatedLogging?: AutomatedLogging | null;
@@ -53,6 +56,8 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   hasPassword: boolean;
   strength: ReminderStrength;
   budgetAlerts?: boolean;
+  /** The team's news by email; off from Settings or the email's own stop link. */
+  newsEmails?: boolean;
   home: HomeScreen;
   /** For the design preview: open on one of the inner screens. */
   start?: Screen;
@@ -63,6 +68,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
   const [budgetAlerts, setBudgetAlerts] = useState(initialBudgetAlerts);
+  const [newsEmails, setNewsEmails] = useState(initialNewsEmails);
   const [alertsError, setAlertsError] = useState("");
   const [screen, setScreen] = useState<Screen | null>(start ?? null);
   const [appearance, setAppearance] = useAppearanceChoice();
@@ -82,15 +88,14 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
     return response?.status === 400 && reply?.text ? reply.text : "Couldn’t save";
   };
 
-  /** Saves straight away and goes back if the save fails. */
-  const switchBudgetAlerts = async () => {
-    const next = !budgetAlerts;
-    setBudgetAlerts(next);
+  /** Saves a switch straight away and puts it back if the save fails. */
+  const flip = async (key: "budgetAlerts" | "newsEmails", next: boolean, set: (on: boolean) => void) => {
+    set(next);
     setAlertsError("");
-    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetAlerts: next }) }).catch(() => null);
+    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ [key]: next }) }).catch(() => null);
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
     if (!response?.ok || !reply?.ok) {
-      setBudgetAlerts(!next);
+      set(!next);
       setAlertsError(reply?.text ?? "Couldn’t save");
     }
   };
@@ -129,6 +134,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Your data">
         <Row own="download" label="Download my data" href="/api/account/export" download />
+        <Row icon="lightning" label="What’s new" onClick={() => setScreen("whats-new")} />
         <Row icon="info" label="Help and feedback" onClick={() => setScreen("feedback")} />
         <li>
           <form action="/api/sign-out" method="post">
@@ -152,6 +158,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       {screen === "unlink" ? <UnlinkPage onBack={() => setScreen("automated-logging")} onDone={(next) => { setLogging(next); setScreen("automated-logging"); }} /> : null}
       {screen === "turn-off" ? <TurnOffPage onBack={() => setScreen("automated-logging")} onDone={() => { setLogging({ status: "not_set_up" }); setScreen("automated-logging"); }} /> : null}
       {screen === "feedback" ? <FeedbackPage onBack={close} /> : null}
+      {screen === "whats-new" ? <WhatsNewPage onBack={close} /> : null}
 
       {screen === "profile" ? (
         <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} onCloseAccount={() => setScreen("close-account")} />
@@ -172,7 +179,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
           alertsError={alertsError}
           onBack={close}
           onStrength={setStrength}
-          onBudgetAlerts={() => void switchBudgetAlerts()}
+          onBudgetAlerts={() => void flip("budgetAlerts", !budgetAlerts, setBudgetAlerts)}
+          newsEmails={newsEmails}
+          onNewsEmails={() => void flip("newsEmails", !newsEmails, setNewsEmails)}
           onSave={save}
         />
       ) : null}
@@ -252,6 +261,60 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
       <h2>{title}</h2>
       <button type="button" className="close" aria-label="Close" onClick={onBack}><Icon name="x" /></button>
     </div>
+  );
+}
+
+/** A week, then months: "This week", "November", and "November 2025" once it's another year. */
+export function whatsNewGroups(posts: readonly WhatsNewPost[], now: Date): { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] {
+  const week = now.getTime() - 7 * 86_400_000;
+  const groups: { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] = [];
+  posts.forEach((post, postIndex) => {
+    const at = new Date(post.postedAt);
+    const label = at.getTime() >= week ? "This week" : at.toLocaleDateString("en-GB", { month: "long", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+    const group = groups.at(-1)?.label === label ? groups.at(-1)! : (groups.push({ label, items: [] }), groups.at(-1)!);
+    const date = at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    post.updates.forEach((update, index) => group.items.push({ ...update, key: `${post.id}-${index}`, date, isNew: postIndex === 0 && index === 0 && at.getTime() >= week }));
+  });
+  return groups;
+}
+
+/** "What's new" (Figma "What's new · page"): every update the team has posted, newest first, grouped by week and month. */
+export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { onBack: () => void; request?: typeof fetch; now?: Date }) {
+  const [posts, setPosts] = useState<WhatsNewPost[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const response = await request("/api/whats-new").catch(() => null);
+      const reply = await response?.json().catch(() => null) as { ok?: boolean; posts?: WhatsNewPost[] } | null;
+      if (!live) return;
+      if (response?.ok && reply?.ok && reply.posts) setPosts(reply.posts); else setFailed(true);
+    })();
+    return () => { live = false; };
+  }, [request]);
+  return (
+    <Page label="What’s new" onEscape={onBack}>
+      <Top title="What’s new" onBack={onBack} />
+      {failed ? <p className="whats-new-empty" role="alert">Couldn’t load what’s new. Try again.</p> : null}
+      {posts && !posts.length ? <p className="whats-new-empty">Nothing new yet.</p> : null}
+      {posts ? whatsNewGroups(posts, now).map((group) => (
+        <Group key={group.label} title={group.label}>
+          {group.items.map((item) => (
+            <li key={item.key} className="whats-new-item">
+              <span className="whats-new-icon" aria-hidden="true"><UpdateIcon name={item.icon} /></span>
+              <span className="whats-new-text">
+                <span className="whats-new-top">
+                  <b>{item.heading}</b>
+                  {item.isNew ? <span className="whats-new-pill">New</span> : null}
+                  <small>{item.date}</small>
+                </span>
+                {item.line ? <span className="whats-new-line">{item.line}</span> : null}
+              </span>
+            </li>
+          ))}
+        </Group>
+      )) : null}
+    </Page>
   );
 }
 
@@ -1041,7 +1104,7 @@ function clock(time: string) {
  * switch off nothing can reach them, so the rest is greyed out and nothing
  * below shows as on.
  */
-export function NotificationsPage({ device, settings, strength, budgetAlerts, alertsError, onBack, onStrength, onBudgetAlerts, onSave }: {
+export function NotificationsPage({ device, settings, strength, budgetAlerts, newsEmails = true, alertsError, onBack, onStrength, onBudgetAlerts, onNewsEmails = () => {}, onSave }: {
   device: DeviceNotifications;
   settings: AccountSettings;
   strength: ReminderStrength;
@@ -1050,6 +1113,8 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
   onBack: () => void;
   onStrength: (value: ReminderStrength) => void;
   onBudgetAlerts: () => void;
+  newsEmails?: boolean;
+  onNewsEmails?: () => void;
   onSave: (change: Partial<AccountSettings>) => Promise<string>;
 }) {
   const [times, setTimes] = useState(() => Object.fromEntries(CHECK_INS.flatMap((item) => [[item.enabled, settings[item.enabled]], [item.time, settings[item.time]]])) as Pick<AccountSettings, (typeof CHECK_INS)[number]["enabled"] | (typeof CHECK_INS)[number]["time"]>);
@@ -1125,6 +1190,16 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, al
           </ul>
         </section>
       </div>
+      <section className="group" aria-label="Email">
+        <h2>Email</h2>
+        <ul className="card">
+          <li className="row">
+            <Glyph><Icon name="envelope-simple" /></Glyph>
+            <span className="label" id="news-emails-label">News from Alfred</span>
+            <button type="button" role="switch" aria-labelledby="news-emails-label" aria-checked={newsEmails} className="switch-button" onClick={onNewsEmails}><span className="switch" aria-hidden="true" /></button>
+          </li>
+        </ul>
+      </section>
       <Problem text={alertsError || error} />
     </Page>
   );

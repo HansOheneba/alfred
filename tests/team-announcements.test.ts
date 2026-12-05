@@ -12,6 +12,8 @@ vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { toThreadMessage } from "@/lib/accounts/thread";
+import { GOT_IT_REPLY, gotIt, isMessageId } from "@/lib/accounts/team-announcement-reply";
+import { historyBody } from "@/lib/finance/context";
 
 import { pushPlatform } from "@/lib/notifications/platform";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
@@ -135,22 +137,39 @@ describe.skipIf(!hasPglite)("an announcement in Chat", () => {
     expect(toThreadMessage(message).teamAnnouncement).toEqual({ title: "Something new in Alfred" });
   });
 
-  it("shows New, the title and the message, with nothing to press", () => {
-    const html = renderToStaticMarkup(createElement(TeamAnnouncementCard, { title: "Something new in Alfred", text: "Line one.\nLine two." }));
+  it("shows New, the title, the message and Got it, until they've tapped it", () => {
+    const html = renderToStaticMarkup(createElement(TeamAnnouncementCard, { id: "m1", title: "Something new in Alfred", text: "Line one.\nLine two.", onGotIt: () => {} }));
     expect(html).toContain(">New<");
     expect(html).toContain("<h2>Something new in Alfred</h2>");
     expect(html).toContain("<p>Line one.\nLine two.</p>");
-    expect(html).not.toContain("<button");
+    expect(html).toMatch(/<button[^>]*>Got it<\/button>/);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    const after = renderToStaticMarkup(createElement(TeamAnnouncementCard, { id: "m1", title: "Something new in Alfred", text: "Hi.", gotIt: true, onGotIt: () => {} }));
+    expect(after).not.toContain("<button");
   });
 
-  it("has Show me when the team picked a page, opening that page; anything else stored is ignored", async () => {
-    const html = renderToStaticMarkup(createElement(TeamAnnouncementCard, { title: "Automated logging", text: "Set it up once.", showMe: "automated-logging" }));
-    expect(html).toContain('href="/onboarding/texts"');
-    expect(html).toContain(">Show me<");
-    await db.query(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
-      select id, owner_id, 'web', 'assistant', 'Odd.', 'team_announce_x2', 'announcement:team', '{"teamAnnouncement":{"title":"Odd","showMe":"https://elsewhere.example"}}'::jsonb
-      from public.conversations where owner_id = $1`, [AMA]);
-    const odd = (await createSupabaseMessageLog({} as never).listRecent(AMA, 5)).find((message) => message.body === "Odd.");
-    expect(odd?.teamAnnouncement).toEqual({ title: "Odd" });
+  it("after Got it, keeps the tap on their card and Alfred asks if there's anything to log, once", async () => {
+    const BEN = "00000000-0000-4000-8000-0000000000d2";
+    await addPerson(db, BEN, "ben@example.com", "Ben");
+    await db.query("insert into public.conversations (owner_id) values ($1) on conflict do nothing", [BEN]);
+    const card = (await db.query<{ id: string }>(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
+      select id, owner_id, 'web', 'assistant', 'Set it up once.', 'team_announce_x3', 'announcement:team', '{"teamAnnouncement":{"title":"Automated logging"}}'::jsonb
+      from public.conversations where owner_id = $1 returning id::text`, [AMA])).rows[0].id;
+    // Someone else's tap on Ama's card changes nothing.
+    await gotIt({} as never, BEN, card);
+    expect((await db.query("select 1 from public.messages where owner_id = $1", [BEN])).rows).toEqual([]);
+    await gotIt({} as never, AMA, card);
+    await gotIt({} as never, AMA, card);
+    const recent = await createSupabaseMessageLog({} as never).listRecent(AMA, 10);
+    expect(recent.find((message) => message.body === "Set it up once.")?.teamAnnouncement).toEqual({ title: "Automated logging", gotIt: true });
+    expect(recent.filter((message) => message.body === GOT_IT_REPLY)).toHaveLength(1);
+    expect(recent.at(-1)).toMatchObject({ role: "assistant", body: "Anything to log today?" });
+    expect(isMessageId(card)).toBe(true);
+    expect(isMessageId("'; drop table messages; --")).toBe(false);
+  });
+
+  it("reads to Alfred as news from the team, with its title, so it can talk about it", () => {
+    expect(historyBody({ body: "Set it up once.", teamAnnouncement: { title: "Automated logging" } })).toBe("News from the Alfred team, “Automated logging”: Set it up once.");
+    expect(historyBody({ body: "Logged." })).toBe("Logged.");
   });
 });

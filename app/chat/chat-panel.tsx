@@ -528,7 +528,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -554,7 +554,7 @@ export function ChatPanel({
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
             ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
-            ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.showMe) } : {}),
+            ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
             ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
@@ -867,7 +867,7 @@ export function ChatPanel({
                     ) : message.setupGuide ? (
                       <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
-                      <TeamAnnouncementCard title={message.teamAnnouncement.title} text={message.text} showMe={message.teamAnnouncement.showMe} />
+                      <TeamAnnouncementCard id={message.id} title={message.teamAnnouncement.title} text={message.text} updates={message.teamAnnouncement.updates} gotIt={message.teamAnnouncement.gotIt} onGotIt={refreshThread} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
                       // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
                       // payment's answer chips stay hidden so there's only one thing to do.
