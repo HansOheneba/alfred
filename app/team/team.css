@@ -238,6 +238,8 @@
 .team-field { box-sizing: border-box; width: 100%; height: 46px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: -.1px; }
 textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; resize: vertical; }
 .team-field::placeholder { color: var(--faint); }
+.team-field[aria-invalid="true"] { border-color: var(--danger); }
+textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 46px; field-sizing: content; resize: none; }
 .team-field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .team-sendTo { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .team-sendTo > legend { float: left; padding: 0; font-weight: 590; line-height: 24px; }
@@ -246,7 +248,7 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
 .team-kind { align-self: flex-start; }
 /* What's new: each update an icon button, a heading, one line and a remove ×; the icon opens a small picker. */
 .team-updates > ul { display: flex; flex-direction: column; gap: 8px; align-self: stretch; margin: 0; padding: 0; list-style: none; }
-.team-update { display: flex; align-items: center; gap: 12px; }
+.team-update { display: flex; align-items: flex-start; gap: 12px; }
 .team-updateHeading { flex: 0 0 240px; }
 .team-updatePick { position: relative; flex: none; }
 .team-updateIcon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
@@ -376,7 +378,7 @@ textarea.team-field { height: 120px; padding-top: 13px; border-radius: 16px; res
   .team-announce { padding: 16px; }
   .team-update { flex-wrap: wrap; gap: 8px; }
   .team-updateHeading { flex: 1 1 0; min-width: 0; }
-  .team-update > .team-field:not(.team-updateHeading) { order: 3; flex: 1 0 100%; }
+  textarea.team-updateLine { order: 3; flex: 1 0 100%; }
   .team-sendTo > .team-switch { display: flex; align-self: stretch; }
   .team-sendTo > .team-switch > button { flex: 1 1 auto; justify-content: center; padding-inline: 4px; white-space: nowrap; }
   .team-sendTo > .team-field, .team-people { width: 100%; }

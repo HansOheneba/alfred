@@ -99,8 +99,8 @@ describe.skipIf(!hasPglite)("posting a What's new from the back office", () => {
   });
 
   it("takes eight long updates, longer than an announcement's message may be", async () => {
-    const long = Array.from({ length: 8 }, (_, index): Update => ({ icon: "sparkle", heading: `Update ${index + 1} `.padEnd(60, "x"), line: "y".repeat(140) }));
-    expect(updatesText(long).length).toBeGreaterThan(400);
+    const long = Array.from({ length: 8 }, (_, index): Update => ({ icon: "sparkle", heading: `Update ${index + 1} `.padEnd(60, "x"), line: "y".repeat(280) }));
+    expect(updatesText(long).length).toBeGreaterThan(2000);
     expect(await post("email", long)).toMatchObject({ ok: true });
   });
 });

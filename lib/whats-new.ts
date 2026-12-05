@@ -15,7 +15,7 @@ export type Update = { icon: UpdateIcon; heading: string; line: string };
 
 export const WHATS_NEW_TITLE = "What’s new in Alfred";
 export const HEADING_MAX = 60;
-export const LINE_MAX = 140;
+export const LINE_MAX = 280;
 export const UPDATES_MAX = 8;
 
 const isIcon = (value: unknown): value is UpdateIcon => typeof value === "string" && (UPDATE_ICONS as readonly string[]).includes(value);
