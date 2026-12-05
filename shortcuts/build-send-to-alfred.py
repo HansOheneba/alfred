@@ -40,6 +40,8 @@ OBJ = "￼"
 FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
 LINK_MARKER = "alfred-link:"
 LINK_FILE = "Alfred/link.json"
+LINKED = ("Linked to Alfred", "Go back to Alfred to finish.")
+NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
 # Run on "saved account|new account|saved key|new key". It matches, and the shortcut asks, when both accounts
 # are there and differ, or when one is missing and a saved key differs from the new one. Only fixed patterns:
@@ -121,7 +123,7 @@ def value_for(value_id: str, dict_id: str, key: str) -> dict:
     return action("getvalueforkey", UUID=value_id, WFGetDictionaryValueType="Value", WFDictionaryKey=key, WFInput=attachment(output(dict_id, "Dictionary")))
 
 
-def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool = False) -> dict:
+def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool = False, post_id: str | None = None) -> dict:
     headers = [
         {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(key, "Bearer ")},
         {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(pass_)},
@@ -129,7 +131,7 @@ def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool
     if link:
         headers.append({"WFItemType": 0, "WFKey": text("x-alfred-link"), "WFValue": text("1")})
     params = {
-        "UUID": uid(),
+        "UUID": post_id or uid(),
         "WFURL": f"{host}/api/ingest/sms",
         "WFHTTPMethod": "POST",
         "ShowHeaders": True,
@@ -168,10 +170,27 @@ def confirm_switch(key: dict, account: dict, link_file: str) -> list[dict]:
     ]
 
 
+def say_if_linked(post_id: str) -> list[dict]:
+    """Alfred answers the link with {"outcome": "linked"}. Say so either way, so they know whether to go back."""
+    reply_id, outcome_id, linked_id, linked = uid(), uid(), uid(), uid()
+    def alert(title: str, message: str) -> dict:
+        return action("alert", UUID=uid(), WFAlertActionTitle=title, WFAlertActionMessage=message, WFAlertActionCancelButtonShown=False)
+    return [
+        dictionary(reply_id, output(post_id, "Contents of URL")),
+        value_for(outcome_id, reply_id, "outcome"),
+        match(linked_id, "^linked$", output(outcome_id, "Dictionary Value"), case_sensitive=True),
+        if_value(linked, output(linked_id, "Matches"), True),
+        alert(*LINKED),
+        otherwise(linked),
+        alert(*NOT_LINKED),
+        end_if(linked),
+    ]
+
+
 def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
-    """Input from "Link to my account": confirm a switch, save the key, pass and account, tell Alfred, go back to Alfred."""
+    """Input from "Link to my account": confirm a switch, save the key, pass and account, tell Alfred, say whether it worked."""
     is_link, json_id, dict_id, key_id, pass_id, account_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid(), uid()
-    linking = uid()
+    linking, post_id = uid(), uid()
     key, pass_, account = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value"), output(account_id, "Dictionary Value")
     return [
         match(is_link, f"^{LINK_MARKER}", message, case_sensitive=True),
@@ -193,8 +212,9 @@ def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
         *stop_unless(output(key_ok, "Matches")),
         *confirm_switch(key, account, link_file),
         action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(link_file), WFSaveFileOverwrite=True),
-        post(host, key, pass_, link=True),
-        # No Open URL: Alfred ran this through x-callback-url, so Shortcuts goes back to the page it came from.
+        post(host, key, pass_, link=True, post_id=post_id),
+        *say_if_linked(post_id),
+        # No Open URL: from Safari, x-callback-url goes back after the alert; the Home Screen app can't be opened by URL.
         action("exit"),
         end_if(linking),
     ]

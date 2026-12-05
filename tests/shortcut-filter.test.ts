@@ -81,10 +81,10 @@ describe("the built Shortcut", () => {
   it("links first, then reads the saved key, then filters and posts", () => {
     expect(built().WFWorkflowActions.map(id).filter((name) => name !== "conditional")).toEqual([
       "gettext",
-      // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, go back to Alfred.
+      // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, say whether it worked.
       "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "getvalueforkey", "text.match", "exit",
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "gettext", "text.match", "alert",
-      "documentpicker.save", "downloadurl", "exit",
+      "documentpicker.save", "downloadurl", "detect.dictionary", "getvalueforkey", "text.match", "alert", "alert", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
       // A message with text: drop codes and non-payments, mask, post. No text: the empty ping.
@@ -104,7 +104,7 @@ describe("the built Shortcut", () => {
       expect(plain(open.WFGetFilePath)).toBe(LINK_FILE);
       expect(open).toMatchObject({ WFFileErrorIfNotFound: false, WFShowFilePicker: false });
     }
-    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "account", "account", "key", "key", "pass"]);
+    expect(params.filter((item) => "WFDictionaryKey" in item).map((item) => item.WFDictionaryKey)).toEqual(["key", "pass", "account", "account", "key", "outcome", "key", "pass"]);
   });
 
   it("asks before a link for someone else replaces the saved one, and only then", () => {
@@ -157,7 +157,7 @@ describe("the built Shortcut", () => {
 
   it("runs the committed patterns and posts JSON to staging by default", () => {
     const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
-    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", SWITCH, "\\S", committed.credential, committed.payment]);
+    expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alfred-link:", "^alf_[A-Za-z0-9_-]{20,64}$", SWITCH, "^linked$", "\\S", committed.credential, committed.payment]);
     expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
     const [link, text, ping] = params.filter((item) => "WFURL" in item);
     for (const post of [link, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
@@ -179,6 +179,20 @@ describe("the built Shortcut", () => {
       WFCondition: 100,
       WFInput: { Variable: { Value: { OutputName: "Matches", OutputUUID: actions[hasText].WFWorkflowActionParameters.UUID } } },
     });
+  });
+
+  it("says whether linking worked, from Alfred's answer, so they know to go back", () => {
+    const actions = built().WFWorkflowActions;
+    const params = (index: number) => actions[index].WFWorkflowActionParameters;
+    const post = actions.findIndex((item) => item.WFWorkflowActionParameters.WFURL !== undefined);
+    expect(params(post + 1).WFInput).toMatchObject({ Value: { OutputName: "Contents of URL", OutputUUID: params(post).UUID } });
+    expect(params(post + 2)).toMatchObject({ WFDictionaryKey: "outcome" });
+    expect(params(post + 3)).toMatchObject({ WFMatchTextPattern: "^linked$", WFMatchTextCaseSensitive: true });
+    expect(params(post + 4)).toMatchObject({ WFControlFlowMode: 0, WFCondition: 100, WFInput: { Variable: { Value: { OutputName: "Matches", OutputUUID: params(post + 3).UUID } } } });
+    expect(params(post + 5)).toMatchObject({ WFAlertActionTitle: "Linked to Alfred", WFAlertActionMessage: "Go back to Alfred to finish.", WFAlertActionCancelButtonShown: false });
+    expect(params(post + 6)).toMatchObject({ WFControlFlowMode: 1 });
+    expect(params(post + 7)).toMatchObject({ WFAlertActionTitle: "Couldn’t link", WFAlertActionMessage: "Go back to Alfred and try again.", WFAlertActionCancelButtonShown: false });
+    expect(params(post + 8)).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: params(post + 4).GroupingIdentifier });
   });
 
   it("never opens Alfred itself after linking: Shortcuts goes back to the page that ran it", () => {
