@@ -63,5 +63,11 @@ const BODY: Record<TeamTab, React.ReactNode> = {
     </>
   ),
   log: <><Chips count={3} /><Section rows={6} icon /></>,
+  announcements: (
+    <>
+      <div className="team-section" aria-hidden="true"><Skeleton className="team-skelTitle" /><div className="team-card team-announce"><Skeleton className="team-skelLine" /><Skeleton className="team-skelChart" /></div></div>
+      <Section rows={3} />
+    </>
+  ),
   settings: <><Section rows={1} /><Section rows={1} /></>,
 };
