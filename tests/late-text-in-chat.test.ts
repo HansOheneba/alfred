@@ -68,6 +68,21 @@ describe("saying an alert wasn't a real payment", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([expect.objectContaining({ transactionId: entry.transactionId, status: "deleted" })]);
   });
 
+  it.each(["Delete that record.", "It's a late payment notice"])("says plainly there is nothing to remove after a transfer between your own money: %s", async (text) => {
+    const state = setup();
+    const message = (await state.bank.insertMessage({
+      ownerId: state.owner.profileId, source: "other", channel: "shortcut", externalId: null, direction: "out", kind: "transfer_own",
+      amount: "100.00", fee: "0.00", currency: "GHS", counterparty: "ECG PowerApp", balance: null,
+      occurredAt: new Date(NOW.getTime() - 120_000).toISOString(), status: "transfer", raw: "Fictional provider alert", textHash: "fictional-transfer",
+    }))!;
+    const notice = await state.messages.append({ ownerId: state.owner.profileId, role: "assistant", channel: "web", body: "Moved GH₵100.00 from ECG PowerApp to MoMo · Your own money, not spending or income.",
+      clientId: `payment-notice-${message.id}`, intent: "automation:transfer", paymentNotice: { bankMessageId: message.id, requiresPurpose: false } });
+    const reply = await handleProfileTurn(state.owner, { text, clientId: "dispute", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(reply.text).toBe("That one was only your own money moving, so it isn't in your spending or income. There's nothing to remove.");
+    expect(state.interpret).not.toHaveBeenCalled();
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+  });
+
   it("reads ordinary replies about a payment as something else", () => {
     for (const text of ["it was for electricity", "yes", "spent 30 on lunch", "that's right", "what was this?"]) expect(disputesPayment(text)).toBe(false);
   });
