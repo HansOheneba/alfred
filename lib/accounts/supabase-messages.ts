@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown } } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; showMe?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -33,6 +33,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
     ...(row.meta?.announcement ? { announcement: row.meta.announcement } : {}),
     ...(typeof row.meta?.teamAnnouncement?.title === "string" ? { teamAnnouncement: teamAnnouncementNote(row.meta.teamAnnouncement.title, row.meta.teamAnnouncement.showMe) } : {}),
+    ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
   };
 }
 
@@ -76,7 +77,7 @@ async function insertMessage(settings: SupabaseSettings, message: NewChatMessage
   const clientId = message.clientId ?? null;
   const intent = message.intent ?? null;
   const receipts = message.receipts?.length ? message.receipts : null;
-  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer || message.checkinAsk || message.weekly || message.announcement ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}), ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}), ...(message.weekly ? { weekly: message.weekly } : {}), ...(message.announcement ? { announcement: message.announcement } : {}) }) : null;
+  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer || message.checkinAsk || message.weekly || message.announcement || message.setupGuide ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}), ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}), ...(message.weekly ? { weekly: message.weekly } : {}), ...(message.announcement ? { announcement: message.announcement } : {}), ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}) }) : null;
   if (clientId) {
     const rows = await query<MessageRow>(
       settings,

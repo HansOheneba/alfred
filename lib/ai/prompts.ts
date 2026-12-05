@@ -45,6 +45,7 @@ const ACTION_SHAPES = [
   '{"type":"forget_person","name":"Kofi"}',
   '{"type":"ask_next","skip":"true only to move past the group Alfred asked about, else null"}',
   '{"type":"file_movements","group":1,"outcome":"category | own_money | not_charged | duplicate","category":"Subscriptions or null"}',
+  '{"type":"set_up_texts"}',
   '{"type":"answer_confirmation","decision":"confirm"}',
   '{"type":"several","actions":[{"type":"remember_about_me","note":"I\'m paid on the 25th."},{"type":"get_loans","person":null}]}',
   '{"type":"ignore_account","account":"0543","note":"My mum\'s account. I manage it for her."}',
@@ -219,10 +220,11 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
     "For a named month such as September, set month to 1-12 and omit year unless the user states it.",
     "If the user asks how much they saved, use get_spending_summary with category Savings.",
     "Questions like can I afford something use get_financial_overview for this_month unless they name a saved budget.",
-    "Questions about what money they have left or their balance use get_financial_overview for this_month: it works out what came in, what went out and what's left from their records, with any account balances they have. Never tell them to send or forward bank texts.",
+    "Questions about what money they have left or their balance use get_financial_overview for this_month: it works out what came in, what went out and what's left from their records, with any account balances they have. Never tell them to send or forward bank texts to answer it.",
     "A bare yes, no, ok, or cancel is a reply to your previous message, never a new transaction, and never a reason to delete or correct anything. If a confirmation is open, use answer_confirmation; otherwise use chat and ask what they meant.",
     "answer_confirmation when a confirmation is open and the user agrees (decision confirm) or refuses (decision cancel) in any words, like \"yes go ahead\" or \"no leave it\".",
     "ask_next when payments are waiting for a label and the user wants you to go through them, like \"ask\", \"ask me\", \"go on\", \"what's next\", or \"fire away\". Also ask_next when they want to sort the movements that need attention on the Accounts page (\"let's sort them out here\", \"ask me what you need to close them\"): Alfred goes through those in chat too, a merchant at a time. Never tell them to open the Accounts page to sort them.",
+    ...AUTOMATED_LOGGING,
     "When one message asks for two or three separate things, answer {\"type\":\"several\",\"actions\":[...]} with each action in order, like ignoring an account and labelling a payment. Use it only for genuinely separate requests.",
     "In chat, never offer to make a change or ask the user to confirm or cancel: chat can't change anything. When they want something changed, use the action that does it now (it asks for confirmation itself when needed).",
     "Descriptions are short and specific, in the user's words, such as Waakye, Uber to work, or October salary. Avoid vague words like Payment or Expense.",
@@ -259,6 +261,13 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
   const split = lines.indexOf(NOTEBOOK_HEADING);
   return [lines.slice(0, split).join("\n"), lines.slice(split).join("\n")];
 }
+
+/** What Alfred knows about automated logging, and when it walks them through setting it up. Same for everyone, so it stays in the cached part. */
+const AUTOMATED_LOGGING = [
+  "Automated logging: on iPhone, Alfred logs payment texts by itself. An iPhone Shortcut called Send to Alfred is linked to their account, and a Message automation on the word \"Balance\" runs it for each payment text, which Alfred logs as Money in, Money out or Between your accounts. It's iPhone only for now.",
+  "set_up_texts walks them through setting it up right here in Chat, a step at a time with buttons: Add the shortcut, Link to my account, then turn on the automation. Use it when they ask how to set it up or turn it on, ask \"how do I do that?\" after Alfred told them about it, or say a payment or transfer didn't log or it's not logging. Never say you can't help with the setup.",
+  "When they're stuck (\"I'm stuck\", \"it's not working\", \"I don't see it\"), never blame them: answer {\"type\":\"several\"} with chat giving the calm fix for their step, then set_up_texts. Add the shortcut opens it in the Shortcuts app, where they tap Add Shortcut. Link to my account runs the shortcut once; if Shortcuts asks for permission they allow it, and Alfred moves on by itself. The last step's video shows each tap: in Shortcuts, Send to Alfred gets a Message trigger for texts containing Balance, with Confirm Before Run off.",
+];
 
 const NOTEBOOK_HEADING = "Your notebook on the user: what you've learnt about them. Use it to understand their money and messages:";
 
