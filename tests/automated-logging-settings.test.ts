@@ -150,6 +150,14 @@ describe("the Automated logging screen", () => {
     expect(page(html)).toMatch(/class="row slim danger"[^>]*><span class="label">Turn off</);
   });
 
+  it("On with no text yet: Status On in green and Last text None yet", () => {
+    const html = render({ status: "on", lastText: null });
+    expect(labels(html)).toEqual(["Status", "Last text", "This iPhone", "Link again", "Unlink", "Set up again", "Turn off"]);
+    expect(page(html)).toContain('class="value good">On<');
+    expect(page(html)).toMatch(/Last text<\/span><span class="value">None yet</);
+    expect(page(html)).toContain(">Linked<");
+  });
+
   it("Not linked: no Unlink, and no Last text row when no text has come", () => {
     const html = render({ status: "not_linked", lastText: null });
     expect(labels(html)).toEqual(["Status", "This iPhone", "Link again", "Set up again", "Turn off"]);

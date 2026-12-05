@@ -16,6 +16,7 @@ import { TrackedCard } from "@/app/components/tracked-card";
 import { setupDone, setupExamples, setupGreeting, chatWith, type SetupStep } from "@/lib/web/home-setup";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import type { MonthCategories } from "@/lib/web/overview-summary";
+import { LoggingBanner } from "./logging-banner";
 import "./home.css";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -43,6 +44,8 @@ export type HomeProps = {
   steps?: SetupStep[];
   /** Categories they keep an eye on with no limit this month. */
   tracked?: Tracked[];
+  /** An iPhone that hasn't linked the Send to Alfred shortcut, and hasn't said Not now to the offer. */
+  loggingBanner?: boolean;
 };
 
 
@@ -62,7 +65,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [] }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [], loggingBanner = false }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -140,6 +143,8 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>}
+
+      {loggingBanner ? <LoggingBanner /> : null}
 
       {settingUp && noSpendYet ? <WentPreview /> : null}
 

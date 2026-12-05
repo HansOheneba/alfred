@@ -15,14 +15,14 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
 const budget = (category: string, spent: number, limit: number): LedgerBudget =>
   ({ budgetId: category, period: "2026-11", category, amount: (limit / 100).toFixed(2), currency: "GHS", spentMinor: spent, budgetMinor: limit, remainingMinor: limit - spent });
 
-/** Home with the design's made-up numbers, for checking it without signing in. ?new=balance-texts opens the Something new pop-up over it. Never in a production build. */
-export default function HomeStudy({ searchParams }: { searchParams: Promise<{ state?: string; new?: string }> }) {
+/** Home with the design's made-up numbers, for checking it without signing in. ?new=balance-texts opens the Something new pop-up over it; ?banner=1 adds the automated logging banner. Never in a production build. */
+export default function HomeStudy({ searchParams }: { searchParams: Promise<{ state?: string; new?: string; banner?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
 }
 
-async function Study({ searchParams }: { searchParams: Promise<{ state?: string; new?: string }> }) {
-  const { state, new: announced } = await searchParams;
+async function Study({ searchParams }: { searchParams: Promise<{ state?: string; new?: string; banner?: string }> }) {
+  const { state, new: announced, banner } = await searchParams;
   // "tracking": categories picked at onboarding, a few weeks of spending, one limit offered.
   if (state === "tracking") return <AppShell current="dashboard" name="Ama"><Tracking /></AppShell>;
   // "new": nothing at all. "starting": budgets from onboarding, nothing logged yet. "started": earned and budgeted, no spend yet.
@@ -44,6 +44,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
         budgets={setUp ? [budget("Food", 0, 120000), budget("Rent & home", 0, 250000), budget("Transport", 0, 40000), budget("Utilities", 0, 30000)] : fresh ? [] : [budget("Transport", 62000, 50000), budget("Food", 148000, 180000), budget("Eating out", 41000, 60000)]}
         recent={fresh ? [] : [row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("3", "2026-11-27", "expense", 100000, "Investment", "Databank MFund"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Utilities", "ECG prepaid"), row("6", "2026-11-25", "expense", 8500, "Eating out", "Chop Bar Osu")]}
         hasPayments={state === "started" || !fresh}
+        loggingBanner={banner === "1"}
         steps={setupSteps({ rows: state === "started" ? [{ type: "income" }] : fresh ? [] : [{ type: "income" }, { type: "expense" }], budgetCount: setUp ? 4 : fresh ? 0 : 3 })}
       />
       <SomethingNewPreview id={announced} />

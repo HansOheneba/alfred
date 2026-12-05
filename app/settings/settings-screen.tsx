@@ -369,10 +369,10 @@ export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBa
           <span className="label">Status</span>
           <span className={logging.status === "on" ? "value good" : "value"}>{status}</span>
         </li>
-        {logging.status !== "not_set_up" && logging.lastText ? (
+        {logging.status === "on" || (logging.status === "not_linked" && logging.lastText) ? (
           <li className="row slim">
             <span className="label">Last text</span>
-            <span className="value">{lastTextLabel(logging.lastText, now, timeZone)}</span>
+            <span className="value">{logging.lastText ? lastTextLabel(logging.lastText, now, timeZone) : "None yet"}</span>
           </li>
         ) : null}
       </ul>

@@ -1,3 +1,4 @@
+import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-screen";
 
 /** The file's name is the name the shortcut imports as. */
@@ -12,7 +13,8 @@ const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
 export function shortcutIcloudUrl(host: string): string | null {
   return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
 }
-export const SHORTCUTS_APP = "shortcuts://";
+/** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
+export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
 /**
  * Where "Add the shortcut" goes. Only Safari hands a .shortcut file to the Shortcuts app; Chrome and the
@@ -33,48 +35,26 @@ export function afterSave({ balanceTexts, homeScreen }: { balanceTexts: boolean;
   return balanceTexts ? "texts" : afterTexts({ homeScreen });
 }
 
-/** Not now, I've done it and Done all leave the step the same way. */
+/** Not now on the intro and Done at the end leave the step the same way. */
 export function afterTexts({ homeScreen }: { homeScreen: boolean }): "home" | "first" {
   return homeScreen ? "home" : "first";
 }
 
-type GuideStep = { title: readonly string[]; picture: string; alt: string; width: number; height: number };
 /**
- * How to turn on the automation. Drawings of the Shortcuts screens are `${pictures}/${picture}-light.png` and `-dark.png`;
- * `poster` is the video's still, shown on its own while `video` is null.
+ * How to turn on the automation, in Shortcuts: a video, or only its still where there is no video yet.
+ * Each path has a `{theme}` for the light or dark version.
  */
-export type ShortcutsGuide = { pictures: string; video: string | null; steps: readonly GuideStep[] };
+export type ShortcutsGuide = { poster: string; video: string | null };
+export type Theme = "light" | "dark";
+export const themed = (path: string, theme: Theme) => path.replace("{theme}", theme);
 
-/**
- * One Shortcuts action per screen. The title's odd parts are the words to tap, shown in purple.
- * iOS 26 and older start from the Automation tab; iOS 27 has no tab, so the automation starts from a new shortcut.
- */
+/** iOS 26 and older start the automation from the Automation tab; iOS 27 has no tab, so it starts from a new shortcut. */
 export type GuideVersion = "automation-tab" | "ios27";
 export const SHORTCUTS_GUIDES: Record<GuideVersion, ShortcutsGuide> = {
-  "automation-tab": {
-    pictures: "/guides/automated-logging",
-    video: null,
-    steps: [
-      { title: ["Tap ", "Automation"], picture: "step-1", width: 350, height: 551, alt: "The Shortcuts app with Automation circled in the bar at the bottom" },
-      { title: ["Tap ", "+"], picture: "step-2", width: 350, height: 551, alt: "The Automation screen in Shortcuts with the + button circled at the top right" },
-      { title: ["Scroll down and tap ", "Message"], picture: "step-3", width: 350, height: 517, alt: "The New Automation list in Shortcuts with Message circled" },
-      { title: ["Tap ", "Message Contains", ", type ", "Balance"], picture: "step-4", width: 350, height: 517, alt: "Message Contains circled first, then Balance typed in the box that opens" },
-      { title: ["Pick ", "Run Immediately", ", tap ", "Next"], picture: "step-5", width: 350, height: 517, alt: "Run Immediately ticked first, then Next circled at the top right" },
-      { title: ["Tap ", "Send to Alfred"], picture: "step-6", width: 350, height: 551, alt: "The list of your shortcuts with Send to Alfred circled" },
-    ],
-  },
+  "automation-tab": { poster: "/guides/automated-logging/poster-{theme}.png", video: null },
   ios27: {
-    pictures: "/guides/automated-logging/ios27",
-    video: null,
-    steps: [
-      { title: ["Tap ", "+"], picture: "step-1", width: 350, height: 551, alt: "The Shortcuts home screen with the + button circled at the bottom" },
-      { title: ["Tap ", "Automation"], picture: "step-2", width: 350, height: 551, alt: "A new shortcut with Automation circled, the first choice in the sheet below" },
-      { title: ["Scroll down and tap ", "Message"], picture: "step-3", width: 350, height: 517, alt: "The Automation list in Shortcuts with Message circled under Communication" },
-      { title: ["Tap ", "Sender", ", pick ", "Message"], picture: "step-4", width: 350, height: 551, alt: "Sender circled first, then Message circled in the menu that opens" },
-      { title: ["Type ", "Balance"], picture: "step-5", width: 350, height: 551, alt: "The automation reading Message contains Balance, with Balance circled" },
-      { title: ["Search ", "Send to Alfred", ", tap\u00a0it"], picture: "step-6", width: 350, height: 517, alt: "Send to Alfred typed in the search box first, then the Send to Alfred result circled" },
-      { title: ["Tap ", "›", ", turn off ", "Confirm Before Run"], picture: "step-7", width: 350, height: 517, alt: "The arrow by where circled first, then Confirm Before Run turned off, then the back button circled" },
-    ],
+    poster: "/guides/automated-logging/ios27/turn-on-the-automation-{theme}.jpg",
+    video: "/guides/automated-logging/ios27/turn-on-the-automation-{theme}.mp4",
   },
 };
 
@@ -98,24 +78,30 @@ export function shortcutsGuideFor(userAgent: string | null): GuideVersion {
   return belowFrozen ? "automation-tab" : "ios27";
 }
 
-export type TextsPhase = "intro" | "shortcut" | "automation" | `guide-${number}`;
-
-/** The screens of the step, in order. Make it automatic is a video, then one screen per Shortcuts action. */
-export function textsPhases(guide: ShortcutsGuide): TextsPhase[] {
-  return ["intro", "shortcut", "automation", ...guide.steps.map((_, index): TextsPhase => `guide-${index + 1}`)];
-}
-
 /**
- * Step 1, Add Send to Alfred: add the shortcut, then link it to the account.
- * `linking` looks like `added` but checks with Alfred until the shortcut has brought the key back.
+ * The step's screens, in order: the intro, Step 1 add the shortcut, Step 2 link it, Step 3 turn on the automation
+ * and its video, then You're all set. `linking` is Step 2 while Alfred waits to hear from the shortcut.
  */
-export type ShortcutStep = "add" | "added" | "linking" | "linked";
-/** Add the shortcut and Add it again, Link to my account, and Alfred hearing from the shortcut. */
-export type LinkEvent = "add" | "link" | "linked";
-const AFTER: Record<LinkEvent, ShortcutStep> = { add: "added", link: "linking", linked: "linked" };
+export type TextsPhase = "intro" | "add" | "link" | "linking" | "automation" | "video" | "done";
+export type TextsScreen = Exclude<TextsPhase, "linking">;
+export const TEXTS_SCREENS: readonly TextsScreen[] = ["intro", "add", "link", "automation", "video", "done"];
+export const screenOf = (phase: TextsPhase): TextsScreen => (phase === "linking" ? "link" : phase);
 
-export function linkStep(step: ShortcutStep, event: LinkEvent): ShortcutStep {
-  return step === "linked" ? step : AFTER[event];
+/** Set it up, Add the shortcut and Add it again, Link to my account, Alfred hearing from the shortcut, Show me how, and Done on the video. */
+export type TextsEvent = "start" | "add" | "link" | "linked" | "show" | "watched";
+const NEXT: Record<TextsPhase, Partial<Record<TextsEvent, TextsPhase>>> = {
+  intro: { start: "add" },
+  add: { add: "link" },
+  link: { add: "link", link: "linking" },
+  linking: { add: "link", link: "linking", linked: "automation" },
+  automation: { show: "video" },
+  video: { watched: "done" },
+  done: {},
+};
+
+/** Where an event leads; one that doesn't fit the screen changes nothing. */
+export function textsStep(phase: TextsPhase, event: TextsEvent): TextsPhase {
+  return NEXT[phase][event] ?? phase;
 }
 
 export const LINK_POLL_MS = 2000;
@@ -158,10 +144,4 @@ export function watchLinked(onLinked: () => void): () => void {
   }
   onEvent();
   return stop;
-}
-
-/** Next and Done on the guide, and Show me step by step on the video: the screen after this one, or null once the last step is done. */
-export function nextPhase(phase: TextsPhase, guide: ShortcutsGuide): TextsPhase | null {
-  const phases = textsPhases(guide);
-  return phases[phases.indexOf(phase) + 1] ?? null;
 }
