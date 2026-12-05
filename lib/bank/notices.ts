@@ -194,11 +194,11 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
           'transactionId',t.transaction_id::text,'item',t.description,'amount',t.amount::text,'currency',t.currency,'category',t.category,'date',t.transaction_date::text)))
         from public.transactions t where m.owner_id=$1::uuid and m.client_id=$2 and t.owner_id=$1::uuid and t.transaction_id=$3::uuid and t.status='active'`,
         [ownerId,mention.clientId,candidate.transactionId]).catch(()=>undefined);
-    // One message covers both sides of a transfer: the other side shares it, and an earlier card for that side's deleted entry goes.
+    // One message covers both sides of a transfer: the other side shares it, and its earlier "Logged" message goes with the entry it described.
     if(written&&candidate.partner){
       const partner=candidate.partner.id;
-      await query(settings,`update public.messages m set meta=m.meta-'receipts' from public.bank_notice_receipts r
-        where r.owner_id=$1::uuid and r.bank_message_id=$2::uuid and m.owner_id=$1::uuid and m.id=r.message_id and m.meta ? 'receipts'`,[ownerId,partner]).catch(()=>undefined);
+      await query(settings,`delete from public.messages where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
+        [ownerId,`bank_notice_${createHash('sha256').update(`${ownerId}\0${partner}`).digest('hex')}`]).catch(()=>undefined);
       await query(settings,`insert into public.bank_notice_receipts(owner_id,bank_message_id,message_id)
         select $1::uuid,$2::uuid,m.id from public.messages m where m.owner_id=$1::uuid and m.client_id=$3 and m.role='assistant'
         on conflict do nothing`,[ownerId,partner,mention.clientId]).catch(()=>undefined);
