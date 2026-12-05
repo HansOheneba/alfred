@@ -11,7 +11,7 @@ import "../onboarding.css";
 
 export const metadata: Metadata = { title: "Automated logging" };
 
-type Search = { searchParams: Promise<{ linked?: string | string[] }> };
+type Search = { searchParams: Promise<{ linked?: string | string[]; start?: string | string[] }> };
 
 /** The balance texts step on its own, for people who skipped it in onboarding or finished onboarding before it existed. */
 export default function BalanceTextsPage({ searchParams }: Search) {
@@ -36,7 +36,7 @@ async function SignedInBalanceTexts({ searchParams }: Search) {
   }
   const userAgent = (await headers()).get("user-agent");
   if (!showsBalanceTexts(userAgent, bankTextsOn())) redirect("/settings");
-  // The shortcut comes back here with ?linked=1 once it has saved the key.
-  const { linked } = await searchParams;
-  return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} linked={linked === "1"} />;
+  // The shortcut comes back here with ?linked=1 once it has saved the key; Set it up on Home opens Step 1 with ?start=add.
+  const { linked, start } = await searchParams;
+  return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} start={linked === "1" ? "linking" : start === "add" ? "add" : "intro"} />;
 }

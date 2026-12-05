@@ -1,47 +1,48 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from "react";
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
-import { linkStep, nextPhase, shortcutFileHref, shortcutIcloudUrl, SHORTCUTS_APP, SHORTCUTS_GUIDES, textsPhases, watchLinked, type GuideVersion, type ShortcutStep, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUTS_APP, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon, tile } from "./parts";
 import type { IconName } from "./icons";
 
-export type { GuideVersion, ShortcutStep, TextsPhase };
+export type { GuideVersion, TextsPhase };
 
 /** A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept. */
 const createLink = () => sendJson<{ link: string }>("/api/bank/token", "POST", {}).then((result) => result.link);
 
-/** "Connect balance texts", iPhone only: add the Send to Alfred shortcut, then turn on one Message automation. */
-export function BalanceTextsScreens({ active, guide: version, start = "intro", link: startLink = "add", onDone }: {
+/** The three things the setup needs, as the checklist names them before and after each is done. */
+const TASKS = [
+  { todo: "Add the shortcut", done: "Shortcut added" },
+  { todo: "Link to your account", done: "Linked to your account" },
+  { todo: "Turn on the automation", done: "Automation on" },
+] as const;
+/** `todo` on the intro, `now` for the step on screen, `next` for those after it. */
+type TaskState = "todo" | "now" | "next" | "done";
+type Checklist = readonly [TaskState, TaskState, TaskState];
+
+/** "Connect balance texts", iPhone only: add the Send to Alfred shortcut, link it to the account, then turn on one Message automation. */
+export function BalanceTextsScreens({ active, guide: version, start = "intro", onDone }: {
   active: boolean;
-  /** The Shortcuts steps that match this iPhone's iOS. */
+  /** The video that matches this iPhone's iOS. */
   guide: GuideVersion;
-  /** For the design preview: open on a later screen. */
+  /** Where to open: `linking` when the shortcut has just come back with ?linked=1, a later screen in the design preview. */
   start?: TextsPhase;
-  /** Where Add Send to Alfred opens: `linking` when the shortcut has just come back with ?linked=1. */
-  link?: ShortcutStep;
   onDone: () => void;
 }) {
-  const [phase, setPhase] = useState<TextsPhase>(start);
-  const [link, dispatchLink] = useReducer(linkStep, startLink);
+  const [phase, dispatch] = useReducer(textsStep, start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const linkUrl = useRef<Promise<string> | null>(null);
 
-  const guide = SHORTCUTS_GUIDES[version];
-  const phases = textsPhases(guide);
-  const screenClass = (id: TextsPhase) => (active && phase === id ? " on" : phases.indexOf(id) < phases.indexOf(phase) ? " off" : "");
-  const shown = (id: TextsPhase) => ({ "aria-hidden": !(active && phase === id), inert: !(active && phase === id) });
-
-  const advance = (from: TextsPhase) => {
-    const next = nextPhase(from, guide);
-    if (next) setPhase(next);
-    else onDone();
-  };
+  const screen = screenOf(phase);
+  const at = (id: TextsScreen) => active && screen === id;
+  const screenClass = (id: TextsScreen) => (at(id) ? " on" : TEXTS_SCREENS.indexOf(id) < TEXTS_SCREENS.indexOf(screen) ? " off" : "");
+  const shown = (id: TextsScreen) => ({ className: `screen bt${screenClass(id)}`, "aria-hidden": !at(id), inert: !at(id) });
 
   // Made when the shortcut is added, so Link to my account can open Shortcuts straight from the tap.
   const linkNow = () => {
@@ -58,7 +59,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", l
     linkNow().catch(() => undefined);
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone }));
-    window.setTimeout(() => dispatchLink("add"), 800);
+    window.setTimeout(() => dispatch("add"), 800);
   };
 
   const linkAccount = async () => {
@@ -66,7 +67,7 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", l
     setBusy(true);
     try {
       const url = await linkNow();
-      dispatchLink("link");
+      dispatch("link");
       window.location.href = url;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
@@ -75,126 +76,213 @@ export function BalanceTextsScreens({ active, guide: version, start = "intro", l
     }
   };
 
-  // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it.
+  // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it, then go straight on.
   useEffect(() => {
-    if (!active || phase !== "shortcut" || link !== "linking") return;
-    return watchLinked(() => dispatchLink("linked"));
-  }, [active, phase, link]);
+    if (!active || phase !== "linking") return;
+    return watchLinked(() => dispatch("linked"));
+  }, [active, phase]);
 
   return (
     <>
-      <section className={`screen bt${screenClass("intro")}`} aria-label="Log your balance texts" {...shown("intro")}>
+      <section {...shown("intro")} aria-label="Log your balance texts">
         <div className="pad-top" />
         <div className="scroll">
           <h2>Want Alfred to log your balance texts for you?</h2>
           <BalanceTextsPicture />
-          <ol className="bt-list">
-            <Row n={1} title="Add the shortcut" />
-            <Row n={2} title="Turn on the automation" />
-          </ol>
+          <TaskList tasks={["todo", "todo", "todo"]} />
           <div className="bt-trust">
             <span className="bt-lock"><Icon name="lock" /></span>
             <span className="bt-text"><b>Only payment texts reach Alfred.</b><small>Codes, chats and everything else stay on your phone.</small></span>
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setPhase("shortcut")}>Set it up</button>
+          <button type="button" className="btn primary" onClick={() => dispatch("start")}>Set it up</button>
           <button type="button" className="btn secondary" onClick={onDone}>Not now</button>
         </div>
       </section>
 
-      <section className={`screen bt${screenClass("shortcut")}`} aria-label="Add Send to Alfred" {...shown("shortcut")}>
+      <section {...shown("add")} aria-label="Add Send to Alfred">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 1 of 2</p>
+          <p className="bt-step">Step 1 of 3</p>
           <h2>Add Send to Alfred</h2>
-          <div className="bt-sheet" aria-hidden="true">
-            <span className="bt-app"><Bot size={52} />{link === "linked" ? <span className="bt-badge"><Icon name="check" /></span> : null}</span>
-            <b>Send to Alfred</b>
-            {link === "add" ? <span className="bt-ios">Add Shortcut</span> : null}
-          </div>
-          {link === "add" ? null : (
-            <ol className="bt-list" aria-live="polite">
-              <Row done title="Shortcut added" />
-              {link === "linked" ? <Row done title="Linked to your account" /> : <Row waiting title="Linked to your account" />}
-            </ol>
-          )}
+          <ShortcutTile />
+          <TaskList tasks={["now", "next", "next"]} />
         </div>
         <div className="actions">
-          {error && phase === "shortcut" ? <p className="err" role="alert">{error}</p> : null}
-          {link === "add" ? (
-            <button type="button" className="btn primary" onClick={addShortcut}>Add the shortcut</button>
-          ) : link === "linked" ? (
-            <button type="button" className="btn primary" onClick={() => advance("shortcut")}>Next</button>
-          ) : (
-            <>
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void linkAccount()}>Link to my account</button>
-              <button type="button" className="btn secondary" onClick={addShortcut}>Add it again</button>
-            </>
-          )}
+          <button type="button" className="btn primary" onClick={addShortcut}>Add the shortcut</button>
         </div>
       </section>
 
-      <section className={`screen bt${screenClass("automation")}`} aria-label="Make it automatic" {...shown("automation")}>
+      <section {...shown("link")} aria-label="Link to your account">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 2 of 2</p>
-          <h2>Make it automatic</h2>
-          <div className="bt-player">
-            <div className="bt-player-screen">
-              <GuidePicture pictures={guide.pictures} name="poster" alt="The Shortcuts app" />
-              {guide.video ? <video src={guide.video} autoPlay muted loop playsInline aria-label="Setting up the automation in Shortcuts" /> : null}
-            </div>
-          </div>
-          <a className="bt-link" href={SHORTCUTS_APP}>Open Shortcuts<Icon name="arrow-out" /></a>
+          <p className="bt-step">Step 2 of 3</p>
+          <h2>Link to your account</h2>
+          <ShortcutTile />
+          <TaskList tasks={["done", "now", "next"]} />
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => advance("automation")}>Show me step by step</button>
-          <button type="button" className="btn secondary" onClick={onDone}>I&apos;ve done it</button>
+          {error && screen === "link" ? <p className="err" role="alert">{error}</p> : null}
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void linkAccount()}>Link to my account</button>
+          <button type="button" className="btn secondary" onClick={addShortcut}>Add it again</button>
         </div>
       </section>
 
-      {guide.steps.map((step, index) => {
-        const id: TextsPhase = `guide-${index + 1}`;
-        const last = index === guide.steps.length - 1;
+      <section {...shown("automation")} aria-label="Turn on the automation">
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 3 of 3</p>
+          <h2>Last step: turn on the automation</h2>
+          <BalanceTextsPicture />
+          <TaskList tasks={["done", "done", "now"]} off />
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => dispatch("show")}>Show me how</button>
+        </div>
+      </section>
+
+      <section {...shown("video")} aria-label="How to turn on the automation">
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 3 of 3</p>
+          <h2>Turn on the automation</h2>
+          <GuideVideo guide={SHORTCUTS_GUIDES[version]} shown={at("video")} />
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => dispatch("watched")}>Done</button>
+          <a className="btn secondary" href={SHORTCUTS_APP}>Open Shortcuts</a>
+        </div>
+      </section>
+
+      <section {...shown("done")} aria-label="You’re all set">
+        <div className="pad-top" />
+        <div className="scroll">
+          <h2>You’re all set</h2>
+          <p className="bt-body">Alfred will log your payments automatically as their texts arrive.</p>
+          <ShortcutTile />
+          <TaskList tasks={["done", "done", "done"]} />
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={onDone}>Done</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** The shortcut as the Shortcuts app shows it: Alfred's tile and its name. */
+function ShortcutTile() {
+  return (
+    <div className="bt-sheet" aria-hidden="true">
+      <span className="bt-app"><Bot size={52} /></span>
+      <b>Send to Alfred</b>
+    </div>
+  );
+}
+
+/** The three tasks, each in its state. `off` says the automation isn't on yet beside the last one. */
+function TaskList({ tasks, off = false }: { tasks: Checklist; off?: boolean }) {
+  return (
+    <ol className="bt-list">
+      {TASKS.map((task, index) => {
+        const state = tasks[index];
         return (
-          <section key={id} className={`screen bt${screenClass(id)}`} aria-label={step.title.join("")} {...shown(id)}>
-            <div className="pad-top" />
-            <div className="scroll">
-              <p className="bt-step">{index + 1} of {guide.steps.length}</p>
-              <h2>{step.title.map((part, at) => (at % 2 ? <span key={at} className="bt-tap">{part}</span> : part))}</h2>
-              <GuidePicture pictures={guide.pictures} name={step.picture} alt={step.alt} width={step.width} height={step.height} className="bt-shot" />
-            </div>
-            <div className="actions">
-              <button type="button" className="btn primary" onClick={() => advance(id)}>{last ? "Done" : "Next"}</button>
-              <a className="btn secondary" href={SHORTCUTS_APP}>Open Shortcuts</a>
-            </div>
-          </section>
+          <li key={task.todo} className="bt-row" data-state={state} aria-current={state === "now" ? "step" : undefined}>
+            <span className="bt-num">{state === "done" ? <Icon name="check" /> : index + 1}</span>
+            <span className="bt-text"><b>{state === "done" ? task.done : task.todo}</b></span>
+            {off && index === TASKS.length - 1 ? <span className="bt-value">Off</span> : null}
+          </li>
         );
       })}
-
-    </>
+    </ol>
   );
 }
 
-/** A drawing of a Shortcuts screen, in the version that matches the theme. */
-function GuidePicture({ pictures, name, alt, width = 224, height = 501, className = "" }: { pictures: string; name: string; alt: string; width?: number; height?: number; className?: string }) {
-  return (
-    <>
-      {(["light", "dark"] as const).map((theme) => (
-        // eslint-disable-next-line @next/next/no-img-element -- a fixed drawing in /public, already sized for phones
-        <img key={theme} className={`${className} bt-${theme}`.trim()} src={`${pictures}/${name}-${theme}.png`} alt={alt} width={width} height={height} />
-      ))}
-    </>
-  );
-}
+const THEMES: readonly Theme[] = ["light", "dark"];
+const moveTo = (video: HTMLVideoElement, at: number) => { video.currentTime = at; };
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-function Row({ n, done, waiting, title }: { n?: number; done?: boolean; waiting?: boolean; title: string }) {
+/**
+ * Turning on the automation, in a phone. The video in the theme's version starts on Play and loops; tapping it
+ * pauses, and the bar under the phone shows and moves its place. With no video yet, only its still shows.
+ */
+function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
+  const videos = useRef(new Set<HTMLVideoElement>());
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState({ at: 0, length: 0 });
+  // Both versions are on the page; the other theme's is hidden.
+  const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
+
+  useEffect(() => {
+    if (!shown) for (const video of videos.current) video.pause();
+  }, [shown]);
+
+  const toggle = () => {
+    const video = visible();
+    if (!video) return;
+    if (video.paused) void video.play().catch(() => undefined);
+    else video.pause();
+  };
+  const seek = (at: number) => {
+    for (const video of videos.current) moveTo(video, at);
+    setTime((now) => ({ ...now, at }));
+  };
+  const timed = useCallback((video: HTMLVideoElement) => setTime({ at: video.currentTime, length: video.duration || 0 }), []);
+  // Its length may have loaded before the page could listen for it.
+  const keep = useCallback((video: HTMLVideoElement) => {
+    videos.current.add(video);
+    if (video.readyState > 0) timed(video);
+    return () => { videos.current.delete(video); };
+  }, [timed]);
+
   return (
-    <li className="bt-row">
-      {done ? <span className="bt-num ok"><Icon name="check" /></span> : waiting ? <span className="bt-num waiting" /> : <span className="bt-num">{n}</span>}
-      <span className="bt-text"><b>{title}</b></span>
-    </li>
+    <div className="bt-player">
+      <div className={guide.video ? "bt-phone video" : "bt-phone"}>
+        {guide.video ? THEMES.map((theme) => (
+          <video
+            key={theme}
+            ref={keep}
+            className={`bt-${theme}`}
+            src={themed(guide.video!, theme)}
+            poster={themed(guide.poster, theme)}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="Turning on the automation in Shortcuts"
+            onClick={toggle}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onLoadedMetadata={(event) => timed(event.currentTarget)}
+            onTimeUpdate={(event) => timed(event.currentTarget)}
+          />
+        )) : THEMES.map((theme) => (
+          // eslint-disable-next-line @next/next/no-img-element -- a fixed drawing in /public, already sized for phones
+          <img key={theme} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="The Shortcuts app" width={224} height={501} />
+        ))}
+        {playing ? null : guide.video
+          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><Icon name="play" /></button>
+          : <span className="bt-play" aria-hidden="true"><Icon name="play" /></span>}
+      </div>
+      {guide.video ? (
+        // Kept in place but unseen until the video has said how long it is.
+        <div className="bt-scrub" style={time.length ? undefined : { visibility: "hidden" }}>
+          <span>{clock(time.at)}</span>
+          <input
+            type="range"
+            min={0}
+            max={time.length || 1}
+            step={0.1}
+            value={time.at}
+            aria-label="Place in the video"
+            style={{ "--played": `${time.length ? (time.at / time.length) * 100 : 0}%` } as CSSProperties}
+            onChange={(event) => seek(Number(event.target.value))}
+          />
+          <span>{clock(time.length)}</span>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -232,18 +320,18 @@ function LogCard({ payee, detail, amount, look, buttons }: { payee: string; deta
 
 /**
  * The step outside onboarding: leaving it goes back to Settings. Next keeps the page alive after leaving it,
- * so each new visit from Settings starts over (keyed on bfcacheId), while Back still returns to the same screen.
+ * so each new visit starts over (keyed on bfcacheId), while Back still returns to the same screen.
  */
-export function BalanceTextsOnly({ guide, linked = false }: {
+export function BalanceTextsOnly({ guide, start = "intro" }: {
   guide: GuideVersion;
-  /** The shortcut opened Alfred with ?linked=1 after saving the key: open on Add Send to Alfred and check. */
-  linked?: boolean;
+  /** `add` from Set it up on Home; `linking` when the shortcut opened Alfred with ?linked=1 after saving the key. */
+  start?: TextsPhase;
 }) {
   const router = useRouter();
   return (
     <div className="alfred-onboarding">
       <div className="stage">
-        <BalanceTextsScreens key={router.bfcacheId} active guide={guide} start={linked ? "shortcut" : "intro"} link={linked ? "linking" : "add"} onDone={() => router.push("/settings?open=automated-logging")} />
+        <BalanceTextsScreens key={router.bfcacheId} active guide={guide} start={start} onDone={() => router.push("/settings?open=automated-logging")} />
       </div>
     </div>
   );

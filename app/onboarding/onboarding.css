@@ -471,10 +471,13 @@
 .alfred-onboarding .bt-row{display:flex;align-items:center;gap:12px;padding:12px 0}
 .alfred-onboarding .bt-row + .bt-row{border-top:1px solid var(--line)}
 .alfred-onboarding .bt-num{width:26px;height:26px;border-radius:999px;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:16px;background:var(--accent-soft);color:var(--accent)}
-.alfred-onboarding .bt-num.ok{background:var(--income-soft);color:var(--income);font-size:16px}
-.alfred-onboarding .bt-num.waiting{background:none;border:1px dashed var(--line)}
+.alfred-onboarding .bt-row[data-state="now"] .bt-num{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.alfred-onboarding .bt-row[data-state="next"] .bt-num{background:var(--surface-2);color:var(--faint)}
+.alfred-onboarding .bt-row[data-state="next"] .bt-text b{color:var(--muted)}
+.alfred-onboarding .bt-row[data-state="done"] .bt-num{background:var(--income-soft);color:var(--income);font-size:16px}
+.alfred-onboarding .bt-value{flex:none;font-size:15px;line-height:18px;color:var(--muted)}
+.alfred-onboarding .bt .bt-body{margin:0;font-size:16px;line-height:22px;letter-spacing:-.1px;color:var(--muted)}
 .alfred-onboarding .bt-app{flex:none;width:72px;height:72px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--hero)}
-.alfred-onboarding .bt-badge{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:14px;background:linear-gradient(var(--income-soft),var(--income-soft)),var(--surface);color:var(--income);box-shadow:0 0 0 2px var(--surface-2)}
 .alfred-onboarding .bt .bt-preview{gap:4px;padding:10px 20px}
 .alfred-onboarding .bt-trust{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:20px;letter-spacing:-.1px}
 .alfred-onboarding .bt-trust .bt-text b{line-height:24px}
@@ -482,7 +485,6 @@
 .alfred-onboarding .bt-lock{flex:none;width:36px;height:36px;border-radius:999px;display:grid;place-items:center;font-size:20px;background:var(--accent-soft);color:var(--accent)}
 .alfred-onboarding .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
 .alfred-onboarding .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
-.alfred-onboarding .bt-ios{width:100%;padding:14px 16px;border-radius:14px;background:#0a85ff;color:#fff;text-align:center;font-size:16px;font-weight:600;line-height:19px}
 :is(.alfred-onboarding,.bt-picture) .bt-hero{border-radius:24px;background:var(--hero)}
 :is(.alfred-onboarding,.bt-picture) .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
 :is(.alfred-onboarding,.bt-picture) .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
@@ -498,10 +500,17 @@
 /* Make it automatic: the video, then one Shortcuts action per screen. Drawings come in a light and a dark version. */
 .alfred-onboarding .bt-dark,:root[data-theme="dark"] .alfred-onboarding .bt-light{display:none}
 :root[data-theme="dark"] .alfred-onboarding .bt-dark{display:block}
-.alfred-onboarding .bt-tap{color:var(--accent)}
-.alfred-onboarding .bt-player{flex:1 1 0;min-height:280px;max-height:515px;aspect-ratio:238/515;align-self:center;box-sizing:border-box;padding:7px;border-radius:44px;background:#0a0a0a;box-shadow:0 10px 28px rgba(0,0,0,.22)}
-.alfred-onboarding .bt-player-screen{position:relative;height:100%;border-radius:37px;overflow:hidden;background:#000}
-.alfred-onboarding .bt-player-screen img,.alfred-onboarding .bt-player-screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.alfred-onboarding .bt-link{align-self:center;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;line-height:18px;color:var(--accent);text-decoration:none}
-.alfred-onboarding .bt-link .i{font-size:16px}
-.alfred-onboarding .bt-shot{flex:1 1 0;min-height:280px;width:100%;max-width:350px;align-self:center;object-fit:contain;object-position:center top}
+/* The video under "Turn on the automation": a phone in a card with Play on it, and the place in the video under it. */
+.alfred-onboarding .bt-player{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding:17px 16px 18px;border-radius:28px;background:var(--surface);border:1px solid var(--line)}
+.alfred-onboarding .bt-phone{height:min(472px,56dvh);aspect-ratio:224/472;position:relative;box-sizing:border-box;border:6px solid #1c1c1f;border-radius:38px;overflow:hidden;background:#f2f2f7}
+:root[data-theme="dark"] .alfred-onboarding .bt-phone{background:#000}
+/* The video is a 700×1240 recording with its own caption on white, or #1c1c1e in dark; the phone takes its shape. */
+.alfred-onboarding .bt-phone.video{aspect-ratio:700/1240;background:#fff}
+:root[data-theme="dark"] .alfred-onboarding .bt-phone.video{background:#1c1c1e}
+.alfred-onboarding .bt-phone img,.alfred-onboarding .bt-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+.alfred-onboarding .bt-phone video{object-fit:contain}
+.alfred-onboarding .bt-play{position:absolute;left:50%;top:67%;transform:translate(-50%,-50%);width:60px;height:60px;padding-left:4px;border-radius:999px;display:grid;place-items:center;font-size:24px;background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.alfred-onboarding .bt-scrub{align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 7px;font-size:12px;font-weight:500;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.alfred-onboarding .bt-scrub input{flex:1;min-width:0;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--accent),var(--accent)) 0 50%/var(--played,0%) 4px no-repeat,linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 4px no-repeat;border-radius:2px}
+.alfred-onboarding .bt-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.alfred-onboarding .bt-scrub input::-moz-range-thumb{width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface)}

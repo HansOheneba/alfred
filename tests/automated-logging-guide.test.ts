@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { BalanceTextsScreens } from "@/app/onboarding/balance-texts";
-import { nextPhase, shortcutsGuideFor, SHORTCUTS_APP, SHORTCUTS_GUIDES, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { shortcutsGuideFor, SHORTCUTS_APP, SHORTCUTS_GUIDES, themed, type GuideVersion, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -33,7 +33,7 @@ const UA = {
   homeScreen17: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
 };
 
-describe("which Shortcuts steps an iPhone gets", () => {
+describe("which video an iPhone gets", () => {
   it("goes by Safari's own version in Safari", () => {
     expect(shortcutsGuideFor(UA.safari27)).toBe("ios27");
     for (const old of [UA.safari26, UA.safari18, UA.safari17]) expect(shortcutsGuideFor(old)).toBe("automation-tab");
@@ -45,110 +45,88 @@ describe("which Shortcuts steps an iPhone gets", () => {
     for (const frozen of [UA.chromeFrozen, UA.edgeFrozen, UA.homeScreenFrozen]) expect(shortcutsGuideFor(frozen)).toBe("ios27");
   });
 
-  it("gives the newest steps when the phone can't be told", () => {
+  it("gives the newest video when the phone can't be told", () => {
     for (const unknown of ["", null, "Mozilla/5.0 (iPhone)"]) expect(shortcutsGuideFor(unknown)).toBe("ios27");
   });
 });
 
+const rows = (markup: string) =>
+  [...markup.matchAll(/<li class="bt-row" data-state="([a-z]+)"[^>]*>.*?<b>([^<]*)<\/b>(?:<\/span><span class="bt-value">([^<]*))?/g)].map(([, state, title, value]) => `${title}: ${state}${value ? ` (${value})` : ""}`);
+
 describe("the intro", () => {
-  it("lists the two steps, then says only payment texts reach Alfred, above the buttons", () => {
+  it("lists the three things the setup needs, then says only payment texts reach Alfred, above Set it up and Not now", () => {
     for (const guide of ["ios27", "automation-tab"] as const) {
       const screen = screenAt("intro", guide);
-      const words = text(screen);
-      expect(words).toContain("Only payment texts reach Alfred.Codes, chats and everything else stay on your phone.");
-      expect(words).toContain("Add the shortcut2Turn on the automationOnly payment texts reach Alfred.");
-      expect(words).not.toContain("Check it works");
+      expect(rows(screen)).toEqual(["Add the shortcut: todo", "Link to your account: todo", "Turn on the automation: todo"]);
+      expect(text(screen)).toContain("Turn on the automationOnly payment texts reach Alfred.Codes, chats and everything else stay on your phone.");
       expect(buttons(screen)).toEqual(["Set it up", "Not now"]);
     }
   });
 });
 
-describe("Make it automatic", () => {
-  it("opens on the video with Open Shortcuts, Show me step by step and I've done it", () => {
+describe("Step 3, turn on the automation", () => {
+  it("shows the text turning into a log card, the first two ticked, the automation Off, and only Show me how", () => {
     const screen = screenAt("automation");
-    expect(text(screen)).toContain("Step 2 of 2");
-    expect(text(screen)).toContain("Make it automatic");
-    expect(screen).toContain(`<a class="bt-link" href="${SHORTCUTS_APP}">Open Shortcuts`);
-    expect(buttons(screen)).toEqual(["Show me step by step", "I've done it"]);
-  });
-
-  it("shows the still of the matching Shortcuts app, without a play control while there is no video", () => {
-    for (const version of ["ios27", "automation-tab"] as const) {
-      const { pictures } = SHORTCUTS_GUIDES[version];
-      const screen = screenAt("automation", version);
-      expect(screen).not.toContain("<video");
-      for (const theme of ["light", "dark"]) {
-        expect(screen).toContain(`src="${pictures}/poster-${theme}.png"`);
-        expect(existsSync(path.join("public", pictures, `poster-${theme}.png`))).toBe(true);
-      }
-      const player = screen.match(/<div class="bt-player">.*?<\/div><\/div>/)?.[0] ?? "";
-      expect(player).toContain("<img");
-      expect(player).not.toMatch(/<button|<video|\bplay\b/i);
-    }
-  });
-
-  it("plays the video muted, looping and inline once it is added", async () => {
-    vi.resetModules();
-    vi.doMock("@/lib/onboarding/balance-texts", async (load) => {
-      const real = await load<typeof import("@/lib/onboarding/balance-texts")>();
-      return { ...real, SHORTCUTS_GUIDES: { ...real.SHORTCUTS_GUIDES, ios27: { ...real.SHORTCUTS_GUIDES.ios27, video: "/guides/automated-logging.mp4" } } };
-    });
-    const { BalanceTextsScreens: WithVideo } = await import("@/app/onboarding/balance-texts");
-    const video = screenAt("automation", "ios27", WithVideo).match(/<video[^>]*>/)?.[0] ?? "";
-    expect(video).toContain('src="/guides/automated-logging.mp4"');
-    for (const attribute of ["autoPlay", "muted", "loop", "playsInline"]) expect(video).toContain(attribute);
-    vi.doUnmock("@/lib/onboarding/balance-texts");
-  });
-
-  it("Show me step by step opens the first step", () => {
-    expect(nextPhase("automation", SHORTCUTS_GUIDES.ios27)).toBe("guide-1");
-    expect(text(screenAt("guide-1"))).toContain("1 of 7");
-    expect(text(screenAt("guide-1", "automation-tab"))).toContain("1 of 6");
+    expect(text(screen)).toContain("Step 3 of 3");
+    expect(title(screen)).toBe("Last step: turn on the automation");
+    expect(screen).toContain('class="bt-sms"');
+    expect(screen).toContain('class="bt-card"');
+    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
+    expect(buttons(screen)).toEqual(["Show me how"]);
   });
 });
 
-describe.each([
-  { version: "ios27" as const, titles: ["Tap +", "Tap Automation", "Scroll down and tap Message", "Tap Sender, pick Message", "Type Balance", "Search Send to Alfred, tap it", "Tap ›, turn off Confirm Before Run"] },
-  { version: "automation-tab" as const, titles: ["Tap Automation", "Tap +", "Scroll down and tap Message", "Tap Message Contains, type Balance", "Pick Run Immediately, tap Next", "Tap Send to Alfred"] },
-])("the step by step guide for $version", ({ version, titles }) => {
-  const guide = SHORTCUTS_GUIDES[version];
-  const n = titles.length;
-
-  it(`walks through the ${n} Shortcuts actions in order, one per screen`, () => {
-    titles.forEach((words, index) => {
-      const screen = screenAt(`guide-${index + 1}`, version);
-      expect(text(screen)).toContain(`${index + 1} of ${n}`);
-      expect(title(screen)).toBe(words);
-    });
-    expect(guide.steps).toHaveLength(n);
-  });
-
-  it("draws each Shortcuts screen in light and dark, with words for people who can't see it", () => {
-    guide.steps.forEach((step, index) => {
-      const screen = screenAt(`guide-${index + 1}`, version);
-      for (const theme of ["light", "dark"]) {
-        expect(screen).toContain(`src="${guide.pictures}/${step.picture}-${theme}.png"`);
-        expect(existsSync(path.join("public", guide.pictures, `${step.picture}-${theme}.png`))).toBe(true);
-      }
-      expect(step.alt.length).toBeGreaterThan(20);
-      expect(screen).toContain(`alt="${step.alt}"`);
-    });
-  });
-
-  it("has Next and Open Shortcuts on every screen but the last, where Done finishes the setup", () => {
-    for (let at = 1; at < n; at++) {
-      const here: TextsPhase = `guide-${at}`;
-      expect(buttons(screenAt(here, version))).toEqual(["Next", "Open Shortcuts"]);
-      expect(nextPhase(here, guide)).toBe(`guide-${at + 1}`);
+describe("the video", () => {
+  it("plays the video of the theme's look in a phone, muted and inline, starting from Play, with Done and Open Shortcuts", () => {
+    const screen = screenAt("video");
+    expect(text(screen)).toContain("Step 3 of 3");
+    expect(title(screen)).toBe("Turn on the automation");
+    expect(screen).not.toMatch(/bt-progress|<progress/);
+    for (const theme of ["light", "dark"] as const) {
+      const src = themed(SHORTCUTS_GUIDES.ios27.video!, theme);
+      const poster = themed(SHORTCUTS_GUIDES.ios27.poster, theme);
+      const video = screen.match(new RegExp(`<video class="bt-${theme}"[^>]*>`))?.[0] ?? "";
+      expect(video).toContain(`src="${src}"`);
+      expect(video).toContain(`poster="${poster}"`);
+      expect(video).toMatch(/ muted=""/);
+      expect(video).toMatch(/ loop=""/);
+      expect(video).toMatch(/ playsInline=""/);
+      expect(video).not.toMatch(/autoplay/i);
+      expect(existsSync(path.join("public", src))).toBe(true);
+      expect(existsSync(path.join("public", poster))).toBe(true);
     }
-    const last = screenAt(`guide-${n}`, version);
-    expect(buttons(last)).toEqual(["Done", "Open Shortcuts"]);
-    expect(last).toContain(`href="${SHORTCUTS_APP}"`);
-    expect(nextPhase(`guide-${n}`, guide)).toBeNull();
+    expect(screen).toContain('<button type="button" class="bt-play" aria-label="Play">');
+    expect(screen).toContain('class="bt-scrub"');
+    expect(screen).toContain(`<a class="btn secondary" href="${SHORTCUTS_APP}">Open Shortcuts</a>`);
+    expect(buttons(screen)).toEqual(["Done", "Open Shortcuts"]);
+  });
+
+  it("shows only the still, with Play drawn on it, where there is no video yet", () => {
+    const screen = screenAt("video", "automation-tab");
+    expect(SHORTCUTS_GUIDES["automation-tab"].video).toBeNull();
+    expect(screen).not.toContain("<video");
+    expect(screen).not.toContain("bt-scrub");
+    expect(screen).toContain('<span class="bt-play" aria-hidden="true">');
+    for (const theme of ["light", "dark"] as const) {
+      const poster = themed(SHORTCUTS_GUIDES["automation-tab"].poster, theme);
+      expect(screen).toContain(`src="${poster}"`);
+      expect(existsSync(path.join("public", poster))).toBe(true);
+    }
+  });
+
+  it("has no step-by-step guide left", () => {
+    for (const start of ["intro", "add", "link", "automation", "video", "done"] as const) {
+      expect(text(screenAt(start))).not.toMatch(/step by step|I've done it|Make it automatic|Waiting/);
+    }
   });
 });
 
-it("shows the words to tap in purple", () => {
-  expect(screenAt("guide-4").match(/<span class="bt-tap">([^<]*)<\/span>/g)).toEqual(['<span class="bt-tap">Sender</span>', '<span class="bt-tap">Message</span>']);
-  expect(screenAt("guide-4", "automation-tab").match(/<span class="bt-tap">([^<]*)<\/span>/g)).toEqual(['<span class="bt-tap">Message Contains</span>', '<span class="bt-tap">Balance</span>']);
+describe("You're all set", () => {
+  it("ticks all three, says what happens now, and has only Done", () => {
+    const screen = screenAt("done");
+    expect(title(screen)).toBe("You’re all set");
+    expect(text(screen)).toContain("Alfred will log your payments automatically as their texts arrive.");
+    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Automation on: done"]);
+    expect(buttons(screen)).toEqual(["Done"]);
+  });
 });
