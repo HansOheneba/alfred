@@ -7,7 +7,7 @@ import { query } from "@/lib/supabase/connection";
 import { knownPaymentPurpose,type StoredPaymentPurpose } from "./purpose";
 import type { OwnTransferNotice } from "./own-transfers";
 import { transferMention } from "./transfer-mention";
-import { movedBetween } from "./automation-transfers";
+import { movedBetween, placeName } from "./automation-transfers";
 import { sentAmount } from "./store";
 
 /** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
@@ -17,7 +17,7 @@ const LOGGED_AUTOMATICALLY = new Set(["Money in", "Money out"]);
 export type MentionCandidate = Pick<BankMessage,
   "id"|"ownerId"|"channel"|"direction"|"kind"|"amount"|"currency"|"counterparty"|"occurredAt"|"status"|"transactionId"|"feeTransactionId"|"readBy"> & { createdAt: string;purpose?:StoredPaymentPurpose|null;fee?:string;principalType?:string|null;principalAmount?:string|null;principalCurrency?:string|null;transfer?:OwnTransferNotice|null;source?:string;partner?:TransferPartner|null };
 /** The other side of an automation transfer, found from the texts alone. */
-export type TransferPartner = {id:string;source:string;amount:string;fee:string};
+export type TransferPartner = {id:string;source:string;amount:string;fee:string;counterparty?:string};
 export type PaymentMention = {clientId:string;body:string;intent:"automation:incoming-payment"|"automation:outgoing-payment";ledgerChanged:boolean;requiresPurpose:boolean};
 export const MENTION_MAX_AGE_MS = 24 * 60 * 60_000;
 
@@ -73,11 +73,12 @@ export function paymentActivityMention(message:MentionCandidate):PaymentMention|
     try{
       if(message.partner){
         // One message for both sides: what arrived, between the two places, and the sender's fee.
-        const outgoing=message.direction==='out'?{source:message.source,fee:message.fee??'0'}:{source:message.partner.source,fee:message.partner.fee};
-        const incomingSource=message.direction==='in'?message.source:message.partner.source;
+        const here=placeName(message.source,message.counterparty),there=placeName(message.partner.source,message.partner.counterparty);
+        const outgoing=message.direction==='out'?{place:here,fee:message.fee??'0'}:{place:there,fee:message.partner.fee};
+        const incomingPlace=message.direction==='in'?here:there;
         const arrived=message.direction==='in'?message.amount:message.partner.amount;
         const fee=toMinor(outgoing.fee)>0?` The ${formatAmount(outgoing.fee,message.currency)} fee counts as spending.`:'';
-        body=`Moved ${formatAmount(arrived,message.currency)} ${movedBetween(outgoing.source,incomingSource)} · Your own money, not spending or income.${fee}`;
+        body=`Moved ${formatAmount(arrived,message.currency)} ${movedBetween(outgoing.place,incomingPlace)} · Your own money, not spending or income.${fee}`;
       }else{
         const party=name?` ${message.direction==='in'?'from':'to'} ${name}`:'';
         body=`${amount}${party} · Your own money moving, not ${message.direction==='in'?'income':'spending'}.${fee}`;
@@ -144,7 +145,7 @@ export async function writePaymentMentions(
   return written;
 }
 
-type CandidateRow={id:string;owner_id:string;source:string;partner_id?:string|null;partner_source?:string|null;partner_amount?:string|null;partner_fee?:string|null;channel:BankMessage['channel'];direction:BankMessage['direction'];kind:BankMessage['kind'];amount:string;fee:string;currency:string;counterparty:string;occurred_at:Date;created_at:Date;status:BankMessage['status'];transaction_id:string|null;fee_transaction_id:string|null;read_by:BankMessage['readBy'];purpose_owner_id:string|null;purpose_transaction_id:string|null;purpose_category:string|null;purpose_description:string|null;purpose_record_status:string|null;principal_type:string|null;principal_amount:string|null;principal_currency:string|null};
+type CandidateRow={id:string;owner_id:string;source:string;partner_id?:string|null;partner_source?:string|null;partner_amount?:string|null;partner_fee?:string|null;partner_counterparty?:string|null;channel:BankMessage['channel'];direction:BankMessage['direction'];kind:BankMessage['kind'];amount:string;fee:string;currency:string;counterparty:string;occurred_at:Date;created_at:Date;status:BankMessage['status'];transaction_id:string|null;fee_transaction_id:string|null;read_by:BankMessage['readBy'];purpose_owner_id:string|null;purpose_transaction_id:string|null;purpose_category:string|null;purpose_description:string|null;purpose_record_status:string|null;principal_type:string|null;principal_amount:string|null;principal_currency:string|null};
 const ACTIVITY_STATE_SQL=`((b.kind in ('payment','unknown','card_hold') and (b.status='needs_label' or (b.status in ('recorded','matched') and b.transaction_id is not null)))
   or (b.kind='transfer_own' and b.status='transfer')
   or (b.kind in ('payment','loan_in','loan_out','loan_repay') and (b.status='loan' or (b.direction='out' and b.status in ('lent','paid_back')) or (b.direction='in' and b.status in ('borrowed','repaid'))))
@@ -158,17 +159,17 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
   const incomingSince=window(prefs.paymentMentions,prefs.paymentMentionsSince),outgoingSince=window(prefs.outgoingMentions,prefs.outgoingMentionsSince);
   if(!incomingSince&&!outgoingSince)return 0;
   const since=new Date(Math.min(...[incomingSince,outgoingSince].filter((value):value is Date=>value!==null).map(value=>value.getTime())));
-  const rows=await query<CandidateRow>(settings,`select b.id::text,b.owner_id::text,b.source,partner.partner_id,partner.partner_source,partner.partner_amount,partner.partner_fee,b.channel,b.direction,b.kind,b.amount::text,b.fee::text,b.currency,b.counterparty,
+  const rows=await query<CandidateRow>(settings,`select b.id::text,b.owner_id::text,b.source,partner.partner_id,partner.partner_source,partner.partner_amount,partner.partner_fee,partner.partner_counterparty,b.channel,b.direction,b.kind,b.amount::text,b.fee::text,b.currency,b.counterparty,
     b.occurred_at,b.created_at,b.status,b.transaction_id::text,b.fee_transaction_id::text,b.read_by,
     t.owner_id::text as purpose_owner_id,t.transaction_id::text as purpose_transaction_id,t.category as purpose_category,t.description as purpose_description,t.status as purpose_record_status,
     t.type as principal_type,t.amount::text as principal_amount,t.currency as principal_currency
     from public.bank_messages b left join public.bank_notice_receipts r on r.owner_id=b.owner_id and r.bank_message_id=b.id
     left join public.transactions t on t.owner_id=b.owner_id and t.transaction_id=b.transaction_id and t.status='active'
-    left join lateral (select p.id::text as partner_id,p.source as partner_source,p.amount::text as partner_amount,p.fee::text as partner_fee
+    left join lateral (select p.id::text as partner_id,p.source as partner_source,p.amount::text as partner_amount,p.fee::text as partner_fee,p.counterparty as partner_counterparty
       from public.bank_messages p where b.channel='shortcut' and b.kind='transfer_own' and b.status='transfer'
         and p.owner_id=b.owner_id and p.id<>b.id and p.channel='shortcut' and p.kind='transfer_own' and p.status='transfer'
         and p.direction<>b.direction and p.currency=b.currency and ${sentAmount('b','p')}
-        and p.occurred_at between b.occurred_at-interval '10 minutes' and b.occurred_at+interval '10 minutes'
+        and p.occurred_at between b.occurred_at-interval '24 hours' and b.occurred_at+interval '24 hours'
       order by abs(extract(epoch from p.occurred_at-b.occurred_at)),p.id limit 1) partner on true
     where b.owner_id=$1::uuid and r.bank_message_id is null and b.channel in ('mac','shortcut') and b.amount>0
       and ${ACTIVITY_STATE_SQL}
@@ -179,7 +180,7 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
       and b.occurred_at<=$3::timestamptz and b.created_at<=$3::timestamptz
     order by b.created_at,b.id limit 10`,[ownerId,since.toISOString(),new Date(now.getTime()+5*60_000).toISOString(),incomingSince?.toISOString()??null,outgoingSince?.toISOString()??null]);
   const candidates=rows.map(r=>({id:r.id,ownerId:r.owner_id,source:r.source,channel:r.channel,
-    partner:r.partner_id?{id:r.partner_id,source:r.partner_source??'',amount:r.partner_amount??'0',fee:r.partner_fee??'0'}:null,direction:r.direction,kind:r.kind,amount:r.amount,fee:r.fee??'0.00',currency:r.currency,counterparty:r.counterparty,
+    partner:r.partner_id?{id:r.partner_id,source:r.partner_source??'',amount:r.partner_amount??'0',fee:r.partner_fee??'0',counterparty:r.partner_counterparty??''}:null,direction:r.direction,kind:r.kind,amount:r.amount,fee:r.fee??'0.00',currency:r.currency,counterparty:r.counterparty,
     occurredAt:r.occurred_at.toISOString(),createdAt:r.created_at.toISOString(),status:r.status,transactionId:r.transaction_id,feeTransactionId:r.fee_transaction_id,readBy:r.read_by,
     principalType:r.principal_type??null,principalAmount:r.principal_amount??null,principalCurrency:r.principal_currency??null,
     purpose:r.purpose_owner_id&&r.purpose_transaction_id?{ownerId:r.purpose_owner_id,transactionId:r.purpose_transaction_id,category:r.purpose_category??'',description:r.purpose_description??'',recordStatus:r.purpose_record_status??''}:null}));

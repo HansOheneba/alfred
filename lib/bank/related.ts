@@ -14,6 +14,8 @@ import type { BankMessage, BankStore } from "@/lib/bank/store";
 export const SAME_PAYMENT_MS = 3 * 60_000;
 /** A small debit next to a bigger one is its fee when it's at most this, and at most a fifth of the payment. */
 export const FEE_MAX = 10;
+/** How late a provider's text about a payment can arrive: some text hours after the money moved. */
+export const LATE_TEXT_MS = 24 * 3_600_000;
 /** How long after a card hold the payment may go through. */
 export const HOLD_DAYS = 10;
 
@@ -43,16 +45,29 @@ export function isCreditInv(message: Pick<BankMessage, "source" | "direction" | 
 
 /**
  * The other text about one Hubtel app payment: for a Hubtel "has sent you"
- * alert, the MoMo Credit.Inv credit of the same amount minutes apart, and the
- * other way round. Only an unambiguous single match counts.
+ * alert, the MoMo Credit.Inv credit of the same amount, and the other way
+ * round. Only an unambiguous single match counts.
  */
 export async function hubtelSendTwin(bank: BankStore, message: BankMessage): Promise<BankMessage | null> {
   const notice = isHubtelSendNotice(message);
   if (!notice && !isCreditInv(message)) return null;
+  return twinOf(bank, message, (item) => (notice ? isCreditInv(item) : isHubtelSendNotice(item)));
+}
+
+/**
+ * The one other text about the same payment that `fits`. Minutes apart, the
+ * single match counts. When a provider texts late, up to a day apart, the
+ * single match counts only if no other text has already claimed it.
+ */
+async function twinOf(bank: BankStore, message: BankMessage, fits: (item: BankMessage) => boolean): Promise<BankMessage | null> {
   const at = Date.parse(message.occurredAt);
-  const around = await bank.listBetween(message.ownerId, new Date(at - SAME_PAYMENT_MS).toISOString(), new Date(at + SAME_PAYMENT_MS).toISOString());
-  const twins = around.filter((item) => item.id !== message.id && item.status !== "skipped" && minor(item.amount) === minor(message.amount) && (notice ? isCreditInv(item) : isHubtelSendNotice(item)));
-  return twins.length === 1 ? twins[0] : null;
+  const around = await bank.listBetween(message.ownerId, new Date(at - LATE_TEXT_MS).toISOString(), new Date(at + LATE_TEXT_MS).toISOString());
+  const same = around.filter((item) => item.id !== message.id && item.status !== "skipped" && item.currency === message.currency && minor(item.amount) === minor(message.amount) && fits(item));
+  const close = same.filter((item) => Math.abs(Date.parse(item.occurredAt) - at) <= SAME_PAYMENT_MS);
+  if (close.length) return close.length === 1 ? close[0] : null;
+  const claimed = new Set(around.filter((item) => item.status === "matched" && item.transactionId).map((item) => item.transactionId));
+  const late = same.filter((item) => item.status !== "matched" && (item.kind === "payment" || item.kind === "unknown") && !(item.transactionId && claimed.has(item.transactionId)));
+  return late.length === 1 ? late[0] : null;
 }
 
 /** A MoMo payment through the bill-pay rail, which names "Bills.INV" instead of the shop. */
@@ -67,17 +82,14 @@ function isShopReceipt(message: Pick<BankMessage, "readBy" | "source">): boolean
 
 /**
  * The other text about one bill-pay purchase: for a MoMo "Bills.INV" payment,
- * the shop's receipt of the same amount minutes apart, and the other way round.
+ * the shop's receipt of the same amount, and the other way round.
  * The shop's text is the only one that says where the money went. Only an
  * unambiguous single match counts.
  */
 export async function billPayTwin(bank: BankStore, message: BankMessage): Promise<BankMessage | null> {
   const payment = isBillPay(message);
   if (!payment && !isShopReceipt(message)) return null;
-  const at = Date.parse(message.occurredAt);
-  const around = await bank.listBetween(message.ownerId, new Date(at - SAME_PAYMENT_MS).toISOString(), new Date(at + SAME_PAYMENT_MS).toISOString());
-  const twins = around.filter((item) => item.id !== message.id && item.status !== "skipped" && minor(item.amount) === minor(message.amount) && (payment ? isShopReceipt(item) : isBillPay(item)));
-  return twins.length === 1 ? twins[0] : null;
+  return twinOf(bank, message, (item) => (payment ? isShopReceipt(item) : isBillPay(item)));
 }
 
 /** The named text a bare one duplicates: same bank, same amount, minutes apart. */

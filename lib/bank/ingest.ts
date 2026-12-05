@@ -1,4 +1,4 @@
-import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
@@ -143,6 +143,8 @@ async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: 
 
 function classify(parsed: ParsedBankMessage, names: string[]) {
   if (isOwnName(`${parsed.counterparty} ${withoutRecipient(parsed.reference)}`, names)) return { kind: "transfer_own", status: "transfer" } as const;
+  // Money a provider holds for the person (a prepaid meter balance, a wallet), sent back to their own account.
+  if (parsed.direction === "out" && withdrawsOwnBalance(parsed.raw)) return { kind: "transfer_own", status: "transfer" } as const;
   if (parsed.direction === "in" && /\bloan\b/i.test(parsed.counterparty)) return { kind: "loan_in", status: "loan" } as const;
   // Loading the person's own prepaid card moves their own money; the card's spending is what counts.
   if (parsed.direction === "in" && /\bprepaid card top-?up\b/i.test(parsed.counterparty)) return { kind: "transfer_own", status: "transfer" } as const;
@@ -416,7 +418,9 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
   const hubtelTwin = await hubtelSendTwin(deps.bank, stored);
   if (hubtelTwin) {
     const [notice, credit] = isHubtelSendNotice(stored) ? [stored, hubtelTwin] : [hubtelTwin, stored];
-    await deps.bank.updateMessage(profile.profileId, notice.id, { status: "skipped" });
+    await deps.bank.updateMessage(profile.profileId, notice.id, { status: "skipped", transactionId: null });
+    // A late twin may already have been logged on its own: the MoMo credit is the one that counts.
+    if (notice.transactionId) await deps.ledger.updateTransaction(profile.profileId, notice.transactionId, { status: "deleted" });
     if (credit.status === "needs_label") await deps.bank.updateMessage(profile.profileId, credit.id, { counterparty: notice.counterparty });
     if (stored === notice) return { message: { ...stored, status: "skipped" }, outcome: "skipped" };
     if (credit.status === "needs_label") stored.counterparty = notice.counterparty;
@@ -437,6 +441,8 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await applyLabel(deps, profile, payment.id, { kind: "category", category: known.category, description: known.label || shop }, { learn: false });
       payment.transactionId = (await deps.bank.getMessage(profile.profileId, payment.id))?.transactionId ?? null;
     }
+    // A receipt that texted first and was logged on its own gives way to the payment, which is the one that counts.
+    if (receipt.transactionId && receipt.transactionId !== payment.transactionId) await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { status: "deleted" });
     await deps.bank.updateMessage(profile.profileId, receipt.id, { status: "matched", transactionId: payment.transactionId });
     if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
   }

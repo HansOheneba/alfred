@@ -474,6 +474,16 @@ export function purposeOf(message: { raw: string; counterparty: string }): strin
 }
 
 /** A stable key for remembering a payee: case, spacing and punctuation don't matter. */
+/** Last four digits of each masked account a text shows, like "****1110". */
+export function maskedEndings(text: string): string[] {
+  return [...text.matchAll(/\*{2,}\s?(\d{4})(?!\d)/g)].map((match) => match[1]);
+}
+
+/** "A withdrawal of GHs 1.00 from your ECG PowerApp balance to ****1110": a balance a provider holds for the person, sent to their own account. */
+export function withdrawsOwnBalance(text: string): boolean {
+  return /\bwithdrawal\b[^\n]{0,60}?\bfrom your\b[^\n.]{0,40}?\b(?:balance|wallet)\b[^\n.]{0,30}?\bto\s*\*{2,}\s?\d{4}(?!\d)/i.test(text);
+}
+
 /**
  * Last four digits of each account number a text names as the other side:
  * "to ABSA BANK 0000001234", "to 233240000111", "from GCB PREPAID ****4321".

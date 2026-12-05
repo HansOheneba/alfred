@@ -12,7 +12,7 @@ import { query, withBankIngestTransaction } from "@/lib/supabase/connection";
 import { DatabaseError } from "@/lib/errors";
 import { logInfo } from "@/lib/log";
 import { createSupabaseBankStore, listBankTransferWindow, type BankMessage } from "./store";
-import { accountOf, isOwnName, namedAccountSuffixes, parseBankText, withoutRecipient } from "./parse";
+import { accountOf, isOwnName, maskedEndings, namedAccountSuffixes, parseBankText, withoutRecipient } from "./parse";
 import { importedTransferCandidates,type ImportedTransferProviders } from "./imported-account-providers";
 import { loadStoredOwnTransferNotice } from "./stored-transfer-notice";
 
@@ -123,6 +123,9 @@ export function positiveOwnTransferEvidence(outgoing: BankMessage, incoming: Ban
   const namesProvider = (message: BankMessage, other: BankMessage) => PROVIDER_WORDS[other.source]?.test(message.counterparty) ?? false;
   const namesAccount = (message: BankMessage, other: BankMessage) => { const account = accountOf(other.raw); return account !== null && namedAccountSuffixes(message).includes(account.slice(-4)); };
   if (namesProvider(outgoing, incoming) || namesProvider(incoming, outgoing) || namesAccount(outgoing, incoming) || namesAccount(incoming, outgoing)) return true;
+  // Both texts show the same masked account, like "to ****1110" and "withdrawal to … ****1110".
+  const outEndings = new Set(maskedEndings(outgoing.raw));
+  if (maskedEndings(incoming.raw).some((ending) => outEndings.has(ending))) return true;
   const references = (message: BankMessage) => new Set([...message.raw.matchAll(/\b(?:reference|ref)\s*[:#]\s*([a-z0-9-]{6,})/gi)].map((match) => match[1].toLowerCase()).filter((value) => /\d/.test(value)));
   const outReferences = references(outgoing), inReferences = references(incoming);
   if ([...outReferences].some((reference) => inReferences.has(reference))) return true;

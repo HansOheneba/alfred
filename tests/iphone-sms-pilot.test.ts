@@ -404,6 +404,66 @@ describe("money moving between the person's own money, with no saved accounts", 
   });
 });
 
+describe("texts that arrive late", () => {
+  // A prepaid meter balance withdrawn to MoMo: MoMo texts at once, the provider hours later.
+  const meter = {
+    in: "Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS 170.12 . Available Balance: GHS 170.12. Reference: PowerApp Balance withdrawal to FICTIONAL PERSON ****1110. Transaction ID: 52100000091.",
+    out: "A withdrawal of GHs 1.00 from your ECG PowerApp balance to ****1110 (MTN) has been successfully processed",
+  };
+  const readsMeter = () => hooks.readUnknown.mockImplementation(async (text: string, { now }: { now: Date }) => text.includes("PowerApp balance")
+    ? [{ source: "other", externalId: null, direction: "out", amount: "1.00", fee: "0.00", counterparty: "ECG PowerApp", reference: "", balance: null, occurredAt: now.toISOString(), dated: false, fingerprint: `meter-${now.toISOString()}`, raw: text }]
+    : []);
+  beforeEach(async () => { await db.query("update profiles set account_names = '' where id = $1", [OWNER]); readsMeter(); });
+
+  it.each([
+    ["the provider texts hours after MoMo", [meter.in, meter.out]],
+    ["MoMo texts hours after the provider", [meter.out, meter.in]],
+  ])("joins the late side to the earlier one, as the person's own money: %s", async (_label, order) => {
+    await live(order[0], "2026-12-05T01:35:00Z");
+    await live(order[1], "2026-12-05T10:00:00Z");
+    expect((await messages()).map((row) => [row.direction, row.kind, row.status]).sort()).toEqual([["in", "transfer_own", "transfer"], ["out", "transfer_own", "transfer"]]);
+    expect(await counted()).toEqual([]);
+  });
+
+  it("never counts a balance withdrawn to the person's own account as spending, even with no other side", async () => {
+    await live(meter.out, "2026-12-05T10:00:00Z");
+    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", kind: "transfer_own", status: "transfer" })]);
+    expect(await counted()).toEqual([]);
+  });
+
+  it("joins any provider's late side when the texts prove they belong together", async () => {
+    await live(momoToAbsa.out, "2026-12-04T09:00:00Z");
+    await live(momoToAbsa.in.replace("09:00", "15:00"), "2026-12-04T15:00:00Z");
+    expect((await messages()).map((row) => row.kind)).toEqual(["transfer_own", "transfer_own"]);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }]);
+  });
+
+  it("never joins texts hours apart on equal amounts or a payment rail alone", async () => {
+    await live("GHS 100.00 has been debited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 1,900.00", "2026-12-04T09:00:00Z");
+    await live("Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: . Transaction ID: 52100000071.", "2026-12-04T15:00:00Z");
+    expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }, { type: "income", category: "Money in", amount: "100.00" }]);
+  });
+
+  it("never joins a late side that could belong to either of two earlier texts", async () => {
+    await live(meter.in, "2026-12-05T01:35:00Z");
+    await live(meter.in.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), "2026-12-05T01:46:00Z");
+    await live(meter.out, "2026-12-05T10:00:00Z");
+    expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "1.00" }, { type: "income", category: "Money in", amount: "1.00" }]);
+  });
+
+  it("says once in Chat that the money moved, and the earlier side's message goes", async () => {
+    const now = new Date();
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 12 * 3_600_000).toISOString()]);
+    await live(meter.in, new Date(now.getTime() - 8 * 3_600_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    await live(meter.out, new Date(now.getTime() - 60_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows.map((row) => row.body))
+      .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Your own money, not spending or income."]);
+  });
+});
+
 describe("payments that don't or don't yet count", () => {
   it("never logs a declined card payment, and never asks the model about it", async () => {
     const declined = "Your card transaction of GHS 75.56 at SAMPLESTREAM has been declined due to insufficient funds. Available balance is GHS 20.00.";
