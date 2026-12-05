@@ -389,16 +389,16 @@ describe("money moving between the person's own money, with no saved accounts", 
     expect(await counted()).toContainEqual({ type: "income", category: "Money in", amount: "100.00" });
   });
 
-  it("says once in Chat that the money moved, with the fee, and the earlier side's card goes", async () => {
+  it("says once in Chat that the money moved, with the fee, and the earlier side's message goes", async () => {
     const now = new Date();
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
     await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
+    expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows).toEqual([{ body: expect.stringMatching(/^Logged GH₵101\.00/) }]);
     await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
     const chat = (await db.query<{ body: string; meta: Record<string, unknown> }>("select body, meta from messages where owner_id = $1 order by created_at", [OWNER])).rows;
-    expect(chat.map((row) => row.body)).toEqual([expect.stringMatching(/^Logged GH₵101\.00/), "Moved GH₵100.00 from Hubtel to MoMo · Your own money, not spending or income. The GH₵1.00 fee counts as spending."]);
-    expect(chat[0].meta.receipts).toBeUndefined();
+    expect(chat.map((row) => row.body)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Your own money, not spending or income. The GH₵1.00 fee counts as spending."]);
     expect(await count("bank_notice_receipts")).toBe(2);
     expect(await recoverPaymentActivityMentions(settings, OWNER, now)).toBe(0);
   });
