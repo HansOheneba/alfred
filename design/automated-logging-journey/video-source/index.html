@@ -3,36 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Turn on the automation</title>
+<link rel="stylesheet" href="common.css">
 <style>
-  @font-face { font-family: "SFV"; src: url("file:///System/Library/Fonts/SFNS.ttf"); }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 350px; height: 620px; overflow: hidden; }
-  body { font-family: "SFV", -apple-system, system-ui, sans-serif; background: var(--bg); -webkit-font-smoothing: antialiased; }
-  body.light { --bg: #ffffff; --ink: #1C1C1E; --accent: #6941C6; --blue: #007aff; --tok: rgba(0,122,255,0.18);
-    --ph: #8a8a8e; --typed: #000; --on: #34c759; --off: #e9e9ea; --press: rgba(0,0,0,0.08);
-    --finger: rgba(60,60,67,0.32); --fingerRim: rgba(255,255,255,0.9); --dim: 0.18;
-    --edbg: #f2f2f7; --card: #ffffff; --text: #000; --div: #e5e5ea; --xc: #c7c7cc; --sub: #8a8a8e; --line: #c7c7cc;
-    --chevbg: #e5e5ea; --frame: #e8e4ef; --green: #34c759; --yellow: #ffcc00; --cardShadow: 0 1px 2px rgba(0,0,0,0.04); }
-  body.dark { --bg: #1C1C1E; --ink: #ffffff; --accent: #B9A4F0; --blue: #0a84ff; --tok: rgba(10,132,255,0.18);
-    --ph: #8e8e93; --typed: #fff; --on: #30d158; --off: #39393d; --press: rgba(255,255,255,0.12);
-    --finger: rgba(235,235,245,0.40); --fingerRim: rgba(255,255,255,0.75); --dim: 0.45;
-    --edbg: #000000; --card: #2c2c2e; --text: #fff; --div: #3a3a3c; --xc: #48484a; --sub: #8e8e93; --line: #3a3a3c;
-    --chevbg: #2c2c2e; --frame: #41413d; --green: #30d158; --yellow: #ffd60a; --cardShadow: none; }
-
-  #caption { position: absolute; left: 0; top: 0; width: 350px; height: 69px; }
-  .cap { position: absolute; left: 0; right: 0; top: 0; height: 69px; display: flex; align-items: center;
-    justify-content: center; color: var(--ink); font-size: 21px; font-weight: 600; letter-spacing: -0.2px; }
-
-  #phone { position: absolute; left: 0; top: 69px; width: 350px; height: 551px; overflow: hidden;
-    border-radius: 28px; isolation: isolate; }
-  #frame { position: absolute; inset: 0; border: 1px solid var(--frame); border-radius: 28px; z-index: 60; pointer-events: none; }
-  .layer { position: absolute; left: 0; top: 0; width: 350px; height: 551px; will-change: transform; }
-  .layer > img.art { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
-  .edge { border-radius: 28px; }
-  #dim { position: absolute; inset: 0; background: #000; opacity: 0; }
-  .press { position: absolute; background: var(--press); opacity: 0; }
-  .caret { display: inline-block; width: 2px; height: 20px; background: var(--blue); border-radius: 1px; margin-left: 1px; }
-
   /* Library behind the editor: the drawing plus the Send to Alfred tile. */
   #libtitle { position: absolute; left: 82px; top: 16px; width: 186px; height: 36px; background: var(--edbg);
     display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
@@ -85,23 +57,6 @@
     white-space: nowrap; display: flex; align-items: center; }
   #search .ph { color: var(--ph); }
 
-  /* Alfred's Chat, where they go back to: Alfred's line, the step 3 card, and the message bar. */
-  #L_alfred { background: var(--bg); }
-  #L_alfred .said { position: absolute; left: 18px; top: 74px; color: var(--ink); font-size: 16px; }
-  #acard { position: absolute; left: 14px; top: 108px; width: 322px; height: 140px; box-sizing: border-box; padding: 16px 16px 0;
-    border-radius: 22px; background: var(--card); border: 1px solid var(--div); }
-  #acard .cnt { color: var(--sub); font-size: 13px; font-weight: 600; }
-  #acard .ttl { margin-top: 4px; color: var(--ink); font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
-  #acard .chips { position: absolute; left: 16px; top: 86px; display: flex; gap: 8px; }
-  #acard .chip2 { height: 36px; padding: 0 16px; border-radius: 18px; display: flex; align-items: center; font-size: 15px; font-weight: 600; }
-  #adone { background: var(--accent); color: var(--bg); position: relative; overflow: hidden; }
-  #aopen { border: 1.5px solid var(--div); color: var(--ink); }
-  #abar { position: absolute; left: 14px; right: 14px; top: 480px; height: 44px; border-radius: 22px; border: 1px solid var(--div);
-    color: var(--sub); font-size: 16px; display: flex; align-items: center; padding-left: 16px; }
-  #homebar { position: absolute; left: 115px; top: 538px; width: 120px; height: 5px; border-radius: 3px; background: var(--ink); opacity: 0; z-index: 55; }
-  #finger { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%;
-    background: var(--finger); border: 2px solid var(--fingerRim); box-shadow: 0 3px 10px rgba(0,0,0,0.18); z-index: 50; }
-  #ripple { position: absolute; left: 0; top: 0; border-radius: 50%; border: 2.5px solid var(--accent); z-index: 49; opacity: 0; }
 </style>
 </head>
 <body>
@@ -161,12 +116,7 @@
     </div>
     <div id="edbar"><img data-src="s6empty"></div>
   </div>
-  <div class="layer" id="L_alfred">
-    <div class="said">You’re linked.</div>
-    <div id="acard"><div class="cnt">Step 3 of 3</div><div class="ttl">Last step: turn on the automation</div>
-      <div class="chips"><span class="chip2" id="adone">Done<div class="press" id="p_done" style="inset:0"></div></span><span class="chip2" id="aopen">Open Shortcuts</span></div></div>
-    <div id="abar">Message Alfred</div>
-  </div>
+  <div class="layer" id="L_alfred"></div>
   <div id="dim"></div>
   <div class="layer" id="L_s7">
     <img class="art" data-src="s7sheet">
@@ -184,20 +134,8 @@
   <div id="homebar"></div>
   <div id="frame"></div>
 </div>
+<script src="common.js"></script>
 <script>
-const THEME = new URLSearchParams(location.search).get('theme') || 'light';
-document.body.className = THEME;
-document.querySelectorAll('img[data-src]').forEach(i => i.src = `assets/${THEME}/${i.dataset.src}.png`);
-
-// ---------- easing ----------
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const prog = (t, a, b) => clamp((t - a) / (b - a));
-const inOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-const out = p => 1 - Math.pow(1 - p, 4);                 // iOS-like deceleration
-const smooth = p => p * p * (3 - 2 * p);
-const lerp = (a, b, p) => a + (b - a) * p;
-const E = (t, a, b, f = inOut) => f(prog(t, a, b));
-
 // ---------- layout ----------
 // Drawing points on the 350 x 551 phone screen. The trigger card art is drawn at the top of its screen
 // (card top 66); in the Send to Alfred editor it sits under the Receive block, CARD_DY lower.
@@ -210,19 +148,10 @@ const SCROLL = 90;
 const P = {
   search: [150, 470], chip: [88, 138], dragFrom: [175, 430], dragTo: [175, 430 - SCROLL],
   message: [205, 349 - SCROLL], sender: [65, 200 + CARD_DY], menuMessage: [120, 296 + CARD_DY], token: [229, 169 + CARD_DY],
-  chevron: [101, 120 + CARD_DY], toggle: [297.5, 310.5 + CARD_DY - SCROLL_OPEN], back: [36, 34], tile: [75, 368], done: [62, 212],
+  chevron: [101, 120 + CARD_DY], toggle: [297.5, 310.5 + CARD_DY - SCROLL_OPEN], back: [36, 34], tile: [75, 368],
 };
 
 // ---------- timeline ----------
-const MOVE = 0.7, PRESS_GAP = 0.08, HOLD = 1.05;
-const T = {}; const caps = []; const presses = []; const way = [];
-let c = 0;
-const step = (text) => { caps.push([c, text]); return c; };
-const moveTo = (pt, from = c + 0.12, dur = MOVE, arc = 0.14) => { way.push({ t0: from, t1: from + dur, to: pt, arc }); return from + dur; };
-const press = (t, pt) => { presses.push([t, pt]); return t; };
-const showAt = (t, pt) => way.push({ t0: t, t1: t + 0.25, to: pt, arc: 0, show: 1 });
-const hideAfter = (t, pt) => way.push({ t0: t + 0.25, t1: t + 0.55, to: pt, arc: 0, show: 0 });
-
 // 0 Open Send to Alfred from the Shortcuts library: a tap on the tile opens its editor.
 step('Tap Send to Alfred');
 way.push({ t0: 0, t1: 0, to: [230, 470], arc: 0, show: 0 });
@@ -248,7 +177,7 @@ c = T.growEnd + HOLD;
 step('Scroll down, tap Message');
 T.dragStart = moveTo(P.dragFrom, c + 0.12, 0.6) + 0.1;
 T.dragEnd = T.dragStart + 0.75;
-way.push({ t0: T.dragStart, t1: T.dragEnd, to: P.dragTo, arc: 0, drag: 1 });
+drag(T.dragStart, T.dragEnd, P.dragTo);
 T.p3 = press(moveTo(P.message, T.dragEnd + 0.25, 0.55) + PRESS_GAP, P.message);
 T.sheetDown = T.p3 + 0.22; T.sheetDownEnd = T.sheetDown + 0.5;
 c = T.sheetDownEnd + HOLD;
@@ -289,77 +218,9 @@ T.p9 = press(moveTo(P.back) + PRESS_GAP, P.back);
 hideAfter(T.p9 + 0.05, [P.back[0] + 30, P.back[1] + 40]);
 T.pop = T.p9 + 0.16; T.popEnd = T.pop + 0.5;
 c = T.popEnd + 0.9;
-// 10 Back to Alfred: a swipe along the bottom edge goes to the app they came from.
-step('Go back to Alfred');
-showAt(c + 0.05, [70, 538]);
-T.swipeStart = c + 0.45; T.swipeEnd = T.swipeStart + 0.55;
-way.push({ t0: T.swipeStart, t1: T.swipeEnd, to: [290, 538], arc: 0, drag: 1 });
-hideAfter(T.swipeEnd, [300, 500]);
-T.slide = T.swipeStart + 0.05; T.slideEnd = T.swipeEnd + 0.15;
-c = T.slideEnd + HOLD - 0.2;
-// 11 Tap Done
-step('Tap Done');
-showAt(c + 0.05, [200, 360]);
-T.p11 = press(moveTo(P.done, c + 0.3, 0.6) + PRESS_GAP, P.done);
-const DURATION = T.p11 + 1.6;
-window.DURATION = DURATION;
-
-// ---------- finger ----------
-function finger(t) {
-  let pos = way[0].to, show = 0, pressScale = 1;
-  for (const w of way) {
-    if (t < w.t0) break;
-    const p = w.t1 > w.t0 ? E(t, w.t0, w.t1) : 1;
-    const a = pos;
-    const x = lerp(a[0], w.to[0], p), y = lerp(a[1], w.to[1], p);
-    const dx = w.to[0] - a[0], dy = w.to[1] - a[1], d = Math.hypot(dx, dy) || 1;
-    const bend = Math.sin(Math.PI * p) * w.arc * d;
-    const cur = [x - dy / d * bend, y + dx / d * bend];
-    if ('show' in w) show = w.show === 1 ? (w.t1 > w.t0 ? p : 1) : (w.t1 > w.t0 ? 1 - p : 0);
-    if (t >= w.t1) { pos = w.to; if ('show' in w) show = w.show; } else { pos = cur; break; }
-  }
-  for (const [pt] of presses) {
-    const k = t - pt;
-    if (k > -0.02 && k < 0.3) pressScale = Math.min(pressScale, 1 - 0.2 * (k < 0.08 ? out(prog(k, -0.02, 0.08)) : 1 - inOut(prog(k, 0.08, 0.3))));
-  }
-  // the drag holds the finger down
-  for (const [a, b] of [[T.dragStart, T.dragEnd], [T.swipeStart, T.swipeEnd]]) {
-    if (t > a - 0.08 && t < b + 0.12) {
-      const k = Math.min(prog(t, a - 0.08, a), 1 - prog(t, b, b + 0.12));
-      pressScale = Math.min(pressScale, 1 - 0.16 * k);
-    }
-  }
-  const f = document.getElementById('finger');
-  f.style.transform = `translate(${pos[0]}px, ${pos[1]}px) scale(${pressScale})`;
-  f.style.opacity = show;
-  const r = document.getElementById('ripple');
-  let last = null; for (const pr of presses) if (t >= pr[0]) last = pr;
-  if (last && t - last[0] < 0.55) {
-    const k = prog(t - last[0], 0, 0.55), rad = lerp(12, 34, out(k));
-    r.style.width = r.style.height = `${rad * 2}px`;
-    r.style.transform = `translate(${last[1][0] - rad}px, ${last[1][1] - rad}px)`;
-    r.style.opacity = 0.75 * (1 - k);
-  } else r.style.opacity = 0;
-}
-
-// ---------- caption ----------
-function caption(t) {
-  let i = 0; for (let k = 0; k < caps.length; k++) if (t >= caps[k][0]) i = k;
-  const A = document.getElementById('capA'), B = document.getElementById('capB');
-  const start = caps[i][0];
-  const pin = i === 0 ? 1 : out(prog(t, start + 0.1, start + 0.42));
-  A.textContent = caps[i][1]; A.style.opacity = pin; A.style.transform = `translateY(${(1 - pin) * 10}px)`;
-  if (i > 0) {
-    const pout = inOut(prog(t, start, start + 0.2));
-    B.textContent = caps[i - 1][1]; B.style.opacity = 1 - pout; B.style.transform = `translateY(${-pout * 10}px)`;
-  } else B.style.opacity = 0;
-}
-
-// ---------- screens ----------
-const $ = id => document.getElementById(id);
-const set = (id, o) => { const s = $(id).style; for (const k in o) s[k] = o[k]; };
-const show = (id, v) => set(id, { visibility: v ? 'visible' : 'hidden' });
-const caretOn = t => (Math.floor(t / 0.5) % 2 === 0);
+T.homebar = T.popEnd + 0.6;
+// 10-11 Back to Alfred, tap Done
+boot(ending());
 
 function screens(t) {
   const css = getComputedStyle(document.body);
@@ -372,12 +233,6 @@ function screens(t) {
   set('L_lib', { transform: `translateX(${-105 * away}px)`, filter: `brightness(${1 - 0.08 * away})` });
   set('L_ed', { transform: `translateX(${350 * (1 - away)}px)`, boxShadow: away > 0 && away < 1 ? '-6px 0 18px rgba(0,0,0,0.12)' : 'none' });
   set('p_tile', { opacity: pressFlash(t, T.p0, 0.5) });
-  const toAlfred = E(t, T.slide, T.slideEnd, out);
-  if (t >= T.slide) set('L_lib', { transform: `translateX(${-350 * toAlfred}px)`, filter: 'none' });
-  show('L_alfred', t >= T.slide);
-  set('L_alfred', { transform: `translateX(${350 * (1 - toAlfred)}px)` });
-  set('homebar', { opacity: 0.35 * clamp(prog(t, T.popEnd + 0.6, T.popEnd + 0.9)) });
-  set('p_done', { opacity: pressFlash(t, T.p11, 0.8) });
 
   // Trigger card: inserted when the Automation sheet closes, set up (morph), opened (expand).
   const ins = E(t, T.sheetDown, T.sheetDownEnd + 0.1, out);
@@ -452,16 +307,8 @@ function screens(t) {
   }
   show('L_kb', kbOn);
   set('L_kb', { transform: `translateY(${kbY}px)` });
+  endingScreens(t, 'L_lib', T.homebar);
 }
-function pressFlash(t, tp, peak = 1) { return peak * Math.min(prog(t, tp - 0.02, tp + 0.06), 1 - prog(t, tp + 0.18, tp + 0.4)); }
-function backOut(p) { const s = 1.4; p -= 1; return p * p * ((s + 1) * p + s) + 1; }
-function mix(a, b, p) {
-  const h = s => { s = s.trim().replace('#', ''); return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)); };
-  const A = h(a), B = h(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], p))).join(',')})`;
-}
-
-window.render = (t) => { screens(t); caption(t); finger(t); };
-window.ready = Promise.all([document.fonts.load('17px SFV'), ...[...document.images].map(i => i.decode())]).then(() => { render(0); return DURATION; });
 </script>
 </body>
 </html>

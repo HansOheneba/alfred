@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
-import { BalanceTextsPicture, GuideVideo, linkMaker, onHomeScreen, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
+import { AutomationGuide, BalanceTextsPicture, linkMaker, onHomeScreen, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
 import "@/app/onboarding/onboarding.css";
 import "@/app/components/something-new.css";
 import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
-import { comeBackTo, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, shortcutsGuideFor, watchLinked } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, SHORTCUT_EDITOR, shortcutsGuideFor, watchLinked } from "@/lib/onboarding/balance-texts";
 import { SETUP_CARDS, type SetupMove, type SetupStep } from "@/lib/onboarding/chat-setup";
 
 /** Moves the walkthrough on. A tap on a card that has moved on still counts: Chat then shows where it is. */
@@ -27,8 +27,8 @@ const noSubscription = () => () => undefined;
 
 /** The video that matches this iPhone's iOS, as the setup screen picks it. */
 function AutomationVideo({ shown }: { shown: boolean }) {
-  const version = useSyncExternalStore(noSubscription, () => shortcutsGuideFor(navigator.userAgent), () => "ios27" as const);
-  return <GuideVideo guide={SHORTCUTS_GUIDES[version]} shown={shown} />;
+  const fit = useSyncExternalStore(noSubscription, () => shortcutsGuideFor(navigator.userAgent), () => "unsure" as const);
+  return <AutomationGuide fit={fit} shown={shown} />;
 }
 
 /** Each card's picture, the same as its setup screen's. */

@@ -1,5 +1,5 @@
 import type { ChatMessageRecord, MessageLog } from "@/lib/accounts/messages";
-import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
+import { iosTooOld, OLDEST_IOS, showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 
 /**
  * Setting up automated logging inside Chat. Alfred offers, then each step of the setup screens is one
@@ -40,11 +40,13 @@ export const SETUP_OFFER = "I can set it up with you right here. It takes about 
 export const SETUP_ON_IPHONE_ONLY = "Automated logging works on iPhone for now. Open Alfred on your iPhone and ask me there, and I’ll set it up with you.";
 export const SETUP_AGAIN = { unlinked: "Automated logging is unlinked.", off: "Automated logging is off." } as const;
 const SETUP_AGAIN_OFFER = "I can set it up again with you right here whenever you like.";
+export const SETUP_NEEDS_NEWER_IOS = `Automated logging needs iOS ${OLDEST_IOS} or later. Once your iPhone is updated, ask me again and I’ll set it up with you.`;
 export const SETUP_SWITCHED_OFF = "Automated logging is switched off for now, so there’s nothing to set up yet.";
 
 /** Alfred's answer to "how do I set it up?": the walkthrough's first card where this device can do it, plain words where it can't. */
 export function setupOffer(userAgent: string | null | undefined, bankTextsOn: boolean): { text: string; setupGuide?: SetupGuide } {
   if (!bankTextsOn) return { text: SETUP_SWITCHED_OFF };
+  if (/\biPhone\b/.test(userAgent ?? "") && iosTooOld(userAgent ?? null)) return { text: SETUP_NEEDS_NEWER_IOS };
   if (!showsBalanceTexts(userAgent ?? null, true)) return { text: SETUP_ON_IPHONE_ONLY };
   return { text: SETUP_OFFER, setupGuide: { step: "offer" } };
 }
