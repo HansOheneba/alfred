@@ -34,7 +34,7 @@ begin
   foreach name in array array[
     'finance_import_native_origins', 'imported_finance_sources', 'finance_import_receipts', 'finance_import_previews',
     'investment_contributions', 'investment_holdings', 'investment_values', 'investments',
-    'loans', 'bank_payment_resolutions', 'bank_notice_receipts', 'bank_messages',
+    'loans', 'bank_payment_resolutions', 'bank_notice_receipts', 'bank_messages', 'sms_test_receipts',
     'transactions', 'budgets', 'tracked_categories', 'bills', 'savings_goals', 'people', 'custom_categories', 'payee_rules',
     'account_rule_events', 'account_rule_states', 'accounting_events', 'accounting_undo', 'accounting_states',
     'label_undo', 'corrections', 'pending_actions', 'pinned_charts',
