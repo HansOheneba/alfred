@@ -144,6 +144,19 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     return () => window.clearTimeout(timer);
   }, [query, reload]);
 
+  // Next keeps this page alive while another tab is open, so coming back brings newer records as a new
+  // firstPage while the list above stays as it was. The plain list takes firstPage; any other is fetched again.
+  const listed = useRef(firstPage.version);
+  useEffect(() => {
+    if (listed.current === firstPage.version) return;
+    listed.current = firstPage.version;
+    const plain = shown.current.type === "all" && !shown.current.search && !shown.current.categories.length && !shown.current.paid.length;
+    if (!plain) { void reload(shown.current); return; }
+    request.current += 1;
+    setBusy(false);
+    setList({ rows: firstPage.rows, total: firstPage.total, nextCursor: firstPage.nextCursor });
+  }, [firstPage, reload]);
+
   const more = useCallback(async () => {
     if (busy || !list.nextCursor) return;
     const id = request.current;

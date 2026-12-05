@@ -44,6 +44,7 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
         .filter((row) => row.userId === owner && row.status === "active" && inRange(row.transactionDate, query)
           && (!query.type || row.type === query.type) && (!category || row.category === category)
           && (!search.type || row.type === search.type)
+          && search.amounts.every((minor) => toMinor(row.amount) === minor)
           && search.words.every((word) => `${row.description} ${row.category} ${row.notes}`.toLowerCase().includes(word)))
         .sort((left, right) => right.transactionDate.localeCompare(left.transactionDate));
       const totals = new Map<string, number>();
@@ -81,18 +82,26 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
 const MONEY_IN = /^(?:received|receive|income|incomes|earned|earnings|paid me|money in|came in|inflows?)$/;
 const MONEY_OUT = /^(?:spent|spend|spending|expenses?|paid|bought|money out|went out|outflows?)$/;
 const FILLER = new Set(["money", "the", "a", "an", "for", "from", "on", "at", "in", "to", "of", "my", "i", "me", "and"]);
+/** Names of the money itself ("the 1 cedi refund"): they say how much, never what it was. */
+const CURRENCY = /^(?:cedis?|gh|ghs|ghc|ghana|pesewas?)$/;
+const AMOUNT = /^\d+(?:\.\d{1,2})?$/;
 
-/** A lookup's text as the words a row must contain, with "received" or "spent" read as which way money went. */
-export function searchOf(text: string): { type: "income" | "expense" | null; words: string[] } {
+/**
+ * A lookup's text as what a row must match: the words in its description, category or notes, any amount
+ * as its amount, and "received" or "spent" as which way money went.
+ */
+export function searchOf(text: string): { type: "income" | "expense" | null; words: string[]; amounts: number[] } {
   let type: "income" | "expense" | null = null;
-  const phrase = text.replace(/\b(paid me|money in|came in|money out|went out)\b/g, (match) => match.replace(" ", "_"));
+  const amounts: number[] = [];
+  const phrase = text.replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\b(paid me|money in|came in|money out|went out)\b/g, (match) => match.replace(" ", "_"));
   const words = phrase.split(/[^\p{L}\p{N}_'&.-]+/u).filter(Boolean).filter((word) => {
     const plain = word.replace("_", " ");
     if (MONEY_IN.test(plain)) { type = "income"; return false; }
     if (MONEY_OUT.test(plain)) { type = "expense"; return false; }
-    return !FILLER.has(plain);
+    if (AMOUNT.test(plain)) { amounts.push(toMinor(plain)); return false; }
+    return !FILLER.has(plain) && !CURRENCY.test(plain);
   });
-  return { type, words };
+  return { type, words, amounts };
 }
 
 function describe(query: LookupQuery): string {
