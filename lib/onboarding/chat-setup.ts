@@ -21,7 +21,7 @@ export const SETUP_CARDS: Record<SetupMove, { count?: string; title: string; wor
   add: { count: "Step 1 of 3", title: "Add the shortcut" },
   link: { count: "Step 2 of 3", title: "Link to your account" },
   automation: { count: "Step 3 of 3", title: "Last step: turn on the automation" },
-  done: { title: "You’re all set", words: "I’ll log your payments automatically as their texts arrive." },
+  done: { title: "Almost there", words: "I’ll know it’s on when your next payment text comes through." },
 };
 
 /**
@@ -33,7 +33,7 @@ const MOVES: Record<SetupMove, { after: SetupStep | "anywhere"; said: string | n
   add: { after: "anywhere", said: "Set it up for me", text: "Step 1 of 3: Add the shortcut" },
   link: { after: "add", said: "I’ve added it", text: "Step 2 of 3: Link to your account" },
   automation: { after: "link", said: null, before: "You’re linked.", text: "Last step: turn on the automation" },
-  done: { after: "automation", said: "Done", text: "You’re all set. I’ll log your payments automatically as their texts arrive." },
+  done: { after: "automation", said: "Done", text: "Almost there. I’ll know it’s on when your next payment text comes through." },
 };
 
 export const SETUP_OFFER = "I can set it up with you right here. It takes about two minutes on your iPhone.";
@@ -79,6 +79,44 @@ export async function moveSetup(log: MessageLog, ownerId: string, step: SetupMov
   if (move.before) await log.append(from(move.before, "assistant", `${clientId}_before`));
   await log.append({ ...from(move.text, "assistant"), setupGuide: { step } });
   return "moved";
+}
+
+export const SETUP_WORKING = "You’re all set. I’ll log your payments automatically as their texts arrive.";
+export const SETUP_QUIET = "I haven’t heard from your automation yet. It may not be on.";
+/** How long after Done Alfred waits for the automation before saying it may not be on. */
+export const SETUP_QUIET_AFTER_MS = 24 * 60 * 60 * 1000;
+
+/** Done is the newest card, and nothing has answered it yet: no word from the automation, no nudge. */
+function waitingDone(recent: ChatMessageRecord[]): ChatMessageRecord | null {
+  const card = recent.findLast((message) => message.setupGuide);
+  if (card?.setupGuide?.step !== "done") return null;
+  const answered = recent.some((message) => message.clientId === `setup_working_${card.id}` || message.clientId === `setup_quiet_${card.id}`);
+  return answered ? null : card;
+}
+
+/**
+ * A text came through the automation. If the walkthrough is waiting at Done, Alfred says it's on, once
+ * for that Done.
+ */
+export async function confirmSetupWorking(log: MessageLog, ownerId: string): Promise<void> {
+  const card = waitingDone(await log.listRecent(ownerId, RECENT));
+  if (!card) return;
+  await log.append({ ownerId, role: "assistant", channel: "web", body: SETUP_WORKING, clientId: `setup_working_${card.id}`, intent: SETUP_INTENT });
+}
+
+/**
+ * A day after Done with nothing from the automation, Alfred says it may not be on and puts the last step
+ * back. Worked out from the conversation Chat just read, so a normal load costs nothing more. Returns
+ * whether it posted, so the caller reads the conversation again.
+ */
+export async function nudgeSetupIfQuiet(log: MessageLog, ownerId: string, recent: ChatMessageRecord[], now: Date): Promise<boolean> {
+  const card = waitingDone(recent);
+  if (!card || now.getTime() - new Date(card.createdAt).getTime() < SETUP_QUIET_AFTER_MS) return false;
+  const clientId = `setup_quiet_${card.id}`;
+  const from = { ownerId, role: "assistant" as const, channel: "web" as const, intent: SETUP_INTENT };
+  await log.append({ ...from, body: SETUP_QUIET, clientId: `${clientId}_before` });
+  await log.append({ ...from, body: MOVES.automation.text, clientId, setupGuide: { step: "automation" } });
+  return true;
 }
 
 /**
