@@ -90,6 +90,6 @@ The `joined` check in `automationTransferPairs` has no mutation of its own, beca
 | store semantics | lib/bank/store.ts `MemoryBankStore` (`updateMessage`, `getMessage`, `listBetween`, `insertMessage`); lib/finance/memory-store.ts `updateTransaction`, `appendTransaction` |
 | one-other-side | the same as N arrives, plus `answerLookalike`'s opposite-direction branch |
 
-Last in sync at commit `e62621078f15931c816b72c4fc8a0d31ecd2290f`.
+Last in sync at commit `a342ee93d217bbf9d7089f0dca213776fa422419`.
 
-Before you move that commit forward, run `git diff e62621078f15931c816b72c4fc8a0d31ecd2290f -- lib/bank/lookalikes.ts lib/bank/service.ts lib/bank/automation-transfers.ts lib/bank/ingest.ts lib/bank/store.ts lib/finance/memory-store.ts lib/studio/handle.ts`. Then confirm that the harness still describes every changed line it covers, and rerun the check.
+Before you move that commit forward, run `git diff a342ee93d217bbf9d7089f0dca213776fa422419 -- lib/bank/lookalikes.ts lib/bank/service.ts lib/bank/automation-transfers.ts lib/bank/ingest.ts lib/bank/store.ts lib/finance/memory-store.ts lib/studio/handle.ts`. Then confirm that the harness still describes every changed line it covers, and rerun the check.
