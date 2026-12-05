@@ -8,7 +8,8 @@ import { knownPaymentPurpose,type StoredPaymentPurpose } from "./purpose";
 import type { OwnTransferNotice } from "./own-transfers";
 import { transferMention } from "./transfer-mention";
 import { movedBetween, placeName } from "./automation-transfers";
-import { sentAmount } from "./store";
+import { createSupabaseBankStore, sentAmount } from "./store";
+import { findLookalike, lookalikeQuestion } from "./lookalikes";
 
 /** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
 const LOGGED_AUTOMATICALLY = new Set(["Money in", "Money out"]);
@@ -184,7 +185,13 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
     occurredAt:r.occurred_at.toISOString(),createdAt:r.created_at.toISOString(),status:r.status,transactionId:r.transaction_id,feeTransactionId:r.fee_transaction_id,readBy:r.read_by,
     principalType:r.principal_type??null,principalAmount:r.principal_amount??null,principalCurrency:r.principal_currency??null,
     purpose:r.purpose_owner_id&&r.purpose_transaction_id?{ownerId:r.purpose_owner_id,transactionId:r.purpose_transaction_id,category:r.purpose_category??'',description:r.purpose_description??'',recordStatus:r.purpose_record_status??''}:null}));
-  return writePaymentMentions(ownerId,prefs,candidates,now,async(candidate,mention)=>{
+  const bank=createSupabaseBankStore(settings);
+  let timeZone:string|undefined;
+  return writePaymentMentions(ownerId,prefs,candidates,now,async(candidate,found)=>{
+    // A text that may repeat an earlier one asks, so it is never merged or counted twice by guesswork.
+    const lookalike=candidate.channel==='shortcut'&&!candidate.partner&&!found.requiresPurpose?await findLookalike(bank,ownerId,candidate.id).catch(()=>null):null;
+    if(lookalike)timeZone??=(await query<{timezone:string}>(settings,"select timezone from public.profiles where id=$1::uuid",[ownerId]))[0]?.timezone||'Africa/Accra';
+    const mention=lookalike?{...found,body:`${found.body} ${lookalikeQuestion(lookalike,timeZone!).text}`}:found;
     const source={direction:candidate.direction,kind:candidate.kind,amount:candidate.amount,fee:candidate.fee,currency:candidate.currency,counterparty:candidate.counterparty,readBy:candidate.readBy,feeTransactionId:candidate.feeTransactionId,principalType:candidate.principalType,principalAmount:candidate.principalAmount,principalCurrency:candidate.principalCurrency};
     const result=await query<{written:boolean}>(settings,`select public.alfred_record_bank_activity_notice($1::uuid,$2::uuid,$3,$4,$5,$6,$7::uuid,$8::boolean,$9::jsonb,$10::jsonb) as written`,
       [ownerId,candidate.id,mention.clientId,mention.body,mention.ledgerChanged,candidate.status,candidate.transactionId,mention.requiresPurpose,candidate.purpose?JSON.stringify(candidate.purpose):null,JSON.stringify(source)]);
