@@ -180,3 +180,16 @@
   .alfred-prefs .feedback-text{font-size:14px;letter-spacing:-.1px}
   .alfred-prefs .page .feedback-sent{padding:24px 0 8px}
 }
+
+/* What's new (Figma "What's new · page"): each update an icon in a soft purple circle, its heading, the date and one line; the newest gets New. */
+.alfred-prefs .whats-new-item{display:flex;align-items:flex-start;gap:12px;padding:14px 0}
+.alfred-prefs .whats-new-item + .whats-new-item{border-top:1px solid var(--line)}
+.alfred-prefs .whats-new-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--accent-soft);color:var(--accent);flex:none}
+.alfred-prefs .whats-new-icon svg{width:20px;height:20px}
+.alfred-prefs .whats-new-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.alfred-prefs .whats-new-top{display:flex;align-items:center;gap:8px}
+.alfred-prefs .whats-new-top b{font-size:14px;line-height:20px;font-weight:510;color:var(--ink);overflow-wrap:anywhere}
+.alfred-prefs .whats-new-top small{margin-left:auto;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.alfred-prefs .whats-new-pill{padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:11px;line-height:14px;font-weight:590}
+.alfred-prefs .whats-new-line{font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
+.alfred-prefs .whats-new-empty{margin:0;font-size:14px;line-height:20px;color:var(--muted);text-align:center}

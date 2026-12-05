@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
+import { UpdateIcon } from "@/app/components/update-icon";
+import type { WhatsNewPost } from "@/lib/accounts/whats-new";
+import type { Update } from "@/lib/whats-new";
 import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
@@ -25,7 +28,7 @@ import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback" | "whats-new";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
@@ -124,6 +127,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
 
       <Group title="Your data">
         <Row own="download" label="Download my data" href="/api/account/export" download />
+        <Row icon="lightning" label="What’s new" onClick={() => setScreen("whats-new")} />
         <Row icon="info" label="Help and feedback" onClick={() => setScreen("feedback")} />
         <li>
           <form action="/api/sign-out" method="post">
@@ -142,6 +146,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       </Group>
       {screen === "delete" ? <DeleteDataPage onBack={close} /> : null}
       {screen === "feedback" ? <FeedbackPage onBack={close} /> : null}
+      {screen === "whats-new" ? <WhatsNewPage onBack={close} /> : null}
 
       {screen === "profile" ? (
         <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} onCloseAccount={() => setScreen("close-account")} />
@@ -244,6 +249,60 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
       <h2>{title}</h2>
       <button type="button" className="close" aria-label="Close" onClick={onBack}><Icon name="x" /></button>
     </div>
+  );
+}
+
+/** A week, then months: "This week", "November", and "November 2025" once it's another year. */
+export function whatsNewGroups(posts: readonly WhatsNewPost[], now: Date): { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] {
+  const week = now.getTime() - 7 * 86_400_000;
+  const groups: { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] = [];
+  posts.forEach((post, postIndex) => {
+    const at = new Date(post.postedAt);
+    const label = at.getTime() >= week ? "This week" : at.toLocaleDateString("en-GB", { month: "long", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+    const group = groups.at(-1)?.label === label ? groups.at(-1)! : (groups.push({ label, items: [] }), groups.at(-1)!);
+    const date = at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    post.updates.forEach((update, index) => group.items.push({ ...update, key: `${post.id}-${index}`, date, isNew: postIndex === 0 && index === 0 && at.getTime() >= week }));
+  });
+  return groups;
+}
+
+/** "What's new" (Figma "What's new · page"): every update the team has posted, newest first, grouped by week and month. */
+export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { onBack: () => void; request?: typeof fetch; now?: Date }) {
+  const [posts, setPosts] = useState<WhatsNewPost[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const response = await request("/api/whats-new").catch(() => null);
+      const reply = await response?.json().catch(() => null) as { ok?: boolean; posts?: WhatsNewPost[] } | null;
+      if (!live) return;
+      if (response?.ok && reply?.ok && reply.posts) setPosts(reply.posts); else setFailed(true);
+    })();
+    return () => { live = false; };
+  }, [request]);
+  return (
+    <Page label="What’s new" onEscape={onBack}>
+      <Top title="What’s new" onBack={onBack} />
+      {failed ? <p className="whats-new-empty" role="alert">Couldn’t load what’s new. Try again.</p> : null}
+      {posts && !posts.length ? <p className="whats-new-empty">Nothing new yet.</p> : null}
+      {posts ? whatsNewGroups(posts, now).map((group) => (
+        <Group key={group.label} title={group.label}>
+          {group.items.map((item) => (
+            <li key={item.key} className="whats-new-item">
+              <span className="whats-new-icon" aria-hidden="true"><UpdateIcon name={item.icon} /></span>
+              <span className="whats-new-text">
+                <span className="whats-new-top">
+                  <b>{item.heading}</b>
+                  {item.isNew ? <span className="whats-new-pill">New</span> : null}
+                  <small>{item.date}</small>
+                </span>
+                {item.line ? <span className="whats-new-line">{item.line}</span> : null}
+              </span>
+            </li>
+          ))}
+        </Group>
+      )) : null}
+    </Page>
   );
 }
 

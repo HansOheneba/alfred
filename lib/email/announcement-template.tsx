@@ -2,10 +2,12 @@ import { Link, Text } from "@react-email/components";
 
 import { AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 import type { BatchEmail } from "@/lib/email/resend";
+import type { Update } from "@/lib/whats-new";
 
 /**
- * A team announcement by email (Figma "Announcement email · Desktop"): the title in the purple
- * band, the message, Open Alfred, and a link to stop these emails that works without signing in.
+ * A team post by email (Figma "Announcement email · Desktop"): the title in the purple band, the
+ * message (or a What's new's updates, each its heading over its line), Open Alfred, and a link to
+ * stop these emails that works without signing in.
  */
 
 export const FOOTNOTE = "You’re getting this because you have an Alfred account.";
@@ -19,7 +21,7 @@ export const oneClickStop = (appUrl: string, token: string) => `${appUrl}/api/em
 /** Stands in for each person's stop link while the email is drawn once for everyone. */
 const STOP = "https://alfred.invalid/stop";
 
-export function AnnouncementEmail({ title, body, appUrl, stop }: { title: string; body: string; appUrl: string; stop: string }) {
+export function AnnouncementEmail({ title, body, updates, appUrl, stop }: { title: string; body: string; updates?: Update[]; appUrl: string; stop: string }) {
   return (
     <AlfredEmailFrame
       preview={body.slice(0, 120)}
@@ -28,7 +30,12 @@ export function AnnouncementEmail({ title, body, appUrl, stop }: { title: string
       footnote={<>{FOOTNOTE} <Link href={stop} style={{ color: color.accent, textDecoration: "underline" }}>{STOP_LABEL}</Link></>}
     >
       <EmailSection>
-        <Text style={text({ fontSize: "16px", lineHeight: "24px", color: color.ink, whiteSpace: "pre-wrap", wordBreak: "break-word" })}>{body}</Text>
+        {updates?.length ? updates.map((update, index) => (
+          <Text key={index} style={text({ fontSize: "16px", lineHeight: "24px", color: color.ink, wordBreak: "break-word" })}>
+            <strong>{update.heading}</strong>
+            {update.line ? <><br /><span style={{ color: color.muted }}>{update.line}</span></> : null}
+          </Text>
+        )) : <Text style={text({ fontSize: "16px", lineHeight: "24px", color: color.ink, whiteSpace: "pre-wrap", wordBreak: "break-word" })}>{body}</Text>}
         <EmailButton href={appUrl}>Open Alfred</EmailButton>
       </EmailSection>
     </AlfredEmailFrame>
@@ -36,8 +43,8 @@ export function AnnouncementEmail({ title, body, appUrl, stop }: { title: string
 }
 
 /** Draws the email once; each person's copy only swaps in their stop link, from their token. */
-export async function announcementEmail({ title, body, appUrl }: { title: string; body: string; appUrl: string }): Promise<(to: string, token: string) => BatchEmail> {
-  const html = await renderEmail(<AnnouncementEmail title={title} body={body} appUrl={appUrl} stop={STOP} />);
+export async function announcementEmail({ title, body, updates, appUrl }: { title: string; body: string; updates?: Update[]; appUrl: string }): Promise<(to: string, token: string) => BatchEmail> {
+  const html = await renderEmail(<AnnouncementEmail title={title} body={body} updates={updates} appUrl={appUrl} stop={STOP} />);
   const subject = title.replace(/[\r\n]+/g, " ");
   return (to, token) => {
     const stop = stopLink(appUrl, token);

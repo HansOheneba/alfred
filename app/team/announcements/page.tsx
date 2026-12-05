@@ -4,11 +4,11 @@ import { Suspense } from "react";
 import { loadPeople, loadReach, loadSent } from "@/lib/backoffice/announcements";
 import { AUDIENCE_LABEL, byEmail, chosenPeople, deviceCount, emailCount, inApp } from "@/lib/backoffice/audience";
 import { sentWhen } from "@/lib/backoffice/dates";
-import { announce } from "../actions";
+import { announce, postWhatsNew } from "../actions";
 import { teamOnly } from "../gate";
 import { databaseOf, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
-import { AnnouncementForm } from "./announcement-form";
+import { Compose } from "./compose";
 
 /** Send waits for the pushes, which stop by 40 seconds, and the emails alongside; this is the room for the rest. */
 export const maxDuration = 60;
@@ -29,10 +29,7 @@ async function Announcements({ searchParams }: Props) {
   const now = new Date();
   return (
     <TeamShell current="announcements" place={place}>
-      <section className="team-section" aria-label="New announcement">
-        <h2 className="team-title">New announcement</h2>
-        <AnnouncementForm reach={reach} people={people} announce={announce.bind(null, place.source)} />
-      </section>
+      <Compose reach={reach} people={people} announce={announce.bind(null, place.source)} post={postWhatsNew.bind(null, place.source)} />
       {sent.length ? (
         <section className="team-section" aria-label="Sent">
           <h2 className="team-title">Sent</h2>
@@ -40,7 +37,7 @@ async function Announcements({ searchParams }: Props) {
             {sent.map((item) => (
               <div key={item.id} className="team-sentRow">
                 <strong>{item.title}</strong>
-                <span>{[sentWhen(item.sentAt, now), item.audience === "person" ? chosenPeople(item.emails) : AUDIENCE_LABEL[item.audience], ...(inApp(item.channel) ? [deviceCount(item.delivered)] : []), ...(byEmail(item.channel) ? [emailCount(item.emailed)] : [])].join(" · ")}</span>
+                <span>{[sentWhen(item.sentAt, now), item.kind === "whats_new" ? "What’s new" : "Announcement", item.audience === "person" ? chosenPeople(item.emails) : AUDIENCE_LABEL[item.audience], ...(inApp(item.channel) ? [deviceCount(item.delivered)] : []), ...(byEmail(item.channel) ? [emailCount(item.emailed)] : [])].join(" · ")}</span>
               </div>
             ))}
           </div>

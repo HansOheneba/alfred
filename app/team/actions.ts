@@ -8,6 +8,7 @@ import { BODY_MAX, CHANNELS, PEOPLE_MAX, TITLE_MAX } from "@/lib/backoffice/audi
 import { isFeedbackMark, type FeedbackMark } from "@/lib/backoffice/feedback";
 import { DATA_SOURCES } from "@/lib/backoffice/sources";
 import * as team from "@/lib/backoffice/team-action";
+import { HEADING_MAX, LINE_MAX, UPDATE_ICONS, UPDATES_MAX, updatesText } from "@/lib/whats-new";
 
 /**
  * The back office's buttons. Each one checks the team gate itself and logs who pressed it.
@@ -106,4 +107,18 @@ const draft = z.discriminatedUnion("audience", [
 export async function announce(from: unknown, value: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, draft]).safeParse([from, value]);
   return parsed.success ? done(sendAnnouncement(...parsed.data)) : invalid;
+}
+
+/** A What's new: a title and its updates, each an icon, a heading and an optional line. It goes to everyone. */
+const whatsNew = z.object({
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  updates: z.array(z.object({ icon: z.enum(UPDATE_ICONS), heading: z.string().trim().min(1).max(HEADING_MAX), line: z.string().trim().max(LINE_MAX) })).min(1).max(UPDATES_MAX),
+  channel: z.enum(CHANNELS),
+});
+
+export async function postWhatsNew(from: unknown, value: unknown): Promise<ActionResult> {
+  const parsed = z.tuple([source, whatsNew]).safeParse([from, value]);
+  if (!parsed.success) return invalid;
+  const [where, post] = parsed.data;
+  return done(sendAnnouncement(where, { ...post, audience: "everyone", body: updatesText(post.updates) }));
 }
