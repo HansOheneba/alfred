@@ -25,7 +25,7 @@ export function disputesPayment(text: string): boolean {
   if (said.length > 240) return false;
   return /\b(?:not|isn'?t|wasn'?t)\s+(?:an?\s+)?(?:actual|real|new|genuine)\s+(?:payment|transaction|one)\b/.test(said) ||
     /\b(?:didn'?t|did\s+not|never)\s+(?:actually\s+)?(?:happen|go\s+through|come\s+through|went\s+through|pay)\b/.test(said) ||
-    /\b(?:late|old|delayed|repeated|duplicate)\s+(?:sms|text|message|notification|alert)\b/.test(said) ||
+    /\b(?:late|old|delayed|repeated|duplicate)\s+(?:(?:payment|bank|momo|transfer)\s+)?(?:sms|text|message|notification|notice|alert)\b/.test(said) ||
     /\b(?:already\s+(?:logged|recorded|counted|saved)|counted\s+twice|logged\s+twice|double\s+counted)\b/.test(said) ||
-    /^(?:(?:please|pls|just)\s+)*(?:remove|delete|undo)\s+(?:it|this|that|this\s+one|that\s+one|this\s+payment|that\s+payment)(?:\s+please)?\s*[.!]*$/.test(said);
+    /^(?:(?:please|pls|just)\s+)*(?:remove|delete|undo)\s+(?:it|(?:this|that|the)(?:\s+(?:one|payment|record|entry|transaction|transfer|notice|alert))?)(?:\s+please)?\s*[.!]*$/.test(said);
 }

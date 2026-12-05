@@ -188,6 +188,12 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
       ? (await ctx.store.listTransactions(ctx.profile.profileId)).find((item) => item.transactionId === source.transactionId && item.status === "active")
       : null;
     if (entry) return ordinaryReply({ ...(await handleAction({ type: "delete_transaction", transaction_id: entry.transactionId, description_query: null, undo_last: false }, ctx)), intent: "delete_transaction" });
+    if (source?.ownerId === ctx.profile.profileId && !isUnresolvedPaymentNotice(source)) {
+      const nothing = source.kind === "transfer_own"
+        ? "That one was only your own money moving, so it isn't in your spending or income. There's nothing to remove."
+        : "Nothing from that alert is in your spending or income, so there's nothing to remove.";
+      return keepNoticeFocus({ kind: "text", text: nothing, intent: "chat:other" }, true);
+    }
   }
   if (noticeFocus !== undefined && isLabelUndo(text)) {
     return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Open Review to change a specific payment, or choose Ask something else for a separate request.", intent: "chat:other" }, true);
