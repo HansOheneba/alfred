@@ -46,7 +46,6 @@ import { onLedgerChange } from "@/app/components/ledger-events";
 
 import { SomethingNewInChat } from "@/app/components/something-new";
 import "./chat.css";
-import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 type ServerMessage = {
   id: string;
@@ -897,7 +896,6 @@ export function ChatPanel({
             </div>
           ) : null}
           {historyLoading ? <ChatHistorySkeleton /> : null}
-          {financialsEmpty && historyLoaded && !empty ? <ChatGettingStarted /> : null}
           {error && !empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
         </div>
 
@@ -1023,10 +1021,6 @@ export function PaymentReplyContext({ newTopic, pending, busy, onChange }: { new
   </div>;
 }
 
-/** Static setup UI, kept outside the saved conversation log. */
-function ChatGettingStarted() {
-  return <section className="alfred-production-chat-gettingStarted" aria-label="Getting started"><p>{accountsAreaOn() ? <>Start with an expense or income, or <Link href="/accounts?add=1">add an account <span aria-hidden="true">↗</span></Link>.</> : "Start with an expense or income."}</p></section>;
-}
 
 function ChatIcon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
