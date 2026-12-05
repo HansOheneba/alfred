@@ -24,8 +24,8 @@ describe("Add the shortcut on an iPhone", () => {
 describe("the iCloud link for Add the shortcut", () => {
   it("is the staging shortcut on staging and nothing elsewhere, so other hosts get the file", async () => {
     const { shortcutIcloudUrl } = await import("@/lib/onboarding/balance-texts");
-    expect(shortcutIcloudUrl("alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/ea04328c041c42e5bc6be5df6bf01c5d");
-    expect(shortcutIcloudUrl("app.alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/ea04328c041c42e5bc6be5df6bf01c5d");
+    expect(shortcutIcloudUrl("alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/03fe865e6c2549f8a261f4cef8d2f085");
+    expect(shortcutIcloudUrl("app.alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/03fe865e6c2549f8a261f4cef8d2f085");
     expect(shortcutIcloudUrl("alfred.designtechie.com")).toBeNull();
     expect(shortcutIcloudUrl("app.alfred.designtechie.com")).toBeNull();
     expect(shortcutIcloudUrl("localhost:3000")).toBeNull();
