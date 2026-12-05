@@ -59,16 +59,6 @@ export async function deleteAccount(from: unknown, value: unknown): Promise<Acti
   return parsed.success ? done(team.deleteAccount(...parsed.data)) : invalid;
 }
 
-export async function suspendAccount(from: unknown, value: unknown): Promise<ActionResult> {
-  const parsed = z.tuple([source, email]).safeParse([from, value]);
-  return parsed.success ? done(team.suspendAccount(...parsed.data)) : invalid;
-}
-
-export async function unsuspendAccount(from: unknown, value: unknown): Promise<ActionResult> {
-  const parsed = z.tuple([source, email]).safeParse([from, value]);
-  return parsed.success ? done(team.unsuspendAccount(...parsed.data)) : invalid;
-}
-
 export async function letInMany(from: unknown, values: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, emails]).safeParse([from, values]);
   return parsed.success ? done(team.letInMany(...parsed.data)) : invalid;

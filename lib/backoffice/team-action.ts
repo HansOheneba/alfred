@@ -232,39 +232,12 @@ export const deleteAccount = (source: DataSource, email: string) => teamAction<n
   return { value: null, log: { kind: "deleted_account", email } };
 });
 
-/**
- * Suspends someone: they can't sign in for a hundred years, and every session they have ends,
- * so they're signed out everywhere. Their data stays. Supabase Auth reads banned_until on each sign-in and refresh.
- */
-export const SUSPEND = `with person as (
-    update auth.users set banned_until = now() + interval '100 years' where id = $1::uuid returning id
-  ), ended as (
-    delete from auth.sessions s using person where s.user_id = person.id returning s.id
-  ) select (select count(*) from person)::int as suspended`;
-export const UNSUSPEND = "update auth.users set banned_until = null where id = $1::uuid returning id";
-
 async function someoneElse(target: Source, email: string, verb: string): Promise<{ id: string } | { refused: string }> {
   const found = (await query<{ id: string; team: boolean }>(target.settings, ACCOUNT_BY_EMAIL, [email]))[0];
   if (!found) return { refused: "There’s no account with that email." };
   if (found.team) return { refused: `That’s a teammate’s account. It can’t be ${verb} here.` };
   return found;
 }
-
-/** Suspend account: signed out everywhere and can't sign back in until turned back on. Never a teammate's. */
-export const suspendAccount = (source: DataSource, email: string) => teamAction<null>("team_suspend_account", source, async (_member, target) => {
-  const found = await someoneElse(target, email, "suspended");
-  if ("refused" in found) return found;
-  await query(target.settings, SUSPEND, [found.id]);
-  return { value: null, log: { kind: "suspended_account", email } };
-});
-
-/** Turn back on: they can sign in again, with everything as they left it. */
-export const unsuspendAccount = (source: DataSource, email: string) => teamAction<null>("team_unsuspend_account", source, async (_member, target) => {
-  const found = await someoneElse(target, email, "changed");
-  if ("refused" in found) return found;
-  await query(target.settings, UNSUSPEND, [found.id]);
-  return { value: null, log: { kind: "unsuspended_account", email } };
-});
 
 // --- Feedback ---
 
