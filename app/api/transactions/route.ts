@@ -9,6 +9,7 @@ import { amountSchema, isoDateSchema } from "@/lib/finance/schemas";
 import { overCap } from "@/lib/finance/amount-cap";
 import { amountProblem, canonicalizeAmount, toMinor } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
+import { checkInToday } from "@/lib/milestones/store";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 const categoryStyle = z.object({ icon: z.enum(CATEGORY_ICONS).optional(), tone: z.enum(CATEGORY_TONES).optional() }).optional();
@@ -81,6 +82,7 @@ export async function POST(request: Request): Promise<Response> {
       if (failed[0]) logError("transaction_add", new Error(failed[0].message));
       return fail("That payment could not be saved.", 500);
     }
+    await checkInToday(owner.settings.supabase, { ownerId: userId, timezone: owner.profile.timezone, now, source: "log" });
     return Response.json({ ok: true, transaction: succeeded[0] });
   } catch (error) {
     logError("transaction_add", error);

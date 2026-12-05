@@ -25,6 +25,7 @@ export type ThreadMessage = {
   weekly?: ChatMessageRecord["weekly"];
   /** "Something new": open until they answer it here or on Home. */
   announcement?: { id: NonNullable<ChatMessageRecord["announcement"]>; open: boolean };
+  milestone?: ChatMessageRecord["milestone"];
   teamAnnouncement?: ChatMessageRecord["teamAnnouncement"];
   setupGuide?: ChatMessageRecord["setupGuide"];
 };
@@ -44,6 +45,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     ...(record.receipts?.length ? { receipts: record.receipts } : {}),
     ...(record.checkinAsk ? { checkinAsk: record.checkinAsk } : {}),
     ...(record.weekly ? { weekly: record.weekly } : {}),
+    ...(record.milestone ? { milestone: record.milestone } : {}),
     ...(record.teamAnnouncement ? { teamAnnouncement: record.teamAnnouncement } : {}),
     ...(record.setupGuide ? { setupGuide: record.setupGuide } : {}),
   };

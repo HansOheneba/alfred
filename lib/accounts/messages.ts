@@ -1,6 +1,7 @@
 import { readUpdates, type Update } from "@/lib/whats-new";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
+import type { MilestoneNote } from "@/lib/milestones/progress";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 import type { AnnouncementId } from "@/lib/announcements/catalog";
 import type { SetupGuide } from "@/lib/onboarding/chat-setup";
@@ -40,6 +41,8 @@ export type ChatMessageRecord = {
   weekly?: WeeklyNote;
   /** "Something new": Alfred telling them about a feature, with Set it up and Not now under it. */
   announcement?: AnnouncementId;
+  /** Milestones: this week's progress, or the weekly goal reached, after a check-in. */
+  milestone?: MilestoneNote;
   /** A post the team sent from the back office: an announcement or a What's new, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
   /** One card of setting up automated logging in Chat. */
@@ -78,6 +81,7 @@ export type NewChatMessage = {
   weekly?: WeeklyNote;
   announcement?: AnnouncementId;
   setupGuide?: SetupGuide;
+  milestone?: MilestoneNote;
 };
 
 export interface MessageLog {
@@ -148,6 +152,7 @@ export class MemoryMessageLog implements MessageLog {
       weekly: message.weekly,
       announcement: message.announcement,
       setupGuide: message.setupGuide,
+      milestone: message.milestone,
     };
     this.rows.push(row);
     return this.publicRow(row);
@@ -172,6 +177,7 @@ export class MemoryMessageLog implements MessageLog {
       ...(row.weekly ? { weekly: row.weekly } : {}),
       ...(row.announcement ? { announcement: row.announcement } : {}),
       ...(row.setupGuide ? { setupGuide: row.setupGuide } : {}),
+      ...(row.milestone ? { milestone: row.milestone } : {}),
     };
   }
 }

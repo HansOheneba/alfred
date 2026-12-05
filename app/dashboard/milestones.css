@@ -1,0 +1,81 @@
+/* Milestones on Home, from "13 · Milestones" in Figma. */
+.alfred-home .ms{display:flex;flex-direction:column;gap:16px;padding:18px}
+.alfred-home .ms-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.alfred-home .ms-top h2{font-size:12px;line-height:16px;font-weight:500}
+.alfred-home .ms-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 8px;border-radius:999px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap}
+.alfred-home .ms-chip .i{font-size:14px}
+.alfred-home .ms-chip.accent{background:var(--accent-soft);color:var(--accent)}
+.alfred-home .ms-chip.muted{background:var(--surface-2);color:var(--muted)}
+.alfred-home .ms-chip.muted .i{color:var(--faint)}
+.alfred-home .ms-label{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.alfred-home .ms-count{display:flex;flex-direction:column;gap:2px}
+.alfred-home .ms-count p{display:flex;align-items:center;gap:6px;margin:0;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px}
+.alfred-home .ms-count p>span{color:var(--faint)}
+.alfred-home .ms-count b{display:inline-block;font-variant-numeric:tabular-nums}
+.alfred-home .ms.fresh .ms-count b{animation:ms-roll .32s var(--ease-out,cubic-bezier(.2,.8,.2,1)) .1s both}
+.alfred-home .ms-reached{display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:3px 10px 3px 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;line-height:16px;font-weight:600;font-style:normal;letter-spacing:0}
+.alfred-home .ms-reached .i{font-size:16px}
+
+.alfred-home .ms-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0;padding:0 0 16px;list-style:none;border-bottom:1px solid var(--line)}
+.alfred-home .ms-week li{display:flex;flex-direction:column;align-items:center;gap:6px}
+.alfred-home .ms-letter{font-size:11px;line-height:14px;font-weight:500;color:var(--faint)}
+.alfred-home .ms-week li.today .ms-letter{color:var(--accent);font-weight:600}
+.alfred-home .ms-stamp{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:999px;background:var(--surface-2);color:var(--accent-ink);font-size:16px}
+.alfred-home .ms-stamp.done{background:var(--accent)}
+.alfred-home .ms.fresh .today .ms-stamp.done{animation:ms-stamp .42s cubic-bezier(.34,1.56,.64,1) both}
+.alfred-home .ms.fresh .today .ms-stamp.done .i{animation:ms-tick .24s var(--ease-out,ease-out) .12s both}
+.alfred-home .ms-stamp.open{background:var(--accent-soft);color:var(--accent);cursor:pointer;transition:transform .15s var(--ease-out,ease-out)}
+.alfred-home .ms-stamp.open::after{content:"";position:absolute;inset:-4px;border-radius:999px;border:1.5px dashed var(--accent);opacity:.6;animation:ms-pulse 2.4s ease-in-out infinite}
+.alfred-home .ms-stamp.open:active{transform:scale(.92)}
+
+.alfred-home .ms-badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;padding:0;list-style:none}
+.alfred-home .ms-badges li{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.alfred-home .ms-medal{display:grid;place-items:center;width:48px;height:48px;margin-bottom:4px;border-radius:999px;background:var(--surface-2);color:var(--faint);font-size:22px}
+.alfred-home .ms-badges li.earned .ms-medal{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px var(--accent-soft)}
+.alfred-home .ms-medal.new{animation:ms-sheen 1.2s ease-out .3s both}
+.alfred-home .ms-badges b{font-size:12px;line-height:16px;font-weight:600}
+.alfred-home .ms-badges li:not(.earned) b{color:var(--muted);font-weight:500}
+.alfred-home .ms-badges small{font-size:11px;line-height:14px;color:var(--faint)}
+.alfred-home .ms-badges small.new{color:var(--accent);font-weight:600}
+
+/* Today sheet */
+.ms-scrim{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim,rgba(0,0,0,.4));animation:home-fade .2s ease-out}
+.ms-sheet{display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0;background:var(--surface);color:var(--ink);box-sizing:border-box;animation:home-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
+.ms-sheet .grab{display:block;width:36px;height:5px;margin:0 auto 4px;border-radius:3px;background:var(--line-strong)}
+.ms-sheet h2{margin:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.ms-sheet .ms-label{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.ms-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ms-choices a,.ms-choices button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:24px;min-height:112px;padding:16px;border-radius:20px;font-size:14px;line-height:20px;font-weight:600;text-align:left;text-decoration:none;color:var(--ink);background:var(--surface-2);transition:transform .15s var(--ease-out,ease-out)}
+.ms-choices a{background:var(--accent);color:var(--accent-ink)}
+.ms-choices i{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.18);font-size:18px}
+.ms-choices button i{background:var(--surface);color:var(--accent)}
+.ms-choices a:active,.ms-choices button:active:not(:disabled){transform:scale(.97)}
+.ms-logged{display:flex;flex-direction:column;margin:0;padding:4px 14px;list-style:none;border-radius:20px;background:var(--surface-2)}
+.ms-logged li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.ms-logged li+li{border-top:1px solid var(--line)}
+.ms-logged span{display:flex;flex-direction:column;min-width:0}
+.ms-logged b{font-size:14px;line-height:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-logged small{font-size:12px;line-height:16px;color:var(--muted)}
+.ms-logged em{font-style:normal;font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ms-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.ms-actions .primary,.ms-actions .outline{display:grid;place-items:center;height:48px;border-radius:999px;font-size:15px;line-height:20px;font-weight:600;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
+.ms-actions .primary{background:var(--accent);color:var(--accent-ink)}
+.ms-actions .outline{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.ms-actions .primary:active:not(:disabled),.ms-actions .outline:active{transform:scale(.98)}
+.ms-sheet button:disabled{opacity:.6;cursor:default}
+.ms-failed{margin:0;font-size:12px;line-height:16px;color:var(--danger)}
+@media (min-width:761px){
+  .ms-scrim{align-items:center}
+  .ms-sheet{max-width:400px;padding:20px;border-radius:24px}
+  .ms-sheet .grab{display:none}
+}
+
+@keyframes ms-stamp{from{transform:scale(.6);opacity:0}}
+@keyframes ms-tick{from{transform:scale(.4);opacity:0}}
+@keyframes ms-roll{from{transform:translateY(60%);opacity:0}}
+@keyframes ms-pulse{50%{transform:scale(1.08);opacity:.25}}
+@keyframes ms-sheen{0%{box-shadow:0 0 0 0 var(--accent-soft)}60%{box-shadow:0 0 0 8px var(--accent-soft)}100%{box-shadow:0 0 0 4px var(--accent-soft)}}
+@media (prefers-reduced-motion:reduce){
+  .alfred-home .ms *,.ms-scrim,.ms-sheet{animation-duration:.15s!important;animation-delay:0s!important;animation-iteration-count:1!important}
+  .alfred-home .ms.fresh .today .ms-stamp.done,.alfred-home .ms.fresh .ms-count b{animation-name:home-fade!important}
+}

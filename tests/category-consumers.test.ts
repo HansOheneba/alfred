@@ -7,8 +7,9 @@ import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { StudioDeps } from "@/lib/studio/handle";
 import { expense, NOW, profile } from "./helpers";
 
-const mocks = vi.hoisted(() => ({ requireOwner: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireOwner: vi.fn(), checkInToday: vi.fn() }));
 vi.mock("@/lib/web/api", async original => ({ ...await original<typeof import("@/lib/web/api")>(), requireOwner: mocks.requireOwner }));
+vi.mock("@/lib/milestones/store", () => ({ checkInToday: mocks.checkInToday }));
 const request = (method: string, body: unknown) => new Request("https://alfred.invalid/api/finance", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const category = (userId = "42", name = "Shopping", type: "expense" | "income" = "expense") => ({ categoryId: `${userId}-${name}`, userId, name, type, createdAt: NOW.toISOString() });
 
@@ -16,7 +17,8 @@ describe("custom category consumers", () => {
   let store: MemoryFinanceStore;
   beforeEach(() => {
     store = new MemoryFinanceStore();
-    mocks.requireOwner.mockResolvedValue({ profile: profile(), store });
+    mocks.requireOwner.mockResolvedValue({ profile: profile(), store, settings: { supabase: {} } });
+    mocks.checkInToday.mockReset();
   });
 
   it("uses only saved categories belonging to the draft owner and transaction type", async () => {
@@ -61,6 +63,8 @@ describe("custom category consumers", () => {
     const rows = (await store.listTransactions("42")).filter(item => item.status === "active");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ amount: "48.00", category: "Transport", description: "Bolt to work", paymentMethod: "MoMo", transactionDate: "2026-10-11", type: "expense" });
+    // A payment they filled in themselves earns today for Milestones.
+    expect(mocks.checkInToday).toHaveBeenCalledWith({}, expect.objectContaining({ ownerId: "42", source: "log" }));
   });
 
   it("makes a new category with its icon and colour when a payment names one", async () => {

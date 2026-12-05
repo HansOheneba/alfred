@@ -40,7 +40,9 @@ import type { AttentionSummary } from "@/lib/finance/accounting/types";
 import type { LoanStore } from "@/lib/finance/loans";
 import { answerTypedDecision, decidePending, latestOpenPending, typedDecision, type Settled } from "@/lib/finance/pending";
 import { actionsOf, offeredActions, type FinanceAction, type InterpretedAction } from "@/lib/finance/schemas";
-import type { FinanceStore } from "@/lib/finance/store";
+import { readReportingTransactions, type FinanceStore } from "@/lib/finance/store";
+import type { MilestoneNote } from "@/lib/milestones/progress";
+import { nothingReply, saysNothingToday } from "@/lib/reminders/checkin-chat";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { createLookup } from "@/lib/conversation/lookups";
 import { bankTextsOn } from "@/lib/bank/switch";
@@ -81,6 +83,8 @@ export type TurnReply = Delivery & {
   setupGuide?: SetupGuide;
   /** The Yes/No card a typed yes or no just answered, so the screen stops showing it as open or as "Not saved". */
   settledActionId?: string;
+  /** The Milestones card to show under the reply, when it earned today. */
+  milestone?: MilestoneNote;
 };
 
 type TurnOptions = { channel: Channel; excludeClientId?: string | null; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean };
@@ -129,6 +133,12 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   step("Reading your message");
   // Someone who may be in crisis gets a helpline at once, never a model's guess.
   if (soundsLikeCrisis(text)) return { kind: "text", text: crisisReply(ctx.profile.currency), intent: "chat:crisis" };
+  // Typing "nothing to log" is the same as the button: it earns today, with no model call.
+  if (ctx.checkIn && saysNothingToday(text)) {
+    const [transactions, milestone] = await Promise.all([readReportingTransactions(ctx.store, ctx.profile.profileId), ctx.checkIn("nothing").catch(() => null)]);
+    const reply = nothingReply({ transactions, userId: ctx.profile.profileId, currency: ctx.profile.currency, today: zonedYmd(ctx.now, ctx.profile.timezone) });
+    return { kind: "text", text: reply.text, intent: "checkin:nothing", ...(reply.chart ? { chart: reply.chart } : {}), ...(milestone ? { milestone } : {}) };
+  }
   const noticeFocus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, options);
   const closedNotice = Boolean(noticeFocus && !noticeFocus.requiresPurpose);
   const closedSource = closedNotice && noticeFocus ? await deps.bank?.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId) : null;
@@ -956,7 +966,7 @@ function stateLines(turn: Turn): string[] {
 
 /** A settled card as a reply: a new card when the answer led to one (the new log after "Save it or drop it?"). */
 function settledReply(settled: Settled): TurnReply {
-  const shared = { text: settled.text, context: settled.context, receipts: settled.receipts, ...(settled.buttons ? { buttons: settled.buttons } : {}) };
+  const shared = { text: settled.text, context: settled.context, receipts: settled.receipts, ...(settled.buttons ? { buttons: settled.buttons } : {}), ...(settled.milestone ? { milestone: settled.milestone } : {}) };
   return settled.actionId ? { kind: "confirm", actionId: settled.actionId, ...shared, intent: "create_transaction" } : { kind: "text", ...shared };
 }
 

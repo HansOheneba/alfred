@@ -1,0 +1,63 @@
+/* Milestones in chat, from "13 · Milestones" in Figma: the week card and the goal card. */
+.alfred-milestone{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 18px 20px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(180deg,var(--accent-soft) 0%,var(--surface) 55%);box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);color:var(--ink);text-align:center}
+.alfred-milestone h3{margin:4px 0 0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
+.alfred-milestone p{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
+.alfred-milestone-top{display:flex;align-items:center;justify-content:space-between;align-self:stretch;margin-bottom:8px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.alfred-milestone-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 8px;border-radius:999px;font-weight:500;white-space:nowrap}
+.alfred-milestone-chip .i{font-size:14px}
+.alfred-milestone-chip.accent{background:var(--surface);color:var(--accent)}
+.alfred-milestone-chip.muted{background:var(--surface-2);color:var(--muted)}
+.alfred-milestone-chip.muted .i{color:var(--faint)}
+
+/* Three goal days on a track; the fill runs from the first stamp to the latest. */
+.alfred-milestone-days{--gap:92px;--size:44px;position:relative;display:flex;gap:calc(var(--gap) - var(--size));margin:0;padding:0;list-style:none}
+.alfred-milestone-days .track,.alfred-milestone-days .fill{position:absolute;top:calc(var(--size) / 2 - 1.5px);left:calc(var(--size) / 2);height:3px;border-radius:2px}
+.alfred-milestone-days .track{width:calc(var(--gap) * 2);background:var(--line)}
+.alfred-milestone-days .fill{width:calc(var(--gap) * var(--filled));background:var(--accent);transform-origin:left}
+.alfred-milestone-days li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:var(--size)}
+.alfred-milestone-days .stamp{display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:999px;background:var(--surface-2);color:var(--accent-ink);font-size:20px;box-sizing:border-box}
+.alfred-milestone-days .done .stamp{background:var(--accent)}
+.alfred-milestone-days .next .stamp{background:var(--surface);border:1.5px dashed var(--accent)}
+.alfred-milestone-days .day{min-height:16px;font-size:12px;line-height:16px;font-weight:500;color:var(--faint)}
+.alfred-milestone-days .latest .day{color:var(--accent);font-weight:600}
+
+/* The goal: a medal with a soft glow and sparks, then three ticked pips. */
+.alfred-milestone.goal{padding:24px 18px 20px}
+.alfred-milestone-medal{position:relative;display:grid;place-items:center;width:112px;height:96px;margin-bottom:4px}
+.alfred-milestone-medal .glow{position:absolute;inset:6px 14px;border-radius:999px;background:var(--accent-soft)}
+.alfred-milestone-medal span{position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:28px;box-shadow:0 0 0 6px var(--accent-soft),0 8px 20px -6px var(--accent)}
+.alfred-milestone-medal .spark{position:absolute;width:6px;height:6px;border-radius:999px;background:var(--accent);opacity:.7}
+.alfred-milestone-medal .s0{top:8px;left:12px}.alfred-milestone-medal .s1{top:4px;right:20px;width:4px;height:4px}.alfred-milestone-medal .s2{bottom:18px;left:4px;width:4px;height:4px}
+.alfred-milestone-medal .s3{bottom:10px;right:8px}.alfred-milestone-medal .s4{top:40px;right:0;width:4px;height:4px;opacity:.4}.alfred-milestone-medal .s5{top:30px;left:0;width:3px;height:3px;opacity:.4}
+.alfred-milestone-pips{display:flex;gap:4px;margin:8px 0 0;padding:0;list-style:none}
+.alfred-milestone-pips li{display:grid;place-items:center;width:18px;height:18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:11px}
+
+/* Motion, once, as the card arrives. */
+.alfred-milestone.fresh{animation:ms-card-in .4s var(--ease-out,cubic-bezier(.2,.8,.2,1)) both}
+.alfred-milestone.week.fresh .fill{animation:ms-fill .4s var(--ease-in-out,ease-in-out) .3s both}
+.alfred-milestone.week.fresh .latest .stamp{animation:ms-pop .45s cubic-bezier(.34,1.56,.64,1) .7s both}
+.alfred-milestone.week.fresh .latest .day,.alfred-milestone.week.fresh h3,.alfred-milestone.week.fresh p{animation:ms-rise .32s var(--ease-out,ease-out) both}
+.alfred-milestone.week.fresh .latest .day{animation-delay:.85s}
+.alfred-milestone.week.fresh h3{animation-delay:.95s}
+.alfred-milestone.week.fresh p{animation-delay:1.05s}
+.alfred-milestone.week.fresh .alfred-milestone-chip{animation:ms-slide .35s var(--ease-out,ease-out) 1.15s both}
+.alfred-milestone.goal.fresh .alfred-milestone-medal span{animation:ms-pop .55s cubic-bezier(.34,1.56,.64,1) .2s both}
+.alfred-milestone.goal.fresh .glow{animation:ms-glow .7s var(--ease-out,ease-out) .2s both}
+.alfred-milestone.goal.fresh .spark{animation:ms-spark .7s var(--ease-out,ease-out) .35s both}
+.alfred-milestone.goal.fresh h3{animation:ms-rise .32s var(--ease-out,ease-out) .45s both}
+.alfred-milestone.goal.fresh p{animation:ms-rise .32s var(--ease-out,ease-out) .55s both}
+.alfred-milestone.goal.fresh .alfred-milestone-pips li{animation:ms-pop .35s cubic-bezier(.34,1.56,.64,1) both}
+.alfred-milestone.goal.fresh .alfred-milestone-pips li:nth-child(1){animation-delay:.7s}
+.alfred-milestone.goal.fresh .alfred-milestone-pips li:nth-child(2){animation-delay:.8s}
+.alfred-milestone.goal.fresh .alfred-milestone-pips li:nth-child(3){animation-delay:.9s}
+@keyframes ms-card-in{from{transform:translateY(16px) scale(.97);opacity:0}}
+@keyframes ms-fill{from{transform:scaleX(0)}}
+@keyframes ms-pop{from{transform:scale(.3);opacity:0}}
+@keyframes ms-rise{from{transform:translateY(8px);opacity:0}}
+@keyframes ms-slide{from{transform:translateX(10px);opacity:0}}
+@keyframes ms-glow{from{transform:scale(.6);opacity:0}}
+@keyframes ms-spark{from{transform:translate(0,6px) scale(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .alfred-milestone.fresh,.alfred-milestone.fresh *{animation:ms-fade .15s ease-out both!important}
+}
+@keyframes ms-fade{from{opacity:0}}

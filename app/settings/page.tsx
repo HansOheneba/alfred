@@ -13,6 +13,7 @@ import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { loadNewsEmails } from "@/lib/email/news";
+import { loadMilestonesOn } from "@/lib/milestones/store";
 import { HOME_COOKIE, readHome } from "@/lib/web/home";
 
 export default function SettingsPage({ searchParams }: { searchParams: Promise<{ open?: string | string[] }> }) {
@@ -46,10 +47,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
     );
   }
   // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, newsEmails, cookieStore, { open }, automatedLogging] = await Promise.all([
+  const [strength, budgetAlerts, newsEmails, milestones, cookieStore, { open }, automatedLogging] = await Promise.all([
     loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
     loadBudgetAlerts(database, account.userId).catch(() => true),
     loadNewsEmails(database, account.userId).catch(() => true),
+    loadMilestonesOn(database, account.userId).catch(() => true),
     cookies(),
     searchParams,
     // Automated logging is an iPhone Shortcut, so only an iPhone gets the row; it still opens if the check fails.
@@ -68,6 +70,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         strength={strength}
         budgetAlerts={budgetAlerts}
         newsEmails={newsEmails}
+        milestones={milestones}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
         automatedLogging={automatedLogging}
         // "Different time" on a check-in opens Reminders straight away; leaving Automated logging setup comes back to it.

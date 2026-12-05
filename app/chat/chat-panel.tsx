@@ -10,6 +10,7 @@ import type { WeeklyLetterCard as WeeklyLetterCardData } from "@/lib/reminders/c
 import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loading";
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
+import { MilestoneCard } from "@/app/chat/milestone-card";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -65,6 +66,7 @@ type ServerMessage = {
   checkinAsk?: ThreadMessage["checkinAsk"];
   weekly?: ThreadMessage["weekly"];
   announcement?: ThreadMessage["announcement"];
+  milestone?: ThreadMessage["milestone"];
   teamAnnouncement?: ThreadMessage["teamAnnouncement"];
   setupGuide?: ThreadMessage["setupGuide"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
@@ -528,7 +530,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -554,6 +556,7 @@ export function ChatPanel({
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
             ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
+            ...(row.meta?.milestone ? { milestone: row.meta.milestone } : {}),
             ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
             ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
           };
@@ -702,7 +705,8 @@ export function ChatPanel({
       );
       const saved = incoming.filter((message) => message.role === "assistant" && message.receipts?.length).map((message) => message.id);
       if (saved.length) setJustSaved((current) => new Set([...current, ...saved]));
-      const lastAssistant = incoming.filter((message) => message.role === "assistant").at(-1);
+      // Alfred's words type out; a Milestones card under them plays its own motion once they're in.
+      const lastAssistant = incoming.filter((message) => message.role === "assistant" && !message.milestone).at(-1);
       if (lastAssistant) observedAssistant.current = lastAssistant.id;
       if (lastAssistant && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) setRevealing(lastAssistant.id);
       // Only a server-observed write (or an older unknown outcome) invalidates financial context.
@@ -854,7 +858,9 @@ export function ChatPanel({
             <div className="alfred-production-chat-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
               {visibleMessages.map((message, index) => [
                 messageDay(message.createdAt) && messageDay(message.createdAt) !== messageDay(visibleMessages[index - 1]?.createdAt ?? "") ? <div key={`day:${threadKey(message)}`} className="alfred-production-chat-day"><span suppressHydrationWarning>{dayName(messageDay(message.createdAt), today)}</span></div> : null,
-                message.role === "assistant" ? (
+                message.milestone ? (
+                  revealing && justArrived(message.createdAt) ? null : <article key={threadKey(message)} className="alfred-production-chat-milestone"><MilestoneCard note={message.milestone} fresh={justArrived(message.createdAt)} /></article>
+                ) : message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
                   <div className="alfred-production-chat-assistantContent">
@@ -1193,6 +1199,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
     ...(message.announcement ? { announcement: message.announcement } : {}),
+    ...(message.milestone ? { milestone: message.milestone } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
@@ -1246,6 +1253,9 @@ export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNulla
 
 /** Yes or No to Alfred asking whether today's later check-ins should still come. No model call: the app answers. */
 const freshStartAsked = (message: ThreadMessage | undefined) => Boolean(message?.weekly && "fresh" in message.weekly);
+
+/** A card from the last two minutes plays its motion; an older one sits still. */
+const justArrived = (createdAt: string) => Date.now() - Date.parse(createdAt) < 120_000;
 
 /** "Catch up on this week" starts the sentence for them to finish. */
 const CATCH_UP: Suggestion = { label: "Catch up on this week", text: "This week I spent ", fill: true };

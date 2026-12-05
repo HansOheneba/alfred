@@ -13,6 +13,7 @@ import type { LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
 import type { TrackedCard as Tracked } from "@/lib/finance/budget-offer";
 import { TrackedCard } from "@/app/components/tracked-card";
+import { MilestonesCard, type MilestonesHome } from "@/app/dashboard/milestones-card";
 import { setupDone, setupExamples, setupGreeting, chatWith, type SetupStep } from "@/lib/web/home-setup";
 import type { LedgerBudget } from "@/lib/web/ledger";
 import type { MonthCategories } from "@/lib/web/overview-summary";
@@ -46,6 +47,8 @@ export type HomeProps = {
   tracked?: Tracked[];
   /** An iPhone that hasn't linked the Send to Alfred shortcut, and hasn't said Not now to the offer. */
   loggingBanner?: boolean;
+  /** This week's goal days, streak and badges; null when they've switched Milestones off. */
+  milestones?: MilestonesHome | null;
 };
 
 
@@ -65,7 +68,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [], loggingBanner = false }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [], loggingBanner = false, milestones = null }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -147,6 +150,8 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
       {loggingBanner ? <LoggingBanner /> : null}
 
       {settingUp && noSpendYet ? <WentPreview /> : null}
+
+      {milestones && !settingUp ? <MilestonesCard {...milestones} /> : null}
 
       {budgetsReady ? <BudgetsReady names={[...monthBudgets.map((budget) => budget.category), ...watching.map((item) => item.category)]} /> : null}
 
