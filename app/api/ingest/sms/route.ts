@@ -9,6 +9,7 @@ import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { confirmSetupWorking } from "@/lib/onboarding/chat-setup";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
+import { updateNotificationPreferences } from "@/lib/notifications/store";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { screenSmsText } from "@/lib/bank/sms-filter";
 import { previewBankText } from "@/lib/bank/ingest";
@@ -114,7 +115,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     const { profile } = owner;
     // "Link to my account" saved the key on the phone. ownerForToken has already noted it arrived.
-    if (input.kind === "ping" && request.headers.get("x-alfred-link") === "1") return reply({ ok: true, outcome: "linked" });
+    if (input.kind === "ping" && request.headers.get("x-alfred-link") === "1") {
+      // Linking is setting up automated logging, so Alfred says in Chat when it logs each payment.
+      after(() => updateNotificationPreferences(settings, profile.profileId, { paymentMentions: true, outgoingMentions: true }).catch((error) => logError("sms_link_mentions", error)));
+      return reply({ ok: true, outcome: "linked" });
+    }
     if (input.kind === "ping") {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });

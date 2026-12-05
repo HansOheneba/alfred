@@ -180,6 +180,14 @@ describe("Link to my account", () => {
     expect((await db.query<{ last_empty_at: string | null }>("select last_empty_at from ingest_tokens where owner_id = $1", [OWNER])).rows[0].last_empty_at).toBeNull();
   });
 
+  it("turns on Chat mentions of each logged payment, in and out, when the shortcut links", async () => {
+    await linkPing(key);
+    for (const [run] of hooks.after.mock.calls) await (run as () => Promise<unknown>)();
+    const prefs = (await db.query<{ payment_mentions: boolean; outgoing_mentions: boolean; payment_mentions_since: Date | null }>("select payment_mentions, outgoing_mentions, payment_mentions_since from notification_preferences where owner_id = $1", [OWNER])).rows[0];
+    expect(prefs).toMatchObject({ payment_mentions: true, outgoing_mentions: true });
+    expect(prefs.payment_mentions_since).not.toBeNull();
+  });
+
   it("is not linked again after a new key, and an old key's ping doesn't count", async () => {
     await linkPing(key);
     expect(await linked()).toBe(true);
