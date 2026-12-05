@@ -379,6 +379,16 @@ describe("money moving between the person's own money, with no saved accounts", 
     expect(await counted()).toEqual([]);
   });
 
+  it("never remembers a wallet, bank or payment rail as the person's name, so a later Credit.Inv payment is still money in", async () => {
+    await live(hubtelToMomo.out, "2026-12-04T09:00:00Z");
+    await live(hubtelToMomo.in, "2026-12-04T09:01:00Z");
+    await live(momoToAbsa.out, "2026-12-04T09:30:00Z");
+    await live(momoToAbsa.in.replace("09:00", "09:31"), "2026-12-04T09:31:00Z");
+    expect((await db.query<{ account_names: string }>("select account_names from profiles where id = $1", [OWNER])).rows[0].account_names).toBe("");
+    await live(absaDebitToMomo.in, "2026-12-05T10:00:00Z");
+    expect(await counted()).toContainEqual({ type: "income", category: "Money in", amount: "100.00" });
+  });
+
   it("says once in Chat that the money moved, with the fee, and the earlier side's card goes", async () => {
     const now = new Date();
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);

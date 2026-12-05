@@ -53,11 +53,17 @@ export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessag
     !rivals(incoming.id).some((other) => other.id !== outgoing.id && other.direction === "out" && pairable(other, incoming) && withinWindow(other, incoming) && differentPlaces(other, incoming) && (positiveOwnTransferEvidence(other, incoming, ownNames) || railBridge(other, incoming))));
 }
 
+/** Words that mark a bank, wallet, card or payment rail, never a person: "Hubtel Wallet", "Credit.Inv", "ABSA BANK". */
+const NOT_A_PERSON = /\b(?:bank|wallet|momo|mtn|mobile|money|hubtel|absa|gcb|credit|inv|card|prepaid|visa|ltd|limited|ghana|merchant|pay|transfer|account)\b/i;
+
+/** Two to five plain words of letters, like "AKUA SAMPLE": what a wallet or bank shows as its holder's name. */
+const looksLikePersonName = (name: string) => /^[A-Za-z][A-Za-z'-]+(?:\s+[A-Za-z][A-Za-z'-]+){1,4}$/.test(name) && !NOT_A_PERSON.test(name);
+
 /** A person's name a paired text carries: who received on the sending side, who sent on the receiving side. */
 export function namesInPair(pair: AutomationPair): string[] {
   return [pair.outgoing.counterparty, pair.incoming.counterparty]
-    .map((name) => name.trim())
-    .filter((name) => name && learnable(name) && classifyPayee(name).kind === "person")
+    .map((name) => name.trim().replace(/\s+/g, " "))
+    .filter((name) => looksLikePersonName(name) && learnable(name) && classifyPayee(name).kind === "person")
     .map(titleCase);
 }
 
