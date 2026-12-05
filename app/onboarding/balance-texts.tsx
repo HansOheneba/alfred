@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useReducer, useRef, useState, type ComponentProps, type CSSProperties } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
@@ -228,6 +228,8 @@ function PlayMark() {
   return <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6a.8.8 0 0 0 1.2.7l8.9-5.8a.8.8 0 0 0 0-1.4l-8.9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor" /></svg>;
 }
 
+const noSubscription = () => () => {};
+
 const PICKS: { version: GuideVersion; label: string }[] = [{ version: "ios27", label: "iOS 27" }, { version: "automation-tab", label: "iOS 26 or earlier" }];
 
 /**
@@ -235,12 +237,9 @@ const PICKS: { version: GuideVersion; label: string }[] = [{ version: "ios27", l
  * and can switch, since iOS 27 turns the automation on in a different place.
  */
 export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean }) {
-  const [picked, setPicked] = useState<GuideVersion | null>(null);
-  useEffect(() => {
-    if (fit !== "unsure") return;
-    const kept = window.localStorage.getItem(GUIDE_PICK_KEY);
-    if (kept === "ios27" || kept === "automation-tab") setPicked(kept);
-  }, [fit]);
+  const kept = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(GUIDE_PICK_KEY), () => null);
+  const [chosen, setPicked] = useState<GuideVersion | null>(null);
+  const picked = chosen ?? (kept === "ios27" || kept === "automation-tab" ? kept : null);
   if (fit !== "unsure") return <GuideVideo guide={SHORTCUTS_GUIDES[fit]} shown={shown} />;
   const pick = (version: GuideVersion) => {
     window.localStorage.setItem(GUIDE_PICK_KEY, version);
@@ -261,38 +260,11 @@ export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean 
   );
 }
 
-/**
- * The video's file, fetched by the page once they tap Play, so opening Chat or a setup screen downloads nothing.
- * On staging every file is behind its sign-in cookie, and iOS loads a video's src without the page's cookies.
- */
-function useVideoFile(path: string, theme: Theme, wanted: boolean): string {
-  const [file, setFile] = useState<string | null>(null);
-  useEffect(() => {
-    // Only the version the page shows, so a phone downloads one video, not both.
-    const onScreen = (document.documentElement.dataset.theme === "dark" ? "dark" : "light") === theme;
-    if (!wanted || file || !onScreen) return;
-    let gone = false;
-    fetch(path, { credentials: "same-origin" })
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
-      .then((blob) => { if (!gone) setFile(URL.createObjectURL(blob)); })
-      .catch(() => undefined);
-    return () => { gone = true; };
-  }, [path, theme, wanted, file]);
-  useEffect(() => () => { if (file) URL.revokeObjectURL(file); }, [file]);
-  return file ?? path;
-}
-
-function ThemedVideo({ path, theme, wanted, ...rest }: { path: string; theme: Theme; wanted: boolean } & Omit<ComponentProps<"video">, "src">) {
-  return <video {...rest} src={useVideoFile(path, theme, wanted)} />;
-}
-
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [playing, setPlaying] = useState(false);
   // Until it first plays, the still underneath shows; iOS draws nothing for a video it hasn't loaded.
   const [started, setStarted] = useState(false);
-  // The first Play fetches the file; it starts on its own once it arrives.
-  const [wanted, setWanted] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
   // Both versions are on the page; the other theme's is hidden.
   const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
@@ -301,10 +273,17 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
     if (!shown) for (const video of videos.current) video.pause();
   }, [shown]);
 
-  const toggle = () => {
+  // The first Play fetches the file through the page, so opening Chat or a setup screen downloads nothing.
+  // On staging every file is behind its sign-in cookie, and iOS loads a video's src without the page's cookies.
+  const toggle = async () => {
     const video = visible();
     if (!video) return;
-    if (!wanted) return setWanted(true);
+    const file = video.dataset.file;
+    if (file && !video.dataset.fetched) {
+      video.dataset.fetched = "1";
+      const blob = await fetch(file, { credentials: "same-origin" }).then((response) => (response.ok ? response.blob() : null)).catch(() => null);
+      video.src = blob ? URL.createObjectURL(blob) : file;
+    }
     if (video.paused) void video.play().catch(() => undefined);
     else video.pause();
   };
@@ -329,21 +308,18 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           <img key={`still-${theme}`} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="" aria-hidden="true" />
         )) : null}
         {guide.video ? THEMES.map((theme) => (
-          <ThemedVideo
+          <video
             key={theme}
             ref={keep}
             className={`bt-${theme}`}
-            path={themed(guide.video!, theme)}
-            theme={theme}
-            wanted={wanted}
+            data-file={themed(guide.video!, theme)}
             style={started ? undefined : { opacity: 0 }}
             muted
             loop
             playsInline
-            preload={wanted ? "auto" : "none"}
-            autoPlay={wanted}
+            preload="none"
             aria-label="Turning on the automation in Shortcuts"
-            onClick={toggle}
+            onClick={() => void toggle()}
             onPlay={() => { setPlaying(true); setStarted(true); }}
             onPause={() => setPlaying(false)}
             onLoadedMetadata={(event) => timed(event.currentTarget)}
@@ -354,7 +330,7 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           <img key={theme} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="The Shortcuts app" width={224} height={501} />
         ))}
         {playing ? null : guide.video
-          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><PlayMark /></button>
+          ? <button type="button" className="bt-play" aria-label="Play" onClick={() => void toggle()}><PlayMark /></button>
           : <span className="bt-play" aria-hidden="true"><PlayMark /></span>}
       </div>
       {guide.video ? (
