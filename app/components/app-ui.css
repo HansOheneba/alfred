@@ -332,6 +332,8 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 /* Redesign tabs: filled two-tone icons; the current tab turns purple with no background. */
 .alfred-navIcon { width: 20px; height: 20px; flex-shrink: 0; }
 .alfred-navIcon-cut { fill: var(--surface); }
+/* A tapped tab whose page is still loading: a spinner in the icon's place, in the accent. */
+.alfred-navSpinner { color: var(--accent); }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"],
 .alfred-ui-dock :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: transparent; }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { color: var(--faint); }

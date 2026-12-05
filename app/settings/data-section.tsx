@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel } from "@/app/components/status";
 import { Button, Card, ConfirmDialog, inputClass, sendJson } from "@/app/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { PortabilitySection } from "@/app/settings/portability-section";
@@ -182,8 +182,8 @@ function PasswordCard() {
           </div>
           <div className="alfred-password-actions alfred-buttonGroup--mobileStack">
             <Button variant="ghost" className="alfred-button--mobileFull" onClick={() => { setError(""); closeEditor(); }} disabled={busy}>Cancel</Button>
-            <Button variant="primary" className="alfred-button--mobileFull" type="submit" disabled={busy || !password || !confirm} aria-busy={busy} aria-label="Save password">
-              {busy ? <><Spinner /> Saving…</> : "Save password"}
+            <Button variant="primary" className="alfred-button--mobileFull" type="submit" disabled={busy || !password || !confirm} aria-busy={busy}>
+              <BusyLabel busy={busy}>Save password</BusyLabel>
             </Button>
           </div>
         </form>

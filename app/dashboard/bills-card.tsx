@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { buttonClassName } from "@/app/components/button-styles";
-import { Spinner } from "@/app/components/status";
+import { BusyLabel, Spinner } from "@/app/components/status";
 import { Select } from "@/app/components/select";
 import { Button, Card, Dialog, DialogActions, EmptyState, Field, inputClass, sendJson } from "@/app/components/ui";
 import { TemporalInput } from "@/app/components/temporal-input";
@@ -408,15 +408,15 @@ export function BillForm({
           ) : <p>No previous payment details are available for this bill. Future amounts are excluded from fixed planned totals.</p>}
         </div>
       ) : null}
-      {busy ? <p className="alfred-bill-saveStatus" role="status">Saving your bill…</p> : null}
+      {busy ? <p className="sr-only" role="status">Saving your bill…</p> : null}
       {error ? (
         <p className="text-xs text-danger" role="alert">
           {error}
         </p>
       ) : null}
       <DialogActions className="mt-2">
-        <Button type="submit" variant="primary" disabled={busy}>
-          {busy ? <><Spinner />Saving…</> : initial.suggestionId ? "Confirm bill" : "Save bill"}
+        <Button type="submit" variant="primary" disabled={busy} aria-busy={busy}>
+          <BusyLabel busy={busy}>{initial.suggestionId ? "Confirm bill" : "Save bill"}</BusyLabel>
         </Button>
       </DialogActions>
     </form>

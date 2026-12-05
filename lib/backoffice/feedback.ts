@@ -7,6 +7,9 @@ export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
 /** "done" is stored; the team reads it as Fixed. */
 export const STATUS_LABEL: Record<FeedbackStatus, string> = { new: "New", seen: "Seen", done: "Fixed" };
 
+/** A status chip: "New · 3", or just "New" when there's nothing in it. */
+export const chipLabel = (status: FeedbackStatus, count: number) => (count > 0 ? `${STATUS_LABEL[status]} · ${count}` : STATUS_LABEL[status]);
+
 /** What the team can mark a piece of feedback as, and from where: seen only from new, fixed from new or seen. */
 export const MARKS = { seen: ["new"], done: ["new", "seen"] } as const satisfies Record<string, readonly FeedbackStatus[]>;
 export type FeedbackMark = keyof typeof MARKS;

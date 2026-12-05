@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 
 import { buttonClassName } from "@/app/components/button-styles";
 import { requestMutationJson } from "@/app/components/mutation-request";
+import { BusyLabel } from "@/app/components/status";
 import { PROJECT_PRIORITIES, PROJECT_STATUSES, type ProjectLink, type ProjectNote, type ProjectPriority, type ProjectStatus, type TeamBoard, type TeamMember, type TeamProject } from "@/lib/team/types";
 import "@/app/components/dialog.css";
 import "./projects.css";
@@ -506,7 +507,7 @@ function NewProject({ members, me, onClose, onAdded, onError }: { members: TeamM
           <textarea id="project-new-note" value={first} maxLength={4000} rows={3} placeholder="How you'd start building it (optional)" onChange={(event) => setFirst(event.target.value)} />
         </label>
         {error ? <p className="alfred-projects-error" role="alert">{error}</p> : null}
-        <div><button type="submit" disabled={saving || !title.trim()} className={buttonClassName({ variant: "primary" })}>{saving ? "Adding…" : "Add idea"}</button></div>
+        <div><button type="submit" disabled={saving || !title.trim()} aria-busy={saving} className={buttonClassName({ variant: "primary" })}><BusyLabel busy={saving}>Add idea</BusyLabel></button></div>
       </form>
     </Panel>
   );
