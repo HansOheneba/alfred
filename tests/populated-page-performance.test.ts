@@ -12,7 +12,7 @@ vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({
   ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
   authorizedUserIds: [], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "always",
 }) }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("next/server", () => ({ connection: async () => undefined, after: () => { throw new Error("Unexpected deferred write"); } }));
 vi.mock("next/navigation", () => ({ redirect: (location: string) => { throw Object.assign(new Error("Fixture redirect"), { location }); } }));
 vi.mock("@/app/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => children, AlfredMark: () => null }));
