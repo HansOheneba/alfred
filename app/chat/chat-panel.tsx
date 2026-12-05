@@ -857,6 +857,9 @@ export function ChatPanel({
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
+                    ) : message.announcement ? (
+                      // A feature announcement is one card: Alfred's words, the picture and the answers together.
+                      <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
                     ) : message.teamAnnouncement ? (
                       <TeamAnnouncementCard title={message.teamAnnouncement.title} text={message.text} showMe={message.teamAnnouncement.showMe} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
@@ -877,7 +880,6 @@ export function ChatPanel({
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
-                    {message.announcement && message.id !== revealing ? <SomethingNewInChat id={message.announcement.id} open={message.announcement.open} onAnswered={refreshThread} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
