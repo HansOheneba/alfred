@@ -8,6 +8,9 @@ import { knownPaymentPurpose,type StoredPaymentPurpose } from "./purpose";
 import type { OwnTransferNotice } from "./own-transfers";
 import { transferMention } from "./transfer-mention";
 
+/** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
+const LOGGED_AUTOMATICALLY = new Set(["Money in", "Money out"]);
+
 /** Deterministic private app copy; excluded from push payloads and model history. */
 export type MentionCandidate = Pick<BankMessage,
   "id"|"ownerId"|"channel"|"direction"|"kind"|"amount"|"currency"|"counterparty"|"occurredAt"|"status"|"transactionId"|"feeTransactionId"|"readBy"> & { createdAt: string;purpose?:StoredPaymentPurpose|null;fee?:string;principalType?:string|null;principalAmount?:string|null;principalCurrency?:string|null;transfer?:OwnTransferNotice|null };
@@ -30,6 +33,7 @@ export function incomingPaymentMention(message:MentionCandidate):PaymentMention|
   if (uncertain) body=requiresPurpose?`I spotted a possible incoming payment alert for ${amount}${from}. Can you check that it looks right, and tell me what it was for?`:`I spotted a possible incoming payment alert for ${amount}${from}. Please check the linked record before relying on it.`;
   else if (requiresPurpose) body=`I picked up an incoming payment alert for ${amount}${from}. What was this for? I'll leave it unlabelled until you tell me.`;
   else if (message.status==='matched') body=purpose?`That incoming payment alert for ${amount}${from} looks like your ${purpose.detail??purpose.category} entry. I've linked it, so it's only counted once.`:`That incoming payment alert for ${amount}${from} looks like an entry already in your records. What was this for? Please check the match in Review before changing it; I won't guess its purpose.`;
+  else if (purpose&&LOGGED_AUTOMATICALLY.has(purpose.category)) body=`Logged ${amount}${from} · ${purpose.category}.`;
   else if (purpose) body=purpose.detail?`Got the incoming payment alert for ${amount}${from} for ${purpose.detail}. I've filed it under ${purpose.category}.`:`Got the incoming payment alert for ${amount}${from}. It's filed under ${purpose.category}.`;
   else body=`I picked up the incoming payment alert for ${amount}${from}. The linked record doesn't explain its purpose. What was this for? Please check it in Review before making a correction.`;
   // The source is an alert, not an independently verified bank settlement.
@@ -82,6 +86,7 @@ export function paymentActivityMention(message:MentionCandidate):PaymentMention|
   else if(uncertain)body=requiresPurpose?`${intro} Can you check that it looks right, and tell me what it was for?`:`${intro} Please check the linked record before relying on it.`;
   else if(requiresPurpose)body=`${intro} What was this for? I'll leave it unlabelled until you tell me.`;
   else if(message.status==='matched')body=`${intro} It is linked to an existing entry, so it is only counted once.${purpose?` It is filed under ${purpose.category}.`:' Check the match in Review before making a correction.'}`;
+  else if(purpose&&LOGGED_AUTOMATICALLY.has(purpose.category))body=`Logged ${amount}${party} · ${purpose.category}.`;
   else if(purpose)body=`${intro} It is filed under ${purpose.category}${purpose.detail?` for ${purpose.detail}`:''}.`;
   else body=`${intro} The linked record does not explain its purpose. Check it in Review before making a correction.`;
   if(message.kind==='card_hold')body+=' This is a card hold; a final settlement has not been independently confirmed.';

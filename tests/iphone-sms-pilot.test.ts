@@ -20,8 +20,6 @@ import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
 import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
-import { labelQuestion } from "@/lib/bank/ingest";
-import { parseBankText } from "@/lib/bank/parse";
 import { ingestBankMessages } from "@/lib/bank/service";
 import { transferProvider } from "@/lib/account-rules/types";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
@@ -301,21 +299,20 @@ describe("money moving between the person's own accounts", () => {
     ["the person's own MoMo number", absaToMomo.out],
     ["someone else's number", "Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051"],
   ] as const) {
-    it(`asks yourself-or-someone-else when one side alone goes to ${name}`, async () => {
+    it(`logs one side alone that goes to ${name} as money out, without asking`, async () => {
       await live(text, "2026-12-04T09:00:00Z");
-      expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
-      expect(await counted()).toEqual([]);
-      const [parsed] = parseBankText(text, { now: new Date("2026-12-04T09:00:00Z"), timeZone: "UTC" });
-      const question = labelQuestion({ ...parsed, id: "q", ownerId: OWNER, currency: "GHS", kind: "payment", status: "needs_label", readBy: "rules" } as unknown as Parameters<typeof labelQuestion>[0], "UTC");
-      expect(question).toMatch(/went to the account ending \d{4} .*Was it to yourself or someone else\?$/);
+      expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "recorded" })]);
+      expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }]);
     });
   }
 
-  it("never pairs two sides on equal amounts alone", async () => {
+  it("never pairs two sides on equal amounts alone: each is logged as money out and money in", async () => {
     await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
     await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
-    expect((await messages()).every((row) => row.kind === "payment" && row.status === "needs_label")).toBe(true);
+    expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
     expect((await saved()).transfers).toHaveLength(0);
+    expect(await counted()).toEqual(expect.arrayContaining([{ type: "expense", category: "Money out", amount: "70.00" }, { type: "income", category: "Money in", amount: "70.00" }]));
+    expect(await counted()).toHaveLength(2);
   });
 });
 
