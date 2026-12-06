@@ -164,7 +164,9 @@ const ACTIVITY_STATE_SQL=`((b.kind in ('payment','unknown','card_hold') and (b.s
   or (b.kind in ('payment','loan_in','loan_out','loan_repay') and (b.status='loan' or (b.direction='out' and b.status in ('lent','paid_back')) or (b.direction='in' and b.status in ('borrowed','repaid'))))
   or (b.kind='payment' and b.status='invested')
   or (b.kind='hold_settle' and b.status in ('needs_label','recorded','matched')))
-  and (b.kind not in ('card_hold','hold_settle') or b.direction='out')`;
+  and (b.kind not in ('card_hold','hold_settle') or b.direction='out')
+  and not (b.status='matched' and exists(select 1 from public.bank_messages twin where twin.owner_id=b.owner_id and twin.id<>b.id
+    and twin.transaction_id=b.transaction_id and twin.status<>'matched'))`;
 const CANDIDATE_SQL=`select b.id::text,b.owner_id::text,(to_jsonb(b)->>'held_until')::timestamptz as held_until,b.source,partner.partner_id,partner.partner_source,partner.partner_amount,partner.partner_fee,partner.partner_counterparty,b.channel,b.direction,b.kind,b.amount::text,b.fee::text,b.currency,b.counterparty,
     b.occurred_at,b.created_at,b.status,b.transaction_id::text,b.fee_transaction_id::text,b.read_by,
     t.owner_id::text as purpose_owner_id,t.transaction_id::text as purpose_transaction_id,t.category as purpose_category,t.description as purpose_description,t.status as purpose_record_status,

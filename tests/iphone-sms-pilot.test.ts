@@ -785,6 +785,20 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
     expect(await question(debit)).toBeNull();
   });
 
+  it.each([["MTN's text first", false], ["Absa's text first", true]])("shows one card in Chat for the joined payment: %s", async (_label, absaFirst) => {
+    const now = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 10 * 60_000);
+    const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const stated = `${String(now.getUTCDate()).padStart(2, "0")} ${months[now.getUTCMonth()]} ${now.getUTCFullYear()} ${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, at(-60)]);
+    const sends = absaFirst ? [[absa(stated), at(0)], [mtn(), at(1)]] : [[mtn(), at(0)], [absa(stated), at(1)]];
+    for (const [text, when] of sends) { await live(text, when); await waitOut(); await recoverPaymentActivityMentions(settings, OWNER, new Date()); }
+    const cards = (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at", [OWNER])).rows.map((row) => row.body);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toContain("GH₵10.00");
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "10.00" }]);
+  });
+
   it("asks rather than joins when two confirmations could be Absa's debit", async () => {
     await live(mtn("17900000000097"), "2026-12-06T22:52:00Z");
     await live(mtn("17900000000096"), "2026-12-06T22:53:00Z");
