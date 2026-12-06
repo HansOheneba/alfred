@@ -37,7 +37,7 @@ import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import type { ChatChart, ChatMessageRecord } from "@/lib/accounts/messages";
-import { mergeThread, paymentReplyContext, threadKey, toThreadMessage, type ThreadMessage } from "@/lib/accounts/thread";
+import { mergeThread, paymentReplyContext, withoutRemovedNotices, threadKey, toThreadMessage, type ThreadMessage } from "@/lib/accounts/thread";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { CHAT_REFRESH_EVENT, chatIsReadable, publishChatRead } from "@/app/chat/message-alerts";
 import type { Ledger } from "@/lib/web/ledger";
@@ -430,7 +430,8 @@ export function ChatPanel({
     setMessages((current) => {
       const incoming = payload.messages.map(serverMessage);
       if (payload.part === "history") deferredHistory.current = incoming;
-      const next = mergeThread(current, incoming);
+      // History and the full thread read carry the recent window, so a notice missing from them was taken back.
+      const next = mergeThread(payload.part === "history" || payload.part === "thread" || payload.part === undefined ? withoutRemovedNotices(current, incoming) : current, incoming);
       // A later history packet must not replace the selected source's current
       // acknowledgement with an older saved purpose question.
       return paymentEntryCurrent.current?.state === "ready" ? mergeThread(mergeThread(next, deferredHistory.current), [toThreadMessage(paymentEntryCurrent.current.message)]) : activePaymentTarget ? next.filter(message => !(message.role === "assistant" && message.paymentNotice?.bankMessageId === activePaymentTarget && message.clientId?.startsWith("bank_notice_"))) : next;

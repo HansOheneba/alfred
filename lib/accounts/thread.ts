@@ -69,6 +69,19 @@ export function compareThread(left: ThreadMessage, right: ThreadMessage): number
   return left.id.localeCompare(right.id);
 }
 
+/**
+ * A payment notice the server took back (the payment turned out to be one side
+ * of a transfer) leaves the open thread too, so Chat never shows it as income
+ * after Activity stopped counting it. Only notices inside the span the fresh
+ * read covers can be judged missing.
+ */
+export function withoutRemovedNotices(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
+  const oldest = incoming.reduce<string | null>((low, message) => (low === null || message.createdAt < low ? message.createdAt : low), null);
+  if (oldest === null) return current;
+  const present = new Set(incoming.map(threadKey));
+  return current.filter((message) => !(message.role === "assistant" && message.clientId?.startsWith("bank_notice_") && message.createdAt >= oldest && !present.has(threadKey(message))));
+}
+
 export function mergeThread(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
   const merged = new Map<string, ThreadMessage>();
   for (const message of current) merged.set(threadKey(message), message);
