@@ -313,14 +313,14 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
   if (hubtelIn) {
     const amount = amountOf(hubtelIn[1]);
     if (!amount) return null;
-    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
+    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is(?: now)?)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
     return { source: "hubtel", externalId, direction: "in", amount, fee: feeOf(text), counterparty: "Hubtel wallet", reference, balance, raw: text };
   }
   const hubtelOut = text.match(new RegExp(`GHS\\s*${MONEY}\\s+was withdrawn from your Hubtel wallet`, "i"));
   if (hubtelOut) {
     const amount = amountOf(hubtelOut[1]);
     if (!amount) return null;
-    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
+    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is(?: now)?)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
     return { source: "hubtel", externalId, direction: "out", amount, fee: feeOf(text), counterparty: "Hubtel wallet", reference, balance, raw: text };
   }
 
@@ -342,7 +342,7 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
   if (refund) {
     const amount = amountOf(refund[1]);
     if (!amount) return null;
-    const balance = momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true);
+    const balance = momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is(?: now)?)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true);
     return { source: hint ?? (/hubtel/i.test(text) ? "hubtel" : "momo"), externalId, direction: "in", amount, fee: "0.00", counterparty: clean(refund[2]).slice(0, 120), reference, balance, raw: text, refund: true };
   }
 
@@ -368,7 +368,7 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     fee,
     counterparty: clean(party?.[1] ?? "").slice(0, 120),
     reference,
-    balance: momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true),
+    balance: momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is(?: now)?)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true),
     raw: text,
   };
 }

@@ -67,6 +67,15 @@ describe("bank ingest", () => {
     expect(bank.messages[0].occurredAt).toBe("2026-10-24T08:15:00.000Z");
   });
 
+  it("keeps two Hubtel withdrawals of the same amount, read apart by their balances", async () => {
+    const { deps, bank, owner } = setup();
+    const out = (balance: string) => `GHS 1.00 was withdrawn from your Hubtel wallet. Available balance is now GHS ${balance}.`;
+    await ingestBankText(deps, owner, out("6,732.65"), { channel: "shortcut" });
+    const again = await ingestBankText(deps, owner, out("6,731.65"), { channel: "shortcut" });
+    expect(again.duplicates).toBe(0);
+    expect(bank.messages.map((message) => message.balance)).toEqual(["6732.65", "6731.65"]);
+  });
+
   it("ignores the same message sent twice", async () => {
     const { deps, owner } = setup();
     await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
