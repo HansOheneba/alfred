@@ -34,6 +34,8 @@ export const PAYMENT_PHRASES: readonly PaymentPhrase[] = [
   { id: "hubtel-deposited", coverage: "tested", pattern: String.raw`${AMOUNT}\s+was deposited into your Hubtel wallet` },
   { id: "hubtel-withdrawn", coverage: "tested", pattern: String.raw`${AMOUNT}\s+was withdrawn from your Hubtel wallet` },
   { id: "hubtel-sent-you", coverage: "tested", pattern: String.raw`has sent you ${AMOUNT}` },
+  // "MTN payment accepted. Cust Ref … Amt GHS 10.0": the amount right after the phrase, or on the Amt label that follows it.
+  { id: "payee-confirmation", coverage: "tested", pattern: String.raw`\bpayment (?:accepted|made|completed|successful|received)\b[.:,]?\s*(?:(?:of|for)\s+)?(?:${NOT_BALANCE}{0,60}?\bAmt\b\.?\s*:?\s*)?${AMOUNT}` },
   { id: "refund-reversal", coverage: "best_effort", pattern: String.raw`\b(?:refund(?:ed)?|revers(?:al|ed))\b${NOT_BALANCE}{0,60}?${AMOUNT}|${AMOUNT}${NOT_BALANCE}{0,60}?\b(?:refunded|reversed|reversal|refund)\b` },
   { id: "credited-debited-with", coverage: "best_effort", pattern: String.raw`(?:has been|was) (?:credited|debited) with ${AMOUNT}` },
   { id: "credit-debit-alert", coverage: "best_effort", pattern: String.raw`\b(?:Credit|Debit) Alert\b${NOT_BALANCE}{0,80}?${AMOUNT}` },

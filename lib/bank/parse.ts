@@ -158,6 +158,25 @@ export function isDeclined(text: string): boolean {
   return /transaction has been declined|declined due to insufficient/i.test(text);
 }
 
+/**
+ * "<NAME> payment accepted|made|completed|successful|received", its amount right after the phrase or on an
+ * "Amt" label that follows it. A balance figure alone never stands in for the amount.
+ */
+const PAYEE_PAYMENT = new RegExp(
+  `^\\s*(?!(?:your|the|a|my|this)\\s)([A-Za-z][A-Za-z0-9&.'-]*(?: [A-Za-z0-9&.'-]+){0,3}?)\\s+payment (accepted|made|completed|successful|received)\\b[.:,]?\\s*(?:(?:of|for)\\s+)?(?:(?:(?!bal)[\\s\\S]){0,60}?\\bAmt\\b\\.?\\s*:?\\s*)?(?:GHS|GHC|GH₵)\\s*${MONEY}`,
+  "i",
+);
+
+/** A payee's own confirmation of a payment, which names no account. */
+export function isPayeeConfirmation(raw: string): boolean {
+  return PAYEE_PAYMENT.test(clean(raw));
+}
+
+/** True when a text says when the money moved, like Absa's "as of 06 Dec 2026 22:54", not just when it arrived. */
+export function statesTime(raw: string): boolean {
+  return parseBankText(raw, { now: new Date(), timeZone: "UTC", loose: true }).some((message) => message.dated);
+}
+
 const DATE_WORDS = "(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+(\\d{4})\\s+(\\d{1,2}):(\\d{2})";
 
 /**
@@ -279,6 +298,15 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
       balance: momoBalance ?? amountOf(text.match(new RegExp(`new balance:?\\s*GHS\\s*${MONEY}`, "i"))?.[1], true),
       raw: text,
     };
+  }
+
+  // A payee's own confirmation: "MTN payment accepted. Cust Ref … Amt GHS 10.0 Trans ID …". It names who was paid,
+  // never the account the money came from, so it has no source of its own and no balance.
+  const payee = text.match(PAYEE_PAYMENT);
+  if (payee) {
+    const amount = amountOf(payee[3]);
+    if (!amount) return null;
+    return { source: "other", externalId, direction: /received/i.test(payee[2]) ? "in" : "out", amount, fee: feeOf(text), counterparty: clean(payee[1]).slice(0, 120), reference: "", balance: null, raw: text };
   }
 
   const cardDebit = text.match(new RegExp(`Prepaid Card.*?debited with\\s+amount of\\s*:\\s*${MONEY}\\s*(?:GHANA CEDIS|GHS)\\.?\\s*Your balance is\\s*${MONEY}`, "i"));

@@ -379,7 +379,7 @@ describe("what Alfred knows about automated logging", () => {
   it("is in the cached part, never the per-message part", () => {
     expect(cached).toMatch(/Automated logging: on iPhone, Alfred logs payment texts by itself/);
     expect(cached).toMatch(/Send to Alfred/);
-    expect(cached).toMatch(/the word \\?"Balance\\?"/);
+    expect(cached).toMatch(/the word \\?"GHS\\?"/);
     expect(cached).toMatch(/Money in, Money out or Between your accounts/);
     expect(cached).toMatch(/iPhone only for now/);
     expect(perMessage).not.toMatch(/Automated logging|Send to Alfred/);

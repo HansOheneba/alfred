@@ -2,6 +2,7 @@ import { formatAmount } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { InlineButton } from "@/lib/telegram/client";
 import { movedBetween, railNamed, routeOf } from "./automation-transfers";
+import { isPayeeConfirmation } from "./parse";
 import { placeName } from "./source-name";
 import { pairable, sameMoney } from "./own-transfers";
 import type { BankMessage, BankStore, TransferRoute } from "./store";
@@ -43,6 +44,8 @@ const turnedDown = (outgoing: BankMessage, incoming: BankMessage, routes: Transf
   routes.some((route) => route.from === outgoing.source && route.to === incoming.source && !route.known && route.declines >= 2);
 
 function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[], routes: TransferRoute[] = []): boolean {
+  // A text already matched to the other's entry is the same payment, joined, not a lookalike.
+  if ((late.status === "matched" || earlier.status === "matched") && late.transactionId && late.transactionId === earlier.transactionId) return false;
   if (earlier.id === late.id || earlier.channel !== "shortcut" || !before(earlier, late) || at(late) - at(earlier) > DAY_MS) return false;
   // The same payment texted twice. Two texts from one provider with different transaction IDs are two payments.
   if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
@@ -70,7 +73,7 @@ function described(message: BankMessage): string {
   const amount = formatAmount(message.amount, message.currency);
   const name = message.counterparty.replace(/[\u0000-\u001f\u007f\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
   const place = placeName(message.source, message.counterparty);
-  if (message.source === "other" || RAIL.test(name)) return `${amount} ${message.direction === "in" ? "into" : "out of"} ${place}`;
+  if (message.source === "other" && !isPayeeConfirmation(message.raw) || RAIL.test(name)) return `${amount} ${message.direction === "in" ? "into" : "out of"} ${place}`;
   return `${amount} ${message.direction === "in" ? "from" : "to"} ${name}`;
 }
 

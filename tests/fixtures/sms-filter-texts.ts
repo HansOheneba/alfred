@@ -19,9 +19,12 @@ export const SMS_FILTER_TEXTS: { label: string; text: string; phrase: string | n
   { label: "Hubtel app transfer", phrase: "hubtel-sent-you", text: "KWAME EXAMPLE 233200000000 has sent you GHS 80.00 via https://hbtl.co/app with a Note: rent" },
   { label: "refund", phrase: "refund-reversal", text: "Refund of GHS 45.00 from SAMPLE SHOP has been credited to your wallet. Current Balance: GHS 120.00. Transaction ID: 52100000005." },
   { label: "a generic credit alert", phrase: "credit-debit-alert", text: "Credit Alert! Acct: ****5678 Amt: GHS 300.00 Desc: SALARY Bal: GHS 1,300.00" },
+  { label: "a payee's own confirmation", phrase: "payee-confirmation", text: "MTN payment accepted. Cust Ref 233240000999 Amt GHS 10.0 Trans ID 17900000000099 Reference 17500000000088 7125" },
+  { label: "a payee's confirmation of money received", phrase: "payee-confirmation", text: "SAMPLE SHOP payment received. Amt GHS 20.00 Trans ID 17900000000098" },
   { label: "a personal text about a balance", phrase: null, text: "I still owe you the GHS 50 balance" },
   { label: "a verification code", phrase: null, text: "Your verification code is 482913. Your GHS 20.00 balance top-up will follow." },
   { label: "a one-time PIN", phrase: null, text: "Payment received for GHS 5.00 pending. Your OTP is 0099." },
   { label: "a balance on its own", phrase: null, text: "Your account balance is GHS 1,250.00 as of today." },
+  { label: "a personal text about a payment, with no amount", phrase: null, text: "Kofi your payment accepted, see you at 7. Balance of the plan later" },
   { label: "a promotion", phrase: null, text: "Win up to GHS 1000 this weekend! Dial *170# now." },
 ];

@@ -22,7 +22,7 @@ import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages, releaseHeldTexts } from "@/lib/bank/service";
 import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
-import { answerLookalike } from "@/lib/bank/lookalikes";
+import { answerLookalike, transferQuestionFor } from "@/lib/bank/lookalikes";
 import { createNotificationStore } from "@/lib/notifications/store";
 import { paymentPushBody } from "@/lib/notifications/payment-copy";
 import { createSupabaseBankStore } from "@/lib/bank/store";
@@ -738,5 +738,76 @@ describe("a second move along the same route the same day", () => {
     const rows = (await db.query<{ kind: string; held: boolean }>("select kind, held_until is not null as held from bank_messages where owner_id = $1 order by occurred_at", [OWNER])).rows;
     expect(rows).toEqual(Array(4).fill({ kind: "transfer_own", held: false }));
     expect(await counted()).toEqual([]);
+  });
+});
+
+describe("a payee's own confirmation, and the bank's text for the same payment", () => {
+  const mtn = (id = "17900000000099") => `MTN payment accepted. Cust Ref 233240000999 Amt GHS 10.0 Trans ID ${id} Reference 17500000000088 7125`;
+  /** Absa's debit, which says when the money moved. */
+  const absa = (stated: string) => `GHS 10.00 has been debited to your account ending 1234 as of ${stated}. Your available balance is 1,990.00`;
+  const entries = async () => (await db.query<{ type: string; category: string; amount: string; description: string; payment_method: string }>(
+    "select type, category, amount::text, description, payment_method from transactions where owner_id = $1 and status = 'active' order by created_at", [OWNER])).rows;
+  const ids = async () => (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows.map((row) => row.id);
+  const question = async (id: string) => (await transferQuestionFor(createSupabaseBankStore(settings), OWNER, id, "Africa/Accra"))?.text ?? null;
+  const absaId = async () => (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1 and source = 'absa'", [OWNER])).rows[0].id;
+
+  it("leaves the phone with the phone number masked, and logs one expense to MTN at once, account not yet known", async () => {
+    expect(phoneSends(mtn())).toBe("MTN payment accepted. Cust Ref ****0999 Amt GHS 10.0 Trans ID 17900000000099 Reference ****0088 7125");
+    expect(await live(mtn(), "2026-12-06T22:54:00Z")).toMatchObject({ found: 1, duplicates: 0 });
+    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", amount: "10.00", counterparty: "MTN", status: "recorded" })]);
+    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "" }]);
+    expect((await db.query("select 1 from bank_messages where held_until is not null")).rows).toEqual([]);
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("counts the same confirmation once when it arrives twice", async () => {
+    await live(mtn(), "2026-12-06T22:54:00Z");
+    expect(await live(mtn(), "2026-12-06T22:58:00Z")).toMatchObject({ found: 1, duplicates: 1 });
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "10.00" }]);
+  });
+
+  it.each([["a minute later", "2026-12-06T22:55:00Z"], ["26 hours later", "2026-12-08T00:54:00Z"]])("joins Absa's debit that arrives %s, which fills in the account", async (_label, arrives) => {
+    await live(mtn(), "2026-12-06T22:54:00Z");
+    await live(absa("06 Dec 2026 22:54"), arrives);
+    await waitOut();
+    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Absa" }]);
+    expect(await question(await absaId())).toBeNull();
+  });
+
+  it.each([["while Absa's text still waits", false], ["after Absa's text was logged", true]])("joins the confirmation that comes after Absa's debit, %s", async (_label, logged) => {
+    await live(absa("06 Dec 2026 22:54"), "2026-12-06T22:54:20Z");
+    if (logged) await waitOut();
+    await live(mtn(), "2026-12-06T22:55:00Z");
+    await waitOut();
+    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Absa" }]);
+    const [debit, confirmation] = await ids();
+    expect(await question(confirmation)).toBeNull();
+    expect(await question(debit)).toBeNull();
+  });
+
+  it("asks rather than joins when two confirmations could be Absa's debit", async () => {
+    await live(mtn("17900000000097"), "2026-12-06T22:52:00Z");
+    await live(mtn("17900000000096"), "2026-12-06T22:53:00Z");
+    await live(absa("06 Dec 2026 22:54"), "2026-12-06T22:55:00Z");
+    await waitOut();
+    expect(await counted()).toEqual(Array(3).fill({ type: "expense", category: "Money out", amount: "10.00" }));
+    expect(await question(await absaId())).toBe("Is this one of these earlier payments?");
+  });
+
+  it("never joins a debit Absa says happened hours away, and asks as it does today", async () => {
+    await live(mtn(), "2026-12-06T22:54:00Z");
+    await live(absa("07 Dec 2026 01:54"), "2026-12-07T01:55:00Z");
+    await waitOut();
+    expect(await counted()).toEqual(Array(2).fill({ type: "expense", category: "Money out", amount: "10.00" }));
+    expect(await question(await absaId())).toMatch(/^Is this the same payment as the GH₵10\.00 to MTN yesterday at 10:54 pm\?$/);
+  });
+
+  it("reads a payee's \"payment received\" as money in", async () => {
+    await live("SAMPLE SHOP payment received. Amt GHS 20.00 Trans ID 17900000000098", "2026-12-06T22:54:00Z");
+    expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "20.00" }]);
+  });
+
+  it("keeps texts that only look like payments on the phone", () => {
+    for (const text of ["I still owe you the GHS 50 balance", "Your verification code is 482913. Your GHS 20.00 balance top-up will follow.", "Kofi your payment accepted, see you at 7"]) expect(phoneSends(text)).toBeNull();
   });
 });

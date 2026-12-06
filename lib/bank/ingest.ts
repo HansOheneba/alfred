@@ -1,4 +1,4 @@
-import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, isPayeeConfirmation, namedAccountSuffixes, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
@@ -473,6 +473,8 @@ export function investmentCategory(direction: BankMessage["direction"]): string 
  * `hold_settle` so it's asked about.
  */
 async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankMessage): Promise<Omit<IngestOutcome, "feeRecorded"> | null> {
+  const joined = await joinPayeeConfirmation(deps, profile, stored);
+  if (joined) return joined;
   // A Hubtel app payment texts twice: Hubtel names the sender, MoMo holds the money under "Credit.Inv".
   // The MoMo credit is the one that counts (it's in the MoMo account and balance); it takes the sender's name.
   const hubtelTwin = await hubtelSendTwin(deps.bank, stored);
@@ -540,6 +542,51 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
     await deps.bank.updateMessage(profile.profileId, fee.id, { status: "recorded", transactionId: id });
   }
   return null;
+}
+
+/** How far apart a payee's confirmation and the bank's own text can say the money moved and still be one payment. */
+const PAYEE_JOIN_MS = 5 * 60_000;
+
+/**
+ * A payee's confirmation ("MTN payment accepted … Amt GHS 10.0") says who was paid but not from which account;
+ * the bank's debit says the account and when, but not who. Either may arrive first, the bank's even a day late.
+ * The one already here keeps the entry and gains what it lacked; the newcomer is matched to it. Only a bank text
+ * that states its time, within minutes of the confirmation, joins, and only when it is the single candidate:
+ * otherwise nothing joins and the lookalike question asks.
+ */
+async function joinPayeeConfirmation(deps: IngestDeps, profile: UserProfile, stored: BankMessage): Promise<Omit<IngestOutcome, "feeRecorded"> | null> {
+  const confirmation = isPayeeConfirmation(stored.raw);
+  const bankDebit = (item: BankMessage) => item.source !== "other" && !isPayeeConfirmation(item.raw) && statesTime(item.raw);
+  if (stored.direction !== "out" || !(confirmation || bankDebit(stored))) return null;
+  const at = Date.parse(stored.occurredAt);
+  const around = await deps.bank.listBetween(profile.profileId, new Date(at - PAYEE_JOIN_MS).toISOString(), new Date(at + PAYEE_JOIN_MS).toISOString());
+  const claimed = new Set(around.filter((item) => item.status === "matched" && item.transactionId).map((item) => item.transactionId));
+  // A bank text that names someone must name the same payee.
+  const samePayee = (debit: BankMessage, payee: BankMessage) => !debit.counterparty.trim() || payeeKey(debit.counterparty).includes(payeeKey(payee.counterparty));
+  const candidates = around.filter((item) =>
+    item.id !== stored.id && item.direction === "out" && item.kind === "payment" && (item.status === "needs_label" || item.status === "recorded") &&
+    item.currency === stored.currency && Number(item.amount) === Number(stored.amount) && !(item.transactionId && claimed.has(item.transactionId)) &&
+    (confirmation ? bankDebit(item) && samePayee(item, stored) : isPayeeConfirmation(item.raw) && samePayee(stored, item)));
+  if (candidates.length !== 1) return null;
+  const [other] = candidates;
+
+  if (!confirmation) {
+    // The bank's text came second: the payee's entry now knows the account it was paid from.
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: other.transactionId });
+    if (other.transactionId) await deps.ledger.updateTransaction(profile.profileId, other.transactionId, { paymentMethod: sourceName(stored.source) });
+    return { message: { ...stored, status: "matched", transactionId: other.transactionId }, outcome: "matched" };
+  }
+
+  // The bank's text came first: its entry takes the payee's name, and is filed now if it was still waiting.
+  await deps.bank.updateMessage(profile.profileId, other.id, { counterparty: stored.counterparty });
+  let debit: BankMessage = { ...other, counterparty: stored.counterparty };
+  if (debit.transactionId) await deps.ledger.updateTransaction(profile.profileId, debit.transactionId, { description: describe(debit) });
+  else {
+    const settled = await settleHeld(deps, profile, debit);
+    debit = settled.outcome === "needs_label" && debit.channel === "shortcut" ? (await logAutomatically(deps, profile, settled.message)).message : settled.message;
+  }
+  await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: debit.transactionId });
+  return { message: { ...stored, status: "matched", transactionId: debit.transactionId }, outcome: "matched" };
 }
 
 export type Label =
