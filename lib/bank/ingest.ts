@@ -132,8 +132,15 @@ async function record(
   return id;
 }
 
-/** A transaction the person already told Alfred about by hand, on the same or neighbouring day. */
+/** How long before the money moved someone may tell Alfred about it: as they pay, not a day ahead. */
+const TOLD_AHEAD_MS = 3 * 3_600_000;
+
+/**
+ * A transaction the person already told Alfred about by hand, on the same or neighbouring day,
+ * and no earlier than just before the money moved: an entry told the day before is a different payment.
+ */
 async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<string | null> {
+  const moved = Date.parse(message.occurredAt);
   const day = zonedYmd(new Date(message.occurredAt), profile.timezone);
   const window = new Set([addDays(day, -1), day, addDays(day, 1)]);
   const linked = await deps.bank.linkedTransactionIds(profile.profileId);
@@ -145,6 +152,7 @@ async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: 
       item.currency === message.currency &&
       Number(item.amount) === Number(message.amount) &&
       window.has(item.transactionDate) &&
+      !(Date.parse(item.createdAt) < moved - TOLD_AHEAD_MS) &&
       !item.sourceUpdateId.startsWith("bank:") &&
       !linked.has(item.transactionId),
   );

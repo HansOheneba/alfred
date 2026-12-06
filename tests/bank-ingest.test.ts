@@ -83,9 +83,16 @@ describe("bank ingest", () => {
 
   it("links a payment to something already logged by hand instead of asking", async () => {
     const { deps, ledger, owner } = setup();
-    await ledger.appendTransaction(expense({ transactionDate: "2026-10-25", amount: "18.50", description: "Waakye" }));
+    await ledger.appendTransaction(expense({ createdAt: "2026-10-25T09:30:00.000Z", transactionDate: "2026-10-25", amount: "18.50", description: "Waakye" }));
     const result = await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
     expect(result.outcomes[0]).toMatchObject({ outcome: "matched", message: { transactionId: "3f2a1c4e-1111-4111-8111-111111111111" } });
+  });
+
+  it("never links money to a payment of the same amount told the day before", async () => {
+    const { deps, ledger, owner } = setup();
+    await ledger.appendTransaction(expense({ createdAt: "2026-10-24T09:00:00.000Z", transactionDate: "2026-10-24", amount: "18.50", description: "Waakye" }));
+    const result = await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
+    expect(result.outcomes[0].outcome).toBe("needs_label");
   });
 
   it("offers category buttons, plus 'My own money' for money coming in", async () => {

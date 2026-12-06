@@ -87,10 +87,12 @@ export function lookalikeQuestion({ late, earlier }: Lookalike, timeZone: string
   const separate = { text: "Separate payment", callbackData: sameAsChoice(late.id, null) };
   if (earlier.length === 1) {
     const [only] = earlier;
-    const text = only.direction === late.direction
-      ? `Is this the same payment as the ${described(only)} ${when(only, late, timeZone)}?`
-      : `Is this the other side of the ${described(only)} ${when(only, late, timeZone)}?`;
-    return { text, buttons: [[{ text: "Same one", callbackData: sameAsChoice(late.id, only.id) }, separate]] };
+    if (only.direction !== late.direction) {
+      // A yes-or-no question gets yes-or-no answers: one transfer between their accounts, or two payments.
+      return { text: `Is this the other side of the ${described(only)} ${when(only, late, timeZone)}?`,
+        buttons: [[{ text: "Yes, one transfer", callbackData: sameAsChoice(late.id, only.id) }, { ...separate, text: "No, two payments" }]] };
+    }
+    return { text: `Is this the same payment as the ${described(only)} ${when(only, late, timeZone)}?`, buttons: [[{ text: "Same one", callbackData: sameAsChoice(late.id, only.id) }, separate]] };
   }
   return {
     text: "Is this one of these earlier payments?",
