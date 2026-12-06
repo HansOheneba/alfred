@@ -88,6 +88,7 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
   milestone: (_, text) => `[Milestones card] ${text}`,
   announcement: (id, text) => `[Something new card: ${id}] ${text}`,
   setupGuide: (guide, text) => `[Automated logging setup card, step ${guide.step}] ${text}`,
+  moved: (_, text) => `[Transfer card] ${text}`,
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 

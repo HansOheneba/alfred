@@ -47,7 +47,12 @@ export type ChatMessageRecord = {
   teamAnnouncement?: TeamAnnouncementNote;
   /** One card of setting up automated logging in Chat. */
   setupGuide?: SetupGuide;
+  /** Money moved between two of the person's own accounts, shown as one card. */
+  moved?: MovedCard;
 };
+
+/** Where the money left and where it arrived, with the sender's fee when there was one. */
+export type MovedCard = { amount: string; currency: string; from: { name: string; source: string }; to: { name: string; source: string }; fee?: string };
 
 /** gotIt once they've tapped Got it, so the button goes; updates when it's a What's new. */
 export type TeamAnnouncementNote = { title: string; gotIt?: true; updates?: Update[] };

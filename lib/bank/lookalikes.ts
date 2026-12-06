@@ -125,5 +125,5 @@ export async function answerLookalike(bank: BankStore, ledger: FinanceStore, own
   }
   const [outgoing, incoming] = late.direction === "out" ? [late, earlier] : [earlier, late];
   const between = movedBetween(placeName(outgoing.source, outgoing.counterparty), placeName(incoming.source, incoming.counterparty));
-  return { text: `Got it. Moved ${formatAmount(incoming.amount, incoming.currency)} ${between} · Your own money, not spending or income.`, changed: true };
+  return { text: `Got it. Moved ${formatAmount(incoming.amount, incoming.currency)} ${between} · Transfer between your accounts.`, changed: true };
 }

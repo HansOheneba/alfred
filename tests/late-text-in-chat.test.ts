@@ -76,7 +76,7 @@ describe("saying an alert wasn't a real payment", () => {
       amount: "100.00", fee: "0.00", currency: "GHS", counterparty: "ECG PowerApp", balance: null,
       occurredAt: new Date(NOW.getTime() - 120_000).toISOString(), status: "transfer", raw: "Fictional provider alert", textHash: "fictional-transfer",
     }))!;
-    const notice = await state.messages.append({ ownerId: state.owner.profileId, role: "assistant", channel: "web", body: "Moved GH₵100.00 from ECG PowerApp to MoMo · Your own money, not spending or income.",
+    const notice = await state.messages.append({ ownerId: state.owner.profileId, role: "assistant", channel: "web", body: "Moved GH₵100.00 from ECG PowerApp to MoMo · Transfer between your accounts.",
       clientId: `payment-notice-${message.id}`, intent: "automation:transfer", paymentNotice: { bankMessageId: message.id, requiresPurpose: false } });
     const reply = await handleProfileTurn(state.owner, { text, clientId: "dispute", replyToPayment: notice.paymentNotice }, state.deps);
     expect(reply.text).toBe("That one was only your own money moving, so it isn't in your spending or income. There's nothing to remove.");

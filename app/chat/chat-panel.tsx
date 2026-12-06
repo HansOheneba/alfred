@@ -11,6 +11,7 @@ import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loadin
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { MilestoneCard } from "@/app/chat/milestone-card";
+import { MovedCard } from "@/app/chat/moved-card";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -69,6 +70,7 @@ type ServerMessage = {
   milestone?: ThreadMessage["milestone"];
   teamAnnouncement?: ThreadMessage["teamAnnouncement"];
   setupGuide?: ThreadMessage["setupGuide"];
+  moved?: ThreadMessage["moved"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -531,7 +533,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -560,6 +562,7 @@ export function ChatPanel({
             ...(row.meta?.milestone ? { milestone: row.meta.milestone } : {}),
             ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
             ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
+            ...(row.meta?.moved ? { moved: row.meta.moved } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -871,6 +874,8 @@ export function ChatPanel({
                     ) : message.announcement ? (
                       // A feature announcement is one card: Alfred's words, the picture and the answers together.
                       <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
+                    ) : message.moved ? (
+                      <MovedCard card={message.moved} />
                     ) : message.setupGuide ? (
                       <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
@@ -1203,6 +1208,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.milestone ? { milestone: message.milestone } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
+    ...(message.moved ? { moved: message.moved } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };

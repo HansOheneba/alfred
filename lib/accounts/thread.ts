@@ -28,6 +28,7 @@ export type ThreadMessage = {
   milestone?: ChatMessageRecord["milestone"];
   teamAnnouncement?: ChatMessageRecord["teamAnnouncement"];
   setupGuide?: ChatMessageRecord["setupGuide"];
+  moved?: ChatMessageRecord["moved"];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
@@ -48,6 +49,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     ...(record.milestone ? { milestone: record.milestone } : {}),
     ...(record.teamAnnouncement ? { teamAnnouncement: record.teamAnnouncement } : {}),
     ...(record.setupGuide ? { setupGuide: record.setupGuide } : {}),
+    ...(record.moved ? { moved: record.moved } : {}),
   };
 }
 

@@ -401,7 +401,8 @@ describe("money moving between the person's own money, with no saved accounts", 
     await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
     const chat = (await db.query<{ body: string; meta: Record<string, unknown> }>("select body, meta from messages where owner_id = $1 order by created_at", [OWNER])).rows;
-    expect(chat.map((row) => row.body)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Your own money, not spending or income. The GH₵1.00 fee counts as spending."]);
+    expect(chat.map((row) => row.body)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Transfer between your accounts. The GH₵1.00 fee counts as spending."]);
+    expect(chat[0].meta.moved).toEqual({ amount: "100.00", currency: "GHS", from: { name: "Hubtel", source: "hubtel" }, to: { name: "MoMo", source: "momo" }, fee: "1.00" });
     expect(await count("bank_notice_receipts")).toBe(2);
     expect(await recoverPaymentActivityMentions(settings, OWNER, now)).toBe(0);
   });
@@ -463,7 +464,7 @@ describe("texts that arrive late", () => {
     await live(meter.out, new Date(now.getTime() - 60_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
     expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows.map((row) => row.body))
-      .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Your own money, not spending or income."]);
+      .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Transfer between your accounts."]);
   });
 
   /** Writes Chat's messages for what arrived, and returns the newest one's text. */
@@ -525,7 +526,7 @@ describe("texts that arrive late", () => {
     expect((await chatSays(now)).at(-1)).toMatch(/Is this one of these earlier payments\?$/);
     const [first, , late] = await ids();
     const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, first);
-    expect(answer).toEqual({ text: "Got it. Moved GH₵1.00 from ECG PowerApp to MoMo · Your own money, not spending or income.", changed: true });
+    expect(answer).toEqual({ text: "Got it. Moved GH₵1.00 from ECG PowerApp to MoMo · Transfer between your accounts.", changed: true });
     expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "1.00" }]);
     expect((await messages()).map((row) => row.kind)).toEqual(["transfer_own", "payment", "transfer_own"]);
   });
