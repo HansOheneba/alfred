@@ -2,7 +2,7 @@ import { getDatabaseSettings } from "@/lib/env";
 import { query } from "@/lib/supabase/connection";
 
 // Staging only: the deploy workflow runs this against the staging database so
-// the notification dispatcher is called every two minutes, the way the live
+// the notification dispatcher is called every minute, the way the live
 // scheduler calls it. Running it again replaces the job, so it always carries
 // the current secret and Vercel pass.
 const JOB = "alfred-staging-dispatch";
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   await query(settings, "create extension if not exists pg_net with schema extensions");
   await query(
     settings,
-    `select cron.schedule($1, '*/2 * * * *', format(
+    `select cron.schedule($1, '* * * * *', format(
       $cmd$select net.http_post(url := %L, body := '{}'::jsonb, headers := jsonb_build_object('Authorization', %L, 'x-vercel-protection-bypass', %L, 'Content-Type', 'application/json'), timeout_milliseconds := 60000)$cmd$,
       $2::text, 'Bearer ' || $3::text, $4::text))`,
     [JOB, url, secret, pass],
