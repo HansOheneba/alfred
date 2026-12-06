@@ -35,8 +35,8 @@ export const chatChoiceSchema = z
     choice: z.string().regex(/^b:[0-9a-f-]{36}:(?:c\d|t|s|r|l|b|p|i)$/i)
       // Which category a merchant goes under: "m:<card>:Transport", or "*" for the full list.
       .or(z.string().regex(/^m:[A-Za-z0-9_-]{1,80}:(?:\*|[\p{L}\p{N}][\p{L}\p{N} &'’().,/-]{0,39})$/iu))
-      // Whether a text repeats an earlier one: "d:<text>:<earlier>", or "d:<text>:-" for a separate payment.
-      .or(z.string().regex(/^d:[0-9a-f-]{36}:(?:[0-9a-f-]{36}|-)$/i)),
+      // Whether a text repeats an earlier one: "d:<text>:<earlier>", "d:<text>:-" for a separate payment, or "d:<text>:+" for a move of their own.
+      .or(z.string().regex(/^d:[0-9a-f-]{36}:(?:[0-9a-f-]{36}|-|\+)$/i)),
     clientId,
     replyToPayment,
     /** The "Always for …" switch was on: remember this answer for the payee. */

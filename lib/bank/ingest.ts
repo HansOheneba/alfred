@@ -2,7 +2,8 @@ import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, withdrawsOwnBal
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
-import type { BankMessage, BankStore, LabelChange } from "@/lib/bank/store";
+import type { BankMessage, BankStore, LabelChange, NewBankMessage, TransferRoute } from "@/lib/bank/store";
+import { automationTransferPairs, knownRoutes, LATE_MS, mightBeTransferSide } from "@/lib/bank/automation-transfers";
 import type { UserProfile } from "@/lib/config";
 import type { BankAccess } from "@/lib/finance/action-router";
 import { normalizeCategory, readCategories } from "@/lib/finance/categories";
@@ -41,6 +42,9 @@ export type IngestOutcome = {
   feeRecorded: boolean;
 };
 export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessage["readBy"] };
+/** How long the same wording with no ID counts as the same text arriving twice. */
+export const REPEAT_WINDOW_MS = 10 * 60_000;
+
 type IngestOptions = { channel: BankMessage["channel"]; sender?: string | null; receivedAt?: Date };
 
 /** Choices offered when Alfred asks what a payment was, in button order. */
@@ -232,6 +236,78 @@ export async function ingestBankText(
 }
 
 /** Server-prepared data only. Production invokes this inside the ingest transaction. */
+/**
+ * What a stored text is, once it's clear it isn't one side of a transfer: an entry the person
+ * already told Alfred about, a refund, a loan being paid back, or a payee Alfred knows.
+ * Otherwise it still needs a label.
+ */
+async function settle(
+  deps: IngestDeps, profile: UserProfile, stored: BankMessage,
+  { refund, categories, feeRecorded }: { refund: boolean; categories: Awaited<ReturnType<typeof readCategories>>; feeRecorded: boolean },
+): Promise<IngestOutcome> {
+  const manual = await findManualMatch(deps, profile, stored);
+  if (manual) {
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: manual });
+    return { message: { ...stored, status: "matched", transactionId: manual }, outcome: "matched", feeRecorded };
+  }
+
+  if (refund) {
+    return { ...(await fileRefund(deps, profile, stored, categories)), feeRecorded };
+  }
+
+  // Money from someone who owes the person, or to someone the person owes, is asked about even when Alfred knows the payee: it may be paying back.
+  const settling = stored.direction === "in" ? owedBy : oweTo;
+  if (deps.loans && learnable(stored.counterparty) && (await settling(deps.loans, profile.profileId, stored.counterparty))) {
+    return { message: stored, outcome: "needs_label", feeRecorded };
+  }
+
+  const rule = learnable(stored.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(stored.counterparty)) : null;
+  // Someone who chips in toward a bill: their money lowers that category's spending.
+  if (rule?.kind === "chip_in") {
+    const billCategory = stored.direction === "in" ? normalizeCategory(rule.category, "expense", categories) : null;
+    if (billCategory) {
+      const id = await record(deps, profile, stored, { type: "expense", amount: `-${stored.amount}`, category: billCategory, description: rule.description || chipInDescription(stored) });
+      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+      return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: billCategory, chipIn: true, feeRecorded };
+    }
+    return { message: stored, outcome: "needs_label", feeRecorded };
+  }
+  const type = stored.direction === "out" ? "expense" : "income";
+  // A payee that funds an investment files under Investment; money back from it is ordinary money in.
+  const category = rule ? normalizeCategory(rule.kind === "investment" ? investmentCategory(stored.direction) : rule.category, type, categories) : null;
+  if (rule && category) {
+    const id = await record(deps, profile, stored, { type, amount: stored.amount, category, description: rule.description || describe(stored) });
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded };
+  }
+
+  // Well-known merchants (ECG, Bolt, DSTV…) don't need asking about.
+  const payee = stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
+  if (payee?.kind === "merchant") {
+    const description = payee.label || titleCase(stored.counterparty);
+    const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: payee.category, description });
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
+    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: payee.category, feeRecorded };
+  }
+
+  return { message: stored, outcome: "needs_label", feeRecorded };
+}
+
+/** Whether a new automation text could be one side of a transfer: one Alfred holds, or one whose other side is already here. */
+async function mayBeTransfer(deps: IngestDeps, profile: UserProfile, stored: BankMessage, routes: TransferRoute[]): Promise<boolean> {
+  if (mightBeTransferSide(stored, routes)) return true;
+  const moved = Date.parse(stored.occurredAt);
+  const nearby = await deps.bank.listBetween(profile.profileId, new Date(moved - LATE_MS).toISOString(), new Date(moved + LATE_MS).toISOString());
+  return automationTransferPairs([stored], nearby, await deps.bank.accountNames(profile.profileId), new Set(), knownRoutes(routes)).length > 0;
+}
+
+/** Settles a held text whose other side never came, as if it had just arrived. */
+export async function settleHeld(deps: IngestDeps, profile: UserProfile, held: BankMessage): Promise<IngestOutcome> {
+  await deps.bank.updateMessage(profile.profileId, held.id, { heldUntil: null });
+  const categories = await readCategories(deps.ledger, profile.profileId);
+  return settle(deps, profile, { ...held, heldUntil: null }, { refund: false, categories, feeRecorded: Boolean(held.feeTransactionId) });
+}
+
 export async function ingestPreparedBankText(
   deps: IngestDeps, profile: UserProfile, prepared: PreparedBankText, options: IngestOptions,
 ): Promise<{ outcomes: IngestOutcome[]; duplicates: number; found: number; durableMessageIds: string[] }> {
@@ -239,6 +315,7 @@ export async function ingestPreparedBankText(
   const categories = await readCategories(deps.ledger, profile.profileId);
   const names = await deps.bank.accountNames(profile.profileId);
   const ignored = await deps.bank.ignoredAccounts(profile.profileId);
+  const routes = options.channel === "shortcut" ? await deps.bank.routes(profile.profileId) : [];
   const outcomes: IngestOutcome[] = [];
   const durableMessageIds: string[] = [];
   let duplicates = 0;
@@ -248,7 +325,7 @@ export async function ingestPreparedBankText(
     const account = accountOf(item.raw);
     if (account && ignored.includes(account)) continue;
     const { kind, status } = classify(item, names);
-    const stored = await deps.bank.insertMessage({
+    const row: NewBankMessage = {
       ownerId: profile.profileId,
       source: item.source,
       channel: options.channel,
@@ -265,10 +342,19 @@ export async function ingestPreparedBankText(
       status,
       raw: item.raw,
       readBy,
-    });
+    };
+    let stored = await deps.bank.insertMessage(row);
+    // A text with no ID and no date is only a repeat if the same wording came in the last few minutes; later, it's a new payment.
+    let repeatOf: string | null = null;
+    if (!stored && !item.externalId && !item.dated) {
+      const arrived = (options.receivedAt ?? deps.now).getTime();
+      const last = await deps.bank.latestCopy(profile.profileId, item.fingerprint);
+      if (last && arrived - Date.parse(last.createdAt) > REPEAT_WINDOW_MS) stored = await deps.bank.insertMessage({ ...row, textHash: `${item.fingerprint}:${arrived}` });
+      else repeatOf = last?.id ?? null;
+    }
     if (!stored) {
       duplicates += 1;
-      const existing = await deps.bank.findMessageByIdentity(profile.profileId, { source: item.source, externalId: item.externalId, textHash: item.fingerprint });
+      const existing = repeatOf ? { id: repeatOf } : await deps.bank.findMessageByIdentity(profile.profileId, { source: item.source, externalId: item.externalId, textHash: item.fingerprint });
       if (existing) durableMessageIds.push(existing.id);
       if (item.dated) await deps.bank.correctDate(profile.profileId, item.fingerprint, item.occurredAt);
       continue;
@@ -313,59 +399,14 @@ export async function ingestPreparedBankText(
       continue;
     }
 
-    const manual = await findManualMatch(deps, profile, stored);
-    if (manual) {
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: manual });
-      outcomes.push({ message: { ...stored, status: "matched", transactionId: manual }, outcome: "matched", feeRecorded });
-      continue;
-    }
-
-    if (item.refund) {
-      outcomes.push({ ...(await fileRefund(deps, profile, stored, categories)), feeRecorded });
-      continue;
-    }
-
-    // Money from someone who owes the person, or to someone the person owes, is asked about even when Alfred knows the payee: it may be paying back.
-    const settling = stored.direction === "in" ? owedBy : oweTo;
-    if (deps.loans && learnable(stored.counterparty) && (await settling(deps.loans, profile.profileId, stored.counterparty))) {
+    // A text that may be one side of a transfer between the person's own accounts waits for its other side
+    // before it's matched to anything they told Alfred by hand: the transfer check comes first.
+    if (options.channel === "shortcut" && await mayBeTransfer(deps, profile, stored, routes)) {
       outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
       continue;
     }
 
-    const rule = learnable(stored.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(stored.counterparty)) : null;
-    // Someone who chips in toward a bill: their money lowers that category's spending.
-    if (rule?.kind === "chip_in") {
-      const billCategory = stored.direction === "in" ? normalizeCategory(rule.category, "expense", categories) : null;
-      if (billCategory) {
-        const id = await record(deps, profile, stored, { type: "expense", amount: `-${stored.amount}`, category: billCategory, description: rule.description || chipInDescription(stored) });
-        await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
-        outcomes.push({ message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: billCategory, chipIn: true, feeRecorded });
-      } else {
-        outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
-      }
-      continue;
-    }
-    const type = stored.direction === "out" ? "expense" : "income";
-    // A payee that funds an investment files under Investment; money back from it is ordinary money in.
-    const category = rule ? normalizeCategory(rule.kind === "investment" ? investmentCategory(stored.direction) : rule.category, type, categories) : null;
-    if (rule && category) {
-      const id = await record(deps, profile, stored, { type, amount: stored.amount, category, description: rule.description || describe(stored) });
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
-      outcomes.push({ message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded });
-      continue;
-    }
-
-    // Well-known merchants (ECG, Bolt, DSTV…) don't need asking about.
-    const payee = stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
-    if (payee?.kind === "merchant") {
-      const description = payee.label || titleCase(stored.counterparty);
-      const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: payee.category, description });
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
-      outcomes.push({ message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: payee.category, feeRecorded });
-      continue;
-    }
-
-    outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
+    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded }));
   }
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };

@@ -1,9 +1,9 @@
 import { formatAmount } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { InlineButton } from "@/lib/telegram/client";
-import { movedBetween, placeName } from "./automation-transfers";
+import { movedBetween, placeName, railNamed, routeOf } from "./automation-transfers";
 import { pairable, sameMoney } from "./own-transfers";
-import type { BankMessage, BankStore } from "./store";
+import type { BankMessage, BankStore, TransferRoute } from "./store";
 
 /**
  * A text the automation logged that may repeat an earlier one: the same payment
@@ -35,12 +35,17 @@ function samePlace(a: BankMessage, b: BankMessage): boolean {
 
 const differentIds = (a: BankMessage, b: BankMessage) => a.source === b.source && Boolean(a.externalId && b.externalId) && a.externalId !== b.externalId;
 
-function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[]): boolean {
+/** A route the person said No to twice, and never said Yes to: Alfred stops asking about it. */
+const turnedDown = (outgoing: BankMessage, incoming: BankMessage, routes: TransferRoute[]) =>
+  routes.some((route) => route.from === outgoing.source && route.to === incoming.source && !route.known && route.declines >= 2);
+
+function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[], routes: TransferRoute[] = []): boolean {
   if (earlier.id === late.id || earlier.channel !== "shortcut" || !before(earlier, late) || at(late) - at(earlier) > DAY_MS) return false;
   // The same payment texted twice. Two texts from one provider with different transaction IDs are two payments.
   if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentIds(earlier, late) && (counted(earlier) || isTransfer(earlier));
   // Both sides of one move: at least one of them is still counted as money in or out.
   if (!pairable(earlier, late) || !(counted(earlier) || isTransfer(earlier) && alone(earlier, around))) return false;
+  if (late.direction === "out" ? turnedDown(late, earlier, routes) : turnedDown(earlier, late, routes)) return false;
   return counted(late) || counted(earlier);
 }
 
@@ -50,7 +55,8 @@ export async function findLookalike(bank: BankStore, ownerId: string, messageId:
   if (!late || late.ownerId !== ownerId || late.channel !== "shortcut" || !Number.isFinite(at(late))) return null;
   const around = await bank.listBetween(ownerId, new Date(at(late) - 2 * DAY_MS).toISOString(), new Date(at(late) + DAY_MS).toISOString());
   if (!(counted(late) || isTransfer(late) && alone(late, around))) return null;
-  const earlier = around.filter((message) => looksLike(late, message, around)).sort((a, b) => at(b) - at(a));
+  const routes = await bank.routes(ownerId);
+  const earlier = around.filter((message) => looksLike(late, message, around, routes)).sort((a, b) => at(b) - at(a));
   return earlier.length && earlier.length <= MAX_CHOICES ? { late, earlier } : null;
 }
 
@@ -74,8 +80,9 @@ function when(message: BankMessage, late: BankMessage, timeZone: string): string
   return `on ${new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "long" }).format(at(message))} at ${time}`;
 }
 
-/** A tap that answers: "d:<late>:<earlier>", or "d:<late>:-" for a separate payment. */
-const CHOICE = /^d:([0-9a-f-]{36}):([0-9a-f-]{36}|-)$/;
+/** A tap that answers: "d:<late>:<earlier>", "d:<late>:-" for a separate payment or No, "d:<late>:+" for Yes, I moved it about a text alone. */
+const CHOICE = /^d:([0-9a-f-]{36}):([0-9a-f-]{36}|-|\+)$/;
+export const ALONE = "+";
 export const sameAsChoice = (lateId: string, earlierId: string | null) => `d:${lateId}:${earlierId ?? "-"}`;
 export function parseSameAsChoice(choice: string): { lateId: string; earlierId: string | null } | null {
   const match = CHOICE.exec(choice);
@@ -83,16 +90,48 @@ export function parseSameAsChoice(choice: string): { lateId: string; earlierId: 
 }
 
 /** Every question starts this way, so Chat can tell it apart without a read. */
-export const asksSameAs = (body: string) => /\bIs this (?:the same payment as|the other side of|one of these)\b/.test(body);
+export const asksSameAs = (body: string) => /\b(?:Is this (?:the same payment as|the other side of|one of these)|Did you move)\b/.test(body);
+
+/**
+ * Money that came in or went out through a bank, wallet or payment rail, with
+ * nothing to show it was the person's own: "Credit.Inv" is how MoMo names money
+ * that came through Hubtel or a bank, from them or from someone else. Alfred
+ * logged it as money in or out and asks once whether they moved it.
+ */
+export async function findAloneTransfer(bank: BankStore, ownerId: string, messageId: string): Promise<BankMessage | null> {
+  const message = await bank.getMessage(ownerId, messageId);
+  if (!message || message.ownerId !== ownerId || message.channel !== "shortcut" || message.kind !== "payment" || !counted(message) || !railNamed(message)) return null;
+  // Out of a wallet to the same wallet's name ("Hubtel wallet") says nothing about where it went.
+  if (message.direction === "out" && !/\bbank\b/i.test(message.counterparty)) return null;
+  return message;
+}
+
+/** "Did you move GH₵1.00 to your MoMo?", "Did you move GH₵50.00 from MoMo to your Absa Bank?" */
+function aloneQuestion(message: BankMessage): { text: string; buttons: InlineButton[][] } {
+  const amount = formatAmount(message.amount, message.currency);
+  const place = placeName(message.source);
+  const text = message.direction === "in" ? `Did you move ${amount} to your ${place}?` : `Did you move ${amount} from ${place} to your ${placeName("other", message.counterparty)}?`;
+  return { text, buttons: [[{ text: "Yes, I moved it", callbackData: `d:${message.id}:${ALONE}` }, { text: "No", callbackData: sameAsChoice(message.id, null) }]] };
+}
+
+/** The question to ask about an automation text that may be the other side of a move or a repeat, if any. */
+export async function transferQuestionFor(bank: BankStore, ownerId: string, messageId: string, timeZone: string): Promise<{ text: string; buttons: InlineButton[][] } | null> {
+  const lookalike = await findLookalike(bank, ownerId, messageId);
+  if (lookalike) return lookalikeQuestion(lookalike, timeZone);
+  const alone = await findAloneTransfer(bank, ownerId, messageId);
+  return alone ? aloneQuestion(alone) : null;
+}
 
 export function lookalikeQuestion({ late, earlier }: Lookalike, timeZone: string): { text: string; buttons: InlineButton[][] } {
   const separate = { text: "Separate payment", callbackData: sameAsChoice(late.id, null) };
   if (earlier.length === 1) {
     const [only] = earlier;
     if (only.direction !== late.direction) {
-      // A yes-or-no question gets yes-or-no answers: one transfer between their accounts, or two payments.
-      return { text: `Is this the other side of the ${described(only)} ${when(only, late, timeZone)}?`,
-        buttons: [[{ text: "Yes, one transfer", callbackData: sameAsChoice(late.id, only.id) }, { ...separate, text: "No, two payments" }]] };
+      // Asked the way the person thinks of it: did they move their own money from one place to the other.
+      const [outgoing, incoming] = late.direction === "out" ? [late, only] : [only, late];
+      const amount = formatAmount(incoming.amount, incoming.currency);
+      return { text: `Did you move ${amount} from ${placeName(outgoing.source, outgoing.counterparty)} to your ${placeName(incoming.source, incoming.counterparty)}?`,
+        buttons: [[{ text: "Yes, I moved it", callbackData: sameAsChoice(late.id, only.id) }, { ...separate, text: "No" }]] };
     }
     return { text: `Is this the same payment as the ${described(only)} ${when(only, late, timeZone)}?`, buttons: [[{ text: "Same one", callbackData: sameAsChoice(late.id, only.id) }, separate]] };
   }
@@ -109,15 +148,34 @@ export function lookalikeQuestion({ late, earlier }: Lookalike, timeZone: string
  * Alfred's reply and whether anything that counts changed.
  */
 export async function answerLookalike(bank: BankStore, ledger: FinanceStore, ownerId: string, lateId: string, earlierId: string | null): Promise<{ text: string; changed: boolean }> {
-  const open = await findLookalike(bank, ownerId, lateId);
-  const earlier = earlierId ? open?.earlier.find((item) => item.id === earlierId) : undefined;
-  if (!open || earlierId && !earlier) return { text: "That question is closed. Nothing was changed.", changed: false };
-  if (!earlier) return { text: "Okay, both stay as separate payments.", changed: false };
-  const { late } = open;
   const drop = async (message: BankMessage, ...ids: (string | null)[]) => {
     for (const id of ids) if (id) await ledger.updateTransaction(ownerId, id, { status: "deleted" });
     return message;
   };
+  const open = await findLookalike(bank, ownerId, lateId);
+  if (!open) {
+    // About a text alone: Yes makes it the person's own money; No leaves it as it was logged.
+    const alone = await findAloneTransfer(bank, ownerId, lateId);
+    if (!alone || earlierId && earlierId !== ALONE) return { text: "That question is closed. Nothing was changed.", changed: false };
+    if (!earlierId) return { text: `Okay, it stays as money ${alone.direction === "in" ? "in" : "out"}.`, changed: false };
+    await drop(alone, alone.transactionId);
+    await bank.updateMessage(ownerId, alone.id, { kind: "transfer_own", status: "transfer", transactionId: null });
+    return { text: `Got it. ${formatAmount(alone.amount, alone.currency)} · Transfer between your accounts.`, changed: true };
+  }
+  const earlier = earlierId ? open.earlier.find((item) => item.id === earlierId) : undefined;
+  if (earlierId && !earlier) return { text: "That question is closed. Nothing was changed.", changed: false };
+  if (!earlier) {
+    // No to "Did you move…?": counted against the route, so Alfred stops asking after the second No.
+    const [only] = open.earlier;
+    if (open.earlier.length === 1 && only.direction !== open.late.direction) {
+      const [outgoing, incoming] = open.late.direction === "out" ? [open.late, only] : [only, open.late];
+      const route = routeOf(outgoing, incoming);
+      if (route) await bank.rememberRoute(ownerId, outgoing.source, incoming.source, "declined");
+      return { text: "Okay, they stay as two separate payments.", changed: false };
+    }
+    return { text: "Okay, both stay as separate payments.", changed: false };
+  }
+  const { late } = open;
   if (earlier.direction === late.direction) {
     await drop(late, late.transactionId, late.feeTransactionId);
     await bank.updateMessage(ownerId, late.id, { status: "skipped", transactionId: null, feeTransactionId: null });
@@ -129,6 +187,8 @@ export async function answerLookalike(bank: BankStore, ledger: FinanceStore, own
     await bank.updateMessage(ownerId, side.id, { kind: "transfer_own", status: "transfer", transactionId: null });
   }
   const [outgoing, incoming] = late.direction === "out" ? [late, earlier] : [earlier, late];
+  // Yes teaches the route: the next move along it joins without asking.
+  if (routeOf(outgoing, incoming)) await bank.rememberRoute(ownerId, outgoing.source, incoming.source, "known");
   const between = movedBetween(placeName(outgoing.source, outgoing.counterparty), placeName(incoming.source, incoming.counterparty));
   return { text: `Got it. Moved ${formatAmount(incoming.amount, incoming.currency)} ${between} · Transfer between your accounts.`, changed: true };
 }

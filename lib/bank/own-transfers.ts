@@ -381,6 +381,9 @@ export function createTransferConversationDeps(settings: SupabaseSettings): Tran
         validateAccountData(next);
         const rows = await query<{ result: { status: string } }>(settings, "select public.alfred_write_accounting_state($1::uuid,$2::bigint,$3,$4,$5,$6::jsonb) as result", [ownerId, fresh.state.revision, requestId, fingerprint, fresh.sourceVersion, JSON.stringify(next)]);
         if (!["saved", "duplicate"].includes(rows[0]?.result.status)) throw new Error("Transfer changed before the correction was saved.");
+        // The person said these weren't their own money moving: Alfred stops treating that route as known.
+        const incoming = messages.find((row) => row.id === pair.incomingBankMessageId);
+        if (outgoing && incoming && outgoing.source !== "other" && incoming.source !== "other") await bank.rememberRoute(ownerId, outgoing.source, incoming.source, "forget");
         return { status: "unpaired", changed: true };
       });
     },

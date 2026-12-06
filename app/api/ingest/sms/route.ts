@@ -1,6 +1,7 @@
 import { after } from "next/server";
 
-import { announceWhenQuiet, ingestBankMessages, ownerForToken } from "@/lib/bank/service";
+import { announceWhenQuiet, ingestBankMessages, ownerForToken, releaseHeldTexts } from "@/lib/bank/service";
+import { HOLD_MS } from "@/lib/bank/holds";
 import { deliverBankAutomation } from "@/lib/bank/automation";
 import { LIMITS } from "@/lib/config";
 import { getDatabaseSettings } from "@/lib/env";
@@ -17,7 +18,8 @@ import { createSupabaseBankStore } from "@/lib/bank/store";
 import { recordTestReceipt, testReceipt } from "@/lib/bank/sms-test-mode";
 import { readSmsForward, SmsRequestError, type SmsForward, type SmsIngestResponse } from "@/lib/bank/sms-request";
 
-export const maxDuration = 60;
+// Long enough to wait out a held text (see HOLD_MS) and settle it when its other side never comes.
+export const maxDuration = 300;
 
 class ForwardedBodyError extends Error {
   constructor(readonly reason: "too_large" | "complex_body" | "unreadable_body" | "bad_request", readonly status: number) {
@@ -151,12 +153,19 @@ export async function POST(request: Request): Promise<Response> {
     heardFromAutomation();
     // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
+    // A text that may be one side of a transfer waits for its other side. If none comes, settle it when the wait ends.
+    const held = result.outcomes.map((item) => Date.parse(item.message.heldUntil ?? "")).filter(Number.isFinite);
+    if (held.length) after(async () => {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(...held) - Date.now() + 2_000, HOLD_MS + 5_000)));
+      const released = await releaseHeldTexts(settings, profile).catch((error) => { logError("sms_release_held", error); return 0; });
+      if (released) await deliverBankAutomation(settings, profile, Date.now() + 25_000);
+    });
     return reply({
       ok: true,
       outcome: "logged",
       found: result.found,
       duplicates: result.duplicates,
-      needsLabel: result.outcomes.filter((item) => item.outcome === "needs_label").length,
+      needsLabel: result.outcomes.filter((item) => item.outcome === "needs_label" && !item.message.heldUntil).length,
     });
   } catch (error) {
     logError("sms_ingest", error);

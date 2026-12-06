@@ -9,7 +9,7 @@ import type { OwnTransferNotice } from "./own-transfers";
 import { transferMention } from "./transfer-mention";
 import { movedBetween, placeName } from "./automation-transfers";
 import { createSupabaseBankStore, sentAmount } from "./store";
-import { findLookalike, lookalikeQuestion } from "./lookalikes";
+import { transferQuestionFor } from "./lookalikes";
 import type { MovedCard, PaymentNotice } from "@/lib/accounts/messages";
 
 /** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
@@ -200,9 +200,10 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
   let timeZone:string|undefined;
   return writePaymentMentions(ownerId,prefs,candidates,now,async(candidate,found)=>{
     // A text that may repeat an earlier one asks, so it is never merged or counted twice by guesswork.
-    const lookalike=candidate.channel==='shortcut'&&!candidate.partner&&!found.requiresPurpose?await findLookalike(bank,ownerId,candidate.id).catch(()=>null):null;
-    if(lookalike)timeZone??=(await query<{timezone:string}>(settings,"select timezone from public.profiles where id=$1::uuid",[ownerId]))[0]?.timezone||'Africa/Accra';
-    const mention=lookalike?{...found,body:`${found.body} ${lookalikeQuestion(lookalike,timeZone!).text}`}:found;
+    // A text alone that came through a bank or wallet asks whether the person moved it.
+    if(candidate.channel==='shortcut'&&!candidate.partner&&!found.requiresPurpose)timeZone??=(await query<{timezone:string}>(settings,"select timezone from public.profiles where id=$1::uuid",[ownerId]))[0]?.timezone||'Africa/Accra';
+    const question=candidate.channel==='shortcut'&&!candidate.partner&&!found.requiresPurpose?await transferQuestionFor(bank,ownerId,candidate.id,timeZone!).catch(()=>null):null;
+    const mention=question?{...found,body:`${found.body} ${question.text}`}:found;
     const source={direction:candidate.direction,kind:candidate.kind,amount:candidate.amount,fee:candidate.fee,currency:candidate.currency,counterparty:candidate.counterparty,readBy:candidate.readBy,feeTransactionId:candidate.feeTransactionId,principalType:candidate.principalType,principalAmount:candidate.principalAmount,principalCurrency:candidate.principalCurrency};
     const result=await query<{written:boolean}>(settings,`select public.alfred_record_bank_activity_notice($1::uuid,$2::uuid,$3,$4,$5,$6,$7::uuid,$8::boolean,$9::jsonb,$10::jsonb) as written`,
       [ownerId,candidate.id,mention.clientId,mention.body,mention.ledgerChanged,candidate.status,candidate.transactionId,mention.requiresPurpose,candidate.purpose?JSON.stringify(candidate.purpose):null,JSON.stringify(source)]);

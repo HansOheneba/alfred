@@ -1,6 +1,7 @@
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { AUTOMATIC_CATEGORY, ingestPreparedBankText, logAutomatically, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
+import { AUTOMATIC_CATEGORY, ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
+import { holdOrLog, releaseDueHolds } from "@/lib/bank/holds";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
 import { createSupabaseBankStore, hashIngestToken, sentAmount, type BankMessage } from "@/lib/bank/store";
@@ -48,6 +49,8 @@ export async function ingestBankMessages(
   const prepared = await prepareBankText(deps, profile, text, options);
   if (prepared.parsed.length === 0) return { outcomes: [], duplicates: 0, found: 0, durableMessageIds: [] };
   return withBankIngestTransaction(settings, profile.profileId, async () => {
+    // Texts held earlier whose wait is over are settled first, so a new text never pairs with a stale hold by accident.
+    if (options.channel === "shortcut") await releaseDueHolds(deps, profile);
     const result = await ingestPreparedBankText(deps, profile, prepared, options);
     const fresh = result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status) && !outcome.message.transactionId).map((outcome) => outcome.message.id);
     const automatic = options.channel === "shortcut";
@@ -71,11 +74,12 @@ export async function ingestBankMessages(
       }
     }
     if (automatic) {
-      // Automation never asks: whatever is still unexplained is logged as money in or money out.
+      // Automation never asks what a payment was for: what may be one side of a transfer waits for its other side,
+      // and whatever is still unexplained is logged as money in or money out.
       for (const outcome of result.outcomes) {
         if (outcome.outcome !== "needs_label" || outcome.message.kind !== "payment") continue;
         const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
-        if (current?.status === "needs_label" && current.kind === "payment") Object.assign(outcome, await logAutomatically(deps, profile, current));
+        if (current?.status === "needs_label" && current.kind === "payment" && !current.transactionId) Object.assign(outcome, await holdOrLog(deps, profile, current));
       }
       // A reopened leg that didn't pair after all goes back to how it was logged.
       for (const [messageId, transactionId] of reopened) {
@@ -87,6 +91,18 @@ export async function ingestBankMessages(
     }
     return result;
   });
+}
+
+/**
+ * Settles held texts whose wait is over, then writes their notices. Runs when
+ * the wait ends, when the next text arrives, and when the person opens Chat.
+ */
+export async function releaseHeldTexts(settings: SupabaseSettings, profile: UserProfile): Promise<number> {
+  const bank = createSupabaseBankStore(settings);
+  const due = await query<{ id: string }>(settings, "select id::text from public.bank_messages where owner_id=$1::uuid and held_until is not null and held_until<=now() limit 1", [profile.profileId]);
+  if (!due.length) return 0;
+  const deps = { bank, ledger: createSupabaseFinanceStore(settings), loans: createSupabaseLoanStore(settings), now: new Date(), createId: newTransactionId };
+  return withBankIngestTransaction(settings, profile.profileId, () => releaseDueHolds(deps, profile));
 }
 
 /**

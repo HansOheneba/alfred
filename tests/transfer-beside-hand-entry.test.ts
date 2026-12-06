@@ -37,14 +37,14 @@ describe("a Hubtel to MoMo transfer beside a refund told the day before", () => 
 });
 
 describe("asking whether two texts are one transfer", () => {
-  it("answers a yes-or-no question with Yes, one transfer and No, two payments", async () => {
+  it("asks the way a person thinks of it: did you move it, Yes, I moved it or No", async () => {
     const { lookalikeQuestion } = await import("@/lib/bank/lookalikes");
     const side = (direction: "in" | "out", id: string, source: string) => ({ id, ownerId: "42", source, channel: "shortcut", externalId: null, direction, kind: "payment", amount: "1.00", fee: "0.00", currency: "GHS",
       counterparty: direction === "in" ? "Credit.Inv" : "Hubtel wallet", balance: null, occurredAt: "2026-12-06T07:15:47.000Z", status: "recorded", raw: "", textHash: id, transactionId: null }) as unknown as Parameters<typeof lookalikeQuestion>[0]["late"];
     const late = side("out", "7f00c0a5-ff8c-40b3-a5b7-ea1a9b511439", "hubtel"), earlier = side("in", "f544ed9c-6896-459d-9873-7faf068e6db0", "momo");
     const question = lookalikeQuestion({ late, earlier: [earlier] }, "Africa/Accra");
-    expect(question.text).toMatch(/^Is this the other side of the GH₵1\.00 into MoMo/);
-    expect(question.buttons.flat().map((button) => button.text)).toEqual(["Yes, one transfer", "No, two payments"]);
+    expect(question.text).toBe("Did you move GH₵1.00 from Hubtel to your MoMo?");
+    expect(question.buttons.flat().map((button) => button.text)).toEqual(["Yes, I moved it", "No"]);
   });
 });
 

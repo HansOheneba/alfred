@@ -76,6 +76,20 @@ describe("bank ingest", () => {
     expect(bank.messages.map((message) => message.balance)).toEqual(["6732.65", "6731.65"]);
   });
 
+  it("treats the same wording with no ID as a repeat only within ten minutes", async () => {
+    const { deps, bank, owner } = setup();
+    const text = "GHS 1.00 was withdrawn from your Hubtel wallet.";
+    const at = (minutes: number) => new Date(Date.parse("2026-10-25T10:00:00.000Z") + minutes * 60_000);
+    bank.now = () => at(0);
+    await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(0) });
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(3) })).duplicates).toBe(1);
+    bank.now = () => at(20);
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(20) })).duplicates).toBe(0);
+    // A repeat of the later text is still a repeat.
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(22) })).duplicates).toBe(1);
+    expect(bank.messages).toHaveLength(2);
+  });
+
   it("ignores the same message sent twice", async () => {
     const { deps, owner } = setup();
     await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });

@@ -1,4 +1,4 @@
-import type { BankMessage, BankStore } from "./store";
+import type { BankMessage, BankStore, TransferRoute } from "./store";
 import { accountOf, sourceName } from "./parse";
 import { classifyPayee } from "./payees";
 import { learnable, titleCase } from "./ingest";
@@ -22,6 +22,27 @@ function railBridge(outgoing: BankMessage, incoming: BankMessage): boolean {
   return outgoing.source === "momo" && isBank(incoming.source) && /\bbank\b/i.test(outgoing.counterparty);
 }
 
+/** A route Alfred has learned: from one place to another of the person's own. Texts from an unnamed sender never make one. */
+export const routeOf = (outgoing: Pick<BankMessage, "source">, incoming: Pick<BankMessage, "source">) =>
+  outgoing.source === "other" || incoming.source === "other" ? null : `${outgoing.source}>${incoming.source}`;
+export const knownRoutes = (routes: TransferRoute[]) => new Set(routes.filter((route) => route.known).map((route) => `${route.from}>${route.to}`));
+
+/** A bank, wallet or payment rail named where a person or shop would be: "Credit.Inv", "Hubtel wallet", "ABSA BANK". */
+const RAIL_NAME = /credit[.\s_-]*inv|\bwallet\b|\bbank\b|^\s*(?:hubtel|absa|momo|mtn mobile money)\b/i;
+export const railNamed = (message: Pick<BankMessage, "counterparty">) => RAIL_NAME.test(message.counterparty);
+
+/**
+ * Could be one side of a transfer between the person's own money, so it waits
+ * for its other side before showing: a payment or wallet named instead of a
+ * person or shop, a bank text that names nobody, or a place on a route Alfred has learned.
+ */
+export function mightBeTransferSide(message: BankMessage, routes: TransferRoute[]): boolean {
+  if (message.channel !== "shortcut" || message.kind !== "payment" || message.status !== "needs_label" || message.transactionId) return false;
+  // A bank text that names nobody ("debited to your account ending 1234") is usually money moving between accounts.
+  if (railNamed(message) || isBank(message.source) && !message.counterparty.trim()) return true;
+  return routes.some((route) => route.known && (message.direction === "out" ? route.from : route.to) === message.source);
+}
+
 /** Still open to pairing: unexplained, or marked as own money but not yet matched to its other side. */
 const open = (message: BankMessage) => message.channel === "shortcut" &&
   (message.kind === "payment" && message.status === "needs_label" && !message.transactionId || message.kind === "transfer_own" && message.status === "transfer");
@@ -37,9 +58,9 @@ const withinLate = (a: BankMessage, b: BankMessage) => Math.abs(Date.parse(a.occ
  * marked as own money, or equal amounts on a rail, says nothing about which
  * text it goes with.
  */
-function sidesOfOne(outgoing: BankMessage, incoming: BankMessage, ownNames: string[]): boolean {
+function sidesOfOne(outgoing: BankMessage, incoming: BankMessage, ownNames: string[], routes: ReadonlySet<string> = new Set()): boolean {
   if (outgoing.direction !== "out" || incoming.direction !== "in" || !pairable(outgoing, incoming) || !differentPlaces(outgoing, incoming)) return false;
-  if (withinWindow(outgoing, incoming)) return positiveOwnTransferEvidence(outgoing, incoming, ownNames) || railBridge(outgoing, incoming);
+  if (withinWindow(outgoing, incoming)) return positiveOwnTransferEvidence(outgoing, incoming, ownNames) || railBridge(outgoing, incoming) || routes.has(routeOf(outgoing, incoming) ?? "");
   return withinLate(outgoing, incoming) && positiveOwnTransferEvidence({ ...outgoing, kind: "payment" }, { ...incoming, kind: "payment" }, ownNames);
 }
 
@@ -51,22 +72,22 @@ function sidesOfOne(outgoing: BankMessage, incoming: BankMessage, ownNames: stri
  * `logged` are texts the automation already logged as money in or out, which a
  * late other side may still turn out to belong to.
  */
-export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessage[], ownNames: string[], logged: ReadonlySet<string> = new Set()): AutomationPair[] {
+export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessage[], ownNames: string[], logged: ReadonlySet<string> = new Set(), routes: ReadonlySet<string> = new Set()): AutomationPair[] {
   const pool = nearby.filter((message) => open(message) || logged.has(message.id));
   const freshIds = new Set(fresh.map((message) => message.id));
   const possible: AutomationPair[] = [];
   for (const a of pool) for (const b of pool) {
     if (!(freshIds.has(a.id) || freshIds.has(b.id))) continue;
     if (a.kind === "transfer_own" && b.kind === "transfer_own") continue;
-    if (sidesOfOne(a, b, ownNames)) possible.push({ outgoing: a, incoming: b });
+    if (sidesOfOne(a, b, ownNames, routes)) possible.push({ outgoing: a, incoming: b });
   }
   // Every pair involving either side, including ones with no new text, so an older open text can't be claimed twice.
   // A side already marked as own money beside an opposite text it could belong to may be joined to it (the person said
   // so in Chat, with no proof in the texts): a third text never takes it, or one side would cancel out two.
   const joined = (side: BankMessage, other: BankMessage) => other.kind === "transfer_own" && pairable(side, other) && withinLate(side, other);
   return possible.filter(({ outgoing, incoming }) =>
-    !pool.some((other) => other.id !== incoming.id && other.id !== outgoing.id && (sidesOfOne(outgoing, other, ownNames) || outgoing.kind === "transfer_own" && joined(outgoing, other))) &&
-    !pool.some((other) => other.id !== outgoing.id && other.id !== incoming.id && (sidesOfOne(other, incoming, ownNames) || incoming.kind === "transfer_own" && joined(incoming, other))));
+    !pool.some((other) => other.id !== incoming.id && other.id !== outgoing.id && (sidesOfOne(outgoing, other, ownNames, routes) || outgoing.kind === "transfer_own" && joined(outgoing, other))) &&
+    !pool.some((other) => other.id !== outgoing.id && other.id !== incoming.id && (sidesOfOne(other, incoming, ownNames, routes) || incoming.kind === "transfer_own" && joined(incoming, other))));
 }
 
 /** Words that mark a bank, wallet, card or payment rail, never a person: "Hubtel Wallet", "Credit.Inv", "ABSA BANK". */
@@ -111,14 +132,18 @@ export async function pairAutomationTransfers(bank: BankStore, ownerId: string, 
   if (!times.length) return { paired, released };
   const nearby = await bank.listBetween(ownerId, new Date(Math.min(...times) - LATE_MS).toISOString(), new Date(Math.max(...times) + LATE_MS).toISOString());
   const names = await bank.accountNames(ownerId);
-  for (const pair of automationTransferPairs(fresh, nearby, names, new Set(logged.keys()))) {
+  const routes = knownRoutes(await bank.routes(ownerId));
+  for (const pair of automationTransferPairs(fresh, nearby, names, new Set(logged.keys()), routes)) {
     for (const side of [pair.outgoing, pair.incoming]) {
       const entry = logged.get(side.id);
-      await bank.updateMessage(ownerId, side.id, entry ? { kind: "transfer_own", status: "transfer", transactionId: null } : { kind: "transfer_own", status: "transfer" });
+      await bank.updateMessage(ownerId, side.id, entry ? { kind: "transfer_own", status: "transfer", transactionId: null, heldUntil: null } : { kind: "transfer_own", status: "transfer", heldUntil: null });
       if (entry) released.push(entry);
       paired.add(side.id);
     }
     for (const name of namesInPair(pair)) await bank.addAccountName(ownerId, name);
+    // A pair the texts proved teaches the route, so the next move along it needs no proof.
+    const route = routeOf(pair.outgoing, pair.incoming);
+    if (route && !routes.has(route)) await bank.rememberRoute(ownerId, pair.outgoing.source, pair.incoming.source, "known");
   }
   return { paired, released };
 }

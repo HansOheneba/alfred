@@ -1,4 +1,6 @@
 import { asksSameAs } from "@/lib/bank/lookalikes";
+import { releaseHeldTexts } from "@/lib/bank/service";
+import { recoverPaymentActivityMentions } from "@/lib/bank/notices";
 import { after, connection } from "next/server";
 
 import { chatChoiceSchema, chatDecisionSchema, chatTextSchema } from "@/lib/accounts/chat-request";
@@ -118,7 +120,9 @@ export async function GET(request?: Request): Promise<Response> {
       const log = createSupabaseMessageLog(settings.supabase);
       const earned = (async () => {
         const owner = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 3000).catch(() => null);
-        const posted = owner ? await chatReadDeadline(postBudgetOffersSafely(owner, settings, log), 3000).catch(() => 0) : 0;
+        // A text held for its other side whose wait is over shows now, settled, rather than waiting for the next text.
+        const released = owner ? await chatReadDeadline(releaseHeldTexts(settings.supabase, owner).then((count) => count ? recoverPaymentActivityMentions(settings.supabase, owner.profileId) : 0), 4000).catch(() => 0) : 0;
+        const posted = (owner ? await chatReadDeadline(postBudgetOffersSafely(owner, settings, log), 3000).catch(() => 0) : 0) + released;
         return { owner, posted };
       })();
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);

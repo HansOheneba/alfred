@@ -35,7 +35,7 @@ async function receive() {
 }
 
 describe("SMS background delivery has room to finish without exceeding its invocation", () => {
-  it("reserves a sixty-second route duration for ingestion plus independent delivery", () => { expect(maxDuration).toBe(60); });
+  it("reserves room to wait out a held text after ingestion and delivery", () => { expect(maxDuration).toBe(300); });
   it("gives the delayed callback a bounded delivery budget", async () => {
     const callback = await receive();
     expect(deliverBankAutomation).not.toHaveBeenCalled();

@@ -25,7 +25,7 @@ import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
 import { withBankIngestTransaction } from "@/lib/supabase/connection";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
-import { answerLookalike, asksSameAs, findLookalike, lookalikeQuestion, parseSameAsChoice, sameAsChoice } from "@/lib/bank/lookalikes";
+import { ALONE, answerLookalike, asksSameAs, parseSameAsChoice, sameAsChoice, transferQuestionFor } from "@/lib/bank/lookalikes";
 import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
 import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
@@ -348,10 +348,10 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
 
 /** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
 async function answerSameAs(picked: { lateId: string; earlierId: string | null }, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<StudioResult> {
-  const open = deps.bank ? await findLookalike(deps.bank, ctx.profile.profileId, picked.lateId) : null;
-  const said = !picked.earlierId ? "Separate payment" : open && open.earlier.length > 1
-    ? lookalikeQuestion(open, ctx.profile.timezone).buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId))?.text ?? "Same one"
-    : "Same one";
+  const question = deps.bank ? await transferQuestionFor(deps.bank, ctx.profile.profileId, picked.lateId, ctx.profile.timezone) : null;
+  // What the person tapped, said back in their words.
+  const said = question?.buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId) || picked.earlierId === ALONE && button.callbackData?.endsWith(`:${ALONE}`))?.text
+    ?? (picked.earlierId ? "Same one" : "Separate payment");
   const bank = deps.bank, ownerId = ctx.profile.profileId;
   // One change under the same lock as incoming texts: a new text never lands halfway through, and a failure leaves nothing half done.
   const settle = () => bank ? answerLookalike(bank, ctx.store, ownerId, picked.lateId, picked.earlierId) : Promise.resolve({ text: "That question is closed. Nothing was changed.", changed: false });
@@ -425,8 +425,8 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   if (!ingest || last?.role !== "assistant") return [];
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) {
     if (last.paymentNotice && !last.paymentNotice.requiresPurpose && asksSameAs(last.body) && deps.bank) {
-      const open = await findLookalike(deps.bank, profile.profileId, last.paymentNotice.bankMessageId);
-      return open ? chatChoices(lookalikeQuestion(open, profile.timezone).buttons) : [];
+      const question = await transferQuestionFor(deps.bank, profile.profileId, last.paymentNotice.bankMessageId, profile.timezone);
+      return question ? chatChoices(question.buttons) : [];
     }
     if (!last.paymentNotice?.requiresPurpose) return [];
     return chatChoices((await currentQuestion(ingest, profile, { currentMessageId: last.paymentNotice.bankMessageId }))?.buttons);
