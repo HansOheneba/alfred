@@ -84,6 +84,11 @@ describe("saying an alert wasn't a real payment", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
   });
 
+  it("hears a payment called a duplicate or late in everyday words", () => {
+    for (const text of ["oh no this payment was a duplicate", "that was a duplicate", "that one is a late payment", "this was an old payment", "it came twice", "that was a duplicate of an earlier one"]) expect(disputesPayment(text)).toBe(true);
+    for (const text of ["I bought a duplicate key", "how is my month?", "that was a transfer between my accounts"]) expect(disputesPayment(text)).toBe(false);
+  });
+
   it("reads ordinary replies about a payment as something else", () => {
     for (const text of ["it was for electricity", "yes", "spent 30 on lunch", "that's right", "what was this?"]) expect(disputesPayment(text)).toBe(false);
   });

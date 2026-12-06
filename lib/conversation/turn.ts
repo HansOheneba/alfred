@@ -206,7 +206,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     }
   }
   if (noticeFocus !== undefined && isLabelUndo(text)) {
-    return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Open Review to change a specific payment, or choose Ask something else for a separate request.", intent: "chat:other" }, true);
+    return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Tell me which payment to change, or open Review.", intent: "chat:other" }, true);
   }
   const shortcut = ingest && !options.newTopic ? await labelShortcut(ingest, ctx.profile, text) : null;
   if (shortcut) return ordinaryReply({ kind: "text", text: shortcut.text, intent: "bank:label", buttons: shortcut.buttons });
@@ -235,7 +235,9 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
   // A vague answer isn't permission to invent a purpose, even if a model could
   // produce a plausible category. Keep the exact question open without a write.
-  if (noticeFocus !== undefined && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
+  // A real question ("How much have I spent this week?") is about something else; the model answers it and the payment waits.
+  const asksSomethingElse = text.includes("?") && (text.trim().match(/\S+/g) ?? []).length >= 3;
+  if (noticeFocus !== undefined && !asksSomethingElse && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I'll leave this uncategorised until you tell me what it was for."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
@@ -286,6 +288,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
               proposal ? `Alfred already showed this reading, still waiting for a yes: "${proposal.replace(/\s+/g, " ").slice(0, 400)}". If the new message corrects or adds to it, answer with the full corrected set of labels.` : "",
               "If they ask what you need, or say yes to a reading from earlier in the conversation, answer with label_payments for that reading now: Alfred shows it with Yes and No. Never offer in chat to save something.",
               "If the purpose is unclear, ask; never invent a person or purpose they didn't give, or log the same payment again.",
+              "If the message is about something else, like a question about their money or a different payment to log, answer that instead and leave this payment waiting.",
             ].filter(Boolean).join(" ")
           : "The last private payment notice did not leave an open purpose question. A bare reply does not answer an older payment question or confirmation. Ask which payment they mean if needed.");
       }
@@ -376,12 +379,16 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     return item.type !== "create_transaction" || independentExpenseAllowed || Boolean(ownedOutgoing && await separateOutgoingExpense(item, ownedOutgoing, text, ctx));
   })) : [];
   const allowedIndependent = closedNotice && actions.length === 1 && mutations.length === 1 && independent.every(Boolean);
-  if (noticeFocus !== undefined && mutations.length > 0 && !allowedIndependent) {
+  // While a payment question is open, "I spent 20 on lunch" is a new log, not its answer, when the amount differs.
+  const current = waiting?.current;
+  const separateLog = Boolean(noticeFocus?.requiresPurpose && current && actions.length === 1 && mutations.length === 1 && mutations[0].type === "create_transaction"
+    && groundedIndependentMutation(mutations[0], text, ctx, categories) && mutations[0].transactions.every((item) => toMinor(item.amount) !== toMinor(current.amount)));
+  if (noticeFocus !== undefined && mutations.length > 0 && !allowedIndependent && !separateLog) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I couldn't safely match that answer to the captured payment. Tell me its purpose again or choose below."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
     }
-    return keepNoticeFocus({ kind: "text", text: "That notice has no open purpose question. Nothing was changed. For a separate transaction, choose Ask something else or give its different amount, currency and date.", intent: "chat:other" }, true);
+    return keepNoticeFocus({ kind: "text", text: "Nothing was changed, in case that's the same payment as the text that just came in. If it's a different one, tell me its amount and date.", intent: "chat:other" }, true);
   }
   // Each managed service change has its own exact review. The existing pending
   // store binds a confirmation to one turn, so never imply multiple writes share it.

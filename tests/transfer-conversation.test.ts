@@ -160,6 +160,11 @@ describe("deterministic own-transfer chat replies", () => {
     expect(transferWords("from my Hubtel wallet to my MTN MoMo account")).toEqual({ kind: "accounts", from: "my Hubtel wallet", to: "my MTN MoMo account" });
   });
 
+  it("hears a transfer between their own accounts however they start the sentence", () => {
+    for (const text of ["Oh no, this was a transfer between my accounts", "this payment was a transfer between my accounts", "that one was my own money"]) expect(transferWords(text)).toEqual({ kind: "own" });
+    expect(transferWords("no, it was a gift")).toEqual({ kind: "no" });
+  });
+
   it("marks turn data changed only when transfer persistence actually changed it", async () => {
     const { service } = setup();
     const minimal = { store: new MemoryFinanceStore(), transferConversations: service } as unknown as StudioDeps;

@@ -121,7 +121,7 @@ describe("progressive owner-bound Chat opening", () => {
     expect(html).toContain("Opening this payment"); expect(html).toContain("Loading your conversation");
     expect(html).not.toContain("A purchase, a payday");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Send"/);
-    expect(html).toContain("Ask something else");
+    expect(html).not.toContain("Ask something else");
     expect(html).toContain('class="alfred-production-chat-historySkeleton"');
     expect(html.match(/<textarea[^>]*>[\s\S]*?<\/textarea>/)?.[0]).not.toContain('disabled=""');
   });
@@ -155,8 +155,9 @@ describe("progressive owner-bound Chat opening", () => {
     expect(chatSubmissionReady(bank, selected, false, false)).toBe(true);
     expect(chatSubmissionReady("22222222-2222-4222-8222-222222222222", selected, true, false)).toBe(false);
     const html = renderToStaticMarkup(createElement(ChatPanel, { ownerId, name: "Sample", initialMessages: [], initialPaymentTarget: bank, initialPaymentEntry: { state: "unavailable" }, loadInitialThread: true, financialsEmpty: null, initialQuestion: "yes" }));
-    expect(html).toContain("Try again"); expect(html).toContain("Ask something else");
+    expect(html).toContain("Try again"); expect(html).not.toContain("Ask something else");
     expect(html).not.toContain("Opening this payment");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Send"/);
+    // A payment that can't be opened leaves an ordinary conversation: what they type is sent as a new message.
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Send"/);
   });
 });

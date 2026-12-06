@@ -622,7 +622,7 @@ export async function applyResolved(deps: IngestDeps, profile: UserProfile, text
       // the central write guard rejects it. Only an open, positively matched
       // card-hold settlement can use the legacy duplicate-confirmation code.
       if (answer.label.kind === "skip" && (correcting || message.kind !== "hold_settle")) {
-        lines.push(message.status === "needs_label" ? PAYMENT_NOTICE_STAYS_PENDING : "I haven't removed or changed that payment. Tell me what needs correcting, or choose Ask something else.");
+        lines.push(message.status === "needs_label" ? PAYMENT_NOTICE_STAYS_PENDING : "I haven't removed or changed that payment. Tell me what needs correcting.");
         continue;
       }
       // A correction puts the payment back first, so the new label replaces the old one.

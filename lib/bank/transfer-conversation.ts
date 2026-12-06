@@ -9,14 +9,15 @@ type TransferWords = { kind: "yes" | "own" | "no" } | { kind: "accounts"; from: 
 
 /** Deliberately narrow: a model never chooses the owner or an account ID. */
 export function transferWords(text: string): TransferWords | null {
-  const said = text.normalize("NFKC").trim().replace(/[.!]+$/g, "").trim();
+  // "Oh no, this was a transfer between my accounts": the opener carries no meaning of its own.
+  const said = text.normalize("NFKC").trim().replace(/[.!]+$/g, "").trim().replace(/^(?:oh\s+no|oops|wait|actually|hmm)[,!\s]+/i, "");
   if (/^(?:no|nope|not mine|(?:that|it|this)(?:['’]s|\s+(?:is|was))\s+not\s+(?:my\s+)?(?:own\s+money|own[- ]account\s+transfer)|no[,\s]+(?:it|that|this)\s+was\s+(?:a\s+)?(?:gift|salary|refund|loan|payment))$/i.test(said)) return { kind: "no" };
   if (!said || said.length > 280 || /[\n;?]|\b(?:not|never|isn['’]t|wasn['’]t|didn['’]t|refund|loan|salary|gift|reversal|reverse|except|but|maybe|perhaps)\b/i.test(said)) return null;
   if (/^(?:yes|yeah|yep|correct|exactly|that['’]s right|that is right)$/i.test(said)) return { kind: "yes" };
   const accounts = /^(?:(?:yes|yeah|yep|correct|exactly)[,\s]+)?(?:(?:(?:it|that|this)\s+(?:was|is)|i)\s+)?(?:(?:a\s+)?(?:transfer(?:red)?|moved|moving)(?:\s+(?:my\s+)?(?:own\s+)?money)?\s+)?from\s+(.{1,100}?)\s+to\s+(.{1,100})$/i.exec(said);
   if (accounts) return { kind: "accounts", from: accounts[1], to: accounts[2] };
   if (/^(?:i\s+)?(?:sent|transferred|moved)\s+(?:it|this|that|the\s+money|my\s+money)\s+(?:to\s+myself|between\s+my\s+(?:own\s+)?accounts)$/i.test(said)) return { kind: "own" };
-  if (/^(?:(?:yes|yeah|yep|correct|exactly)[,\s]+)?(?:(?:it|that|this)(?:['’]s|\s+(?:was|is))\s+)?(?:(?:a|an)\s+)?(?:(?:my\s+)?own\s+(?:money|transfer)|own[- ]account\s+transfer|(?:a\s+)?transfer\s+between\s+my\s+(?:own\s+)?accounts|between\s+my\s+(?:own\s+)?accounts|(?:i\s+)?(?:moved|transferred)\s+(?:my\s+)?(?:own\s+)?money\s+between\s+my\s+(?:own\s+)?accounts)$/i.test(said)) return { kind: "own" };
+  if (/^(?:(?:yes|yeah|yep|correct|exactly)[,\s]+)?(?:(?:it|that|this)(?:\s+(?:one|payment|transaction))?(?:['’]s|\s+(?:was|is))\s+)?(?:(?:a|an)\s+)?(?:(?:my\s+)?own\s+(?:money|transfer)|own[- ]account\s+transfer|(?:a\s+)?transfer\s+between\s+my\s+(?:own\s+)?accounts|between\s+my\s+(?:own\s+)?accounts|(?:i\s+)?(?:moved|transferred)\s+(?:my\s+)?(?:own\s+)?money\s+between\s+my\s+(?:own\s+)?accounts)$/i.test(said)) return { kind: "own" };
   return null;
 }
 
