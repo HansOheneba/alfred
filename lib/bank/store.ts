@@ -430,7 +430,7 @@ export class MemoryBankStore implements BankStore {
   async heldMessages(ownerId: string) {
     return this.messages.filter((item) => item.ownerId === ownerId && item.heldUntil).sort((a, b) => Date.parse(a.heldUntil!) - Date.parse(b.heldUntil!)).map((item) => ({ ...item }));
   }
-  async routes() {
+  async routes(_ownerId?: string) {
     return this.routeList.map((route) => ({ ...route }));
   }
   async rememberRoute(_ownerId: string, from: string, to: string, change: RouteChange) {
