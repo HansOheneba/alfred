@@ -73,7 +73,10 @@ function sidesOfOne(outgoing: BankMessage, incoming: BankMessage, ownNames: stri
  * late other side may still turn out to belong to.
  */
 export function automationTransferPairs(fresh: BankMessage[], nearby: BankMessage[], ownNames: string[], logged: ReadonlySet<string> = new Set(), routes: ReadonlySet<string> = new Set()): AutomationPair[] {
-  const pool = nearby.filter((message) => open(message) || logged.has(message.id));
+  // A side already joined to its other side is settled: it can't be claimed again, or stand in the way of a new pair.
+  const moved = nearby.filter((message) => message.channel === "shortcut" && message.kind === "transfer_own" && message.status === "transfer");
+  const partnered = (side: BankMessage) => moved.some((other) => other.id !== side.id && pairable(side, other) && differentPlaces(side, other) && withinLate(side, other));
+  const pool = nearby.filter((message) => (open(message) || logged.has(message.id)) && !(message.kind === "transfer_own" && partnered(message)));
   const freshIds = new Set(fresh.map((message) => message.id));
   const possible: AutomationPair[] = [];
   for (const a of pool) for (const b of pool) {
@@ -130,7 +133,8 @@ export async function pairAutomationTransfers(bank: BankStore, ownerId: string, 
   const fresh = (await Promise.all(freshIds.map((id) => bank.getMessage(ownerId, id)))).filter((row): row is BankMessage => row !== null);
   const times = fresh.map((row) => Date.parse(row.occurredAt)).filter(Number.isFinite);
   if (!times.length) return { paired, released };
-  const nearby = await bank.listBetween(ownerId, new Date(Math.min(...times) - LATE_MS).toISOString(), new Date(Math.max(...times) + LATE_MS).toISOString());
+  // Twice the late window, so a nearby side's own partner is seen too.
+  const nearby = await bank.listBetween(ownerId, new Date(Math.min(...times) - 2 * LATE_MS).toISOString(), new Date(Math.max(...times) + 2 * LATE_MS).toISOString());
   const names = await bank.accountNames(ownerId);
   const routes = knownRoutes(await bank.routes(ownerId));
   for (const pair of automationTransferPairs(fresh, nearby, names, new Set(logged.keys()), routes)) {

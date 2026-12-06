@@ -9,9 +9,9 @@ import { expense } from "./helpers";
 
 const OWNER = "42";
 
-async function logged(bank: MemoryBankStore, ledger: MemoryFinanceStore, side: { direction: "in" | "out"; source: string; counterparty: string; at: string; id: string }) {
-  const message = (await bank.insertMessage({ ownerId: OWNER, source: side.source as BankMessage["source"], channel: "shortcut", externalId: side.id, direction: side.direction, kind: "payment", amount: "50.00", fee: "0.00", currency: "GHS",
-    counterparty: side.counterparty, balance: null, occurredAt: side.at, status: "recorded", raw: "Fictional alert", textHash: side.id }))!;
+async function logged(bank: MemoryBankStore, ledger: MemoryFinanceStore, side: { direction: "in" | "out"; source: string; counterparty: string; at: string; id: string; balance?: string; noId?: boolean }) {
+  const message = (await bank.insertMessage({ ownerId: OWNER, source: side.source as BankMessage["source"], channel: "shortcut", externalId: side.noId ? null : side.id, direction: side.direction, kind: "payment", amount: "50.00", fee: "0.00", currency: "GHS",
+    counterparty: side.counterparty, balance: side.balance ?? null, occurredAt: side.at, status: "recorded", raw: "Fictional alert", textHash: side.id }))!;
   const entry = await ledger.appendTransaction({ ...expense({ amount: "50.00", description: side.counterparty, category: side.direction === "in" ? "Money in" : "Money out", transactionDate: side.at.slice(0, 10), sourceUpdateId: `bank:${message.id}` }), type: side.direction === "in" ? "income" : "expense" });
   await bank.updateMessage(OWNER, message.id, { transactionId: entry.transactionId });
   return message;
@@ -25,6 +25,14 @@ async function absaThenMomo(bank: MemoryBankStore, ledger: MemoryFinanceStore, d
 }
 
 describe("transfer routes", () => {
+  it("doesn't ask whether a withdrawal repeats an earlier one when the balances differ", async () => {
+    const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
+    await logged(bank, ledger, { direction: "out", source: "hubtel", counterparty: "", at: "2026-12-06T08:24:00.000Z", id: "h1", noId: true, balance: "6731.65" });
+    const later = await logged(bank, ledger, { direction: "out", source: "hubtel", counterparty: "", at: "2026-12-06T15:49:00.000Z", id: "h2", noId: true, balance: "6730.65" });
+    expect(await findLookalike(bank, OWNER, later.id)).toBeNull();
+  });
+
+
   it("learns a route from Yes, I moved it", async () => {
     const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
     const { out, into } = await absaThenMomo(bank, ledger, 4);

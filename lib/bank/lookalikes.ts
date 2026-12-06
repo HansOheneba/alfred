@@ -34,6 +34,8 @@ function samePlace(a: BankMessage, b: BankMessage): boolean {
 }
 
 const differentIds = (a: BankMessage, b: BankMessage) => a.source === b.source && Boolean(a.externalId && b.externalId) && a.externalId !== b.externalId;
+/** Two texts from one place that report different balances after the money moved are two movements, not one told twice. */
+const differentBalances = (a: BankMessage, b: BankMessage) => a.source === b.source && a.balance !== null && b.balance !== null && a.balance !== b.balance;
 
 /** A route the person said No to twice, and never said Yes to: Alfred stops asking about it. */
 const turnedDown = (outgoing: BankMessage, incoming: BankMessage, routes: TransferRoute[]) =>
@@ -42,7 +44,7 @@ const turnedDown = (outgoing: BankMessage, incoming: BankMessage, routes: Transf
 function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[], routes: TransferRoute[] = []): boolean {
   if (earlier.id === late.id || earlier.channel !== "shortcut" || !before(earlier, late) || at(late) - at(earlier) > DAY_MS) return false;
   // The same payment texted twice. Two texts from one provider with different transaction IDs are two payments.
-  if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentIds(earlier, late) && (counted(earlier) || isTransfer(earlier));
+  if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
   // Both sides of one move: at least one of them is still counted as money in or out.
   if (!pairable(earlier, late) || !(counted(earlier) || isTransfer(earlier) && alone(earlier, around))) return false;
   if (late.direction === "out" ? turnedDown(late, earlier, routes) : turnedDown(earlier, late, routes)) return false;

@@ -677,3 +677,21 @@ describe("replaying real wordings in every arrival order", () => {
     });
   }
 });
+
+describe("a second move along the same route the same day", () => {
+  const momo = (balance: string, id: string) => `Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS ${balance} . Available Balance: GHS ${balance}. Reference: other. Transaction ID: ${id}. TRANSACTION FEE: 0.00`;
+  const hubtel = (balance: string) => `GHS 1.00 was withdrawn from your Hubtel wallet. Available balance is now GHS ${balance}.`;
+
+  it("joins the new texts at once, without waiting for the hold", async () => {
+    const now = Date.now();
+    await live(momo("67.92", "95448152230"), new Date(now - 7 * 3_600_000).toISOString());
+    await live(hubtel("6,731.65"), new Date(now - 7 * 3_600_000 + 40_000).toISOString());
+    expect((await messages()).map((row) => row.kind)).toEqual(["transfer_own", "transfer_own"]);
+
+    await live(momo("68.92", "95476227025"), new Date(now - 60_000).toISOString());
+    await live(hubtel("6,730.65"), new Date(now - 30_000).toISOString());
+    const rows = (await db.query<{ kind: string; held: boolean }>("select kind, held_until is not null as held from bank_messages where owner_id = $1 order by occurred_at", [OWNER])).rows;
+    expect(rows).toEqual(Array(4).fill({ kind: "transfer_own", held: false }));
+    expect(await counted()).toEqual([]);
+  });
+});

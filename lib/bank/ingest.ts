@@ -297,7 +297,7 @@ async function settle(
 async function mayBeTransfer(deps: IngestDeps, profile: UserProfile, stored: BankMessage, routes: TransferRoute[]): Promise<boolean> {
   if (mightBeTransferSide(stored, routes)) return true;
   const moved = Date.parse(stored.occurredAt);
-  const nearby = await deps.bank.listBetween(profile.profileId, new Date(moved - LATE_MS).toISOString(), new Date(moved + LATE_MS).toISOString());
+  const nearby = await deps.bank.listBetween(profile.profileId, new Date(moved - 2 * LATE_MS).toISOString(), new Date(moved + 2 * LATE_MS).toISOString());
   return automationTransferPairs([stored], nearby, await deps.bank.accountNames(profile.profileId), new Set(), knownRoutes(routes)).length > 0;
 }
 
