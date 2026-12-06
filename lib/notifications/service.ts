@@ -92,10 +92,10 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
         if(!source){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-source-unavailable"});result.skipped++;return;}
         target=source.targetId;
         // A queued job never stores financial copy. Recheck after source loading,
-        // so turning previews off also covers work that has already been queued.
-        const consent=await store.paymentConsent(ownerId,claim.id,source.details,now);
-        if(!consent){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-consent-or-source-changed"});result.skipped++;return;}
-        if(consent.preview)details=source.details;
+        // so turning notifications off also covers work that has already been queued.
+        if(!await store.paymentConsent(ownerId,claim.id,source.details,now)){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-consent-or-source-changed"});result.skipped++;return;}
+        // The bank's own text already shows the amount on the lock screen.
+        details=source.details;
       }
       const send:Sender=options.send??((subscription,config,kind,targetId,payment)=>sendWebPush(subscription,config,kind,undefined,targetId,payment));
       transportStarted=true;

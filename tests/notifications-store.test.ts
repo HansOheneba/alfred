@@ -144,11 +144,11 @@ describe("owner-scoped durable notification storage",()=>{
     expect(await store().claim(a,job.id,at)).not.toBeNull();
     const details=await store().paymentDetails(a,message);
     expect(details).toEqual({targetId:message,details:{amount:"10.00",currency:"GHS",direction:"out",activity:kind}});
-    expect(await store().paymentConsent(a,job.id,details!.details,at)).toEqual({preview:false});
+    expect(await store().paymentConsent(a,job.id,details!.details,at)).toBe(true);
     await store().update(a,{paymentPreview:true});
-    expect(await store().paymentConsent(a,job.id,details!.details,at)).toEqual({preview:true});
+    expect(await store().paymentConsent(a,job.id,details!.details,at)).toBe(true);
     await db.query("update bank_messages set kind=$1 where id=$2::uuid",[kind==="card_hold"?"hold_settle":"card_hold",message]);
-    expect(await store().paymentConsent(a,job.id,details!.details,at)).toBeNull();
+    expect(await store().paymentConsent(a,job.id,details!.details,at)).toBe(false);
   });
   it.each(["card_hold","hold_settle"])("recovers a missed %s enqueue without replaying history or accepted work",async kind=>{
     await store().update(a,{paymentPush:true});await store().subscribe(a,subscription);
@@ -188,7 +188,7 @@ describe("owner-scoped durable notification storage",()=>{
     const device=await prepare(),at=new Date(Date.now()+2000),job=(await store().pending(a,at))[0];
     await store().claim(a,job.id,at);
     const source=await store().paymentDetails(a,message);expect(source).not.toBeNull();
-    expect(await store().paymentConsent(b,job.id,source!.details,at)).toBeNull();
+    expect(await store().paymentConsent(b,job.id,source!.details,at)).toBe(false);
     if(change==="opt-out")await store().update(a,{paymentPush:false});
     if(change==="new-epoch"){await store().update(a,{paymentPush:false});await store().update(a,{paymentPush:true});}
     if(change==="removed-device")await store().unsubscribe(a,{id:device});
@@ -204,16 +204,16 @@ describe("owner-scoped durable notification storage",()=>{
       await db.query("insert into transactions(owner_id,transaction_id,status,type,category,amount,currency,source_update_id) values($1::uuid,$2::uuid,'active','expense','Fees',10,'GHS',$3)",[a,transaction,'bank:'+message]);
       await db.query("update bank_messages set direction='out',counterparty='',status='recorded',transaction_id=$1::uuid",[transaction]);
     }
-    expect(await store().paymentConsent(a,job.id,source!.details,at)).toBeNull();
+    expect(await store().paymentConsent(a,job.id,source!.details,at)).toBe(false);
     if(["skipped-source","loan-source","manual-source","confirmed-fee"].includes(change))expect(await store().paymentDetails(a,message)).toBeNull();
   });
-  it("returns the latest preview choice after a claim without changing any activation window",async()=>{
+  it("keeps consent through a preview change without changing any activation window",async()=>{
     await prepare();const at=new Date(Date.now()+2000),job=(await store().pending(a,at))[0];await store().claim(a,job.id,at);
     const details=(await store().paymentDetails(a,message))!.details;
-    expect(await store().paymentConsent(a,job.id,details,at)).toEqual({preview:false});
+    expect(await store().paymentConsent(a,job.id,details,at)).toBe(true);
     const previous=await store().preferences(a);await store().update(a,{paymentPreview:true});
-    expect(await store().paymentConsent(a,job.id,details,at)).toEqual({preview:true});
-    await store().update(a,{paymentPreview:false});expect(await store().paymentConsent(a,job.id,details,at)).toEqual({preview:false});
+    expect(await store().paymentConsent(a,job.id,details,at)).toBe(true);
+    await store().update(a,{paymentPreview:false});expect(await store().paymentConsent(a,job.id,details,at)).toBe(true);
     expect(await store().preferences(a)).toEqual(previous);
   });
   it("disabling/re-enabling cancels old epoch instead of sending queued history",async()=>{

@@ -101,8 +101,8 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
     },
     /** Final read after potentially slow source/pair loading. A claimed job cannot
      * outlive opt-out, a new activation epoch, device removal or a source change. */
-    async paymentConsent(ownerId:string,deliveryId:string,details:PaymentPushContext["details"],now:Date):Promise<{preview:boolean}|null> {
-      const rows=await execute<{payment_preview:boolean}>(settings,`select p.payment_preview from public.notification_deliveries d
+    async paymentConsent(ownerId:string,deliveryId:string,details:PaymentPushContext["details"],now:Date):Promise<boolean> {
+      const rows=await execute<{ok:number}>(settings,`select 1 as ok from public.notification_deliveries d
         join public.notification_preferences p on p.owner_id=d.owner_id
         join public.push_subscriptions s on s.owner_id=d.owner_id and s.id=d.subscription_id
         join public.bank_messages b on b.owner_id=d.owner_id and b.id=d.resource_id
@@ -117,7 +117,7 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
           and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=p.card_activity_push_since and b.occurred_at>=p.card_activity_push_since))
           and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,$3::timestamptz) n where n.state='ready')`,
         [ownerId,deliveryId,now.toISOString(),details.amount,details.currency,details.direction,details.transfer!==undefined,details.activity??null,details.ask!==undefined]);
-      return rows[0]?{preview:rows[0].payment_preview===true}:null;
+      return rows.length>0;
     },
     async devices(ownerId:string):Promise<{id:string;createdAt:string}[]> {
       const rows=await execute<{id:string;created_at:Date|string}>(settings,`select id::text,created_at from public.push_subscriptions where owner_id=$1::uuid and (expires_at is null or expires_at>now()) order by created_at`,[ownerId]);
