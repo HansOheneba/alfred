@@ -113,6 +113,7 @@ jobs:
           STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
           STAGING_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SERVICE_ROLE_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STAGING_NOTIFICATION_CRON_SECRET: ${{ secrets.STAGING_NOTIFICATION_CRON_SECRET }}
         run: |
           rm -rf .git
           public=(
@@ -130,6 +131,17 @@ jobs:
             "SUPABASE_SERVICE_ROLE_KEY=$STAGING_SERVICE_ROLE_KEY"
             "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
           )
+          # Staging's own notification dispatcher, called every two minutes by
+          # the job the last step schedules, so push works here as it does live.
+          if [ -n "$STAGING_NOTIFICATION_CRON_SECRET" ]; then
+            private+=(
+              "ALFRED_NOTIFICATION_CRON_SECRET=$STAGING_NOTIFICATION_CRON_SECRET"
+              "ALFRED_NOTIFICATION_SCHEDULES_ENABLED=true"
+              "ALFRED_NOTIFICATION_RECOVERY_SCHEDULE_ID=staging-pg-cron-dispatch"
+              "ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS=120"
+              "ALFRED_PUSH_DELIVERY_ENABLED=true"
+            )
+          fi
           # The staging pass goes to the iPhone shortcut on Link to my account, so its texts get past Vercel's sign-in.
           pass=$(curl --silent --fail --header "Authorization: Bearer $VERCEL_TOKEN" \
             "https://api.vercel.com/v9/projects/$VERCEL_PROJECT?slug=$VERCEL_SCOPE" \
@@ -178,3 +190,20 @@ jobs:
             exit 1
           fi
           echo "Staging is up on $STAGING_SITE_URL and $STAGING_APP_URL."
+
+      # pg_cron in the staging database calls staging's dispatcher every two
+      # minutes, with the staging secret and the Vercel pass.
+      - name: Schedule the staging notification dispatcher
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          SUPABASE_URL: ${{ env.STAGING_SUPABASE_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          CRON_SECRET: ${{ secrets.STAGING_NOTIFICATION_CRON_SECRET }}
+          DISPATCH_URL: ${{ env.STAGING_APP_URL }}/api/notifications/dispatch
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "No STAGING_NOTIFICATION_CRON_SECRET, so staging has no push."; exit 0; fi
+          VERCEL_PASS=$(curl --silent --fail --header "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT?slug=$VERCEL_SCOPE" \
+            | jq -r '.protectionBypass // {} | to_entries[] | select(.value.scope == "automation-bypass") | .key' | head -n 1)
+          echo "::add-mask::$VERCEL_PASS"
+          VERCEL_PASS="$VERCEL_PASS" npx tsx scripts/staging-dispatch-job.ts
