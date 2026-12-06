@@ -565,3 +565,17 @@ describe("refunds and reversals", () => {
     expect(await counted()).toEqual([{ type: "income", category: "Refund", amount: "25.00" }]);
   });
 });
+
+describe("money into or out of a Hubtel wallet", () => {
+  const described = async () => (await db.query<{ description: string }>("select description from transactions where owner_id = $1 and status = 'active'", [OWNER])).rows.map((row) => row.description);
+
+  it("names a deposit by what the text says it was, never after the wallet itself", async () => {
+    await live("GHS 600.00 was deposited into your Hubtel wallet. Available balance is now GHS 7,233.65. Reference: Payroll withdrawal payout", "2026-12-06T00:37:24Z");
+    expect(await described()).toEqual(["Payroll withdrawal payout"]);
+  });
+
+  it("says Into Hubtel when the deposit gives no reason", async () => {
+    await live("GHS 40.00 was deposited into your Hubtel wallet. Available balance is now GHS 140.00.", "2026-12-06T00:37:24Z");
+    expect(await described()).toEqual(["Into Hubtel"]);
+  });
+});

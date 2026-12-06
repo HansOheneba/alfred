@@ -81,7 +81,17 @@ export function titleCase(value: string): string {
   return value.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
 
-function describe(message: Pick<BankMessage, "counterparty" | "direction" | "source">): string {
+/** What a Hubtel wallet text says the money was, like "Payroll withdrawal payout", when it says. */
+function hubtelReference(raw: string): string {
+  const reference = raw.match(/Reference:\s*([^]*?)\s*(?:\.\s*Transaction ID|Transaction ID|\.?\s*$)/i)?.[1]?.trim() ?? "";
+  return /^(?:other)?$/i.test(reference) ? "" : reference.charAt(0).toUpperCase() + reference.slice(1, 80);
+}
+
+function describe(message: Pick<BankMessage, "counterparty" | "direction" | "source" | "raw">): string {
+  // The wallet's own deposit and withdrawal texts name the wallet, not who paid: never "From Hubtel Wallet".
+  if (message.source === "hubtel" && /^hubtel wallet$/i.test(message.counterparty.trim())) {
+    return hubtelReference(message.raw) || (message.direction === "out" ? "Out of Hubtel" : "Into Hubtel");
+  }
   if (!message.counterparty) return message.direction === "out" ? "Payment" : "Money received";
   const payee = classifyPayee(message.counterparty);
   if (payee.kind === "channel") return message.direction === "out" ? `Sent to ${payee.channel}` : `From ${payee.channel}`;
