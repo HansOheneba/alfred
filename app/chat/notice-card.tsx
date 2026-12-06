@@ -23,6 +23,7 @@ type Notice = Pick<ThreadMessage, "text" | "createdAt" | "notice" | "moved" | "r
 
 export function noticeStatus(message: Notice): NoticeStatus {
   if (message.receiptsGone) return "removed";
+  if (message.notice?.pending) return "pending";
   if (message.paymentNotice?.requiresPurpose) return "needs-reason";
   if (message.notice?.hold) return "pending";
   return "logged";

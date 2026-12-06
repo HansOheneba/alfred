@@ -1,7 +1,7 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { nextOccurrence } from "@/lib/finance/bill-schedule";
 import { query } from "@/lib/supabase/connection";
-import { createNotificationStore, type NotificationStore, type QueuedDelivery } from "./store";
+import { createNotificationStore, PARTNER_NOTIFIED, type NotificationStore, type QueuedDelivery } from "./store";
 import { PushFailure, pushConfiguration, sendWebPush, type PushConfiguration, type QueuedPushKind, type PushSubscriptionRecord } from "./push";
 import { loadRecoveryStatus, recoveryConfiguration } from "./recovery";
 import type { PaymentPushDetails } from "./payment-copy";
@@ -38,6 +38,7 @@ export async function recoverPaymentNotifications(settings:SupabaseSettings,owne
       and b.created_at>=p.payment_push_since and b.occurred_at>=p.payment_push_since
       and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=p.card_activity_push_since and b.occurred_at>=p.card_activity_push_since))
       and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,now()) n where n.state='ready')
+      and ${PARTNER_NOTIFIED}
       and exists(select 1 from public.push_subscriptions s where s.owner_id=b.owner_id and s.created_at<=b.occurred_at
         and (s.expires_at is null or s.expires_at>now()) and not exists(select 1 from public.notification_deliveries d
           where d.owner_id=b.owner_id and d.subscription_id=s.id and d.event_key='payment:'||b.id::text))
@@ -87,7 +88,7 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
       let details:PaymentPushDetails|undefined;
       let target=claim.kind==="payment"?claim.resourceId??undefined:undefined;
       if(claim.kind==="payment"){
-        const source=claim.resourceId?await store.paymentDetails(ownerId,claim.resourceId):null;
+        const source=claim.resourceId?await store.paymentDetails(ownerId,claim.resourceId,claim.eventKey):null;
         if(!source){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-source-unavailable"});result.skipped++;return;}
         target=source.targetId;
         // A queued job never stores financial copy. Recheck after source loading,

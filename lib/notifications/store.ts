@@ -6,6 +6,7 @@ import { paymentPushDetails, type PaymentPushContext } from "./payment-copy";
 import { paymentTargetId } from "./payment-target";
 import type { PushPlatform } from "./platform";
 import { loadOwnTransferNotice } from "@/lib/bank/own-transfers";
+import { sourceName } from "@/lib/bank/source-name";
 
 export type NotificationPreferences = {
   paymentMentions: boolean; outgoingMentions: boolean; paymentPush: boolean; paymentPreview: boolean; billReminders: boolean; weeklyOverview: boolean;
@@ -35,6 +36,10 @@ export type QueuedDelivery = {
 };
 type DeliveryRow = {id:string;owner_id:string;subscription_id:string;kind:QueuedPushKind;event_key:string;resource_id:string|null;target_date:string|null;attempts:number;subscription:PushSubscriptionRecord};
 const fromDelivery=(r:DeliveryRow):QueuedDelivery=>({id:r.id,ownerId:r.owner_id,subscriptionId:r.subscription_id,kind:r.kind,eventKey:r.event_key,resourceId:r.resource_id,targetDate:r.target_date,attempts:r.attempts,subscription:r.subscription});
+/** The other side of a transfer already sent its notification: one notification per move. */
+export const PARTNER_NOTIFIED=`not (b.kind='transfer_own' and exists(select 1 from public.bank_messages p join public.notification_deliveries pd on pd.owner_id=p.owner_id and pd.event_key='payment:'||p.id::text
+  where p.owner_id=b.owner_id and p.id<>b.id and p.kind='transfer_own' and p.status='transfer' and p.direction<>b.direction and p.currency=b.currency
+    and p.occurred_at between b.occurred_at-interval '1 hour' and b.occurred_at+interval '1 hour'))`;
 export const PREFERENCE_COLUMNS = `payment_mentions,outgoing_mentions,payment_push,payment_preview,bill_reminders,weekly_overview,payment_mentions_since,outgoing_mentions_since,payment_push_since,bill_reminders_since,weekly_overview_since`;
 
 export function createNotificationStore(settings:SupabaseSettings,execute:Execute=query) {
@@ -66,7 +71,7 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
           updated_at=now() returning ${PREFERENCE_COLUMNS}`,values);
       return preferences(rows[0]);
     },
-    async paymentDetails(ownerId:string,messageId:string):Promise<PaymentPushContext|null> {
+    async paymentDetails(ownerId:string,messageId:string,eventKey?:string):Promise<PaymentPushContext|null> {
       const targetId=paymentTargetId(messageId);if(!targetId)return null;
       const rows=await execute<{amount:string;currency:string;direction:string;kind:string;status:string}>(settings,`select amount::text,currency,direction,kind,status
         from public.bank_messages b where owner_id=$1::uuid and id=$2::uuid and b.channel in ('mac','shortcut') and b.amount>0
@@ -75,6 +80,13 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
       const source=rows[0];
       const activity=source&&['card_hold','hold_settle'].includes(source.kind)?source.kind:undefined;
       const details=paymentPushDetails(source?{...source,...(activity?{activity}:{})}:null);if(!details)return null;
+      // A Pending card that settled with a question asks again, by name of the account the text came from.
+      if(eventKey?.startsWith("payment-ask:")){
+        if(source.kind!=="payment")return null;
+        const where=await execute<{source:string}>(settings,"select source from public.bank_messages where owner_id=$1::uuid and id=$2::uuid",[ownerId,messageId]);
+        const asked=paymentPushDetails({...details,ask:{account:sourceName(where[0]?.source??"other")}});
+        return asked?{targetId,details:asked}:null;
+      }
       if(rows[0]?.kind==="transfer_own"&&rows[0]?.status==="transfer"){
         const transfer=await loadOwnTransferNotice(settings,ownerId,messageId);
         const outgoing=paymentTargetId(transfer?.outgoingBankMessageId);
@@ -99,11 +111,12 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
           and b.channel in ('mac','shortcut') and b.amount>0 and b.amount=$4::numeric and b.currency=$5 and b.direction=$6
           and ((b.kind='payment' and b.status in ('needs_label','recorded')) or (b.kind='transfer_own' and b.status='transfer') or (b.direction='out' and b.kind in ('card_hold','hold_settle') and b.status in ('needs_label','recorded','matched')))
           and (not $7::boolean or (b.kind='transfer_own' and b.status='transfer'))
+          and (not $9::boolean or b.kind='payment')
           and (($8::text is null and b.kind not in ('card_hold','hold_settle')) or b.kind=$8::text)
           and b.created_at>=p.payment_push_since and b.occurred_at>=p.payment_push_since and b.occurred_at>=s.created_at
           and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=p.card_activity_push_since and b.occurred_at>=p.card_activity_push_since))
           and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,$3::timestamptz) n where n.state='ready')`,
-        [ownerId,deliveryId,now.toISOString(),details.amount,details.currency,details.direction,details.transfer!==undefined,details.activity??null]);
+        [ownerId,deliveryId,now.toISOString(),details.amount,details.currency,details.direction,details.transfer!==undefined,details.activity??null,details.ask!==undefined]);
       return rows[0]?{preview:rows[0].payment_preview===true}:null;
     },
     async devices(ownerId:string):Promise<{id:string;createdAt:string}[]> {
@@ -140,6 +153,19 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
           and b.occurred_at>=p.payment_push_since and b.created_at>=p.payment_push_since
           and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=p.card_activity_push_since and b.occurred_at>=p.card_activity_push_since))
           and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,now()) n where n.state='ready')
+          and b.occurred_at>=s.created_at and (s.expires_at is null or s.expires_at>now()) and ${PARTNER_NOTIFIED}
+        on conflict(owner_id,subscription_id,event_key) do nothing returning id::text`,[ownerId,messageId]);
+      return rows.length;
+    },
+    /** A second notification for a payment whose card now asks whether the person moved it. */
+    async enqueuePaymentAsk(ownerId:string,messageId:string):Promise<number> {
+      const rows=await execute<{id:string}>(settings,`insert into public.notification_deliveries(owner_id,subscription_id,kind,event_key,resource_id,preference_epoch)
+        select p.owner_id,s.id,'payment','payment-ask:'||b.id::text,b.id,p.payment_epoch
+        from public.notification_preferences p join public.bank_messages b on b.owner_id=p.owner_id
+        join public.push_subscriptions s on s.owner_id=p.owner_id
+        where p.owner_id=$1::uuid and b.id=$2::uuid and p.payment_push and p.payment_push_since is not null
+          and b.channel in ('mac','shortcut') and b.amount>0 and b.kind='payment' and b.status in ('needs_label','recorded')
+          and b.occurred_at>=p.payment_push_since and b.created_at>=p.payment_push_since
           and b.occurred_at>=s.created_at and (s.expires_at is null or s.expires_at>now())
         on conflict(owner_id,subscription_id,event_key) do nothing returning id::text`,[ownerId,messageId]);
       return rows.length;

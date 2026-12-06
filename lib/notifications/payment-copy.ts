@@ -6,6 +6,8 @@ export type PaymentPushDetails = {
   /** A bank alert is not independent evidence of settled spending. */
   activity?: "card_hold" | "hold_settle";
   transfer?: { fromAccount?: string; toAccount?: string };
+  /** The card now asks whether the person moved this money between their own accounts. */
+  ask?: { account: string };
 };
 export type PaymentPushContext = { targetId: string; details: PaymentPushDetails };
 
@@ -28,6 +30,12 @@ export function paymentPushDetails(value: unknown): PaymentPushDetails | null {
     if (!["card_hold", "hold_settle"].includes(input.activity as string) || input.direction !== "out" || input.transfer !== undefined) return null;
     result.activity = input.activity as PaymentPushDetails["activity"];
   }
+  if (input.ask !== undefined) {
+    if (!input.ask || typeof input.ask !== "object" || Array.isArray(input.ask) || input.activity !== undefined || input.transfer !== undefined) return null;
+    const account = accountLabel((input.ask as Record<string, unknown>).account);
+    if (!account) return null;
+    result.ask = { account };
+  }
   if (input.transfer !== undefined) {
     if (!input.transfer || typeof input.transfer !== "object" || Array.isArray(input.transfer)) return null;
     const transfer = input.transfer as Record<string, unknown>;
@@ -46,6 +54,7 @@ export function paymentPushBody(details: PaymentPushDetails): string {
   const amount = `${valid.currency === "GHS" ? "GH₵" : `${valid.currency} `}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${fraction}`;
   if (valid.activity === "card_hold") return `Card hold · ${amount}. Open Alfred to chat.`;
   if (valid.activity === "hold_settle") return `Card settlement alert · ${amount}. Open Alfred to review.`;
+  if (valid.ask) return `Did you move ${amount} ${valid.direction === "in" ? "to" : "from"} your ${valid.ask.account}?`;
   if (valid.transfer) {
     const { fromAccount, toAccount } = valid.transfer;
     return fromAccount && toAccount ? `Transfer · ${amount} · ${fromAccount} → ${toAccount}.` : `Transfer · ${amount} between your accounts.`;

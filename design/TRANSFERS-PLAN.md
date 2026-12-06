@@ -6,9 +6,9 @@ When someone moves money between their own accounts (Hubtel to MoMo, Absa to MoM
 
 ## What the person sees
 
-- **Nothing half-done ever shows.** Today the first text is logged and shown straight away, then undone when the second arrives. Anyone who opens Chat in between sees a payment that later turns into something else. Instead, a text that could be one side of a transfer is held quietly: no notice, no entry, no push. It appears once, already settled:
-  - the other side arrives: one notice, "Hubtel → MoMo", with the fee if there was one;
-  - the hold runs out: one notice with the question (or logged as a transfer if the route is known).
+- **Nothing is hidden, nothing is half-done.** A text that could be one side of a transfer shows in Chat at once as a card marked **Pending** (orange), with a notification. Nothing is counted yet. The same card then settles:
+  - the other side arrives: it becomes "Hubtel → MoMo", with the fee if there was one. No second notification;
+  - 3 minutes pass with no other side: it becomes Money in or out with "Did you move…?", and a second notification asks that question.
 - Ordinary payments (a shop, a person, a card) are not held. They show at once, as today.
 - If Alfred isn't sure, the notice asks: **"Did you move GH₵1.00 from Hubtel to your MoMo?"** with **Yes, I moved it** / **No**.
 - After a yes (or a pair that proves itself), the same route never asks again.

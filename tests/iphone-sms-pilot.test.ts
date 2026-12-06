@@ -21,8 +21,10 @@ import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
 import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages, releaseHeldTexts } from "@/lib/bank/service";
-import { recoverPaymentActivityMentions } from "@/lib/bank/notices";
+import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
 import { answerLookalike } from "@/lib/bank/lookalikes";
+import { createNotificationStore } from "@/lib/notifications/store";
+import { paymentPushBody } from "@/lib/notifications/payment-copy";
 import { createSupabaseBankStore } from "@/lib/bank/store";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { transferProvider } from "@/lib/account-rules/types";
@@ -401,13 +403,14 @@ describe("money moving between the person's own money, with no saved accounts", 
     expect(await counted()).toContainEqual({ type: "income", category: "Money in", amount: "100.00" });
   });
 
-  it("says once in Chat that the money moved, with the fee, and shows nothing half done before the other side comes", async () => {
+  it("shows the first side as Pending at once, then turns that card into the move when the other side comes", async () => {
     const now = new Date();
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
     await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
-    // The first side waits for its other side: nothing in Chat, and only the fee, which is spending either way, is counted.
-    expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows).toEqual([]);
+    // The first side waits for its other side: a Pending card, and only the fee, which is spending either way, is counted.
+    const first = (await db.query<{ body: string; meta: { notice: { pending?: true }; paymentNotice: { requiresPurpose: boolean } } }>("select body, meta from messages where owner_id = $1", [OWNER])).rows;
+    expect(first.map((row) => [row.body, row.meta.notice.pending, row.meta.paymentNotice.requiresPurpose])).toEqual([["GH₵101.00 to Hubtel wallet · Pending.", true, false]]);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }]);
     await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
@@ -604,18 +607,21 @@ describe("money into or out of a Hubtel wallet", () => {
 describe("a text that may be one side of a transfer waits for its other side", () => {
   const notices = async (now: Date) => {
     await recoverPaymentActivityMentions(settings, OWNER, now);
+    await settlePendingNotices(settings, OWNER, async (id) => asked.push(id));
     return (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
   };
   const mentionsOn = (now: Date) => db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
+  const asked: string[] = [];
+  beforeEach(() => { asked.length = 0; });
   const minutesAgo = (now: Date, minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
 
-  it.each([["MoMo first", [hubtelToMomo.in, hubtelToMomo.out]], ["Hubtel first", [hubtelToMomo.out, hubtelToMomo.in]]])("shows nothing until both sides are in, then one card: %s", async (_, [first, second]) => {
+  it.each([["MoMo first", [hubtelToMomo.in, hubtelToMomo.out]], ["Hubtel first", [hubtelToMomo.out, hubtelToMomo.in]]])("shows the first side as Pending, then one card once both are in: %s", async (_, [first, second]) => {
     const now = new Date();
     await mentionsOn(now);
     await live(first, minutesAgo(now, 2));
-    expect(await notices(now)).toEqual([]);
-    // Not ready for a push either.
-    expect((await db.query<{ state: string }>("select r.state from bank_messages b, alfred_bank_notice_readiness(b.owner_id, b.id, now()) r where b.owner_id = $1", [OWNER])).rows).toEqual([{ state: "waiting" }]);
+    expect(await notices(now)).toEqual([expect.stringMatching(/^GH₵10[01]\.00 (?:from|to) .* · Pending\.$/)]);
+    // Ready for its notification straight away.
+    expect((await db.query<{ state: string }>("select r.state from bank_messages b, alfred_bank_notice_readiness(b.owner_id, b.id, now()) r where b.owner_id = $1", [OWNER])).rows).toEqual([{ state: "ready" }]);
     await live(second, minutesAgo(now, 1));
     expect(await notices(now)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Transfer between your accounts. The GH₵1.00 fee counts as spending."]);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }]);
@@ -626,13 +632,41 @@ describe("a text that may be one side of a transfer waits for its other side", (
     const now = new Date();
     await mentionsOn(now);
     await live(hubtelToMomo.in, minutesAgo(now, 4));
-    expect(await notices(now)).toEqual([]);
+    expect(await notices(now)).toEqual(["GH₵100.00 from Credit.Inv · Pending."]);
+    const card = async () => (await db.query<{ id: string; meta: { notice: { pending?: true }; receipts?: unknown[] } }>("select id::text, meta from messages where owner_id = $1", [OWNER])).rows;
+    const [pending] = await card();
     await waitOut();
     expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv · Money in. Did you move GH₵100.00 to your MoMo?"]);
+    // The same card settled, no longer Pending, and the question goes out as a notification.
+    const [settled] = await card();
+    expect(settled.id).toBe(pending.id);
+    expect(settled.meta.notice.pending).toBeUndefined();
+    expect(settled.meta.receipts).toHaveLength(1);
+    expect(asked).toHaveLength(1);
     const [id] = (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1", [OWNER])).rows.map((row) => row.id);
     const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, "+");
     expect(answer).toEqual({ text: "Got it. GH₵100.00 · Transfer between your accounts.", changed: true });
     expect(await counted()).toEqual([]);
+  });
+
+  it("sends one notification when the first side arrives, and none when the other side joins it", async () => {
+    const now = new Date();
+    await mentionsOn(now);
+    await db.query("update notification_preferences set payment_push = true, payment_push_since = $2 where owner_id = $1", [OWNER, minutesAgo(now, 60)]);
+    await db.query("insert into push_subscriptions(owner_id,endpoint_hash,subscription,created_at) values($1::uuid,$2,$3::jsonb,$4)", [OWNER, "c".repeat(64), JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/synthetic", keys: { p256dh: "p", auth: "a" } }), minutesAgo(now, 60)]);
+    const store = createNotificationStore(settings);
+    const ids = async () => (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1 order by created_at", [OWNER])).rows.map((row) => row.id);
+    await live(hubtelToMomo.in, minutesAgo(now, 2));
+    const [first] = await ids();
+    expect(await store.enqueuePayment(OWNER, first)).toBe(1);
+    await live(hubtelToMomo.out, minutesAgo(now, 1));
+    const [, second] = await ids();
+    expect(await store.enqueuePayment(OWNER, second)).toBe(0);
+  });
+
+  it("words the question notification by the account the text came from", () => {
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "in", ask: { account: "MoMo" } })).toBe("Did you move GH₵1.00 to your MoMo?");
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "out", ask: { account: "Hubtel" } })).toBe("Did you move GH₵1.00 from your Hubtel?");
   });
 
   it("shows a shop payment at once", async () => {

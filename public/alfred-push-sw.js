@@ -34,9 +34,13 @@ function paymentBody(value) {
     if (!['card_hold', 'hold_settle'].includes(value.activity) || value.direction !== 'out' || value.transfer !== undefined) return null;
     return value.activity === 'card_hold' ? 'Card hold · ' + amount + '. Open Alfred to chat.' : 'Card settlement alert · ' + amount + '. Open Alfred to review.';
   }
+  const label = input => typeof input === 'string' && input.trim().length > 0 && input.trim().length <= 60 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(input.trim()) ? input.trim() : null;
+  if (value.ask !== undefined) {
+    const account = value.ask && typeof value.ask === 'object' && !Array.isArray(value.ask) && value.transfer === undefined ? label(value.ask.account) : null;
+    return account ? 'Did you move ' + amount + (value.direction === 'in' ? ' to' : ' from') + ' your ' + account + '?' : null;
+  }
   if (value.transfer !== undefined) {
     if (!value.transfer || typeof value.transfer !== 'object' || Array.isArray(value.transfer)) return null;
-    const label = input => typeof input === 'string' && input.trim().length > 0 && input.trim().length <= 60 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(input.trim()) ? input.trim() : null;
     const from = label(value.transfer.fromAccount), to = label(value.transfer.toAccount);
     return from && to ? 'Transfer · ' + amount + ' · ' + from + ' → ' + to + '.' : 'Transfer · ' + amount + ' between your accounts.';
   }

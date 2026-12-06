@@ -10,6 +10,7 @@
 .alfred-notice-status { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 11px; line-height: 14px; font-weight: 590; }
 .alfred-notice-status > .i { width: 12px; height: 12px; }
 .alfred-notice-status[data-status="logged"] { background: var(--accent-soft); color: var(--accent-strong); }
+.alfred-notice-status[data-status="pending"] { background: var(--pending-soft); color: var(--pending); }
 .alfred-notice-status[data-status="removed"] { color: var(--muted); }
 .alfred-notice-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .alfred-notice-line { display: flex; align-items: center; gap: 10px; }
