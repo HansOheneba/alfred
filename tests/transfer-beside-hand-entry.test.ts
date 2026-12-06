@@ -47,3 +47,22 @@ describe("asking whether two texts are one transfer", () => {
     expect(question.buttons.flat().map((button) => button.text)).toEqual(["Yes, one transfer", "No, two payments"]);
   });
 });
+
+describe("saying yes to one transfer", () => {
+  it("unlinks a side tied to a hand-told entry without deleting that entry", async () => {
+    const { answerLookalike } = await import("@/lib/bank/lookalikes");
+    const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
+    await ledger.appendTransaction({ ...expense({ createdAt: "2026-12-05T06:25:00.000Z", transactionDate: "2026-12-05", amount: "1.00", description: "Refund", category: "Refund" }), type: "income", transactionId: "3f2a1c4e-9999-4999-8999-999999999999", sourceUpdateId: "update:1:0" });
+    const insert = (direction: "in" | "out", source: string, minute: number) => bank.insertMessage({ ownerId: "42", source, channel: "shortcut", externalId: null, direction, kind: "payment", amount: "1.00", fee: "0.00", currency: "GHS",
+      counterparty: direction === "in" ? "Credit.Inv" : "Hubtel wallet", balance: null, occurredAt: `2026-12-06T07:${minute}:00.000Z`, status: "recorded", raw: "Fictional alert", textHash: `${source}-${minute}` });
+    const momo = (await insert("in", "momo", 15))!, hubtel = (await insert("out", "hubtel", 16))!;
+    await bank.updateMessage("42", momo.id, { status: "matched", transactionId: "3f2a1c4e-9999-4999-8999-999999999999" });
+    const spent = await ledger.appendTransaction(expense({ amount: "1.00", description: "Out of Hubtel", category: "Money out", transactionDate: "2026-12-06", sourceUpdateId: `bank:${hubtel.id}` }));
+    await bank.updateMessage("42", hubtel.id, { transactionId: spent.transactionId });
+    const reply = await answerLookalike(bank, ledger, "42", hubtel.id, momo.id);
+    expect(reply.text).toMatch(/Transfer between your accounts/);
+    const rows = await ledger.listTransactions("42");
+    expect(rows.find((row) => row.description === "Refund")?.status).toBe("active");
+    expect(rows.find((row) => row.description === "Out of Hubtel")?.status).toBe("deleted");
+  });
+});

@@ -122,7 +122,8 @@ export async function answerLookalike(bank: BankStore, ledger: FinanceStore, own
     return { text: `Got it. The ${formatAmount(late.amount, late.currency)} is only counted once.`, changed: true };
   }
   for (const side of [late, earlier]) {
-    await drop(side, side.transactionId);
+    // Only an entry the automation logged goes; one the person told Alfred by hand is theirs and stays.
+    await drop(side, side.status === "matched" ? null : side.transactionId);
     await bank.updateMessage(ownerId, side.id, { kind: "transfer_own", status: "transfer", transactionId: null });
   }
   const [outgoing, incoming] = late.direction === "out" ? [late, earlier] : [earlier, late];
