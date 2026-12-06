@@ -1,4 +1,5 @@
 import type { BankMessage } from "@/lib/bank/store";
+import { ownBalancePaidOut } from "@/lib/bank/parse";
 import { placeName } from "@/lib/bank/source-name";
 import type { TransferRow } from "../analytics";
 import { toMinor } from "../money";
@@ -43,7 +44,7 @@ export function transferRows(messages: readonly BankMessage[] | undefined, state
     if (joined.has(side.id) || toMinor(side.amount) <= 0) continue;
     // A lone side's counterparty may be who it went to or came from, so only its own place is named.
     const here = placeName(side.source);
-    rows.push(side.direction === "out" ? row(side, toMinor(side.amount), here, "another account") : row(side, toMinor(side.amount), "Another account", here));
+    rows.push(side.direction === "out" ? row(side, toMinor(side.amount), here, "another account") : row(side, toMinor(side.amount), ownBalancePaidOut(side.raw) ?? "Another account", here));
   }
   return rows;
 }

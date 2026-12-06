@@ -479,6 +479,14 @@ export function withdrawsOwnBalance(text: string): boolean {
 }
 
 /**
+ * "Reference: PowerApp Balance withdrawal to …" on money received: a balance a provider held for the
+ * person, paid out to them. Returns the provider's name, or null.
+ */
+export function ownBalancePaidOut(text: string): string | null {
+  return text.match(/Reference:\s*([A-Za-z][A-Za-z0-9&.-]*(?: [A-Za-z0-9&.-]+){0,3}?)\s+(?:balance|wallet)\s+withdrawal\b/i)?.[1] ?? null;
+}
+
+/**
  * Last four digits of each account number a text names as the other side:
  * "to ABSA BANK 0000001234", "to 233240000111", "from GCB PREPAID ****4321".
  * The text's own account ("your account ending 1234") is never the other side.

@@ -1,4 +1,4 @@
-import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, namedAccountSuffixes, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
@@ -167,6 +167,7 @@ function classify(parsed: ParsedBankMessage, names: string[]) {
   if (isOwnName(`${parsed.counterparty} ${withoutRecipient(parsed.reference)}`, names)) return { kind: "transfer_own", status: "transfer" } as const;
   // Money a provider holds for the person (a prepaid meter balance, a wallet), sent back to their own account.
   if (parsed.direction === "out" && withdrawsOwnBalance(parsed.raw)) return { kind: "transfer_own", status: "transfer" } as const;
+  if (parsed.direction === "in" && ownBalancePaidOut(parsed.raw)) return { kind: "transfer_own", status: "transfer" } as const;
   if (parsed.direction === "in" && /\bloan\b/i.test(parsed.counterparty)) return { kind: "loan_in", status: "loan" } as const;
   // Loading the person's own prepaid card moves their own money; the card's spending is what counts.
   if (parsed.direction === "in" && /\bprepaid card top-?up\b/i.test(parsed.counterparty)) return { kind: "transfer_own", status: "transfer" } as const;

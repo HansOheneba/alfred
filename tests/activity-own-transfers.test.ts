@@ -89,6 +89,8 @@ describe("a transfer between the person's own accounts in Activity", () => {
   it("shows a side whose other side never came alone, and never two rows for one transfer", () => {
     expect(transfers(page(accounting([...everyday, fee], [sent])).rows).map((row) => row.description)).toEqual(["MoMo to another account"]);
     expect(transfers(page(accounting(everyday, [arrived])).rows).map((row) => row.description)).toEqual(["Another account to Absa"]);
+    const paidOut = text("in-3", { direction: "in", amount: "1.00", raw: "Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS 170.12 . Available Balance: GHS 170.12. Reference: PowerApp Balance withdrawal to FICTIONAL PERSON ****1110. Transaction ID: 52100000091." });
+    expect(transfers(page(accounting(everyday, [paidOut])).rows).map((row) => row.description)).toEqual(["PowerApp to MoMo"]);
     // A second, later transfer of the same money is its own row; each side joins only one other.
     const again = [text("out-2", { occurredAt: `${TODAY}T15:00:00.000Z` }), text("in-2", { source: "absa", direction: "in", occurredAt: `${TODAY}T15:01:00.000Z` })];
     expect(transfers(page(accounting([...everyday, fee], [sent, arrived, ...again])).rows)).toHaveLength(2);

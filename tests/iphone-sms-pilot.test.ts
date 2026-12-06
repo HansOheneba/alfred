@@ -464,9 +464,19 @@ describe("texts that arrive late", () => {
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }, { type: "income", category: "Money in", amount: "100.00" }]);
   });
 
-  it("never joins a late side that could belong to either of two earlier texts", async () => {
+  it("never counts a balance paid out to the person as income, even with no other side", async () => {
     await live(meter.in, "2026-12-05T01:35:00Z");
     await live(meter.in.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), "2026-12-05T01:46:00Z");
+    await waitOut();
+    await live(meter.out, "2026-12-05T10:00:00Z");
+    expect((await messages()).map((row) => row.kind)).toEqual(["transfer_own", "transfer_own", "transfer_own"]);
+    expect(await counted()).toEqual([]);
+  });
+
+  it("never joins a late side that could belong to either of two earlier texts", async () => {
+    const plain = meter.in.replace("PowerApp Balance withdrawal to FICTIONAL PERSON ****1110", "");
+    await live(plain, "2026-12-05T01:35:00Z");
+    await live(plain.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), "2026-12-05T01:46:00Z");
     await waitOut();
     await live(meter.out, "2026-12-05T10:00:00Z");
     expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "1.00" }, { type: "income", category: "Money in", amount: "1.00" }]);
@@ -539,8 +549,9 @@ describe("texts that arrive late", () => {
   it("asks which earlier side a late text belongs to, and makes the chosen pair the person's own money", async () => {
     const now = new Date();
     await mentionsOn(now);
-    await live(meter.in, ago(now, 9));
-    await live(meter.in.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), ago(now, 8.8));
+    const plain = meter.in.replace("PowerApp Balance withdrawal to FICTIONAL PERSON ****1110", "");
+    await live(plain, ago(now, 9));
+    await live(plain.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), ago(now, 8.8));
     await waitOut();
     await chatSays(now);
     await live(meter.out, ago(now, 0.01));
