@@ -89,7 +89,7 @@ export function TransactionsTable({
   const paged = useOverviewTransactionPage(remote, { preset, category, filters: { search, type, category: categoryFilter, sort } });
   const categories = useMemo(() => paged?.page?.categories ?? [...new Set(rows.map((row) => row.category))].sort(), [paged?.page?.categories, rows]);
 
-  const filtered = useMemo(() => paged ? paged.page?.rows ?? [] : filterOverviewTransactions(rows, { search, type, category: activeCategory ?? "all", sort }), [paged, rows, type, activeCategory, search, sort]);
+  const filtered = useMemo(() => paged ? paged.page?.rows.filter(row => row.type !== "transfer") ?? [] : filterOverviewTransactions(rows, { search, type, category: activeCategory ?? "all", sort }), [paged, rows, type, activeCategory, search, sort]);
   const total = paged?.page?.total ?? filtered.length;
   const activeFilterCount = Number(Boolean(search.trim())) + Number(type !== "all") + Number(Boolean(activeCategory)) + Number(sort !== "date-desc");
 

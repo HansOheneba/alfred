@@ -12,11 +12,13 @@ export const DURABLE_LEDGER_CTES = `${DURABLE_FRESH_CTE}, options as (select $5:
   select r.* from alfred_display.rows r cross join fresh
   where fresh.publication is not null and r.owner_id=$1::uuid and r.definition=$2::text
     and r.token=(fresh.publication->>'token')::bigint and r.epoch=(fresh.publication->>'epoch')::bigint and r.kind='ledger'
-), own as materialized (select * from ledger where currency=$3::text), periods as (
+), listed as materialized (select * from ledger where currency=$3::text),
+-- Every total, category and count reads only money in and out; a transfer between own accounts is only listed.
+own as materialized (select * from listed where direction in ('in','out')), periods as (
   select input.key,case when input.key='all' then date_trunc('month',least($4::date,coalesce((select min(date::date) from own),$4::date)))::date else input.start::date end as start,input.end::date as end
   from options cross join jsonb_to_recordset(options.value->'periods') as input(key text,start text,"end" text)
 ), matching as materialized (
-  select r.* from own r cross join options join periods p on p.key=options.value#>>'{query,preset}'
+  select r.* from listed r cross join options join periods p on p.key=options.value#>>'{query,preset}'
   where r.date>=p.start::text and r.date<=p.end::text
     and (options.value#>>'{query,type}'='all' or options.value#>>'{query,type}'='income' and r.direction='in'
       or options.value#>>'{query,type}'='expense' and ${spendingSql("r.")} or options.value#>>'{query,type}'='aside' and r.direction='out' and not ${spendingSql("r.")})

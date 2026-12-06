@@ -9,14 +9,14 @@ import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
 import { ADD_FROM_ACTIVITY, AddPayment, PaymentForm, type PaymentChanges, type PaymentStart } from "@/app/components/add-payment";
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { useCategoryLook } from "@/app/components/category-catalog";
-import { toneStyle } from "@/app/components/category-look";
+import { toneStyle, type CategoryLook } from "@/app/components/category-look";
 import { announceLedgerChange } from "@/app/components/ledger-events";
 import { brief, dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { BusyLabel, Spinner } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
-import { dayNet, type LedgerRow } from "@/lib/finance/analytics";
+import { dayNet, type ActivityRow, type LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
 import type { ActivityShow } from "@/lib/web/activity-handoff";
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
@@ -25,7 +25,7 @@ import { askHref, LoggedToast, SavedToast, LogOption, matchCount, useSearchLog }
 import "./activity.css";
 
 type Query = { type: ActivityShow; categories: string[]; paid: string[]; search: string };
-type List = { rows: LedgerRow[]; total: number; nextCursor: string | null };
+type List = { rows: ActivityRow[]; total: number; nextCursor: string | null };
 /** One month's money in and out, in minor units, keyed "YYYY-MM". */
 export type ActivityMonth = { month: string; income: number; spent: number; aside?: number };
 /** Spending by category for each month, biggest first, keyed "YYYY-MM". */
@@ -35,8 +35,14 @@ const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
 /** The kinds of payment the Show chips narrow to, after All. */
 const SHOWN = [["expense", "Spending"], ["aside", "Savings & investments"], ["income", "Income"]] as const satisfies readonly (readonly [ActivityShow, string])[];
 /** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
-const editable = (row: LedgerRow) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
-const method = (row: LedgerRow) => row.paymentMethod.trim() || "Manual / cash";
+const editable = (row: ActivityRow): row is LedgerRow => row.type !== "transfer" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
+const method = (row: ActivityRow) => row.paymentMethod.trim() || "Manual / cash";
+/** Money moved between the person's own accounts: the purple tile with Chat's "Money moved" transfer icon. */
+const TRANSFER_LOOK: CategoryLook = { tone: "invest", icon: "transfer" };
+const BETWEEN_ACCOUNTS = "Between accounts transfer";
+const lookOf = (categoryLook: ReturnType<typeof useCategoryLook>, row: ActivityRow) => row.type === "transfer" ? TRANSFER_LOOK : categoryLook(row.category, row.type);
+/** Income is green; a transfer is grey, as it's neither money in nor out. */
+const amountClass = (base: string, row: ActivityRow) => `${base}${row.type === "income" ? " in" : row.type === "transfer" ? " moved" : ""}`;
 
 /** A payment row as it reads after a saved edit, so the list changes before it reloads. */
 export function editedRow(row: LedgerRow, changes: { transactionType?: string; amount: string; description?: string; category?: string; date?: string; paymentMethod?: string }): LedgerRow {
@@ -52,8 +58,8 @@ export function editedRow(row: LedgerRow, changes: { transactionType?: string; a
     paymentMethod: changes.paymentMethod ?? row.paymentMethod,
   };
 }
-/** Money put aside carries no sign, as on Home: it isn't money spent. */
-const signedRow = (row: LedgerRow) => isPutAside(row) ? money(row.minor, row.currency) : signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
+/** Money put aside or moved between their own accounts carries no sign, as on Home: it isn't money spent. */
+const signedRow = (row: ActivityRow) => isPutAside(row) || row.type === "transfer" ? money(row.minor, row.currency) : signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
@@ -115,7 +121,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [filtering, setFiltering] = useState(false);
-  const [open, setOpen] = useState<LedgerRow | null>(null);
+  const [open, setOpen] = useState<ActivityRow | null>(null);
   const [editing, setEditing] = useState<LedgerRow | null>(null);
   const categories = useMemo(() => firstPage.categories, [firstPage.categories]);
   const methods = useMemo(() => firstPage.methods ?? [], [firstPage.methods]);
@@ -245,7 +251,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
         />
         <div ref={sentinel} />
         {toast}
-        {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
+        {open ? <Detail row={open} today={today} web={false} onClose={() => setOpen(null)} onEdit={setEditing} onDeleted={() => changed()} /> : null}
         {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
       </div>
     );
@@ -341,7 +347,7 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
 
       {web ? null : filters}
       {toast}
-      {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={() => setEditing(open)} onDeleted={() => changed()} /> : null}
+      {open && !(web && editing) ? <Detail row={open} today={today} web={web} onClose={() => setOpen(null)} onEdit={setEditing} onDeleted={() => changed()} /> : null}
       {editing ? <Edit row={editing} today={today} categories={categories} methods={methods} onClose={() => setEditing(null)} onSaved={changed} /> : null}
     </div>
   );
@@ -357,8 +363,8 @@ function MonthSwitch({ month, first, last, onChange }: { month: string; first: s
   );
 }
 
-function groupDays(rows: LedgerRow[]) {
-  const days: { date: string; rows: LedgerRow[] }[] = [];
+function groupDays(rows: ActivityRow[]) {
+  const days: { date: string; rows: ActivityRow[] }[] = [];
   for (const row of rows) {
     const last = days.at(-1);
     const day = last?.date === row.date ? last : (days.push({ date: row.date, rows: [] }), days.at(-1)!);
@@ -368,7 +374,7 @@ function groupDays(rows: LedgerRow[]) {
 }
 
 /** The web table: one card, a header row, then each day's payments under its date. */
-function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: string; currency: string; onOpen: (row: LedgerRow) => void }) {
+function Table({ rows, today, currency, onOpen }: { rows: ActivityRow[]; today: string; currency: string; onOpen: (row: ActivityRow) => void }) {
   const categoryLook = useCategoryLook();
   return (
     <div className="table">
@@ -380,14 +386,14 @@ function Table({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: st
             <header><h3>{name === "Today" || name === "Yesterday" ? `${name} · ${shortDate(day.date)}` : name}</h3><span>Total {signed(day.net >= 0 ? "+" : "−", brief(Math.abs(day.net), currency))}</span></header>
             <ul>
               {day.rows.map((row) => {
-                const look = categoryLook(row.category, row.type);
+                const look = lookOf(categoryLook, row);
                 return (
                   <li key={row.id}>
                     <button type="button" className="trow" onClick={() => onOpen(row)}>
                       <span className="c-what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span>
-                      <span className="c-cat">{row.category}</span>
+                      <span className="c-cat">{row.type === "transfer" ? BETWEEN_ACCOUNTS : row.category}</span>
                       <span className="c-date">{shortDate(row.date)}</span>
-                      <span className={`c-amt${row.type === "income" ? " in" : ""}`}>{isPutAside(row) ? <span className="not-spending">Not spending</span> : null}{signedRow(row)}</span>
+                      <span className={amountClass("c-amt", row)}>{isPutAside(row) ? <span className="not-spending">Not spending</span> : null}{signedRow(row)}</span>
                     </button>
                   </li>
                 );
@@ -429,7 +435,7 @@ function Side({ month, current, totals, where, currency }: { month: string; curr
   );
 }
 
-function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: string; currency: string; onOpen: (row: LedgerRow) => void }) {
+function Days({ rows, today, currency, onOpen }: { rows: ActivityRow[]; today: string; currency: string; onOpen: (row: ActivityRow) => void }) {
   const days = groupDays(rows);
   return (
     <>
@@ -456,16 +462,16 @@ function Days({ rows, today, currency, onOpen }: { rows: LedgerRow[]; today: str
   );
 }
 
-function Row({ row, sub, onOpen, title }: { row: LedgerRow; sub: string; onOpen: (row: LedgerRow) => void; title?: ReactNode }) {
+function Row({ row, sub, onOpen, title }: { row: ActivityRow; sub: string; onOpen: (row: ActivityRow) => void; title?: ReactNode }) {
   const categoryLook = useCategoryLook();
-  const look = categoryLook(row.category, row.type);
+  const look = lookOf(categoryLook, row);
   return (
     <button type="button" className="row" onClick={() => onOpen(row)}>
       <span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
-      <span className="what"><b>{title ?? (row.description || row.category)}</b><small>{sub}</small></span>
+      <span className="what"><b>{title ?? (row.description || row.category)}</b><small>{row.type === "transfer" ? BETWEEN_ACCOUNTS : sub}</small></span>
       {isPutAside(row)
         ? <span className="amt saved">{signedRow(row)}<small>Not spending</small></span>
-        : <span className={`amt${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</span>}
+        : <span className={amountClass("amt", row)}>{signedRow(row)}</span>}
     </button>
   );
 }
@@ -476,7 +482,7 @@ function Highlight({ text, term }: { text: string; term: string }) {
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
 }
 
-function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log, problem }: { query: Query; list: List; busy: boolean; today: string; onSearch: (value: string) => void; onCancel: () => void; onOpen: (row: LedgerRow) => void; log: ReactNode; problem: string }) {
+function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log, problem }: { query: Query; list: List; busy: boolean; today: string; onSearch: (value: string) => void; onCancel: () => void; onOpen: (row: ActivityRow) => void; log: ReactNode; problem: string }) {
   const term = query.search.trim();
   const total = dayNet(list.rows);
   const currency = list.rows[0]?.currency ?? "";
@@ -518,7 +524,7 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log,
 }
 
 /** The web search: type in the bar and matches drop down under it, leaving the list behind as it was. */
-function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query; today: string; currency: string; onOpen: (row: LedgerRow) => void; onChanged: () => void }) {
+function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query; today: string; currency: string; onOpen: (row: ActivityRow) => void; onChanged: () => void }) {
   const categoryLook = useCategoryLook();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -559,13 +565,13 @@ function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query
           {list?.rows.length ? (
             <ul>
               {list.rows.map((row) => {
-                const look = categoryLook(row.category, row.type);
+                const look = lookOf(categoryLook, row);
                 return (
                   <li key={row.id}>
                     <button type="button" className="hit" onClick={() => { setOpen(false); onOpen(row); }}>
                       <span className="tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
-                      <span className="what"><b><Highlight text={row.description || row.category} term={term} /></b><small>{row.category} · {dayName(row.date, today)}</small></span>
-                      {isPutAside(row) ? <span className="amt saved">{signedRow(row)}<small>Not spending</small></span> : <span className="amt">{signedRow(row)}</span>}
+                      <span className="what"><b><Highlight text={row.description || row.category} term={term} /></b><small>{row.type === "transfer" ? BETWEEN_ACCOUNTS : `${row.category} · ${dayName(row.date, today)}`}</small></span>
+                      {isPutAside(row) ? <span className="amt saved">{signedRow(row)}<small>Not spending</small></span> : <span className={amountClass("amt", row)}>{signedRow(row)}</span>}
                     </button>
                   </li>
                 );
@@ -652,9 +658,10 @@ export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; b
   );
 }
 
-export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: LedgerRow; today: string; web: boolean; onClose: () => void; onEdit: () => void; onDeleted: () => void }) {
+/** Logged payments open to edit; bank, accounting and transfer rows open read-only. */
+export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: ActivityRow; today: string; web: boolean; onClose: () => void; onEdit: (row: LedgerRow) => void; onDeleted: () => void }) {
   const categoryLook = useCategoryLook();
-  const look = categoryLook(row.category, row.type);
+  const look = lookOf(categoryLook, row);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -668,7 +675,11 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: L
     if (response?.ok && body?.ok) { announceLedgerChange(); onDeleted(); }
     else setError(body?.text || "That payment couldn’t be removed.");
   };
-  const lines: [string, ReactNode][] = [
+  const lines: [string, ReactNode][] = row.type === "transfer" ? [
+    ["From", row.from],
+    ["To", row.to],
+    ["When", dayName(row.date, today)],
+  ] : [
     ["Category", <><span className="mini" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>{row.category}</>],
     ["Paid with", method(row)],
     ["When", dayName(row.date, today)],
@@ -678,22 +689,22 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: L
     // On the web a click beside the panel closes it; on a phone it fills the screen, so only Back and Escape do.
     <Page label={row.description || row.category} className="drawer" onClose={web ? onClose : undefined} onEscape={onClose}>
       <div className="top">
-        <h2 className="w-only">Payment</h2>
+        <h2 className="w-only">{row.type === "transfer" ? "Transfer" : "Payment"}</h2>
         <button type="button" className="round m-only" aria-label="Back" onClick={onClose}><Icon name="caret-left" /></button>
-        {canEdit ? <button type="button" className="pill" onClick={onEdit}>Edit</button> : null}
+        {canEdit ? <button type="button" className="pill" onClick={() => onEdit(row)}>Edit</button> : null}
         <button type="button" className="round close w-only" aria-label="Close" onClick={onClose}><Icon name="x" /></button>
       </div>
       <div className="hero">
         <span className="big-tile" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span>
         <h2>{row.description || row.category}</h2>
-        <p className={`amount${row.type === "income" ? " in" : ""}`}>{signedRow(row)}</p>
+        <p className={amountClass("amount", row)}>{signedRow(row)}</p>
         {isPutAside(row) ? <span className="not-spending">Not spending</span> : null}
         <p className="when">{dayName(row.date, today)}</p>
       </div>
       <ul className="card list">
         {lines.map(([label, value]) => (
           <li key={label}>
-            {canEdit ? <button type="button" onClick={onEdit}><span>{label}</span><em>{value}</em><Icon name="caret-right" /></button> : <div><span>{label}</span><em>{value}</em></div>}
+            {canEdit ? <button type="button" onClick={() => onEdit(row)}><span>{label}</span><em>{value}</em><Icon name="caret-right" /></button> : <div><span>{label}</span><em>{value}</em></div>}
           </li>
         ))}
       </ul>

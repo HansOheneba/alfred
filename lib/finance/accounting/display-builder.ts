@@ -5,8 +5,8 @@ import { ACCOUNTING_DISPLAY_DEFINITION, ACCOUNTING_DISPLAY_LIMITS, ACCOUNTING_DI
 
 /** Build once from the complete canonical source result, never from a prior derived projection. */
 export function buildAccountingDisplayModel(result: AccountingResult): AccountingDisplayModel {
-  const accounts = buildAccountsModel(result), ledger = { rows: buildDurableLedgerRows(result) };
-  const rows = [...accounts.rows, ...ledger.rows];
+  const accounts = buildAccountsModel(result), ledgerRows = buildDurableLedgerRows(result), ledger = { rows: ledgerRows.filter(row => row.direction !== "transfer") };
+  const rows = [...accounts.rows, ...ledgerRows];
   const rowCounts = { movement: 0, snapshot: 0, transfer: 0, settlement: 0, return: 0, evidence: 0, ledger: 0 };
   for (const row of rows) rowCounts[row.kind]++;
   const model: AccountingDisplayModel = { definition: ACCOUNTING_DISPLAY_DEFINITION, manifest: { kind: "accounting-display", projectorVersion: ACCOUNTING_DISPLAY_VERSION,

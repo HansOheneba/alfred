@@ -6,6 +6,7 @@ import { inRows, presetRange, toLedgerRows, type LedgerRow } from "@/lib/finance
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
 import { loadAccountingReadModel, type AccountingResult } from "@/lib/finance/accounting/persisted-store";
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
+import { transferRows } from "@/lib/finance/accounting/transfer-rows";
 import { zonedYmd } from "@/lib/finance/dates";
 import { loadLedgerSnapshot } from "./ledger";
 import { readDurableTracked } from "./durable-tracked";
@@ -63,15 +64,18 @@ export function overviewTransactionPage(profile: UserProfile, accounting: Accoun
     offset = value.offset;
   }
   const range = presetRange(query.preset, today, rows.filter(row => row.currency === profile.currency));
-  // Keep the established expense/income stable tie ordering of the Overview table.
-  const candidates = [...inRows(rows, range, profile.currency, "expense"), ...inRows(rows, range, profile.currency, "income")];
+  // Keep the established expense/income stable tie ordering of the Overview table. Transfers between
+  // the person's own accounts are listed too, but are never part of `rows`, so no total takes them.
+  const money = [...inRows(rows, range, profile.currency, "expense"), ...inRows(rows, range, profile.currency, "income")];
+  const candidates = [...money, ...inRows(transferRows(accounting.bankMessages, accounting.state), range, profile.currency)];
   const filtered = filterOverviewTransactions(candidates, { ...query.filters, category: query.category ?? query.filters.category }, query);
   if (offset > filtered.length) throw new OverviewChanged();
   const page = filtered.slice(offset, offset + OVERVIEW_PAGE_SIZE);
+  const receipts = new Map(withLedgerReceipts(page.filter(row => row.type !== "transfer"), accounting.state, profile.profileId).map(row => [row.id, row]));
   return {
-    rows: withLedgerReceipts(page, accounting.state, profile.profileId), total: filtered.length, version, queryKey,
-    categories: [...new Set(candidates.map(row => row.category))].sort(),
-    methods: [...new Set(candidates.map(paymentLabel))].sort(),
+    rows: page.map(row => row.type === "transfer" ? row : receipts.get(row.id)!), total: filtered.length, version, queryKey,
+    categories: [...new Set(money.map(row => row.category))].sort(),
+    methods: [...new Set(money.map(paymentLabel))].sort(),
     nextCursor: offset + page.length < filtered.length ? Buffer.from(JSON.stringify({ offset: offset + page.length, version, queryHash })).toString("base64url") : null,
   };
 }

@@ -12,7 +12,7 @@ const scope = (alias: string) => `${alias}.owner_id=$1::uuid and ${alias}.defini
 export const DURABLE_TRACKED_SQL = `with ${DURABLE_FRESH_CTE},
  own as materialized (
    select r.date,r.category,r.direction,r.amount_minor from alfred_display.rows r cross join fresh
-   where fresh.publication is not null and ${scope("r")} and r.kind='ledger' and r.currency=$3::text
+   where fresh.publication is not null and ${scope("r")} and r.kind='ledger' and r.direction in ('in','out') and r.currency=$3::text
  )
  select case when fresh.publication is null then null else jsonb_build_object(
    'token',fresh.publication->>'token','manifest',fresh.publication->'manifest','data',jsonb_build_object(

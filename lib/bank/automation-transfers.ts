@@ -1,5 +1,5 @@
 import type { BankMessage, BankStore, TransferRoute } from "./store";
-import { accountOf, sourceName } from "./parse";
+import { accountOf } from "./parse";
 import { classifyPayee } from "./payees";
 import { learnable, titleCase } from "./ingest";
 import { pairable, positiveOwnTransferEvidence, sameMoney, withinWindow } from "./own-transfers";
@@ -105,13 +105,6 @@ export function namesInPair(pair: AutomationPair): string[] {
     .map((name) => name.trim().replace(/\s+/g, " "))
     .filter((name) => looksLikePersonName(name) && learnable(name) && classifyPayee(name).kind === "person")
     .map(titleCase);
-}
-
-/** How Chat names a place: the bank or wallet, or for a sender Alfred has no rules for, who it was. */
-export function placeName(source: string, counterparty?: string | null): string {
-  const name = counterparty?.trim().replace(/\s+/g, " ") ?? "";
-  if (source !== "other" || !name) return sourceName(source);
-  return name === name.toUpperCase() ? titleCase(name) : name;
 }
 
 /** How Chat names the two places: "from Absa to MoMo", or "between your Absa accounts". */

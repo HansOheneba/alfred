@@ -1,4 +1,4 @@
-import type { LedgerRow } from "../analytics";
+import type { ActivityRow } from "../analytics";
 import type { AccountsModelManifest } from "./accounts-model";
 
 export const ACCOUNTING_DISPLAY_DEFINITION = "accounting-display-v1";
@@ -15,7 +15,8 @@ export type DurableModelRow = {
   needsAttention?: boolean; groupKey?: string | null; relationId?: string | null;
   payload: unknown;
 };
-export type DurableLedgerPayload = LedgerRow & { transactionOrdinal: number; descriptionKey: string; descriptionLabel: string; descriptionSearch: string; categorySearch: string; paymentLabel: string; merchantKey:string;merchantLabelRank:number;renewalGroup?: { id: string; name: string; nameKey: string } | null };
+export type DurableLedgerPayload = ActivityRow & { transactionOrdinal: number; descriptionKey: string; descriptionLabel: string; descriptionSearch: string; categorySearch: string; paymentLabel: string; merchantKey:string;merchantLabelRank:number;renewalGroup?: { id: string; name: string; nameKey: string } | null };
+/** Counts money rows only: a transfer between the person's own accounts is listed, never counted. */
 export type DurableLedgerManifest = { count: number; earliestDate: string | null; currencies: string[] };
 export type AccountingDisplayManifest = {
   kind: "accounting-display"; projectorVersion: typeof ACCOUNTING_DISPLAY_VERSION;

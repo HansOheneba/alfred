@@ -7,3 +7,10 @@ const SOURCE_NAMES: Record<string, string> = { momo: "MoMo", gcb: "GCB card", ab
 export function sourceName(source: BankSource): string {
   return SOURCE_NAMES[source] ?? source.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
+
+/** How Chat and Activity name a place: the bank or wallet, or for a sender Alfred has no rules for, who it was. */
+export function placeName(source: string, counterparty?: string | null): string {
+  const name = counterparty?.trim().replace(/\s+/g, " ") ?? "";
+  if (source !== "other" || !name) return sourceName(source);
+  return name === name.toUpperCase() ? name.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) : name;
+}

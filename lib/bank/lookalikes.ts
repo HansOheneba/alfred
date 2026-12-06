@@ -1,7 +1,8 @@
 import { formatAmount } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import type { InlineButton } from "@/lib/telegram/client";
-import { movedBetween, placeName, railNamed, routeOf } from "./automation-transfers";
+import { movedBetween, railNamed, routeOf } from "./automation-transfers";
+import { placeName } from "./source-name";
 import { pairable, sameMoney } from "./own-transfers";
 import type { BankMessage, BankStore, TransferRoute } from "./store";
 
