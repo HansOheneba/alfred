@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"] } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"]; notice?: ChatMessageRecord["notice"] } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -36,6 +36,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
     ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
     ...(row.meta?.moved ? { moved: row.meta.moved } : {}),
+    ...(row.meta?.notice ? { notice: row.meta.notice } : {}),
   };
 }
 

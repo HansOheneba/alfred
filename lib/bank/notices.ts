@@ -10,7 +10,7 @@ import { transferMention } from "./transfer-mention";
 import { movedBetween, placeName } from "./automation-transfers";
 import { createSupabaseBankStore, sentAmount } from "./store";
 import { findLookalike, lookalikeQuestion } from "./lookalikes";
-import type { MovedCard } from "@/lib/accounts/messages";
+import type { MovedCard, PaymentNotice } from "@/lib/accounts/messages";
 
 /** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
 const LOGGED_AUTOMATICALLY = new Set(["Money in", "Money out"]);
@@ -22,6 +22,14 @@ export type MentionCandidate = Pick<BankMessage,
 export type TransferPartner = {id:string;source:string;amount:string;fee:string;counterparty?:string};
 export type PaymentMention = {clientId:string;body:string;intent:"automation:incoming-payment"|"automation:outgoing-payment";ledgerChanged:boolean;requiresPurpose:boolean;moved?:MovedCard};
 export const MENTION_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** What a payment notice in Chat shows about the text: its source, when, which way, how much and with whom. */
+export function noticeOf(message:{source?:string;direction:'in'|'out';kind?:string;amount:string;currency:string;fee?:string|null;counterparty:string|null;occurredAt:string}):PaymentNotice {
+  const name=message.counterparty?.trim().replace(/\s+/g,' ')??'';
+  return {source:message.source??'other',direction:message.direction==='in'?'in':'out',amount:message.amount,currency:message.currency,
+    party:name?(name===name.toUpperCase()?placeName('other',name):name):null,at:message.occurredAt,
+    ...(message.fee&&toMinor(message.fee)>0?{fee:message.fee}:{}),...(message.kind==='card_hold'?{hold:true as const}:{})};
+}
 
 export function incomingPaymentMention(message:MentionCandidate):PaymentMention|null {
   if (!['mac','shortcut'].includes(message.channel) || message.direction !== 'in' ||
@@ -205,6 +213,10 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
           'transactionId',t.transaction_id::text,'item',t.description,'amount',t.amount::text,'currency',t.currency,'category',t.category,'date',t.transaction_date::text)))
         from public.transactions t where m.owner_id=$1::uuid and m.client_id=$2 and t.owner_id=$1::uuid and t.transaction_id=$3::uuid and t.status='active'`,
         [ownerId,mention.clientId,candidate.transactionId]).catch(()=>undefined);
+    // Every automatic payment shows as a notice in Chat, with where the text came from and when.
+    if(written)
+      await query(settings,`update public.messages set meta=coalesce(meta,'{}'::jsonb)||jsonb_build_object('notice',$3::jsonb) where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
+        [ownerId,mention.clientId,JSON.stringify(noticeOf(candidate))]).catch(()=>undefined);
     // Both sides of a transfer show as one card in Chat.
     if(written&&mention.moved)
       await query(settings,`update public.messages set meta=coalesce(meta,'{}'::jsonb)||jsonb_build_object('moved',$3::jsonb) where owner_id=$1::uuid and client_id=$2 and role='assistant'`,

@@ -11,7 +11,7 @@ import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loadin
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { MilestoneCard } from "@/app/chat/milestone-card";
-import { MovedCard } from "@/app/chat/moved-card";
+import { NoticeCard } from "@/app/chat/notice-card";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -71,6 +71,7 @@ type ServerMessage = {
   teamAnnouncement?: ThreadMessage["teamAnnouncement"];
   setupGuide?: ThreadMessage["setupGuide"];
   moved?: ThreadMessage["moved"];
+  notice?: ThreadMessage["notice"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -534,7 +535,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"] } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"]; notice?: ChatMessageRecord["notice"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -564,6 +565,7 @@ export function ChatPanel({
             ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
             ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
             ...(row.meta?.moved ? { moved: row.meta.moved } : {}),
+            ...(row.meta?.notice ? { notice: row.meta.notice } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -863,6 +865,11 @@ export function ChatPanel({
                 messageDay(message.createdAt) && messageDay(message.createdAt) !== messageDay(visibleMessages[index - 1]?.createdAt ?? "") ? <div key={`day:${threadKey(message)}`} className="alfred-production-chat-day"><span suppressHydrationWarning>{dayName(messageDay(message.createdAt), today)}</span></div> : null,
                 message.milestone ? (
                   revealing && justArrived(message.createdAt) ? null : <article key={threadKey(message)} className="alfred-production-chat-milestone"><MilestoneCard note={message.milestone} fresh={justArrived(message.createdAt)} /></article>
+                ) : message.role === "assistant" && (message.notice || message.moved) ? (
+                  // A payment read from a text is a notice: no Alfred mark, full width, with its question and answers inside.
+                  <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
+                    <NoticeCard message={message}>{!(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}</NoticeCard>
+                  </article>
                 ) : message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
@@ -873,8 +880,6 @@ export function ChatPanel({
                     ) : message.announcement ? (
                       // A feature announcement is one card: Alfred's words, the picture and the answers together.
                       <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
-                    ) : message.moved ? (
-                      <MovedCard card={message.moved} />
                     ) : message.setupGuide ? (
                       <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
@@ -1200,6 +1205,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.moved ? { moved: message.moved } : {}),
+    ...(message.notice ? { notice: message.notice } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };

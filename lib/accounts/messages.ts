@@ -49,7 +49,12 @@ export type ChatMessageRecord = {
   setupGuide?: SetupGuide;
   /** Money moved between two of the person's own accounts, shown as one card. */
   moved?: MovedCard;
+  /** A payment read from a bank or mobile money text, shown as a notice instead of a message from Alfred. */
+  notice?: PaymentNotice;
 };
+
+/** Where the text came from, when the money moved, which way and with whom. */
+export type PaymentNotice = { source: string; direction: "in" | "out"; amount: string; currency: string; party: string | null; at: string; fee?: string; hold?: true };
 
 /** Where the money left and where it arrived, with the sender's fee when there was one. */
 export type MovedCard = { amount: string; currency: string; from: { name: string; source: string }; to: { name: string; source: string }; fee?: string };

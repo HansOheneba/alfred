@@ -54,6 +54,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.moved ? { moved: message.moved } : {}),
+    ...(message.notice ? { notice: message.notice } : {}),
   };
 }
 

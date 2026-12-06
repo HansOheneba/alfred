@@ -89,6 +89,7 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
   announcement: (id, text) => `[Something new card: ${id}] ${text}`,
   setupGuide: (guide, text) => `[Automated logging setup card, step ${guide.step}] ${text}`,
   moved: (_, text) => `[Transfer card] ${text}`,
+  notice: (notice, text) => `[Payment notice from a ${notice.source} text, ${notice.direction === "in" ? "money in" : "money out"}] ${text}`,
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 

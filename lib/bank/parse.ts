@@ -2,15 +2,9 @@ import { createHash } from "node:crypto";
 
 import { canonicalizeAmount } from "@/lib/finance/money";
 
-/** Where a text came from: a known provider, or a short slug for a bank read by the model ("ecobank"). */
-export type BankSource = "momo" | "gcb" | "absa" | "hubtel" | "other" | (string & {});
+import type { BankSource } from "./source-name";
 
-const SOURCE_NAMES: Record<string, string> = { momo: "MoMo", gcb: "GCB card", absa: "Absa", hubtel: "Hubtel", other: "Bank" };
-
-/** How a source is named to the person: "MoMo", "Absa", "Ecobank". */
-export function sourceName(source: BankSource): string {
-  return SOURCE_NAMES[source] ?? source.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-}
+export { sourceName, type BankSource } from "./source-name";
 
 /** One money movement read from an SMS. Amounts are canonical "123.45" strings. */
 export type ParsedBankMessage = {
