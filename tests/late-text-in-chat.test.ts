@@ -1,6 +1,7 @@
 // Telling Alfred an automation alert wasn't a real payment, and answering its question with an amount.
 import { describe, expect, it, vi } from "vitest";
 
+import { chatChoiceSchema } from "@/lib/accounts/chat-request";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import type { InterpretRequest } from "@/lib/ai/model";
 import { disputesPayment } from "@/lib/bank/notice-policy";
@@ -127,6 +128,8 @@ describe("a text that may repeat an earlier one", () => {
     expect(question.text).toMatch(/^Is this the same payment as the GH₵25\.00 to AKUA SAMPLE at \d{1,2}:\d{2} [ap]m\?$/);
     const choices = await openChoices(state.owner, state.deps, notice);
     expect(choices.flat().map((item) => item.label)).toEqual(["Same one", "Separate payment"]);
+    // The web app sends what it is offered: every button must pass its check.
+    for (const item of choices.flat()) expect(chatChoiceSchema.safeParse({ choice: item.choice, clientId: "6f1b2c3d-4444-4444-8444-000000000009" }).success).toBe(true);
     const reply = await handleProfileTurn(state.owner, { choice: choices[0][0].choice!, clientId: "same" }, state.deps);
     expect(reply.text).toBe("Got it. The GH₵25.00 is only counted once.");
     expect(state.interpret).not.toHaveBeenCalled();
@@ -150,6 +153,22 @@ describe("a text that may repeat an earlier one", () => {
     expect(locked).toEqual([state.owner.profileId]);
     expect(writes.length).toBeGreaterThan(0);
     expect(writes.every(Boolean)).toBe(true);
+  });
+
+  it("never asks about two texts from one provider with different transaction IDs", async () => {
+    const state = setup();
+    const sent = async (minutesAgo: number, id: string) => {
+      const message = (await state.bank.insertMessage({
+        ownerId: state.owner.profileId, source: "momo", channel: "shortcut", externalId: id, direction: "in", kind: "payment",
+        amount: "1.00", fee: "0.00", currency: "GHS", counterparty: "Credit.Inv", balance: null,
+        occurredAt: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(), status: "recorded", raw: "Fictional alert", textHash: id,
+      }))!;
+      await state.bank.updateMessage(state.owner.profileId, message.id, { transactionId: `7a1b2c3d-6666-4666-8666-00000000000${minutesAgo === 60 ? 1 : 2}` });
+      return message;
+    };
+    await sent(60, "95445003308");
+    const late = await sent(1, "95448152230");
+    expect(await findLookalike(state.bank, state.owner.profileId, late.id)).toBeNull();
   });
 
   it("changes nothing for Separate payment", async () => {
