@@ -205,6 +205,8 @@
 .team-invite input::placeholder { color: var(--faint); }
 .team-invite input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .team-invite > .team-error { flex-basis: 100%; }
+.team-invite > .team-sent { flex-basis: 100%; font-size: 12px; line-height: 16px; color: var(--muted); }
+.team-invite > .team-sent:empty { display: none; }
 .team-themeSwitch { align-self: flex-start; }
 .team-signOut { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 20px; color: var(--danger); font-weight: 510; text-align: left; transition: background var(--dur-fast); }
 .team-signOut:hover { background: var(--surface-2); }
