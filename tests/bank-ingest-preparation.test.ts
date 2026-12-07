@@ -45,6 +45,24 @@ describe("bank parsing finishes before transactional disposition", () => {
     expect(bank.messages).toEqual([]); expect(await ledger.listTransactions(owner.profileId)).toEqual([]);
   });
 
+  it.each([
+    "Hubtel: Your Hubtel wallet balance is GHS 6,719.65. Thank you for using Hubtel.",
+    "Get GHS 5 bonus on your next top-up via https://hubtel.com/app",
+    "Y'ello! Buy a GHS 10 bundle today and get 2GB free.",
+  ])("never asks the model about a provider's own text the phone sent with no sender: %s", async (notice) => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    expect(await prepareBankText(deps, owner, notice, { channel: "shortcut" })).toEqual({ parsed: [], readBy: "rules" });
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("still asks the model about an unfamiliar bank's text that pays Hubtel or MTN", async () => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn(async () => []);
+    await prepareBankText(deps, owner, "FictionalBank: GHS 20.00 paid to HUBTEL MTN AIRTIME from acct **12. Bal GHS 80.00", { channel: "shortcut" });
+    expect(deps.readUnknown).toHaveBeenCalledOnce();
+  });
+
   it("retains deterministic known-provider parsing without an external reader", async () => {
     const { deps, insert } = dependencies();
     deps.readUnknown = vi.fn();

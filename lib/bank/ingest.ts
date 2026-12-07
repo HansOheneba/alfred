@@ -1,4 +1,4 @@
-import { accountOf, isDeclined, isOwnName, isPayeeConfirmation, namedAccountSuffixes, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, isPayeeConfirmation, namedAccountSuffixes, paidVia, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
@@ -186,7 +186,10 @@ export async function prepareBankText(
   if (isDeclined(text)) return { parsed: [], readBy: "rules" };
   const now = options.receivedAt ?? deps.now;
   // Texts from MoMo, GCB and Hubtel that the rules skipped are notices, not payments.
-  const knownSender = /gcb|hubtel|momo|mobile ?money|\bmtn\b/i.test(options.sender ?? "");
+  // The iPhone shortcut sends no sender, so a text that speaks as Hubtel ("your Hubtel wallet", "via Hubtel") or MTN
+  // ("Y'ello") counts as theirs too. A bank text that merely pays Hubtel or MTN still goes to the model.
+  const knownSender = /gcb|hubtel|momo|mobile ?money|\bmtn\b/i.test(options.sender ?? "") ||
+    /\byour hubtel wallet\b|\bvia\s+(?:https?:\/\/)?(?:www\.)?hubtel\b|^\s*Y'?ello\b/i.test(text);
   // Forwarded texts can be from anyone, so outside MoMo and GCB the model decides what's a payment, not
   // the loose "GHS plus a money word" rule, which would take "I've sent you GHS 50" from a friend.
   const modelReads = Boolean(deps.readUnknown) && !knownSender && options.channel !== "screenshot";
@@ -557,17 +560,22 @@ const PAYEE_JOIN_MS = 5 * 60_000;
  */
 async function joinPayeeConfirmation(deps: IngestDeps, profile: UserProfile, stored: BankMessage): Promise<Omit<IngestOutcome, "feeRecorded"> | null> {
   const confirmation = isPayeeConfirmation(stored.raw);
-  const bankDebit = (item: BankMessage) => item.source !== "other" && !isPayeeConfirmation(item.raw) && statesTime(item.raw);
-  if (stored.direction !== "out" || !(confirmation || bankDebit(stored))) return null;
+  const accountText = (item: BankMessage) => item.source !== "other" && !isPayeeConfirmation(item.raw);
+  // A receipt that names the app it was paid through ("via Hubtel") joins that app's debit, which states no time
+  // of its own: both texts arrive as the purchase happens. Any other bank text must say when the money moved.
+  const throughApp = (debit: BankMessage, payee: BankMessage) => paidVia(payee.raw) === debit.source;
+  const bankDebit = (debit: BankMessage, payee: BankMessage) => accountText(debit) && (statesTime(debit.raw) || throughApp(debit, payee));
+  if (stored.direction !== "out" || !(confirmation || accountText(stored))) return null;
   const at = Date.parse(stored.occurredAt);
   const around = await deps.bank.listBetween(profile.profileId, new Date(at - PAYEE_JOIN_MS).toISOString(), new Date(at + PAYEE_JOIN_MS).toISOString());
   const claimed = new Set(around.filter((item) => item.status === "matched" && item.transactionId).map((item) => item.transactionId));
   // A bank text that names someone must name the same payee.
-  const samePayee = (debit: BankMessage, payee: BankMessage) => !debit.counterparty.trim() || payeeKey(debit.counterparty).includes(payeeKey(payee.counterparty));
+  // The app's own debit names only its wallet, never the seller.
+  const samePayee = (debit: BankMessage, payee: BankMessage) => !debit.counterparty.trim() || throughApp(debit, payee) || payeeKey(debit.counterparty).includes(payeeKey(payee.counterparty));
   const candidates = around.filter((item) =>
     item.id !== stored.id && item.direction === "out" && item.kind === "payment" && (item.status === "needs_label" || item.status === "recorded") &&
     item.currency === stored.currency && Number(item.amount) === Number(stored.amount) && !(item.transactionId && claimed.has(item.transactionId)) &&
-    (confirmation ? bankDebit(item) && samePayee(item, stored) : isPayeeConfirmation(item.raw) && samePayee(stored, item)));
+    (confirmation ? bankDebit(item, stored) && samePayee(item, stored) : isPayeeConfirmation(item.raw) && bankDebit(stored, item) && samePayee(stored, item)));
   if (candidates.length !== 1) return null;
   const [other] = candidates;
 

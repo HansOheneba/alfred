@@ -167,9 +167,20 @@ const PAYEE_PAYMENT = new RegExp(
   "i",
 );
 
+/**
+ * A seller's receipt for something bought through a payment app: "You have received GHS 1.00 Airtime purchased at
+ * MTN via https://hubtel.com/app". Despite "received", it is money out: the person received airtime, and paid for it.
+ */
+const APP_PURCHASE = new RegExp(`^\\s*You have received (?:GHS|GHC|GH₵)\\s*${MONEY}\\s+(.{1,40}?)\\s+purchased at\\s+(.+?)\\s+via\\b`, "i");
+
 /** A payee's own confirmation of a payment, which names no account. */
 export function isPayeeConfirmation(raw: string): boolean {
-  return PAYEE_PAYMENT.test(clean(raw));
+  return PAYEE_PAYMENT.test(clean(raw)) || APP_PURCHASE.test(clean(raw));
+}
+
+/** The app a receipt says the payment went through ("via https://hubtel.com/app"), whose own debit names no time. */
+export function paidVia(raw: string): BankSource | null {
+  return /\bvia\s+(?:https?:\/\/)?(?:www\.)?hubtel\b/i.test(raw) ? "hubtel" : null;
 }
 
 /** True when a text says when the money moved, like Absa's "as of 06 Dec 2026 22:54", not just when it arrived. */
@@ -307,6 +318,13 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     const amount = amountOf(payee[3]);
     if (!amount) return null;
     return { source: "other", externalId, direction: /received/i.test(payee[2]) ? "in" : "out", amount, fee: feeOf(text), counterparty: clean(payee[1]).slice(0, 120), reference: "", balance: null, raw: text };
+  }
+
+  const purchase = text.match(APP_PURCHASE);
+  if (purchase) {
+    const amount = amountOf(purchase[1]);
+    if (!amount) return null;
+    return { source: "other", externalId, direction: "out", amount, fee: "0.00", counterparty: clean(purchase[3]).slice(0, 120), reference: clean(purchase[2]).slice(0, 160), balance: null, raw: text };
   }
 
   const cardDebit = text.match(new RegExp(`Prepaid Card.*?debited with\\s+amount of\\s*:\\s*${MONEY}\\s*(?:GHANA CEDIS|GHS)\\.?\\s*Your balance is\\s*${MONEY}`, "i"));

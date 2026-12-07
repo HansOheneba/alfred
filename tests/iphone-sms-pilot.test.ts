@@ -825,3 +825,32 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
     for (const text of ["I still owe you the GHS 50 balance", "Your verification code is 482913. Your GHS 20.00 balance top-up will follow.", "Kofi your payment accepted, see you at 7"]) expect(phoneSends(text)).toBeNull();
   });
 });
+
+describe("airtime or data bought through Hubtel", () => {
+  const receipt = (product = "Airtime", amount = "1.00") => `You have received GHS ${amount} ${product} purchased at MTN via https://hubtel.com/app`;
+  const withdrawal = (amount = "1.00") => `GHS ${amount} was withdrawn from your Hubtel wallet. Available balance is now GHS 6,719.65.`;
+  const entries = async () => (await db.query<{ category: string; amount: string; description: string; payment_method: string }>(
+    "select category, amount::text, description, payment_method from transactions where owner_id = $1 and status = 'active' order by created_at", [OWNER])).rows;
+
+  it.each([["the receipt first", true], ["Hubtel's withdrawal first", false]])("logs one payment to MTN, paid from Hubtel, never asking the model: %s", async (_label, receiptFirst) => {
+    const texts = receiptFirst ? [receipt(), withdrawal()] : [withdrawal(), receipt()];
+    await live(texts[0], "2026-12-07T02:50:05Z");
+    await live(texts[1], "2026-12-07T02:50:34Z");
+    await waitOut();
+    expect(await entries()).toEqual([{ category: "Money out", amount: "1.00", description: "Payment to Mtn", payment_method: "Hubtel" }]);
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("reads a data receipt the same way, as money out", async () => {
+    await live(receipt("Data Bundle", "1.22"), "2026-12-07T02:59:00Z");
+    expect(await messages()).toEqual([expect.objectContaining({ source: "other", direction: "out", amount: "1.22", counterparty: "MTN" })]);
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "1.22" }]);
+  });
+
+  it("never joins a Hubtel withdrawal of a different amount", async () => {
+    await live(receipt(), "2026-12-07T02:50:05Z");
+    await live(withdrawal("5.00"), "2026-12-07T02:50:34Z");
+    await waitOut();
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "1.00" }, { type: "expense", category: "Money out", amount: "5.00" }]);
+  });
+});
