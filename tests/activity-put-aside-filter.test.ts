@@ -36,7 +36,7 @@ const record = (type: "expense" | "income", amount: string, category: string, de
 };
 // Food 25, Savings 40, Investment 100 and a salary.
 const month = [record("expense", "25.00", "Food", "Lunch"), record("expense", "40.00", "Savings"), record("expense", "100.00", "Investment"), record("income", "2000.00", "Salary")];
-const EXPECTED: Record<Show, string[]> = { expense: ["Food"], aside: ["Investment", "Savings"], income: ["Salary"], all: ["Food", "Investment", "Salary", "Savings"] };
+const EXPECTED: Record<Show, string[]> = { expense: ["Food"], aside: ["Investment", "Savings"], income: ["Salary"], transfer: [], all: ["Food", "Investment", "Salary", "Savings"] };
 const SHOWS = Object.keys(EXPECTED) as Show[];
 const filters = (type: Show): OverviewTransactionFilters => ({ search: "", type, category: "all", sort: "date-desc" });
 const query = (type: Show, categories?: string[]): OverviewTransactionQuery => ({ preset: "all", category: null, filters: filters(type), ...categories ? { categories } : {} });
@@ -68,7 +68,7 @@ describe("the Savings & investments filter chip in Activity", () => {
   it("sits in the Show row with the other chips, styled the same", () => {
     const group = markup.match(/<div class="chips" role="group" aria-label="Show">([\s\S]*?)<\/div>/)?.[1] ?? "";
     const chips = [...group.matchAll(/<button type="button" aria-pressed="(true|false)">([^<]*)<\/button>/g)].map(match => match[2]);
-    expect(chips).toEqual(["All", "Spending", "Savings &amp; investments", "Income"]);
+    expect(chips).toEqual(["All", "Spending", "Savings &amp; investments", "Income", "Between your accounts"]);
   });
 });
 
@@ -112,6 +112,23 @@ describe("what each filter shows", () => {
     const spending = await durablePage(query("expense"));
     expect(spending.total).toBe(4);
     expect(new Set(spending.rows.map(row => row.category))).toEqual(new Set(["Food"]));
+  });
+});
+
+describe("the Between your accounts filter", () => {
+  const move = { id: "transfer:1", date: TODAY, type: "transfer", minor: 5000, amount: "50.00", currency: "GHS", category: "Transfer", description: "MoMo to Absa", paymentMethod: "" } as unknown as LedgerRow;
+
+  it("in memory, lists only moves between their own accounts", () => {
+    expect(filterOverviewTransactions([...toLedgerRows(month), move], filters("transfer")).map(row => row.id)).toEqual(["transfer:1"]);
+  });
+
+  it("from the database page, lists only moves between their own accounts", async () => {
+    await seed(month);
+    await db.query(`insert into alfred_display.rows select owner_id,definition,token,epoch,kind,'transfer:1',99,date,currency,'Transfer','transfer',5000,rank_date_asc,rank_date_desc,rank_amount_asc,rank_amount_desc,jsonb_set(jsonb_set(payload,'{type}','"transfer"'),'{category}','"Transfer"'),status from alfred_display.rows limit 1`);
+    const page = await durablePage(query("transfer"));
+    expect(page.rows.map(row => row.category)).toEqual(["Transfer"]);
+    expect(page.total).toBe(1);
+    expect(sorted((await durablePage(query("expense"))).rows)).toEqual(["Food"]);
   });
 });
 

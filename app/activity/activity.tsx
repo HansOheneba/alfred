@@ -33,7 +33,7 @@ export type ActivityWhere = Record<string, { category: string; minor: number }[]
 
 const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
 /** The kinds of payment the Show chips narrow to, after All. */
-const SHOWN = [["expense", "Spending"], ["aside", "Savings & investments"], ["income", "Income"]] as const satisfies readonly (readonly [ActivityShow, string])[];
+const SHOWN = [["expense", "Spending"], ["aside", "Savings & investments"], ["income", "Income"], ["transfer", "Between your accounts"]] as const satisfies readonly (readonly [ActivityShow, string])[];
 /** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
 const editable = (row: ActivityRow): row is LedgerRow => row.type !== "transfer" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
 const method = (row: ActivityRow) => row.paymentMethod.trim() || "Manual / cash";

@@ -31,7 +31,7 @@ describe("authenticated read-only Overview page API", () => {
     expect((await GET(new Request("https://fictional.invalid/api/overview/transactions"))).status).toBe(401);
     expect(mocks.page).not.toHaveBeenCalled();
   });
-  it.each(["ownerId=foreign", "range=all&range=this_month", "tx_type=transfer", "tx_sort=wrong"])("rejects unsupported or duplicate filters %s before loading", async input => {
+  it.each(["ownerId=foreign", "range=all&range=this_month", "tx_type=refund", "tx_sort=wrong"])("rejects unsupported or duplicate filters %s before loading", async input => {
     expect((await GET(new Request(`https://fictional.invalid/api/overview/transactions?${input}`))).status).toBe(400);
     expect(mocks.page).not.toHaveBeenCalled();
   });

@@ -21,7 +21,8 @@ own as materialized (select * from listed where direction in ('in','out')), peri
   select r.* from listed r cross join options join periods p on p.key=options.value#>>'{query,preset}'
   where r.date>=p.start::text and r.date<=p.end::text
     and (options.value#>>'{query,type}'='all' or options.value#>>'{query,type}'='income' and r.direction='in'
-      or options.value#>>'{query,type}'='expense' and ${spendingSql("r.")} or options.value#>>'{query,type}'='aside' and r.direction='out' and not ${spendingSql("r.")})
+      or options.value#>>'{query,type}'='expense' and ${spendingSql("r.")} or options.value#>>'{query,type}'='aside' and r.direction='out' and not ${spendingSql("r.")}
+      or options.value#>>'{query,type}'='transfer' and r.direction='transfer')
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))

@@ -2,8 +2,8 @@ import { isPutAside, isSpending } from "@/lib/finance/categories";
 import { isRealDate } from "@/lib/finance/dates";
 
 export type ActivitySort = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
-/** Which payments a list shows: "expense" is spending only, "aside" is money put into Savings or Investment. */
-export const ACTIVITY_SHOWS = ["all", "expense", "aside", "income"] as const;
+/** Which payments a list shows: "expense" is spending only, "aside" is money put into Savings or Investment, "transfer" is money moved between their own accounts. */
+export const ACTIVITY_SHOWS = ["all", "expense", "aside", "income", "transfer"] as const;
 export type ActivityShow = (typeof ACTIVITY_SHOWS)[number];
 export type OverviewTransactionFilters = { search: string; type: ActivityShow; category: string; sort: ActivitySort };
 export type ActivityHandoff = Omit<OverviewTransactionFilters, "category"> & { start: string; end: string; category: string; currency: string };
