@@ -86,7 +86,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
       {moved ? (
         <>
           <div className="alfred-notice-body">
-            <Line look={TRANSFER} name="Transfer" detail="Between your accounts" amount={<span className="alfred-notice-amount">{formatAmount(moved.amount, moved.currency)}</span>} />
+            <Line look={TRANSFER} name="Transfer" detail="Between your accounts" amount={<span className="alfred-notice-amount" data-direction="between">{formatAmount(moved.amount, moved.currency)}</span>} />
             <div className="alfred-notice-route">
               <span className="alfred-notice-place"><span className="alfred-notice-placeIcon"><Icon name={sourceIcon(moved.from.source)} /></span>{moved.from.name}</span>
               <span className="alfred-notice-chevron" role="img" aria-label="to"><Icon name="caret-right" /></span>

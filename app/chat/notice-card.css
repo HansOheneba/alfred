@@ -21,6 +21,8 @@
 .alfred-notice-what > span { color: var(--muted); font-size: 12px; line-height: 16px; }
 .alfred-notice-amount { flex: none; font-size: 17px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .alfred-notice-amount[data-direction="in"] { color: var(--income); }
+.alfred-notice-amount[data-direction="out"] { color: var(--outgoing); }
+.alfred-notice-amount[data-direction="between"] { color: var(--transfer); }
 .alfred-notice[data-status="removed"] .alfred-notice-amount { color: var(--muted); text-decoration: line-through; }
 .alfred-notice-route { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface); font-size: 13px; line-height: 17px; font-weight: 510; }
 .alfred-notice-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }

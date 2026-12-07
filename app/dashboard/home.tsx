@@ -207,7 +207,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
                   <span className="what"><b>{row.description || row.category}</b><small>{row.category} · {dayLabel(row.date, today)}</small></span>
                   {isPutAside(row)
                     ? <span className="amt saved">{money(row.minor, row.currency)}<small>Not spending</small></span>
-                    : <span className={`amt${income ? " in" : ""}`}>{signed(income ? "+" : "−", money(row.minor, row.currency))}</span>}
+                    : <span className={`amt${income ? " in" : " out"}`}>{signed(income ? "+" : "−", money(row.minor, row.currency))}</span>}
                 </li>
               );
             })}
@@ -340,7 +340,7 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
               <td><span className="what"><span className="badge-icon" style={toneStyle(look.tone) as CSSProperties}><Icon name={look.icon} /></span><b>{row.description || row.category}</b></span></td>
               <td>{row.category}</td>
               <td>{dayLabel(row.date, today)}</td>
-              <td className={income ? "amt in" : "amt"}>{saved ? <span className="not-spending">Not spending</span> : null}{saved ? money(row.minor, row.currency) : signed(income ? "+" : "−", money(row.minor, row.currency))}</td>
+              <td className={saved ? "amt" : income ? "amt in" : "amt out"}>{saved ? <span className="not-spending">Not spending</span> : null}{saved ? money(row.minor, row.currency) : signed(income ? "+" : "−", money(row.minor, row.currency))}</td>
             </tr>
           );
         })}
