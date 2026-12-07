@@ -33,10 +33,15 @@ export function buildOverviewSummary(ledger: Ledger) {
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
   }
-  // Spending each day of the year shown, for the Dashboard's day-by-day bars.
-  const byDay = new Map<string, number>();
-  for (const row of rows) if (isSpending(row) && row.date >= yearRange.start && row.date <= yearRange.end) byDay.set(row.date, (byDay.get(row.date) ?? 0) + row.minor);
-  const dayTotals = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, minor]) => ({ date, minor }));
+  // Money in and spending each day of the year shown, for the Dashboard's day-by-day bars.
+  const byDay = new Map<string, { date: string; spent: number; income: number }>();
+  for (const row of rows) {
+    if (row.date < yearRange.start || row.date > yearRange.end || (row.type !== "income" && !isSpending(row))) continue;
+    const day = byDay.get(row.date) ?? { date: row.date, spent: 0, income: 0 };
+    if (row.type === "income") day.income += row.minor; else day.spent += row.minor;
+    byDay.set(row.date, day);
+  }
+  const dayTotals = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
   const reports = Object.fromEntries((Object.keys(RANGE_LABELS) as RangePreset[]).map(preset => {
     const range = presetRange(preset, today, rows), previous = previousRange(range);
     const expenses = inRows(rows, range, currency, "spending"), income = inRows(rows, range, currency, "income");

@@ -13,13 +13,27 @@
 .alfred-home .switcher .current{width:auto;min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500}
 
 /* The month card: a Glow card (app/components/glow-card.css) with a bar for each day. */
-.alfred-home .hero .hero-main{gap:10px}
+.alfred-home .hero.glow{padding:16px 16px 12px;gap:8px}
+.alfred-home .hero .hero-main{gap:8px}
+.alfred-home .hero .in-out{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.alfred-home .hero .in-out>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0 12px}
+.alfred-home .hero .in-out>div+div{border-left:1px solid var(--line)}
+.alfred-home .hero .in-out .label{display:flex;align-items:center;gap:6px;font-size:13px}
+.alfred-home .hero .in-out .label i{display:grid;place-items:center;width:20px;height:20px;border-radius:999px}
+.alfred-home .hero .in-out .label i svg{width:13px;height:13px}
+.alfred-home .hero .in-out .label i.in{background:var(--income-tint);color:var(--income)}
+.alfred-home .hero .in-out .label i.out{background:var(--outgoing-tint);color:var(--outgoing)}
+.alfred-home .hero .days{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:4px}
+.alfred-home .hero .days>div{display:flex;gap:3px;height:26px}
+.alfred-home .hero .days .up{align-items:flex-end}
+.alfred-home .hero .days .down{align-items:flex-start}
+.alfred-home .hero .days i{flex:1;min-width:0;border-radius:3px;opacity:.55;transition:height .5s var(--ease-out,ease-out)}
+.alfred-home .hero .days .up i{background:var(--income)}
+.alfred-home .hero .days .down i{background:var(--outgoing)}
+.alfred-home .hero .days i.today{opacity:1}
+.alfred-home .hero .days i.future{height:2px;background:var(--line);opacity:1}
 .alfred-home .bottom-row{display:flex;flex-direction:column;gap:24px}
 @media (max-width:760px){.alfred-home .web-only.web-only{display:none}}
-.alfred-home .hero .days{display:flex;align-items:flex-end;gap:3px;width:100%;height:60px;margin-top:6px}
-.alfred-home .hero .days i{flex:1;min-width:0;border-radius:3px;background:var(--accent);opacity:.5;transition:height .5s var(--ease-out,ease-out)}
-.alfred-home .hero .days i.today{opacity:1}
-.alfred-home .hero .days i.future{height:3px;background:var(--line);opacity:1}
 
 /* Cards */
 .alfred-home .card{border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
