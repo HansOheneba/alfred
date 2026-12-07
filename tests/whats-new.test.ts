@@ -10,7 +10,7 @@ vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "jcenaxc
 vi.mock("@/lib/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
 
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
-import { whatsNewGroups } from "@/app/settings/settings-screen";
+import { WhatsNewPosts } from "@/app/settings/settings-screen";
 import { whatsNewReach } from "@/app/team/announcements/whats-new-form";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
@@ -139,20 +139,20 @@ describe("What's new, read and shown", () => {
       .toBe("News from the Alfred team, “What’s new in Alfred”: Automated logging: Payment texts log themselves on iPhone.");
   });
 
-  it("groups the page into this week, then months, and marks only the newest update New", () => {
+  it("leads with the newest post as the Latest card, then older posts by date", () => {
     const now = new Date("2026-12-05T12:00:00Z");
-    const groups = whatsNewGroups([
+    const html = renderToStaticMarkup(createElement(WhatsNewPosts, { now, posts: [
       { id: "a", updates: UPDATES.slice(0, 2), postedAt: "2026-12-04T09:00:00Z" },
       { id: "b", updates: [UPDATES[2]], postedAt: "2026-11-24T09:00:00Z" },
-      { id: "c", updates: [UPDATES[0]], postedAt: "2026-11-12T09:00:00Z" },
       { id: "d", updates: [UPDATES[1]], postedAt: "2025-10-02T09:00:00Z" },
-    ], now);
-    expect(groups.map((group) => [group.label, group.items.map((item) => `${item.heading} · ${item.date}${item.isNew ? " · New" : ""}`)])).toEqual([
-      ["This week", ["Automated logging · 4 Dec · New", "Budget alerts · 4 Dec"]],
-      ["November", ["Faster chat · 24 Nov", "Automated logging · 12 Nov"]],
-      ["October 2025", ["Budget alerts · 2 Oct"]],
-    ]);
-    expect(whatsNewGroups([{ id: "a", updates: UPDATES.slice(0, 1), postedAt: "2026-11-01T09:00:00Z" }], now)[0].items[0].isNew).toBe(false);
+    ] }));
+    const latest = html.slice(0, html.indexOf("</section>"));
+    expect(latest).toContain("Latest</span><small>4 Dec</small>");
+    expect(latest).toContain(`<h3>${UPDATES[0].heading}</h3><p>${UPDATES[0].line}</p>`);
+    expect(latest).toContain(`<b>${UPDATES[1].heading}</b>`);
+    const timeline = html.slice(html.indexOf("</section>"));
+    expect([...timeline.matchAll(/whats-new-date">([^<]+)</g)].map((match) => match[1])).toEqual(["24 Nov", "2 Oct 2025"]);
+    expect(timeline).toContain(`<b>${UPDATES[2].heading}</b>`);
   });
 
   it("says it reaches everyone, and how many devices and emails", () => {
