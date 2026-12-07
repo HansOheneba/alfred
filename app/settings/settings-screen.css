@@ -181,14 +181,30 @@
 /* Automated logging: On is a good state */
 .alfred-prefs .row .value.good{color:var(--success)}
 /* What's new (Figma "What's new · page"): each update an icon in a soft purple circle, its heading, the date and one line; the newest gets New. */
-.alfred-prefs .whats-new-item{display:flex;align-items:flex-start;gap:12px;padding:14px 0}
-.alfred-prefs .whats-new-item + .whats-new-item{border-top:1px solid var(--line)}
-.alfred-prefs .whats-new-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--accent-soft);color:var(--accent);flex:none}
+.alfred-prefs{--wn-hero:#4b2a9e;--wn-hero2:#6941c6;--wn-muted:#d9ccff;--wn-chip:rgba(255,255,255,.12)}
+:root[data-theme="dark"] .alfred-prefs{--wn-hero:#3d2a7a;--wn-hero2:#55409e;--wn-muted:#cfc2f7;--wn-chip:rgba(255,255,255,.10)}
+.alfred-prefs .whats-new-latest{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:28px;color:#fff;background:linear-gradient(160deg,var(--wn-hero2) 0%,var(--wn-hero) 75%)}
+.alfred-prefs .whats-new-when{display:flex;align-items:center;gap:10px}
+.alfred-prefs .whats-new-when small{font-size:13px;line-height:18px;color:var(--wn-muted)}
+.alfred-prefs .whats-new-tag{padding:4px 10px;border-radius:999px;background:#fff;color:#4b2a9e;font-size:12px;line-height:16px;font-weight:590}
+.alfred-prefs .whats-new-latest h3{margin:0;font-size:24px;line-height:28px;font-weight:700;overflow-wrap:anywhere}
+.alfred-prefs .whats-new-latest p{margin:0;font-size:15px;line-height:21px;color:var(--wn-muted);overflow-wrap:anywhere}
+.alfred-prefs .whats-new-latest ul{display:flex;flex-direction:column;gap:8px;margin:4px 0 0;padding:0;list-style:none}
+.alfred-prefs .whats-new-latest .whats-new-item{align-items:center;padding:10px 12px;border-radius:16px;background:var(--wn-chip)}
+.alfred-prefs .whats-new-latest .whats-new-icon{background:rgba(255,255,255,.16);color:#fff}
+.alfred-prefs .whats-new-latest .whats-new-text b{color:#fff}
+.alfred-prefs .whats-new-latest .whats-new-text small{color:var(--wn-muted)}
+.alfred-prefs .whats-new-timeline{position:relative;display:flex;flex-direction:column;gap:18px;margin:0;padding:0 0 0 22px;list-style:none}
+.alfred-prefs .whats-new-timeline::before{content:"";position:absolute;left:5px;top:8px;bottom:0;width:2px;background:var(--line)}
+.alfred-prefs .whats-new-post{position:relative;display:flex;flex-direction:column;gap:8px}
+.alfred-prefs .whats-new-dot{position:absolute;left:-22px;top:4px;width:12px;height:12px;box-sizing:border-box;border-radius:999px;background:var(--bg);border:2px solid var(--accent)}
+.alfred-prefs .whats-new-date{font-size:13px;line-height:18px;font-weight:590;color:var(--muted)}
+.alfred-prefs .whats-new-timeline .card{display:flex;flex-direction:column;gap:14px;padding:14px;border-radius:22px}
+.alfred-prefs .whats-new-timeline .card>li+li{border-top:0}
+.alfred-prefs .whats-new-item{display:flex;align-items:flex-start;gap:12px}
+.alfred-prefs .whats-new-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--accent-soft);color:var(--accent);flex:none}
 .alfred-prefs .whats-new-icon svg{width:20px;height:20px}
 .alfred-prefs .whats-new-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.alfred-prefs .whats-new-top{display:flex;align-items:center;gap:8px}
-.alfred-prefs .whats-new-top b{font-size:14px;line-height:20px;font-weight:510;color:var(--ink);overflow-wrap:anywhere}
-.alfred-prefs .whats-new-top small{margin-left:auto;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
-.alfred-prefs .whats-new-pill{padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:11px;line-height:14px;font-weight:590}
-.alfred-prefs .whats-new-line{font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
+.alfred-prefs .whats-new-text b{font-size:15px;line-height:20px;font-weight:590;color:var(--ink);overflow-wrap:anywhere}
+.alfred-prefs .whats-new-text small{font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
 .alfred-prefs .whats-new-empty{margin:0;font-size:14px;line-height:20px;color:var(--muted);text-align:center}

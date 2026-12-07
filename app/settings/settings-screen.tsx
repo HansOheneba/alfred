@@ -255,21 +255,52 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
-/** A week, then months: "This week", "November", and "November 2025" once it's another year. */
-export function whatsNewGroups(posts: readonly WhatsNewPost[], now: Date): { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] {
-  const week = now.getTime() - 7 * 86_400_000;
-  const groups: { label: string; items: (Update & { key: string; date: string; isNew: boolean })[] }[] = [];
-  posts.forEach((post, postIndex) => {
-    const at = new Date(post.postedAt);
-    const label = at.getTime() >= week ? "This week" : at.toLocaleDateString("en-GB", { month: "long", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-    const group = groups.at(-1)?.label === label ? groups.at(-1)! : (groups.push({ label, items: [] }), groups.at(-1)!);
-    const date = at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    post.updates.forEach((update, index) => group.items.push({ ...update, key: `${post.id}-${index}`, date, isNew: postIndex === 0 && index === 0 && at.getTime() >= week }));
-  });
-  return groups;
+/** "28 Nov", or "28 Nov 2025" in another year. */
+const postDate = (postedAt: string, now: Date) => {
+  const at = new Date(postedAt);
+  return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+};
+
+function WhatsNewUpdate({ update }: { update: Update }) {
+  return (
+    <li className="whats-new-item">
+      <span className="whats-new-icon" aria-hidden="true"><UpdateIcon name={update.icon} /></span>
+      <span className="whats-new-text">
+        <b>{update.heading}</b>
+        {update.line ? <small>{update.line}</small> : null}
+      </span>
+    </li>
+  );
 }
 
-/** "What's new" (Figma "What's new · page"): every update the team has posted, newest first, grouped by week and month. */
+/** The newest post leads as a purple card: its first update is the heading, the rest sit under it. Older posts follow on a dated timeline. */
+export function WhatsNewPosts({ posts, now }: { posts: readonly WhatsNewPost[]; now: Date }) {
+  const [latest, ...older] = posts;
+  const [lead, ...rest] = latest.updates;
+  return (
+    <>
+      <section className="whats-new-latest" aria-label="Latest">
+        <div className="whats-new-when"><span className="whats-new-tag">Latest</span><small>{postDate(latest.postedAt, now)}</small></div>
+        <h3>{lead.heading}</h3>
+        {lead.line ? <p>{lead.line}</p> : null}
+        {rest.length ? <ul>{rest.map((update, index) => <WhatsNewUpdate key={index} update={update} />)}</ul> : null}
+      </section>
+      {older.length ? (
+        <ol className="whats-new-timeline">
+          {older.map((post) => (
+            <li key={post.id} className="whats-new-post">
+              <span className="whats-new-dot" aria-hidden="true" />
+              <b className="whats-new-date">{postDate(post.postedAt, now)}</b>
+              <ul className="card">{post.updates.map((update, index) => <WhatsNewUpdate key={index} update={update} />)}</ul>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </>
+  );
+}
+
+/** "What's new" (Figma "What's new · Dark/Light"). */
 export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { onBack: () => void; request?: typeof fetch; now?: Date }) {
   const [posts, setPosts] = useState<WhatsNewPost[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -288,23 +319,7 @@ export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { on
       <Top title="What’s new" onBack={onBack} />
       {failed ? <p className="whats-new-empty" role="alert">Couldn’t load what’s new. Try again.</p> : null}
       {posts && !posts.length ? <p className="whats-new-empty">Nothing new yet.</p> : null}
-      {posts ? whatsNewGroups(posts, now).map((group) => (
-        <Group key={group.label} title={group.label}>
-          {group.items.map((item) => (
-            <li key={item.key} className="whats-new-item">
-              <span className="whats-new-icon" aria-hidden="true"><UpdateIcon name={item.icon} /></span>
-              <span className="whats-new-text">
-                <span className="whats-new-top">
-                  <b>{item.heading}</b>
-                  {item.isNew ? <span className="whats-new-pill">New</span> : null}
-                  <small>{item.date}</small>
-                </span>
-                {item.line ? <span className="whats-new-line">{item.line}</span> : null}
-              </span>
-            </li>
-          ))}
-        </Group>
-      )) : null}
+      {posts?.length ? <WhatsNewPosts posts={posts} now={now} /> : null}
     </Page>
   );
 }
