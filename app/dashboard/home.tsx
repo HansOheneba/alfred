@@ -97,7 +97,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
   const totals = monthly.find((item) => item.month === month) ?? { income: 0, spent: 0 };
   const days = dayBars(month, today, dayTotals);
-  const perDay = totals.spent / Math.max(1, days.filter((day) => !day.future).length);
 
   const categories = monthCategories[month] ?? [];
   const named = categories.slice(0, NAMED);
@@ -146,7 +145,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
           <Figure minor={totals.spent} currency={currency} />
           <div className="chips">
             {totals.income > 0 ? <span className="chip in"><i><Icon name="caret-up" /></i>{currency} {wholeBrief(totals.income)} in</span> : null}
-            {totals.spent > 0 ? <span className="chip">{currency} {wholeBrief(perDay)} a day</span> : null}
           </div>
           <div className="days" aria-hidden="true">
             {days.map((day) => <i key={day.day} className={day.future ? "future" : day.today ? "today" : undefined} style={day.future ? undefined : { height: `${day.height}px` }} />)}
