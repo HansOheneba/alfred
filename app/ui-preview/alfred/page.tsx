@@ -92,6 +92,15 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
     message("l2", "assistant", "Save this?\nSpent: GH₵60.00 · Food · Dinner · 29 Nov 2026", "2026-11-29T08:02:02.000Z", { actionId: "study-log" }),
   ] : state === "remember" ? [
     message("q1", "assistant", "GHS 45.00 went to Kofi Chop Bar · Thu 12:40 PM. What was it for?", "2026-11-29T09:12:00.000Z"),
+  ] : state === "month" ? [
+    message("h1", "user", "How's my month looking?", "2026-12-07T12:54:00.000Z"),
+    message("h2", "assistant", "Your money (1 to 7 Dec 2026)", "2026-12-07T12:54:05.000Z", { chart: { kind: "month", currency: "GHS", title: "December", span: "1 – 7 Dec", inMinor: 61100, outMinor: 408342, rows: [
+      { label: "Shopping", category: "Shopping", minor: 250000, ask: "Show my Shopping payments from 1 Dec to 7 Dec", budget: { spentMinor: 250000, budgetMinor: 200000 } },
+      { label: "Other", category: "Money out", minor: 142042, ask: "Show my Money out payments from 1 Dec to 7 Dec" },
+      { label: "Food", category: "Food", minor: 14000, ask: "Show my Food payments from 1 Dec to 7 Dec", budget: { spentMinor: 14000, budgetMinor: 80000 } },
+      { label: "Fitness", category: "Fitness", minor: 2000, ask: "Show my Fitness payments from 1 Dec to 7 Dec" },
+      { label: "Fees", category: "Fees", minor: 300, ask: "Show my Fees payments from 1 Dec to 7 Dec" },
+    ] } }),
   ] : state === "problems" ? [
     message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
     message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),

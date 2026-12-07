@@ -3,6 +3,7 @@
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { DrawnChartView } from "@/app/chat/drawn-chart";
+import { MonthCardView } from "@/app/chat/month-card";
 import { categoryColor } from "@/app/components/ui";
 import type { ChatChart } from "@/lib/accounts/messages";
 import { money as formatMoney } from "@/app/components/money-format";
@@ -10,6 +11,7 @@ import { money as formatMoney } from "@/app/components/money-format";
 /** The chart beside a reply: one Alfred drew on request, or the small one attached to spending and insight replies. */
 export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?: (text: string) => void; footer?: React.ReactNode }) {
   if (chart.kind === "chart") return <DrawnChartView chart={chart} onAsk={onAsk} footer={footer} />;
+  if (chart.kind === "month") return <MonthCardView card={chart} onAsk={onAsk} />;
   const items = chart.items.slice(0, 6).map((item) => ({ ...item, value: item.minor / 100 }));
   const total = chart.items.reduce((sum, item) => sum + item.minor, 0);
   const summary = items.map((item) => `${item.label} ${formatMoney(item.minor, chart.currency)}`).join(", ");

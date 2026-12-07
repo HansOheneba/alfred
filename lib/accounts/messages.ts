@@ -1,6 +1,7 @@
 import { readUpdates, type Update } from "@/lib/whats-new";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
+import type { MonthCard } from "@/lib/finance/month-card";
 import type { MilestoneNote } from "@/lib/milestones/progress";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
 import type { AnnouncementId } from "@/lib/announcements/catalog";
@@ -15,7 +16,8 @@ export function isPaymentNoticeIntent(intent: string | null | undefined): boolea
 export type ChatChart =
   | { kind: "categories"; currency: string; items: { label: string; minor: number }[] }
   | { kind: "daily"; currency: string; items: { label: string; minor: number }[] }
-  | DrawnChart;
+  | DrawnChart
+  | MonthCard;
 
 export type ChatMessageRecord = {
   id: string;
