@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { fitMinute, fitTime, minuteFits, SLOT_RANGE } from "@/lib/reminders/slot-range";
 
-// Morning is 12:00 AM–11:59 AM, afternoon 12 PM–4 PM, evening 5 PM–11:59 PM, always.
+// Morning is 12:00 AM–11:59 AM, afternoon 12 PM–4:59 PM, evening 5 PM–11:59 PM, always.
 describe("check-in time ranges", () => {
   it("knows each range", () => {
     expect(SLOT_RANGE.morning).toEqual({ from: 0, to: 719 });
-    expect(SLOT_RANGE.commute).toEqual({ from: 720, to: 960 });
+    expect(SLOT_RANGE.commute).toEqual({ from: 720, to: 1019 });
     expect(SLOT_RANGE.evening).toEqual({ from: 1020, to: 1439 });
     expect(minuteFits("commute", 510)).toBe(false);
     expect(minuteFits("commute", 780)).toBe(true);
@@ -15,7 +15,7 @@ describe("check-in time ranges", () => {
 
   it("moves a time outside its range to the nearest end", () => {
     expect(fitMinute("commute", 510)).toBe(720);
-    expect(fitMinute("commute", 1000)).toBe(960);
+    expect(fitMinute("commute", 1100)).toBe(1019);
     expect(fitMinute("morning", 800)).toBe(719);
     expect(fitMinute("evening", 600)).toBe(1020);
     expect(fitTime("commute", "08:30")).toBe("12:00");
@@ -38,7 +38,7 @@ describe("check-in time ranges", () => {
   it("every time picker keeps to its range", async () => {
     for (const file of ["../app/onboarding/screens.tsx", "../app/settings/settings-screen.tsx", "../app/settings/settings-view.tsx"]) {
       const source = await readFile(new URL(file, import.meta.url), "utf8");
-      expect(source, file).toMatch(/fitTime\(/);
+      expect(source, file).toMatch(/fitTime\(|pickCheckinTime\(/);
     }
   });
 });
@@ -51,6 +51,6 @@ describe("changing a check-in time in chat", () => {
       { type: "update_reminder_settings", changes: { commuteTime: "08:30" } } as never,
       { preferences: store, profile: { profileId: "x" }, updateId: 1 } as never,
     );
-    expect(reply).toMatchObject({ kind: "text", text: "The afternoon check-in can be from 12 PM to 4 PM. Nothing was changed." });
+    expect(reply).toMatchObject({ kind: "text", text: "The afternoon check-in can be from 12 PM to 4:59 PM. Nothing was changed." });
   });
 });

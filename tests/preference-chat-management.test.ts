@@ -302,3 +302,15 @@ describe("owner-scoped partial settings SQL", () => {
     expect(writes).toBe(0);
   });
 });
+
+describe("turning check-ins off in chat", () => {
+  it("turning the only check-in off turns check-ins off", async () => {
+    const { ctx, preferences } = fixture();
+    preferences.reminders.set(OWNER, { values: { ...initialReminders, eveningEnabled: true }, revision: "reminders:evening", timezone: "Africa/Accra" });
+    const reply = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { eveningEnabled: false } }, ctx);
+    expect(reply.text).toContain("Evening check-in: on → off");
+    expect(reply.text).not.toContain("Morning check-in");
+    await executePreferenceManagement(await pending(ctx), ctx);
+    expect((await preferences.readReminders(OWNER)).values).toMatchObject({ morningEnabled: false, commuteEnabled: false, eveningEnabled: false });
+  });
+});
