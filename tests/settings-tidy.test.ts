@@ -160,15 +160,14 @@ describe("Check-ins in Settings › Notifications", () => {
   const radios = (html: string) => [...html.matchAll(/role="radio" aria-checked="(true|false)"[^>]*>.*?<span class="label">([^<]+)<\/span>/g)].map((match) => [match[2], match[1]]);
   const rows = (html: string) => [...html.matchAll(/<li class="row check-in">.*?<span class="label">([^<]+)<\/span>.*?<span>([^<]+)<\/span>/g)].map((match) => [match[1], match[2]]);
 
-  it("is one group: two choices, the picture, then a time for each check-in that comes", () => {
+  it("is one group: two choices, then a time for each check-in that comes", () => {
     const html = page({});
     expect(html.match(/<h2>Check-ins<\/h2>/g)).toHaveLength(1);
     expect(html).not.toContain("Reminder strength");
     expect(radios(html)).toEqual([["Once a day", "false"], ["Three times a day", "true"]]);
-    expect(html).toContain('class="lockprev"');
+    expect(html).not.toContain("lockprev");
     expect(rows(html)).toEqual([["Morning", "8:00 AM"], ["Afternoon", "1:00 PM"], ["Evening", "7:00 PM"]]);
-    expect(html.indexOf("Three times a day")).toBeLessThan(html.indexOf("lockprev"));
-    expect(html.indexOf("lockprev")).toBeLessThan(html.indexOf('class="row check-in"'));
+    expect(html.indexOf("Three times a day")).toBeLessThan(html.indexOf('class="row check-in"'));
   });
 
   it("shows only the evening check-in once a day, with no switches on the rows", () => {

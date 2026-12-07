@@ -25,7 +25,6 @@ import { MAX_SCREENSHOTS, type FeedbackKind } from "@/lib/feedback/send";
 import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
-import { ReminderPreview } from "@/app/components/reminder-preview";
 import "./settings-screen.css";
 import { CHECKIN_FREQUENCIES, flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
@@ -1158,7 +1157,6 @@ export function NotificationsPage({ device, settings, budgetAlerts, newsEmails =
         <section className="group" aria-label="Check-ins">
           <h2>Check-ins</h2>
           <Radios label="Check-ins" value={frequency} options={CHECKIN_FREQUENCIES} disabled={off} onPick={pickFrequency} />
-          <div className="reminder-preview"><ReminderPreview /></div>
           <ul className="card">
             {active.map((item) => (
               <li key={item.key} className="row check-in">

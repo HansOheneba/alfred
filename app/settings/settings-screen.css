@@ -81,8 +81,6 @@
 .alfred-prefs .check-in .time input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
 .alfred-prefs .check-in .time:focus-within{box-shadow:0 0 0 2px var(--accent)}
 .alfred-prefs .options.off .check-in .time{color:var(--muted);cursor:default}
-.alfred-prefs .reminder-preview{margin-top:12px}
-.alfred-prefs .reminder-preview .lockprev{height:230px}
 
 /* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
 .alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
