@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useSearchParams } from "next/navigation";
 import { chatDraftScope } from "@/app/chat/chat-draft-scope";
 
@@ -27,6 +27,10 @@ function DraftRouteScope() {
   const update = useContext(DraftContext)!.update;
   const scope = chatDraftScope(parameters.getAll("question"), parameters.getAll("payment"));
   useEffect(() => { update(draft => scopedChatDraft(draft, scope)); }, [scope, update]);
+  // Next keeps this page alive, hidden, when they leave. A message box opened with a question
+  // ("Set a budget with Alfred") starts from that question again next time they come back.
+  const asked = parameters.has("question");
+  useLayoutEffect(() => () => { if (asked) update(draft => ({ ...draft, text: null })); }, [asked, update]);
   return null;
 }
 

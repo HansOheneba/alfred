@@ -26,14 +26,14 @@ function budget(category: string, budgetMinor: number, spentMinor: number): Ledg
 }
 
 describe("Budgets", () => {
-  it("shortens a large total in the hero the way the cards do", () => {
+  it("lists the budgets with no combined total over them", () => {
     const markup = renderToStaticMarkup(createElement(BudgetsScreen, {
       currency: "GHS", today: "2026-12-03", used: [],
       budgets: [budget("Food", 60_000_000_000, 5_500), budget("Transport", 50_000_000_000, 0)],
     }));
-    expect(markup).not.toContain("1,099,999,945.00");
-    expect(markup).toContain("<small>GHS</small><b>1.1B</b>");
-    expect(markup).toContain("of GHS 1.1B");
+    expect(markup).not.toContain("Left in your budgets");
+    expect(markup).not.toContain("a day");
+    expect(markup).not.toContain("1.1B");
     expect(markup).toContain("GHS 600M");
   });
 
