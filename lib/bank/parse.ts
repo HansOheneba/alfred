@@ -153,6 +153,15 @@ export function cardMerchant(value: string): string {
   return clean(kept.join(" ")).slice(0, 120);
 }
 
+/**
+ * Money held for the person until they withdraw it, like a payroll payout: "Payment from: … Amount: GHS 8,799.00 …
+ * Go to … and withdraw". Nothing has reached their accounts yet; the withdrawal into MoMo, a bank or a wallet is
+ * what counts, so the notice itself is never logged.
+ */
+export function isWaitingPayout(text: string): boolean {
+  return /\b(?:go to|visit|open)\b[\s\S]{0,120}?\band withdraw\b/i.test(text);
+}
+
 /** A card payment the bank refused. It moved no money, so it is never logged. */
 export function isDeclined(text: string): boolean {
   return /transaction has been declined|declined due to insufficient/i.test(text);
@@ -267,6 +276,7 @@ function parseAbsa(text: string): Parsed | null | undefined {
 
 function parseOne(body: string, hint: BankSource | null, generic: boolean): Parsed | null {
   const text = clean(body);
+  if (isWaitingPayout(text)) return null;
   const externalId = text.match(/(?:Transaction ID|Financial Transaction Id|Trans(?:action)? Id)\s*:?\s*(\d{6,})/i)?.[1] ?? null;
   const momoBalance = amountOf(text.match(new RegExp(`(?:Current|new) balance:?\\s*GHS\\s*${MONEY}`, "i"))?.[1], true);
   const reference = clean(text.match(/Reference:\s*([^]*?)(?:\.\s+Transaction ID|Transaction ID|$)/i)?.[1] ?? "").slice(0, 160);

@@ -1,4 +1,4 @@
-import { accountOf, isDeclined, isOwnName, isPayeeConfirmation, namedAccountSuffixes, paidVia, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
+import { accountOf, isDeclined, isOwnName, isWaitingPayout, isPayeeConfirmation, namedAccountSuffixes, paidVia, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
 import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
@@ -183,7 +183,8 @@ export async function prepareBankText(
   options: IngestOptions,
 ): Promise<PreparedBankText> {
   // A declined card payment moved no money: never logged, and never worth asking the model about.
-  if (isDeclined(text)) return { parsed: [], readBy: "rules" };
+  // Nor is money waiting to be withdrawn: the withdrawal is what counts.
+  if (isDeclined(text) || isWaitingPayout(text)) return { parsed: [], readBy: "rules" };
   const now = options.receivedAt ?? deps.now;
   // Texts from MoMo, GCB and Hubtel that the rules skipped are notices, not payments.
   // The iPhone shortcut sends no sender, so a text that speaks as Hubtel ("your Hubtel wallet", "via Hubtel") or MTN

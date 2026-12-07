@@ -63,6 +63,22 @@ describe("bank parsing finishes before transactional disposition", () => {
     expect(deps.readUnknown).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    "Payment from: Hubtel LTD User Experience\nAmount: GHS 8,799.00\nDescription: End of Month Salary Payroll\nGo to https://payslip.example.test and withdraw",
+    "Payment from: Hubtel LTD User Experience\nAmount: GHS 600.00\nDescription: Weekly Allowance\nGo to https://payslip.example.test and withdraw",
+  ])("never logs or asks the model about money waiting to be withdrawn: %s", async (notice) => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    expect(parseBankText(notice, { now, timeZone: owner.timezone, loose: true })).toEqual([]);
+    expect(await prepareBankText(deps, owner, notice, { channel: "shortcut" })).toEqual({ parsed: [], readBy: "rules" });
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("still logs the withdrawal itself, when it lands in the Hubtel wallet", () => {
+    const deposit = "GHS 600.00 was deposited into your Hubtel wallet. Available balance is now GHS 7,233.65. Reference: Payroll withdrawal payout";
+    expect(parseBankText(deposit, { now, timeZone: owner.timezone })).toEqual([expect.objectContaining({ source: "hubtel", direction: "in", amount: "600.00" })]);
+  });
+
   it("retains deterministic known-provider parsing without an external reader", async () => {
     const { deps, insert } = dependencies();
     deps.readUnknown = vi.fn();
