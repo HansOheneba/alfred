@@ -33,6 +33,10 @@ export function buildOverviewSummary(ledger: Ledger) {
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
   }
+  // Spending each day of the year shown, for the Dashboard's day-by-day bars.
+  const byDay = new Map<string, number>();
+  for (const row of rows) if (isSpending(row) && row.date >= yearRange.start && row.date <= yearRange.end) byDay.set(row.date, (byDay.get(row.date) ?? 0) + row.minor);
+  const dayTotals = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, minor]) => ({ date, minor }));
   const reports = Object.fromEntries((Object.keys(RANGE_LABELS) as RangePreset[]).map(preset => {
     const range = presetRange(preset, today, rows), previous = previousRange(range);
     const expenses = inRows(rows, range, currency, "spending"), income = inRows(rows, range, currency, "income");
@@ -56,7 +60,7 @@ export function buildOverviewSummary(ledger: Ledger) {
     }];
   })) as Record<RangePreset, OverviewReport>;
   return {
-    reports, categoryTrends, monthCategories: sortMonthCategories(monthCategories), pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
+    reports, categoryTrends, monthCategories: sortMonthCategories(monthCategories), dayTotals, pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
     totalRowCount: ledger.rows.length, currencyRowCount: rows.length,
     otherCurrencyCount: ledger.rows.length - rows.length, setup: getGettingStartedState(ledger),
   };

@@ -32,15 +32,17 @@ describe("Budgets", () => {
       budgets: [budget("Food", 60_000_000_000, 5_500), budget("Transport", 50_000_000_000, 0)],
     }));
     expect(markup).not.toContain("1,099,999,945.00");
-    expect(markup).toContain("<small>GHS</small> 1.1B");
-    expect(markup).toContain("of GHS 1.1B budgeted");
+    expect(markup).toContain("<small>GHS</small><b>1.1B</b>");
+    expect(markup).toContain("of GHS 1.1B");
     expect(markup).toContain("GHS 600M");
   });
 
-  it("offers Set a budget with Alfred once per layout", () => {
+  it("offers Set a budget with Alfred once, floating, with Set it manually on the list heading", () => {
     const some = renderToStaticMarkup(createElement(BudgetsScreen, { currency: "GHS", today: "2026-12-03", used: [], budgets: [budget("Food", 50_000, 0)] }));
-    // The header pill on web and the list heading's link on phones; the extra card in the web grid is gone.
-    expect(count(some, "Set a budget with Alfred")).toBe(2);
+    // One button: the header pill on web, floating above the tab bar on phones. The list heading makes one by hand.
+    expect(count(some, "Set a budget with Alfred")).toBe(1);
+    expect(some).toMatch(/<h2 id="budgets-list">Your budgets<\/h2><button type="button">Set it manually<svg/);
+    expect(count(some, "Set it manually")).toBe(1);
     expect(some).not.toContain("add-card");
     const none = renderToStaticMarkup(createElement(BudgetsScreen, { currency: "GHS", today: "2026-12-03", used: [], budgets: [] }));
     // With no budgets the empty state's button is the only one, on both layouts.

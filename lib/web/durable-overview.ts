@@ -64,6 +64,7 @@ select case when fresh.publication is null then null else jsonb_build_object('to
  from periods p`)},
  'months',${array("select substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where "+SPENDING_SQL+"),0)::bigint as spent,coalesce(sum(amount_minor) filter(where direction='in'),0)::bigint as income,coalesce(sum(amount_minor) filter(where direction='out' and not "+SPENDING_SQL+"),0)::bigint as aside from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by substring(date,1,7)")},
  'categoryMonths',${array("select category,substring(date,1,7) as month,coalesce(sum(amount_minor) filter(where direction='out'),0)::bigint as spent from own cross join options where date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by category,substring(date,1,7)")},
+ 'dayTotals',${array("select date,sum(amount_minor)::bigint as minor from own cross join options where "+SPENDING_SQL+" and date>=options.value#>>'{yearRange,start}' and date<=options.value#>>'{yearRange,end}' group by date order by date")},
  'allCategories',${array("select category,min(ordinal) as ordinal from own group by category order by min(ordinal)")},
  'pace',jsonb_build_object('thisWeekMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,weekStart}' and date<=$4::text),0),'lastWeekSameStretchMinor',coalesce((select sum(amount_minor) from own cross join options where ${SPENDING_SQL} and date>=options.value#>>'{pace,lastStart}' and date<=options.value#>>'{pace,lastEnd}'),0))
 )) end as bundle from fresh`;
@@ -74,7 +75,7 @@ export type DurableOverviewFacts = {
  periods: { key: RangePreset; range: { start: string; end: string }; previous: { start: string; end: string }; spent: number; earned: number; previousSpent: number; previousEarned: number;
    categories: CategoryFact[]; accounts: { account: string; minor: number; count: number }[]; days: { date: string; minor: number }[]; weekdays: { weekday: number; minor: number }[];
    descriptions: { category: string; label: string; minor: number; count: number; ordinal: number }[] }[];
- months: { month: string; spent: number; income: number; aside: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; allCategories: { category: string; ordinal: number }[];
+ months: { month: string; spent: number; income: number; aside: number }[]; categoryMonths: { category: string; month: string; spent: number }[]; dayTotals?: { date: string; minor: number }[]; allCategories: { category: string; ordinal: number }[];
  pace: { thisWeekMinor: number; lastWeekSameStretchMinor: number };
 };
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
@@ -111,5 +112,5 @@ export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFa
  const pace=weeklyPace([],today,currency); Object.assign(pace,facts.pace); pace.changePercent=pace.lastWeekSameStretchMinor>0?Math.round(((pace.thisWeekMinor-pace.lastWeekSameStretchMinor)/pace.lastWeekSameStretchMinor)*100):null;
  const monthCategories:MonthCategories={};
  for(const row of facts.categoryMonths)if(row.spent>0&&countsAsSpending(row.category))(monthCategories[row.month]??=[]).push({category:row.category,minor:row.spent});
- return {reports,categoryTrends,monthCategories:sortMonthCategories(monthCategories),monthly,pace,totalRowCount:bundle.manifest.ledger.count,currencyRowCount:facts.currencyCount,otherCurrencyCount:bundle.manifest.ledger.count-facts.currencyCount,setup};
+ return {reports,categoryTrends,monthCategories:sortMonthCategories(monthCategories),dayTotals:(facts.dayTotals??[]).map(day=>({date:day.date,minor:Number(day.minor)})),monthly,pace,totalRowCount:bundle.manifest.ledger.count,currencyRowCount:facts.currencyCount,otherCurrencyCount:bundle.manifest.ledger.count-facts.currencyCount,setup};
 }

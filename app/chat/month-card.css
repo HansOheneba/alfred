@@ -3,19 +3,13 @@
 .alfred-month header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .alfred-month header b{font-size:13px;font-weight:600;color:var(--ink)}
 .alfred-month header span{font-size:12px;color:var(--muted)}
-.alfred-month .left{display:grid;gap:2px}
-.alfred-month .left small{font-size:12px;font-weight:500;color:var(--muted)}
-.alfred-month .left strong{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
-.alfred-month .in{color:var(--income)}
-.alfred-month .out{color:var(--outgoing)}
-.alfred-month .io{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.alfred-month .io>div{display:grid;gap:6px;min-width:0;padding:10px;border-radius:14px;background:var(--surface-2)}
-.alfred-month .io .label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--muted)}
-.alfred-month .io i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%}
-.alfred-month .io i .i{width:14px;height:14px}
-.alfred-month .io i.up{background:var(--income-tint);color:var(--income)}
-.alfred-month .io i.down{background:var(--outgoing-tint);color:var(--outgoing)}
-.alfred-month .io b{font-size:clamp(14px,4.2vw,17px);letter-spacing:-.01em;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* What went out, never what's left: Alfred can't see the account balance. */
+.alfred-month .out-total{display:grid;justify-items:start;gap:4px}
+.alfred-month .out-total small{font-size:12px;font-weight:500;color:var(--muted)}
+.alfred-month .out-total strong{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
+.alfred-month .came-in{display:flex;align-items:center;gap:6px;margin-top:4px;padding:5px 10px 5px 6px;border:1px solid var(--line);border-radius:999px;font-size:13px;line-height:16px}
+.alfred-month .came-in i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--income-tint);color:var(--income)}
+.alfred-month .came-in .i{width:12px;height:12px}
 .alfred-month .split{display:flex;gap:2px;height:6px}
 .alfred-month .split span{flex:1 1 0;min-width:3px;border-radius:3px;background:var(--fg)}
 .alfred-month ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}

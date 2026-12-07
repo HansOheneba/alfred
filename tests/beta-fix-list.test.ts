@@ -153,16 +153,46 @@ describe("Home, in the two states the report asked to check", () => {
     expect(markup).toContain("Log your first spend");
   });
 
-  it("with a huge amount: the hero shortens Income, Spent and what's left instead of cutting them off", () => {
+  it("with a huge amount: the month card shortens what went out and came in instead of cutting them off", () => {
     const steps = setupSteps({ rows: [{ type: "income" }, { type: "expense" }], budgetCount: 1 });
     expect(setupDone(steps)).toBe(true);
     const markup = renderToStaticMarkup(createElement(HomeScreen, {
       name: "Kasia", currency: "GHS", today: "2026-12-02", monthly: [{ month: "2026-12", income: 200_000, spent: 10_000_800_032_400 }],
       monthCategories: { "2026-12": [{ category: "Food", minor: 10_000_800_032_400 }] }, budgets: [], recent: [row], hasPayments: true, steps,
     }));
-    expect(markup).toContain("100B");
-    expect(markup).toContain("2,000.00");
+    expect(markup).toContain("<b>100B</b>");
+    expect(markup).toContain("GHS 2,000 in");
     expect(markup).not.toContain("100,008,000,324.00</span>");
+  });
+});
+
+describe("Home's month card", () => {
+  const card = (patch: Partial<Parameters<typeof HomeScreen>[0]> = {}) => renderToStaticMarkup(createElement(HomeScreen, {
+    name: "Kasia", currency: "GHS", today: "2026-12-04", monthly: [{ month: "2026-12", income: 980_000, spent: 62_400 }],
+    monthCategories: { "2026-12": [{ category: "Food", minor: 62_400 }] }, budgets: [], recent: [row], hasPayments: true, steps: [],
+    dayTotals: [{ date: "2026-11-30", minor: 99_999 }, { date: "2026-12-01", minor: 40_000 }, { date: "2026-12-03", minor: 22_400 }], ...patch,
+  }));
+
+  it("says what went out, never what's left, since Alfred can't see the account balance", () => {
+    const html = card();
+    expect(html).toContain("Out this month");
+    expect(html).toContain("<small>GHS</small><b>624</b><em>.00</em>");
+    expect(html).not.toMatch(/Left this month|of income/);
+  });
+
+  it("shows money in and the daily average over the days so far", () => {
+    const html = card();
+    expect(html).toContain("GHS 9,800 in");
+    expect(html).toContain("GHS 156 a day");
+  });
+
+  it("draws a bar for every day of the month, today strongest and the rest still to come flat", () => {
+    const html = card();
+    const bars = html.match(/<div class="days"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
+    expect(bars.match(/<i/g)).toHaveLength(31);
+    expect(bars.match(/class="future"/g)).toHaveLength(27);
+    expect(bars).toContain('<i style="height:60px"></i><i style="height:3px"></i><i style="height:34px"></i><i class="today" style="height:3px"></i>');
+    expect(html).toContain("<span>1 Dec</span><span>31 Dec</span>");
   });
 });
 
