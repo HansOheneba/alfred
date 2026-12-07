@@ -1,0 +1,22 @@
+/* "Glow": a month's one big number on a soft purple glow, shared by Home and Budgets. */
+.glow{display:flex;flex-direction:column;gap:16px;padding:24px 20px 16px;border:1px solid var(--line);border-radius:28px;background:radial-gradient(120% 90% at 50% 0%,rgb(105 65 198/.16) 0%,rgb(105 65 198/.05) 45%,transparent 75%),#faf9fd;color:var(--ink);box-shadow:var(--card-shadow,none)}
+:root[data-theme="dark"] .glow{background:radial-gradient(120% 90% at 50% 0%,rgb(185 166 245/.30) 0%,rgb(185 166 245/.08) 45%,transparent 75%),var(--surface-2)}
+.glow .glow-main{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;text-align:center}
+.glow .label{font-size:14px;line-height:20px;color:var(--muted)}
+.glow .figure{display:flex;align-items:baseline;justify-content:center;gap:6px;max-width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.glow .figure small{font-size:20px;line-height:28px;font-weight:600;color:var(--muted)}
+.glow .figure :is(b,em){font-size:52px;line-height:60px;font-weight:700;font-style:normal;letter-spacing:-1.2px}
+.glow .figure em{margin-left:-6px;opacity:.55}
+.glow .figure.long :is(b,em){font-size:40px;line-height:48px;letter-spacing:-.8px}
+.glow .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.glow .chips:empty{display:none}
+.glow .chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:13px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.glow .chip i{display:grid;place-items:center;width:18px;height:18px;border-radius:999px;background:var(--income-tint);color:var(--income);font-size:12px}
+.glow .chip.over{color:var(--danger)}
+.glow .axis{display:flex;justify-content:space-between;gap:12px;width:100%;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.glow .figure.half{gap:3px}
+.glow .figure.half small{font-size:12px;line-height:28px}
+.glow .figure.half :is(b,em){font-size:24px;line-height:28px;letter-spacing:-.6px}
+.glow .figure.half em{margin-left:-3px}
+.glow .figure.half.small :is(b,em){font-size:20px}
+.glow .figure.half.smaller :is(b,em){font-size:18px}

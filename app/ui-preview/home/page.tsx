@@ -43,6 +43,7 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
         }}
         budgets={setUp ? [budget("Food", 0, 120000), budget("Rent & home", 0, 250000), budget("Transport", 0, 40000), budget("Utilities", 0, 30000)] : fresh ? [] : [budget("Transport", 62000, 50000), budget("Food", 148000, 180000), budget("Eating out", 41000, 60000)]}
         recent={fresh ? [] : [row("1", "2026-11-29", "expense", 34260, "Food", "Melcom Groceries"), row("2", "2026-11-29", "expense", 4800, "Transport", "Bolt"), row("3", "2026-11-27", "expense", 100000, "Investment", "Databank MFund"), row("4", "2026-11-27", "income", 850000, "Salary", "Salary · Acme Ltd"), row("5", "2026-11-26", "expense", 20000, "Utilities", "ECG prepaid"), row("6", "2026-11-25", "expense", 8500, "Eating out", "Chop Bar Osu")]}
+        dayTotals={fresh ? [] : [6200, 3100, 8400, 0, 5200, 2000, 10800, 7200, 1500, 4300, 0, 9600, 3800, 2600, 6100, 0, 4400, 12100, 2900, 5000, 3300, 7700, 1800, 0, 6600, 4100, 3900, 8800, 34260 + 4800].map((minor, i) => ({ date: `2026-11-${String(i + 1).padStart(2, "0")}`, spent: minor, income: [1, 15, 28].includes(i) ? 450_000 : 0 })).filter((day) => day.spent + day.income > 0)}
         hasPayments={state === "started" || !fresh}
         loggingBanner={banner === "1"}
         steps={setupSteps({ rows: state === "started" ? [{ type: "income" }] : fresh ? [] : [{ type: "income" }, { type: "expense" }], budgetCount: setUp ? 4 : fresh ? 0 : 3 })}

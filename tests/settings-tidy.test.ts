@@ -113,7 +113,7 @@ describe("notifications", () => {
     expect(html).toContain('class="options off"');
     expect(switchFor(html, "device-notifications-label")).not.toContain("disabled");
     expect(switchFor(html, "budget-alerts-label")).toContain("disabled");
-    expect(html.match(/role="radio"[^>]*disabled/g)).toHaveLength(2);
+    expect(html.match(/role="radio"[^>]*disabled/g)).toHaveLength(3);
     expect(html.match(/type="time"[^>]*disabled/g)).toHaveLength(3);
   });
 
@@ -160,11 +160,11 @@ describe("Check-ins in Settings › Notifications", () => {
   const radios = (html: string) => [...html.matchAll(/role="radio" aria-checked="(true|false)"[^>]*>.*?<span class="label">([^<]+)<\/span>/g)].map((match) => [match[2], match[1]]);
   const rows = (html: string) => [...html.matchAll(/<li class="row check-in">.*?<span class="label">([^<]+)<\/span>.*?<span>([^<]+)<\/span>/g)].map((match) => [match[1], match[2]]);
 
-  it("is one group: two choices, then a time for each check-in that comes", () => {
+  it("is one group: three choices, then a time for each check-in that comes", () => {
     const html = page({});
     expect(html.match(/<h2>Check-ins<\/h2>/g)).toHaveLength(1);
     expect(html).not.toContain("Reminder strength");
-    expect(radios(html)).toEqual([["Once a day", "false"], ["Three times a day", "true"]]);
+    expect(radios(html)).toEqual([["Once a day", "false"], ["Three times a day", "true"], ["Off", "false"]]);
     expect(html).not.toContain("lockprev");
     expect(rows(html)).toEqual([["Morning", "8:00 AM"], ["Afternoon", "1:00 PM"], ["Evening", "7:00 PM"]]);
     expect(html.indexOf("Three times a day")).toBeLessThan(html.indexOf('class="row check-in"'));
@@ -172,12 +172,46 @@ describe("Check-ins in Settings › Notifications", () => {
 
   it("shows only the evening check-in once a day, with no switches on the rows", () => {
     const html = page({ morningEnabled: false, commuteEnabled: false, eveningEnabled: true, eveningTime: "20:30" });
-    expect(radios(html)).toEqual([["Once a day", "true"], ["Three times a day", "false"]]);
+    expect(radios(html)).toEqual([["Once a day", "true"], ["Three times a day", "false"], ["Off", "false"]]);
     expect(rows(html)).toEqual([["Evening", "8:30 PM"]]);
     expect(html).not.toMatch(/check-in"[^>]*>(?:(?!<\/li>).)*role="switch"/);
   });
 
+  it("once a day at 1 PM is the afternoon check-in, by name", () => {
+    expect(rows(page({ morningEnabled: false, commuteEnabled: true, eveningEnabled: false, commuteTime: "13:00" }))).toEqual([["Afternoon", "1:00 PM"]]);
+  });
+
+  it("Off shows no check-in times", () => {
+    const html = page({ morningEnabled: false, commuteEnabled: false, eveningEnabled: false });
+    expect(radios(html)).toEqual([["Once a day", "false"], ["Three times a day", "false"], ["Off", "true"]]);
+    expect(rows(html)).toEqual([]);
+  });
+
   it("reads any other mix as once a day", () => {
     expect(radios(page({ morningEnabled: true, commuteEnabled: false, eveningEnabled: true }))[0]).toEqual(["Once a day", "true"]);
+  });
+});
+
+describe("check-in frequency", () => {
+  it("names the part of the day from the time", async () => {
+    const { slotForTime, flagsFor, frequencyOf } = await import("@/lib/reminders/frequency");
+    expect(["06:00", "11:59", "12:00", "13:00", "16:59", "17:00", "21:00"].map(slotForTime)).toEqual(["morning", "morning", "commute", "commute", "commute", "evening", "evening"]);
+    expect(frequencyOf(flagsFor("off"))).toBe("off");
+    expect(frequencyOf(flagsFor("once"))).toBe("once");
+    expect(frequencyOf(flagsFor("three"))).toBe("three");
+  });
+});
+
+describe("picking a check-in time", () => {
+  const base = { morningEnabled: false, commuteEnabled: false, eveningEnabled: true, morningTime: "08:00", commuteTime: "13:00", eveningTime: "19:00" };
+  it("once a day at 1 PM becomes the afternoon check-in", async () => {
+    const { pickCheckinTime } = await import("@/lib/reminders/frequency");
+    expect(pickCheckinTime(base, "evening", "13:30")).toEqual({ ...base, eveningEnabled: false, commuteEnabled: true, commuteTime: "13:30" });
+    expect(pickCheckinTime(base, "evening", "07:15")).toMatchObject({ morningEnabled: true, commuteEnabled: false, eveningEnabled: false, morningTime: "07:15" });
+  });
+  it("three a day keeps each time inside its part of the day", async () => {
+    const { pickCheckinTime } = await import("@/lib/reminders/frequency");
+    const three = { ...base, morningEnabled: true, commuteEnabled: true };
+    expect(pickCheckinTime(three, "commute", "18:00")).toEqual({ ...three, commuteTime: "16:59" });
   });
 });

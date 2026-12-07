@@ -31,6 +31,7 @@ import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-
 import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
 import { chartSummary, drawChart } from "@/lib/finance/charts";
 import { buildInsights } from "@/lib/finance/insights";
+import { monthCard } from "@/lib/finance/month-card";
 import type { BankBalance } from "@/lib/bank/store";
 import { findPerson, loanBalances, owedBy, oweTo, personKey, type LoanStore } from "@/lib/finance/loans";
 import type { LearningLog } from "@/lib/learning/log";
@@ -914,8 +915,9 @@ async function overview(
     lines.push("", fromTexts ? "Balances from your latest bank texts:" : "Account balances:", ...balances);
     lines.push("", fromTexts ? "The totals come from recorded transactions; the balances come from your bank texts." : "The totals come from recorded transactions; the balances are the ones your accounts last showed.");
   } else lines.push("", BALANCE_DISCLAIMER);
-  const chart = categoryChart(expenses, ctx.profile.currency);
-  return chart ? { kind: "text", text: lines.join("\n"), chart } : { kind: "text", text: lines.join("\n") };
+  // The card is the answer; the lines stay with it, unshown, so Alfred can answer what they ask next.
+  const chart = monthCard({ range: resolved.range, today, currency: ctx.profile.currency, income, expenses, transactions, budgets, timeZone: ctx.profile.timezone });
+  return { kind: "text", text: lines.join("\n"), chart };
 }
 
 /** "• MoMo: GH₵976.98 (Fri 30 Oct, 17:58)" for each account a bank text reported a balance for. */

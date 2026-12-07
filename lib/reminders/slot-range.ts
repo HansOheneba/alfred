@@ -1,12 +1,12 @@
 /**
  * Each check-in keeps to its part of the day, always: morning 12:00 AM–11:59 AM,
- * afternoon 12 PM–4 PM, evening 5 PM–11:59 PM. Safe to use in the browser.
+ * afternoon 12 PM–4:59 PM, evening 5 PM–11:59 PM. Safe to use in the browser.
  */
 export type SlotKey = "morning" | "commute" | "evening";
 
 export const SLOT_RANGE: Record<SlotKey, { from: number; to: number }> = {
   morning: { from: 0, to: 11 * 60 + 59 },
-  commute: { from: 12 * 60, to: 16 * 60 },
+  commute: { from: 12 * 60, to: 16 * 60 + 59 },
   evening: { from: 17 * 60, to: 23 * 60 + 59 },
 };
 

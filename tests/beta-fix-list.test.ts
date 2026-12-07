@@ -153,16 +153,50 @@ describe("Home, in the two states the report asked to check", () => {
     expect(markup).toContain("Log your first spend");
   });
 
-  it("with a huge amount: the hero shortens Income, Spent and what's left instead of cutting them off", () => {
+  it("with a huge amount: the month card shortens what went out and came in instead of cutting them off", () => {
     const steps = setupSteps({ rows: [{ type: "income" }, { type: "expense" }], budgetCount: 1 });
     expect(setupDone(steps)).toBe(true);
     const markup = renderToStaticMarkup(createElement(HomeScreen, {
       name: "Kasia", currency: "GHS", today: "2026-12-02", monthly: [{ month: "2026-12", income: 200_000, spent: 10_000_800_032_400 }],
       monthCategories: { "2026-12": [{ category: "Food", minor: 10_000_800_032_400 }] }, budgets: [], recent: [row], hasPayments: true, steps,
     }));
-    expect(markup).toContain("100B");
-    expect(markup).toContain("2,000.00");
+    expect(markup).toContain("<b>100B</b>");
+    expect(markup).toContain("<small>GHS</small><b>2,000</b><em>.00</em>");
     expect(markup).not.toContain("100,008,000,324.00</span>");
+  });
+});
+
+describe("Home's month card", () => {
+  const card = (patch: Partial<Parameters<typeof HomeScreen>[0]> = {}) => renderToStaticMarkup(createElement(HomeScreen, {
+    name: "Kasia", currency: "GHS", today: "2026-12-04", monthly: [{ month: "2026-12", income: 980_000, spent: 62_400 }],
+    monthCategories: { "2026-12": [{ category: "Food", minor: 62_400 }] }, budgets: [], recent: [row], hasPayments: true, steps: [],
+    dayTotals: [{ date: "2026-11-30", spent: 99_999, income: 0 }, { date: "2026-12-01", spent: 40_000, income: 0 }, { date: "2026-12-02", spent: 0, income: 80_000 }, { date: "2026-12-03", spent: 22_400, income: 0 }], ...patch,
+  }));
+
+  it("gives money in and money out the same size, side by side, and never says what's left", () => {
+    const html = card();
+    expect(html).toMatch(/Came in<\/span><span class="figure half"><small>GHS<\/small><b>9,800<\/b><em>.00<\/em>.*Went out<\/span><span class="figure half"><small>GHS<\/small><b>624<\/b><em>.00<\/em>/);
+    expect(html).not.toMatch(/Left this month|of income| a day/);
+  });
+
+  it("steps big amounts down so they fit their half, dropping pennies from a million", () => {
+    const html = card({ monthly: [{ month: "2026-12", income: 25_000_000, spent: 1_248_091_550 }] });
+    expect(html).toContain('<span class="figure half small"><small>GHS</small><b>250,000</b><em>.00</em></span>');
+    expect(html).toContain('<span class="figure half small"><small>GHS</small><b>12,480,916</b></span>');
+    expect(card({ monthly: [{ month: "2026-12", income: 0, spent: 12_345_678_900 }] })).toContain('<span class="figure half smaller"><small>GHS</small><b>123,456,789</b></span>');
+  });
+
+  it("draws money in above the line and money out below it, each to its own scale, a bar for every day, the rest still to come flat", () => {
+    const html = card();
+    const up = html.match(/<div class="up">(.*?)<\/div>/)?.[1] ?? "";
+    const down = html.match(/<div class="down">(.*?)<\/div>/)?.[1] ?? "";
+    for (const row of [up, down]) {
+      expect(row.match(/<i/g)).toHaveLength(31);
+      expect(row.match(/class="future"/g)).toHaveLength(27);
+    }
+    expect(up).toContain('<i style="height:2px"></i><i style="height:26px"></i><i style="height:2px"></i><i class="today" style="height:2px"></i>');
+    expect(down).toContain('<i style="height:26px"></i><i style="height:2px"></i><i style="height:15px"></i><i class="today" style="height:2px"></i>');
+    expect(html).toContain("<span>1 Dec</span><span>31 Dec</span>");
   });
 });
 

@@ -153,6 +153,8 @@ export async function voiceDelivery(
 ): Promise<Delivery> {
   const chat = action.type === "chat";
   if (!voice || delivery.kind !== "text" || (!chat && !VOICED.has(action.type))) return delivery;
+  // The month card is the whole answer: its facts stay as they are, unshown, and cost no rewording.
+  if (delivery.chart?.kind === "month") return delivery;
   // A note the reply must keep word for word stays out of the rewording and is added back after it.
   const kept = delivery.text.match(KEPT_NOTE);
   const draft = kept ? delivery.text.slice(0, kept.index) : delivery.text;
