@@ -32,13 +32,13 @@ describe("the month card", () => {
     expect(card.rows[1].ask).toBe("Show my Money out payments from 1 Dec to 7 Dec");
   });
 
-  it("shows what's left in red when more went out, and a category over budget in red", () => {
+  it("leads with what went out, never what's left, and shows a category over budget in red", () => {
     const html = renderToStaticMarkup(createElement(MonthCardView, { card }));
-    expect(html).toContain('<strong class="out">−GHS 3,452.42</strong>');
-    expect(html).toContain('<b class="in">+GHS 611.00</b>');
+    expect(html).toContain("<small>Out</small><strong>GHS 4,063.42</strong>");
+    expect(html).toContain("GHS 611.00 in</span>");
+    expect(html).not.toMatch(/Left|3,452\.42/);
     expect(html).toContain('<small class="over">GHS 500.00 over</small>');
     expect(html).toContain("of GHS 800.00");
-    expect(html).toContain(`<i class="up">`);
   });
 
   it("is the whole answer: the facts behind it are never reworded by the model", async () => {

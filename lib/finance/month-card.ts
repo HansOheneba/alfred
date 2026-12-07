@@ -7,7 +7,7 @@ import type { BudgetRecord, TransactionRecord } from "@/lib/finance/types";
 /** A category in the month card, with its budget when it has one this month. */
 export type MonthCardRow = { label: string; category: string; minor: number; /** What to ask Alfred to list this row's payments. */ ask: string; budget?: { spentMinor: number; budgetMinor: number } };
 
-/** "How's my month looking?" answered as a card: what came in, what went out, what's left and where it went. */
+/** "How's my month looking?" answered as a card: what went out, what came in and where it went. */
 export type MonthCard = {
   kind: "month";
   currency: string;

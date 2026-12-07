@@ -92,7 +92,7 @@ describe("the banner itself", () => {
     name: "Ama", currency: "GHS", today: "2026-11-29", monthly: [{ month: "2026-11", income: 0, spent: 0 }], monthCategories: {}, budgets: [], recent: [], hasPayments: false, loggingBanner,
   }));
 
-  it("sits right under Left this month with its title, Set it up to Step 1, Not now and Alfred", () => {
+  it("sits right under Out this month with its title, Set it up to Step 1, Not now and Alfred", () => {
     const html = home(true);
     const banner = html.match(/<section class="logging-banner".*?<\/section>/)?.[0] ?? "";
     expect(banner).toContain(">Log your payments automatically</h2>");
@@ -100,8 +100,8 @@ describe("the banner itself", () => {
     expect(banner).toContain('<button type="button">Not now</button>');
     expect(banner).toContain('src="/alfred.png"');
     expect(LOGGING_SETUP_FROM_HOME).toBe("/onboarding/texts?start=add");
-    expect(html.indexOf("Left this month")).toBeLessThan(html.indexOf("logging-banner"));
-    expect(html.slice(html.indexOf("Left this month"), html.indexOf("logging-banner"))).toMatch(/<\/section><section class="$/);
+    expect(html.indexOf("Out this month")).toBeLessThan(html.indexOf("logging-banner"));
+    expect(html.slice(html.indexOf("Out this month"), html.indexOf("logging-banner"))).toMatch(/<\/section><section class="$/);
   });
 
   it("isn't there unless Home is told to show it", () => {

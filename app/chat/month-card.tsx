@@ -4,24 +4,20 @@ import type { CSSProperties } from "react";
 
 import "./month-card.css";
 import { categoryLook, toneStyle } from "@/app/components/category-look";
-import { money, signed } from "@/app/components/money-format";
+import { money } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { MonthCard } from "@/lib/finance/month-card";
 
-/** "How's my month looking?" as a card: left, in and out, where it went, and each category against its budget. */
+/** "How's my month looking?" as a card: what went out and came in, where it went, and each category against its budget. */
 export function MonthCardView({ card, onAsk }: { card: MonthCard; onAsk?: (text: string) => void }) {
-  const left = card.inMinor - card.outMinor;
   const shown = card.rows.reduce((sum, row) => sum + row.minor, 0);
   return (
     <section className="alfred-month" aria-label={`${card.title}, ${card.span}`}>
       <header><b>{card.title}</b><span>{card.span}</span></header>
-      <div className="left">
-        <small>Left</small>
-        <strong className={left < 0 ? "out" : "in"}>{money(left, card.currency)}</strong>
-      </div>
-      <div className="io">
-        <div><span className="label"><i className="up"><Icon name="caret-up" /></i>In</span><b className="in">{signed("+", money(card.inMinor, card.currency))}</b></div>
-        <div><span className="label"><i className="down"><Icon name="caret-down" /></i>Out</span><b className="out">{signed("−", money(card.outMinor, card.currency))}</b></div>
+      <div className="out-total">
+        <small>Out</small>
+        <strong>{money(card.outMinor, card.currency)}</strong>
+        {card.inMinor > 0 ? <span className="came-in"><i><Icon name="caret-up" /></i>{money(card.inMinor, card.currency)} in</span> : null}
       </div>
       {card.rows.length ? (
         <>

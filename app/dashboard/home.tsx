@@ -7,7 +7,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { brief, markFor, money, plainBrief, signed, whole } from "@/app/components/money-format";
+import { brief, money, signed, whole, wholeBrief } from "@/app/components/money-format";
+import { Figure } from "@/app/components/glow-card";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
@@ -49,6 +50,8 @@ export type HomeProps = {
   loggingBanner?: boolean;
   /** This week's goal days, streak and badges; null when they've switched Milestones off. */
   milestones?: MilestonesHome | null;
+  /** Spending on each day with any, "YYYY-MM-DD", for the bars under the month's figure. */
+  dayTotals?: { date: string; minor: number }[];
 };
 
 
@@ -60,6 +63,22 @@ const shift = (month: string, by: number) => {
 };
 const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
+const BAR_HEIGHT = 60;
+
+/** One bar per day of the month: spent days scaled to the biggest, days still to come flat. */
+function dayBars(month: string, today: string, totals: { date: string; minor: number }[]) {
+  const [year, index] = month.split("-").map(Number);
+  const count = new Date(Date.UTC(year, index, 0)).getUTCDate();
+  const spent = new Map(totals.filter((item) => item.date.startsWith(month)).map((item) => [Number(item.date.slice(8, 10)), item.minor]));
+  const most = Math.max(0, ...spent.values());
+  const now = today.slice(0, 7) === month ? Number(today.slice(8, 10)) : month < today.slice(0, 7) ? count + 1 : 0;
+  return Array.from({ length: count }, (_, i) => {
+    const day = i + 1;
+    const minor = spent.get(day) ?? 0;
+    return { day, future: day > now, today: day === now, height: most > 0 && minor > 0 ? Math.max(4, Math.round((minor / most) * BAR_HEIGHT)) : 3 };
+  });
+}
+
 function dayLabel(date: string, today: string): string {
   if (date === today) return "Today";
   const yesterday = new Date(`${today}T00:00:00Z`);
@@ -68,7 +87,7 @@ function dayLabel(date: string, today: string): string {
   return `${Number(date.slice(8, 10))} ${SHORT[Number(date.slice(5, 7)) - 1]}`;
 }
 
-export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [], loggingBanner = false, milestones = null }: HomeProps) {
+export function HomeScreen({ name, currency, today, monthly, monthCategories, budgets, recent, hasPayments, steps = [], tracked = [], loggingBanner = false, milestones = null, dayTotals = [] }: HomeProps) {
   const categoryLook = useCategoryLook();
   const router = useRouter();
   const thisMonth = today.slice(0, 7);
@@ -77,8 +96,8 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
   const [picking, setPicking] = useState(false);
 
   const totals = monthly.find((item) => item.month === month) ?? { income: 0, spent: 0 };
-  const left = totals.income - totals.spent;
-  const share = totals.income > 0 ? Math.min(100, Math.round((totals.spent / totals.income) * 100)) : null;
+  const days = dayBars(month, today, dayTotals);
+  const perDay = totals.spent / Math.max(1, days.filter((day) => !day.future).length);
 
   const categories = monthCategories[month] ?? [];
   const named = categories.slice(0, NAMED);
@@ -121,28 +140,18 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
         </div>
       </header> : null}
 
-      {settingUp ? <SetUp name={name} steps={steps} currency={currency} /> : <section className="hero" aria-label={month === thisMonth ? "This month" : monthName(month)}>
-        <div className="hero-main">
-        <div className="left">
-          <span className="label">{month === thisMonth ? "Left this month" : `Left in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
-          <span className="amount"><small>{left < 0 ? markFor("−", left) : ""}{currency}</small> {plainBrief(left)}</span>
-        </div>
-        <div className="flows">
-          <div>
-            <span className="label"><i><Icon name="caret-up" /></i>Income</span>
-            <span className="value"><small>{markFor("+", totals.income)}{currency}</small> {plainBrief(totals.income)}</span>
+      {settingUp ? <SetUp name={name} steps={steps} currency={currency} /> : <section className="hero glow" aria-label={month === thisMonth ? "This month" : monthName(month)}>
+        <div className="hero-main glow-main">
+          <span className="label">{month === thisMonth ? "Out this month" : `Out in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
+          <Figure minor={totals.spent} currency={currency} />
+          <div className="chips">
+            {totals.income > 0 ? <span className="chip in"><i><Icon name="caret-up" /></i>{currency} {wholeBrief(totals.income)} in</span> : null}
+            {totals.spent > 0 ? <span className="chip">{currency} {wholeBrief(perDay)} a day</span> : null}
           </div>
-          <div>
-            <span className="label"><i><Icon name="caret-down" /></i>Spent</span>
-            <span className="value"><small>{markFor("−", totals.spent)}{currency}</small> {plainBrief(totals.spent)}</span>
+          <div className="days" aria-hidden="true">
+            {days.map((day) => <i key={day.day} className={day.future ? "future" : day.today ? "today" : undefined} style={day.future ? undefined : { height: `${day.height}px` }} />)}
           </div>
-        </div>
-        {share !== null ? (
-          <div className="share">
-            <div className="track"><b style={{ width: `${share}%` }} /></div>
-            <span className="label">Spent {share}% of income</span>
-          </div>
-        ) : null}
+          <div className="axis" aria-hidden="true"><span>1 {SHORT[Number(month.slice(5, 7)) - 1]}</span><span>{days.length} {SHORT[Number(month.slice(5, 7)) - 1]}</span></div>
         </div>
         {spentTotal > 0 ? went("hero") : null}
       </section>}

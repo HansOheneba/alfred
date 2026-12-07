@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { brief, dayName, money, plain, plainBrief, signed, usedShare, wholeBrief } from "@/app/components/money-format";
+import { Figure } from "@/app/components/glow-card";
+import { brief, dayName, money, plain, signed, usedShare, wholeBrief } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { BusyLabel } from "@/app/components/status";
 import { TrackedCard } from "@/app/components/tracked-card";
@@ -88,17 +89,17 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
       </header>
 
       {mine.length ? (
-        <section className="hero" aria-label="Your budgets this month">
-          <div className="left">
+        <section className="hero glow" aria-label="Your budgets this month">
+          <div className="glow-main">
             <span className="label">{left < 0 ? "Over your budgets" : "Left in your budgets"}</span>
-            <span className="amount"><small>{currency}</small> {plainBrief(left)}</span>
-            <span className="label">of {brief(budgeted, currency)} budgeted for {monthName(month)}</span>
-          </div>
-          <div className="track"><b style={{ width: `${share}%` }} /></div>
-          <div className="stats">
-            <div><span>Days left</span><b>{days}</b></div>
-            <div><span><i className="phone">Per day</i><i className="web">You can spend</i></span><b>{days > 0 && left > 0 ? <>{currency} {wholeBrief(Math.floor(left / days))}<i className="web"> a day</i></> : "—"}</b></div>
-            <div><span><i className="phone">Over</i><i className="web">Over budget</i></span><b className={over ? "warn" : undefined}><i className="phone">{over === 1 ? "1 budget" : `${over} budgets`}</i><i className="web">{over ? overNames.join(", ") : "None"}</i></b></div>
+            <Figure minor={left} currency={currency} />
+            <div className="chips">
+              <span className="chip">of {currency} {wholeBrief(budgeted)}</span>
+              {days > 0 && left > 0 ? <span className="chip">{currency} {wholeBrief(Math.floor(left / days))} a day</span> : null}
+              {over ? <span className="chip over">{over} over</span> : null}
+            </div>
+            <div className={`meter${left < 0 ? " over" : ""}`}><b style={{ width: `${share}%` }} /></div>
+            <div className="axis"><span>{currency} {wholeBrief(spent)} spent</span>{days > 0 ? <span>{days === 1 ? "Last day" : `${days} days to go`}</span> : null}</div>
           </div>
         </section>
       ) : null}
@@ -108,7 +109,7 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
           <>
             <div className="section-head">
               <h2 id="budgets-list">Your budgets</h2>
-              <Link href={SET_BUDGET_IN_CHAT}>Set a budget with Alfred<Icon name="caret-right" /></Link>
+              <button type="button" onClick={() => setEditing({ budget: null })}>Set it manually<Icon name="caret-right" /></button>
             </div>
             {sorted.length ? (
               <ul className="card list">
@@ -124,7 +125,6 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
               {sorted.map((item) => <BudgetCard key={item.budgetId} budget={item} currency={currency} onOpen={() => setOpen(item)} />)}
               {watching.map((item) => <li key={`tracked-${item.category}`} className="tracked-cell"><TrackedCard item={item} currency={currency} month={thisMonth} onChange={change} onSaved={() => router.refresh()} /></li>)}
             </ul>
-            <button type="button" className="manual" onClick={() => setEditing({ budget: null })}>Set it manually</button>
           </>
         ) : (
           <div className="empty">
