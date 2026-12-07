@@ -22,6 +22,7 @@ import type { PaymentChatEntry } from "@/app/chat/payment-entry";
 import { chatSubmissionReady, linkedPaymentReplyContext, paymentLinkId } from "@/app/chat/payment-link";
 import { chatReadDeadline } from "@/app/chat/read-deadline";
 import { ReplyChart } from "@/app/chat/reply-chart";
+import { MonthCardView } from "@/app/chat/month-card";
 import { readTurnResponse, revealedWords, TURN_STREAM } from "@/app/chat/turn-stream";
 import { StatsPanel } from "@/app/chat/stats-panel";
 import { ChatSide } from "@/app/chat/chat-side";
@@ -714,7 +715,7 @@ export function ChatPanel({
       // Alfred's words type out; a Milestones card under them plays its own motion once they're in.
       const lastAssistant = incoming.filter((message) => message.role === "assistant" && !message.milestone).at(-1);
       if (lastAssistant) observedAssistant.current = lastAssistant.id;
-      if (lastAssistant && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) setRevealing(lastAssistant.id);
+      if (lastAssistant && lastAssistant.chart?.kind !== "month" && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) setRevealing(lastAssistant.id);
       // Only a server-observed write (or an older unknown outcome) invalidates financial context.
       afterOutcome(payload.ledgerChanged);
     } catch {
@@ -870,6 +871,9 @@ export function ChatPanel({
                   <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
                     <NoticeCard message={message}>{!(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}</NoticeCard>
                   </article>
+                ) : message.role === "assistant" && message.chart?.kind === "month" ? (
+                  // How's my month: the card is the whole answer, full width, with no words over it.
+                  <article key={threadKey(message)} className="alfred-production-chat-notice"><MonthCardView card={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /></article>
                 ) : message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
@@ -902,7 +906,7 @@ export function ChatPanel({
                     {message.receipts?.length && message.id !== revealing ? <Receipts receipts={message.receipts} live={justSaved.has(message.id)} busy={busy} undone={lineUndone(message, undone)} onUndo={() => (message.receipts!.at(-1)!.budget ? void undoBudget(message.receipts!.at(-1)!, message.id) : void undoPayments(message.receipts!, message.id))} /> : null}
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
-                    {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
+                    {message.chart && message.chart.kind !== "month" && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
                     {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
                 </article>

@@ -44,6 +44,7 @@
   --outgoing: #b3261e; /* money out */
   --outgoing-soft: #f9ecea;
   --transfer: #2b5fb8; /* between their own accounts */
+  --income-tint: #d9ede3; --outgoing-tint: #f7dcd8; /* icon circles behind In and Out */
 
   /* Feedback: over budget is a true red */
   --danger: #c8231a; /* 5.7:1 on white */
@@ -99,6 +100,7 @@
   --outgoing: #f28b82;
   --outgoing-soft: #2a1c18;
   --transfer: #8ab4f8;
+  --income-tint: #24452f; --outgoing-tint: #4d2421;
 
   --danger: #ff8a80;
   --danger-soft: #3a1c1a;
