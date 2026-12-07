@@ -21,6 +21,7 @@ describe("the usage range", () => {
 
   it("starts at midnight on the first day of the range", () => {
     expect(rangeStart("7d", NOW)?.toISOString()).toBe("2026-11-27T00:00:00.000Z");
+    expect(rangeStart("1d", NOW)?.toISOString()).toBe("2026-12-03T00:00:00.000Z");
     expect(rangeStart("all", NOW)).toBeNull();
   });
 });
@@ -82,7 +83,10 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
     }
     const report = await loadUsage({} as SupabaseSettings, "7d", NOW);
     if (report.scope.kind !== "everyone") throw new Error("expected everyone");
-    expect(report.scope.tiles).toEqual({ people: 2, activeThisWeek: 2, messages: 3, logged: 1 });
+    expect(report.scope.tiles).toEqual({ people: 2, activeToday: 2, activeThisWeek: 2, messages: 3, logged: 1 });
+    const nextDay = await loadUsage({} as SupabaseSettings, "7d", new Date("2026-12-04T12:00:00Z"));
+    if (nextDay.scope.kind !== "everyone") throw new Error("expected everyone");
+    expect(nextDay.scope.tiles.activeToday).toBe(0);
     expect(report.messagesPerDay).toHaveLength(7);
     expect(report.messagesPerDay.at(-1)).toEqual({ label: "2026-12-03", values: [1, 1] });
     expect(report.messagesPerDay.at(-2)).toEqual({ label: "2026-12-02", values: [1, 0] });

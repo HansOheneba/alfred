@@ -74,6 +74,7 @@ function Everyone({ report, scope, place, now }: { report: UsageReport; scope: E
     <>
       <div className="team-counts">
         <Tile label="People" value={count(scope.tiles.people)} />
+        <Tile label="Active today" value={count(scope.tiles.activeToday)} />
         <Tile label="Active this week" value={count(scope.tiles.activeThisWeek)} />
         <Tile label="Messages" value={count(scope.tiles.messages)} />
         <Tile label="Things logged" value={count(scope.tiles.logged)} />
