@@ -17,7 +17,7 @@ describe("the old address", () => {
   });
 
   it("keeps answering the callers that don't follow redirects", async () => {
-    for (const path of ["/api/collector/health", "/api/chat"]) expect((await visit(path)).headers.get("location")).toBeNull();
+    for (const path of ["/api/ingest/sms", "/api/chat"]) expect((await visit(path)).headers.get("location")).toBeNull();
     expect((await visit("/settings", OLD, "POST")).headers.get("location")).toBeNull();
     for (const url of ["/api/ingest/sms", "/api/telegram/webhook", "/alfred-push-sw.js", "/sw.js"]) expect(doesProxyMatch({ config, url })).toBe(false);
   });

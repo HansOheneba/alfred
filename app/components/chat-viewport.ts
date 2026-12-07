@@ -23,9 +23,16 @@ export function useChatViewport(active: boolean) {
       const height = zoomed ? window.innerHeight : Math.min(visual?.height ?? window.innerHeight, window.innerHeight);
       const keyboard = mobile && editing && !zoomed &&
         (window.innerHeight - height > 120 || touch && baselineHeight - height > 120);
+      node.dataset.keyboardOpen = keyboard ? "true" : "false";
+      // With no field in use the page is the whole screen, and CSS sizes it. A height read here can be
+      // stale: opened from a notification, iOS reports the size before the app has finished laying out.
+      if (!editing) {
+        node.style.removeProperty("--alfred-chat-viewport-height");
+        node.style.removeProperty("--alfred-chat-offset-top");
+        return;
+      }
       node.style.setProperty("--alfred-chat-viewport-height", `${Math.round(height)}px`);
       node.style.setProperty("--alfred-chat-offset-top", `${mobile && !zoomed ? Math.round(visual?.offsetTop ?? 0) : 0}px`);
-      node.dataset.keyboardOpen = keyboard ? "true" : "false";
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
     const orientation = () => { baselineHeight = window.innerHeight; schedule(); };
@@ -36,6 +43,8 @@ export function useChatViewport(active: boolean) {
     window.addEventListener("orientationchange", orientation);
     document.addEventListener("focusin", schedule);
     document.addEventListener("focusout", schedule);
+    window.addEventListener("pageshow", schedule);
+    document.addEventListener("visibilitychange", schedule);
     return () => {
       cancelAnimationFrame(frame);
       visual?.removeEventListener("resize", schedule);
@@ -44,6 +53,8 @@ export function useChatViewport(active: boolean) {
       window.removeEventListener("orientationchange", orientation);
       document.removeEventListener("focusin", schedule);
       document.removeEventListener("focusout", schedule);
+      window.removeEventListener("pageshow", schedule);
+      document.removeEventListener("visibilitychange", schedule);
       node.style.removeProperty("--alfred-chat-viewport-height");
       node.style.removeProperty("--alfred-chat-offset-top");
       delete node.dataset.keyboardOpen;

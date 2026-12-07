@@ -12,7 +12,7 @@ vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({
   ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
   authorizedUserIds: [], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "always",
 }) }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("next/server", () => ({ connection: async () => undefined, after: () => { throw new Error("Unexpected deferred write"); } }));
 vi.mock("next/navigation", () => ({ redirect: (location: string) => { throw Object.assign(new Error("Fixture redirect"), { location }); } }));
 vi.mock("@/app/components/app-shell", () => ({ AppShell: ({ children }: { children: ReactNode }) => children, AlfredMark: () => null }));
@@ -24,6 +24,7 @@ vi.mock("@/app/components/page-skeletons", () => ({ DashboardSkeleton: () => nul
 vi.mock("@/app/components/tab-skeletons", () => ({ PaymentsSkeleton: () => null, BudgetsSkeleton: () => null, SettingsSkeleton: () => null, ChatSideSkeleton: () => null }));
 vi.mock("@/app/accounts/accounts-status", () => ({ AccountsLoading: () => null, AccountsErrorState: () => null }));
 vi.mock("@/app/chat/chat-panel", () => ({ ChatPanel: (props: unknown) => { io.display("chat", props); return null; } }));
+vi.mock("@/app/components/something-new", () => ({ SomethingNewOnHome: () => null, SomethingNewInChat: () => null }));
 vi.mock("@/app/dashboard/home", () => ({ HomeScreen: (props: unknown) => { io.display("dashboard", props); return null; } }));
 vi.mock("@/app/accounts/accounts-client", () => ({ AccountsClient: (props: unknown) => { io.display("accounts", props); return null; } }));
 vi.mock("@/app/activity/activity", () => ({ ActivityScreen: () => null }));

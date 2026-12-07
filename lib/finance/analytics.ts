@@ -34,6 +34,14 @@ export type LedgerReceipt = {
   sourceMissing: boolean;
 };
 
+/**
+ * Money moved between two of the person's own accounts, as Activity lists it: one row, "MoMo to Absa",
+ * for the amount that arrived. It is never income, spending or money put aside, so no total takes it.
+ * Totals take LedgerRow, which can't hold one; only Activity's list takes ActivityRow.
+ */
+export type TransferRow = Omit<LedgerRow, "type" | "receipt"> & { type: "transfer"; from: string; to: string };
+export type ActivityRow = LedgerRow | TransferRow;
+
 /** When a payment was recorded, for ordering; a time that can't be read sorts as the same moment. */
 const recordedAt = (value: string) => { const time = Date.parse(value); return Number.isNaN(time) ? 0 : time; };
 
@@ -101,7 +109,7 @@ export function previousRange(range: DateRange): DateRange {
 }
 
 /** Rows in a range and currency. "spending" is money out less what's put aside; "expense" is all money out. */
-export function inRows(rows: LedgerRow[], range: DateRange, currency: string, type?: "income" | "expense" | "spending"): LedgerRow[] {
+export function inRows<Row extends ActivityRow>(rows: Row[], range: DateRange, currency: string, type?: "income" | "expense" | "spending"): Row[] {
   return rows.filter(
     (row) => row.currency === currency && row.date >= range.start && row.date <= range.end
       && (!type || (type === "spending" ? isSpending(row) : row.type === type)),
@@ -109,7 +117,7 @@ export function inRows(rows: LedgerRow[], range: DateRange, currency: string, ty
 }
 
 /** A day's money in less its money out, as Activity shows it beside the date. */
-export function dayNet(rows: LedgerRow[]): number {
+export function dayNet(rows: ActivityRow[]): number {
   return rows.reduce((net, row) => net + (row.type === "income" ? row.minor : isSpending(row) ? -row.minor : 0), 0);
 }
 

@@ -41,20 +41,3 @@ jobs:
       - name: Build with the production CSS compiler
         run: npm run build
 
-  native:
-    name: Pure macOS collector fixtures
-    runs-on: macos-latest
-    # The tests take about a minute, but a GitHub-hosted Mac can take a while to free up, and the
-    # wait counts toward this limit. At 15 minutes, runs were cancelled before a Mac ever picked them up.
-    timeout-minutes: 45
-    env:
-      ALFRED_TEST_SANDBOX: "0"
-    steps:
-      - name: Check out the PR merge commit
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Test the collector without its app entry point
-        run: zsh -f relay/collector/scripts/test.sh
-      - name: Test the legacy relay with the sandbox runtime probe disabled
-        run: zsh -f relay/mac/test.sh

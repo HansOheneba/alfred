@@ -15,7 +15,7 @@ export async function paymentQuestionPreviewSamples(): Promise<PaymentQuestionSa
   return Promise.all((["in", "out"] as const).map(async direction => {
     const ownerId = "fictional-transfer-preview", id = "11111111-1111-4111-8111-111111111111";
     const message: BankMessage = {
-      id, ownerId, source: direction === "in" ? "momo" : "hubtel", channel: "mac", externalId: null,
+      id, ownerId, source: direction === "in" ? "momo" : "hubtel", channel: "shortcut", externalId: null,
       direction, kind: "payment", amount: "1.00", fee: "0.00", currency: "GHS", counterparty: "Fictional Payer",
       balance: null, occurredAt: "2026-11-04T11:09:00.000Z", status: "needs_label", transactionId: null,
       feeTransactionId: null, askedAt: null, raw: "", readBy: "rules",

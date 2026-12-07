@@ -13,7 +13,7 @@
 .alfred-prefs .who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .alfred-prefs .who b{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-prefs .who small{font-size:12px;line-height:16px;color:var(--hero-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.alfred-prefs .go{font-size:18px}
+.alfred-prefs span.go{font-size:18px}
 
 /* Groups of rows */
 .alfred-prefs .group{display:flex;flex-direction:column;gap:8px}
@@ -76,17 +76,17 @@
 
 /* Check-in rows: the time under the name opens the time picker */
 .alfred-prefs .tile-lg.rent{background:var(--cat-rent-bg);color:var(--cat-rent)}
-.alfred-prefs .check-in .when{display:flex;flex-direction:column;flex:1;min-width:0}
-.alfred-prefs .check-in .time{position:relative;align-self:flex-start;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums;cursor:pointer}
+.alfred-prefs .check-in .label{flex:1;min-width:0}
+.alfred-prefs .check-in .time{position:relative;flex:none;padding:6px 12px;border-radius:10px;background:var(--surface-2);color:var(--ink);font-size:15px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer}
 .alfred-prefs .check-in .time input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;cursor:pointer}
-.alfred-prefs .check-in .time:focus-within span{color:var(--accent)}
+.alfred-prefs .check-in .time:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.alfred-prefs .options.off .check-in .time{color:var(--muted);cursor:default}
+.alfred-prefs .reminder-preview{margin-top:12px}
+.alfred-prefs .reminder-preview .lockprev{height:230px}
 
 /* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
 .alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
 .alfred-prefs .foot{display:flex;flex-direction:column}
-.alfred-prefs .foot .close-account{order:1;align-self:center;min-height:44px;padding:0;border:0;background:none;color:var(--danger);font:inherit;font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
-.alfred-prefs .foot .close-account:hover{text-decoration:underline;text-underline-offset:4px}
-.alfred-prefs .foot .close-account:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
 .alfred-prefs .search-block{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--muted);font-size:18px;box-sizing:border-box}
 .alfred-prefs .search-block:focus-within{border:2px solid var(--accent);padding-inline:15px}
@@ -128,7 +128,6 @@
   .alfred-prefs .page .card{padding:0 16px;border-radius:16px;box-shadow:none}
   .alfred-prefs .page .row.slim{min-height:48px;padding:14px 0;gap:8px}
   .alfred-prefs .foot{flex-direction:row;justify-content:flex-end;gap:8px}
-  .alfred-prefs .foot .close-account{order:0;margin-right:auto}
   .alfred-prefs .foot .btn{padding:0 16px}
   .alfred-prefs .foot .cancel{display:grid;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
   .alfred-prefs .web-only{display:inline}
@@ -181,6 +180,8 @@
   .alfred-prefs .page .feedback-sent{padding:24px 0 8px}
 }
 
+/* Automated logging: On is a good state */
+.alfred-prefs .row .value.good{color:var(--success)}
 /* What's new (Figma "What's new · page"): each update an icon in a soft purple circle, its heading, the date and one line; the newest gets New. */
 .alfred-prefs .whats-new-item{display:flex;align-items:flex-start;gap:12px;padding:14px 0}
 .alfred-prefs .whats-new-item + .whats-new-item{border-top:1px solid var(--line)}

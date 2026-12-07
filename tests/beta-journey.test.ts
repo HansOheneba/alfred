@@ -40,11 +40,10 @@ describe("a new person's first day, in zloty", () => {
     const replies: string[] = [];
     const heard = <T extends { text: string }>(reply: T): T => { replies.push(reply.text); return reply; };
 
-    // 1. The five screens send a name, a currency, check-in times and reminder strength: that is a complete finish.
+    // 1. The five screens send a name, a currency and check-ins: that is a complete finish.
     expect(onboardingAnswersSchema.safeParse({
       preferredName: "Kasia", currency: "PLN",
-      checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: false, time: "13:00" }, evening: { enabled: true, time: "19:30" } },
-      reminderStrength: "persistent",
+      checkIns: { morning: { enabled: false, time: "08:00" }, afternoon: { enabled: false, time: "13:00" }, evening: { enabled: true, time: "19:30" } },
     }).success).toBe(true);
 
     // 2. The one-tap first spend, sized for zloty: a card, and a typed yes saves it.

@@ -9,8 +9,8 @@ import "@/app/onboarding/onboarding.css";
 import { logAgainHref, type LikelySpend } from "@/lib/reminders/comeback";
 
 export type Pending = {
-  slot: string; name: string; time: string; text: string; strength: "gentle" | "persistent" | "wont_let_go";
-  stats?: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
+  slot: string; name: string; time: string; text: string;
+  stats: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
 };
 
 /** Opens the chat with "I spent " already typed, ready for the amount. */
@@ -25,18 +25,18 @@ const badge = (on: boolean) => {
 };
 
 /**
- * Whether to take over the screen. A tap on a Won't let go notification always
+ * Whether to take over the screen. A tap on the check-in's notification always
  * shows it, even if they put it aside earlier in this visit.
  */
 export function takeoverFor(pending: Pending | null, state: { seen: boolean; fromNotification: boolean }): Pending | null {
-  if (pending?.strength !== "wont_let_go") return null;
+  if (!pending) return null;
   return state.fromNotification || !state.seen ? pending : null;
 }
 
 /**
- * Keeps the home-screen badge in step with unanswered check-ins, and for people
- * who chose "won't let go", takes over the screen at the check-in's time until
- * they log, write to Alfred or say there's nothing to log.
+ * Keeps the home-screen badge in step with unanswered check-ins, and takes over
+ * the screen at the check-in's time until they log, write to Alfred or say
+ * there's nothing to log.
  */
 export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -46,7 +46,7 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   useEffect(() => {
     if (!ownerId) return;
     let live = true;
-    // Opened from a Won't let go notification: show it right away, then tidy the address.
+    // Opened from a check-in notification: show it right away, then tidy the address.
     let fromNotification = new URLSearchParams(window.location.search).get("checkin") === "open";
     const tidyAddress = () => {
       const url = new URL(window.location.href);
@@ -119,13 +119,11 @@ export function CheckinScreen({ pending, leaving = null, onSomethingElse, onUsua
       <div className="time">{pending.time}</div>
       <p className="sr-only" id="alfred-takeover-text">{pending.text}</p>
       <div className="halo"><Bot size={96} float /></div>
-      {stats ? (
-        <div className="stats">
-          <div className="stat"><span>Logged today</span><strong>{stats.loggedToday ?? "Nothing yet"}</strong></div>
-          <div className="stat"><span>Days checked in</span><strong>{stats.daysCheckedIn}</strong></div>
-        </div>
-      ) : null}
-      {stats?.usual.length ? (
+      <div className="stats">
+        <div className="stat"><span>Logged today</span><strong>{stats.loggedToday ?? "Nothing yet"}</strong></div>
+        <div className="stat"><span>Days checked in</span><strong>{stats.daysCheckedIn}</strong></div>
+      </div>
+      {stats.usual.length ? (
         <div className="usual" role="group" aria-labelledby="alfred-takeover-usual">
           <div className="usual-k" id="alfred-takeover-usual">Usually around now</div>
           <div className="chips">

@@ -11,6 +11,7 @@ import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loadin
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { MilestoneCard } from "@/app/chat/milestone-card";
+import { NoticeCard } from "@/app/chat/notice-card";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -18,7 +19,7 @@ import { useChatContextController } from "@/app/chat/chat-context-control";
 import { CHAT_CONTEXT_ERROR, CHAT_SESSION_CHANGED, invalidateAfterChatOutcome, loadOwnedChatContext } from "@/app/chat/context-data";
 import { createChatEmptyStatusRefresh } from "@/app/chat/empty-status";
 import type { PaymentChatEntry } from "@/app/chat/payment-entry";
-import { capturePaymentChatEntry, chatSubmissionReady, linkedPaymentReplyContext, paymentLinkId } from "@/app/chat/payment-link";
+import { chatSubmissionReady, linkedPaymentReplyContext, paymentLinkId } from "@/app/chat/payment-link";
 import { chatReadDeadline } from "@/app/chat/read-deadline";
 import { ReplyChart } from "@/app/chat/reply-chart";
 import { readTurnResponse, revealedWords, TURN_STREAM } from "@/app/chat/turn-stream";
@@ -38,15 +39,16 @@ import { useRefreshCategories } from "@/app/components/category-catalog";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import type { ChatChart, ChatMessageRecord } from "@/lib/accounts/messages";
-import { mergeThread, paymentReplyContext, threadKey, toThreadMessage, type ThreadMessage } from "@/lib/accounts/thread";
+import { mergeThread, withoutRemovedNotices, threadKey, toThreadMessage, type ThreadMessage } from "@/lib/accounts/thread";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { CHAT_REFRESH_EVENT, chatIsReadable, publishChatRead } from "@/app/chat/message-alerts";
 import type { Ledger } from "@/lib/web/ledger";
 import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
 import { onLedgerChange } from "@/app/components/ledger-events";
 
+import { SomethingNewInChat } from "@/app/components/something-new";
+import { SetupGuideCard } from "@/app/chat/setup-guide-card";
 import "./chat.css";
-import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 type ServerMessage = {
   id: string;
@@ -64,8 +66,12 @@ type ServerMessage = {
   budgetOffer?: ThreadMessage["budgetOffer"];
   checkinAsk?: ThreadMessage["checkinAsk"];
   weekly?: ThreadMessage["weekly"];
+  announcement?: ThreadMessage["announcement"];
   milestone?: ThreadMessage["milestone"];
   teamAnnouncement?: ThreadMessage["teamAnnouncement"];
+  setupGuide?: ThreadMessage["setupGuide"];
+  moved?: ThreadMessage["moved"];
+  notice?: ThreadMessage["notice"];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -298,9 +304,10 @@ export function ChatPanel({
   const { restore: restoreDraftFocus } = useChatDraftFocus(draftScope);
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
+  // "Always for …" under a payment question: a tapped or typed answer remembers the payee only when it's on.
+  const [alwaysFor, setAlwaysFor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [newTopic, setNewTopic] = useState(false);
   const [paymentEntry, setPaymentEntry] = useState(initialPaymentEntry);
   const paymentEntryCurrent = useRef(initialPaymentEntry);
   const deferredHistory = useRef<ThreadMessage[]>([]);
@@ -313,6 +320,8 @@ export function ChatPanel({
     history: { part: "history", state: loadInitialThread ? "loading" : "ready" },
     payment: { part: "payment", state: initialPaymentEntry?.state === "unavailable" ? "error" : initialPaymentTarget && initialPaymentEntry?.state !== "ready" ? "loading" : "ready" },
   });
+  // A payment link that couldn't be opened leaves an ordinary conversation, so what they type next is about something else.
+  const newTopic = Boolean(activePaymentTarget) && readProgress.payment?.state === "error";
   const checkedInitialEmpty = useRef(initialFinancialsEmpty !== null);
   const [contextLedger, setContextLedger] = useState<ChatContext | null>(() => ledger ? buildChatContext(ledger) : null);
   const [contextError, setContextError] = useState("");
@@ -427,7 +436,8 @@ export function ChatPanel({
     setMessages((current) => {
       const incoming = payload.messages.map(serverMessage);
       if (payload.part === "history") deferredHistory.current = incoming;
-      const next = mergeThread(current, incoming);
+      // History and the full thread read carry the recent window, so a notice missing from them was taken back.
+      const next = mergeThread(payload.part === "history" || payload.part === "thread" || payload.part === undefined ? withoutRemovedNotices(current, incoming) : current, incoming);
       // A later history packet must not replace the selected source's current
       // acknowledgement with an older saved purpose question.
       return paymentEntryCurrent.current?.state === "ready" ? mergeThread(mergeThread(next, deferredHistory.current), [toThreadMessage(paymentEntryCurrent.current.message)]) : activePaymentTarget ? next.filter(message => !(message.role === "assistant" && message.paymentNotice?.bankMessageId === activePaymentTarget && message.clientId?.startsWith("bank_notice_"))) : next;
@@ -525,7 +535,7 @@ export function ChatPanel({
             created_at?: string;
             client_id?: string | null;
             intent?: string | null;
-            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown } } | null;
+            meta?: { chart?: ChatChart; ledgerChanged?: boolean; paymentNotice?: ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"]; notice?: ChatMessageRecord["notice"] } | null;
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
@@ -550,8 +560,12 @@ export function ChatPanel({
             ...(row.meta?.budgetOffer ? { budgetOffer: { ...row.meta.budgetOffer, open: true } } : {}),
             ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
             ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
+            ...(row.meta?.announcement ? { announcement: { id: row.meta.announcement, open: true } } : {}),
             ...(row.meta?.milestone ? { milestone: row.meta.milestone } : {}),
             ...(teamAnnouncementNote(row.meta?.teamAnnouncement) ? { teamAnnouncement: teamAnnouncementNote(row.meta?.teamAnnouncement) } : {}),
+            ...(row.meta?.setupGuide ? { setupGuide: row.meta.setupGuide } : {}),
+            ...(row.meta?.moved ? { moved: row.meta.moved } : {}),
+            ...(row.meta?.notice ? { notice: row.meta.notice } : {}),
           };
           setMessages((current) => mergeThread(current, [incoming]));
           if (row.role === "assistant" && (row.channel === "telegram" || row.intent?.startsWith("automation:"))) {
@@ -609,6 +623,8 @@ export function ChatPanel({
     setStep(null);
     setRevealing(null);
     const shownChoices = choices;
+    const remembering = alwaysFor && (typeof body.text === "string" || typeof body.choice === "string") && shownChoices.flat().some((item) => item.remember !== undefined);
+    setAlwaysFor(false);
     threadRefresh.current?.cancel();
     setChoices([]);
     const bodyClientId = typeof body.clientId === "string" ? body.clientId : undefined;
@@ -641,14 +657,13 @@ export function ChatPanel({
         ]);
       });
       setText((current) => (current.trim() === userText ? "" : current));
-      setNewTopic(false);
       stickToBottom.current = true;
     }
     try {
       const response = await requestData("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json", accept: `${TURN_STREAM}, application/json` },
-        body: JSON.stringify({ ...body, clientId: turnId, ...(paymentLinkId(ownerId) ? { expectedOwnerId: paymentLinkId(ownerId) } : {}), ...((typeof body.text === "string" || typeof body.choice === "string") ? { replyToPayment: replyToPayment ?? null } : {}), ...(startsNewTopic ? { newTopic: true } : {}) }),
+        body: JSON.stringify({ ...body, clientId: turnId, ...(remembering ? { remember: true } : {}), ...(paymentLinkId(ownerId) ? { expectedOwnerId: paymentLinkId(ownerId) } : {}), ...((typeof body.text === "string" || typeof body.choice === "string") ? { replyToPayment: replyToPayment ?? null } : {}), ...(startsNewTopic ? { newTopic: true } : {}) }),
       });
       const { ok: responseOk, payload } = await readTurnResponse<{
         ok?: boolean;
@@ -822,14 +837,15 @@ export function ChatPanel({
   }, [sayOnOpen, sayAsks, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
   const last = visibleMessages.at(-1);
   // Only the newest save can be undone from its line: Undo takes back the entry added last.
-  const shownPaymentContext = paymentEntry?.state === "ready" ? paymentEntry.message.paymentNotice : paymentReplyContext(visibleMessages);
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
   // The newest card keeps its buttons while the conversation goes on. A newer card takes its place, and answering
   // that one never hands the buttons back to an older card (the server closes it too).
   const lastCard = messages.findLast((message) => message.role === "assistant" && message.actionId);
   const liveActionId = lastCard?.actionId && !lastCard.settled ? lastCard.actionId : null;
-  const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && text.length === 0;
+  // Setting up automated logging: only the newest card keeps its buttons, and while it waits on one, nothing else is suggested.
+  const liveSetupId = messages.findLast((message) => message.setupGuide)?.id;
+  const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && !(last.setupGuide && last.setupGuide.step !== "done") && text.length === 0;
 
   return (
     <div className="alfred-production-chat">
@@ -837,7 +853,7 @@ export function ChatPanel({
         <h1 className="sr-only">Chat</h1>
         {sessionChanged ? <div className="mx-6 mt-3 text-sm text-danger" role="alert"><p>Your session changed. Reload this page to continue.</p><a className="alfred-chat-answer-chip mt-2" href={activePaymentTarget ? `/chat?payment=${activePaymentTarget}` : "/chat"}>Reload</a></div> : null}
 
-        {activePaymentTarget && !sourceReady ? <div className="mx-6 mt-3 text-sm text-muted" role="status" aria-busy={readProgress.payment?.state === "loading"}><p>{readProgress.payment?.state === "loading" ? "Opening this payment…" : "I couldn't open this payment. Try again, or ask me about something else."}</p>{newTopic ? <p className="mt-1">Your next message is about something else. This alert hasn&apos;t been changed.</p> : null}<div className="mt-2 flex flex-wrap gap-2">{readProgress.payment?.state !== "loading" ? <button type="button" className="alfred-chat-answer-chip" onClick={refreshThread}>Try again</button> : null}<button type="button" className="alfred-chat-answer-chip" onClick={() => { setNewTopic(!newTopic); inputRef.current?.focus(); }}>{newTopic ? "Back to this payment" : "Ask something else"}</button></div></div> : paymentEntry?.state === "unavailable" ? <p className="mx-6 mt-3 text-sm text-muted" role="status">I couldn&apos;t open that payment alert. Your conversation is still here.</p> : null}
+        {activePaymentTarget && !sourceReady ? <div className="mx-6 mt-3 text-sm text-muted" role="status" aria-busy={readProgress.payment?.state === "loading"}><p>{readProgress.payment?.state === "loading" ? "Opening this payment…" : "I couldn't open this payment. Try again."}</p>{readProgress.payment?.state !== "loading" ? <div className="mt-2 flex flex-wrap gap-2"><button type="button" className="alfred-chat-answer-chip" onClick={refreshThread}>Try again</button></div> : null}</div> : paymentEntry?.state === "unavailable" ? <p className="mx-6 mt-3 text-sm text-muted" role="status">I couldn&apos;t open that payment alert. Your conversation is still here.</p> : null}
         {readProgress.choices?.state === "error" ? <div className="mx-6 mt-3 text-sm text-muted" role="status"><p>The answer choices couldn&apos;t load. You can type your reply or try again.</p><button type="button" className="alfred-chat-answer-chip mt-2" onClick={refreshThread}>Try again</button></div> : null}
 
         {online ? null : <p className="alfred-production-chat-offline" role="status"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.4931 5.05688C15.4775 4.92414 15.4353 4.79592 15.369 4.67984C15.3028 4.56377 15.2138 4.46222 15.1075 4.38125C13.0648 2.82731 10.5666 1.99035 8.00001 2C5.43341 1.99035 2.93525 2.82731 0.892507 4.38125C0.786173 4.46222 0.697229 4.56377 0.630977 4.67984C0.564725 4.79592 0.522521 4.92414 0.506882 5.05688C0.491163 5.18928 0.502681 5.3235 0.540728 5.4513C0.578776 5.57909 0.64255 5.69775 0.728132 5.8L7.22813 13.6394C7.32209 13.7528 7.44007 13.8441 7.57355 13.9064C7.70703 13.9688 7.85268 14.0007 8.00001 14C8.14691 14.0004 8.29208 13.9682 8.4251 13.9059C8.55812 13.8435 8.67569 13.7525 8.76938 13.6394L15.2694 5.8C15.3554 5.69795 15.4196 5.57938 15.4581 5.45158C15.4966 5.32378 15.5085 5.18945 15.4931 5.05688ZM8.00001 13L1.50563 5.17125C3.37317 3.7538 5.65549 2.99076 8.00001 3C10.3445 2.99076 12.6268 3.7538 14.4944 5.17125L8.00001 13Z" /></svg>You’re offline</p>}
@@ -849,6 +865,11 @@ export function ChatPanel({
                 messageDay(message.createdAt) && messageDay(message.createdAt) !== messageDay(visibleMessages[index - 1]?.createdAt ?? "") ? <div key={`day:${threadKey(message)}`} className="alfred-production-chat-day"><span suppressHydrationWarning>{dayName(messageDay(message.createdAt), today)}</span></div> : null,
                 message.milestone ? (
                   revealing && justArrived(message.createdAt) ? null : <article key={threadKey(message)} className="alfred-production-chat-milestone"><MilestoneCard note={message.milestone} fresh={justArrived(message.createdAt)} /></article>
+                ) : message.role === "assistant" && (message.notice || message.moved) ? (
+                  // A payment read from a text is a notice: no Alfred mark, full width, with its question and answers inside.
+                  <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
+                    <NoticeCard message={message}>{!(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}</NoticeCard>
+                  </article>
                 ) : message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
@@ -856,6 +877,11 @@ export function ChatPanel({
                     {message.id === revealing ? (
                       // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
+                    ) : message.announcement ? (
+                      // A feature announcement is one card: Alfred's words, the picture and the answers together.
+                      <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
+                    ) : message.setupGuide ? (
+                      <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
                       <TeamAnnouncementCard id={message.id} title={message.teamAnnouncement.title} text={message.text} updates={message.teamAnnouncement.updates} gotIt={message.teamAnnouncement.gotIt} onGotIt={refreshThread} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
@@ -877,7 +903,7 @@ export function ChatPanel({
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
                     {message.chart && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
-                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
+                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
                   </div>
                 </article>
               ) : (
@@ -893,7 +919,6 @@ export function ChatPanel({
             </div>
           ) : null}
           {historyLoading ? <ChatHistorySkeleton /> : null}
-          {financialsEmpty && historyLoaded && !empty ? <ChatGettingStarted /> : null}
           {error && !empty ? <p className="alfred-production-chat-error" role="alert">{error}</p> : null}
         </div>
 
@@ -903,7 +928,6 @@ export function ChatPanel({
             <div className="alfred-production-chat-greeting"><AlfredMark size="size-7" /><p>{name.trim() ? `Hi ${name.trim()}, I’m Alfred.` : "Hi, I’m Alfred."} Tell me what you spend, in your own words.</p></div>
           </div> : null}
           {showWelcome ? <div className="alfred-production-chat-starters" role="group" aria-label="Ways to start">{startersFor(profileCurrency ?? ledger?.currency ?? contextLedger?.currency).map((suggestion) => <button key={suggestion.label} type="button" className="alfred-chat-answer-chip" disabled={busy} onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
-          {shownPaymentContext ? <PaymentReplyContext newTopic={newTopic} pending={shownPaymentContext.requiresPurpose} busy={busy} onChange={() => { if (!newTopic) { const captured = capturePaymentChatEntry(messages, paymentEntry); if (captured?.state === "ready") { publishPaymentEntry(captured); setActivePaymentTarget(captured.bankMessageId); } } setNewTopic(!newTopic); setChoices([]); if (newTopic) refreshThread(); inputRef.current?.focus(); }} /> : null}
           {showFollowUps && !choices.length && !revealing && last?.checkinAsk ? <CheckinKeepChips onAnswered={refreshThread} /> : null}
           {showFollowUps && !choices.length && !revealing && freshStartAsked(last) ? <FreshStartChips onAnswered={refreshThread} onCatchUp={() => pickSuggestion(CATCH_UP)} /> : null}
           {showFollowUps && !choices.length && !revealing && !last?.checkinAsk && !freshStartAsked(last) ?<div className="alfred-production-chat-followUps" aria-label="Suggested follow-up questions">{followUpsFor(last).map((suggestion) => <button className={buttonClassName({ variant: "secondary", size: "sm" })} key={suggestion.label} type="button" onClick={() => pickSuggestion(suggestion)}>{suggestion.label}</button>)}</div> : null}
@@ -990,8 +1014,9 @@ function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatCho
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
 }
 
-function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
+function AnswerChoices({ choices, always, onAlways, onChoose }: { choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
   const items = choices.flat();
+  const payee = items.find((item) => item.choice !== undefined && item.remember)?.remember;
   return (
     <div className="alfred-chat-answers" role="group" aria-label="Answer Alfred's question">
       <div className="alfred-chat-answers-chips">
@@ -999,22 +1024,18 @@ function AnswerChoices({ choices, onChoose }: { choices: ChatChoice[][]; onChoos
           ? <Link key={`${item.href}:${index}`} className="alfred-chat-answer-chip" href={item.href}>{item.label} <span aria-hidden="true">↗</span></Link>
           : <button key={`${item.choice}:${index}`} className="alfred-chat-answer-chip" type="button" data-kind={suggestedChoice(item) ? "suggested" : undefined} onClick={() => onChoose(item)}>{item.label}</button>)}
       </div>
+      {payee ? (
+        <div className="alfred-chat-remember">
+          <span id="alfred-chat-remember-title" className="alfred-chat-remember-title">Always for {payee}</span>
+          <span id="alfred-chat-remember-detail" className="alfred-chat-remember-detail">Next time, no question</span>
+          <button type="button" role="switch" aria-checked={always} aria-labelledby="alfred-chat-remember-title" aria-describedby="alfred-chat-remember-detail" className="alfred-chat-remember-switch" onClick={() => onAlways(!always)}><span aria-hidden="true" /></button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** A conversation boundary, never a classification or a way to discard an alert. */
-export function PaymentReplyContext({ newTopic, pending, busy, onChange }: { newTopic: boolean; pending: boolean; busy: boolean; onChange: () => void }) {
-  return <div className="mb-2 flex flex-wrap items-center gap-2 px-2 text-xs text-muted" aria-label="Payment reply context">
-    <span role="status">{newTopic ? pending ? "This payment stays pending while we talk about something else." : "Your next message is about something else." : "Replying about this payment alert."}</span>
-    <button type="button" disabled={busy} className="alfred-chat-answer-chip" onClick={onChange}>{newTopic ? "Back to this payment" : "Ask something else"}</button>
-  </div>;
-}
 
-/** Static setup UI, kept outside the saved conversation log. */
-function ChatGettingStarted() {
-  return <section className="alfred-production-chat-gettingStarted" aria-label="Getting started"><p>{accountsAreaOn() ? <>Start with an expense or income, or <Link href="/accounts?add=1">add an account <span aria-hidden="true">↗</span></Link>.</> : "Start with an expense or income."}</p></section>;
-}
 
 function ChatIcon({ children }: { children: ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
@@ -1141,7 +1162,7 @@ export function createOwnedChatThreadRefresh(ownerId: string, publish: (payload:
           options.onProgress?.({ part, state: "ready" });
           return true;
         } catch {
-          if (valid()) options.onProgress?.({ part, state: "error", text: part === "payment" ? "I couldn't open this payment. Try again, or ask me about something else." : part === "choices" ? "The answer choices couldn't load. You can type your reply or try again." : "Your conversation couldn't load. Please try again." });
+          if (valid()) options.onProgress?.({ part, state: "error", text: part === "payment" ? "I couldn't open this payment. Try again." : part === "choices" ? "The answer choices couldn't load. You can type your reply or try again." : "Your conversation couldn't load. Please try again." });
           return false;
         } finally { controller.signal.removeEventListener("abort", abort); }
       };
@@ -1179,8 +1200,12 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
+    ...(message.announcement ? { announcement: message.announcement } : {}),
     ...(message.milestone ? { milestone: message.milestone } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
+    ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
+    ...(message.moved ? { moved: message.moved } : {}),
+    ...(message.notice ? { notice: message.notice } : {}),
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };

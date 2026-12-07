@@ -86,7 +86,7 @@ describe("imported device preferences and investment presentation", () => {
     const preview = renderToStaticMarkup(createElement(BrowserPreferenceReview, { plan }));
     expect(preview).toContain("Light → Dark");
     expect(preview).toContain("Show amounts → Hide amounts");
-    expect(preview).toContain("Alfred → Home");
+    expect(preview).toContain("Alfred → Dashboard");
     const partial = renderToStaticMarkup(createElement(BrowserPreferenceReceiptView, { receipt: { status: "partial", changes: plan.changes, warnings: ["Device storage was unavailable."], undoBlocked: true } }));
     expect(partial).toContain("Your finance records were imported");
     expect(partial).toContain("Some device preferences still need attention");

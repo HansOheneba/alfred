@@ -179,7 +179,7 @@ function checkedExtras(extras: CheckinExtras): CheckinExtras {
 }
 
 /** Check-in text is server-written; still, only plain short text goes in a push. */
-/** `open` (Won't let go) makes a tap open the full-screen check-in instead of Chat. */
+/** `open` makes a tap open the full-screen check-in instead of Chat; the comeback ladder and the letter leave it off. */
 export function checkinPayload(text: string, title = "Check-in", open = false, extras?: CheckinExtras) {
   const clean = text.trim();
   if (!clean || clean.length > 180 || CONTROL_CHARACTERS.test(clean)) throw new Error("Invalid check-in text.");
@@ -193,9 +193,9 @@ export function checkinPayload(text: string, title = "Check-in", open = false, e
   };
 }
 
-/** Sends a check-in. Each one replaces the last on the device, so repeats never pile up. */
+/** Sends a check-in. Each one replaces the last on the device. */
 export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string, open = false, extras?: CheckinExtras): Promise<Response> {
-  // The next round replaces it within 15 minutes, so an older one is never worth delivering.
+  // A check-in half an hour late is no longer worth delivering.
   return sendPlainPush(subscription, config, () => checkinPayload(text, title, open, extras), { TTL: "1800", Urgency: "high", Topic: extras?.letter ? "alfred-weekly" : "alfred-checkin" }, fetcher);
 }
 

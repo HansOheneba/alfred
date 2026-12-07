@@ -328,3 +328,12 @@
   .alfred-home .budgets-ready{padding:14px 20px}
 }
 @media (prefers-reduced-motion:reduce){.alfred-home .setup-track b,.alfred-home .step .mark{transition:none}}
+/* "Log your payments automatically": the light violet card in both themes, with Alfred on a glow at the right. */
+.alfred-home .logging-banner{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:22px 20px;border-radius:28px;background:#6941c6;color:#fff;box-shadow:var(--card-shadow)}
+.alfred-home .logging-banner::before{content:"";position:absolute;left:min(180px,calc(100% - 178px));top:-30px;width:190px;height:190px;border-radius:50%;background:rgba(217,204,255,.32);filter:blur(24px);pointer-events:none}
+.alfred-home .logging-banner h2{position:relative;width:190px;margin:0;font-size:20px;font-weight:700;line-height:28px;letter-spacing:-.2px}
+.alfred-home .logging-banner-actions{position:relative;display:flex;gap:8px}
+.alfred-home .logging-banner-actions :is(a,button){padding:7px 15px;border:1px solid #fff;border-radius:999px;background:none;color:#fff;font:inherit;font-size:14px;font-weight:600;line-height:20px;letter-spacing:-.1px;text-decoration:none;cursor:pointer}
+.alfred-home .logging-banner-actions .go{background:#fff;color:#6941c6}
+.alfred-home .logging-banner-actions :is(a,button):active{transform:scale(.97)}
+.alfred-home .logging-banner img{position:absolute;left:min(222px,calc(100% - 104px));top:10px;width:92px;height:92px;filter:drop-shadow(0 6.5px 16px rgba(26,13,64,.25));pointer-events:none}

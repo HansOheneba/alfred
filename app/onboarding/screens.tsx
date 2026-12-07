@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BusyLabel } from "@/app/components/status";
 import { Bot } from "./bot";
+import { ReminderPreview } from "@/app/components/reminder-preview";
+import { CHECKIN_FREQUENCIES, type CheckinFrequency } from "@/lib/reminders/frequency";
 import { Icon, iconMarkup, reducedMotion, tile, type Cat } from "./parts";
 import type { IconName } from "./icons";
 import { fitTime, timeBounds, type SlotKey as RangeSlot } from "@/lib/reminders/slot-range";
@@ -11,7 +13,7 @@ import { fitTime, timeBounds, type SlotKey as RangeSlot } from "@/lib/reminders/
 const SLOT_KEY: Record<string, RangeSlot> = { morning: "morning", afternoon: "commute", evening: "evening" };
 
 export type SlotKey = "morning" | "afternoon" | "evening";
-export type Slot = { key: SlotKey; name: string; time: string; on: boolean };
+export type Slot = { key: SlotKey; name: string; time: string };
 
 const SLOT_LOOK: Record<SlotKey, { icon: IconName; c: Cat }> = {
   morning: { icon: "sun-horizon", c: "utilities" },
@@ -95,16 +97,14 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
     glide(along(list[index].time));
   };
 
-  // Plays through each check-in that's on, morning to evening, then starts again.
+  // Plays through each check-in, morning to evening, then starts again.
   useEffect(() => {
     if (!active) return;
     sunAt.current = null;
     let at = -1;
     const next = () => {
       const list = latest.current;
-      const on = list.map((slot, i) => (slot.on ? i : -1)).filter((i) => i >= 0);
-      if (!on.length) return;
-      const following = on.find((i) => i > at) ?? on[0];
+      const following = at + 1 < list.length ? at + 1 : 0;
       // Back to morning: the sun starts again rather than sliding backwards.
       if (following <= at) sunAt.current = null;
       at = following;
@@ -134,7 +134,7 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
           <div className="layer dawn" /><div className="layer day" /><div className="layer dusk" /><div className="layer stars" />
           <svg className="arc" viewBox="0 0 350 180" aria-hidden="true" ref={arc}>
             <path d="M20 178 A155 155 0 0 1 330 178" fill="none" stroke="rgba(255,255,255,.7)" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
-            <g>{slots.filter((slot) => slot.on).map((slot) => { const p = arcPoint(along(slot.time)); return <circle key={slot.key} cx={p.x} cy={p.y} r="5" fill="#fff" stroke="rgba(0,0,0,.12)" />; })}</g>
+            <g>{slots.map((slot) => { const p = arcPoint(along(slot.time)); return <circle key={slot.key} cx={p.x} cy={p.y} r="5" fill="#fff" stroke="rgba(0,0,0,.12)" />; })}</g>
           </svg>
           <div className="body" ref={sun} />
           <div key={swap} className={`notif${swap ? " swap" : ""}`}>
@@ -145,16 +145,15 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
             </div>
           </div>
           <div className="dots" aria-hidden="true">
-            {slots.map((slot, i) => (slot.on ? <i key={slot.key} className={i === current ? "on" : ""} /> : null))}
+            {slots.map((slot, i) => <i key={slot.key} className={i === current ? "on" : ""} />)}
           </div>
         </div>
         <div className="times">
           {slots.map((slot, i) => (
-            <div key={slot.key} className={`trow${slot.on ? "" : " offrow"}`} style={{ animationDelay: `${i * 70}ms` }}>
+            <div key={slot.key} className="trow" style={{ animationDelay: `${i * 70}ms` }}>
               <span className="tile" style={tile(SLOT_LOOK[slot.key].c)}><Icon name={SLOT_LOOK[slot.key].icon} /></span>
               <span className="n">{slot.name}</span>
               <input type="time" value={slot.time} aria-label={`${slot.name} time`} {...timeBounds(SLOT_KEY[slot.key])} onChange={(event) => { if (event.target.value) select(i, update(i, { time: fitTime(SLOT_KEY[slot.key], event.target.value) })); }} />
-              <button type="button" className="tog" role="switch" aria-checked={slot.on} aria-label={`${slot.name} check-in`} onClick={() => update(i, { on: !slot.on })} />
             </div>
           ))}
         </div>
@@ -164,46 +163,25 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
   );
 }
 
-const noSubscription = () => () => {};
-const todayLabel = () => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
-const LEVELS = [{ name: "Gentle", how: "Once" }, { name: "Persistent", how: "Every 15 min" }, { name: "Won't let go", how: "Full screen" }] as const;
-
-export function RemindersScreen({ active, level, onLevel, saving, error, onFinish }: {
+export function RemindersScreen({ active, frequency, onFrequency, saving, error, onFinish }: {
   active: boolean;
-  level: number;
-  onLevel: (level: number) => void;
+  frequency: CheckinFrequency;
+  onFrequency: (frequency: CheckinFrequency) => void;
   saving: boolean;
   error: string;
   onFinish: () => void;
 }) {
-  // Read the date in the browser only, so the preview shows the person's own today.
-  const today = useSyncExternalStore(noSubscription, todayLabel, () => "");
   return (
     <section className={`screen reminders${active ? " on" : ""}`} aria-label="Reminders" aria-hidden={!active} inert={!active}>
       <div className="pad-top" />
       <div className="scroll">
-        <h2>If you forget to log, how hard should Alfred push?</h2>
-        <div className={`lockprev art lv${level}`} aria-hidden="true">
-          <div className="day">{today}</div>
-          <div className="clock">8:31</div>
-          <div className="lp-stack">
-            <div className="lp-n">
-              <Bot size={34} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="t">Alfred <span>now</span></div>
-                <div className="b">{level === 0 ? "What did you spend today?" : "Still nothing logged today"}</div>
-              </div>
-            </div>
-            <div className="lp-slab s1" /><div className="lp-slab s2" />
-            <div className="lp-more">2 earlier from Alfred</div>
-          </div>
-          <div className="lp-full"><Bot size={72} float /><div className="k">Evening check-in</div><div className="clock">8:00 PM</div><div className="go">Log now</div></div>
-        </div>
-        <div className="levels" role="radiogroup" aria-label="How hard Alfred pushes">
-          {LEVELS.map((item, i) => (
-            <button key={item.name} type="button" className={`lvl${i === level ? " on" : ""}`} role="radio" aria-checked={i === level} onClick={() => onLevel(i)}>
-              <i className="dot" /><span className="n">{item.name}</span><span className="v">{item.how}</span>
+        <h2>How often should I check in?</h2>
+        <ReminderPreview className="art" />
+        <div className="levels" role="radiogroup" aria-label="How often Alfred checks in">
+          {CHECKIN_FREQUENCIES.map((item) => (
+            <button key={item.value} type="button" className={`lvl${item.value === frequency ? " on" : ""}`} role="radio" aria-checked={item.value === frequency} onClick={() => onFrequency(item.value)}>
+              <i className="dot" /><span className="n">{item.label}</span>
             </button>
           ))}
         </div>

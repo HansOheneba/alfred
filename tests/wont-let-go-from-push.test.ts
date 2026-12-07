@@ -7,7 +7,7 @@ import { DASHBOARD_URL } from "@/lib/config";
 import { checkinPayload } from "@/lib/notifications/push";
 
 const origin = "https://app.alfred.designtechie.com";
-const pending = { slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Anything to log?", strength: "wont_let_go" as const };
+const pending = { slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Anything to log?", stats: { loggedToday: null, daysCheckedIn: 0, usual: [] } };
 
 async function tap(data: unknown, action?: string) {
   const source = await readFile(new URL("../public/alfred-push-sw.js", import.meta.url), "utf8");
@@ -21,7 +21,7 @@ async function tap(data: unknown, action?: string) {
   return { openWindow, worker, handlers };
 }
 
-describe("Won't let go reaches people outside the app", () => {
+describe("every check-in reaches people outside the app", () => {
   it("sends a notification that opens the full-screen check-in", () => {
     const payload = checkinPayload("Anything to log?", "Morning check-in", true);
     expect(payload.notification.navigate).toBe(`${DASHBOARD_URL}/chat?checkin=open`);
@@ -47,7 +47,6 @@ describe("Won't let go reaches people outside the app", () => {
     expect(takeoverFor(pending, { seen: true, fromNotification: true })).toEqual(pending);
     expect(takeoverFor(pending, { seen: true, fromNotification: false })).toBeNull();
     expect(takeoverFor(pending, { seen: false, fromNotification: false })).toEqual(pending);
-    expect(takeoverFor({ ...pending, strength: "persistent" }, { seen: false, fromNotification: true })).toBeNull();
     expect(takeoverFor(null, { seen: false, fromNotification: true })).toBeNull();
   });
 });

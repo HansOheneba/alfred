@@ -1,11 +1,11 @@
-import type { LedgerRow, RangePreset } from "@/lib/finance/analytics";
+import type { ActivityRow, LedgerRow, RangePreset } from "@/lib/finance/analytics";
 import { showsRow, type OverviewTransactionFilters } from "./activity-handoff";
 
 export const OVERVIEW_PAGE_SIZE = 15;
 /** `categories` and `paid` narrow to any of several categories or payment methods (Activity's filters). */
 export type OverviewTransactionQuery = { preset: RangePreset; category: string | null; filters: OverviewTransactionFilters; categories?: string[]; paid?: string[] };
 export type OverviewTransactionPick = { categories?: string[]; paid?: string[] };
-export type OverviewTransactionPage = { rows: LedgerRow[]; total: number; nextCursor: string | null; version: string; queryKey: string; categories: string[]; methods?: string[] };
+export type OverviewTransactionPage = { rows: ActivityRow[]; total: number; nextCursor: string | null; version: string; queryKey: string; categories: string[]; methods?: string[] };
 
 export function overviewTransactionQueryKey(query: OverviewTransactionQuery): string {
   const key: unknown[] = [query.preset, query.category, query.filters.search.trim(), query.filters.type, query.filters.category, query.filters.sort];
@@ -41,17 +41,17 @@ export function searchTerms(search: string): { text: string; minor: number | nul
   });
 }
 
-const matchesTerms = (row: LedgerRow, terms: ReturnType<typeof searchTerms>) => {
+const matchesTerms = (row: ActivityRow, terms: ReturnType<typeof searchTerms>) => {
   const name = row.description.toLowerCase(), category = row.category.toLowerCase();
   return terms.every((term) => name.includes(term.text) || category.includes(term.text) || term.minor === row.minor);
 };
 
-export function filterOverviewTransactions(rows: LedgerRow[], filters: OverviewTransactionFilters, pick: OverviewTransactionPick = {}): LedgerRow[] {
+export function filterOverviewTransactions<Row extends ActivityRow>(rows: Row[], filters: OverviewTransactionFilters, pick: OverviewTransactionPick = {}): Row[] {
   const terms = searchTerms(filters.search);
   const categories = pick.categories?.length ? new Set(pick.categories) : null, paid = pick.paid?.length ? new Set(pick.paid) : null;
   const list = rows.filter(row =>
     showsRow(filters.type, row) && (filters.category === "all" || row.category === filters.category)
-    && (!categories || categories.has(row.category)) && (!paid || paid.has(paymentLabel(row)))
+    && (!categories || categories.has(row.category)) && (!paid || row.type !== "transfer" && paid.has(paymentLabel(row)))
     && matchesTerms(row, terms));
   // Newest first also means the latest-recorded payment of a day comes first; the list arrives oldest-recorded first.
   const order = new Map(list.map((row, index) => [row, index]));

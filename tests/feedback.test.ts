@@ -313,7 +313,7 @@ describe("the Help and feedback screen", () => {
   const account = { preferredName: "Ama", currency: "GHS", timezone: "Africa/Accra", communicationPreference: "concise", financialGoals: "", telegramUserId: "", telegramLocked: false, morningEnabled: true, commuteEnabled: true, eveningEnabled: true, morningTime: "08:00", commuteTime: "13:00", eveningTime: "19:00" } as unknown as AccountSettings;
 
   it("opens from a row under Your data", () => {
-    const html = renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, strength: "gentle", home: "chat" }));
+    const html = renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, home: "chat" }));
     const data = html.slice(html.indexOf('aria-label="Your data"'));
     expect(data.indexOf("Help and feedback")).toBeGreaterThan(data.indexOf("Download my data"));
     expect(data.indexOf("Help and feedback")).toBeLessThan(data.indexOf("Log out"));

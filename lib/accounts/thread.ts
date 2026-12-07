@@ -23,8 +23,13 @@ export type ThreadMessage = {
   /** Alfred asking whether today's later check-ins should still come. */
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: ChatMessageRecord["weekly"];
+  /** "Something new": open until they answer it here or on Home. */
+  announcement?: { id: NonNullable<ChatMessageRecord["announcement"]>; open: boolean };
   milestone?: ChatMessageRecord["milestone"];
   teamAnnouncement?: ChatMessageRecord["teamAnnouncement"];
+  setupGuide?: ChatMessageRecord["setupGuide"];
+  moved?: ChatMessageRecord["moved"];
+  notice?: ChatMessageRecord["notice"];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
@@ -44,6 +49,9 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     ...(record.weekly ? { weekly: record.weekly } : {}),
     ...(record.milestone ? { milestone: record.milestone } : {}),
     ...(record.teamAnnouncement ? { teamAnnouncement: record.teamAnnouncement } : {}),
+    ...(record.setupGuide ? { setupGuide: record.setupGuide } : {}),
+    ...(record.moved ? { moved: record.moved } : {}),
+    ...(record.notice ? { notice: record.notice } : {}),
   };
 }
 
@@ -65,6 +73,19 @@ export function compareThread(left: ThreadMessage, right: ThreadMessage): number
     return left.role === "user" ? -1 : 1;
   }
   return left.id.localeCompare(right.id);
+}
+
+/**
+ * A payment notice the server took back (the payment turned out to be one side
+ * of a transfer) leaves the open thread too, so Chat never shows it as income
+ * after Activity stopped counting it. Only notices inside the span the fresh
+ * read covers can be judged missing.
+ */
+export function withoutRemovedNotices(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
+  const oldest = incoming.reduce<string | null>((low, message) => (low === null || message.createdAt < low ? message.createdAt : low), null);
+  if (oldest === null) return current;
+  const present = new Set(incoming.map(threadKey));
+  return current.filter((message) => !(message.role === "assistant" && message.clientId?.startsWith("bank_notice_") && message.createdAt >= oldest && !present.has(threadKey(message))));
 }
 
 export function mergeThread(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {

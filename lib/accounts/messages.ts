@@ -3,6 +3,8 @@ import type { SaveReceipt } from "@/lib/finance/action-router";
 import type { DrawnChart } from "@/lib/finance/charts";
 import type { MilestoneNote } from "@/lib/milestones/progress";
 import type { WeeklyLetterCard } from "@/lib/reminders/comeback";
+import type { AnnouncementId } from "@/lib/announcements/catalog";
+import type { SetupGuide } from "@/lib/onboarding/chat-setup";
 
 export type ChatChannel = "web" | "telegram";
 
@@ -37,11 +39,25 @@ export type ChatMessageRecord = {
   checkinAsk?: { date: string; slots: ("morning" | "commute" | "evening")[] };
   /** The Sunday letter: its card, or the "start fresh" question with Yes, start Monday under it. */
   weekly?: WeeklyNote;
+  /** "Something new": Alfred telling them about a feature, with Set it up and Not now under it. */
+  announcement?: AnnouncementId;
   /** Milestones: this week's progress, or the weekly goal reached, after a check-in. */
   milestone?: MilestoneNote;
   /** A post the team sent from the back office: an announcement or a What's new, in a card. */
   teamAnnouncement?: TeamAnnouncementNote;
+  /** One card of setting up automated logging in Chat. */
+  setupGuide?: SetupGuide;
+  /** Money moved between two of the person's own accounts, shown as one card. */
+  moved?: MovedCard;
+  /** A payment read from a bank or mobile money text, shown as a notice instead of a message from Alfred. */
+  notice?: PaymentNotice;
 };
+
+/** Where the text came from, when the money moved, which way and with whom. */
+export type PaymentNotice = { source: string; direction: "in" | "out"; amount: string; currency: string; party: string | null; at: string; fee?: string; hold?: true; pending?: true };
+
+/** Where the money left and where it arrived, with the sender's fee when there was one. */
+export type MovedCard = { amount: string; currency: string; from: { name: string; source: string }; to: { name: string; source: string }; fee?: string };
 
 /** gotIt once they've tapped Got it, so the button goes; updates when it's a What's new. */
 export type TeamAnnouncementNote = { title: string; gotIt?: true; updates?: Update[] };
@@ -73,6 +89,8 @@ export type NewChatMessage = {
   budgetOffer?: BudgetOfferNote;
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: WeeklyNote;
+  announcement?: AnnouncementId;
+  setupGuide?: SetupGuide;
   milestone?: MilestoneNote;
 };
 
@@ -142,6 +160,8 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: message.budgetOffer,
       checkinAsk: message.checkinAsk,
       weekly: message.weekly,
+      announcement: message.announcement,
+      setupGuide: message.setupGuide,
       milestone: message.milestone,
     };
     this.rows.push(row);
@@ -165,6 +185,8 @@ export class MemoryMessageLog implements MessageLog {
       budgetOffer: row.budgetOffer,
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
       ...(row.weekly ? { weekly: row.weekly } : {}),
+      ...(row.announcement ? { announcement: row.announcement } : {}),
+      ...(row.setupGuide ? { setupGuide: row.setupGuide } : {}),
       ...(row.milestone ? { milestone: row.milestone } : {}),
     };
   }

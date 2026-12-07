@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Turn on the automation (iOS 17 to 26)</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* iOS 17 to 26 Shortcuts: the Automation tab, the New Automation sheet, Message, and the shortcut list. */
+  body.light { --gbg: #f2f2f7; --cell: #ffffff; --sheetbg: #f2f2f7; --sheetcell: #ffffff; --sep: #c6c6c8; --lbl: #000;
+    --sec: #8a8a8e; --fill: rgba(118,118,128,0.12); --tabbg: #f9f9f9; --tabline: #c6c6c8; --tabgray: #999999; --chevc: #c4c4c7;
+    --cellpress: #d1d1d6; }
+  body.dark { --gbg: #000000; --cell: #1c1c1e; --sheetbg: #1c1c1e; --sheetcell: #2c2c2e; --sep: #3d3d41; --lbl: #fff;
+    --sec: #8e8e93; --fill: rgba(118,118,128,0.24); --tabbg: #121212; --tabline: #2c2c2e; --tabgray: #7c7c80; --chevc: #5a5a5e;
+    --cellpress: #3a3a3c; }
+
+  #L_auto { background: var(--gbg); }
+  #plus { position: absolute; left: 302px; top: 22px; width: 24px; height: 24px; color: var(--blue); }
+  #bigtitle { position: absolute; left: 20px; top: 62px; color: var(--lbl); font-size: 32px; font-weight: 700; letter-spacing: 0.2px; }
+  #tabbar { position: absolute; left: 0; top: 468px; width: 350px; height: 83px; background: var(--tabbg); border-top: 0.5px solid var(--tabline); }
+  .tab { position: absolute; top: 7px; width: 100px; margin-left: -50px; display: flex; flex-direction: column; align-items: center;
+    gap: 2px; color: var(--tabgray); font-size: 10.5px; font-weight: 500; }
+  .tab.on { color: var(--blue); }
+  #saved { position: absolute; left: 16px; top: 114px; width: 318px; height: 84px; border-radius: 12px; background: var(--cell); overflow: hidden; }
+  #saved .t1 { position: absolute; left: 54px; top: 13px; width: 230px; color: var(--lbl); font-size: 16px; font-weight: 600; letter-spacing: -0.2px; line-height: 20px; }
+  #saved .t2 { position: absolute; left: 54px; top: 57px; display: flex; align-items: center; gap: 6px; color: var(--sec); font-size: 14px; }
+  #saved .bub { position: absolute; left: 16px; top: 15px; }
+  #saved .chv { position: absolute; right: 14px; top: 35px; }
+
+  #sheet { position: absolute; left: 0; top: 14px; width: 350px; height: 537px; border-radius: 12px 12px 0 0; overflow: hidden;
+    background: var(--sheetbg); will-change: transform; }
+  .page { position: absolute; left: 0; top: 0; width: 350px; height: 537px; background: var(--sheetbg); will-change: transform; }
+  .nav { position: absolute; left: 0; top: 0; width: 350px; height: 56px; color: var(--lbl); font-size: 17px; }
+  .nav .ttl { position: absolute; left: 0; right: 0; top: 17px; text-align: center; font-weight: 600; letter-spacing: -0.3px; }
+  .nav .l, .nav .r { position: absolute; top: 17px; color: var(--blue); display: flex; align-items: center; gap: 3px; letter-spacing: -0.3px; }
+  .nav .l { left: 14px; } .nav .r { right: 16px; }
+  .search { position: absolute; left: 16px; width: 318px; height: 36px; border-radius: 10px; background: var(--fill);
+    display: flex; align-items: center; gap: 6px; padding-left: 9px; color: var(--sec); font-size: 17px; }
+  .hdr { position: absolute; left: 32px; color: var(--sec); font-size: 13px; }
+  .grp { position: absolute; left: 16px; width: 318px; border-radius: 10px; background: var(--sheetcell); overflow: hidden; }
+  .row { position: absolute; left: 0; width: 318px; height: 44px; display: flex; align-items: center; color: var(--lbl);
+    font-size: 17px; letter-spacing: -0.3px; white-space: nowrap; }
+  .row .ic { width: 58px; display: flex; justify-content: center; flex: none; }
+  .row .ic.sm { width: 52px; }
+  .row.plain { padding-left: 16px; }
+  .row .val { margin-left: auto; color: var(--sec); display: flex; align-items: center; }
+  .row .chv { margin: 0 14px 0 9px; flex: none; }
+  .row .sep { position: absolute; right: 0; top: 0; height: 0.5px; background: var(--sep); }
+  .row .hl { position: absolute; inset: 0; background: var(--cellpress); opacity: 0; z-index: -1; }
+  .grp { isolation: isolate; }
+  .tile { width: 29px; height: 29px; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+  .check { position: absolute; right: 16px; top: 13px; color: var(--blue); }
+  #msgval { min-width: 10px; justify-content: flex-end; }
+  #msgval .caret { height: 21px; margin-left: 1px; }
+  #nswitch { position: absolute; right: 16px; top: 6.5px; width: 51px; height: 31px; border-radius: 15.5px; background: var(--on); }
+  #nswitch::after { content: ""; position: absolute; left: 22px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+  #donekey { position: absolute; left: 259px; top: 447px; width: 75.5px; height: 31.5px; border-radius: 5.5px; background: var(--blue);
+    color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  #p_plus { left: 296px; top: 16px; width: 36px; height: 36px; border-radius: 18px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-globe" viewBox="0 0 22 22"><g fill="none" stroke="#fff" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><ellipse cx="11" cy="11" rx="3" ry="7"/>
+      <path d="M4 11h14M5.2 7.4h11.6M5.2 14.6h11.6"/></g></symbol>
+    <symbol id="i-chev" viewBox="0 0 8 14"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="var(--chevc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 12 21"><path d="M10 2 2 10.5 10 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mag" viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10.6 10.6 14.5 14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 18 16"><path d="M2 8.6 6.6 13 16 2.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bubble" viewBox="0 0 24 24"><path d="M12 3.2c5.1 0 9.2 3.5 9.2 7.9s-4.1 7.9-9.2 7.9c-1 0-2-.1-2.9-.4-1.1.9-2.9 1.9-5.2 2.1.9-1 1.5-2.2 1.7-3.4C3.9 15.8 2.8 13.6 2.8 11.1c0-4.4 4.1-7.9 9.2-7.9z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+<div id="caption"><div class="cap" id="capA"></div><div class="cap" id="capB"></div></div>
+<div id="phone">
+  <div class="layer" id="L_auto">
+    <svg id="plus" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <div class="press" id="p_plus"></div>
+    <div id="bigtitle">Automation</div>
+    <div id="saved">
+      <svg class="bub" width="26" height="26" style="color:var(--green)"><use href="#i-bubble"/></svg>
+      <div class="t1">When I get a message containing “GHS”</div>
+      <div class="t2"><span class="tile" style="width:20px;height:20px;border-radius:5px;background:#30c25a"><svg width="16" height="16" viewBox="0 0 22 22"><use href="#i-globe"/></svg></span>Send to Alfred</div>
+      <svg class="chv" width="8" height="14"><use href="#i-chev"/></svg>
+    </div>
+    <div id="tabbar">
+      <div class="tab" style="left:57px"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="9" y="2" width="15" height="15" rx="4" fill="currentColor"/>
+        <rect x="2" y="9" width="15" height="15" rx="4" fill="currentColor" stroke="var(--tabbg)" stroke-width="2"/></svg>Shortcuts</div>
+      <div class="tab on" style="left:175px"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="currentColor"/>
+        <path d="M12.5 6.5v7l4.2 3.4" fill="none" stroke="var(--tabbg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Automation</div>
+      <div class="tab" style="left:291px"><svg width="26" height="26" viewBox="0 0 26 26"><g fill="currentColor"><rect x="2" y="2" width="10" height="10" rx="3"/><rect x="14" y="2" width="10" height="10" rx="3"/>
+        <rect x="2" y="14" width="10" height="10" rx="3"/><rect x="14" y="14" width="10" height="10" rx="3"/></g></svg>Gallery</div>
+    </div>
+  </div>
+  <div class="layer" id="L_alfred"></div>
+  <div id="dim"></div>
+  <div id="sheet"></div>
+  <div class="layer" id="L_kb"><img class="art" data-src="kb"><div id="donekey">done</div></div>
+  <div id="ripple"></div>
+  <div id="finger"></div>
+  <div id="homebar"></div>
+  <div id="frame"></div>
+</div>
+<script src="common.js"></script>
+<script>
+// ---------- the sheet's three pages, as data ----------
+// Rows are 44pt; groups sit at sheet-relative tops. The sheet starts 14pt below the top of the screen.
+const SHEET_TOP = 14, ROW = 44;
+const glyph = (color, d, w = 22) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" style="color:${color}">${d}</svg>`;
+const st = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const ICON = {
+  time: glyph('#007aff', `<circle cx="12" cy="12" r="9" ${st}/><path d="M12 7v5l3.5 2" ${st}/>`),
+  alarm: glyph('#ff9500', `<circle cx="12" cy="13" r="7.5" ${st}/><path d="M12 9.5V13l2.5 1.5M4 5.5 6.5 3M20 5.5 17.5 3" ${st}/>`),
+  sleep: glyph('#00c7be', `<path d="M3 18V7M3 14h18v4M21 14v-2.5a3 3 0 0 0-3-3h-7v5.5" ${st}/><circle cx="7" cy="11" r="1.8" fill="currentColor"/>`),
+  arrive: glyph('#5856d6', `<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" ${st}/><path d="M12 7v5M9.8 10 12 12.2 14.2 10" ${st}/>`),
+  leave: glyph('#5856d6', `<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" ${st}/><path d="M12 13V8M9.8 10 12 7.8 14.2 10" ${st}/>`),
+  commute: glyph('#ff9500', `<path d="M4 16v-4l2-5h12l2 5v4zM4 16v2.5M20 16v2.5M4 12h16" ${st}/><circle cx="7.5" cy="14" r="0.9" fill="currentColor"/><circle cx="16.5" cy="14" r="0.9" fill="currentColor"/>`),
+  email: glyph('#007aff', `<rect x="3" y="5.5" width="18" height="13" rx="2.5" ${st}/><path d="m3.8 7 8.2 6 8.2-6" ${st}/>`),
+  message: `<svg width="23" height="23" style="color:var(--green)"><use href="#i-bubble"/></svg>`,
+  wifi: glyph('#007aff', `<path d="M3 9.5a13 13 0 0 1 18 0M6 12.8a8.5 8.5 0 0 1 12 0M9 16a4 4 0 0 1 6 0" ${st}/>`),
+  blank: glyph('var(--blue)', `<rect x="3.5" y="3.5" width="17" height="17" rx="4" ${st}/><path d="M12 8v8M8 12h8" ${st}/>`),
+};
+const tile = (bg, d) => `<span class="tile" style="background:${bg}"><svg width="19" height="19" viewBox="0 0 24 24">${d}</svg></span>`;
+const ws = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const SHORTCUT = {
+  brk: tile('#f97b4f', `<circle cx="12" cy="13.5" r="7" ${ws}/><path d="M12 13.5V10M10 3.5h4" ${ws}/>`),
+  img: tile('#30c25a', `<path d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-1.9-.1-2.8-.4L5 20l.8-3.6C4.4 15 3.5 13.1 3.5 11c0-3.9 3.8-7 8.5-7z" fill="#fff"/><path d="M12 8v6M9 11h6" stroke="#30c25a" stroke-width="2" stroke-linecap="round"/>`),
+  shz: tile('#4a6fd8', `<path d="M5 10v4M8.5 7v10M12 4v16M15.5 7v10M19 10v4" ${ws}/>`),
+  wat: tile('#8a4fc8', `<path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" ${ws}/>`),
+  alf: `<span class="tile" style="background:#30c25a"><svg width="22" height="22" viewBox="0 0 22 22"><use href="#i-globe"/></svg></span>`,
+};
+// A group: [top, rows]. A row: { id, icon, label, value, chev, check, tall }.
+const PAGES = {
+  new: { nav: { l: 'Cancel', title: 'New Automation' }, search: 56, groups: [
+    [108, [{ icon: ICON.time, label: 'Time of Day', chev: 1 }, { icon: ICON.alarm, label: 'Alarm', chev: 1 }, { icon: ICON.sleep, label: 'Sleep', chev: 1 }]],
+    [262, [{ icon: ICON.arrive, label: 'Arrive', chev: 1 }, { icon: ICON.leave, label: 'Leave', chev: 1 }, { icon: ICON.commute, label: 'Before I Commute', chev: 1 }]],
+    [416, [{ icon: ICON.email, label: 'Email', chev: 1 }, { id: 'message', icon: ICON.message, label: 'Message', chev: 1 }]],
+    [526, [{ icon: ICON.wifi, label: 'Wi-Fi', chev: 1 }]],
+  ] },
+  msg: { nav: { l: 'Back', title: 'When', r: 'Next' }, hdr: [62, 'When I get a message'], groups: [
+    [84, [{ label: 'Sender', value: 'Choose', chev: 1 }, { id: 'contains', label: 'Message Contains', value: '<span id="msgval"></span>' }]],
+    [196, [{ id: 'confirm', label: 'Run After Confirmation', check: 'ck1' }, { id: 'immediately', label: 'Run Immediately', check: 'ck2' }]],
+    [308, [{ id: 'notify', label: 'Notify When Run', value: '<span id="nswitch"></span>' }], 'g_notify'],
+  ] },
+  do: { nav: { l: 'Back' }, search: 56, hdr: [170, 'My Shortcuts'], groups: [
+    [108, [{ icon: ICON.blank, label: '<span style="color:var(--blue)">New Blank Automation</span>' }]],
+    [192, [{ icon: SHORTCUT.brk, label: 'Take a Break', sm: 1 }, { icon: SHORTCUT.img, label: 'Text Last Image', sm: 1 }, { icon: SHORTCUT.shz, label: 'Shazam shortcut', sm: 1 },
+      { icon: SHORTCUT.wat, label: 'What’s a shortcut?', sm: 1 }, { id: 'alfred', icon: SHORTCUT.alf, label: 'Send to Alfred', sm: 1 }]],
+  ] },
+};
+const rowTop = {};   // row id -> sheet-relative top, for press points
+function buildPage(key, p) {
+  const n = p.nav;
+  let h = `<div class="nav">${n.l ? `<span class="l">${n.l === 'Back' ? '<svg width="12" height="21"><use href="#i-back"/></svg>' : ''}${n.l}</span>` : ''}
+    ${n.title ? `<div class="ttl">${n.title}</div>` : ''}${n.r ? `<span class="r" id="${key}_r">${n.r}</span>` : ''}</div>`;
+  if (p.search != null) h += `<div class="search" style="top:${p.search}px"><svg width="16" height="16"><use href="#i-mag"/></svg>Search</div>`;
+  if (p.hdr) h += `<div class="hdr" style="top:${p.hdr[0]}px">${p.hdr[1]}</div>`;
+  for (const [top, rows, gid] of p.groups) {
+    h += `<div class="grp"${gid ? ` id="${gid}"` : ''} style="top:${top}px;height:${rows.length * ROW}px">`;
+    rows.forEach((r, i) => {
+      if (r.id) rowTop[r.id] = top + i * ROW;
+      const sepLeft = r.icon ? (r.sm ? 52 : 58) : 16;
+      h += `<div class="row${r.icon ? '' : ' plain'}" style="top:${i * ROW}px">${r.id ? `<div class="hl" id="hl_${r.id}"></div>` : ''}
+        ${i ? `<div class="sep" style="left:${sepLeft}px"></div>` : ''}
+        ${r.icon ? `<span class="ic${r.sm ? ' sm' : ''}">${r.icon}</span>` : ''}<span>${r.label}</span>
+        ${r.value != null ? `<span class="val"${r.chev ? '' : ' style="margin-right:16px"'}>${r.value}</span>` : ''}
+        ${r.chev ? `${r.value == null ? '<span class="val"></span>' : ''}<svg class="chv" width="8" height="14"><use href="#i-chev"/></svg>` : ''}
+        ${r.check ? `<svg class="check" id="${r.check}" width="18" height="16"><use href="#i-check"/></svg>` : ''}</div>`;
+    });
+    h += '</div>';
+  }
+  return `<div class="page" id="pg_${key}">${h}</div>`;
+}
+$('sheet').innerHTML = Object.entries(PAGES).map(([k, p]) => buildPage(k, p)).join('');
+
+// ---------- layout ----------
+const rowPt = (id, x = 175) => [x, SHEET_TOP + rowTop[id] + ROW / 2];
+const P = {
+  plus: [314, 34], message: rowPt('message', 245), contains: rowPt('contains', 285), done: [297, 463],
+  immediately: rowPt('immediately', 245), next: [313, SHEET_TOP + 28], alfred: rowPt('alfred', 245),
+};
+
+// ---------- timeline ----------
+// 0 Tap + on the Automation tab: the New Automation sheet slides up.
+step('Tap +');
+way.push({ t0: 0, t1: 0, to: [200, 330], arc: 0, show: 0 });
+showAt(0.35, [200, 330]);
+T.p0 = press(moveTo(P.plus, 0.6, 0.8) + PRESS_GAP, P.plus);
+hideAfter(T.p0, [P.plus[0] - 40, P.plus[1] + 120]);
+T.up = T.p0 + 0.16; T.upEnd = T.up + 0.55;
+c = T.upEnd + HOLD - 0.3;
+// 1 Tap Message: its screen pushes in.
+step('Tap Message');
+showAt(c + 0.05, [220, 330]);
+T.p1 = press(moveTo(P.message, c + 0.2, 0.7) + PRESS_GAP, P.message);
+T.push1 = T.p1 + 0.18; T.push1End = T.push1 + 0.5;
+c = T.push1End + HOLD - 0.3;
+// 2 Tap Message Contains: the field takes focus and the keyboard rises.
+step('Tap Message Contains');
+T.p2 = press(moveTo(P.contains) + PRESS_GAP, P.contains);
+hideAfter(T.p2, [P.contains[0] - 20, P.contains[1] + 90]);
+T.kbUp = T.p2 + 0.18; T.kbUpEnd = T.kbUp + 0.42;
+c = T.kbUpEnd + 0.45;
+// 3 Type GHS, then done.
+step('Type GHS');
+T.type = c + 0.3; T.typeEnd = T.type + 7 * 0.11;
+showAt(T.typeEnd - 0.2, [230, 400]);
+T.p3 = press(moveTo(P.done, T.typeEnd + 0.1, 0.6) + PRESS_GAP, P.done);
+T.kbDown = T.p3 + 0.12; T.kbDownEnd = T.kbDown + 0.38;
+c = T.kbDownEnd + 0.5;
+// 4 Tap Run Immediately: the check moves, and Notify When Run appears.
+step('Tap Run Immediately');
+T.p4 = press(moveTo(P.immediately) + PRESS_GAP, P.immediately);
+T.ck = T.p4 + 0.1; T.ckEnd = T.ck + 0.25;
+T.notify = T.p4 + 0.15; T.notifyEnd = T.notify + 0.4;
+c = T.notifyEnd + HOLD - 0.2;
+// 5 Tap Next: the shortcut list pushes in.
+step('Tap Next');
+T.p5 = press(moveTo(P.next) + PRESS_GAP, P.next);
+T.push2 = T.p5 + 0.18; T.push2End = T.push2 + 0.5;
+c = T.push2End + HOLD - 0.3;
+// 6 Tap Send to Alfred: the sheet closes and the automation is in the list.
+step('Tap Send to Alfred');
+T.p6 = press(moveTo(P.alfred) + PRESS_GAP, P.alfred);
+hideAfter(T.p6 + 0.1, [P.alfred[0] + 40, P.alfred[1] + 60]);
+T.down = T.p6 + 0.25; T.downEnd = T.down + 0.5;
+T.saved = T.downEnd - 0.1; T.savedEnd = T.saved + 0.45;
+c = T.savedEnd + 1.5;
+// 7-8 Back to Alfred, tap Done
+T.homebar = T.savedEnd + 0.4;
+boot(ending());
+
+// ---------- screens ----------
+function push(t, a, b, from, to) {   // a page push: the new page slides in from the right, the old one drifts left
+  const p = E(t, a, b, out);
+  set(`pg_${to}`, { transform: `translateX(${350 * (1 - p)}px)`, boxShadow: p > 0 && p < 1 ? '-6px 0 18px rgba(0,0,0,0.12)' : 'none' });
+  set(`pg_${from}`, { transform: `translateX(${-105 * p}px)`, filter: `brightness(${1 - 0.06 * p})` });
+  return p;
+}
+function screens(t) {
+  const css = getComputedStyle(document.body);
+  set('L_auto', { transform: 'none' });   // endingScreens slides it out only once the swipe starts
+
+  // Sheet up (step 0) and down (step 6), over the dimmed Automation tab.
+  const up = E(t, T.up, T.upEnd, out), down = E(t, T.down, T.downEnd, smooth);
+  show('sheet', t >= T.up && t < T.downEnd);
+  set('sheet', { transform: `translateY(${551 * (1 - up + down)}px)` });
+  set('dim', { opacity: parseFloat(css.getPropertyValue('--dim')) * up * (1 - down) });
+  set('p_plus', { opacity: pressFlash(t, T.p0) });
+
+  // Pages inside the sheet.
+  show('pg_msg', t >= T.push1); show('pg_do', t >= T.push2);
+  if (t < T.push2) push(t, T.push1, T.push1End, 'new', 'msg'); else push(t, T.push2, T.push2End, 'msg', 'do');
+  show('pg_new', t < T.push2);
+  for (const [id, tp] of [['message', T.p1], ['contains', T.p2], ['immediately', T.p4], ['alfred', T.p6]])
+    set(`hl_${id}`, { opacity: pressFlash(t, tp) });
+
+  // Message Contains: focus, GHS typed, done (steps 2-3). Next turns blue once there is a condition.
+  const word = 'GHS';
+  const n = Math.floor(clamp((t - T.type) / (T.typeEnd - T.type)) * word.length + 1e-6);
+  const focused = t >= T.p2 + 0.05 && t < T.kbDown;
+  const typing = t > T.type && t < T.typeEnd;
+  const caret = focused && (typing || caretOn(t - T.p2)) ? '<span class="caret"></span>' : '';
+  $('msgval').innerHTML = n > 0 ? `<span style="color:var(--lbl)">${word.slice(0, n)}</span>${caret}`
+    : `${focused ? caret : ''}<span>Choose</span>`;
+  set('msg_r', { color: n >= word.length ? 'var(--blue)' : 'var(--sec)' });
+
+  // Run Immediately (step 4).
+  const ck = E(t, T.ck, T.ckEnd);
+  set('ck1', { opacity: 1 - ck }); set('ck2', { opacity: ck });
+  const nt = E(t, T.notify, T.notifyEnd, out);
+  set('g_notify', { opacity: nt, transform: `translateY(${-10 * (1 - nt)}px)` });
+
+  // Keyboard (steps 2-3).
+  const kb = E(t, T.kbUp, T.kbUpEnd, out) * (1 - E(t, T.kbDown, T.kbDownEnd));
+  show('L_kb', t >= T.kbUp && t < T.kbDownEnd);
+  set('L_kb', { transform: `translateY(${240 * (1 - kb)}px)` });
+  set('donekey', { filter: `brightness(${1 - 0.25 * Math.min(prog(t, T.p3 - 0.02, T.p3 + 0.04), 1 - prog(t, T.p3 + 0.12, T.p3 + 0.3))})` });
+
+  // The saved automation, in the Automation tab once the sheet closes (step 6).
+  const sv = E(t, T.saved, T.savedEnd, out);
+  set('saved', { opacity: sv, transform: `scale(${lerp(0.96, 1, sv)})` });
+
+  endingScreens(t, 'L_auto', T.homebar);
+}
+</script>
+</body>
+</html>

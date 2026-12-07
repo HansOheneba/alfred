@@ -10,12 +10,12 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   {
     name: "Milestones",
     intents: ["milestone"],
-    text: `A day counts once they check in: a payment they confirm, "Nothing to log", or "Looks right" on the day's automatic payments. Only the first check-in of a day counts. The weekly goal is ${WEEKLY_GOAL} days between Monday and Sunday. After a check-in, Chat shows a card with this week's days (like "1 of ${WEEKLY_GOAL} days this week"), and Home has a Milestones card with the week, the streak and badges. The streak is weeks in a row that reached the goal; weeks before their first check-in never break it. Badges: First Week (the goal reached once), 7 Check-ins (seven days in all), 4 Weeks in a Row. It's about keeping up the habit of logging, never about how much they spend. They can turn Milestones off in Settings, under Reminders; days still count while it's off.`,
+    text: `A day counts once they check in: a payment they confirm, "Nothing to log", or "Looks right" on the day's automatic payments. Only the first check-in of a day counts. The weekly goal is ${WEEKLY_GOAL} days between Monday and Sunday. After a check-in, Chat shows a card with this week's days (like "1 of 7 days this week"; the goal is still ${WEEKLY_GOAL} of them), and Dashboard has a Milestones card with the week, the streak and badges. The streak is weeks in a row that reached the goal; weeks before their first check-in never break it. Badges: First Week (the goal reached once), 7 Check-ins (seven days in all), 4 Weeks in a Row. It's about keeping up the habit of logging, never about how much they spend. They can turn Milestones off in Settings, under Notifications; days still count while it's off.`,
   },
   {
     name: "Check-ins",
     intents: ["checkin"],
-    text: "Morning, commute and evening reminders to log what they spent, at times they choose in Settings, under Reminders. \"Nothing to log\" answers one when there's nothing new, and Alfred then shows their spending so far; when more check-ins are due that day, Alfred asks whether they should still come. If they go quiet, the reminders change over the following days instead of repeating, and stop after two weeks until they come back.",
+    text: "Reminders to log spending, once a day (evening) or three (morning, afternoon, evening), set in Settings, under Notifications; a tap opens a full-screen check-in. \"Nothing to log\" answers one when there's nothing new, and Alfred then shows their spending so far; when more check-ins are due that day, Alfred asks whether they should still come. If they go quiet, the reminders change over the next days, and stop after two weeks until they come back.",
   },
   {
     name: "Weekly letter",
@@ -31,6 +31,16 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
     name: "Payments from bank texts",
     intents: ["bank"],
     text: "Payments read from their bank and mobile money texts are logged for them, or Alfred asks in Chat what one was for when it isn't clear. Each saved payment shows as a card with its amount and category.",
+  },
+  {
+    name: "Automated logging",
+    intents: ["setup"],
+    text: "On iPhone only: they add the Send to Alfred shortcut, link it to their account, and turn on a Message automation for texts containing \"Balance\". After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. Some card purchase texts don't contain \"Balance\", so not every payment comes through.",
+  },
+  {
+    name: "Something new",
+    intents: ["announcement"],
+    text: "A card in Chat telling them about a new feature, with Set it up and Not now under it.",
   },
   {
     name: "Needs attention",
@@ -76,6 +86,10 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
     ? `${text} [Weekly letter card, ${weekly.card.title}: ${weekly.card.rows.map((row) => `${row.label} ${row.value}`).join(", ")}]`
     : `${text} [Weekly letter: whether to start fresh on Monday, with Yes, start Monday]`,
   milestone: (_, text) => `[Milestones card] ${text}`,
+  announcement: (id, text) => `[Something new card: ${id}] ${text}`,
+  setupGuide: (guide, text) => `[Automated logging setup card, step ${guide.step}] ${text}`,
+  moved: (_, text) => `[Transfer card] ${text}`,
+  notice: (notice, text) => `[Payment notice from a ${notice.source} text, ${notice.direction === "in" ? "money in" : "money out"}] ${text}`,
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 

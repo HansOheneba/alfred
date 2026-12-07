@@ -240,9 +240,6 @@
 .alfred-production-chat-composerRow > button svg { width:20px; height:20px; }
 .alfred-production-chat-composerRow .alfred-production-chat-send { grid-column:3; grid-row:1; }
 .alfred-production-chat-composerRow > textarea { grid-column:2; grid-row:1; display:block; box-sizing:border-box; resize:none; outline:none; width:100%; min-width:0; height:44px; min-height:44px; max-height:min(160px,max(44px,calc(var(--alfred-chat-viewport-height,100dvh) * .24))); overflow-y:auto; overscroll-behavior:contain; padding:10px 0; border:0; border-radius:0; box-shadow:none; color:var(--ink); background:transparent; font-size:16px; line-height:24px; }
-.alfred-production-chat-gettingStarted { width:100%; max-width:800px; margin:16px auto 0; padding-top:12px; border-top:1px solid var(--line); }
-.alfred-production-chat-gettingStarted > p { color:var(--muted); font-size:12px; line-height:20px; }
-.alfred-production-chat-gettingStarted a { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--accent); }
 @media(max-width:600px) {
   .alfred-production-chat-composeArea { width:calc(100% - 32px); padding:0 0 8px; }
   .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { padding-block:24px 16px; }
@@ -468,6 +465,16 @@
 .alfred-production-chat-logCard > .alfred-production-chat-logDay { color: var(--muted); font-size: 13px; line-height: 18px; }
 .alfred-production-chat-decisionCard:has(.alfred-production-chat-logCard) .alfred-production-chat-decisions { justify-content: center; }
 
+/* "Always for <payee>": remembers the tapped answer for next time. */
+.alfred-chat-remember { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.alfred-chat-remember-title { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
+.alfred-chat-remember-detail { grid-row: 2; font-size: 13px; line-height: 18px; color: var(--muted); }
+.alfred-chat-remember-switch { grid-row: 1 / span 2; grid-column: 2; display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 12px; }
+.alfred-chat-remember-switch > span { position: relative; display: block; width: 44px; height: 26px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background var(--dur-base, .2s); }
+.alfred-chat-remember-switch > span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: left var(--dur-base, .2s) var(--ease-out, ease-out); }
+.alfred-chat-remember-switch[aria-checked="true"] > span { background: var(--accent); box-shadow: none; }
+.alfred-chat-remember-switch[aria-checked="true"] > span::after { left: 21px; }
+.alfred-chat-remember-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Milestones: a card across the conversation, under Alfred's answer. */
 .alfred-production-chat-milestone{min-width:0;padding-right:24px}

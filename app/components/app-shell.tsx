@@ -41,7 +41,7 @@ const NAV: { section: Section; href: string; label: string; icon: TabIcon }[] = 
   {
     section: "dashboard",
     href: "/dashboard",
-    label: "Home",
+    label: "Dashboard",
     icon: {
       filled: {
         shape: "M2 11.4c0-.9.4-1.7 1.1-2.3l7.4-6a2.4 2.4 0 0 1 3 0l7.4 6c.7.6 1.1 1.4 1.1 2.3V19a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z",

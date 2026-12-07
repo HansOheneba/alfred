@@ -11,9 +11,6 @@ export type MoneyPlace = (typeof MONEY_PLACES)[number];
 
 export const INVEST_CHOICES = ["yes", "planning", "no"] as const;
 
-export const REMINDER_STRENGTHS = ["gentle", "persistent", "wont_let_go"] as const;
-export type ReminderStrength = (typeof REMINDER_STRENGTHS)[number];
-
 /**
  * What people can pick to keep an eye on, and the built-in category each one
  * lands in. Groceries and eating out share Food, and data shares Utilities,
@@ -48,7 +45,6 @@ export const onboardingAnswersSchema = z.strictObject({
   investChoice: z.enum(INVEST_CHOICES).nullish(),
   budgets: z.array(z.enum(BUDGET_PICK_KEYS)).max(BUDGET_PICK_KEYS.length).refine((list) => new Set(list).size === list.length).nullish(),
   checkIns: z.strictObject({ morning: checkIn, afternoon: checkIn, evening: checkIn }),
-  reminderStrength: z.enum(REMINDER_STRENGTHS),
 });
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
 

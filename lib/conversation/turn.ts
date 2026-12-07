@@ -22,7 +22,7 @@ import {
   type WaitingPayments,
 } from "@/lib/bank/reply";
 import type { BankMessage, BankStore } from "@/lib/bank/store";
-import { isPaymentSkipRequest, isUnresolvedPaymentNotice, PAYMENT_NOTICE_STAYS_PENDING } from "@/lib/bank/notice-policy";
+import { disputesPayment, isPaymentSkipRequest, isUnresolvedPaymentNotice, PAYMENT_NOTICE_STAYS_PENDING } from "@/lib/bank/notice-policy";
 import { questionFor } from "@/lib/bank/notify";
 import { openThread } from "@/lib/conversation/thread";
 import { welcomeFor } from "@/lib/conversation/welcome";
@@ -45,6 +45,8 @@ import type { MilestoneNote } from "@/lib/milestones/progress";
 import { nothingReply, saysNothingToday } from "@/lib/reminders/checkin-chat";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { createLookup } from "@/lib/conversation/lookups";
+import { bankTextsOn } from "@/lib/bank/switch";
+import { setupOffer, type SetupGuide } from "@/lib/onboarding/chat-setup";
 import { actionStep, stepper } from "@/lib/conversation/steps";
 import { rememberedAnswers } from "@/lib/conversation/remembered";
 import { remember } from "@/lib/learning/log";
@@ -59,7 +61,7 @@ import { categoryList, normalizeCategory, readCategories } from "@/lib/finance/c
 import { isRealDate, zonedYmd } from "@/lib/finance/dates";
 import { repairedAmounts } from "@/lib/finance/repaired-amounts";
 import { withNumeralAmounts } from "@/lib/finance/word-amounts";
-import type { CategoryRecord, PendingActionRecord } from "@/lib/finance/types";
+import type { CategoryRecord, PendingActionRecord, TransactionRecord } from "@/lib/finance/types";
 
 /** What a conversation turn needs, from Telegram or the website. */
 export type TurnDeps = {
@@ -77,6 +79,8 @@ export type TurnDeps = {
 /** Alfred's reply to one message, with buttons for Telegram and the intent stored with it. */
 export type TurnReply = Delivery & {
   intent?: string; buttons?: InlineButton[][]; paymentNotice?: ChatMessageRecord["paymentNotice"]; newTopic?: boolean;
+  /** The first card of setting up automated logging in Chat. */
+  setupGuide?: SetupGuide;
   /** The Yes/No card a typed yes or no just answered, so the screen stops showing it as open or as "Not saved". */
   settledActionId?: string;
   /** The Milestones card to show under the reply, when it earned today. */
@@ -121,6 +125,14 @@ async function withoutRepeatedName(said: TurnReply, ctx: ActionContext, deps: Tu
   return text === reply.text ? reply : { ...reply, text };
 }
 
+/** Whether Alfred's last message was a question of its own, so the person's reply answers it. */
+async function answersQuestion(deps: TurnDeps, ctx: ActionContext, options: TurnOptions): Promise<boolean> {
+  if (!deps.messages || options.newTopic) return false;
+  const recent = await deps.messages.listRecent(ctx.profile.profileId, 4);
+  const last = recent.filter((item) => item.clientId !== options.excludeClientId).at(-1);
+  return last?.role === "assistant" && !last.intent?.startsWith("checkin:") && /\?\s*$/.test(last.body);
+}
+
 /** What the model was asked and chose on this turn, for its trace. */
 type TurnSeen = { actions: string[]; model: string | null };
 
@@ -129,8 +141,9 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   step("Reading your message");
   // Someone who may be in crisis gets a helpline at once, never a model's guess.
   if (soundsLikeCrisis(text)) return { kind: "text", text: crisisReply(ctx.profile.currency), intent: "chat:crisis" };
-  // Typing "nothing to log" is the same as the button: it earns today, with no model call.
-  if (ctx.checkIn && saysNothingToday(text)) {
+  // Typing "nothing to log" is the same as the button: it earns today, with no model call. Not when it answers
+  // a question Alfred just asked, like "What was the GH₵2,000 for?": that "Nothing." is about the payment.
+  if (ctx.checkIn && saysNothingToday(text) && !(await answersQuestion(deps, ctx, options))) {
     const [transactions, milestone] = await Promise.all([readReportingTransactions(ctx.store, ctx.profile.profileId), ctx.checkIn("nothing").catch(() => null)]);
     const reply = nothingReply({ transactions, userId: ctx.profile.profileId, currency: ctx.profile.currency, today: zonedYmd(ctx.now, ctx.profile.timezone) });
     return { kind: "text", text: reply.text, intent: "checkin:nothing", ...(reply.chart ? { chart: reply.chart } : {}), ...(milestone ? { milestone } : {}) };
@@ -170,7 +183,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
 
   const ingest: IngestDeps | null = deps.bank
-    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
+    ? { bank: deps.bank, ledger: ctx.store, now: ctx.now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, ...(ctx.rememberPayee !== undefined ? { remember: ctx.rememberPayee } : {}) }
     : null;
   if (!options.newTopic && noticeFocus && ingest && isPaymentSkipRequest(text)) {
     const source = await ingest.bank.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId);
@@ -187,8 +200,22 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     // user words supply one expense, and it always gets its own confirmation.
     return ordinaryReply({ ...(await handleAction(separateExpense, ctx)), intent: "create_transaction" });
   }
+  // "That's a late text, not a real payment": offer to take out exactly the entry that alert logged.
+  if (noticeFocus && !options.newTopic && disputesPayment(text)) {
+    const source = await deps.bank?.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId);
+    const entry = source?.ownerId === ctx.profile.profileId && source.transactionId
+      ? (await ctx.store.listTransactions(ctx.profile.profileId)).find((item) => item.transactionId === source.transactionId && item.status === "active")
+      : null;
+    if (entry) return ordinaryReply({ ...(await handleAction({ type: "delete_transaction", transaction_id: entry.transactionId, description_query: null, undo_last: false }, ctx)), intent: "delete_transaction" });
+    if (source?.ownerId === ctx.profile.profileId && !isUnresolvedPaymentNotice(source)) {
+      const nothing = source.kind === "transfer_own"
+        ? "That one was only your own money moving, so it isn't in your spending or income. There's nothing to remove."
+        : "Nothing from that alert is in your spending or income, so there's nothing to remove.";
+      return keepNoticeFocus({ kind: "text", text: nothing, intent: "chat:other" }, true);
+    }
+  }
   if (noticeFocus !== undefined && isLabelUndo(text)) {
-    return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Open Review to change a specific payment, or choose Ask something else for a separate request.", intent: "chat:other" }, true);
+    return keepNoticeFocus({ kind: "text", text: "I haven't undone anything. Tell me which payment to change, or open Review.", intent: "chat:other" }, true);
   }
   const shortcut = ingest && !options.newTopic ? await labelShortcut(ingest, ctx.profile, text) : null;
   if (shortcut) return ordinaryReply({ kind: "text", text: shortcut.text, intent: "bank:label", buttons: shortcut.buttons });
@@ -217,7 +244,9 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   }
   // A vague answer isn't permission to invent a purpose, even if a model could
   // produce a plausible category. Keep the exact question open without a write.
-  if (noticeFocus !== undefined && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
+  // A real question ("How much have I spent this week?") is about something else; the model answers it and the payment waits.
+  const asksSomethingElse = text.includes("?") && (text.trim().match(/\S+/g) ?? []).length >= 3;
+  if (noticeFocus !== undefined && !asksSomethingElse && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I'll leave this uncategorised until you tell me what it was for."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
@@ -268,6 +297,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
               proposal ? `Alfred already showed this reading, still waiting for a yes: "${proposal.replace(/\s+/g, " ").slice(0, 400)}". If the new message corrects or adds to it, answer with the full corrected set of labels.` : "",
               "If they ask what you need, or say yes to a reading from earlier in the conversation, answer with label_payments for that reading now: Alfred shows it with Yes and No. Never offer in chat to save something.",
               "If the purpose is unclear, ask; never invent a person or purpose they didn't give, or log the same payment again.",
+              "If the message is about something else, like a question about their money or a different payment to log, answer that instead and leave this payment waiting.",
             ].filter(Boolean).join(" ")
           : "The last private payment notice did not leave an open purpose question. A bare reply does not answer an older payment question or confirmation. Ask which payment they mean if needed.");
       }
@@ -321,19 +351,21 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   // A chat reply can't save anything or work out a total, so one that says a payment was or will be
   // saved, or quotes a figure from nowhere, gets one more reading with that pointed out. Only these
   // slips cost the extra call; if the second reading slips too, the reply says so plainly instead.
-  const slip = unread ? null : chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+  const saved = savedRowCheck(read, await ctx.store.listTransactions(ctx.profile.profileId));
+  const slip = unread ? null : chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone), saved);
   if (slip) {
     logInfo("chat_slip", { userId: ctx.profile.profileId, slip });
     const again = await interpretWithContext(request(`${read}\n\n(${SLIP_NOTES[slip]})`));
     if (!again.unread) ({ action, context, cue, unread, lookedUp, found } = again);
-    const still = chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone));
+    const still = chatSlip(action, slipSource(read, cue, found, [...open, ...(waiting?.lines ?? [])], ctx.profile.timezone), saved);
     // An answer from lookups that still slips is shown as the results themselves further on.
     if (still && !(still === "figure" && lookedUp)) action = plainChat(action, still);
   }
   asSpend(true);
   // A spend said plainly keeps its whole name: "QA r12 maybe sanity" is saved as that, never cut short.
   if (named?.named) action = withFullName(action, named, zonedYmd(ctx.now, ctx.profile.timezone));
-  seen.actions = [...Array.from({ length: lookedUp ?? 0 }, () => "look_up"), ...actionsOf(action).map((item) => item.type)];
+  // Each lookup is traced as its tool and how many records it matched, never the words searched for.
+  seen.actions = [...(found ?? []).map(lookupTrace), ...actionsOf(action).map((item) => item.type)];
   seen.model = waiting || sort || actionsMayNeedCare(text) ? "strong" : "default";
   logInfo("interpreted", { userId: ctx.profile.profileId, action: action.type === "several" ? action.actions.map((item) => item.type).join("+") : action.type });
 
@@ -356,12 +388,16 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     return item.type !== "create_transaction" || independentExpenseAllowed || Boolean(ownedOutgoing && await separateOutgoingExpense(item, ownedOutgoing, text, ctx));
   })) : [];
   const allowedIndependent = closedNotice && actions.length === 1 && mutations.length === 1 && independent.every(Boolean);
-  if (noticeFocus !== undefined && mutations.length > 0 && !allowedIndependent) {
+  // While a payment question is open, "I spent 20 on lunch" is a new log, not its answer, when the amount differs.
+  const current = waiting?.current;
+  const separateLog = Boolean(noticeFocus?.requiresPurpose && current && actions.length === 1 && mutations.length === 1 && mutations[0].type === "create_transaction"
+    && groundedIndependentMutation(mutations[0], text, ctx, categories) && mutations[0].transactions.every((item) => toMinor(item.amount) !== toMinor(current.amount)));
+  if (noticeFocus !== undefined && mutations.length > 0 && !allowedIndependent && !separateLog) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I couldn't safely match that answer to the captured payment. Tell me its purpose again or choose below."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
     }
-    return keepNoticeFocus({ kind: "text", text: "That notice has no open purpose question. Nothing was changed. For a separate transaction, choose Ask something else or give its different amount, currency and date.", intent: "chat:other" }, true);
+    return keepNoticeFocus({ kind: "text", text: "Nothing was changed, in case that's the same payment as the text that just came in. If it's a different one, tell me its amount and date.", intent: "chat:other" }, true);
   }
   // Each managed service change has its own exact review. The existing pending
   // store binds a confirmation to one turn, so never imply multiple writes share it.
@@ -404,7 +440,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     // Every save shows a Confirm / Cancel card; nothing here writes one straight away.
     parts.push(await perform(item, { text, ctx, deps, ingest, waiting, pending: pending?.actionId ?? null, context, cue, open, channel: options.channel, purposeDetail, lookedUp, found, sort, unread }));
   }
-  return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId));
+  return keepNoticeFocus(onlyTrueSaves(combine(parts, action), actions, ctx.profile.profileId, saved));
 }
 
 /** Stored with "What was the GH₵10.00 for?", so the next message is read as its answer. */
@@ -444,8 +480,8 @@ export const UNCONFIRMED_SAVE = "I didn't save that: nothing was written to your
  * with the reply. A chat, a question or a save that claims one without them is an error, so it's
  * logged and the person hears plainly that nothing was saved.
  */
-export function onlyTrueSaves(reply: TurnReply, actions: FinanceAction[], userId: string): TurnReply {
-  if (reply.kind !== "text" || reply.receipts?.length || !claimsSaved(reply.text)) return reply;
+export function onlyTrueSaves(reply: TurnReply, actions: FinanceAction[], userId: string, saved: SavedRowCheck = () => false): TurnReply {
+  if (reply.kind !== "text" || reply.receipts?.length || !claimsSaved(reply.text) || saved(reply.text)) return reply;
   if (!actions.length || !actions.every((item) => item.type === "chat" || item.type === "clarify" || item.type === "create_transaction")) return reply;
   logError("false_save_claim", new Error(`A ${actions.map((item) => item.type).join("+")} reply said it saved, but no row was written.`));
   logInfo("false_save_claim", { userId });
@@ -483,8 +519,8 @@ function slipSource(read: string, cue: ChatCue, found: { lines: string[] }[] | u
 }
 
 /** How a chat reply in this answer misleads, if it does: talk of saving, or a figure it made up. */
-export function chatSlip(action: InterpretedAction, source: string): Slip | null {
-  const chats = actionsOf(action).flatMap((item) => (item.type === "chat" ? [item.message] : []));
+export function chatSlip(action: InterpretedAction, source: string, saved: SavedRowCheck = () => false): Slip | null {
+  const chats = actionsOf(action).flatMap((item) => (item.type === "chat" && !saved(item.message) ? [item.message] : []));
   // A question with nothing offered has no buttons either, so one that asks for a confirm is the same slip.
   const questions = actionsOf(action).flatMap((item) => (item.type === "clarify" && offeredActions(item.offer).length === 0 ? [item.question] : []));
   if (chats.some(talksOfSaving) || [...chats, ...questions].some(asksForConfirm) || questions.some((question) => talksOfSaving(question) && !asksEitherOr(question))) return "save";
@@ -497,6 +533,28 @@ const MONEY = /(?:GH₵|GHS|US\$|USD|EUR|GBP|NGN|KES|[₵$€£₦])\s?\d[\d,]*(
 /** The amounts of money a reply states; other numbers (a date, a count, "2+2") aren't totals it could get wrong. */
 function moneyFigures(text: string): string[] {
   return text.match(MONEY) ?? [];
+}
+
+/** True when a reply that talks of saving only says that payments already in the records are saved. */
+type SavedRowCheck = (message: string) => boolean;
+
+const OFFER = /\?|\b(?:will|i'll|i will|shall|going to|let me|want me to|should i|can i)\b/i;
+const ASKING = /\?\s*$|^\s*(?:is|was|are|were|did|has|have|does|do|can you)\b|\b(?:don['’]?t|can['’]?t|cannot|do not)\s*see\b/i;
+
+/**
+ * "Yes, it's saved: GH₵3.00 yesterday" is true when a GH₵3.00 payment is in the records, whatever this turn
+ * wrote. It must name the amounts, every one must be a saved payment's, and it can't offer or promise a save.
+ * When the person is telling Alfred about a payment rather than asking, an amount they just gave doesn't count:
+ * that payment is the one that would need saving.
+ */
+function savedRowCheck(read: string, rows: TransactionRecord[]): SavedRowCheck {
+  const kept = new Set(rows.filter((row) => row.status === "active").map((row) => toMinor(row.amount)));
+  const told = ASKING.test(read) ? new Set<number>() : new Set([...amountsSaid(read)].map((amount) => toMinor(amount)));
+  return (message) => {
+    if (OFFER.test(message)) return false;
+    const amounts = moneyFigures(message).map((figure) => toMinor(figure.replace(/[^\d.]/g, "")));
+    return amounts.length > 0 && amounts.every((minor) => kept.has(minor) && !told.has(minor));
+  };
 }
 
 /** The answer without any undo, delete or correction: a message saying plainly it's a spend asks for none. */
@@ -886,6 +944,8 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
     return { kind: "text", text: nothingWaiting(turn.cue.attention), intent: "ask_next" };
   }
   if (action.type === "file_movements") return fileMovements(action, turn);
+  // Fixed words and a card, never the model's: the walkthrough itself makes no model calls.
+  if (action.type === "set_up_texts") return { kind: "text", ...setupOffer(ctx.userAgent, bankTextsOn()), intent: "set_up_texts" };
   if (action.type === "answer_confirmation") {
     if (!turn.pending) return { kind: "text", text: "There's nothing waiting for a yes or no right now. What would you like me to do?", intent: "answer_confirmation" };
     const decided = await decidePending({ decision: action.decision, actionId: turn.pending, chatId: null }, ctx);
@@ -935,9 +995,11 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
   const receipts = parts.flatMap((part) => part.receipts ?? []);
+  // Chat shows one card per message, so a Confirm card beside it wins and the setup offer stays as words.
+  const setupGuide = confirm?.kind === "confirm" ? undefined : parts.find((part) => part.setupGuide)?.setupGuide;
   const intent = action.type === "several" ? action.actions.map((item) => intentOf(shownAs(item))).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
-  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), intent };
+  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), ...(setupGuide ? { setupGuide } : {}), intent };
 }
 
 /** The model settling a confirmation with a yes, alone or first among several actions. */
@@ -983,6 +1045,12 @@ async function alfredAskedAboutPayment(messages: MessageLog | null | undefined, 
   const replies = (await messages.listRecent(ownerId, 8)).filter((item) => (!excludeClientId || item.clientId !== excludeClientId) && item.role === "assistant").slice(-3);
   const asked = replies.findLastIndex((item) => /^bank:/.test(item.intent ?? "") && item.body.includes("?"));
   return asked !== -1 && replies.slice(asked + 1).every((item) => !item.newTopic && !/^bank:/.test(item.intent ?? "") && !item.paymentNotice);
+}
+
+/** "look_up:transactions:2": a lookup's tool and how many records it matched ("?" when it doesn't say). */
+function lookupTrace(item: { query: string; lines: string[] }): string {
+  const first = item.lines[0] ?? "";
+  return `look_up:${item.query.split(",")[0]}:${/^(\d+) matching\b/.exec(first)?.[1] ?? (NOTHING_FOUND.test(first) ? "0" : "?")}`;
 }
 
 /** A lookup result line that only says nothing matched. */

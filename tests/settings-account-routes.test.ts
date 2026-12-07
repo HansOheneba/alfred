@@ -24,7 +24,6 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { admin: 
 
 import { POST as postEmail } from "@/app/api/account/email/route";
 import { POST as postReminders } from "@/app/api/settings/reminders/route";
-import { loadReminderStrength } from "@/lib/reminders/strength-store";
 
 // A synthetic person; nothing here reaches a real account or inbox.
 const user = { id: "00000000-0000-4000-8000-0000000000d4", email: "ama@example.invalid", hasPassword: false };
@@ -42,33 +41,18 @@ beforeEach(() => {
 });
 
 describe("POST /api/settings/reminders", () => {
-  it("saves a known strength for the signed-in person", async () => {
+  it("has no reminder strength to save any more", async () => {
     mocks.query.mockResolvedValue([{ owner_id: user.id }]);
-    const response = await postReminders(post("/api/settings/reminders", { strength: "persistent" }));
-    expect(await response.json()).toEqual({ ok: true, strength: "persistent" });
-    expect(mocks.query).toHaveBeenCalledWith({}, expect.stringContaining("update public.reminder_preferences"), [user.id, "persistent"]);
-  });
-
-  it("refuses an unknown strength, another site, or no session", async () => {
-    expect((await postReminders(post("/api/settings/reminders", { strength: "loud" }))).status).toBe(400);
-    expect((await postReminders(post("/api/settings/reminders", { strength: "gentle" }, "https://elsewhere.example"))).status).toBe(403);
-    mocks.user.mockResolvedValue(null);
-    expect((await postReminders(post("/api/settings/reminders", { strength: "gentle" }))).status).toBe(401);
+    const response = await postReminders(post("/api/settings/reminders", { strength: "wont_let_go" }));
+    expect(response.status).toBe(400);
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
-  it("says so when there are no reminder settings to change", async () => {
-    mocks.query.mockResolvedValue([]);
-    expect((await postReminders(post("/api/settings/reminders", { strength: "gentle" }))).status).toBe(409);
-  });
-});
-
-describe("loadReminderStrength", () => {
-  it("reads the saved strength and falls back to gentle", async () => {
-    mocks.query.mockResolvedValueOnce([{ reminder_strength: "wont_let_go" }]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ reminder_strength: "odd" }]);
-    expect(await loadReminderStrength({} as never, user.id)).toBe("wont_let_go");
-    expect(await loadReminderStrength({} as never, user.id)).toBe("gentle");
-    expect(await loadReminderStrength({} as never, user.id)).toBe("gentle");
+  it("refuses another site or no session", async () => {
+    expect((await postReminders(post("/api/settings/reminders", { budgetAlerts: false }, "https://elsewhere.example"))).status).toBe(403);
+    mocks.user.mockResolvedValue(null);
+    expect((await postReminders(post("/api/settings/reminders", { budgetAlerts: false }))).status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
   });
 });
 

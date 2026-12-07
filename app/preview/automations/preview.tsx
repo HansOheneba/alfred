@@ -36,7 +36,7 @@ export function AutomationsSettingsPreview() {
     <div className="mx-auto w-full max-w-5xl px-4 py-6 pb-20 sm:py-8">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="font-display text-2xl font-medium leading-tight tracking-tight">Settings</h1><p className="mt-1 text-sm text-muted">How Alfred knows you, what he keeps track of, and where he can reach you.</p></div>
-        <div className="flex flex-wrap gap-x-4"><Link href="/preview/automations/mac-setup" className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline underline-offset-4">Try fictional Mac setup</Link><Link href="/preview/sms-automation" className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline underline-offset-4">View payment conversation examples</Link></div>
+        <div className="flex flex-wrap gap-x-4"><Link href="/preview/sms-automation" className="inline-flex min-h-11 items-center text-xs font-medium text-accent underline underline-offset-4">View payment conversation examples</Link></div>
       </header>
       <div className="flex flex-col gap-6 md:flex-row md:items-start">
         <SettingsNavigation section={section} onChoose={choose} />

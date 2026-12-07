@@ -5,8 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { SupabaseSettings } from "@/lib/config";
 import { checkinPayload } from "@/lib/notifications/push";
 import { checkinAnswered, deliverCheckins, pendingCheckin, nothingToLog, skipRestOfToday, type CheckinSenders } from "@/lib/reminders/checkin-delivery";
-import { checkinText, dueCheckin, slotClock, type CheckinOwner } from "@/lib/reminders/checkins";
-import { reminderText } from "@/lib/reminders/due";
+import { dueCheckin, slotClock, type CheckinOwner } from "@/lib/reminders/checkins";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
@@ -16,7 +15,6 @@ const owner = (change: Partial<CheckinOwner> = {}): CheckinOwner => ({
   ownerId: "owner",
   name: "Ama",
   timezone: "Africa/Accra",
-  strength: "persistent",
   slots: [
     { slot: "morning", enabled: true, minute: 8 * 60 },
     { slot: "commute", enabled: true, minute: 13 * 60 },
@@ -28,57 +26,37 @@ const owner = (change: Partial<CheckinOwner> = {}): CheckinOwner => ({
 });
 const at = (time: string) => new Date(`2026-11-29T${time}:00Z`);
 
-describe("which check-in round is due", () => {
+describe("which check-in is due", () => {
   it("asks at the check-in time on push and Telegram", () => {
-    expect(dueCheckin(owner(), at("08:05"))).toEqual({ ownerId: "owner", slot: "morning", round: 0, localDate: "2026-11-29", slotMinute: 480, channels: ["push", "telegram"] });
+    expect(dueCheckin(owner(), at("08:05"))).toEqual({ ownerId: "owner", slot: "morning", localDate: "2026-11-29", slotMinute: 480, channels: ["push", "telegram"] });
     expect(dueCheckin(owner(), at("07:59"))).toBeNull();
   });
 
-  it("repeats every 15 minutes for two hours, with Telegram once more after an hour", () => {
-    expect(dueCheckin(owner(), at("08:14"))).toMatchObject({ round: 0 });
-    expect(dueCheckin(owner(), at("08:16"))).toMatchObject({ round: 1, channels: ["push"] });
-    expect(dueCheckin(owner(), at("08:31"))).toMatchObject({ round: 2, channels: ["push"] });
-    expect(dueCheckin(owner(), at("09:01"))).toMatchObject({ round: 4, channels: ["push", "telegram"] });
-    expect(dueCheckin(owner({ strength: "wont_let_go" }), at("09:31"))).toMatchObject({ round: 6, channels: ["push"] });
-    expect(dueCheckin(owner(), at("10:14"))).toMatchObject({ round: 8 });
-    expect(dueCheckin(owner(), at("10:15"))).toBeNull();
-  });
-
-  it("asks once for gentle reminders", () => {
-    expect(dueCheckin(owner({ strength: "gentle" }), at("08:05"))).toMatchObject({ round: 0 });
-    expect(dueCheckin(owner({ strength: "gentle" }), at("08:16"))).toBeNull();
+  it("asks once and never repeats; a scheduler running late still sends it within 15 minutes", () => {
+    expect(dueCheckin(owner(), at("08:14"))).toMatchObject({ slot: "morning", channels: ["push", "telegram"] });
+    for (const time of ["08:15", "08:16", "08:31", "09:01", "10:14", "12:59"]) expect(dueCheckin(owner(), at(time))).toBeNull();
   });
 
   it("moves on when the next check-in starts, and skips turned-off ones", () => {
-    expect(dueCheckin(owner(), at("13:02"))).toMatchObject({ slot: "commute", round: 0 });
+    expect(dueCheckin(owner(), at("13:02"))).toMatchObject({ slot: "commute" });
     const noAfternoon = owner({ slots: owner().slots.map((slot) => (slot.slot === "commute" ? { ...slot, enabled: false } : slot)) });
     expect(dueCheckin(noAfternoon, at("13:02"))).toBeNull();
   });
 
-  it("doesn't repeat late at night", () => {
-    const late = owner({ slots: [{ slot: "evening", enabled: true, minute: 21 * 60 + 50 }] });
-    expect(dueCheckin(late, at("21:55"))).toMatchObject({ round: 0 });
-    expect(dueCheckin(late, at("22:21"))).toBeNull();
-  });
-
   it("uses their own clock", () => {
     // 13:05 UTC is 8:05 in New York in November.
-    expect(dueCheckin(owner({ timezone: "America/New_York" }), at("13:05"))).toMatchObject({ slot: "morning", round: 0, localDate: "2026-11-29" });
+    expect(dueCheckin(owner({ timezone: "America/New_York" }), at("13:05"))).toMatchObject({ slot: "morning", localDate: "2026-11-29" });
     expect(dueCheckin(owner({ timezone: "Not/AZone" }), at("08:05"))).toBeNull();
   });
 
   it("needs somewhere to send it", () => {
     expect(dueCheckin(owner({ hasPush: false, chatId: null }), at("08:05"))).toBeNull();
-    expect(dueCheckin(owner({ hasPush: false }), at("08:16"))).toBeNull();
+    expect(dueCheckin(owner({ hasPush: false }), at("08:05"))).toMatchObject({ channels: ["telegram"] });
   });
 });
 
 describe("check-in words", () => {
-  it("asks first, then nudges", () => {
-    expect(checkinText("evening", 0, "Ama")).toBe(reminderText("evening", "Ama"));
-    expect(checkinText("morning", 1, "Ama")).toBe("Ama, want to drop in anything you spent today?");
-    expect(checkinText("morning", 2, "")).toBe("Any payments to add?");
-    expect(checkinText("morning", 4, "")).toBe("Want to drop in anything you spent today?");
+  it("shows a check-in's time as people read it", () => {
     expect(slotClock(19 * 60)).toBe("7:00 PM");
   });
 
@@ -115,7 +93,7 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     await db.exec("delete from public.transactions; delete from auth.users;");
     await db.query("insert into auth.users(id,email) values($1::uuid,'ama@example.invalid')", [OWNER]);
     await db.query("update public.profiles set preferred_name='Ama', timezone='Africa/Accra', currency='GHS' where id=$1::uuid", [OWNER]);
-    await db.query("update public.reminder_preferences set morning_enabled=true, morning_minute=480, commute_enabled=false, evening_enabled=false, reminder_strength='wont_let_go' where owner_id=$1::uuid", [OWNER]);
+    await db.query("update public.reminder_preferences set morning_enabled=true, morning_minute=480, commute_enabled=false, evening_enabled=false where owner_id=$1::uuid", [OWNER]);
     await db.query("update public.telegram_accounts set telegram_user_id=222, chat_id=333, locked_at=now() where owner_id=$1::uuid", [OWNER]);
     await db.query("insert into public.push_subscriptions(owner_id,endpoint_hash,subscription) values($1::uuid,$2,$3::jsonb)", [OWNER, "a".repeat(64), JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/synthetic", keys: { p256dh: "p", auth: "a" } })]);
     telegram = vi.fn<NonNullable<CheckinSenders["telegram"]>>(async () => undefined);
@@ -125,42 +103,31 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
   });
   afterAll(async () => { await db?.close(); });
 
-  const sends = async () => (await db.query<{ round: number; channel: string }>("select round, channel from public.checkin_sends where owner_id=$1::uuid order by round, channel", [OWNER])).rows;
+  const sends = async () => (await db.query<{ channel: string }>("select channel from public.checkin_sends where owner_id=$1::uuid order by channel", [OWNER])).rows;
 
-  it("sends each round once, however often it runs", async () => {
+  it("sends each check-in once, however often it runs, and never repeats it", async () => {
     expect(await deliverCheckins({ settings, now: at("08:05"), senders: senders() })).toEqual({ sent: 2 });
     expect(await deliverCheckins({ settings, now: at("08:09"), senders: senders() })).toEqual({ sent: 0 });
     expect(telegram).toHaveBeenCalledExactlyOnceWith(333, "Morning, Ama! Anything to log from last night?");
     expect(push).toHaveBeenCalledOnce();
     expect(push.mock.calls[0][2]).toBe("Morning, Ama! Anything to log from last night?");
 
-    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
-    await deliverCheckins({ settings, now: at("09:02"), senders: senders() });
-    expect(await sends()).toEqual([
-      { round: 0, channel: "push" }, { round: 0, channel: "telegram" },
-      { round: 1, channel: "push" },
-      { round: 4, channel: "push" }, { round: 4, channel: "telegram" },
-    ]);
+    // Still unanswered later on: nothing more comes.
+    for (const time of ["08:16", "08:31", "09:02", "10:00"]) expect(await deliverCheckins({ settings, now: at(time), senders: senders() })).toEqual({ sent: 0 });
+    expect(await sends()).toEqual([{ channel: "push" }, { channel: "telegram" }]);
+    expect(push).toHaveBeenCalledOnce();
+    expect(telegram).toHaveBeenCalledOnce();
   });
 
-  it("has Won't let go notifications open the full-screen check-in, every round", async () => {
+  it("has every check-in notification open the full-screen check-in when tapped", async () => {
     await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
-    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
-    expect(push).toHaveBeenCalledTimes(2);
-    for (const call of push.mock.calls) expect(call[5]).toBe(true);
-  });
-
-  it("has Persistent notifications open Chat, as before", async () => {
-    await db.query("update public.reminder_preferences set reminder_strength='persistent' where owner_id=$1::uuid", [OWNER]);
-    await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
-    await deliverCheckins({ settings, now: at("08:16"), senders: senders() });
-    expect(push).toHaveBeenCalledTimes(2);
-    for (const call of push.mock.calls) expect(call[5]).toBe(false);
+    expect(push).toHaveBeenCalledOnce();
+    expect(push.mock.calls[0][5]).toBe(true);
   });
 
   it("stops once they log something after the check-in", async () => {
     await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
-    expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?", strength: "wont_let_go",
+    expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?",
       // The full-screen check-in shows these; nothing logged yet today, and no usual spends.
       stats: { loggedToday: null, daysCheckedIn: 0, usual: [] } });
 
@@ -211,7 +178,7 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     expect(await deliverCheckins({ settings, now: tomorrow, senders: senders() })).toEqual({ sent: 2 });
   });
 
-  it("tries again within the round when a send fails, and drops devices that unsubscribed", async () => {
+  it("tries again within its 15 minutes when a send fails, and drops devices that unsubscribed", async () => {
     telegram.mockRejectedValueOnce(new Error("synthetic outage"));
     push.mockResolvedValueOnce(new Response(null, { status: 410 }));
     expect(await deliverCheckins({ settings, now: at("08:05"), senders: senders() })).toEqual({ sent: 0 });
@@ -220,7 +187,7 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
 
     // Without the device, only Telegram is left, and it works this time.
     expect(await deliverCheckins({ settings, now: at("08:08"), senders: senders() })).toEqual({ sent: 1 });
-    expect(await sends()).toEqual([{ round: 0, channel: "telegram" }]);
+    expect(await sends()).toEqual([{ channel: "telegram" }]);
   });
 
   it("sends nothing on channels the deployment doesn't have", async () => {

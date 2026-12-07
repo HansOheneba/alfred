@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/app/onboarding/parts";
 import type { IconName } from "@/app/onboarding/icons";
-import { WEEKLY_GOAL, type BadgeId, type Milestones } from "@/lib/milestones/progress";
+import { DAYS_IN_WEEK, type BadgeId, type Milestones } from "@/lib/milestones/progress";
 import type { LoggedForYou } from "@/lib/milestones/store";
 import "./milestones.css";
 
@@ -44,11 +44,11 @@ export function MilestonesCard({ progress, loggedForYou }: MilestonesHome) {
       <div className="ms-count">
         <span className="ms-label">This week</span>
         <p>
-          <b>{daysThisWeek}</b> <span>of {WEEKLY_GOAL} days</span>
+          <b>{daysThisWeek}</b> <span>of {DAYS_IN_WEEK} days</span>
           {goalReached ? <em className="ms-reached"><Icon name="check-circle" />Goal reached</em> : null}
         </p>
       </div>
-      <ol className="ms-week" aria-label={`${daysThisWeek} of ${WEEKLY_GOAL} days checked in this week`}>
+      <ol className="ms-week" aria-label={`${daysThisWeek} of ${DAYS_IN_WEEK} days checked in this week`}>
         {week.map((day, index) => {
           const isToday = day.date === today;
           const stamp = day.done

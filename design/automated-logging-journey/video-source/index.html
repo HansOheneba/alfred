@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Turn on the automation</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  /* Library behind the editor: the drawing plus the Send to Alfred tile. */
+  #libtitle { position: absolute; left: 82px; top: 16px; width: 186px; height: 36px; background: var(--edbg);
+    display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
+  #tile { position: absolute; left: 14px; top: 302px; width: 157px; height: 104px; border-radius: 18px; background: #30c25a; color: #fff; }
+  #tile .ic { position: absolute; left: 17px; top: 18px; }
+  #tile .play { position: absolute; left: 117px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center; }
+  #tile .nm { position: absolute; left: 19px; bottom: 15px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.1px; }
+
+  /* The Send to Alfred editor, built in HTML to match the iOS 27 drawings. */
+  #L_ed { background: var(--edbg); }
+  #edscroll { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 52px, #000 62px); }
+  #edcontent { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
+  .blk { position: absolute; left: 14px; width: 322px; background: var(--card); border-radius: 22px; box-shadow: var(--cardShadow);
+    color: var(--text); font-size: 17px; letter-spacing: -0.2px; }
+  .row { position: absolute; left: 0; right: 0; display: flex; align-items: center; white-space: nowrap; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 9px; background: var(--tok); color: var(--blue); }
+  .gap { display: inline-block; width: 6px; }
+  .hr { position: absolute; left: 0; right: 0; height: 1px; background: var(--div); }
+  .xc { position: absolute; right: 9px; width: 20px; height: 20px; }
+  .conn { position: absolute; left: 174px; width: 2px; background: var(--line); }
+  .sq { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; align-items: center; justify-content: center; flex: none; }
+  #edhead { position: absolute; left: 0; top: 0; width: 350px; height: 62px; }
+  #backbtn { position: absolute; left: 0; top: 0; width: 72px; height: 62px; overflow: hidden; }
+  #backbtn img { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
+  #title { position: absolute; left: 0; right: 0; top: 21px; height: 26px; display: flex; align-items: center; justify-content: center;
+    gap: 8px; color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .chev { width: 18px; height: 18px; border-radius: 50%; background: var(--chevbg); display: flex; align-items: center; justify-content: center; }
+  #edbar { position: absolute; left: 0; top: 414px; width: 350px; height: 137px; overflow: hidden; }
+  #edbar img { position: absolute; left: 0; top: -414px; width: 350px; height: 551px; }
+
+  /* The trigger card: the drawings' card, clipped to its own rounded shape and moved under the Receive block. */
+  #cardbox { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
+  #cardclip { position: absolute; inset: 0; }
+  .cardart { position: absolute; left: 0; top: 0; width: 350px; height: 551px; }
+  .cardart > img { position: absolute; left: 0; top: 0; width: 350px; height: 551px; clip-path: inset(62px 0 0 0); }
+  #token { position: absolute; left: 205px; top: 156px; height: 26px; padding: 0 8px; border-radius: 10px;
+    background: var(--tok); color: var(--blue); font-size: 17px; line-height: 26px; white-space: nowrap;
+    display: flex; align-items: center; min-width: 26px; }
+  /* The finished card's art says "Balance"; the trigger word is GHS, drawn over it. */
+  #word10 { position: absolute; left: 200px; top: 152px; width: 110px; height: 34px; background: var(--card); }
+  #word10 span { position: absolute; left: 5px; top: 4px; height: 26px; padding: 0 8px; border-radius: 10px;
+    background: var(--tok); color: var(--blue); font-size: 17px; line-height: 26px; white-space: nowrap; }
+  #chev { position: absolute; left: 89px; top: 108px; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; }
+  #chev img { position: absolute; left: -89px; top: -108px; width: 350px; height: 551px; }
+  #switch { position: absolute; left: 272px; top: 295px; width: 51px; height: 31px; border-radius: 15.5px; }
+  #knob { position: absolute; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+  #listclip { position: absolute; left: 0; top: 76px; width: 350px; height: 469px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px); }
+  #listclip img { position: absolute; left: 0; width: 350px; height: 551px; }
+  #search { position: absolute; left: 56px; top: 73px; height: 40px; line-height: 40px; font-size: 16px;
+    white-space: nowrap; display: flex; align-items: center; }
+  #search .ph { color: var(--ph); }
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-receive" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 2.2v7.3M7.1 6.8 10 9.6l2.9-2.8"/><path d="M5.6 9.4 2.6 11.3 10 15.3l7.4-4-3-1.9"/><path d="M2.6 14.4 10 18.4l7.4-4"/></g></symbol>
+    <symbol id="i-text" viewBox="0 0 22 22"><g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M5.5 7h11M5.5 11h11M5.5 15h7"/></g></symbol>
+    <symbol id="i-globe" viewBox="0 0 22 22"><g fill="none" stroke="#fff" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><ellipse cx="11" cy="11" rx="3" ry="7"/>
+      <path d="M4 11h14M5.2 7.4h11.6M5.2 14.6h11.6"/></g></symbol>
+    <symbol id="i-x" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="var(--xc)"/><path d="M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8" stroke="var(--card)" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevdown" viewBox="0 0 18 18"><path d="M5.5 7.5 9 11l3.5-3.5" fill="none" stroke="#8e8e93" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 26 26"><circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 8.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div id="caption"><div class="cap" id="capA"></div><div class="cap" id="capB"></div></div>
+<div id="phone">
+  <div class="layer" id="L_lib"><img class="art" data-src="s1">
+    <div id="libtitle">All Shortcuts<span class="chev"><svg width="18" height="18"><use href="#i-chevdown"/></svg></span></div>
+    <div id="tile"><svg class="ic" width="26" height="26" viewBox="0 0 22 22"><use href="#i-globe"/></svg>
+      <span class="play"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="#fff"/></svg></span>
+      <span class="nm">Send to Alfred</span><div class="press" id="p_tile" style="inset:0;border-radius:18px"></div></div>
+  </div>
+  <div class="layer edge" id="L_ed">
+    <div id="edscroll"><div id="edcontent">
+      <div class="conn" style="top:52px;height:14px"></div>
+      <div class="blk" id="b_recv" style="top:66px;height:108px">
+        <div class="row" style="top:12px;height:28px;left:15px"><svg width="20" height="20" style="color:var(--blue);margin-right:13px"><use href="#i-receive"/></svg>Receive<span class="gap"></span><span class="chip">Text and 2 more</span><span class="gap"></span>from</div>
+        <div class="row" style="top:41px;height:28px;left:12px"><span class="chip">Share Sheet</span></div>
+        <div class="row" style="top:71px;height:28px;left:16px"><span style="color:var(--sub);font-size:15px;font-weight:600;margin-right:7px">If there’s no input:</span><span class="chip">Continue</span></div>
+      </div>
+      <div id="below">
+        <div class="blk" id="b_text" style="top:0;height:112px">
+          <div class="row" style="top:10px;height:28px;left:16px"><span class="sq" style="background:var(--yellow);margin-right:13px"><svg width="22" height="22"><use href="#i-text"/></svg></span>Text</div>
+          <svg class="xc" style="top:14px"><use href="#i-x"/></svg>
+          <div class="hr" style="top:47px"></div>
+          <div class="row" style="top:57px;height:26px;left:12px"><span class="chip" style="font-size:15px;font-weight:600"><svg width="16" height="16"><use href="#i-receive"/></svg>Shortcut Input</span></div>
+        </div>
+        <div class="conn" style="top:112px;height:12px"></div>
+        <div class="blk" id="b_match" style="top:124px;height:78px">
+          <div class="row" style="top:10px;height:28px;left:16px"><span class="sq" style="background:var(--yellow);margin-right:13px"><svg width="22" height="22"><use href="#i-text"/></svg></span>Match<span class="gap"></span><span class="chip">^alfred-link:</span><span class="gap"></span>in<span class="gap"></span><span class="chip" style="width:38px"></span></div>
+          <svg class="xc" style="top:14px"><use href="#i-x"/></svg>
+          <div class="row" style="top:42px;height:28px;left:12px"><span class="chip"><span class="sq" style="background:var(--yellow);width:17px;height:17px;border-radius:4px"><svg width="17" height="17" viewBox="0 0 22 22"><use href="#i-text"/></svg></span>Text</span><svg width="26" height="26" style="color:var(--blue);margin-left:12px"><use href="#i-more"/></svg></div>
+        </div>
+        <div class="conn" style="top:202px;height:12px"></div>
+        <div class="blk" style="top:214px;height:90px"></div>
+      </div>
+      <div id="cardbox"><div id="cardclip">
+        <div class="cardart" id="L_s4"><img data-src="s4"></div>
+        <div class="cardart" id="L_s6"><img data-src="s6empty"><div id="token"></div></div>
+        <div class="cardart" id="L_s10"><img data-src="s10"><div id="word10"><span>GHS</span></div><div id="switch"><div id="knob"></div></div><div id="chev"><img data-src="s9"></div></div>
+      </div></div>
+    </div></div>
+    <div id="edhead">
+      <div id="backbtn"><img data-src="s6empty"></div>
+      <div id="title"><span class="sq" style="background:var(--green);width:24px;height:24px"><svg width="22" height="22"><use href="#i-globe"/></svg></span>Send to Alfred<span class="chev"><svg width="18" height="18"><use href="#i-chevdown"/></svg></span></div>
+    </div>
+    <div id="edbar"><img data-src="s6empty"></div>
+  </div>
+  <div class="layer" id="L_alfred"></div>
+  <div id="dim"></div>
+  <div class="layer" id="L_s7">
+    <img class="art" data-src="s7sheet">
+    <div id="search"></div>
+    <div class="press" id="p_chip"></div>
+  </div>
+  <div class="layer" id="L_s3">
+    <img class="art" data-src="s3sheet">
+    <div id="listclip"><img data-src="s3list" id="s3list"><div class="press" id="p_msg"></div></div>
+  </div>
+  <div class="layer" id="L_menu"><img class="art" data-src="s5menu"><div class="press" id="p_menu"></div></div>
+  <div class="layer" id="L_kb"><img class="art" data-src="kb"></div>
+  <div id="ripple"></div>
+  <div id="finger"></div>
+  <div id="homebar"></div>
+  <div id="frame"></div>
+</div>
+<script src="common.js"></script>
+<script>
+// ---------- layout ----------
+// Drawing points on the 350 x 551 phone screen. The trigger card art is drawn at the top of its screen
+// (card top 66); in the Send to Alfred editor it sits under the Receive block, CARD_DY lower.
+const RECV_BOTTOM = 174, BLOCK_GAP = 12;
+const CARD_TOP = 66, CARD_DY = RECV_BOTTOM + BLOCK_GAP - CARD_TOP;
+const H_CONFIG = 206, H_CARD = 176, H_EXPAND = 96;   // dashed "Configure Sender" card, the set card, its open settings
+const SCROLL_OPEN = 50;                              // the editor scrolls so Confirm Before Run clears the bottom bar
+const SHEET_RISE = 45;                               // the search sheet grows to the Automation sheet's height
+const SCROLL = 90;
+const P = {
+  search: [150, 470], chip: [88, 138], dragFrom: [175, 430], dragTo: [175, 430 - SCROLL],
+  message: [205, 349 - SCROLL], sender: [65, 200 + CARD_DY], menuMessage: [120, 296 + CARD_DY], token: [229, 169 + CARD_DY],
+  chevron: [101, 120 + CARD_DY], toggle: [297.5, 310.5 + CARD_DY - SCROLL_OPEN], back: [36, 34], tile: [75, 368],
+};
+
+// ---------- timeline ----------
+// 0 Open Send to Alfred from the Shortcuts library: a tap on the tile opens its editor.
+step('Tap Send to Alfred');
+way.push({ t0: 0, t1: 0, to: [230, 470], arc: 0, show: 0 });
+showAt(0.35, [230, 470]);
+T.p0 = press(moveTo(P.tile, 0.6, 0.8) + PRESS_GAP, P.tile);
+hideAfter(T.p0, [P.tile[0] + 60, P.tile[1] + 80]);
+T.push = T.p0 + 0.16; T.pushEnd = T.push + 0.5;
+c = T.pushEnd + HOLD - 0.3;
+// 1 Tap Search
+step('Tap Search');
+showAt(c + 0.05, [240, 330]);
+T.p1 = press(moveTo(P.search, c + 0.2, 0.75) + PRESS_GAP, P.search);
+hideAfter(T.p1, [P.search[0] + 30, P.search[1] - 120]);
+T.s7Up = T.p1 + 0.16; T.s7UpEnd = T.s7Up + 0.55;
+c = T.s7UpEnd + HOLD - 0.3;
+// 2 Tap Automation
+step('Tap Automation');
+showAt(c + 0.05, [200, 250]);
+T.p2 = press(moveTo(P.chip, c + 0.3, 0.6) + PRESS_GAP, P.chip);
+T.grow = T.p2 + 0.16; T.growEnd = T.grow + 0.5;
+c = T.growEnd + HOLD;
+// 3 Scroll down, tap Message
+step('Scroll down, tap Message');
+T.dragStart = moveTo(P.dragFrom, c + 0.12, 0.6) + 0.1;
+T.dragEnd = T.dragStart + 0.75;
+drag(T.dragStart, T.dragEnd, P.dragTo);
+T.p3 = press(moveTo(P.message, T.dragEnd + 0.25, 0.55) + PRESS_GAP, P.message);
+T.sheetDown = T.p3 + 0.22; T.sheetDownEnd = T.sheetDown + 0.5;
+c = T.sheetDownEnd + HOLD;
+// 4 Tap Sender
+step('Tap Sender');
+T.p4 = press(moveTo(P.sender) + PRESS_GAP, P.sender);
+T.menu = T.p4 + 0.14; T.menuEnd = T.menu + 0.4;
+c = T.menuEnd + HOLD - 0.2;
+// 5 Pick Message
+step('Pick Message');
+T.p5 = press(moveTo(P.menuMessage, c + 0.12, 0.55) + PRESS_GAP, P.menuMessage);
+T.menuOut = T.p5 + 0.2; T.menuOutEnd = T.menuOut + 0.25;
+T.morph = T.p5 + 0.25; T.morphEnd = T.morph + 0.45;
+c = T.morphEnd + HOLD;
+// 6 Type GHS
+step('Type GHS');
+T.p6 = press(moveTo(P.token) + PRESS_GAP, P.token);
+hideAfter(T.p6, [P.token[0] + 40, P.token[1] + 60]);
+T.kbUp = T.p6 + 0.2; T.kbUpEnd = T.kbUp + 0.42;
+T.type1 = T.kbUpEnd + 0.15; T.type1End = T.type1 + 7 * 0.11;
+T.kbDown = T.type1End + 0.55; T.kbDownEnd = T.kbDown + 0.38;
+c = T.kbDownEnd + 0.5;
+// 7 Tap ›
+step('Tap ›');
+showAt(c + 0.05, [200, 330]);
+T.p7 = press(moveTo(P.chevron, c + 0.3, 0.6) + PRESS_GAP, P.chevron);
+T.expand = T.p7 + 0.14; T.expandEnd = T.expand + 0.5;
+T.scroll = T.expand + 0.05; T.scrollEnd = T.scroll + 0.6;
+c = T.scrollEnd + HOLD - 0.15;
+// 8 Turn off Confirm Before Run
+step('Turn off Confirm Before Run');
+T.p8 = press(moveTo(P.toggle) + PRESS_GAP, P.toggle);
+T.sw = T.p8 + 0.08; T.swEnd = T.sw + 0.3;
+c = T.swEnd + HOLD;
+// 9 Tap ‹ to save
+step('Tap ‹ to save');
+T.p9 = press(moveTo(P.back) + PRESS_GAP, P.back);
+hideAfter(T.p9 + 0.05, [P.back[0] + 30, P.back[1] + 40]);
+T.pop = T.p9 + 0.16; T.popEnd = T.pop + 0.5;
+c = T.popEnd + 0.9;
+T.homebar = T.popEnd + 0.6;
+// 10-11 Back to Alfred, tap Done
+boot(ending());
+
+function screens(t) {
+  const css = getComputedStyle(document.body);
+
+  // Editor, and the library it pops back to (step 9).
+  // The library opens the editor first (step 0), then the editor pops back to it (step 9).
+  const pushP = E(t, T.push, T.pushEnd, out), popP = E(t, T.pop, T.popEnd, out);
+  const away = t < T.pop ? pushP : 1 - popP;
+  show('L_lib', t < T.pushEnd || t >= T.pop);
+  set('L_lib', { transform: `translateX(${-105 * away}px)`, filter: `brightness(${1 - 0.08 * away})` });
+  set('L_ed', { transform: `translateX(${350 * (1 - away)}px)`, boxShadow: away > 0 && away < 1 ? '-6px 0 18px rgba(0,0,0,0.12)' : 'none' });
+  set('p_tile', { opacity: pressFlash(t, T.p0, 0.5) });
+
+  // Trigger card: inserted when the Automation sheet closes, set up (morph), opened (expand).
+  const ins = E(t, T.sheetDown, T.sheetDownEnd + 0.1, out);
+  const morph = E(t, T.morph, T.morphEnd);
+  const ex = E(t, T.expand, T.expandEnd, out);
+  const cardH = lerp(H_CONFIG, H_CARD, morph) + H_EXPAND * ex;
+  const sc = SCROLL_OPEN * E(t, T.scroll, T.scrollEnd);
+  set('edcontent', { transform: `translateY(${-sc}px)` });
+  set('below', { transform: `translateY(${RECV_BOTTOM + BLOCK_GAP + ins * (cardH + BLOCK_GAP)}px)` });
+  show('cardbox', t >= T.sheetDown);
+  set('cardbox', { transform: `translateY(${CARD_DY}px)`, opacity: ins });
+  set('cardclip', { clipPath: `inset(${CARD_TOP - 1}px 13px ${551 - CARD_TOP - cardH - 1}px 13px round 23px)`,
+    background: morph > 0 && morph < 1 ? mix(css.getPropertyValue('--edbg'), css.getPropertyValue('--card'), morph) : 'transparent' });
+  show('L_s4', t < T.morphEnd);
+  set('L_s4', { opacity: 1 - morph, transform: `translateY(${-34 * morph}px)` });
+  show('L_s6', t >= T.morph && t < T.expandEnd);
+  set('L_s6', { opacity: morph, transform: `translateY(${34 * (1 - morph)}px)` });
+  show('L_s10', t >= T.expand);
+  set('chev', { transform: `rotate(${90 * ex}deg)`, opacity: 1 - prog(t, T.expandEnd, T.expandEnd + 0.15) });
+
+  // Switch (step 8)
+  const sw = E(t, T.sw, T.swEnd);
+  set('switch', { background: mix(css.getPropertyValue('--on'), css.getPropertyValue('--off'), sw) });
+  set('knob', { left: `${22 - 20 * sw - 2 * Math.sin(Math.PI * sw)}px`, width: `${27 + 4 * Math.sin(Math.PI * sw)}px` });
+
+  // Token typing (step 6)
+  const word = 'GHS';
+  let tok;
+  if (t < T.p6 + 0.05) tok = `<span style="opacity:.45">Text</span>`;
+  else {
+    const n = Math.floor(clamp((t - T.type1) / (T.type1End - T.type1)) * word.length + 1e-6);
+    const typing = t < T.kbDown;
+    tok = word.slice(0, Math.max(0, n)) + (typing && (caretOn(t - T.p6) || (t > T.type1 && t < T.type1End)) ? '<span class="caret"></span>' : '');
+  }
+  $('token').innerHTML = tok;
+
+  // Search sheet (steps 1-2): rises out of the bottom bar, then grows into the Automation sheet.
+  const up = E(t, T.s7Up, T.s7UpEnd, out);
+  const grow = E(t, T.grow, T.growEnd, out);
+  const down = E(t, T.sheetDown, T.sheetDownEnd, smooth);
+  show('edbar', t < T.s7Up + 0.12 || t >= T.sheetDownEnd);
+  show('L_s7', t >= T.s7Up && t < T.growEnd);
+  set('L_s7', { transform: `translateY(${380 * (1 - up) - SHEET_RISE * grow}px)` });
+  const cur = caretOn(t - T.s7Up) && t < T.p2 + 0.1 ? '<span class="caret" style="height:19px"></span>' : '';
+  $('search').innerHTML = `${cur}<span class="ph">Search</span>`;
+  set('p_chip', { left: '20px', top: '121px', width: '135px', height: '34px', borderRadius: '17px', opacity: pressFlash(t, T.p2) });
+
+  // Automation sheet (steps 2-3)
+  show('L_s3', t >= T.grow && t < T.sheetDownEnd);
+  set('L_s3', { opacity: clamp(prog(t, T.grow, T.grow + 0.3)), transform: `translateY(${SHEET_RISE * (1 - grow) + 551 * down}px)` });
+  const scl = SCROLL * E(t, T.dragStart, T.dragEnd, inOut);
+  set('s3list', { top: `${-76 - scl}px` });
+  set('p_msg', { left: '20px', top: `${324 - 76 - scl}px`, width: '310px', height: '50px', borderRadius: '12px', opacity: pressFlash(t, T.p3) });
+
+  const dimV = parseFloat(css.getPropertyValue('--dim'));
+  set('dim', { opacity: dimV * up * lerp(0.7, 1, grow) * (1 - down) });
+
+  // Sender menu (steps 4-5), drawn over the card's old spot.
+  show('L_menu', t >= T.menu && t < T.menuOutEnd);
+  const mIn = E(t, T.menu, T.menuEnd, backOut), mOut = E(t, T.menuOut, T.menuOutEnd);
+  const ms = lerp(0.35, 1, mIn) * (1 - 0.08 * mOut);
+  set('L_menu', { transformOrigin: `40px ${200 + CARD_DY}px`, transform: `translateY(${CARD_DY}px) scale(${ms})`,
+    opacity: clamp(prog(t, T.menu, T.menu + 0.15)) * (1 - mOut) });
+  set('p_menu', { left: '8px', top: '273px', width: '252px', height: '48px', borderRadius: '0 0 22px 22px', opacity: pressFlash(t, T.p5, 0.6) });
+
+  // Keyboard: with the search sheet (steps 1-2), then for GHS (step 6), resting 22pt lower there.
+  let kbY, kbOn;
+  if (t < T.kbUp - 0.01) {
+    kbY = 260 * (1 - up * (1 - grow)); kbOn = t >= T.s7Up && t < T.growEnd;
+  } else {
+    kbY = 22 + 240 * (1 - E(t, T.kbUp, T.kbUpEnd, out) * (1 - E(t, T.kbDown, T.kbDownEnd))); kbOn = t < T.kbDownEnd;
+  }
+  show('L_kb', kbOn);
+  set('L_kb', { transform: `translateY(${kbY}px)` });
+  endingScreens(t, 'L_lib', T.homebar);
+}
+</script>
+</body>
+</html>

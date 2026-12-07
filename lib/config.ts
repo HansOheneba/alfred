@@ -88,6 +88,8 @@ export type StudioSettings = {
   confirmTransactions: "auto" | "always";
   /** The turn is text read from a screenshot, which could carry words someone else wrote. */
   fromScreenshot?: boolean;
+  /** The browser the message came from, for answers that depend on the device. */
+  userAgent?: string | null;
 };
 
 export type CommunicationPreference = "concise" | "detailed";

@@ -60,7 +60,7 @@ describe("the Tell Alfred button", () => {
     expect(ADD_FROM_ACTIVITY).toBe("/chat?focus=1&from=activity");
     expect(tellAlfred("budgets")).toBe("/chat?focus=1&from=budgets");
     // Chat shows "Fill it in myself" and the way back whenever it was opened from one of them.
-    expect(backFrom("home")).toEqual({ href: "/dashboard", label: "Back to Home" });
+    expect(backFrom("home")).toEqual({ href: "/dashboard", label: "Back to Dashboard" });
     expect(backFrom("activity")).toEqual({ href: "/activity", label: "Back to Activity" });
     expect(backFrom("budgets")).toEqual({ href: "/budgets", label: "Back to Budgets" });
     expect(backFrom(undefined)).toBeNull();

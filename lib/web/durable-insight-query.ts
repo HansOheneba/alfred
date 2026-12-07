@@ -23,7 +23,7 @@ export const DURABLE_INSIGHT_SQL = `with ${DURABLE_FRESH_CTE},
  options as (select $5::jsonb as value),
  ledger as materialized (
    select r.*,(r.payload->>'transactionOrdinal')::bigint as transaction_ordinal from alfred_display.rows r cross join fresh
-   where fresh.publication is not null and ${scope("r")} and r.kind='ledger'
+   where fresh.publication is not null and ${scope("r")} and r.kind='ledger' and r.direction in ('in','out')
  ), own as materialized (select * from ledger where currency=$3::text),
  current as materialized (
    select r.* from own r cross join options where r.date>=options.value#>>'{range,start}' and r.date<=options.value#>>'{range,end}'

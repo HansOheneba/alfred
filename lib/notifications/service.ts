@@ -1,7 +1,7 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { nextOccurrence } from "@/lib/finance/bill-schedule";
 import { query } from "@/lib/supabase/connection";
-import { createNotificationStore, type NotificationStore, type QueuedDelivery } from "./store";
+import { createNotificationStore, PARTNER_NOTIFIED, type NotificationStore, type QueuedDelivery } from "./store";
 import { PushFailure, pushConfiguration, sendWebPush, type PushConfiguration, type QueuedPushKind, type PushSubscriptionRecord } from "./push";
 import { loadRecoveryStatus, recoveryConfiguration } from "./recovery";
 import type { PaymentPushDetails } from "./payment-copy";
@@ -38,6 +38,7 @@ export async function recoverPaymentNotifications(settings:SupabaseSettings,owne
       and b.created_at>=p.payment_push_since and b.occurred_at>=p.payment_push_since
       and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=p.card_activity_push_since and b.occurred_at>=p.card_activity_push_since))
       and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,now()) n where n.state='ready')
+      and ${PARTNER_NOTIFIED}
       and exists(select 1 from public.push_subscriptions s where s.owner_id=b.owner_id and s.created_at<=b.occurred_at
         and (s.expires_at is null or s.expires_at>now()) and not exists(select 1 from public.notification_deliveries d
           where d.owner_id=b.owner_id and d.subscription_id=s.id and d.event_key='payment:'||b.id::text))
@@ -87,14 +88,14 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
       let details:PaymentPushDetails|undefined;
       let target=claim.kind==="payment"?claim.resourceId??undefined:undefined;
       if(claim.kind==="payment"){
-        const source=claim.resourceId?await store.paymentDetails(ownerId,claim.resourceId):null;
+        const source=claim.resourceId?await store.paymentDetails(ownerId,claim.resourceId,claim.eventKey):null;
         if(!source){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-source-unavailable"});result.skipped++;return;}
         target=source.targetId;
         // A queued job never stores financial copy. Recheck after source loading,
-        // so turning previews off also covers work that has already been queued.
-        const consent=await store.paymentConsent(ownerId,claim.id,source.details,now);
-        if(!consent){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-consent-or-source-changed"});result.skipped++;return;}
-        if(consent.preview)details=source.details;
+        // so turning notifications off also covers work that has already been queued.
+        if(!await store.paymentConsent(ownerId,claim.id,source.details,now)){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-consent-or-source-changed"});result.skipped++;return;}
+        // The bank's own text already shows the amount on the lock screen.
+        details=source.details;
       }
       const send:Sender=options.send??((subscription,config,kind,targetId,payment)=>sendWebPush(subscription,config,kind,undefined,targetId,payment));
       transportStarted=true;
@@ -119,7 +120,7 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
 function addDay(day:string):string{return new Date(Date.parse(day+"T12:00:00Z")+86_400_000).toISOString().slice(0,10);}
 async function recentAcceptedAlert(settings:SupabaseSettings,ownerId:string,now:Date):Promise<boolean> {
   // Conservatively suppress weekly notices when no recent accepted provider
-  // alert exists. This is not claimed to be a collector health/heartbeat check.
+  // alert exists. This is not a delivery health check.
   const rows=await query<{fresh:boolean}>(settings,`select exists(select 1 from public.bank_messages where owner_id=$1::uuid and channel in ('mac','shortcut') and created_at>$2::timestamptz-interval '48 hours') as fresh`,[ownerId,now.toISOString()]);
   return rows[0]?.fresh===true;
 }

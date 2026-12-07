@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,7 +7,9 @@ import { SettingsSkeleton } from "@/app/components/tab-skeletons";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import { loadAccountSettings } from "@/lib/accounts/settings-store";
-import { loadReminderStrength } from "@/lib/reminders/strength-store";
+import { loadAutomatedLogging } from "@/lib/bank/automated-logging-store";
+import { bankTextsOn } from "@/lib/bank/switch";
+import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { loadNewsEmails } from "@/lib/email/news";
 import { loadMilestonesOn } from "@/lib/milestones/store";
@@ -43,14 +45,18 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
       </AppShell>
     );
   }
-  // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, newsEmails, milestones, cookieStore, { open }] = await Promise.all([
-    loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
+  // These shouldn't stop Settings opening: they fall back to on.
+  const [budgetAlerts, newsEmails, milestones, cookieStore, { open }, automatedLogging] = await Promise.all([
     loadBudgetAlerts(database, account.userId).catch(() => true),
     loadNewsEmails(database, account.userId).catch(() => true),
     loadMilestonesOn(database, account.userId).catch(() => true),
     cookies(),
     searchParams,
+    // Automated logging is an iPhone Shortcut, so only an iPhone gets the row; it still opens if the check fails.
+    headers().then(async (request) => {
+      if (!showsBalanceTexts(request.get("user-agent"), bankTextsOn())) return null;
+      return loadAutomatedLogging(database, account.userId).catch(() => ({ status: "not_set_up" as const }));
+    }),
   ]);
   return (
     <AppShell current="settings" ownerId={account.userId} name={account.profile.preferredName.trim()}>
@@ -59,13 +65,13 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         initial={settings}
         email={account.email}
         hasPassword={account.hasPassword}
-        strength={strength}
         budgetAlerts={budgetAlerts}
         newsEmails={newsEmails}
         milestones={milestones}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
-        // "Different time" on a check-in opens Reminders straight away.
-        start={open === "notifications" ? "notifications" : undefined}
+        automatedLogging={automatedLogging}
+        // "Different time" on a check-in opens Reminders straight away; leaving Automated logging setup comes back to it.
+        start={open === "notifications" ? "notifications" : open === "automated-logging" && automatedLogging ? "automated-logging" : undefined}
       />
     </AppShell>
   );

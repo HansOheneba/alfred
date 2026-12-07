@@ -18,7 +18,7 @@ import { HEADING_MAX, LINE_MAX, UPDATE_ICONS, UPDATES_MAX, updatesText } from "@
  * because a bound argument still arrives from the browser.
  */
 
-export type ActionResult = { ok: true } | { ok: false; text: string };
+export type ActionResult = { ok: true; text?: string } | { ok: false; text: string };
 
 const source = z.enum(DATA_SOURCES);
 const email = z.string().trim().toLowerCase().min(3).max(320);
@@ -82,7 +82,11 @@ export async function declineMany(from: unknown, values: unknown): Promise<Actio
 export async function invite(from: unknown, value: unknown): Promise<ActionResult> {
   const parsed = z.tuple([source, typedEmail]).safeParse([from, value]);
   if (!parsed.success) return { ok: false, text: "That doesn’t look like an email address." };
-  return done(team.invite(...parsed.data));
+  const outcome = await team.invite(...parsed.data);
+  if (!outcome.ok) return { ok: false, text: outcome.text };
+  refresh();
+  const { email: invited, emailed } = outcome.value;
+  return { ok: true, text: emailed ? `Invite sent to ${invited}.` : `${invited} is let in, but the invite email didn’t send.` };
 }
 
 export async function markFeedback(from: unknown, feedbackId: unknown, to: unknown): Promise<ActionResult> {

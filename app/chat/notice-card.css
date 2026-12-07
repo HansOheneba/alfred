@@ -1,0 +1,33 @@
+/* Automatic payments as notices, from Figma "Chat · Automatic payments as notices". */
+.alfred-notice { box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); }
+.alfred-notice .i { width: 100%; height: 100%; }
+.alfred-notice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+.alfred-notice-from { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--faint); font-size: 12px; line-height: 16px; }
+.alfred-notice-sourceIcon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+.alfred-notice-sourceIcon > .i { width: 12px; height: 12px; }
+.alfred-notice-source { overflow: hidden; color: var(--muted); font-weight: 510; white-space: nowrap; text-overflow: ellipsis; }
+.alfred-notice-from > time { white-space: nowrap; }
+.alfred-notice-status { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 11px; line-height: 14px; font-weight: 590; }
+.alfred-notice-status > .i { width: 12px; height: 12px; }
+.alfred-notice-status[data-status="logged"] { background: var(--accent-soft); color: var(--accent-strong); }
+.alfred-notice-status[data-status="pending"] { background: var(--pending-soft); color: var(--pending); }
+.alfred-notice-status[data-status="removed"] { color: var(--muted); }
+.alfred-notice-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.alfred-notice-line { display: flex; align-items: center; gap: 10px; }
+.alfred-notice-tile { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--bgc); color: var(--fg); }
+.alfred-notice-tile > .i { width: 18px; height: 18px; }
+.alfred-notice-what { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.alfred-notice-what > strong { overflow: hidden; font-size: 15px; line-height: 19px; font-weight: 590; white-space: nowrap; text-overflow: ellipsis; }
+.alfred-notice-what > span { color: var(--muted); font-size: 12px; line-height: 16px; }
+.alfred-notice-amount { flex: none; font-size: 17px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.alfred-notice-amount[data-direction="in"] { color: var(--income); }
+.alfred-notice[data-status="removed"] .alfred-notice-amount { color: var(--muted); text-decoration: line-through; }
+.alfred-notice-route { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface); font-size: 13px; line-height: 17px; font-weight: 510; }
+.alfred-notice-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.alfred-notice-placeIcon { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 7px; background: var(--surface-2); color: var(--muted); }
+.alfred-notice-placeIcon > .i { width: 12px; height: 12px; }
+.alfred-notice-chevron { display: grid; flex: none; width: 16px; height: 16px; color: var(--faint); }
+.alfred-notice-fee { display: flex; justify-content: space-between; gap: 8px; padding: 0 4px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.alfred-notice-fee > span:last-child { color: var(--ink); font-size: 13px; line-height: 17px; font-weight: 510; font-variant-numeric: tabular-nums; }
+.alfred-notice-question { margin: 0; font-size: 14px; line-height: 18px; font-weight: 510; }
+.alfred-production-chat-notice { min-width: 0; }

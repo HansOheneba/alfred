@@ -11,6 +11,7 @@ import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } 
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
+import { SHORTCUT_FILE, shortcutIcloudUrl } from "@/lib/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -67,51 +68,6 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 const em = "text-ink";
 
-export const MAC_PROVIDER_SENDERS = [
-  { id: "absa", label: "Absa" }, { id: "mobilemoney", label: "MobileMoney" },
-  { id: "hubtel", label: "Hubtel" }, { id: "paysmall", label: "PaySmall" },
-  { id: "t-cash", label: "T-Cash" }, { id: "vf-cash", label: "VF-Cash" },
-  { id: "t cash", label: "T Cash" }, { id: "stanchart", label: "StanChart" },
-] as const;
-export type MacProviderSender = (typeof MAC_PROVIDER_SENDERS)[number]["id"];
-export const MAC_SETUP_STEPS = [
-  { title: "Open Alfred Sync", body: "After installing the Mac app, open Alfred Sync from Applications. Connect your Alfred account and confirm the name and email shown there." },
-  { title: "Allow Messages on this Mac", body: "Full Disk Access is a broad macOS permission. Alfred’s sender filter limits forwarding; it does not narrow that OS permission. Your Mac must already receive your iPhone SMS." },
-  { title: "Start automatic sync", body: "Review your providers, then choose Start in Alfred Sync. It checks payment alerts every minute while your Mac is awake. Messages from before your first Start stay out." },
-] as const;
-
-export function MacAutomationCard({ preview = false, notificationsHref }: { preview?: boolean; notificationsHref?: string } = {}) {
-  return (
-    <Card title="Automatic sync">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-lg text-sm leading-6 text-muted">Payment alerts arrive through Alfred Sync on your Mac.</p>
-        <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">Managed on your Mac</span>
-      </div>
-      <details className="mt-3 border-t border-line pt-1">
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-accent">Manage sync</summary>
-      <ol className="mt-2 flex flex-col gap-4 text-sm text-muted">
-        {MAC_SETUP_STEPS.map((step, index) => <Step key={step.title} n={index + 1}><p className="font-medium text-ink">{step.title}</p><p className="mt-1 text-xs leading-5 text-muted">{step.body}</p></Step>)}
-      </ol>
-      <p className="mt-4 text-xs leading-5 text-muted">Choose Start or Pause in Alfred Sync. Your Mac must be awake and receiving your payment SMS.</p>
-      <details className="mt-4 rounded-xl border border-line bg-bg px-3 py-1">
-        <summary className="min-h-11 cursor-pointer py-3 text-xs font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Providers, privacy and setup details</summary>
-        <div className="space-y-3 pb-3 text-xs leading-5 text-muted">
-          <p>These sender labels have been reviewed. Choose only the ones that match your own provider alerts:</p>
-          <div className="flex flex-wrap gap-1.5" aria-label="Reviewed provider senders">{MAC_PROVIDER_SENDERS.map((provider) => <span key={provider.id} className="rounded-lg border border-line bg-surface px-2 py-1 text-ink">{provider.label}</span>)}</div>
-          <p>GCB, generic MTN/Telecel and Achieve are not included until their sender scope is verified. This is not a list of every payment provider.</p>
-          <p>Only selected-provider SMS received after your first Start are in scope. Pausing stops automatic sending. Starting again catches up on eligible alerts received while paused and retries saved alerts; it does not bring in messages from before your first Start.</p>
-          <p>Alerts more than 24 hours old may update your records or appear in Review without a new chat announcement. Known credential-code patterns are filtered, but no filter can promise to identify every sensitive code.</p>
-          <p>Forwarded alerts are stored in Alfred. Unfamiliar alerts may be processed by its AI provider, Anthropic (Claude), and recognized payments can update your records.</p>
-          <p>If Telegram is already linked, Alfred’s existing payment summaries can still send payment details there, separately from the new chat and push choices. This setup does not link Telegram or change its permissions. Review that connection in <Link href={preview ? "#telegram" : "/settings#telegram"} className="font-medium text-accent underline underline-offset-4">Telegram settings</Link>.</p>
-          <p>The local Mac beta targets Apple silicon Macs on macOS 27 only. Installation, Messages access and compatibility still need device validation before general distribution. This page cannot verify that it is installed, running or delivering. Your existing Money Dashboard is not changed by this setup.</p>
-        </div>
-      </details>
-      <Link href={notificationsHref ?? (preview ? "#notification-choices" : "/settings#automations")} className="mt-3 inline-flex min-h-11 items-center text-xs font-medium text-accent underline underline-offset-4">Notification choices <span className="ml-2" aria-hidden="true">→</span></Link>
-      </details>
-    </Card>
-  );
-}
-
 /** Settings → Bank messages: forwarding key, iPhone Shortcut guide, own account names, balances and held payments. */
 export function BankSection({ bank, currency }: { bank: LedgerBank; currency: string }) {
   const router = useRouter();
@@ -134,6 +90,22 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
       router.refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "A key could not be created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** A new key, handed straight to the shortcut by opening the Link to my account address. */
+  async function linkShortcut() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await sendJson<{ link: string }>("/api/bank/token", "POST", {});
+      setToken(null);
+      window.location.href = result.link;
+      router.refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
     } finally {
       setBusy(false);
     }
@@ -173,7 +145,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     <div className="flex flex-col gap-5">
       <Card title="Bank messages">
         <p className="text-sm leading-6 text-muted">
-          Send selected bank and mobile-money alerts to Alfred. He records the ones he recognises, asks about uncertain ones, and can mention new incoming alerts in chat.
+          Send selected bank and mobile-money alerts to Alfred. Alfred records the ones that look clear, asks about the rest, and can mention new incoming alerts in chat.
         </p>
 
         {connected ? (
@@ -191,7 +163,6 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
             ) : null}
           </div>
         ) : null}
-        {connected ? <p className="mt-3 text-xs leading-5 text-muted">A forwarding key alone does not verify your Mac connection or a successful delivery.</p> : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
           {connected ? (
@@ -230,19 +201,21 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         ) : null}
       </Card>
 
-      <p className="px-1 text-sm leading-6 text-muted">Automatic SMS capture and notification choices are now in <Link href="/settings#automations" className="font-medium text-accent underline underline-offset-4">Automations</Link>.</p>
-
       <Card title="Optional iPhone forwarding">
         <p className="mb-4 text-sm leading-6 text-muted">
           iPhone automation needs a separate review of its sender and message filters. This page does not configure those controls, and a currency word alone does not identify a bank alert.
         </p>
         <ol className="flex flex-col gap-3 text-sm text-muted">
           <Step n={1}>
-            After approving iPhone forwarding, you can open{" "}
-            <a href="/send-to-alfred.shortcut" className="font-medium text-accent underline underline-offset-2">
-              the Send to Alfred shortcut
-            </a>{" "}
-            and tap <span className={em}>Add Shortcut</span>. When it asks, paste your forwarding key.
+            After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
+            <div className="mt-2 flex flex-wrap gap-2">
+              <a href={SHORTCUT_FILE} onClick={(event) => { const icloud = shortcutIcloudUrl(window.location.host); if (icloud) { event.preventDefault(); window.location.assign(icloud); } }} className={buttonClassName({ size: "sm" })}>
+                Add the shortcut
+              </a>
+              <Button size="sm" variant="primary" onClick={() => void linkShortcut()} disabled={busy} aria-busy={busy}>
+                Link to my account
+              </Button>
+            </div>
           </Step>
           <Step n={2}>
             Restrict the automation to the exact verified provider senders you choose. Do not use <span className={em}>Sender: Anyone</span>. If Shortcuts cannot select an exact provider label, leave that automation off.
@@ -315,7 +288,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         {bank.needsLabel.length > 0 ? (
           <NeedsLabel items={bank.needsLabel} />
         ) : (
-          <EmptyState>Nothing waiting. Alfred files payments he recognises on his own.</EmptyState>
+          <EmptyState>Nothing waiting. Payments Alfred recognises are filed straight away.</EmptyState>
         )}
       </Card>
 
@@ -335,7 +308,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
       <ConfirmDialog
         open={confirm === "reset"}
         title="Reset your forwarding key?"
-        body="Your current Shortcut will stop working until you paste the new key into it."
+        body="Your current Shortcut will stop working until you link it again."
         confirmLabel="Reset key"
         busy={busy}
         onConfirm={() => void createKey()}

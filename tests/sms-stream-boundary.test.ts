@@ -28,16 +28,17 @@ function request(chunks: Uint8Array[], headers: Record<string, string> = {}) {
 function textRequest(text: string, headers: Record<string, string> = {}) {
   return request([encoder.encode(text)], headers);
 }
-function wrapped(depth: number): string {
-  let result = '{"text":"Fictional payment GHS 5"}';
-  for (let index = 0; index < depth; index += 1) result = `{"wrapper":${result}}`;
-  return result;
+const PAYMENT = "Payment made for GHS 5.00 to FICTIONAL SHOP Current Balance: GHS 95.00";
+/** The Shortcut's JSON, padded with trailing whitespace to exactly `bytes`. */
+function padded(text: string, bytes: number): Uint8Array {
+  const json = encoder.encode(JSON.stringify({ text }));
+  return encoder.encode(JSON.stringify({ text }) + " ".repeat(bytes - json.byteLength));
 }
 
 beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  mocks.ownerForToken.mockResolvedValue({ profileId: "fixture-owner" });
+  mocks.ownerForToken.mockResolvedValue({ profile: { profileId: "fixture-owner", currency: "GHS" }, testMode: false });
   mocks.ingestBankMessages.mockResolvedValue({ outcomes: [], duplicates: 0, found: 1 });
   mocks.query.mockResolvedValue([]);
 });
@@ -63,20 +64,27 @@ describe("SMS stream byte boundary", () => {
     expect(mocks.ownerForToken).not.toHaveBeenCalled();
   });
 
-  it("accepts exactly the actual byte limit while retaining the existing text-character limit", async () => {
-    const input = textRequest("x".repeat(LIMITS.maxBodyBytes));
+  it("accepts exactly the actual byte limit", async () => {
+    const input = request([padded(PAYMENT, LIMITS.maxBodyBytes)]);
     expect((await POST(input.request)).status).toBe(200);
     expect(input.cancel).not.toHaveBeenCalled();
-    expect(mocks.ingestBankMessages.mock.calls[0][2]).toHaveLength(4000);
+    expect(mocks.ingestBankMessages.mock.calls[0][2]).toBe(PAYMENT);
+  });
+
+  it("refuses a text longer than 4000 characters before account lookup", async () => {
+    expect((await POST(request([padded(PAYMENT + " " + "x".repeat(4000), LIMITS.maxBodyBytes)]).request)).status).toBe(400);
+    expect(mocks.ownerForToken).not.toHaveBeenCalled();
   });
 
   it("counts UTF-8 bytes and decodes a character split between chunks", async () => {
-    const bytes = encoder.encode("é".repeat(LIMITS.maxBodyBytes / 2));
+    const text = `${PAYMENT} ${"é".repeat(3000)}`;
+    const bytes = padded(text, LIMITS.maxBodyBytes);
     expect(bytes.byteLength).toBe(LIMITS.maxBodyBytes);
-    const input = request([bytes.slice(0, 1), bytes.slice(1, 19), bytes.slice(19)]);
+    const split = encoder.encode(JSON.stringify({ text: PAYMENT + " é" })).byteLength - 3;
+    const input = request([bytes.slice(0, split), bytes.slice(split)]);
     expect((await POST(input.request)).status).toBe(200);
-    expect(mocks.ingestBankMessages.mock.calls[0][2]).toBe("é".repeat(4000));
-    const oversized = request([bytes, encoder.encode("x")], { "content-length": "1" });
+    expect(mocks.ingestBankMessages.mock.calls[0][2]).toBe(text);
+    const oversized = request([bytes, encoder.encode(" ")], { "content-length": "1" });
     expect((await POST(oversized.request)).status).toBe(413);
     expect(oversized.cancel).toHaveBeenCalledOnce();
   });
@@ -116,33 +124,20 @@ describe("SMS stream byte boundary", () => {
   });
 });
 
-describe("bounded Shortcut JSON lookup and rejection privacy", () => {
-  it("keeps reasonable nested Shortcut wrappers working", async () => {
-    expect((await POST(textRequest(wrapped(8)).request)).status).toBe(200);
-    expect(mocks.ingestBankMessages.mock.calls[0][2]).toBe("Fictional payment GHS 5");
-  });
-
-  it.each([9, 5000])("rejects a wrapper depth of %s before owner lookup or recursion", async (depth) => {
-    const response = await POST(textRequest(wrapped(depth)).request);
+describe("only the Shortcut's JSON shape is read", () => {
+  it.each([
+    ["plain text", PAYMENT],
+    ["a form", "text=Payment+made+for+GHS+5.00"],
+    ["a nested wrapper", JSON.stringify({ wrapper: { text: PAYMENT } })],
+    ["an extra field", JSON.stringify({ text: PAYMENT, sender: "MobileMoney" })],
+    ["a non-string text", JSON.stringify({ text: 5 })],
+    ["a JSON array", JSON.stringify([PAYMENT])],
+  ])("refuses %s before account lookup", async (_label, body) => {
+    const response = await POST(textRequest(body).request);
     expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, error: "bad_request" });
     expect(mocks.ownerForToken).not.toHaveBeenCalled();
     expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
-  });
-
-  it("bounds wide JSON traversal even when a matching text field appears first", async () => {
-    const base = { text: "Fictional payment GHS 5", ...Object.fromEntries(Array.from({ length: 511 }, (_, index) => [`field${index}`, null])) };
-    expect((await POST(textRequest(JSON.stringify(base)).request)).status).toBe(200);
-    vi.clearAllMocks();
-    expect((await POST(textRequest(JSON.stringify({ ...base, extra: null })).request)).status).toBe(400);
-    expect(mocks.ownerForToken).not.toHaveBeenCalled();
-  });
-
-  it("rejects excessive depth inside an unused array wrapper too", async () => {
-    let nested: unknown = null;
-    for (let depth = 0; depth < 10; depth += 1) nested = [nested];
-    const response = await POST(textRequest(JSON.stringify({ text: "Fictional payment GHS 5", extra: nested })).request);
-    expect(response.status).toBe(400);
-    expect(mocks.ownerForToken).not.toHaveBeenCalled();
   });
 
   it("does not log private header values, arbitrary JSON key names, sender or body values", async () => {
@@ -154,7 +149,6 @@ describe("bounded Shortcut JSON lookup and rejection privacy", () => {
     const response = await POST(input.request);
     expect(response.status).toBe(400);
     const logs = JSON.stringify(vi.mocked(console.info).mock.calls);
-    expect(logs).toContain('text,sender');
     expect(logs).not.toContain(privateFixture);
     expect(logs).not.toContain("alf_fictional_only");
     expect(await response.text()).not.toContain(privateFixture);

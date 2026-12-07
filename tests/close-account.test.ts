@@ -17,15 +17,20 @@ import type { AccountSettings } from "@/lib/accounts/settings-store";
 const OWNER = "00000000-0000-0000-0000-000000000001";
 const OTHER = "00000000-0000-0000-0000-000000000002";
 const account = { preferredName: "Ama", currency: "GHS", timezone: "Africa/Accra" } as unknown as AccountSettings;
-const settings = (start?: "profile" | "close-account") =>
-  renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, strength: "gentle", home: "chat", start }));
+const settings = (start?: "profile" | "account" | "close-account") =>
+  renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, home: "chat", start }));
 
 describe("Close my account", () => {
   beforeEach(() => mocks.query.mockReset());
 
-  it("sits in Your profile, not in the Settings list", () => {
+  it("sits with Delete my data on the Account page, not in the Settings list or Your profile", () => {
     expect(settings()).not.toContain("Close my account");
-    expect(settings("profile")).toContain("Close my account");
+    expect(settings()).not.toContain("Delete my data");
+    expect(settings()).toContain(">Account<");
+    expect(settings("profile")).not.toContain("Close my account");
+    const page = settings("account");
+    expect(page).toContain("Close my account");
+    expect(page).toContain("Delete my data");
   });
 
   it("asks once before closing", () => {

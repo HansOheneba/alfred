@@ -33,9 +33,16 @@ export type BankMessage = {
   raw: string;
   /** Whether Alfred's own rules read the text, or the model did because no rule fit. */
   readBy: "rules" | "model";
+  /** While set, the text may be one side of a transfer and waits, unseen, for its other side. */
+  heldUntil?: string | null;
 };
 
-export type NewBankMessage = Omit<BankMessage, "id" | "transactionId" | "feeTransactionId" | "askedAt" | "readBy"> & { textHash: string; readBy?: BankMessage["readBy"] };
+/** A route money moves along between the person's own accounts, like Hubtel → MoMo. */
+export type TransferRoute = { from: string; to: string; known: boolean; declines: number };
+/** Learned from a "Yes, I moved it" or a proven pair; a "No" counts against it; a correction forgets it. */
+export type RouteChange = "known" | "declined" | "forget";
+
+export type NewBankMessage = Omit<BankMessage, "id" | "transactionId" | "feeTransactionId" | "askedAt" | "readBy" | "heldUntil"> & { textHash: string; readBy?: BankMessage["readBy"] };
 
 export type BankBalance = { source: BankSource; balance: string; at: string };
 
@@ -63,7 +70,13 @@ export interface BankStore {
   insertMessage(row: NewBankMessage): Promise<BankMessage | null>;
   /** Durable evidence for an insertion rejected by the existing dedupe indexes. */
   findMessageByIdentity(ownerId: string, identity: Pick<NewBankMessage, "source" | "externalId" | "textHash">): Promise<BankMessage | null>;
-  updateMessage(ownerId: string, id: string, patch: Partial<Pick<BankMessage, "status" | "transactionId" | "feeTransactionId" | "askedAt" | "kind" | "balance" | "counterparty">>): Promise<void>;
+  /** The newest stored copy of a text with no ID, by its wording, and when it arrived. */
+  latestCopy(ownerId: string, textHash: string): Promise<{ id: string; createdAt: string } | null>;
+  updateMessage(ownerId: string, id: string, patch: Partial<Pick<BankMessage, "status" | "transactionId" | "feeTransactionId" | "askedAt" | "kind" | "balance" | "counterparty" | "heldUntil">>): Promise<void>;
+  /** Texts waiting for the other side of a transfer, soonest due first. */
+  heldMessages(ownerId: string): Promise<BankMessage[]>;
+  routes(ownerId: string): Promise<TransferRoute[]>;
+  rememberRoute(ownerId: string, from: string, to: string, change: RouteChange): Promise<void>;
   getMessage(ownerId: string, id: string): Promise<BankMessage | null>;
   /** Corrects the date of a stored message that still needs a label, when a later copy shows when it really happened. */
   correctDate(ownerId: string, textHash: string, occurredAt: string): Promise<void>;
@@ -113,6 +126,7 @@ type MessageRow = {
   transaction_id: string | null;
   fee_transaction_id: string | null;
   asked_at: Date | null;
+  held_until?: Date | null;
   raw: string;
   read_by: BankMessage["readBy"];
 };
@@ -141,6 +155,8 @@ function fromRow(row: MessageRow): BankMessage {
     askedAt: row.asked_at ? row.asked_at.toISOString() : null,
     raw: row.raw,
     readBy: row.read_by ?? "rules",
+    // Read only where holds are asked about, so older schemas without the column still load.
+    ...(row.held_until !== undefined ? { heldUntil: row.held_until ? new Date(row.held_until).toISOString() : null } : {}),
   };
 }
 
@@ -153,16 +169,20 @@ export async function listAccountingBankMessages(settings: SupabaseSettings, own
 
 /** Bounded automatic-transfer preflight. Never fetches an owner's full message history per arriving SMS. */
 export type BankTransferWindow = { messages: BankMessage[]; complete: boolean };
+/** SQL: two texts of opposite directions carry the same transfer, the debit possibly including a fee that didn't arrive. */
+export const sentAmount = (x: string, y: string) =>
+  `(${x}.amount=${y}.amount or (${x}.direction='out' and ${x}.fee>0 and ${x}.amount-${x}.fee=${y}.amount) or (${y}.direction='out' and ${y}.fee>0 and ${y}.amount-${y}.fee=${x}.amount))`;
+
 export async function listBankTransferWindow(settings: SupabaseSettings, ownerId: string, newBankIds: string[]): Promise<BankTransferWindow> {
   if (!newBankIds.length) return { messages: [], complete: true };
   const rows = await query<MessageRow>(settings, `select ${columns} from public.bank_messages b
     where b.owner_id=$1::uuid and (b.id=any($2::uuid[]) or (
       b.amount>0 and b.kind in ('payment','transfer_own') and b.status in ('needs_label','transfer') and b.transaction_id is null
       and exists(select 1 from public.bank_messages pivot where pivot.owner_id=$1::uuid and pivot.id=any($2::uuid[])
-        and pivot.amount=b.amount and pivot.currency=b.currency
-        and ((b.direction<>pivot.direction and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
+        and pivot.currency=b.currency
+        and ((b.direction<>pivot.direction and ${sentAmount("b", "pivot")} and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
           or (b.direction=pivot.direction and exists(select 1 from public.bank_messages peer
-            where peer.owner_id=$1::uuid and peer.amount=pivot.amount and peer.currency=pivot.currency and peer.direction<>pivot.direction
+            where peer.owner_id=$1::uuid and ${sentAmount("peer", "pivot")} and ${sentAmount("peer", "b")} and peer.currency=pivot.currency and peer.direction<>pivot.direction
               and peer.kind in ('payment','transfer_own') and peer.status in ('needs_label','transfer') and peer.transaction_id is null
               and peer.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes'
               and b.occurred_at between peer.occurred_at-interval '10 minutes' and peer.occurred_at+interval '10 minutes'))))))
@@ -202,6 +222,7 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
       if (patch.askedAt !== undefined) add("asked_at", patch.askedAt);
       if (patch.balance !== undefined) add("balance", patch.balance);
       if (patch.counterparty !== undefined) add("counterparty", patch.counterparty);
+      if (patch.heldUntil !== undefined) add("held_until", patch.heldUntil);
       if (sets.length === 0) return;
       await query(settings, `update public.bank_messages set ${sets.join(", ")} where owner_id = $1::uuid and id = $2::uuid`, values);
     },
@@ -212,6 +233,31 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
          order by case when text_hash=$2 then 0 else 1 end,id limit 1`,
         [ownerId, identity.textHash, identity.externalId, identity.source]);
       return rows[0] ? fromRow(rows[0]) : null;
+    },
+    async heldMessages(ownerId) {
+      const rows = await query<MessageRow>(settings, `select ${columns}, held_until from public.bank_messages where owner_id=$1::uuid and held_until is not null order by held_until, id`, [ownerId]);
+      return rows.map(fromRow);
+    },
+    async routes(ownerId) {
+      const rows = await query<{ from_source: string; to_source: string; known: boolean; declines: number }>(settings,
+        "select from_source, to_source, known, declines from public.transfer_routes where owner_id=$1::uuid", [ownerId]);
+      return rows.map((row) => ({ from: row.from_source, to: row.to_source, known: row.known, declines: Number(row.declines) }));
+    },
+    async rememberRoute(ownerId, from, to, change) {
+      if (change === "forget") {
+        await query(settings, "update public.transfer_routes set known=false, updated_at=now() where owner_id=$1::uuid and from_source=$2 and to_source=$3", [ownerId, from, to]);
+        return;
+      }
+      await query(settings, `insert into public.transfer_routes(owner_id, from_source, to_source, known, declines) values ($1::uuid,$2,$3,$4,$5)
+        on conflict (owner_id, from_source, to_source) do update set known=excluded.known,
+          declines=case when excluded.known then 0 else public.transfer_routes.declines+1 end, updated_at=now()`,
+        [ownerId, from, to, change === "known", change === "known" ? 0 : 1]);
+    },
+    async latestCopy(ownerId, textHash) {
+      const rows = await query<{ id: string; created_at: Date }>(settings,
+        `select id::text, created_at from public.bank_messages where owner_id=$1::uuid and (text_hash=$2 or text_hash like $2 || ':%')
+         order by created_at desc, id limit 1`, [ownerId, textHash]);
+      return rows[0] ? { id: rows[0].id, createdAt: new Date(rows[0].created_at).toISOString() } : null;
     },
     async correctDate(ownerId, textHash, occurredAt) {
       await query(
@@ -305,7 +351,7 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
       const rows = await query<MessageRow>(
         settings,
         `update public.bank_messages set announced_at = now()
-         where owner_id = $1::uuid and announced_at is null and channel in ('shortcut', 'mac')
+         where owner_id = $1::uuid and announced_at is null and channel in ('shortcut', 'mac') and held_until is null
            and not exists (
              select 1 from public.bank_messages recent
              where recent.owner_id = $1::uuid and recent.announced_at is null and recent.channel in ('shortcut', 'mac')
@@ -367,7 +413,7 @@ export class MemoryBankStore implements BankStore {
         (item.textHash === row.textHash || (row.externalId && item.externalId === row.externalId && item.source === row.source)),
     );
     if (duplicate) return null;
-    const message = { ...row, readBy: row.readBy ?? "rules", id: `00000000-0000-4000-9000-${String(this.messages.length + 1).padStart(12, "0")}`, transactionId: null, feeTransactionId: null, askedAt: null };
+    const message = { ...row, readBy: row.readBy ?? "rules", id: `00000000-0000-4000-9000-${String(this.messages.length + 1).padStart(12, "0")}`, transactionId: null, feeTransactionId: null, askedAt: null, createdAt: this.now().toISOString() };
     this.messages.push(message);
     return { ...message };
   }
@@ -379,6 +425,27 @@ export class MemoryBankStore implements BankStore {
     const matches = this.messages.filter(item => item.ownerId === ownerId && (item.textHash === identity.textHash || Boolean(identity.externalId && item.source === identity.source && item.externalId === identity.externalId)));
     const match = matches.find(item => item.textHash === identity.textHash) ?? matches[0];
     return match ? { ...match } : null;
+  }
+  routeList: TransferRoute[] = [];
+  async heldMessages(ownerId: string) {
+    return this.messages.filter((item) => item.ownerId === ownerId && item.heldUntil).sort((a, b) => Date.parse(a.heldUntil!) - Date.parse(b.heldUntil!)).map((item) => ({ ...item }));
+  }
+  async routes(_ownerId?: string) {
+    return this.routeList.map((route) => ({ ...route }));
+  }
+  async rememberRoute(_ownerId: string, from: string, to: string, change: RouteChange) {
+    const route = this.routeList.find((item) => item.from === from && item.to === to);
+    if (change === "forget") { if (route) route.known = false; return; }
+    if (!route) { this.routeList.push({ from, to, known: change === "known", declines: change === "known" ? 0 : 1 }); return; }
+    route.known = change === "known";
+    route.declines = change === "known" ? 0 : route.declines + 1;
+  }
+  /** When rows arrive, for the repeat check; tests move it forward. */
+  now: () => Date = () => new Date();
+  async latestCopy(ownerId: string, textHash: string) {
+    const copies = this.messages.filter((item) => item.ownerId === ownerId && (item.textHash === textHash || item.textHash.startsWith(`${textHash}:`)));
+    const last = copies.at(-1) as (typeof copies)[number] & { createdAt?: string } | undefined;
+    return last ? { id: last.id, createdAt: last.createdAt ?? this.now().toISOString() } : null;
   }
   async correctDate(ownerId: string, textHash: string, occurredAt: string) {
     const message = this.messages.find((item) => item.ownerId === ownerId && item.textHash === textHash && item.status === "needs_label");
@@ -446,7 +513,7 @@ export class MemoryBankStore implements BankStore {
     return this.undo && this.undo.at >= since ? this.undo.changes : null;
   }
   async claimUnannounced(ownerId: string) {
-    const fresh = this.messages.filter((item) => item.ownerId === ownerId && !this.announced.has(item.id) && (item.channel === "shortcut" || item.channel === "mac"));
+    const fresh = this.messages.filter((item) => item.ownerId === ownerId && !this.announced.has(item.id) && (item.channel === "shortcut" || item.channel === "mac") && !item.heldUntil);
     for (const item of fresh) this.announced.add(item.id);
     return fresh.map((item) => ({ ...item })).sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
   }

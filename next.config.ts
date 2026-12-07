@@ -26,6 +26,8 @@ export function contentSecurityPolicy(env: Record<string, string | undefined> = 
     "style-src 'self' 'unsafe-inline'",
     // Feedback screenshots on the team pages open through short-lived Supabase storage links.
     `img-src 'self' data: blob: ${supabaseOrigins().slice(0, 1).join(" ")}`.trimEnd(),
+    // The setup guide's video is fetched by the page and played from a blob, since iOS loads a video's src without staging's cookie.
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     `connect-src 'self' ${[...supabaseOrigins(), ...toolbar].join(" ")}`,
     `frame-src 'self' ${toolbar.join(" ")}`,

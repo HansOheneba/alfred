@@ -41,7 +41,7 @@ const sourceReady = `((coalesce(m.intent,'') not in ('automation:incoming-paymen
     and exists(select 1 from public.alfred_bank_notice_readiness(m.owner_id,bank_source.id,$2::timestamptz) n where n.state='ready')))`;
 // The Sunday letter brings its own one push, so it never gets a second as a new message.
 const eligible = `p.message_push and p.message_push_since is not null and d.preference_epoch=p.preference_epoch
-  and m.role='assistant' and length(btrim(m.body))>0 and coalesce(m.intent,'') not like 'weekly:%' and m.created_at>=p.message_push_since and m.created_at>=s.created_at
+  and m.role='assistant' and length(btrim(m.body))>0 and coalesce(m.intent,'') not like 'weekly:%' and coalesce(m.intent,'') not like 'announcement:%' and m.created_at>=p.message_push_since and m.created_at>=s.created_at
   and m.created_at<=$2::timestamptz+interval '5 minutes' and (s.expires_at is null or s.expires_at>$2::timestamptz)
   and ${unread} and ${sourceReady} and not (${coveredByPayment})`;
 type MessageDelivery = { id: string; ownerId: string; messageId: string; subscriptionId: string; attempts: number; subscription: PushSubscriptionRecord };

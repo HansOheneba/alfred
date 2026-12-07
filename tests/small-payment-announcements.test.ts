@@ -28,7 +28,7 @@ beforeAll(async () => {
     create table conversations(id uuid primary key default gen_random_uuid(),owner_id uuid unique references profiles(id));
     create table messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,owner_id uuid,channel text,role text,body text,client_id text,intent text,meta jsonb);
     create unique index msg_client on messages(owner_id,client_id,role) where client_id is not null;
-    create table bank_messages(id uuid primary key,owner_id uuid,channel text,direction text,kind text,status text,
+    create table bank_messages(id uuid primary key,owner_id uuid,source text not null default 'momo',channel text,direction text,kind text,status text,
       amount numeric(12,2),fee numeric(12,2) default 0,currency text,counterparty text,read_by text,transaction_id uuid,fee_transaction_id uuid,
       created_at timestamptz,occurred_at timestamptz);
     create table transactions(owner_id uuid,transaction_id uuid,category text,description text,status text,type text,amount numeric(12,2),currency text,source_update_id text);`);
@@ -101,7 +101,7 @@ describe('small payment ingestion through accounting review and durable chat ann
     expect((await db.query('select * from transactions')).rows).toHaveLength(0);
   });
 
-  it('does not reclassify or announce a previously skipped alert when the collector retries it', async () => {
+  it('does not reclassify or announce a previously skipped alert when the Shortcut sends it again', async () => {
     const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
     const deps = { bank, ledger, now, createId: () => '22222222-2222-4222-8222-222222222222' };
     const first = await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now });

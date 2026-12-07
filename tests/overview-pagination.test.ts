@@ -64,8 +64,8 @@ describe("Overview full-history summaries and bounded transaction pages", () => 
     do {
       const page = overviewTransactionPage(profile, accounting, rows, ledger.today, query, cursor);
       expect(page.rows.length).toBeLessThanOrEqual(15); expect(page.total).toBe(42);
-      expect(page.rows.every(row => row.currency === "GHS" && row.receipt)).toBe(true);
-      seen.push(...page.rows); cursor = page.nextCursor;
+      expect(page.rows.every(row => row.type !== "transfer" && row.currency === "GHS" && row.receipt)).toBe(true);
+      seen.push(...page.rows.filter(row => row.type !== "transfer")); cursor = page.nextCursor;
     } while (cursor);
     const candidates = [...rows.filter(row => row.currency === "GHS" && row.date.startsWith("2026-11") && row.type === "expense"), ...rows.filter(row => row.currency === "GHS" && row.date.startsWith("2026-11") && row.type === "income")];
     expect(seen.map(row => row.id)).toEqual(filterOverviewTransactions(candidates, query.filters).map(row => row.id));

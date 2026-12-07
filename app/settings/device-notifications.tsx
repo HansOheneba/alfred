@@ -50,6 +50,10 @@ export function useDeviceNotifications(): DeviceNotifications {
             if (response.ok && result?.ok === true && typeof result.device?.id === "string") deviceId = result.device.id;
           }
         }
+        // A linked device means payment notifications are on. Linking can
+        // happen before push is ready, so catch up once it is.
+        if (deviceId && !data.preferences.paymentPush && data.push.recoveryReady)
+          await sendNotificationJson("/api/notifications", "PATCH", { paymentPush: true }, data.ownerId).catch(() => null);
         if (alive.current) setState({ data, deviceId, checked: true });
       } catch {
         if (alive.current && !controller.signal.aborted) setState((previous) => ({ ...previous, checked: true }));

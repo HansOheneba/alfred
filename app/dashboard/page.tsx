@@ -1,10 +1,13 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AppShell } from "@/app/components/app-shell";
 import { HomeScreen } from "@/app/dashboard/home";
 import { HomeSkeleton } from "@/app/dashboard/home-skeleton";
+import { SomethingNewOnHome } from "@/app/components/something-new";
 import { MissingAuthConfig, publicAuthConfigured, signedInAccount } from "@/app/signed-in";
+import { homeLoggingBanner } from "@/lib/bank/automated-logging-store";
 import { loadOverview } from "@/lib/web/overview";
 import { setupRows, setupSteps } from "@/lib/web/home-setup";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
@@ -47,6 +50,7 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
   }
 
   const name = account.profile.preferredName.trim();
+  const loggingBanner = headers().then((request) => homeLoggingBanner(account.settings.supabase, account.userId, request.get("user-agent")));
   let overview: Awaited<ReturnType<typeof loadOverview>>;
   try {
     // Home shows the latest payments whatever the month, newest first.
@@ -74,11 +78,13 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
         monthly={overview.summary.monthly}
         monthCategories={overview.summary.monthCategories}
         budgets={overview.ledger.budgets}
-        recent={overview.firstPage.rows.slice(0, 6)}
+        recent={overview.firstPage.rows.filter(row => row.type !== "transfer").slice(0, 6)}
         hasPayments={overview.summary.totalRowCount > 0}
         tracked={overview.ledger.tracked ?? []}
+        loggingBanner={await loggingBanner}
         steps={setupSteps({ rows: setupRows(overview.summary.monthly, overview.firstPage.rows), budgetCount: overview.ledger.budgets.length + (overview.ledger.tracked?.length ?? 0) })}
       />
+      <SomethingNewOnHome />
     </AppShell>
   );
 }

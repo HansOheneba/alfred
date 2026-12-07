@@ -47,6 +47,8 @@
   /* Feedback: over budget is a true red */
   --danger: #c8231a; /* 5.7:1 on white */
   --danger-soft: #fdecea;
+  --pending: #b54708; /* orange: not settled yet, 5.6:1 on its soft fill */
+  --pending-soft: #fff1e3;
   --success: #286d59;
 
   /* Category tiles: a strong colour on a soft fill */
@@ -98,6 +100,8 @@
 
   --danger: #ff8a80;
   --danger-soft: #3a1c1a;
+  --pending: #f5b06b;
+  --pending-soft: #33241a;
   --success: #9ac9a8;
 
   --cat-groceries: #f2a066; --cat-groceries-bg: #2e1f12;

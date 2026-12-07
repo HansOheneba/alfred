@@ -1,3 +1,7 @@
+import { asksSameAs } from "@/lib/bank/lookalikes";
+import { releaseHeldTexts } from "@/lib/bank/service";
+import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
+import { createNotificationStore } from "@/lib/notifications/store";
 import { after, connection } from "next/server";
 
 import { chatChoiceSchema, chatDecisionSchema, chatTextSchema } from "@/lib/accounts/chat-request";
@@ -12,6 +16,7 @@ import { openConfirmations } from "@/lib/finance/pending";
 import type { Progress } from "@/lib/conversation/steps";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { logError } from "@/lib/log";
+import { nudgeSetupIfQuiet } from "@/lib/onboarding/chat-setup";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { asksMerchant } from "@/lib/finance/merchants";
 import { createStudioDeps, handleProfileTurn, openChoices } from "@/lib/studio/handle";
@@ -24,10 +29,12 @@ import { deliverOwnerMessageNotifications } from "@/lib/notifications/messages";
 import { pushConfiguration } from "@/lib/notifications/push";
 import { openBudgetOffers, postBudgetOffersSafely } from "@/lib/web/chat-budget-offers";
 import { goneReceiptPayments, settledReceipts } from "@/lib/web/chat-receipts";
+import { openAnnouncements } from "@/lib/announcements/store";
+import type { AnnouncementId } from "@/lib/announcements/catalog";
 
 export const maxDuration = 60;
 
-function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set()) {
+function present(message: ChatMessageRecord, actionId: string | null = null, cardExpired = false, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return {
     ...(actionId ? { actionId } : {}),
     ...(cardExpired ? { cardExpired } : {}),
@@ -45,8 +52,12 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
+    ...(message.announcement ? { announcement: { id: message.announcement, open: announcementsOpen.has(message.announcement) } } : {}),
     ...(message.milestone ? { milestone: message.milestone } : {}),
     ...(message.teamAnnouncement ? { teamAnnouncement: message.teamAnnouncement } : {}),
+    ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
+    ...(message.moved ? { moved: message.moved } : {}),
+    ...(message.notice ? { notice: message.notice } : {}),
   };
 }
 
@@ -60,18 +71,24 @@ async function goneReceipts(settings: Parameters<typeof goneReceiptPayments>[0],
   return chatReadDeadline(goneReceiptPayments(settings, ownerId, history), 2500).catch((error) => (logError("web_chat_receipts", error), new Set<string>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set()) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
-    return present(message, card ?? null, card === null, offersOpen, gone);
+    return present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
   });
+}
+
+/** Which "Something new" messages still take an answer; failing to look closes them rather than blocking the history. */
+async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<AnnouncementId>> {
+  if (!history.some((message) => message.announcement)) return new Set();
+  return chatReadDeadline(openAnnouncements(settings, ownerId), 2500).catch((error) => (logError("web_chat_announcements", error), new Set<AnnouncementId>()));
 }
 
 /** Match openChoices' message gate before asking the browser for another authenticated read. */
 function needsAnswerChoices(last: ChatMessageRecord | undefined): boolean {
   if (last?.role !== "assistant") return false;
   if (asksMerchant(last.body)) return true;
-  if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) return last.paymentNotice?.requiresPurpose === true;
+  if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) return last.paymentNotice?.requiresPurpose === true || Boolean(last.paymentNotice) && asksSameAs(last.body);
   return last.intent?.startsWith("bank:") === true;
 }
 
@@ -104,16 +121,19 @@ export async function GET(request?: Request): Promise<Response> {
       const log = createSupabaseMessageLog(settings.supabase);
       const earned = (async () => {
         const owner = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 3000).catch(() => null);
-        const posted = owner ? await chatReadDeadline(postBudgetOffersSafely(owner, settings, log), 3000).catch(() => 0) : 0;
+        // A text held for its other side whose wait is over shows now, settled, rather than waiting for the next text.
+        const released = owner ? await chatReadDeadline(releaseHeldTexts(settings.supabase, owner).then(async (count) => count ? await recoverPaymentActivityMentions(settings.supabase, owner.profileId) + await settlePendingNotices(settings.supabase, owner.profileId, (id) => createNotificationStore(settings.supabase).enqueuePaymentAsk(owner.profileId, id)) : 0), 4000).catch(() => 0) : 0;
+        const posted = (owner ? await chatReadDeadline(postBudgetOffersSafely(owner, settings, log), 3000).catch(() => 0) : 0) + released;
         return { owner, posted };
       })();
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);
-      const history = posted > 0 ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
-      const [open, gone] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history)]);
+      const nudged = await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
+      const history = posted > 0 || nudged ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
+      const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
       const offers = owner && history.some((message) => message.budgetOffer)
         ? await chatReadDeadline(openBudgetOffers(owner, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()))
         : new Set<string>();
-      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
+      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
     }
     if (part === "choices") {
       // No 80-message history or accounting hydration is needed to offer the
@@ -133,8 +153,14 @@ export async function GET(request?: Request): Promise<Response> {
     const profile = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 8000);
     // A limit offer that's just been earned goes into the conversation before it's read, once per category.
     if (profile && !requestedPayment.length) await chatReadDeadline(postBudgetOffersSafely(profile, settings, createSupabaseMessageLog(settings.supabase)), 3000).catch(() => undefined);
+    const log = createSupabaseMessageLog(settings.supabase);
+    const readRecent = async () => {
+      const first = await chatReadDeadline(log.listRecent(user.id, 80), 8000);
+      const nudged = !requestedPayment.length && await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
+      return nudged ? chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
+    };
     const [recent, paymentEntry] = await Promise.all([
-      chatReadDeadline(createSupabaseMessageLog(settings.supabase).listRecent(user.id, 80), 8000),
+      readRecent(),
       requestedPayment.length ? chatReadDeadline(loadPaymentChatEntry(settings.supabase, user.id, requestedPayment.length === 1 ? requestedPayment[0] : requestedPayment), 8000)
         .catch((error) => { logError("web_chat_payment_entry", error); return { state: "unavailable" } as const; }) : Promise.resolve(null),
     ]);
@@ -143,9 +169,9 @@ export async function GET(request?: Request): Promise<Response> {
     const choices = profile
       ? await chatReadDeadline(openChoices(profile, createStudioDeps(settings), paymentEntry?.state === "ready" ? paymentEntry.message : requestedPayment.length ? undefined : history.at(-1)), 2500).catch((error) => (logError("web_chat_choices", error), []))
       : [];
-    const [open, gone] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history)]);
+    const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
     const offers = profile ? await chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>())) : new Set<string>();
-    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
+    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
   } catch (error) {
     logError("web_chat_history", error);
     return Response.json({ ok: false, text: userFacingError(error) }, { status: 500, headers });
@@ -231,15 +257,16 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
     const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
     if (!profile) return Response.json({ ok: false, text: "Your profile is not ready yet." }, { status: 500 });
     const turn = text.success
-      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic }
+      ? { text: text.data.text, clientId: text.data.clientId, replyToPayment:text.data.replyToPayment, newTopic:text.data.newTopic, ...(text.data.remember ? { remember: text.data.remember } : {}) }
       : decision.success
         ? { decision: decision.data.decision, actionId: decision.data.actionId, clientId: decision.data.clientId }
         : choice.success
-          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment }
+          ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment, ...(choice.data.remember ? { remember: choice.data.remember } : {}) }
           : null;
     if (!turn) return Response.json({ ok: false, text: "Send a text message." }, { status: 400 });
     // A usual spend tapped on the check-in or its notification always gets a Confirm card.
-    const deps = createStudioDeps(text.success && text.data.ask ? { ...settings, confirmTransactions: "always" } : settings);
+    // The device the message came from: setting up automated logging depends on it.
+    const deps = createStudioDeps({ ...settings, ...(text.success && text.data.ask ? { confirmTransactions: "always" as const } : {}), userAgent: request.headers.get("user-agent") });
     const result = await handleProfileTurn(profile, turn, progress ? { ...deps, progress } : deps);
     if (result.pending) {
       return Response.json({ ok: false, text: result.text, messages: (result.messages ?? []).map((message) => present(message)) }, { status: 409 });

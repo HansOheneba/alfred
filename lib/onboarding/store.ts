@@ -3,6 +3,7 @@ import { parseMinute } from "@/lib/accounts/settings-store";
 import { convertSavedMoney } from "@/lib/money/convert";
 import { query } from "@/lib/supabase/connection";
 import { bracketFor, trackedCategories, type OnboardingAnswers } from "./answers";
+import { flagsFor, frequencyOf } from "@/lib/reminders/frequency";
 import { minuteFits, type SlotKey } from "@/lib/reminders/slot-range";
 
 export type OnboardingStatus = { onboarded: boolean; currency: string };
@@ -19,8 +20,8 @@ export async function loadOnboardingStatus(settings: SupabaseSettings, ownerId: 
 }
 
 /**
- * Saves onboarding in one statement: the profile answers, check-in times and
- * reminder strength, and the categories they picked to keep track of, with no
+ * Saves onboarding in one statement: the profile answers, which check-ins come
+ * and when, and the categories they picked to keep track of, with no
  * limit. Budgets they already have are left as they are.
  */
 export async function saveOnboarding(input: {
@@ -52,34 +53,36 @@ export async function saveOnboarding(input: {
     return parsed;
   };
   const { morning, afternoon, evening } = answers.checkIns;
+  // Check-ins come once a day or three times; any other mix is once a day.
+  const on = flagsFor(frequencyOf({ morning: morning.enabled, commute: afternoon.enabled, evening: evening.enabled }));
 
   await query(
     input.settings,
     `with profile as (
        update public.profiles
-          set preferred_name = case when $15::text <> '' then $15::text else preferred_name end,
+          set preferred_name = case when $14::text <> '' then $14::text else preferred_name end,
               -- Income and where they keep money are no longer asked: what an earlier onboarding saved stays.
               income_bracket = coalesce($2, income_bracket), income_amount = coalesce($3::numeric, income_amount),
-              money_places = coalesce($4::text[], money_places), currency = $13,
+              money_places = coalesce($4::text[], money_places), currency = $12,
               onboarded_at = coalesce(onboarded_at, $5::timestamptz), updated_at = $5::timestamptz
         where id = $1
         returning id
      ), reminders as (
        update public.reminder_preferences
           set morning_enabled = $6, morning_minute = $7, commute_enabled = $8, commute_minute = $9,
-              evening_enabled = $10, evening_minute = $11, reminder_strength = $12, updated_at = $5::timestamptz
+              evening_enabled = $10, evening_minute = $11, updated_at = $5::timestamptz
         where owner_id = (select id from profile)
         returning owner_id
      )
      insert into public.tracked_categories (owner_id, category, created_at)
      select (select id from profile), category, $5::timestamptz
-       from unnest($14::text[]) as category
+       from unnest($13::text[]) as category
       where exists (select 1 from profile)
      on conflict (owner_id, category) do nothing`,
     [
       ownerId, bracket, answers.incomeAmount ?? null, answers.moneyPlaces ?? null, stamp,
-      morning.enabled, minute(morning.time, "morning"), afternoon.enabled, minute(afternoon.time, "commute"), evening.enabled, minute(evening.time, "evening"),
-      answers.reminderStrength, currency, tracked,
+      on.morning, minute(morning.time, "morning"), on.commute, minute(afternoon.time, "commute"), on.evening, minute(evening.time, "evening"),
+      currency, tracked,
       answers.preferredName?.trim() ?? "",
     ],
   );

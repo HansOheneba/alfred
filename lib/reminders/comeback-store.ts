@@ -93,18 +93,17 @@ export async function spentToday(settings: SupabaseSettings, ownerId: string, cu
   return total ? codeMoney(toMinor(Number(total).toFixed(2)), currency) : null;
 }
 
-type PlanRow = { reminder_strength: CheckinPlan["strength"]; morning_enabled: boolean; commute_enabled: boolean; evening_enabled: boolean; morning_minute: number; commute_minute: number; evening_minute: number };
+type PlanRow = { morning_enabled: boolean; commute_enabled: boolean; evening_enabled: boolean; morning_minute: number; commute_minute: number; evening_minute: number };
 
 export async function loadCheckinPlan(settings: SupabaseSettings, ownerId: string): Promise<CheckinPlan | null> {
   const rows = await query<PlanRow>(
     settings,
-    "select reminder_strength, morning_enabled, commute_enabled, evening_enabled, morning_minute, commute_minute, evening_minute from public.reminder_preferences where owner_id = $1::uuid",
+    "select morning_enabled, commute_enabled, evening_enabled, morning_minute, commute_minute, evening_minute from public.reminder_preferences where owner_id = $1::uuid",
     [ownerId],
   );
   const row = rows[0];
   if (!row) return null;
   return {
-    strength: row.reminder_strength,
     slots: [
       { slot: "morning", enabled: row.morning_enabled, minute: fitMinute("morning", row.morning_minute) },
       { slot: "commute", enabled: row.commute_enabled, minute: fitMinute("commute", row.commute_minute) },
@@ -118,9 +117,9 @@ export async function saveCheckinPlan(settings: SupabaseSettings, ownerId: strin
   await query(
     settings,
     `update public.reminder_preferences
-     set reminder_strength = $2, morning_enabled = $3, commute_enabled = $4, evening_enabled = $5, updated_at = now()
+     set morning_enabled = $2, commute_enabled = $3, evening_enabled = $4, updated_at = now()
      where owner_id = $1::uuid`,
-    [ownerId, plan.strength, on("morning"), on("commute"), on("evening")],
+    [ownerId, on("morning"), on("commute"), on("evening")],
   );
 }
 

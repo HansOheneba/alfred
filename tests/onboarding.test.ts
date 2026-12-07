@@ -25,7 +25,6 @@ const answers = (change: Partial<OnboardingAnswers> = {}): OnboardingAnswers => 
   investChoice: "planning",
   budgets: ["groceries", "eating", "rent"],
   checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: false, time: "13:30" }, evening: { enabled: true, time: "19:00" } },
-  reminderStrength: "wont_let_go",
   ...change,
 });
 
@@ -63,11 +62,11 @@ describe("onboarding answers", () => {
     expect(onboardingAnswersSchema.safeParse({ ...answers(), extra: true }).success).toBe(false);
   });
 
-  it("is complete with a name, a currency, check-in times and reminder strength alone", () => {
+  it("is complete with a name, a currency and check-ins alone", () => {
     expect(onboardingAnswersSchema.safeParse(FIVE_SCREENS).success).toBe(true);
-    // Check-in times and reminder strength are still required.
-    expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN", reminderStrength: "wont_let_go" }).success).toBe(false);
-    expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN", checkIns: FIVE_SCREENS.checkIns }).success).toBe(false);
+    // Check-ins are still required, and reminder strength is no longer a choice.
+    expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN" }).success).toBe(false);
+    expect(onboardingAnswersSchema.safeParse({ ...FIVE_SCREENS, reminderStrength: "wont_let_go" }).success).toBe(false);
   });
 
 });
@@ -76,8 +75,7 @@ describe("onboarding answers", () => {
 const FIVE_SCREENS: OnboardingAnswers = {
   preferredName: "Kasia",
   currency: "PLN",
-  checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: false, time: "19:00" } },
-  reminderStrength: "wont_let_go",
+  checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: true, time: "19:00" } },
 };
 
 describe("what Alfred is told about onboarding", () => {
@@ -172,8 +170,9 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     expect(profile).toMatchObject({ income_bracket: "10k_20k", income_amount: "12000.00", money_places: ["mobile_wallet", "cash"] });
     expect(profile.onboarded_at).toBeInstanceOf(Date);
 
-    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, morning_minute, commute_enabled, commute_minute, evening_enabled, evening_minute, reminder_strength from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
-    expect(reminders).toEqual({ morning_enabled: true, morning_minute: 480, commute_enabled: false, commute_minute: 810, evening_enabled: true, evening_minute: 1140, reminder_strength: "wont_let_go" });
+    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, morning_minute, commute_enabled, commute_minute, evening_enabled, evening_minute from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
+    // Check-ins come once a day or three times: a morning-and-evening mix from an older tab is once a day, in the evening.
+    expect(reminders).toEqual({ morning_enabled: false, morning_minute: 480, commute_enabled: false, commute_minute: 810, evening_enabled: true, evening_minute: 1140 });
 
     // Tracked with no limit: no budget, and so no amount, is made.
     expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
@@ -227,8 +226,8 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     expect(await loadOnboardingStatus(settings, OWNER)).toEqual({ onboarded: true, currency: "PLN" });
     const profile = (await db.query<Record<string, unknown>>("select preferred_name, income_bracket, income_amount, money_places from public.profiles where id=$1::uuid", [OWNER])).rows[0];
     expect(profile).toMatchObject({ preferred_name: "Kasia", income_bracket: null, income_amount: null });
-    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, commute_enabled, evening_enabled, reminder_strength from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
-    expect(reminders).toEqual({ morning_enabled: true, commute_enabled: true, evening_enabled: false, reminder_strength: "wont_let_go" });
+    const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, commute_enabled, evening_enabled from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
+    expect(reminders).toEqual({ morning_enabled: true, commute_enabled: true, evening_enabled: true });
     expect((await db.query("select 1 from public.tracked_categories where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
     expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
     // Alfred's instructions get nothing about income or where they keep money.

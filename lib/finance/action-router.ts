@@ -156,6 +156,8 @@ export type ActionContext = {
   fromScreenshot?: boolean;
   /** What they wrote this turn, so a vague word asks only when it's their only clue. */
   said?: string;
+  /** The browser the message came from: automated logging is set up from an iPhone. */
+  userAgent?: string | null;
   pendingTtlMs: number;
   createId: () => string;
   createActionId: () => string;
@@ -173,6 +175,8 @@ export type ActionContext = {
   /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
   /** Files confirmed labels on captured payments and says what changed. Labels need the bank texts, so this is unset without them. */
+  /** Web chat: "Always for …" was on, so an answer may remember the payee. */
+  rememberPayee?: boolean;
   labelPayments?: ((items: { bankMessageId: string; label: ProposedLabel }[]) => Promise<string>) | null;
   /** Where corrections and turn traces are kept, for learning and measuring. */
   learning?: LearningLog | null;

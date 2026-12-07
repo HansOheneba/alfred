@@ -36,13 +36,13 @@ beforeAll(async () => {
     create table conversations(id uuid primary key default gen_random_uuid(),owner_id uuid unique references profiles(id));
     create table messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,owner_id uuid,channel text,role text,body text,client_id text,intent text,meta jsonb);
     create unique index msg_client on messages(owner_id,client_id,role) where client_id is not null;
-    create table bank_messages(id uuid primary key,owner_id uuid,channel text,
+    create table bank_messages(id uuid primary key,owner_id uuid,source text not null default 'momo',channel text,
       direction text check(direction in ('in','out')),
       kind text check(kind in ('payment','transfer_own','loan_in','unknown','loan_out','loan_repay','card_hold','hold_settle')),
       status text,amount numeric(12,2),fee numeric(12,2) default 0,currency text default 'GHS',
       counterparty text default 'Fictional provider',read_by text default 'rules',transaction_id uuid,fee_transaction_id uuid,
       created_at timestamptz default now(),occurred_at timestamptz default now());
-    create table transactions(owner_id uuid,transaction_id uuid,category text,description text,status text,type text,amount numeric(12,2),currency text,source_update_id text);`);
+    create table transactions(owner_id uuid,transaction_id uuid,category text,description text,status text,type text,amount numeric(12,2),currency text,source_update_id text,transaction_date date);`);
   for (const name of ['20261103110000_notifications.sql', '20261103113000_bank_notice_receipts.sql', '20261103233000_payment_activity_notices.sql', '20261103235000_fee_notice_readiness.sql', '20261104110000_notification_previews.sql']) {
     await db.exec(await readFile(new URL('../supabase/migrations/' + name, import.meta.url), 'utf8'));
   }
@@ -57,6 +57,21 @@ beforeEach(async () => {
 afterAll(async () => { await db.close(); });
 
 describe('payment activity recovery uses the writer eligibility boundary', () => {
+  it('puts the saved card on a payment it logged, and none on one that still needs a purpose', async () => {
+    await addOwner(owner);
+    const logged = await addAlert(1, 'in', 'payment');
+    const tx = '22222222-2222-4222-8222-000000000001';
+    await db.query(`insert into transactions values($1,$2,'Money in','From Credit.Inv','active','income',100,'GHS','sms',current_date)`, [owner, tx]);
+    await db.query(`update bank_messages set status='recorded',amount=100,counterparty='Credit.Inv',transaction_id=$2 where id=$1`, [logged.id, tx]);
+    await addAlert(2, 'in', 'payment');
+    expect(await recoverPaymentActivityMentions(settings, owner, now)).toBe(2);
+    const rows = (await db.query<{ body: string; meta: { receipts?: unknown[] } }>('select body,meta from messages order by body')).rows;
+    const card = rows.find(row => row.body.startsWith('Logged'));
+    expect(card?.body).toBe('Logged GH₵100.00 from Credit.Inv · Money in.');
+    expect(card?.meta.receipts).toEqual([{ transactionId: tx, item: 'From Credit.Inv', amount: '100.00', currency: 'GHS', category: 'Money in', date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }]);
+    expect(rows.find(row => row !== card)?.meta.receipts).toBeUndefined();
+  });
+
   it('recovers newer money in and out despite ten older unsupported incoming holds and settlements', async () => {
     await addOwner(owner);
     for (let i = 1; i <= 10; i++) await addAlert(i, 'in', i % 2 ? 'card_hold' : 'hold_settle');

@@ -947,7 +947,7 @@ describe("separate requests after a closed outgoing notice", () => {
     const before = await state.store.listTransactions(state.owner.profileId);
     for (const clientId of ["closed-out-duplicate-one", "closed-out-duplicate-two"]) {
       const refused = await handleProfileTurn(state.owner, { text: "I spent 30 on lunch", clientId, replyToPayment: notice.paymentNotice }, state.deps);
-      expect(refused.text).toContain("Nothing was changed"); expect(refused.text).toContain("Ask something else");
+      expect(refused.text).toContain("Nothing was changed"); expect(refused.text).not.toContain("Ask something else");
       expect(refused.messages?.find(row => row.role === "assistant")?.paymentNotice).toEqual(notice.paymentNotice);
     }
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual(before);
@@ -1070,7 +1070,7 @@ describe("separate requests after a closed outgoing notice", () => {
     await state.bank.updateMessage(state.owner.profileId, source.id, { transactionId: manual.transactionId });
     const notice = await state.notice(source, false), lookup = vi.spyOn(state.store, "findTransactionsBySource");
     const reply = await handleProfileTurn(state.owner, { text: "I spent 50 on transport", clientId: "closed-out-external-match", replyToPayment: notice.paymentNotice }, state.deps);
-    expect(reply.actionId).toBeUndefined(); expect(reply.text).toContain("Ask something else");
+    expect(reply.actionId).toBeUndefined(); expect(reply.text).not.toContain("Ask something else");
     expect(lookup).toHaveBeenCalledExactlyOnceWith(state.owner.profileId, `bank:${source.id}`);
   });
 
@@ -1117,7 +1117,7 @@ describe("captured payment notices cannot be skipped", () => {
       const input = { text, clientId: `no-skip-${direction}-${text.replaceAll(" ", "-")}`, replyToPayment: notice.paymentNotice };
       const first = await handleProfileTurn(state.owner, input, state.deps);
       expect(first.text).toContain("keep this payment pending");
-      expect(first.text).toContain("Ask something else");
+      expect(first.text).not.toContain("Ask something else");
       expect(first.choices?.flat().map(choice => choice.label)).toContain(direction === "in" ? "Business" : "Food");
       expect(first.choices?.flat().map(choice => choice.label)).not.toContain("Skip");
       expect(first.messages?.find(message => message.role === "assistant")?.paymentNotice).toEqual({ bankMessageId: source.id, requiresPurpose: true });
@@ -1169,7 +1169,29 @@ describe("captured payment notices cannot be skipped", () => {
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
   });
 
-  it("Ask something else leaves the source pending and available to reopen", async () => {
+  it("answers a question about something else while a payment question is open, and keeps the payment waiting", async () => {
+    const state = setup(() => ({ type: "chat", message: "Fictional answer about this week." }));
+    const source = await state.payment(1);
+    const notice = await state.notice(source);
+    const reply = await handleProfileTurn(state.owner, { text: "how much have I spent this week?", clientId: "open-question-other-topic", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(state.interpret).toHaveBeenCalled();
+    expect(reply.text).toContain("Fictional answer about this week.");
+    expect((await state.bank.getMessage(state.owner.profileId, source.id))?.status).toBe("needs_label");
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+  });
+
+  it("offers a card for a different spend typed while a payment question is open", async () => {
+    const state = setup(() => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "20.00", currency: "GHS", category: "Food", description: "lunch", payment_method: "", notes: "" }] }));
+    const source = await state.payment(1);
+    const notice = await state.notice(source);
+    const reply = await handleProfileTurn(state.owner, { text: "I spent 20 on lunch", clientId: "open-question-new-spend", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(reply.actionId).toBeDefined();
+    expect((await state.store.listPendingActions(state.owner.profileId)).find(action => action.actionId === reply.actionId)?.payloadJson).toContain('"amount":"20.00"');
+    expect((await state.bank.getMessage(state.owner.profileId, source.id))?.status).toBe("needs_label");
+    expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+  });
+
+  it("a new-topic message leaves the source pending and available to reopen", async () => {
     const state = setup(() => ({ type: "chat", message: "We can talk about something else." }));
     const source = await state.payment(1);
     const notice = await state.notice(source);

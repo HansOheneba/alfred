@@ -229,8 +229,7 @@ describe("a tapped usual spend goes to Alfred in chat and gets a card", () => {
 });
 
 describe("\"Fewer check-ins\" and starting fresh", () => {
-  const plan = (strength: CheckinPlan["strength"], on: ("morning" | "commute" | "evening")[]): CheckinPlan => ({
-    strength,
+  const plan = (on: ("morning" | "commute" | "evening")[]): CheckinPlan => ({
     slots: [
       { slot: "morning", enabled: on.includes("morning"), minute: 480 },
       { slot: "commute", enabled: on.includes("commute"), minute: 780 },
@@ -239,25 +238,20 @@ describe("\"Fewer check-ins\" and starting fresh", () => {
   });
   const enabled = (value: CheckinPlan) => value.slots.filter((slot) => slot.enabled).map((slot) => slot.slot);
 
-  it("keeps only the latest check-in when there's more than one", () => {
-    const fewer = fewerCheckins(plan("persistent", ["morning", "commute", "evening"]));
+  it("moves three times a day to once a day, in the evening", () => {
+    const fewer = fewerCheckins(plan(["morning", "commute", "evening"]));
     expect(enabled(fewer.plan)).toEqual(["evening"]);
-    expect(fewer.plan.strength).toBe("persistent");
+    expect(fewer.plan.slots.map((slot) => slot.minute)).toEqual([480, 780, 1200]);
     expect(fewer.text).toBe("Okay, I’ll only check in in the evening now.");
+    expect(fewer.text).not.toMatch(/repeat/i);
   });
 
-  it("makes a single repeating check-in Gentle", () => {
-    const fewer = fewerCheckins(plan("wont_let_go", ["evening"]));
-    expect(fewer.plan).toEqual(plan("gentle", ["evening"]));
-    expect(fewer.text).toBe("Okay, I’ll check in once in the evening, with no repeats.");
+  it("changes nothing when it's once a day already", () => {
+    expect(fewerCheckins(plan(["evening"]))).toEqual({ plan: plan(["evening"]), text: "You’re down to one check-in a day already, in the evening." });
   });
 
-  it("changes nothing when it's one Gentle check-in already", () => {
-    expect(fewerCheckins(plan("gentle", ["morning"]))).toEqual({ plan: plan("gentle", ["morning"]), text: "You’re down to one check-in a day already, in the morning." });
-  });
-
-  it("\"Yes, start Monday\" is one Gentle check-in in the evening", () => {
-    expect(freshStart(plan("persistent", ["morning", "commute"]))).toEqual(plan("gentle", ["evening"]));
+  it("\"Yes, start Monday\" is once a day, in the evening", () => {
+    expect(freshStart(plan(["morning", "commute", "evening"]))).toEqual(plan(["evening"]));
   });
 });
 
@@ -321,7 +315,7 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     await db.query("insert into auth.users(id,email) values($1::uuid,'ama@example.invalid')", [OWNER]);
     // Accra is on UTC all year, so local times read as UTC.
     await db.query("update public.profiles set preferred_name='Ama', timezone='Africa/Accra', currency='GHS', created_at='2026-10-01T09:00:00Z' where id=$1::uuid", [OWNER]);
-    await db.query("update public.reminder_preferences set morning_enabled=true, morning_minute=480, commute_enabled=false, evening_enabled=true, evening_minute=1200, reminder_strength='persistent' where owner_id=$1::uuid", [OWNER]);
+    await db.query("update public.reminder_preferences set morning_enabled=true, morning_minute=480, commute_enabled=false, evening_enabled=true, evening_minute=1200 where owner_id=$1::uuid", [OWNER]);
     await db.query("insert into public.push_subscriptions(owner_id,endpoint_hash,subscription) values($1::uuid,$2,$3::jsonb)", [OWNER, "b".repeat(64), JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/synthetic", keys: { p256dh: "p", auth: "a" } })]);
     push = vi.fn<NonNullable<NonNullable<CheckinSenders["push"]>["send"]>>(async () => new Response(null, { status: 201 }));
     mocks.query.mockReset();
@@ -369,11 +363,11 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     // Last active on Monday 30 November.
     await spend("2026-11-30T12:00:00Z", "2026-11-30", "Bread", 10);
 
-    // Days 1 and 2: as always, with repeats.
+    // Days 1 and 2: as always, each check-in once.
     for (const date of ["2026-12-01", "2026-12-02"]) {
       const pushes = await runDay(date);
-      expect(pushes.length).toBeGreaterThan(2);
-      expect(pushes[0]).toMatchObject({ title: "Morning check-in", extras: undefined });
+      expect(pushes.map((item) => item.title)).toEqual(["Morning check-in", "Evening check-in"]);
+      expect(pushes.every((item) => item.extras === undefined)).toBe(true);
     }
     // Day 3, Thursday: something of theirs from last Thursday, once, at the evening check-in.
     expect(await runDay("2026-12-03")).toEqual([{
@@ -393,15 +387,14 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     // Writing to Alfred is coming back: check-ins resume as usual that evening.
     await say("2026-12-17T10:00:00Z", "hi");
     const back = await runDay("2026-12-17");
-    expect(back.length).toBeGreaterThan(2);
-    expect(back.every((item) => item.title === "Evening check-in" && item.extras === undefined)).toBe(true);
+    expect(back).toEqual([expect.objectContaining({ title: "Evening check-in", extras: undefined })]);
   }, 60_000);
 
   it("starts over on \"Keep checking in\"", async () => {
     await spend("2026-11-30T12:00:00Z", "2026-11-30", "Bread", 10);
     expect(await runDay("2026-12-15")).toEqual([]);
     await resumeCheckins(settings, OWNER, new Date("2026-12-15T12:00:00Z"));
-    expect((await runDay("2026-12-15")).length).toBeGreaterThan(2);
+    expect((await runDay("2026-12-15")).map((item) => item.title)).toEqual(["Morning check-in", "Evening check-in"]);
     // Two full quiet days later the ladder begins again from day 3.
     expect((await runDay("2026-12-18")).map((item) => item.title)).toEqual(["A quicker way to log"]);
   }, 30_000);
@@ -423,7 +416,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
   }, 30_000);
 
   it("fills the full-screen check-in from their own books", async () => {
-    await db.query("update public.reminder_preferences set reminder_strength='wont_let_go' where owner_id=$1::uuid", [OWNER]);
     for (const day of ["2026-11-24", "2026-11-26", "2026-11-28"]) await spend(`${day}T08:10:00Z`, day, "Waakye", 15);
     for (const day of ["2026-11-24", "2026-11-26"]) {
       await spend(`${day}T08:00:00Z`, day, "Susu", 50, "Savings");

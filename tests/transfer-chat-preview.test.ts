@@ -60,7 +60,7 @@ describe("guarded sample transfer conversation", () => {
       expect(labels).toContain(fixture.state === "incoming" ? "From investment" : "Investment");
       expect(fixture.body).toMatch(fixture.state === "incoming" ? /money[- ]in|incoming|received/i : /money[- ]out|outgoing|sent/i);
       const html = renderToStaticMarkup(createElement(ChatPanel, { ownerId: "fictional-transfer-preview", name: "Sample", initialMessages: sample.messages, initialChoices: sample.choices, initialPaymentEntry: sample.entry, initialPaymentTarget: sample.entry.state === "ready" ? sample.entry.bankMessageId : null, requestData: sample.request }));
-      expect(html).toContain("Ask something else");
+      expect(html).not.toContain("Ask something else");
       expect(html).not.toContain("alfred-chat-answers-more");
       for (const item of sample.choices.flat()) {
         if (!item.choice) continue;

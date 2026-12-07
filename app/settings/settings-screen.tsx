@@ -16,40 +16,39 @@ import { useDeviceNotifications, type DeviceNotifications } from "@/app/settings
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
 import { EMAIL_OTP_LENGTH, emailOtpDigits, isEmailOtp } from "@/lib/auth/email-otp";
+import { AUTOMATED_LOGGING_STATUS, lastTextLabel, type AutomatedLogging } from "@/lib/bank/automated-logging";
 import { useCustomCategories, useRefreshCategories } from "@/app/components/category-catalog";
 import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
 import type { CategoryRecord } from "@/lib/finance/types";
-import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { MAX_SCREENSHOTS, type FeedbackKind } from "@/lib/feedback/send";
 import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
+import { ReminderPreview } from "@/app/components/reminder-preview";
 import "./settings-screen.css";
+import { CHECKIN_FREQUENCIES, flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback" | "whats-new";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "account" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
 
-export const STRENGTHS: { value: ReminderStrength; label: string; detail: string }[] = [
-  { value: "gentle", label: "Gentle", detail: "Once" },
-  { value: "persistent", label: "Persistent", detail: "Every 15 min" },
-  { value: "wont_let_go", label: "Won’t let go", detail: "Full screen" },
-];
-
 const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 
-const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
+const AUTOMATED_LOGGING_SETUP = "/onboarding/texts";
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, milestones: initialMilestones = true, home: initialHome, start, previewDevice }: {
+const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Dashboard" }];
+
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, milestones: initialMilestones = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
   initial: AccountSettings;
+  /** iPhone only: where the Send to Alfred shortcut stands. Null hides the row. */
+  automatedLogging?: AutomatedLogging | null;
   /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
   previewDevice?: boolean;
   email: string;
   hasPassword: boolean;
-  strength: ReminderStrength;
   budgetAlerts?: boolean;
   /** The team's news by email; off from Settings or the email's own stop link. */
   newsEmails?: boolean;
@@ -62,7 +61,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [settings, setSettings] = useState(initial);
   const [email, setEmail] = useState(initialEmail);
   const [hasPassword, setHasPassword] = useState(initialHasPassword);
-  const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
   const [budgetAlerts, setBudgetAlerts] = useState(initialBudgetAlerts);
   const [newsEmails, setNewsEmails] = useState(initialNewsEmails);
@@ -73,6 +71,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const realDevice = useDeviceNotifications();
   const device: DeviceNotifications = previewDevice === undefined ? realDevice : { on: previewDevice, checked: true, busy: false, error: "", toggle: async () => {} };
   const [nameFirst, setNameFirst] = useState(false);
+  const [logging, setLogging] = useState(automatedLogging);
 
   /** Saves the whole settings row with a change, the way the server expects it. */
   const save = async (change: Partial<AccountSettings>): Promise<string> => {
@@ -120,6 +119,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       </Group>
 
       <Group title="Alfred">
+        {logging ? <Row icon="chat-circle-dots" label="Automated logging" value={AUTOMATED_LOGGING_STATUS[logging.status]} onClick={() => setScreen("automated-logging")} /> : null}
         <Row own="bell-ringing" label="Notifications" value={notificationsStatus(device)} onClick={() => setScreen("notifications")} />
       </Group>
 
@@ -140,21 +140,22 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
             </button>
           </form>
         </li>
-        <li>
-          <button type="button" className="row danger" onClick={() => setScreen("delete")}>
-            <Glyph><SettingsIcon name="trash" /></Glyph>
-            <span className="label">Delete my data</span>
-          </button>
-        </li>
+        <Row icon="user" label="Account" onClick={() => setScreen("account")} />
       </Group>
-      {screen === "delete" ? <DeleteDataPage onBack={close} /> : null}
+      {screen === "account" ? <AccountPage onBack={close} onDelete={() => setScreen("delete")} onClose={() => setScreen("close-account")} /> : null}
+      {screen === "delete" ? <DeleteDataPage onBack={() => setScreen("account")} /> : null}
+      {logging && (screen === "automated-logging" || screen === "unlink" || screen === "turn-off") ? (
+        <AutomatedLoggingPage logging={logging} timeZone={settings.timezone} onBack={close} onUnlink={() => setScreen("unlink")} onTurnOff={() => setScreen("turn-off")} />
+      ) : null}
+      {screen === "unlink" ? <UnlinkPage onBack={() => setScreen("automated-logging")} onDone={(next) => { setLogging(next); setScreen("automated-logging"); }} /> : null}
+      {screen === "turn-off" ? <TurnOffPage onBack={() => setScreen("automated-logging")} onDone={() => { setLogging({ status: "not_set_up" }); setScreen("automated-logging"); }} /> : null}
       {screen === "feedback" ? <FeedbackPage onBack={close} /> : null}
       {screen === "whats-new" ? <WhatsNewPage onBack={close} /> : null}
 
       {screen === "profile" ? (
-        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} onCloseAccount={() => setScreen("close-account")} />
+        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
       ) : null}
-      {screen === "close-account" ? <CloseAccountPage onBack={() => setScreen("profile")} /> : null}
+      {screen === "close-account" ? <CloseAccountPage onBack={() => setScreen("account")} /> : null}
       {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
       {screen === "password" ? <PasswordPage adding={!hasPassword} email={email} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
       {screen === "currency" ? (
@@ -165,11 +166,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         <NotificationsPage
           device={device}
           settings={settings}
-          strength={strength}
           budgetAlerts={budgetAlerts}
           alertsError={alertsError}
           onBack={close}
-          onStrength={setStrength}
           onBudgetAlerts={() => void flip("budgetAlerts", !budgetAlerts, setBudgetAlerts)}
           newsEmails={newsEmails}
           onNewsEmails={() => void flip("newsEmails", !newsEmails, setNewsEmails)}
@@ -311,67 +310,205 @@ export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { on
   );
 }
 
-/** "Delete my data": asks once, then clears everything they logged and starts them fresh ("Web / Settings · Delete my data · Confirm"). */
-function DeleteDataPage({ onBack }: { onBack: () => void }) {
+/** Asks once before something that can't simply be taken back. `onConfirm` returns what went wrong, or "" once it's done. */
+function Confirm({ title, icon, text, action, onBack, onConfirm }: {
+  title: string;
+  icon: ReactNode;
+  text: string;
+  action: string;
+  onBack: () => void;
+  onConfirm: () => Promise<string>;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const remove = async () => {
+  const go = async () => {
     setBusy(true);
     setError("");
-    try {
-      const response = await fetch("/api/account/data", { method: "DELETE" });
-      const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
-      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your data could not be deleted. Nothing was changed, so try again.");
-      // A full load, so every page is fresh and nothing deleted shows from before; the button spins until then.
-      // A soft push followed by a refresh could reload Settings instead and leave this page stuck spinning.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
-      window.location.assign("/dashboard");
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Your data could not be deleted. Nothing was changed, so try again.");
+    const problem = await onConfirm();
+    if (problem) {
+      setError(problem);
       setBusy(false);
     }
   };
   return (
-    <Page label="Delete all your data?" className="delete-data" onClose={busy ? undefined : onBack}>
-      <span className="tile-lg danger" aria-hidden="true"><SettingsIcon name="trash" /></span>
-      <h2>Delete all your data?</h2>
-      <p>Every payment, budget and chat with Alfred goes for good, and you start fresh. Your account and settings stay.</p>
+    <Page label={title} className="delete-data" onClose={busy ? undefined : onBack}>
+      <span className="tile-lg danger" aria-hidden="true">{icon}</span>
+      <h2>{title}</h2>
+      <p>{text}</p>
       <Problem text={error} />
       <div className="choices">
         <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
-        <button type="button" className="btn go" onClick={() => void remove()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Delete everything</BusyLabel></button>
+        <button type="button" className="btn go" onClick={() => void go()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>{action}</BusyLabel></button>
       </div>
     </Page>
   );
 }
 
-function CloseAccountPage({ onBack }: { onBack: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const close = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/account", { method: "DELETE" });
-      const body = (await response.json().catch(() => null)) as { ok?: boolean; text?: string } | null;
-      if (!response.ok || !body?.ok) throw new Error(body?.text || "Your account couldn’t be closed. Try again.");
-      window.location.replace("/");
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Your account couldn’t be closed. Try again.");
-      setBusy(false);
-    }
-  };
+/** One call to Alfred's API: `problem` is "" when it worked, else what to say. */
+async function callApi(url: string, method: string, failed: string): Promise<{ problem: string; body: Record<string, unknown> | null }> {
+  const response = await fetch(url, { method }).catch(() => null);
+  const body = (await response?.json().catch(() => null)) as ({ ok?: boolean; text?: string } & Record<string, unknown>) | null;
+  return response?.ok && body?.ok ? { problem: "", body } : { problem: typeof body?.text === "string" && body.text ? body.text : failed, body: null };
+}
+
+/** "Delete my data": asks once, then clears everything they logged and starts them fresh ("Web / Settings · Delete my data · Confirm"). */
+function DeleteDataPage({ onBack }: { onBack: () => void }) {
   return (
-    <Page label="Close your account?" className="delete-data" onClose={busy ? undefined : onBack}>
-      <span className="tile-lg danger" aria-hidden="true"><Icon name="user" /></span>
-      <h2>Close your account?</h2>
-      <p>Your account and everything in it go for good: every payment, budget and chat, your settings and any feedback you sent. You can’t undo this.</p>
-      <Problem text={error} />
-      <div className="choices">
-        <button type="button" className="btn keep" onClick={onBack} disabled={busy}>Cancel</button>
-        <button type="button" className="btn go" onClick={() => void close()} disabled={busy} aria-busy={busy}><BusyLabel busy={busy}>Close my account</BusyLabel></button>
-      </div>
+    <Confirm
+      title="Delete all your data?"
+      icon={<SettingsIcon name="trash" />}
+      text="Every payment, budget and chat with Alfred goes for good, and you start fresh. Your account and settings stay."
+      action="Delete everything"
+      onBack={onBack}
+      onConfirm={async () => {
+        const { problem } = await callApi("/api/account/data", "DELETE", "Your data could not be deleted. Nothing was changed, so try again.");
+        // A full load, so every page is fresh and nothing deleted shows from before. A soft push followed by a
+        // refresh could reload Settings instead and leave this page stuck spinning.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
+        if (!problem) window.location.assign("/dashboard");
+        return problem;
+      }}
+    />
+  );
+}
+
+/** "Account": out of the way at the end of Settings, the two things that can't be taken back. */
+function AccountPage({ onBack, onDelete, onClose }: { onBack: () => void; onDelete: () => void; onClose: () => void }) {
+  return (
+    <Page label="Account" onEscape={onBack}>
+      <Top title="Account" onBack={onBack} />
+      <ul className="card">
+        <Line label="Delete my data" danger onClick={onDelete} />
+        <Line label="Close my account" danger onClick={onClose} />
+      </ul>
     </Page>
+  );
+}
+
+function CloseAccountPage({ onBack }: { onBack: () => void }) {
+  return (
+    <Confirm
+      title="Close your account?"
+      icon={<Icon name="user" />}
+      text="Your account and everything in it go for good: every payment, budget and chat, your settings and any feedback you sent. You can’t undo this."
+      action="Close my account"
+      onBack={onBack}
+      onConfirm={async () => {
+        const { problem } = await callApi("/api/account", "DELETE", "Your account couldn’t be closed. Try again.");
+        if (!problem) window.location.replace("/");
+        return problem;
+      }}
+    />
+  );
+}
+
+/** "Automated logging" (Figma "Mobile / Automated logging"): where the Send to Alfred shortcut stands, and the ways to fix or stop it. */
+export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBack, onUnlink, onTurnOff }: {
+  logging: AutomatedLogging;
+  timeZone: string;
+  now?: Date;
+  onBack: () => void;
+  onUnlink: () => void;
+  onTurnOff: () => void;
+}) {
+  const [error, setError] = useState("");
+  const [linking, setLinking] = useState(false);
+  // A new key and the Link to my account address that hands it to the shortcut, as in setup.
+  const linkAgain = async () => {
+    setError("");
+    setLinking(true);
+    const { problem, body } = await callApi("/api/bank/token", "POST", "Alfred couldn't link your shortcut. Try again.");
+    if (problem || typeof body?.link !== "string") {
+      setError(problem || "Alfred couldn't link your shortcut. Try again.");
+      setLinking(false);
+      return;
+    }
+    window.location.href = body.link;
+  };
+  const status = AUTOMATED_LOGGING_STATUS[logging.status];
+  return (
+    <Page label="Automated logging" onEscape={onBack}>
+      <Top title="Automated logging" onBack={onBack} />
+      <ul className="card">
+        <li className="row slim">
+          <span className="label">Status</span>
+          <span className={logging.status === "on" ? "value good" : "value"}>{status}</span>
+        </li>
+        {logging.status === "on" || (logging.status === "not_linked" && logging.lastText) ? (
+          <li className="row slim">
+            <span className="label">Last text</span>
+            <span className="value">{logging.lastText ? lastTextLabel(logging.lastText, now, timeZone) : "None yet"}</span>
+          </li>
+        ) : null}
+      </ul>
+      {logging.status === "not_set_up" ? (
+        <ul className="card">
+          <Line label="Set up" href={AUTOMATED_LOGGING_SETUP} />
+        </ul>
+      ) : (
+        <>
+          <ul className="card">
+            <li className="row slim">
+              <span className="label">This iPhone</span>
+              <span className="value">{logging.status === "on" ? "Linked" : "Not linked"}</span>
+            </li>
+            <Line label="Link again" onClick={() => void linkAgain()} disabled={linking} />
+            {logging.status === "on" ? <Line label="Unlink" danger onClick={onUnlink} /> : null}
+          </ul>
+          <ul className="card">
+            <Line label="Set up again" href={AUTOMATED_LOGGING_SETUP} />
+            <Line label="Turn off" danger onClick={onTurnOff} />
+          </ul>
+        </>
+      )}
+      <Problem text={error} />
+    </Page>
+  );
+}
+
+/** A plain row with no icon: a link or button with a chevron, or a red action without one. */
+function Line({ label, href, onClick, danger = false, disabled = false }: { label: string; href?: string; onClick?: () => void; danger?: boolean; disabled?: boolean }) {
+  const inner = (
+    <>
+      <span className="label">{label}</span>
+      {danger ? null : <span className="chev"><Icon name="caret-right" /></span>}
+    </>
+  );
+  const className = danger ? "row slim danger" : "row slim";
+  return <li>{href ? <Link className={className} href={href}>{inner}</Link> : <button type="button" className={className} onClick={onClick} disabled={disabled}>{inner}</button>}</li>;
+}
+
+function UnlinkPage({ onBack, onDone }: { onBack: () => void; onDone: (next: AutomatedLogging) => void }) {
+  return (
+    <Confirm
+      title="Unlink this iPhone?"
+      icon={<Icon name="device-mobile" />}
+      text="Payment texts from this iPhone stop coming to Alfred until you link it again."
+      action="Unlink"
+      onBack={onBack}
+      onConfirm={async () => {
+        const { problem, body } = await callApi("/api/bank/automation/unlink", "POST", "Alfred couldn't unlink this iPhone. Try again.");
+        if (!problem) onDone(body?.logging as AutomatedLogging);
+        return problem;
+      }}
+    />
+  );
+}
+
+function TurnOffPage({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  return (
+    <Confirm
+      title="Turn off automated logging?"
+      icon={<Icon name="chat-circle-dots" />}
+      text="Alfred stops taking payment texts. Delete the automation in the Shortcuts app on your iPhone too."
+      action="Turn off"
+      onBack={onBack}
+      onConfirm={async () => {
+        const { problem } = await callApi("/api/bank/token", "DELETE", "Alfred couldn't turn off automated logging. Try again.");
+        if (!problem) onDone();
+        return problem;
+      }}
+    />
   );
 }
 
@@ -527,7 +664,7 @@ function Problem({ text }: { text: string }) {
   return text ? <p className="problem" role="alert">{text}</p> : null;
 }
 
-function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword, onCloseAccount }: {
+function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword }: {
   name: string;
   /** Opened from "Add your name": the cursor starts in the name field. */
   focusName?: boolean;
@@ -537,7 +674,6 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
   onSave: (name: string) => Promise<string>;
   onEmail: () => void;
   onPassword: () => void;
-  onCloseAccount: () => void;
 }) {
   const [name, setName] = useState(savedName);
   const [busy, setBusy] = useState(false);
@@ -561,7 +697,6 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
       <div className="grow" />
       <Problem text={error} />
       <div className="foot">
-        <button type="button" className="close-account" onClick={onCloseAccount}>Close my account</button>
         <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
         <button
           type="button"
@@ -937,7 +1072,7 @@ function ChoicePage<T extends string>({ title, value, options, onBack, onPick }:
   );
 }
 
-function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: { value: T; label: string; detail?: string; lead?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
+function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: readonly { value: T; label: string; detail?: string; lead?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
   return (
     <ul className="card" role="radiogroup" aria-label={label}>
       {options.map((option) => (
@@ -968,18 +1103,16 @@ function clock(time: string) {
 
 /**
  * "Notifications": one switch for whether this device can get anything, then
- * how hard reminders push, budget alerts and check-in times. With the device
+ * how often check-ins come and when, and budget alerts. With the device
  * switch off nothing can reach them, so the rest is greyed out and nothing
  * below shows as on.
  */
-export function NotificationsPage({ device, settings, strength, budgetAlerts, newsEmails = true, milestones = true, alertsError, onBack, onStrength, onBudgetAlerts, onNewsEmails = () => {}, onMilestones = () => {}, onSave }: {
+export function NotificationsPage({ device, settings, budgetAlerts, newsEmails = true, milestones = true, alertsError, onBack, onBudgetAlerts, onNewsEmails = () => {}, onMilestones = () => {}, onSave }: {
   device: DeviceNotifications;
   settings: AccountSettings;
-  strength: ReminderStrength;
   budgetAlerts: boolean;
   alertsError: string;
   onBack: () => void;
-  onStrength: (value: ReminderStrength) => void;
   onBudgetAlerts: () => void;
   newsEmails?: boolean;
   onNewsEmails?: () => void;
@@ -1003,17 +1136,12 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
     }
   };
 
-  const pickStrength = async (next: ReminderStrength) => {
-    const before = strength;
-    onStrength(next);
-    setError("");
-    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ strength: next }) }).catch(() => null);
-    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
-    if (!response?.ok || !reply?.ok) {
-      onStrength(before);
-      setError(reply?.text ?? "Couldn’t save");
-    }
+  const frequency = frequencyOf({ morning: times.morningEnabled, commute: times.commuteEnabled, evening: times.eveningEnabled });
+  const pickFrequency = (next: CheckinFrequency) => {
+    const on = flagsFor(next);
+    void change({ ...times, morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
   };
+  const active = CHECK_INS.filter((item) => flagsFor(frequency)[item.slot]);
 
   return (
     <Page label="Notifications" onEscape={onBack}>
@@ -1027,9 +1155,22 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
       {off && device.checked ? <p className="note">Turn on notifications to get reminders and budget alerts.</p> : null}
       <Problem text={device.error} />
       <div className={off ? "options off" : "options"} aria-disabled={off || undefined}>
-        <section className="group" aria-label="Reminder strength">
-          <h2>Reminder strength</h2>
-          <Radios label="Reminder strength" value={strength} options={STRENGTHS} disabled={off} onPick={(next) => void pickStrength(next)} />
+        <section className="group" aria-label="Check-ins">
+          <h2>Check-ins</h2>
+          <Radios label="Check-ins" value={frequency} options={CHECKIN_FREQUENCIES} disabled={off} onPick={pickFrequency} />
+          <div className="reminder-preview"><ReminderPreview /></div>
+          <ul className="card">
+            {active.map((item) => (
+              <li key={item.key} className="row check-in">
+                <Glyph><Icon name={item.icon} /></Glyph>
+                <span className="label">{item.label}</span>
+                <label className="time">
+                  <span>{clock(times[item.time])}</span>
+                  <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
+                </label>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="group" aria-label="Alerts">
           <h2>Alerts</h2>
@@ -1039,24 +1180,6 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
               <span className="label" id="budget-alerts-label">Budget alerts</span>
               <button type="button" role="switch" aria-labelledby="budget-alerts-label" aria-checked={budgetAlerts && !off} disabled={off} className="switch-button" onClick={onBudgetAlerts}><span className="switch" aria-hidden="true" /></button>
             </li>
-          </ul>
-        </section>
-        <section className="group" aria-label="Check-ins">
-          <h2>Check-ins</h2>
-          <ul className="card">
-            {CHECK_INS.map((item) => (
-              <li key={item.key} className="row check-in">
-                <Glyph><Icon name={item.icon} /></Glyph>
-                <span className="when">
-                  <span className="label" id={`${item.key}-label`}>{item.label}</span>
-                  <label className="time">
-                    <span>{clock(times[item.time])}</span>
-                    <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
-                  </label>
-                </span>
-                <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled] && !off} disabled={off} className="switch-button" onClick={() => void change({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>
-              </li>
-            ))}
           </ul>
         </section>
       </div>

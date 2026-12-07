@@ -24,7 +24,7 @@ describe("changes from another site", () => {
   it("still work from Alfred's own pages, and for the bot, shortcuts and schedules that send no Origin", () => {
     expect(isCrossSiteWrite(request("POST", api, "https://app.alfred.designtechie.com"))).toBe(false);
     expect(isCrossSiteWrite(request("POST", "https://alfred.designtechie.com/api/waitlist", "https://alfred.designtechie.com"))).toBe(false);
-    expect(isCrossSiteWrite(request("POST", "https://app.alfred.designtechie.com/api/collector/health"))).toBe(false);
+    expect(isCrossSiteWrite(request("POST", "https://app.alfred.designtechie.com/api/ingest/sms"))).toBe(false);
   });
 
   it("leave reading and pages alone", () => {

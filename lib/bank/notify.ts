@@ -32,6 +32,7 @@ function summaryLine(outcome: IngestOutcome): string | null {
   const message = outcome.message;
   const money = formatAmount(message.amount, message.currency);
   const who = message.counterparty ? titleCase(message.counterparty) : "";
+  if (outcome.outcome === "recorded" && outcome.refund) return `Counted ${money}${who ? ` back from ${who}` : " back"} as a refund.`;
   if (outcome.outcome === "recorded" && outcome.chipIn) return `Counted ${money}${who ? ` from ${who}` : ""} as their share of ${outcome.category}.`;
   if (outcome.outcome === "recorded") return `Filed ${money}${who ? ` to ${who}` : ""} under ${outcome.category}.`;
   // A bank's second text about a payment another text already covers: nothing new to say.
@@ -67,7 +68,9 @@ async function send(delivery: Delivery, chatId: number, text: string, buttons?: 
 /** Category buttons under a question. Callback data is `b:<message id>:<code>`. */
 export function labelButtons(message: BankMessage, ownerName = "", options: { settling?: boolean; lending?: boolean; investing?: boolean } = {}): InlineButton[][] {
   const choices: readonly string[] = message.direction === "out" ? OUT_CHOICES : IN_CHOICES;
-  const buttons = choices.map((category, index) => ({ text: category, callbackData: `b:${message.id}:c${index}` }));
+  const ownerLike = looksLikeOwner(message.counterparty, ownerName);
+  const remember = learnable(message.counterparty) && !ownerLike ? titleCase(message.counterparty) : undefined;
+  const buttons: InlineButton[] = choices.map((category, index) => ({ text: category, callbackData: `b:${message.id}:c${index}`, ...(remember ? { remember } : {}) }));
   const rows: InlineButton[][] = [];
   // Skipping a possible card-hold debit means it's the same payment, which is the likely answer.
   if (message.kind === "hold_settle") {
@@ -76,7 +79,6 @@ export function labelButtons(message: BankMessage, ownerName = "", options: { se
     return rows;
   }
   const own: InlineButton = { text: message.direction === "in" ? "My own money" : "My own account", callbackData: `b:${message.id}:t` };
-  const ownerLike = looksLikeOwner(message.counterparty, ownerName);
   // When the sender looks like the person, or a debt is open with them, the likeliest answer goes first.
   if (options.settling) {
     rows.push([message.direction === "in" ? { text: "Yes, paying me back", callbackData: `b:${message.id}:r` } : { text: "Yes, paying them back", callbackData: `b:${message.id}:p` }]);

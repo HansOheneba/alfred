@@ -12,6 +12,7 @@ import { chooseTeamTheme, useTeamTheme } from "../team-root";
 export function InviteSomeone({ invite }: { invite: (email: string) => Promise<ActionResult> }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   return (
     <form className="team-card team-invite" aria-busy={busy} onSubmit={(event) => {
@@ -19,17 +20,20 @@ export function InviteSomeone({ invite }: { invite: (email: string) => Promise<A
       const email = input.current?.value.trim() ?? "";
       if (!email) return;
       setError(null);
+      setSent(null);
       start(async () => {
         const result = await invite(email);
-        if (result.ok && input.current) input.current.value = "";
-        else if (!result.ok) setError(result.text);
+        if (!result.ok) return setError(result.text);
+        if (input.current) input.current.value = "";
+        setSent(result.text ?? null);
       });
     }}>
-      <input ref={input} type="email" name="email" placeholder="name@example.com" aria-label="Email" autoComplete="off" maxLength={320} required />
+      <input ref={input} type="email" name="email" placeholder="name@example.com" aria-label="Email" autoComplete="off" onInput={() => setSent(null)} maxLength={320} required />
       <button type="submit" className={buttonClassName({ variant: "primary" })} disabled={busy} aria-busy={busy}>
         {busy ? <Spinner className="size-4" /> : "Send invite"}
       </button>
       {error ? <p className="team-error" role="alert">{error}</p> : null}
+      <p className="team-sent" role="status">{sent}</p>
     </form>
   );
 }

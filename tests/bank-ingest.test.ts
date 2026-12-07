@@ -67,6 +67,29 @@ describe("bank ingest", () => {
     expect(bank.messages[0].occurredAt).toBe("2026-10-24T08:15:00.000Z");
   });
 
+  it("keeps two Hubtel withdrawals of the same amount, read apart by their balances", async () => {
+    const { deps, bank, owner } = setup();
+    const out = (balance: string) => `GHS 1.00 was withdrawn from your Hubtel wallet. Available balance is now GHS ${balance}.`;
+    await ingestBankText(deps, owner, out("6,732.65"), { channel: "shortcut" });
+    const again = await ingestBankText(deps, owner, out("6,731.65"), { channel: "shortcut" });
+    expect(again.duplicates).toBe(0);
+    expect(bank.messages.map((message) => message.balance)).toEqual(["6732.65", "6731.65"]);
+  });
+
+  it("treats the same wording with no ID as a repeat only within ten minutes", async () => {
+    const { deps, bank, owner } = setup();
+    const text = "GHS 1.00 was withdrawn from your Hubtel wallet.";
+    const at = (minutes: number) => new Date(Date.parse("2026-10-25T10:00:00.000Z") + minutes * 60_000);
+    bank.now = () => at(0);
+    await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(0) });
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(3) })).duplicates).toBe(1);
+    bank.now = () => at(20);
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(20) })).duplicates).toBe(0);
+    // A repeat of the later text is still a repeat.
+    expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(22) })).duplicates).toBe(1);
+    expect(bank.messages).toHaveLength(2);
+  });
+
   it("ignores the same message sent twice", async () => {
     const { deps, owner } = setup();
     await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
@@ -83,9 +106,16 @@ describe("bank ingest", () => {
 
   it("links a payment to something already logged by hand instead of asking", async () => {
     const { deps, ledger, owner } = setup();
-    await ledger.appendTransaction(expense({ transactionDate: "2026-10-25", amount: "18.50", description: "Waakye" }));
+    await ledger.appendTransaction(expense({ createdAt: "2026-10-25T09:30:00.000Z", transactionDate: "2026-10-25", amount: "18.50", description: "Waakye" }));
     const result = await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
     expect(result.outcomes[0]).toMatchObject({ outcome: "matched", message: { transactionId: "3f2a1c4e-1111-4111-8111-111111111111" } });
+  });
+
+  it("never links money to a payment of the same amount told the day before", async () => {
+    const { deps, ledger, owner } = setup();
+    await ledger.appendTransaction(expense({ createdAt: "2026-10-24T09:00:00.000Z", transactionDate: "2026-10-24", amount: "18.50", description: "Waakye" }));
+    const result = await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
+    expect(result.outcomes[0].outcome).toBe("needs_label");
   });
 
   it("offers category buttons, plus 'My own money' for money coming in", async () => {

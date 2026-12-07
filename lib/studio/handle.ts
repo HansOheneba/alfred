@@ -22,8 +22,10 @@ import { createPaymentResolutionDeps, type PaymentResolutionDeps } from "@/lib/b
 import { answerPaymentResolution } from "@/lib/bank/payment-resolution-conversation";
 import { chatChoices, type ChatChoice } from "@/lib/accounts/chat-choices";
 import { createSupabaseBankStore, type BankStore } from "@/lib/bank/store";
+import { withBankIngestTransaction } from "@/lib/supabase/connection";
 import { type ActionContext, type SaveReceipt } from "@/lib/finance/action-router";
 import { categoryList, countsAsSpending, normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { ALONE, answerLookalike, asksSameAs, parseSameAsChoice, sameAsChoice, transferQuestionFor } from "@/lib/bank/lookalikes";
 import { ANOTHER_CATEGORY, anotherCategoryButtons, asksMerchant, merchantChoice, parseMerchantChoice } from "@/lib/finance/merchants";
 import { decidePending, openConfirmationFor } from "@/lib/finance/pending";
 import { replacedByNewerCard } from "@/lib/finance/replaced-cards";
@@ -88,6 +90,8 @@ export type StudioDeps = {
   /** Deterministic, owner-scoped pairing of the two captured bank alerts. */
   transferConversations?: TransferConversationDeps | null;
   paymentResolutions?: PaymentResolutionDeps | null;
+  /** Runs work as one database change under the person's bank-text lock, the one incoming texts take. */
+  bankLock?: (<T>(ownerId: string, work: () => Promise<T>) => Promise<T>) | null;
   /** The Accounts page's Needs attention list, for sorting it in chat. */
   sorting?: MovementSorter | null;
   /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
@@ -114,9 +118,9 @@ export async function handleStudioTurn(input: StudioTurn, deps: StudioDeps): Pro
 export async function handleProfileTurn(
   profile: UserProfile,
   input:
-    | { text: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean }
+    | { text: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; newTopic?: boolean; remember?: true }
     | { decision: "confirm" | "cancel"; actionId: string; clientId?: string }
-    | { choice: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null },
+    | { choice: string; clientId?: string; replyToPayment?: ChatMessageRecord["paymentNotice"] | null; remember?: true },
   deps: StudioDeps,
 ): Promise<StudioResult> {
   const tracked = trackTurnData(deps);
@@ -170,6 +174,7 @@ export async function handleProfileTurn(
     chatId: STUDIO_CHAT_ID,
     confirmTransactions: deps.settings.confirmTransactions,
     fromScreenshot: deps.settings.fromScreenshot === true,
+    userAgent: deps.settings.userAgent ?? null,
     pendingTtlMs: LIMITS.pendingTtlMs,
     createId: deps.createId,
     createActionId: deps.createActionId,
@@ -183,7 +188,9 @@ export async function handleProfileTurn(
     progress: stepper(deps.progress),
     checkIn: deps.checkIn ? (source) => deps.checkIn!(profile.profileId, profile.timezone, now, source) : null,
   };
-  const labelling = ingestFor(deps, now);
+  // Chat answers file once unless "Always for …" was switched on.
+  ctx.rememberPayee = "remember" in input && input.remember === true;
+  const labelling = ingestFor(deps, now, ctx.rememberPayee);
   ctx.labelPayments = labelling ? proposedLabelApplier(labelling, profile) : null;
 
   let result: StudioResult;
@@ -192,7 +199,7 @@ export async function handleProfileTurn(
       "text" in input
         ? await answerText(input.text, ctx, deps, clientId, ledgerChanged, input.replyToPayment, input.newTopic)
         : "choice" in input
-          ? await answerChoice(input.choice, ctx, deps, clientId, ledgerChanged, input.replyToPayment)
+          ? await answerChoice(input.choice, ctx, deps, clientId, ledgerChanged, input.replyToPayment, input.remember === true)
           : await answerDecision(input, ctx, deps, clientId, ledgerChanged);
   } catch (error) {
     logError("studio_action", error);
@@ -288,6 +295,7 @@ async function answerText(
       paymentNotice: delivery.paymentNotice,
       newTopic: delivery.newTopic,
       receipts: delivery.receipts,
+      setupGuide: delivery.setupGuide,
     });
   }
   const milestone = await milestoneCard(deps, ctx, delivery.milestone);
@@ -298,18 +306,20 @@ async function answerText(
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
 }
 
-function ingestFor(deps: StudioDeps, now: Date): IngestDeps | null {
+function ingestFor(deps: StudioDeps, now: Date, remember = false): IngestDeps | null {
   return deps.bank
-    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people }
+    ? { bank: deps.bank, ledger: deps.store, now, createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people, remember }
     : null;
 }
 
 /** A tapped answer button: files the payment without a model call, then asks the next one. */
-async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null): Promise<StudioResult> {
+async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null, remember = false): Promise<StudioResult> {
   const merchant = parseMerchantChoice(choice);
   if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
+  const lookalike = parseSameAsChoice(choice);
+  if (lookalike) return answerSameAs(lookalike, ctx, deps, clientId);
   ctx.progress?.("Filing that payment");
-  const ingest = ingestFor(deps, ctx.now);
+  const ingest = ingestFor(deps, ctx.now, remember);
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
@@ -318,7 +328,7 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   }
   const chosen = !ingest || focus !== undefined && !focus?.requiresPurpose
     ? null
-    : await chooseLabel(ingest, ctx.profile, choice, focus ? { learn: false, messageId: focus.bankMessageId, next: false } : {});
+    : await chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
   // The exact question stays bound after rejection or settlement, so a later
   // bare reply cannot switch to an older question or confirmation.
   const focused = focus ? await deps.bank?.getMessage(ctx.profile.profileId, focus.bankMessageId) : null;
@@ -334,6 +344,24 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
+}
+
+/** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
+async function answerSameAs(picked: { lateId: string; earlierId: string | null }, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<StudioResult> {
+  const question = deps.bank ? await transferQuestionFor(deps.bank, ctx.profile.profileId, picked.lateId, ctx.profile.timezone) : null;
+  // What the person tapped, said back in their words.
+  const said = question?.buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId) || picked.earlierId === ALONE && button.callbackData?.endsWith(`:${ALONE}`))?.text
+    ?? (picked.earlierId ? "Same one" : "Separate payment");
+  const bank = deps.bank, ownerId = ctx.profile.profileId;
+  // One change under the same lock as incoming texts: a new text never lands halfway through, and a failure leaves nothing half done.
+  const settle = () => bank ? answerLookalike(bank, ctx.store, ownerId, picked.lateId, picked.earlierId) : Promise.resolve({ text: "That question is closed. Nothing was changed.", changed: false });
+  const answer = deps.bankLock ? await deps.bankLock(ownerId, settle) : await settle();
+  if (deps.messages) {
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId });
+    await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: answer.text, channel: "web", clientId, intent: "bank:same-as", ledgerChanged: answer.changed });
+  }
+  const messages = clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+  return { text: answer.text, messages, choices: [], ...(answer.changed ? { ledgerChanged: true } : {}) };
 }
 
 /**
@@ -396,6 +424,10 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   const ingest = ingestFor(deps, deps.now());
   if (!ingest || last?.role !== "assistant") return [];
   if (last.paymentNotice || isPaymentNoticeIntent(last.intent)) {
+    if (last.paymentNotice && !last.paymentNotice.requiresPurpose && asksSameAs(last.body) && deps.bank) {
+      const question = await transferQuestionFor(deps.bank, profile.profileId, last.paymentNotice.bankMessageId, profile.timezone);
+      return question ? chatChoices(question.buttons) : [];
+    }
     if (!last.paymentNotice?.requiresPurpose) return [];
     return chatChoices((await currentQuestion(ingest, profile, { currentMessageId: last.paymentNotice.bankMessageId }))?.buttons);
   }
@@ -488,6 +520,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     accountRuleCommands: createAccountRuleBotDeps(settings.supabase),
     transferConversations: bankTextsOn() ? createTransferConversationDeps(settings.supabase) : null,
     paymentResolutions: bankTextsOn() ? createPaymentResolutionDeps(settings.supabase) : null,
+    bankLock: bankTextsOn() ? (ownerId, work) => withBankIngestTransaction(settings.supabase, ownerId, work) : null,
     sorting: bankTextsOn() ? createSupabaseSorter(settings.supabase) : null,
   };
 }

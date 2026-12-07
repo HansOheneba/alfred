@@ -45,6 +45,40 @@ describe("bank parsing finishes before transactional disposition", () => {
     expect(bank.messages).toEqual([]); expect(await ledger.listTransactions(owner.profileId)).toEqual([]);
   });
 
+  it.each([
+    "Hubtel: Your Hubtel wallet balance is GHS 6,719.65. Thank you for using Hubtel.",
+    "Get GHS 5 bonus on your next top-up via https://hubtel.com/app",
+    "Y'ello! Buy a GHS 10 bundle today and get 2GB free.",
+  ])("never asks the model about a provider's own text the phone sent with no sender: %s", async (notice) => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    expect(await prepareBankText(deps, owner, notice, { channel: "shortcut" })).toEqual({ parsed: [], readBy: "rules" });
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("still asks the model about an unfamiliar bank's text that pays Hubtel or MTN", async () => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn(async () => []);
+    await prepareBankText(deps, owner, "FictionalBank: GHS 20.00 paid to HUBTEL MTN AIRTIME from acct **12. Bal GHS 80.00", { channel: "shortcut" });
+    expect(deps.readUnknown).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    "Payment from: Hubtel LTD User Experience\nAmount: GHS 8,799.00\nDescription: End of Month Salary Payroll\nGo to https://payslip.example.test and withdraw",
+    "Payment from: Hubtel LTD User Experience\nAmount: GHS 600.00\nDescription: Weekly Allowance\nGo to https://payslip.example.test and withdraw",
+  ])("never logs or asks the model about money waiting to be withdrawn: %s", async (notice) => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    expect(parseBankText(notice, { now, timeZone: owner.timezone, loose: true })).toEqual([]);
+    expect(await prepareBankText(deps, owner, notice, { channel: "shortcut" })).toEqual({ parsed: [], readBy: "rules" });
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("still logs the withdrawal itself, when it lands in the Hubtel wallet", () => {
+    const deposit = "GHS 600.00 was deposited into your Hubtel wallet. Available balance is now GHS 7,233.65. Reference: Payroll withdrawal payout";
+    expect(parseBankText(deposit, { now, timeZone: owner.timezone })).toEqual([expect.objectContaining({ source: "hubtel", direction: "in", amount: "600.00" })]);
+  });
+
   it("retains deterministic known-provider parsing without an external reader", async () => {
     const { deps, insert } = dependencies();
     deps.readUnknown = vi.fn();

@@ -2,15 +2,9 @@ import { createHash } from "node:crypto";
 
 import { canonicalizeAmount } from "@/lib/finance/money";
 
-/** Where a text came from: a known provider, or a short slug for a bank read by the model ("ecobank"). */
-export type BankSource = "momo" | "gcb" | "absa" | "hubtel" | "other" | (string & {});
+import type { BankSource } from "./source-name";
 
-const SOURCE_NAMES: Record<string, string> = { momo: "MoMo", gcb: "GCB card", absa: "Absa", hubtel: "Hubtel", other: "Bank" };
-
-/** How a source is named to the person: "MoMo", "Absa", "Ecobank". */
-export function sourceName(source: BankSource): string {
-  return SOURCE_NAMES[source] ?? source.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-}
+export { sourceName, type BankSource } from "./source-name";
 
 /** One money movement read from an SMS. Amounts are canonical "123.45" strings. */
 export type ParsedBankMessage = {
@@ -31,6 +25,8 @@ export type ParsedBankMessage = {
   raw: string;
   /** A card payment the bank has put on hold ("earmarked"); it counts now, and a later debit may be the same payment. */
   hold?: boolean;
+  /** Money back for an earlier payment: a refund or a reversal. */
+  refund?: boolean;
 };
 
 type Parsed = Omit<ParsedBankMessage, "occurredAt" | "dated" | "fingerprint"> & {
@@ -157,6 +153,50 @@ export function cardMerchant(value: string): string {
   return clean(kept.join(" ")).slice(0, 120);
 }
 
+/**
+ * Money held for the person until they withdraw it, like a payroll payout: "Payment from: … Amount: GHS 8,799.00 …
+ * Go to … and withdraw". Nothing has reached their accounts yet; the withdrawal into MoMo, a bank or a wallet is
+ * what counts, so the notice itself is never logged.
+ */
+export function isWaitingPayout(text: string): boolean {
+  return /\b(?:go to|visit|open)\b[\s\S]{0,120}?\band withdraw\b/i.test(text);
+}
+
+/** A card payment the bank refused. It moved no money, so it is never logged. */
+export function isDeclined(text: string): boolean {
+  return /transaction has been declined|declined due to insufficient/i.test(text);
+}
+
+/**
+ * "<NAME> payment accepted|made|completed|successful|received", its amount right after the phrase or on an
+ * "Amt" label that follows it. A balance figure alone never stands in for the amount.
+ */
+const PAYEE_PAYMENT = new RegExp(
+  `^\\s*(?!(?:your|the|a|my|this)\\s)([A-Za-z][A-Za-z0-9&.'-]*(?: [A-Za-z0-9&.'-]+){0,3}?)\\s+payment (accepted|made|completed|successful|received)\\b[.:,]?\\s*(?:(?:of|for)\\s+)?(?:(?:(?!bal)[\\s\\S]){0,60}?\\bAmt\\b\\.?\\s*:?\\s*)?(?:GHS|GHC|GH₵)\\s*${MONEY}`,
+  "i",
+);
+
+/**
+ * A seller's receipt for something bought through a payment app: "You have received GHS 1.00 Airtime purchased at
+ * MTN via https://hubtel.com/app". Despite "received", it is money out: the person received airtime, and paid for it.
+ */
+const APP_PURCHASE = new RegExp(`^\\s*You have received (?:GHS|GHC|GH₵)\\s*${MONEY}\\s+(.{1,40}?)\\s+purchased at\\s+(.+?)\\s+via\\b`, "i");
+
+/** A payee's own confirmation of a payment, which names no account. */
+export function isPayeeConfirmation(raw: string): boolean {
+  return PAYEE_PAYMENT.test(clean(raw)) || APP_PURCHASE.test(clean(raw));
+}
+
+/** The app a receipt says the payment went through ("via https://hubtel.com/app"), whose own debit names no time. */
+export function paidVia(raw: string): BankSource | null {
+  return /\bvia\s+(?:https?:\/\/)?(?:www\.)?hubtel\b/i.test(raw) ? "hubtel" : null;
+}
+
+/** True when a text says when the money moved, like Absa's "as of 06 Dec 2026 22:54", not just when it arrived. */
+export function statesTime(raw: string): boolean {
+  return parseBankText(raw, { now: new Date(), timeZone: "UTC", loose: true }).some((message) => message.dated);
+}
+
 const DATE_WORDS = "(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+(\\d{4})\\s+(\\d{1,2}):(\\d{2})";
 
 /**
@@ -164,7 +204,7 @@ const DATE_WORDS = "(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|D
  * Absa texts that move no money, like a declined card payment.
  */
 function parseAbsa(text: string): Parsed | null | undefined {
-  if (/transaction has been declined|declined due to insufficient/i.test(text)) return null;
+  if (isDeclined(text)) return null;
 
   // "Transaction of [USD 5.99 equivalent to] GHS 75.56 earmarked on your account ending 9746 as of 07 Oct 2026 13:37 at APPLE.COM/BILL… Available balance is GHS 3321.31."
   const hold = text.match(
@@ -209,9 +249,10 @@ function parseAbsa(text: string): Parsed | null | undefined {
     };
   }
 
-  // "Transfer of GHS100 from your account ending 9746 to 233598921110 MITCH IVAN ABAKAH on 11/10/26 18:33 was successful. WALLET TxnID 17917435530888"
+  // "Transfer of GHS100 from your account ending 9746 to 233240000111 AKUA SAMPLE on 11/10/26 18:33 was successful. WALLET TxnID 17900000000001".
+  // The number arrives masked from the iPhone Shortcut: "to ****0111 AKUA SAMPLE".
   const transfer = text.match(
-    new RegExp(`Transfer of GHS\\s*${MONEY}\\s+from your account ending\\s*(\\d{3,})\\s+to\\s+(?:(\\d{6,})\\s+)?(.+?)\\s+on\\s+(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})\\s+(\\d{1,2}):(\\d{2})\\s+was successful`, "i"),
+    new RegExp(`Transfer of GHS\\s*${MONEY}\\s+from your account ending\\s*(\\d{3,})\\s+to\\s+(?:(\\d{6,}|\\*{2,}\\d{4})\\s+)?(.+?)\\s+on\\s+(\\d{1,2})\\/(\\d{1,2})\\/(\\d{2,4})\\s+(\\d{1,2}):(\\d{2})\\s+was successful`, "i"),
   );
   if (transfer) {
     const amount = amountOf(transfer[1]);
@@ -235,6 +276,7 @@ function parseAbsa(text: string): Parsed | null | undefined {
 
 function parseOne(body: string, hint: BankSource | null, generic: boolean): Parsed | null {
   const text = clean(body);
+  if (isWaitingPayout(text)) return null;
   const externalId = text.match(/(?:Transaction ID|Financial Transaction Id|Trans(?:action)? Id)\s*:?\s*(\d{6,})/i)?.[1] ?? null;
   const momoBalance = amountOf(text.match(new RegExp(`(?:Current|new) balance:?\\s*GHS\\s*${MONEY}`, "i"))?.[1], true);
   const reference = clean(text.match(/Reference:\s*([^]*?)(?:\.\s+Transaction ID|Transaction ID|$)/i)?.[1] ?? "").slice(0, 160);
@@ -279,6 +321,22 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     };
   }
 
+  // A payee's own confirmation: "MTN payment accepted. Cust Ref … Amt GHS 10.0 Trans ID …". It names who was paid,
+  // never the account the money came from, so it has no source of its own and no balance.
+  const payee = text.match(PAYEE_PAYMENT);
+  if (payee) {
+    const amount = amountOf(payee[3]);
+    if (!amount) return null;
+    return { source: "other", externalId, direction: /received/i.test(payee[2]) ? "in" : "out", amount, fee: feeOf(text), counterparty: clean(payee[1]).slice(0, 120), reference: "", balance: null, raw: text };
+  }
+
+  const purchase = text.match(APP_PURCHASE);
+  if (purchase) {
+    const amount = amountOf(purchase[1]);
+    if (!amount) return null;
+    return { source: "other", externalId, direction: "out", amount, fee: "0.00", counterparty: clean(purchase[3]).slice(0, 120), reference: clean(purchase[2]).slice(0, 160), balance: null, raw: text };
+  }
+
   const cardDebit = text.match(new RegExp(`Prepaid Card.*?debited with\\s+amount of\\s*:\\s*${MONEY}\\s*(?:GHANA CEDIS|GHS)\\.?\\s*Your balance is\\s*${MONEY}`, "i"));
   if (cardDebit) {
     const amount = amountOf(cardDebit[1]);
@@ -311,26 +369,37 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
   if (hubtelIn) {
     const amount = amountOf(hubtelIn[1]);
     if (!amount) return null;
-    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
+    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is(?: now)?)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
     return { source: "hubtel", externalId, direction: "in", amount, fee: feeOf(text), counterparty: "Hubtel wallet", reference, balance, raw: text };
   }
   const hubtelOut = text.match(new RegExp(`GHS\\s*${MONEY}\\s+was withdrawn from your Hubtel wallet`, "i"));
   if (hubtelOut) {
     const amount = amountOf(hubtelOut[1]);
     if (!amount) return null;
-    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
+    const balance = amountOf(text.match(new RegExp(`(?:available|current|new)?\\s*balance(?: is(?: now)?)?:?\\s*(?:GHS\\s*)?${MONEY}`, "i"))?.[1], true);
     return { source: "hubtel", externalId, direction: "out", amount, fee: feeOf(text), counterparty: "Hubtel wallet", reference, balance, raw: text };
   }
 
   // Hubtel telling the receiver someone sent them money through the Hubtel app:
   // "KOFI MENSAH 233200000000 has sent you GHS 80.00 via https://hbtl.co/app with a Note: rent".
   // The money itself lands in the receiver's MoMo, which texts it as from "Credit.Inv"; ingest links the two.
-  const hubtelSent = text.match(new RegExp(`^\\s*([A-Za-z][A-Za-z .'-]{1,80}?)\\s+(?:\\+?\\d{9,15}\\s+)?has sent you GHS\\s*${MONEY}`, "i"));
+  const hubtelSent = text.match(new RegExp(`^\\s*([A-Za-z][A-Za-z .'-]{1,80}?)\\s+(?:(?:\\+?\\d{9,15}|\\*{2,}\\d{4})\\s+)?has sent you GHS\\s*${MONEY}`, "i"));
   if (hubtelSent) {
     const amount = amountOf(hubtelSent[2]);
     if (!amount) return null;
     const note = clean(text.match(/with a Note:\s*(.+)$/i)?.[1] ?? "").replace(/[.\s]+$/, "");
     return { source: "hubtel", externalId, direction: "in", amount, fee: "0.00", counterparty: clean(hubtelSent[1]).slice(0, 120), reference: /^other$/i.test(note) ? "" : note.slice(0, 160), balance: null, raw: text };
+  }
+
+  // Refunds and reversals (best effort: wordings vary by provider). The counterparty is who the original payment was with.
+  const refund =
+    text.match(new RegExp(`\\b(?:Refund|Reversal) of GHS\\s*${MONEY}\\s+(?:from|to|for|by)\\s+(.+?)\\s+(?:has been|was|is)\\b`, "i")) ??
+    text.match(new RegExp(`\\b(?:transaction|payment|transfer) of GHS\\s*${MONEY}\\s+(?:to|at|from)\\s+(.+?)\\s+(?:has been|was) (?:reversed|refunded)`, "i"));
+  if (refund) {
+    const amount = amountOf(refund[1]);
+    if (!amount) return null;
+    const balance = momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is(?: now)?)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true);
+    return { source: hint ?? (/hubtel/i.test(text) ? "hubtel" : "momo"), externalId, direction: "in", amount, fee: "0.00", counterparty: clean(refund[2]).slice(0, 120), reference, balance, raw: text, refund: true };
   }
 
   // Other mobile money wordings: an amount plus a clear direction word.
@@ -355,15 +424,20 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     fee,
     counterparty: clean(party?.[1] ?? "").slice(0, 120),
     reference,
-    balance: momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true),
+    balance: momoBalance ?? amountOf(text.match(new RegExp(`balance(?: is(?: now)?)?:?\\s*(?:GHS)?\\s*${MONEY}`, "i"))?.[1], true),
     raw: text,
   };
 }
 
-function fingerprint(message: Parsed): string {
+/**
+ * The same payment's identity in every copy of its text. Without an ID, the
+ * time written in the text itself tells apart two equal payments to the same
+ * person; the time a copy arrived never does, so a resent text still matches.
+ */
+function fingerprint(message: Parsed, writtenAt: string): string {
   const key = message.externalId
     ? `${message.source}|id|${message.externalId}`
-    : `${message.source}|${message.direction}|${message.amount}|${message.balance ?? ""}|${message.counterparty.toLowerCase()}`;
+    : `${message.source}|${message.direction}|${message.amount}|${message.balance ?? ""}|${message.counterparty.toLowerCase()}${writtenAt ? `|${writtenAt}` : ""}`;
   return createHash("sha256").update(key).digest("hex");
 }
 
@@ -408,7 +482,8 @@ export function parseBankText(
       : inline
         ? new Date(localTime(Number(inline[1]), Number(inline[2]) - 1, Number(inline[3]), Number(inline[4]), Number(inline[5]), options.now, options.timeZone)).toISOString()
         : (header?.time ?? (next ? new Date(Date.parse(next.time) - 60_000).toISOString() : options.now.toISOString()));
-    results.push({ ...parsed, occurredAt, dated: Boolean(at || inline || header || next), fingerprint: fingerprint(result) });
+    const writtenAt = at ? [at.year, at.month + 1, at.day, at.hour, at.minute].join("-") : inline ? inline.slice(1, 6).map(Number).join("-") : "";
+    results.push({ ...parsed, occurredAt, dated: Boolean(at || inline || header || next), fingerprint: fingerprint(result, writtenAt) });
   });
   return results;
 }
@@ -449,6 +524,33 @@ export function purposeOf(message: { raw: string; counterparty: string }): strin
 }
 
 /** A stable key for remembering a payee: case, spacing and punctuation don't matter. */
+/** Last four digits of each masked account a text shows, like "****1110". */
+export function maskedEndings(text: string): string[] {
+  return [...text.matchAll(/\*{2,}\s?(\d{4})(?!\d)/g)].map((match) => match[1]);
+}
+
+/** "A withdrawal of GHs 1.00 from your ECG PowerApp balance to ****1110": a balance a provider holds for the person, sent to their own account. */
+export function withdrawsOwnBalance(text: string): boolean {
+  return /\bwithdrawal\b[^\n]{0,60}?\bfrom your\b[^\n.]{0,40}?\b(?:balance|wallet)\b[^\n.]{0,30}?\bto\s*\*{2,}\s?\d{4}(?!\d)/i.test(text);
+}
+
+/**
+ * "Reference: PowerApp Balance withdrawal to …" on money received: a balance a provider held for the
+ * person, paid out to them. Returns the provider's name, or null.
+ */
+export function ownBalancePaidOut(text: string): string | null {
+  return text.match(/Reference:\s*([A-Za-z][A-Za-z0-9&.-]*(?: [A-Za-z0-9&.-]+){0,3}?)\s+(?:balance|wallet)\s+withdrawal\b/i)?.[1] ?? null;
+}
+
+/**
+ * Last four digits of each account number a text names as the other side:
+ * "to ABSA BANK 0000001234", "to 233240000111", "from GCB PREPAID ****4321".
+ * The text's own account ("your account ending 1234") is never the other side.
+ */
+export function namedAccountSuffixes(parsed: { counterparty: string; reference?: string | null }): string[] {
+  return [...`${parsed.counterparty} ${parsed.reference ?? ""}`.matchAll(/(?:\*{2,}|(?<!\d)\d{2,})(\d{4})(?!\d)/g)].filter((match) => match[0].length >= 6).map((match) => match[1]);
+}
+
 export function payeeKey(counterparty: string): string {
   return counterparty.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
 }

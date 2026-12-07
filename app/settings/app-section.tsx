@@ -86,7 +86,7 @@ export function AppSection({ home: initialHome }: { home: HomeScreen }) {
           }}
           options={[
             { value: "chat", label: "Alfred", hint: "Open straight into a conversation with Alfred." },
-            { value: "overview", label: "Home", hint: "Open on your balances and this month's numbers." },
+            { value: "overview", label: "Dashboard", hint: "Open on your balances and this month's numbers." },
           ]}
         />
         {homeError ? <p role="alert" className="mt-3 text-xs text-danger">{homeError}</p> : null}

@@ -6,6 +6,8 @@ import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/h
 import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { loadOnboardingStatus, saveOnboarding } from "@/lib/onboarding/store";
 import { getAuthUser } from "@/lib/supabase/session";
+import { coveredByOnboarding } from "@/lib/announcements/store";
+import { bankTextsOn } from "@/lib/bank/switch";
 
 /** Whether onboarding is done; the tab bar reads this. */
 export async function GET(): Promise<Response> {
@@ -35,7 +37,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const settings = getStudioSettings().supabase;
     if ((await openAccount(settings, user)) === "not_invited") return privateJSON({ ok: false, text: NOT_INVITED }, 403);
-    const saved = await saveOnboarding({ settings, ownerId: user.id, answers: parsed.data, now: new Date() });
+    const now = new Date();
+    const saved = await saveOnboarding({ settings, ownerId: user.id, answers: parsed.data, now });
+    // What onboarding shows next is never announced to them again as something new.
+    await coveredByOnboarding(settings, user.id, { userAgent: request.headers.get("user-agent"), bankTextsOn: bankTextsOn() }, now);
     return privateJSON({ ok: true, tracked: saved.tracked });
   } catch (error) {
     logError("onboarding_save", error);
