@@ -180,10 +180,10 @@ describe("Home's month card", () => {
     expect(html).not.toMatch(/Left this month|of income/);
   });
 
-  it("shows money in and the daily average over the days so far", () => {
+  it("shows money in, and no daily average", () => {
     const html = card();
     expect(html).toContain("GHS 9,800 in");
-    expect(html).toContain("GHS 156 a day");
+    expect(html).not.toContain(" a day");
   });
 
   it("draws a bar for every day of the month, today strongest and the rest still to come flat", () => {
