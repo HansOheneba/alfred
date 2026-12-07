@@ -131,6 +131,7 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         <Row own="download" label="Download my data" href="/api/account/export" download />
         <Row icon="lightning" label="What’s new" onClick={() => setScreen("whats-new")} />
         <Row icon="info" label="Help and feedback" onClick={() => setScreen("feedback")} />
+        <Row icon="user" label="Account" onClick={() => setScreen("account")} />
         <li>
           <form action="/api/sign-out" method="post">
             <button type="submit" className="row">
@@ -139,7 +140,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
             </button>
           </form>
         </li>
-        <Row icon="user" label="Account" onClick={() => setScreen("account")} />
       </Group>
       {screen === "account" ? <AccountPage onBack={close} onDelete={() => setScreen("delete")} onClose={() => setScreen("close-account")} /> : null}
       {screen === "delete" ? <DeleteDataPage onBack={() => setScreen("account")} /> : null}
@@ -392,8 +392,8 @@ function AccountPage({ onBack, onDelete, onClose }: { onBack: () => void; onDele
     <Page label="Account" onEscape={onBack}>
       <Top title="Account" onBack={onBack} />
       <ul className="card">
-        <Line label="Delete my data" danger onClick={onDelete} />
-        <Line label="Close my account" danger onClick={onClose} />
+        <Line own="trash" label="Delete my data" danger onClick={onDelete} />
+        <Line own="user-minus" label="Close my account" danger onClick={onClose} />
       </ul>
     </Page>
   );
@@ -481,9 +481,10 @@ export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBa
 }
 
 /** A plain row with no icon: a link or button with a chevron, or a red action without one. */
-function Line({ label, href, onClick, danger = false, disabled = false }: { label: string; href?: string; onClick?: () => void; danger?: boolean; disabled?: boolean }) {
+function Line({ own, label, href, onClick, danger = false, disabled = false }: { own?: SettingsIconName; label: string; href?: string; onClick?: () => void; danger?: boolean; disabled?: boolean }) {
   const inner = (
     <>
+      {own ? <Glyph><SettingsIcon name={own} /></Glyph> : null}
       <span className="label">{label}</span>
       {danger ? null : <span className="chev"><Icon name="caret-right" /></span>}
     </>
