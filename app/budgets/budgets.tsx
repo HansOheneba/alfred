@@ -8,8 +8,7 @@ import Link from "next/link";
 import { useCategoryLook, useCustomCategories } from "@/app/components/category-catalog";
 import { toneStyle } from "@/app/components/category-look";
 import { Page, Sheet } from "@/app/components/form-kit";
-import { Figure } from "@/app/components/glow-card";
-import { brief, dayName, money, plain, signed, usedShare, wholeBrief } from "@/app/components/money-format";
+import { brief, dayName, money, plain, signed, usedShare } from "@/app/components/money-format";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { BusyLabel } from "@/app/components/status";
 import { TrackedCard } from "@/app/components/tracked-card";
@@ -62,13 +61,6 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
 
   const mine = budgets.filter((item) => item.period === month && item.currency === currency);
   const before = budgets.filter((item) => item.period === shift(month, -1) && item.currency === currency);
-  const budgeted = mine.reduce((sum, item) => sum + item.budgetMinor, 0);
-  const spent = mine.reduce((sum, item) => sum + item.spentMinor, 0);
-  const left = budgeted - spent;
-  const days = daysLeft(month, today);
-  const overNames = mine.filter((item) => item.spentMinor > item.budgetMinor).map((item) => item.category);
-  const over = overNames.length;
-  const share = budgeted > 0 ? Math.min(100, Math.round((spent / budgeted) * 100)) : 0;
   // Over-budget ones first so they're seen, then the rest by name.
   const sorted = [...mine].sort((a, b) => Number(b.spentMinor > b.budgetMinor) - Number(a.spentMinor > a.budgetMinor) || a.category.localeCompare(b.category));
 
@@ -88,21 +80,6 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
         {sorted.length || watching.length ? <Link href={SET_BUDGET_IN_CHAT} className="new-budget"><Icon name="chat-circle-dots" />Set a budget with Alfred</Link> : null}
       </header>
 
-      {mine.length ? (
-        <section className="hero glow" aria-label="Your budgets this month">
-          <div className="glow-main">
-            <span className="label">{left < 0 ? "Over your budgets" : "Left in your budgets"}</span>
-            <Figure minor={left} currency={currency} />
-            <div className="chips">
-              <span className="chip">of {currency} {wholeBrief(budgeted)}</span>
-              {days > 0 && left > 0 ? <span className="chip">{currency} {wholeBrief(Math.floor(left / days))} a day</span> : null}
-              {over ? <span className="chip over">{over} over</span> : null}
-            </div>
-            <div className={`meter${left < 0 ? " over" : ""}`}><b style={{ width: `${share}%` }} /></div>
-            <div className="axis"><span>{currency} {wholeBrief(spent)} spent</span>{days > 0 ? <span>{days === 1 ? "Last day" : `${days} days to go`}</span> : null}</div>
-          </div>
-        </section>
-      ) : null}
 
       <section aria-labelledby="budgets-list">
         {sorted.length || watching.length ? (
