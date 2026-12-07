@@ -35,6 +35,8 @@ function samePlace(a: BankMessage, b: BankMessage): boolean {
   return !left || !right || left.includes(right) || right.includes(left);
 }
 
+/** Two debits from two of the person's own accounts are two movements. Only a text that names no account (a payee's own confirmation) can retell one of them. */
+const differentAccounts = (a: BankMessage, b: BankMessage) => a.source !== b.source && a.source !== "other" && b.source !== "other";
 const differentIds = (a: BankMessage, b: BankMessage) => a.source === b.source && Boolean(a.externalId && b.externalId) && a.externalId !== b.externalId;
 /** Two texts from one place that report different balances after the money moved are two movements, not one told twice. */
 const differentBalances = (a: BankMessage, b: BankMessage) => a.source === b.source && a.balance !== null && b.balance !== null && a.balance !== b.balance;
@@ -48,7 +50,7 @@ function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[
   if ((late.status === "matched" || earlier.status === "matched") && late.transactionId && late.transactionId === earlier.transactionId) return false;
   if (earlier.id === late.id || earlier.channel !== "shortcut" || !before(earlier, late) || at(late) - at(earlier) > DAY_MS) return false;
   // The same payment texted twice. Two texts from one provider with different transaction IDs are two payments.
-  if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
+  if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentAccounts(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
   // Both sides of one move: at least one of them is still counted as money in or out.
   if (!pairable(earlier, late) || !(counted(earlier) || isTransfer(earlier) && alone(earlier, around))) return false;
   if (late.direction === "out" ? turnedDown(late, earlier, routes) : turnedDown(earlier, late, routes)) return false;

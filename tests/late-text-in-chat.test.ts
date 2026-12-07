@@ -171,6 +171,25 @@ describe("a text that may repeat an earlier one", () => {
     expect(await findLookalike(state.bank, state.owner.profileId, late.id)).toBeNull();
   });
 
+  it("never asks whether a late bank debit is the same payment as money out of another account", async () => {
+    const state = setup();
+    const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString();
+    // Hubtel to MoMo in the afternoon, already joined as the person's own money.
+    await state.bank.insertMessage({
+      ownerId: state.owner.profileId, source: "hubtel", channel: "shortcut", externalId: null, direction: "out", kind: "transfer_own",
+      amount: "10.00", fee: "0.00", currency: "GHS", counterparty: "Hubtel wallet", balance: null,
+      occurredAt: at(7), status: "transfer", raw: "Fictional Hubtel withdrawal", textHash: "hubtel-out",
+    });
+    // Absa's debit for an evening purchase, arriving the next morning with its own date.
+    const absa = (await state.bank.insertMessage({
+      ownerId: state.owner.profileId, source: "absa", channel: "shortcut", externalId: null, direction: "out", kind: "payment",
+      amount: "10.00", fee: "0.00", currency: "GHS", counterparty: "", balance: "411.16",
+      occurredAt: at(0.5), status: "recorded", raw: "Fictional Absa debit", textHash: "absa-out",
+    }))!;
+    await state.bank.updateMessage(state.owner.profileId, absa.id, { transactionId: "7a1b2c3d-7777-4777-8777-000000000001" });
+    expect(await findLookalike(state.bank, state.owner.profileId, absa.id)).toBeNull();
+  });
+
   it("changes nothing for Separate payment", async () => {
     const state = setup();
     const { notice } = await twice(state);
