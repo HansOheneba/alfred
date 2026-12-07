@@ -20,9 +20,9 @@ export function parseUsageRange(value: unknown): UsageRange {
 const DAY_MS = 86_400_000;
 
 /** The first day in the range, at midnight in the team's time zone (Accra is UTC all year), or null for all time. */
-export function rangeStart(range: UsageRange, now: Date): Date | null {
+export function rangeStart(range: UsageRange | "1d", now: Date): Date | null {
   if (range === "all") return null;
-  const days = range === "7d" ? 7 : 30;
+  const days = range === "1d" ? 1 : range === "7d" ? 7 : 30;
   return new Date(`${dayKey(new Date(now.getTime() - (days - 1) * DAY_MS))}T00:00:00Z`);
 }
 
@@ -33,7 +33,7 @@ export type Bar = { label: string; values: number[] };
 /** Everyone: the whole beta's tiles, sign-ups, funnel, people table and monthly limit. */
 export type EveryoneScope = {
   kind: "everyone";
-  tiles: { people: number; activeThisWeek: number; messages: number; logged: number };
+  tiles: { people: number; activeToday: number; activeThisWeek: number; messages: number; logged: number };
   newPeoplePerWeek: Bar[];
   funnel: { label: string; count: number }[];
   people: { id: string; name: string; joined: string; lastActive: string | null; messages: number; logged: number; cost: number }[];
@@ -80,6 +80,7 @@ const TZ = `'${TEAM_TIME_ZONE}'`;
 
 export const TILES = `select
   (select count(*) from public.profiles)::int as people,
+  (select count(distinct owner_id) from public.messages where role = 'user' and created_at >= $2::timestamptz)::int as active_today,
   (select count(distinct owner_id) from public.messages where role = 'user' and created_at >= now() - interval '7 days')::int as active_week,
   (select count(*) from public.messages where role = 'user' and created_at >= $1::timestamptz)::int as messages,
   (select count(*) from public.transactions where status = 'active' and created_at >= $1::timestamptz)::int as logged`;
@@ -199,7 +200,7 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
   const person = personId && UUID.test(personId) ? (await query<PersonRow>(settings, PERSON, [personId, since]))[0] ?? null : null;
   const owner = person?.id ?? null;
   const everyone = person ? null : Promise.all([
-    query<{ people: number; active_week: number; messages: number; logged: number }>(settings, TILES, [since]),
+    query<{ people: number; active_today: number; active_week: number; messages: number; logged: number }>(settings, TILES, [since, rangeStart("1d", now)!.toISOString()]),
     query<{ bucket: string; count: number }>(settings, NEW_PEOPLE_PER_WEEK, [since]),
     query<{ invited: number; made_account: number; finished_setup: number; logged_something: number; came_back: number }>(settings, FUNNEL),
     query<{ id: string; name: string; joined: Date; last_active: Date | null; messages: number; logged: number }>(settings, PEOPLE, [since]),
@@ -292,7 +293,7 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
 }
 
 type EveryoneRows = [
-  { people: number; active_week: number; messages: number; logged: number }[],
+  { people: number; active_today: number; active_week: number; messages: number; logged: number }[],
   { bucket: string; count: number }[],
   { invited: number; made_account: number; finished_setup: number; logged_something: number; came_back: number }[],
   { id: string; name: string; joined: Date; last_active: Date | null; messages: number; logged: number }[],
@@ -304,7 +305,7 @@ function everyoneScope([tiles, newPeople, funnel, people, limit]: EveryoneRows, 
   const peopleCounts = new Map(newPeople.map((row) => [row.bucket, row.count]));
   return {
     kind: "everyone",
-    tiles: { people: t.people, activeThisWeek: t.active_week, messages: t.messages, logged: t.logged },
+    tiles: { people: t.people, activeToday: t.active_today, activeThisWeek: t.active_week, messages: t.messages, logged: t.logged },
     newPeoplePerWeek: buckets(chartStart, now, "week").map((key) => ({ label: key, values: [peopleCounts.get(key) ?? 0] })),
     funnel: [
       { label: "Invited", count: f.invited },
