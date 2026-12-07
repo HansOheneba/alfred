@@ -11,6 +11,7 @@ import { Page, Sheet } from "@/app/components/form-kit";
 import { LinkPendingIcon } from "@/app/components/link-pending";
 import { BusyLabel } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
+import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import { CATEGORY_ICONS, CATEGORY_TONES, isCategoryIcon, isCategoryTone, type CategoryIcon, type CategoryStyleTone } from "@/lib/finance/category-style";
 import "./add-payment.css";
@@ -61,7 +62,7 @@ export type PaymentChanges = Partial<Record<"transactionType" | "amount" | "desc
 
 /** How a payment was paid, in one order for adding and editing: the usual ways, then their own, then the one it has. */
 export function paymentWays(methods: string[], current?: string): string[] {
-  return [...new Set([...WAYS, ...methods.filter((item) => item !== "Manual / cash"), ...(current ? [current] : [])])];
+  return [...new Set([...WAYS, ...methods.filter((item) => item !== "Manual / cash" && item !== UNKNOWN_ACCOUNT), ...(current ? [current] : [])])];
 }
 
 /** The one payment form, for adding and for editing: the same fields, chips, "Paid with" choices, order and labels. */

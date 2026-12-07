@@ -44,6 +44,10 @@
   #token { position: absolute; left: 205px; top: 156px; height: 26px; padding: 0 8px; border-radius: 10px;
     background: var(--tok); color: var(--blue); font-size: 17px; line-height: 26px; white-space: nowrap;
     display: flex; align-items: center; min-width: 26px; }
+  /* The finished card's art says "Balance"; the trigger word is GHS, drawn over it. */
+  #word10 { position: absolute; left: 200px; top: 152px; width: 110px; height: 34px; background: var(--card); }
+  #word10 span { position: absolute; left: 5px; top: 4px; height: 26px; padding: 0 8px; border-radius: 10px;
+    background: var(--tok); color: var(--blue); font-size: 17px; line-height: 26px; white-space: nowrap; }
   #chev { position: absolute; left: 89px; top: 108px; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; }
   #chev img { position: absolute; left: -89px; top: -108px; width: 350px; height: 551px; }
   #switch { position: absolute; left: 272px; top: 295px; width: 51px; height: 31px; border-radius: 15.5px; }
@@ -107,7 +111,7 @@
       <div id="cardbox"><div id="cardclip">
         <div class="cardart" id="L_s4"><img data-src="s4"></div>
         <div class="cardart" id="L_s6"><img data-src="s6empty"><div id="token"></div></div>
-        <div class="cardart" id="L_s10"><img data-src="s10"><div id="switch"><div id="knob"></div></div><div id="chev"><img data-src="s9"></div></div>
+        <div class="cardart" id="L_s10"><img data-src="s10"><div id="word10"><span>GHS</span></div><div id="switch"><div id="knob"></div></div><div id="chev"><img data-src="s9"></div></div>
       </div></div>
     </div></div>
     <div id="edhead">
@@ -192,8 +196,8 @@ T.p5 = press(moveTo(P.menuMessage, c + 0.12, 0.55) + PRESS_GAP, P.menuMessage);
 T.menuOut = T.p5 + 0.2; T.menuOutEnd = T.menuOut + 0.25;
 T.morph = T.p5 + 0.25; T.morphEnd = T.morph + 0.45;
 c = T.morphEnd + HOLD;
-// 6 Type Balance
-step('Type Balance');
+// 6 Type GHS
+step('Type GHS');
 T.p6 = press(moveTo(P.token) + PRESS_GAP, P.token);
 hideAfter(T.p6, [P.token[0] + 40, P.token[1] + 60]);
 T.kbUp = T.p6 + 0.2; T.kbUpEnd = T.kbUp + 0.42;
@@ -259,7 +263,7 @@ function screens(t) {
   set('knob', { left: `${22 - 20 * sw - 2 * Math.sin(Math.PI * sw)}px`, width: `${27 + 4 * Math.sin(Math.PI * sw)}px` });
 
   // Token typing (step 6)
-  const word = 'Balance';
+  const word = 'GHS';
   let tok;
   if (t < T.p6 + 0.05) tok = `<span style="opacity:.45">Text</span>`;
   else {
@@ -298,7 +302,7 @@ function screens(t) {
     opacity: clamp(prog(t, T.menu, T.menu + 0.15)) * (1 - mOut) });
   set('p_menu', { left: '8px', top: '273px', width: '252px', height: '48px', borderRadius: '0 0 22px 22px', opacity: pressFlash(t, T.p5, 0.6) });
 
-  // Keyboard: with the search sheet (steps 1-2), then for Balance (step 6), resting 22pt lower there.
+  // Keyboard: with the search sheet (steps 1-2), then for GHS (step 6), resting 22pt lower there.
   let kbY, kbOn;
   if (t < T.kbUp - 0.01) {
     kbY = 260 * (1 - up * (1 - grow)); kbOn = t >= T.s7Up && t < T.growEnd;

@@ -755,7 +755,7 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
     expect(phoneSends(mtn())).toBe("MTN payment accepted. Cust Ref ****0999 Amt GHS 10.0 Trans ID 17900000000099 Reference ****0088 7125");
     expect(await live(mtn(), "2026-12-06T22:54:00Z")).toMatchObject({ found: 1, duplicates: 0 });
     expect(await messages()).toEqual([expect.objectContaining({ direction: "out", amount: "10.00", counterparty: "MTN", status: "recorded" })]);
-    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "" }]);
+    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Account not known yet" }]);
     expect((await db.query("select 1 from bank_messages where held_until is not null")).rows).toEqual([]);
     expect(hooks.readUnknown).not.toHaveBeenCalled();
   });

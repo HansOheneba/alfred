@@ -1,5 +1,6 @@
 import { accountOf, isDeclined, isOwnName, isPayeeConfirmation, namedAccountSuffixes, ownBalancePaidOut, withdrawsOwnBalance, parseBankText, payeeKey, purposeOf, sourceName, statesTime, withoutRecipient, type ParsedBankMessage } from "@/lib/bank/parse";
 import { classifyPayee } from "@/lib/bank/payees";
+import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
 import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
 import type { BankMessage, BankStore, LabelChange, NewBankMessage, TransferRoute } from "@/lib/bank/store";
@@ -106,7 +107,7 @@ function describe(message: Pick<BankMessage, "counterparty" | "direction" | "sou
 }
 
 function paymentMethod(message: Pick<BankMessage, "source">): string {
-  return message.source === "other" ? "" : sourceName(message.source);
+  return message.source === "other" ? UNKNOWN_ACCOUNT : sourceName(message.source);
 }
 
 async function record(

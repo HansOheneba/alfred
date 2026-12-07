@@ -4,6 +4,9 @@ export type BankSource = "momo" | "gcb" | "absa" | "hubtel" | "other" | (string 
 const SOURCE_NAMES: Record<string, string> = { momo: "MoMo", gcb: "GCB card", absa: "Absa", hubtel: "Hubtel", other: "Bank" };
 
 /** How a source is named to the person: "MoMo", "Absa", "Ecobank". */
+/** "Paid with" for a payment whose text names no account, until another text says which one. */
+export const UNKNOWN_ACCOUNT = "Account not known yet";
+
 export function sourceName(source: BankSource): string {
   return SOURCE_NAMES[source] ?? source.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }

@@ -79,7 +79,7 @@
     <div id="bigtitle">Automation</div>
     <div id="saved">
       <svg class="bub" width="26" height="26" style="color:var(--green)"><use href="#i-bubble"/></svg>
-      <div class="t1">When I get a message containing “Balance”</div>
+      <div class="t1">When I get a message containing “GHS”</div>
       <div class="t2"><span class="tile" style="width:20px;height:20px;border-radius:5px;background:#30c25a"><svg width="16" height="16" viewBox="0 0 22 22"><use href="#i-globe"/></svg></span>Send to Alfred</div>
       <svg class="chv" width="8" height="14"><use href="#i-chev"/></svg>
     </div>
@@ -201,8 +201,8 @@ T.p2 = press(moveTo(P.contains) + PRESS_GAP, P.contains);
 hideAfter(T.p2, [P.contains[0] - 20, P.contains[1] + 90]);
 T.kbUp = T.p2 + 0.18; T.kbUpEnd = T.kbUp + 0.42;
 c = T.kbUpEnd + 0.45;
-// 3 Type Balance, then done.
-step('Type Balance');
+// 3 Type GHS, then done.
+step('Type GHS');
 T.type = c + 0.3; T.typeEnd = T.type + 7 * 0.11;
 showAt(T.typeEnd - 0.2, [230, 400]);
 T.p3 = press(moveTo(P.done, T.typeEnd + 0.1, 0.6) + PRESS_GAP, P.done);
@@ -255,8 +255,8 @@ function screens(t) {
   for (const [id, tp] of [['message', T.p1], ['contains', T.p2], ['immediately', T.p4], ['alfred', T.p6]])
     set(`hl_${id}`, { opacity: pressFlash(t, tp) });
 
-  // Message Contains: focus, Balance typed, done (steps 2-3). Next turns blue once there is a condition.
-  const word = 'Balance';
+  // Message Contains: focus, GHS typed, done (steps 2-3). Next turns blue once there is a condition.
+  const word = 'GHS';
   const n = Math.floor(clamp((t - T.type) / (T.typeEnd - T.type)) * word.length + 1e-6);
   const focused = t >= T.p2 + 0.05 && t < T.kbDown;
   const typing = t > T.type && t < T.typeEnd;
