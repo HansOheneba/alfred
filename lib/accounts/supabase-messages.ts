@@ -11,7 +11,7 @@ type MessageRow = {
   created_at: Date;
   client_id: string | null;
   intent: string | null;
-  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"]; notice?: ChatMessageRecord["notice"] } | null;
+  meta: { chart?: ChatChart; ledgerChanged?: boolean;paymentNotice?:ChatMessageRecord["paymentNotice"];newTopic?:boolean; receipts?: ChatMessageRecord["receipts"]; image?: boolean; budgetOffer?: ChatMessageRecord["budgetOffer"]; checkinAsk?: ChatMessageRecord["checkinAsk"]; weekly?: ChatMessageRecord["weekly"]; announcement?: ChatMessageRecord["announcement"]; milestone?: ChatMessageRecord["milestone"]; teamAnnouncement?: { title?: unknown; gotIt?: unknown; updates?: unknown }; setupGuide?: ChatMessageRecord["setupGuide"]; moved?: ChatMessageRecord["moved"]; notice?: ChatMessageRecord["notice"] } | null;
 };
 
 function fromRow(row: MessageRow): ChatMessageRecord {
@@ -28,6 +28,7 @@ function fromRow(row: MessageRow): ChatMessageRecord {
     paymentNotice:row.meta?.paymentNotice,
     newTopic:row.meta?.newTopic,
     ...(row.meta?.receipts?.length ? { receipts: row.meta.receipts } : {}),
+    ...(row.meta?.image === true ? { image: true as const } : {}),
     ...(row.meta?.budgetOffer ? { budgetOffer: row.meta.budgetOffer } : {}),
     ...(row.meta?.checkinAsk ? { checkinAsk: row.meta.checkinAsk } : {}),
     ...(row.meta?.weekly ? { weekly: row.meta.weekly } : {}),
@@ -80,7 +81,7 @@ async function insertMessage(settings: SupabaseSettings, message: NewChatMessage
   const clientId = message.clientId ?? null;
   const intent = message.intent ?? null;
   const receipts = message.receipts?.length ? message.receipts : null;
-  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer || message.checkinAsk || message.weekly || message.announcement || message.setupGuide || message.milestone ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}), ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}), ...(message.weekly ? { weekly: message.weekly } : {}), ...(message.announcement ? { announcement: message.announcement } : {}), ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}), ...(message.milestone ? { milestone: message.milestone } : {}) }) : null;
+  const meta = message.chart || message.ledgerChanged !== undefined || message.paymentNotice || message.newTopic || receipts || message.budgetOffer || message.checkinAsk || message.weekly || message.announcement || message.setupGuide || message.milestone || message.image ? JSON.stringify({ ...(message.chart ? { chart: message.chart } : {}), ...(message.ledgerChanged !== undefined ? { ledgerChanged: message.ledgerChanged } : {}),...(message.paymentNotice?{paymentNotice:message.paymentNotice}:{}),...(message.newTopic?{newTopic:true}:{}), ...(receipts ? { receipts } : {}), ...(message.image ? { image: true } : {}), ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}), ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}), ...(message.weekly ? { weekly: message.weekly } : {}), ...(message.announcement ? { announcement: message.announcement } : {}), ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}), ...(message.milestone ? { milestone: message.milestone } : {}) }) : null;
   if (clientId) {
     const rows = await query<MessageRow>(
       settings,
@@ -89,7 +90,8 @@ async function insertMessage(settings: SupabaseSettings, message: NewChatMessage
        from public.conversations c
        where c.owner_id = $1::uuid
        on conflict (owner_id, client_id, role) where client_id is not null
-       do update set body = public.messages.body
+       -- A retried picture that's now been read keeps its words: the fuller copy of the same message wins.
+       do update set body = case when starts_with(excluded.body, public.messages.body || E'\n') then excluded.body else public.messages.body end
        returning ${returning}`,
       [message.ownerId, message.channel, message.role, body, clientId, intent, meta],
     );

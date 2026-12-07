@@ -79,6 +79,7 @@ const money = (minor: number, currency: string) => `${currency} ${(minor / 100).
  */
 const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, text: string) => string } = {
   chart: (chart, text) => `${text} [Chart shown${"title" in chart ? `: ${chart.title}` : ""}]`,
+  image: (_, text) => `[Picture they sent, with the words read from it] ${text}`,
   receipts: (receipts, text) => `${text} [Saved card: ${receipts.map((item) => `${item.item}, ${item.currency} ${item.amount}, ${item.category}`).join("; ")}]`,
   budgetOffer: (offer, text) => `${text} [Budget suggestion card: a monthly ${offer.category} budget of ${money(offer.minor, offer.currency)}, with Set it and Change]`,
   checkinAsk: (_, text) => `${text} [Check-ins card: whether today's later check-ins should still come]`,

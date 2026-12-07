@@ -14,7 +14,10 @@ export type ImageText = {
 };
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"];
+/** What Claude can look at. iPhones turn HEIC photos into JPEG when the picker doesn't offer HEIC. */
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+export { screenshotBody } from "@/lib/ocr/screenshot-body";
 
 const transcriptSchema = z.object({
   text: z.string().max(12_000),

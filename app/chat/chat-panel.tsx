@@ -49,6 +49,7 @@ import { onLedgerChange } from "@/app/components/ledger-events";
 
 import { SomethingNewInChat } from "@/app/components/something-new";
 import { SetupGuideCard } from "@/app/chat/setup-guide-card";
+import { SCREENSHOT_LABEL, shownUserText } from "@/lib/ocr/screenshot-body";
 import "./chat.css";
 
 type ServerMessage = {
@@ -64,6 +65,7 @@ type ServerMessage = {
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
   receiptsGone?: boolean;
+  image?: boolean;
   budgetOffer?: ThreadMessage["budgetOffer"];
   checkinAsk?: ThreadMessage["checkinAsk"];
   weekly?: ThreadMessage["weekly"];
@@ -339,6 +341,9 @@ export function ChatPanel({
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Pictures sent from this screen, shown from the browser's own copy until the page reloads.
+  const sentImages = useRef(new Map<string, string>());
+  const sentFiles = useRef(new Map<string, File>());
   const sending = useRef(false);
   const stickToBottom = useRef(!initialPaymentTarget);
   // What Alfred is doing while a reply is worked out, then the reply appearing word by word.
@@ -732,7 +737,7 @@ export function ChatPanel({
     }
   }
 
-  async function uploadImage(file: File) {
+  async function uploadImage(file: File, again?: string) {
     if (sending.current || sessionChanged) return;
     if (!newTopic && activePaymentTarget && paymentEntry?.state !== "ready" || !activePaymentTarget && !historyLoaded) return;
     sending.current = true;
@@ -740,17 +745,22 @@ export function ChatPanel({
     setError("");
     threadRefresh.current?.cancel();
     setChoices([]);
-    const turnId = crypto.randomUUID();
+    const turnId = again ?? crypto.randomUUID();
+    sentFiles.current.set(turnId, file);
+    const [read, shown] = await Promise.all([shrinkImage(file, 1800, 0.88), shrinkImage(file, 720, 0.8)]);
+    const preview = shown.type === "image/jpeg" ? shown : null;
+    if (preview && !sentImages.current.has(turnId)) sentImages.current.set(turnId, URL.createObjectURL(preview));
     setMessages((current) =>
       mergeThread(current, [
-        { id: turnId, role: "user", text: "📷 Screenshot", channel: "web", createdAt: new Date().toISOString(), clientId: turnId, status: "sending" },
+        { id: turnId, role: "user", text: SCREENSHOT_LABEL, channel: "web", createdAt: new Date().toISOString(), clientId: turnId, status: "sending", ...(preview ? { image: true as const } : {}) },
       ]),
     );
     stickToBottom.current = true;
     try {
       const form = new FormData();
       form.set("clientId", turnId);
-      form.set("image", await shrinkImage(file));
+      form.set("image", read);
+      if (preview) form.set("preview", preview);
       const response = await requestData("/api/chat/image", { method: "POST", body: form });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -812,6 +822,8 @@ export function ChatPanel({
 
   function canRetry(message: ThreadMessage, index: number): boolean {
     if (message.role !== "user" || busy || !message.clientId || message.status === "sending") return false;
+    // A picture can only go again while this screen still has it.
+    if (message.image && !sentFiles.current.has(message.clientId)) return false;
     if (message.status === "failed") return true;
     return index === messages.length - 1 && !messages.slice(index + 1).some((item) => item.role === "assistant");
   }
@@ -913,8 +925,8 @@ export function ChatPanel({
               ) : (
                 <article key={threadKey(message)} className="alfred-production-chat-user" data-sending={message.status === "sending"} data-failed={message.status === "failed" || undefined}>
                   {message.channel === "telegram" ? <TelegramBadge /> : null}
-                  <div className="alfred-production-chat-userRow"><div><p>{message.text}</p></div><span className="alfred-production-chat-userAvatar" aria-label={name || "You"}>{name.trim().charAt(0).toUpperCase() || "Y"}</span></div>
-                  {canRetry(message, index) ? <button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-production-chat-retry" })} onClick={() => submitText(message.text, message.clientId ?? undefined)}>Not sent · <span className="alfred-production-chat-retryPhone">Retry</span><span className="alfred-production-chat-retryWeb">Click to try again</span></button> : <MessageTime at={message.createdAt} />}
+                  <div className="alfred-production-chat-userRow"><div>{message.image && message.clientId ? <img className="alfred-production-chat-picture" src={sentImages.current.get(message.clientId) ?? `/api/chat/image/${encodeURIComponent(message.clientId)}`} alt="Picture you sent" /> : <p>{shownUserText(message.text)}</p>}</div><span className="alfred-production-chat-userAvatar" aria-label={name || "You"}>{name.trim().charAt(0).toUpperCase() || "Y"}</span></div>
+                  {canRetry(message, index) ? <button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-production-chat-retry" })} onClick={() => { const file = message.clientId ? sentFiles.current.get(message.clientId) : undefined; if (message.image && file) void uploadImage(file, message.clientId ?? undefined); else submitText(message.text, message.clientId ?? undefined); }}>Not sent · <span className="alfred-production-chat-retryPhone">Retry</span><span className="alfred-production-chat-retryWeb">Click to try again</span></button> : <MessageTime at={message.createdAt} />}
                 </article>
               )])}
               {handSaved && !busy ? <Receipts receipts={[handSaved.receipt]} live undone={undone.has(handSaved.receipt.transactionId + "hand")} onUndo={() => void undoPayments([handSaved.receipt], "hand")} /> : null}
@@ -940,7 +952,7 @@ export function ChatPanel({
             <div className="alfred-production-chat-composerRow">
               <button className={buttonClassName({ variant: "ghost", size: "icon" })} type="button" disabled={busy || !sendingAllowed} onClick={() => fileRef.current?.click()} aria-label="Attach a screenshot" title="Attach a screenshot"><ChatIcon><path d="M12 5v14M5 12h14" /></ChatIcon></button>
               <textarea ref={inputRef} id="alfred-message" value={text} maxLength={2000} rows={1} placeholder={focusInput && profileCurrency ? exampleHint(profileCurrency) : "Tell Alfred about a payment…"} aria-describedby="alfred-compose-hint" enterKeyHint="send" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadImage(file); }} />
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadImage(file); }} />
               <button type="submit" disabled={busy || !sendingAllowed || text.trim().length === 0} aria-label="Send" className={buttonClassName({ variant: "primary", size: "icon", className: "alfred-production-chat-send" })}><span className="sr-only">Send</span><ChatIcon><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z" /></ChatIcon></button>
             </div>
             <span id="alfred-compose-hint" className="sr-only">Enter to send · Shift + Enter for a new line</span>
@@ -1090,19 +1102,20 @@ function TelegramBadge() {
 }
 
 /** Scales a photo down before upload so it stays well under the server's body limit. */
-async function shrinkImage(file: File): Promise<Blob> {
+/** A JPEG no wider or taller than `edge`, or the file as it came when the browser can't draw it. */
+async function shrinkImage(file: File, edge: number, quality: number): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     return blob ?? file;
   } catch {
-    // Some browsers can't decode HEIC; the server accepts the original if it's small enough.
+    // A browser that can't draw it sends it as it is; the server says which kinds it reads.
     return file;
   }
 }
@@ -1201,6 +1214,7 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     newTopic: message.newTopic,
     ...(message.receipts?.length ? { receipts: message.receipts } : {}),
     ...(message.receiptsGone ? { receiptsGone: true } : {}),
+    ...(message.image ? { image: true as const } : {}),
     ...(message.budgetOffer ? { budgetOffer: message.budgetOffer } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),

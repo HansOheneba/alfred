@@ -35,6 +35,8 @@ export type ChatMessageRecord = {
   newTopic?: boolean;
   /** Each payment this reply's turn wrote, read back from the write. */
   receipts?: SaveReceipt[];
+  /** A picture they sent from Chat, kept privately and shown in their bubble (GET /api/chat/image/<clientId>). */
+  image?: true;
   /** Alfred offering a limit from their real spending, with Set it and Change under it. */
   budgetOffer?: BudgetOfferNote;
   /** After "Nothing to log": whether today's later check-ins should still come. */
@@ -88,6 +90,7 @@ export type NewChatMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: SaveReceipt[];
+  image?: true;
   budgetOffer?: BudgetOfferNote;
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: WeeklyNote;
@@ -143,6 +146,8 @@ export class MemoryMessageLog implements MessageLog {
       const existing = this.rows.find(
         (row) => row.ownerId === message.ownerId && row.clientId === clientId && row.role === message.role,
       );
+      // A retried picture that's now been read keeps its words: the fuller copy of the same message wins.
+      if (existing && message.body.startsWith(`${existing.body}\n`)) existing.body = message.body;
       if (existing) return this.publicRow(existing);
     }
     const row = {
@@ -159,6 +164,7 @@ export class MemoryMessageLog implements MessageLog {
       paymentNotice: message.paymentNotice,
       newTopic: message.newTopic,
       receipts: message.receipts?.length ? message.receipts : undefined,
+      ...(message.image ? { image: true as const } : {}),
       budgetOffer: message.budgetOffer,
       checkinAsk: message.checkinAsk,
       weekly: message.weekly,
@@ -184,6 +190,7 @@ export class MemoryMessageLog implements MessageLog {
       paymentNotice: row.paymentNotice,
       newTopic: row.newTopic,
       ...(row.receipts?.length ? { receipts: row.receipts } : {}),
+      ...(row.image ? { image: true as const } : {}),
       budgetOffer: row.budgetOffer,
       ...(row.checkinAsk ? { checkinAsk: row.checkinAsk } : {}),
       ...(row.weekly ? { weekly: row.weekly } : {}),

@@ -49,6 +49,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     paymentNotice:message.paymentNotice,
     newTopic:message.newTopic,
     ...settledReceipts(message.receipts, gone),
+    ...(message.image ? { image: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),

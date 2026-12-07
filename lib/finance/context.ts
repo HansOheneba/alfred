@@ -26,6 +26,8 @@ import { historyBody } from "@/lib/ai/features";
 export async function interpretWithContext(input: {
   services?: string[];
   text: string;
+  /** The picture this turn's words were read from, for the model to look at on this turn only. */
+  picture?: { mime: string; base64: string } | null;
   profile: UserProfile;
   store: FinanceStore;
   now: Date;
@@ -96,6 +98,7 @@ export async function interpretWithContext(input: {
       ownerId,
       services: input.services,
       text: input.text,
+      ...(input.picture ? { picture: input.picture } : {}),
       timezone: input.profile.timezone,
       currency: input.profile.currency,
       now: input.now,

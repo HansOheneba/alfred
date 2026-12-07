@@ -16,6 +16,8 @@ export type ThreadMessage = {
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
+  /** Their picture, shown in place of its words. */
+  image?: true;
   /** Every payment on the saved line has since been undone or removed, so the line says so. */
   receiptsGone?: boolean;
   /** A limit Alfred offered; open while it can still be set from here. */
@@ -45,6 +47,7 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
     paymentNotice: record.paymentNotice,
     newTopic: record.newTopic,
     ...(record.receipts?.length ? { receipts: record.receipts } : {}),
+    ...(record.image ? { image: true as const } : {}),
     ...(record.checkinAsk ? { checkinAsk: record.checkinAsk } : {}),
     ...(record.weekly ? { weekly: record.weekly } : {}),
     ...(record.milestone ? { milestone: record.milestone } : {}),

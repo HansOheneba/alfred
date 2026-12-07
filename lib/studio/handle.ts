@@ -174,6 +174,7 @@ export async function handleProfileTurn(
     chatId: STUDIO_CHAT_ID,
     confirmTransactions: deps.settings.confirmTransactions,
     fromScreenshot: deps.settings.fromScreenshot === true,
+    picture: deps.settings.picture ?? null,
     userAgent: deps.settings.userAgent ?? null,
     pendingTtlMs: LIMITS.pendingTtlMs,
     createId: deps.createId,

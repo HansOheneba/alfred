@@ -1,9 +1,10 @@
+import { isShownImageType, MAX_SHOWN_IMAGE_BYTES, saveChatImage } from "@/lib/accounts/chat-images";
 import { isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { LIMITS } from "@/lib/config";
 import { logError } from "@/lib/log";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, readImageText } from "@/lib/ocr/read-image";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, readImageText, screenshotBody } from "@/lib/ocr/read-image";
 import { bankScreenshotReply } from "@/lib/ocr/screenshot-turn";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { createStudioDeps, handleProfileTurn } from "@/lib/studio/handle";
@@ -21,10 +22,15 @@ function present(message: ChatMessageRecord) {
     clientId: message.clientId,
     chart: message.chart ?? null,
     ledgerChanged: message.ledgerChanged,
+    ...(message.image ? { image: true } : {}),
   };
 }
 
-/** Reads a screenshot sent from the web chat: bank texts are filed, anything else goes to Alfred as a message. */
+/**
+ * Reads a picture sent from the web chat: bank texts are filed, anything else goes to Alfred as a message,
+ * with the picture itself for the model to look at. A small copy is kept for their bubble, and the words
+ * read from it stay with the message so later questions about it still make sense.
+ */
 export async function POST(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -40,7 +46,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!(image instanceof Blob) || !isClientMessageId(clientId)) return fail("Send an image.", 400);
   if (image.size === 0 || image.size > MAX_IMAGE_BYTES) return fail("That image is too large. Try a screenshot under 4 MB.", 413);
   const mime = image.type || "image/jpeg";
-  if (!IMAGE_TYPES.includes(mime)) return fail("Send a PNG, JPEG, WebP or HEIC image.", 415);
+  if (!IMAGE_TYPES.includes(mime)) return fail("Send a screenshot or photo as PNG, JPEG or WebP.", 415);
+  const preview = form.get("preview");
+  const shown = preview instanceof Blob && preview.size > 0 && preview.size <= MAX_SHOWN_IMAGE_BYTES && isShownImageType(preview.type) ? preview : null;
 
   const { settings, profile } = owner;
   const allowed = await new DbRateLimiter(settings.supabase, LIMITS.rateLimit, LIMITS.rateWindowMs).allow(profile.profileId, Date.now());
@@ -51,9 +59,16 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const existing = await messages.listByClientId(profile.profileId, clientId);
     if (existing.some((item) => item.role === "assistant")) return Response.json({ ok: true, messages: existing.map(present), ledgerChanged: existing.find((item) => item.role === "assistant")?.ledgerChanged ?? true });
-    await messages.append({ ownerId: profile.profileId, role: "user", body: "📷 Screenshot", channel: "web", clientId });
-
-    const read = await readImageText({ bytes: Buffer.from(await image.arrayBuffer()), mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot") });
+    if (shown) await saveChatImage(settings.supabase, profile.profileId, clientId, { mime: shown.type as "image/jpeg", bytes: Buffer.from(await shown.arrayBuffer()) });
+    const bytes = Buffer.from(await image.arrayBuffer());
+    const picture = shown ? { image: true as const } : {};
+    const read = await readImageText({ bytes, mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot") })
+      .catch(async (error: unknown) => {
+        // Their picture stays in the chat even when it couldn't be read this time.
+        await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(""), channel: "web", clientId, ...picture });
+        throw error;
+      });
+    await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(read.text), channel: "web", clientId, ...picture });
     if (!read.text) {
       await messages.append({ ownerId: profile.profileId, role: "assistant", body: "I couldn't make out any text in that image. A sharper screenshot usually does it.", channel: "web", clientId, ledgerChanged: false });
       return Response.json({ ok: true, messages: await thread(), ledgerChanged: false });
@@ -66,8 +81,8 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     // A receipt or anything else: Alfred reads the text like a message, and always confirms before saving.
-    const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true });
-    const result = await handleProfileTurn(profile, { text: `📷 Screenshot\n${read.text}`.slice(0, LIMITS.maxUserTextChars), clientId }, deps);
+    const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true, picture: { mime, base64: bytes.toString("base64") } });
+    const result = await handleProfileTurn(profile, { text: screenshotBody(read.text).slice(0, LIMITS.maxUserTextChars), clientId }, deps);
     return Response.json({ ok: true, text: result.text, actionId: result.actionId ?? null, messages: (result.messages ?? []).map(present), ledgerChanged: result.ledgerChanged ?? true });
   } catch (error) {
     logError("chat_image", error);

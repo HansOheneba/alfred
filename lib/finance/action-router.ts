@@ -155,6 +155,8 @@ export type ActionContext = {
   confirmTransactions: "auto" | "always";
   /** The turn is text read from a screenshot, which could carry words someone else wrote. */
   fromScreenshot?: boolean;
+  /** The picture this turn's words were read from, for the model to look at on this turn only. */
+  picture?: { mime: string; base64: string } | null;
   /** What they wrote this turn, so a vague word asks only when it's their only clue. */
   said?: string;
   /** The browser the message came from: automated logging is set up from an iPhone. */

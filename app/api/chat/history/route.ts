@@ -14,6 +14,7 @@ export async function DELETE(request: Request): Promise<Response> {
   if (body instanceof Response) return body;
   try {
     await query(owner.settings.supabase, "delete from public.messages where owner_id = $1::uuid", [owner.profile.profileId]);
+    await query(owner.settings.supabase, "delete from public.chat_images where owner_id = $1::uuid", [owner.profile.profileId]);
     return Response.json({ ok: true });
   } catch (error) {
     logError("chat_clear", error);

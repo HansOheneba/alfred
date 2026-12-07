@@ -18,6 +18,8 @@ export type InterpretRequest = {
   /** Optional management adapters available for this owner/channel; availability is checked again by the server. */
   services?: string[];
   text: string;
+  /** The picture this turn's words were read from, for the model to look at on this turn only. */
+  picture?: { mime: string; base64: string } | null;
   timezone: string;
   currency: string;
   now: Date;
@@ -83,7 +85,7 @@ export async function interpretMessage(
   });
   const turnSettings = request.strong ? { ...settings, model: settings.strongModel } : settings;
   const userText = request.text.slice(0, LIMITS.maxUserTextChars);
-  const messages: ChatMessage[] = [{ role: "system", content: stable }, { role: "system", content: perTurn }, ...conversationTurns(request.history ?? []), { role: "user", content: userText }];
+  const messages: ChatMessage[] = [{ role: "system", content: stable }, { role: "system", content: perTurn }, ...conversationTurns(request.history ?? []), { role: "user", content: withPicture(userText, request.picture) }];
   let first = "";
   let words = "";
   const switching = turnSettings.model !== settings.model;
@@ -275,6 +277,15 @@ function thinkingFor(model: string): Anthropic.ThinkingConfigParam | undefined {
   if (model.startsWith("claude-sonnet-5-5")) return { type: "between_tools" };
   if (model.startsWith("claude-haiku")) return { type: "disabled" };
   return undefined;
+}
+
+/** Claude reads these picture types; anything else goes as words only. */
+const PICTURE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+/** The message with the picture its words came from, so the model sees it as the person did. */
+export function withPicture(text: string, picture: InterpretRequest["picture"]): ChatMessage["content"] {
+  if (!picture || !PICTURE_TYPES.includes(picture.mime)) return text;
+  return [{ type: "image_url", image_url: { url: `data:${picture.mime};base64,${picture.base64}` } }, { type: "text", text }];
 }
 
 /** Claude has no image_url parts: a data URL becomes a base64 image block. */

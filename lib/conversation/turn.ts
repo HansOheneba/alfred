@@ -263,6 +263,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   const request = (said: string): Parameters<typeof interpretWithContext>[0] => ({
     services: [ctx.bills && "bills", ctx.accountManagement && "accounts", ctx.preferences && "settings"].filter((value): value is string => Boolean(value)),
     text: said,
+    picture: ctx.picture ?? null,
     lookup,
     profile: ctx.profile,
     store: ctx.store,
