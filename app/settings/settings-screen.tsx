@@ -26,8 +26,8 @@ import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
 import "./settings-screen.css";
-import { CHECKIN_FREQUENCIES, flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
-import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
+import { SETTINGS_FREQUENCIES, flagsFor, frequencyOf, pickCheckinTime, type CheckinFrequency } from "@/lib/reminders/frequency";
+import { timeBounds } from "@/lib/reminders/slot-range";
 
 type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "account" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
 
@@ -1140,7 +1140,9 @@ export function NotificationsPage({ device, settings, budgetAlerts, newsEmails =
     const on = flagsFor(next);
     void change({ ...times, morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
   };
-  const active = CHECK_INS.filter((item) => flagsFor(frequency)[item.slot]);
+  // Once a day is whichever check-in is on, so its name and icon follow the time picked for it.
+  const active = CHECK_INS.filter((item) => times[item.enabled]);
+  const pickTime = (item: (typeof CHECK_INS)[number], value: string) => void change(pickCheckinTime(times, item.slot, value));
 
   return (
     <Page label="Notifications" onEscape={onBack}>
@@ -1156,19 +1158,19 @@ export function NotificationsPage({ device, settings, budgetAlerts, newsEmails =
       <div className={off ? "options off" : "options"} aria-disabled={off || undefined}>
         <section className="group" aria-label="Check-ins">
           <h2>Check-ins</h2>
-          <Radios label="Check-ins" value={frequency} options={CHECKIN_FREQUENCIES} disabled={off} onPick={pickFrequency} />
-          <ul className="card">
+          <Radios label="Check-ins" value={frequency} options={SETTINGS_FREQUENCIES} disabled={off} onPick={pickFrequency} />
+          {active.length ? <ul className="card">
             {active.map((item) => (
               <li key={item.key} className="row check-in">
                 <Glyph><Icon name={item.icon} /></Glyph>
                 <span className="label">{item.label}</span>
                 <label className="time">
                   <span>{clock(times[item.time])}</span>
-                  <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
+                  <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...(frequency === "three" ? timeBounds(item.slot) : {})} onChange={(event) => { if (event.target.value) pickTime(item, event.target.value); }} />
                 </label>
               </li>
             ))}
-          </ul>
+          </ul> : null}
         </section>
         <section className="group" aria-label="Alerts">
           <h2>Alerts</h2>

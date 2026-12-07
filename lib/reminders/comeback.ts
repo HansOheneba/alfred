@@ -184,6 +184,7 @@ export function freshStart(plan: CheckinPlan): CheckinPlan {
 /** Fewer check-ins means once a day, in the evening. Once a day already has nothing left to cut. */
 export function fewerCheckins(plan: CheckinPlan): { plan: CheckinPlan; text: string } {
   if (planFrequency(plan) === "three") return { plan: freshStart(plan), text: "Okay, I’ll only check in in the evening now." };
+  if (planFrequency(plan) === "off") return { plan, text: "Check-ins are off already." };
   return { plan, text: "You’re down to one check-in a day already, in the evening." };
 }
 

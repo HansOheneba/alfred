@@ -17,7 +17,7 @@ import { convertSavedMoney } from "@/lib/money/convert";
 import { flagsFor, frequencyOf } from "@/lib/reminders/frequency";
 import { minuteFits } from "@/lib/reminders/slot-range";
 
-const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
+const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4:59 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
 
 export type { PreferenceAction, PreferencePending } from "./preference-management-schema";
 export type PreferenceManagementStore = {
@@ -191,12 +191,16 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
         changes[key] = time;
       }
       const expected = await store.readReminders(ownerId);
-      // Check-ins come once a day or three times: turning the morning or afternoon one on means all three, turning one off the evening one alone.
+      // Check-ins come never, once a day or three times: turning the morning or afternoon one on means all three,
+      // turning one of three off leaves the evening one alone, and turning the only one off means none.
       if (changes.morningEnabled !== undefined || changes.commuteEnabled !== undefined || changes.eveningEnabled !== undefined) {
         const now = expected.values;
-        const on = flagsFor(changes.morningEnabled || changes.commuteEnabled ? "three"
-          : [changes.morningEnabled, changes.commuteEnabled, changes.eveningEnabled].includes(false) ? "once"
-          : frequencyOf({ morning: now.morningEnabled, commute: now.commuteEnabled, evening: now.eveningEnabled }));
+        const after = { morning: changes.morningEnabled ?? now.morningEnabled, commute: changes.commuteEnabled ?? now.commuteEnabled, evening: changes.eveningEnabled ?? now.eveningEnabled };
+        const was = frequencyOf({ morning: now.morningEnabled, commute: now.commuteEnabled, evening: now.eveningEnabled });
+        const turnedOff = [changes.morningEnabled, changes.commuteEnabled, changes.eveningEnabled].includes(false);
+        const on = changes.morningEnabled || changes.commuteEnabled ? flagsFor("three")
+          : turnedOff ? (was === "three" ? flagsFor("once") : after)
+          : was === "three" ? flagsFor("three") : flagsFor("once");
         Object.assign(changes, { morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
       }
       payload = { type: action.type, changes, expected, originUpdateId: String(ctx.updateId) };
