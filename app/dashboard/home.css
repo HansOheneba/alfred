@@ -70,6 +70,7 @@
 .alfred-home .recent .what small{font-size:12px;line-height:16px;color:var(--muted)}
 .alfred-home .recent .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-home .recent .amt.in{color:var(--income)}
+.alfred-home .recent .amt.out{color:var(--outgoing)}
 .alfred-home .recent .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .alfred-home .recent .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
 
@@ -241,6 +242,7 @@
   .alfred-home .recent-table .what b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
   .alfred-home .recent-table .amt{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
   .alfred-home .recent-table .amt.in{color:var(--income)}
+  .alfred-home .recent-table .amt.out{color:var(--outgoing)}
   .alfred-home .investments .card{flex-direction:row;align-items:flex-start;gap:32px;padding:20px}
   .alfred-home .investments .summary{flex:0 0 340px}
   .alfred-home .investments .holdings{flex:1}

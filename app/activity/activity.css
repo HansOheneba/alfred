@@ -54,7 +54,8 @@
 .alfred-activity .what mark{background:none;color:var(--accent)}
 .alfred-activity .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-activity .amt.in{color:var(--income)}
-.alfred-activity .amt.moved{color:var(--muted)}
+.alfred-activity .amt.out{color:var(--outgoing)}
+.alfred-activity .amt.moved{color:var(--transfer)}
 /* Home's "Not spending" label, on money put into Savings or Investment. */
 .alfred-activity .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .alfred-activity .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
@@ -109,7 +110,8 @@
 .alfred-activity .hero h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;overflow-wrap:anywhere}
 .alfred-activity .hero .amount{margin:0;font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums}
 .alfred-activity .hero .amount.in{color:var(--income)}
-.alfred-activity .hero .amount.moved{color:var(--muted)}
+.alfred-activity .hero .amount.out{color:var(--outgoing)}
+.alfred-activity .hero .amount.moved{color:var(--transfer)}
 .alfred-activity .hero .when{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
 .alfred-activity .list{padding:0;border-radius:20px;box-shadow:var(--card-shadow)}
 .alfred-activity .list li>*{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;box-sizing:border-box;font-size:14px;line-height:20px;letter-spacing:-.1px;text-align:left}
@@ -188,7 +190,8 @@
   .alfred-activity .trow :is(.c-cat,.c-date){font-size:14px;line-height:20px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .alfred-activity .trow .c-amt{font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
   .alfred-activity .trow .c-amt.in{color:var(--income)}
-  .alfred-activity .trow .c-amt.moved{color:var(--muted)}
+  .alfred-activity .trow .c-amt.out{color:var(--outgoing)}
+  .alfred-activity .trow .c-amt.moved{color:var(--transfer)}
   .alfred-activity .payments .none{display:flex;flex-direction:column;align-items:center;gap:20px;padding:48px 0}
   .alfred-activity .payments .none h3{margin:0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
   .alfred-activity .side{display:flex;flex-direction:column;gap:24px;flex:none;width:357px}

@@ -42,7 +42,8 @@ const TRANSFER_LOOK: CategoryLook = { tone: "invest", icon: "transfer" };
 const BETWEEN_ACCOUNTS = "Between accounts transfer";
 const lookOf = (categoryLook: ReturnType<typeof useCategoryLook>, row: ActivityRow) => row.type === "transfer" ? TRANSFER_LOOK : categoryLook(row.category, row.type);
 /** Income is green; a transfer is grey, as it's neither money in nor out. */
-const amountClass = (base: string, row: ActivityRow) => `${base}${row.type === "income" ? " in" : row.type === "transfer" ? " moved" : ""}`;
+/** Money in is green, money out red, a move between their own accounts blue; money put aside stays plain. */
+const amountClass = (base: string, row: ActivityRow) => `${base}${row.type === "income" ? " in" : row.type === "transfer" ? " moved" : isPutAside(row) ? "" : " out"}`;
 
 /** A payment row as it reads after a saved edit, so the list changes before it reloads. */
 export function editedRow(row: LedgerRow, changes: { transactionType?: string; amount: string; description?: string; category?: string; date?: string; paymentMethod?: string }): LedgerRow {

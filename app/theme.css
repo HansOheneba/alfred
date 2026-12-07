@@ -38,11 +38,12 @@
   --brand: #6941c6;
   --brand-soft: #f3effd;
 
-  /* Money: green only for money in and good states */
+  /* Money: green for money in and good states, red for money out, blue for moves between their own accounts */
   --income: #286d59; /* money in */
   --income-soft: #e9f3ef;
-  --outgoing: #ab4e43; /* money out */
+  --outgoing: #b3261e; /* money out */
   --outgoing-soft: #f9ecea;
+  --transfer: #2b5fb8; /* between their own accounts */
 
   /* Feedback: over budget is a true red */
   --danger: #c8231a; /* 5.7:1 on white */
@@ -95,8 +96,9 @@
 
   --income: #9ac9a8;
   --income-soft: #16231c;
-  --outgoing: #e7ac92;
+  --outgoing: #f28b82;
   --outgoing-soft: #2a1c18;
+  --transfer: #8ab4f8;
 
   --danger: #ff8a80;
   --danger-soft: #3a1c1a;
@@ -142,6 +144,7 @@
   --color-income-soft: var(--income-soft);
   --color-outgoing: var(--outgoing);
   --color-outgoing-soft: var(--outgoing-soft);
+  --color-transfer: var(--transfer);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
