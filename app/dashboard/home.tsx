@@ -7,8 +7,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AddPayment } from "@/app/components/add-payment";
 import { useCategoryLook } from "@/app/components/category-catalog";
 import { toneStyle, type CategoryTone } from "@/app/components/category-look";
-import { brief, money, signed, whole, wholeBrief } from "@/app/components/money-format";
-import { Figure } from "@/app/components/glow-card";
+import { brief, money, signed, whole } from "@/app/components/money-format";
+import { HalfFigure } from "@/app/components/glow-card";
 import { Icon } from "@/app/onboarding/parts";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { isPutAside } from "@/lib/finance/categories";
@@ -51,7 +51,7 @@ export type HomeProps = {
   /** This week's goal days, streak and badges; null when they've switched Milestones off. */
   milestones?: MilestonesHome | null;
   /** Spending on each day with any, "YYYY-MM-DD", for the bars under the month's figure. */
-  dayTotals?: { date: string; minor: number }[];
+  dayTotals?: { date: string; spent: number; income: number }[];
 };
 
 
@@ -63,19 +63,20 @@ const shift = (month: string, by: number) => {
 };
 const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
-const BAR_HEIGHT = 60;
+const BAR_HEIGHT = 26;
 
-/** One bar per day of the month: spent days scaled to the biggest, days still to come flat. */
-function dayBars(month: string, today: string, totals: { date: string; minor: number }[]) {
+/** One day of the month: money in rises above the line, money out drops below it. Each side is scaled to its own biggest day, so one payday doesn't flatten every day's spending. Days still to come stay flat. */
+function dayBars(month: string, today: string, totals: { date: string; spent: number; income: number }[]) {
   const [year, index] = month.split("-").map(Number);
   const count = new Date(Date.UTC(year, index, 0)).getUTCDate();
-  const spent = new Map(totals.filter((item) => item.date.startsWith(month)).map((item) => [Number(item.date.slice(8, 10)), item.minor]));
-  const most = Math.max(0, ...spent.values());
+  const byDay = new Map(totals.filter((item) => item.date.startsWith(month)).map((item) => [Number(item.date.slice(8, 10)), item]));
+  const most = { spent: Math.max(0, ...[...byDay.values()].map((item) => item.spent)), income: Math.max(0, ...[...byDay.values()].map((item) => item.income)) };
+  const height = (side: "spent" | "income", minor: number) => (minor > 0 ? Math.max(4, Math.round((minor / most[side]) * BAR_HEIGHT)) : 2);
   const now = today.slice(0, 7) === month ? Number(today.slice(8, 10)) : month < today.slice(0, 7) ? count + 1 : 0;
   return Array.from({ length: count }, (_, i) => {
     const day = i + 1;
-    const minor = spent.get(day) ?? 0;
-    return { day, future: day > now, today: day === now, height: most > 0 && minor > 0 ? Math.max(4, Math.round((minor / most) * BAR_HEIGHT)) : 3 };
+    const item = byDay.get(day);
+    return { day, future: day > now, today: day === now, in: height("income", item?.income ?? 0), out: height("spent", item?.spent ?? 0) };
   });
 }
 
@@ -141,13 +142,13 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
       {settingUp ? <SetUp name={name} steps={steps} currency={currency} /> : <section className="hero glow" aria-label={month === thisMonth ? "This month" : monthName(month)}>
         <div className="hero-main glow-main">
-          <span className="label">{month === thisMonth ? "Out this month" : `Out in ${MONTHS[Number(month.slice(5, 7)) - 1]}`}</span>
-          <Figure minor={totals.spent} currency={currency} />
-          <div className="chips">
-            {totals.income > 0 ? <span className="chip in"><i><Icon name="caret-up" /></i>{currency} {wholeBrief(totals.income)} in</span> : null}
+          <div className="in-out">
+            <div><span className="label"><i className="in"><Icon name="hand-coins" /></i>Came in</span><HalfFigure minor={totals.income} currency={currency} /></div>
+            <div><span className="label"><i className="out"><Icon name="receipt" /></i>Went out</span><HalfFigure minor={totals.spent} currency={currency} /></div>
           </div>
           <div className="days" aria-hidden="true">
-            {days.map((day) => <i key={day.day} className={day.future ? "future" : day.today ? "today" : undefined} style={day.future ? undefined : { height: `${day.height}px` }} />)}
+            <div className="up">{days.map((day) => <i key={day.day} className={day.future ? "future" : day.today ? "today" : undefined} style={day.future ? undefined : { height: `${day.in}px` }} />)}</div>
+            <div className="down">{days.map((day) => <i key={day.day} className={day.future ? "future" : day.today ? "today" : undefined} style={day.future ? undefined : { height: `${day.out}px` }} />)}</div>
           </div>
           <div className="axis" aria-hidden="true"><span>1 {SHORT[Number(month.slice(5, 7)) - 1]}</span><span>{days.length} {SHORT[Number(month.slice(5, 7)) - 1]}</span></div>
         </div>
