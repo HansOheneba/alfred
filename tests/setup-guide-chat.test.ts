@@ -220,7 +220,7 @@ describe("each step's card", () => {
   it("offer: Alfred's answer, the balance-text picture, Set it up for me and Set it up in Settings", () => {
     const html = card("offer", true, SETUP_OFFER);
     expect(html).toContain(SETUP_OFFER);
-    expect(html).toContain("Kofi Chop Bar");
+    expect(html).toContain("Chop Bar");
     expect(html).not.toContain(">Confirm<");
     expect(html).toContain(">Set it up for me</button>");
     expect(html).toMatch(/<a[^>]*href="\/onboarding\/texts"[^>]*>Set it up in Settings<\/a>/);

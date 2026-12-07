@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { REMINDER_STRENGTHS, type OnboardingAnswers } from "@/lib/onboarding/answers";
+import type { OnboardingAnswers } from "@/lib/onboarding/answers";
+import { flagsFor, type CheckinFrequency } from "@/lib/reminders/frequency";
 import { firstSpendHref, setupExamples } from "@/lib/web/home-setup";
 import { Bot, type BotMood } from "./bot";
 import { CurrencyPicker, NamePicker, wait, type CurrencyAnswer } from "./parts";
@@ -25,9 +26,9 @@ type NewLine = Line extends infer L ? (L extends Line ? Omit<L, "id"> : never) :
 type Answers = { name: string; currency: string };
 
 const START_SLOTS: Slot[] = [
-  { key: "morning", name: "Morning", time: "08:00", on: true },
-  { key: "afternoon", name: "Afternoon", time: "13:00", on: true },
-  { key: "evening", name: "Evening", time: "19:00", on: true },
+  { key: "morning", name: "Morning", time: "08:00" },
+  { key: "afternoon", name: "Afternoon", time: "13:00" },
+  { key: "evening", name: "Evening", time: "19:00" },
 ];
 /** Thrown into the chat script when the screen goes away, so it stops quietly. */
 class Stopped extends Error {}
@@ -67,7 +68,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   const [headLook, setHeadLook] = useState<{ x: number; y: number } | null>(null);
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [slots, setSlots] = useState(START_SLOTS);
-  const [level, setLevel] = useState(2);
+  const [frequency, setFrequency] = useState<CheckinFrequency>("three");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Only a phone that isn't already running Alfred from its home screen gets the steps.
@@ -143,12 +144,12 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
     if (!answers || saving) return;
     setSaving(true);
     setError("");
-    const slot = (key: Slot["key"]) => { const found = slots.find((item) => item.key === key)!; return { enabled: found.on, time: found.time }; };
+    const on = flagsFor(frequency);
+    const slot = (key: Slot["key"], enabled: boolean) => ({ enabled, time: slots.find((item) => item.key === key)!.time });
     const body: OnboardingAnswers = {
       preferredName: answers.name,
       currency: answers.currency,
-      checkIns: { morning: slot("morning"), afternoon: slot("afternoon"), evening: slot("evening") },
-      reminderStrength: REMINDER_STRENGTHS[level],
+      checkIns: { morning: slot("morning", on.morning), afternoon: slot("afternoon", on.commute), evening: slot("evening", on.evening) },
     };
     try {
       const response = await fetch("/api/onboarding", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -208,7 +209,7 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
         </section>
 
         <CheckinsScreen active={screen === "checkins"} name={name} slots={slots} onSlots={setSlots} onNext={() => go("reminders")} />
-        <RemindersScreen active={screen === "reminders"} level={level} onLevel={setLevel} saving={saving} error={error} onFinish={() => void finish()} />
+        <RemindersScreen active={screen === "reminders"} frequency={frequency} onFrequency={setFrequency} saving={saving} error={error} onFinish={() => void finish()} />
 
         {textsGuide ? <BalanceTextsScreens active={screen === "texts"} guide={textsGuide} start={textsStart} onDone={fromTexts} /> : null}
 

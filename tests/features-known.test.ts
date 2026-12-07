@@ -28,8 +28,8 @@ describe("Alfred knows the app's features", () => {
 
 describe("what the model reads for a Chat message with a card", () => {
   it("names the Milestones card, so \"What's this?\" has something to answer", () => {
-    expect(historyBody({ body: "1 of 3 days this week. Two more to reach your weekly goal.", milestone: { kind: "week", done: ["2026-12-05"], title: "1 of 3 days this week", sub: "Two more to reach your weekly goal.", chip: null } }))
-      .toBe("[Milestones card] 1 of 3 days this week. Two more to reach your weekly goal.");
+    expect(historyBody({ body: "1 of 7 days this week. Two more to reach your weekly goal.", milestone: { kind: "week", done: ["2026-12-05"], title: "1 of 7 days this week", sub: "Two more to reach your weekly goal.", chip: null } }))
+      .toBe("[Milestones card] 1 of 7 days this week. Two more to reach your weekly goal.");
   });
 
   it("adds what a card showed after the words", () => {

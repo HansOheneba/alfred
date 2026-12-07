@@ -21,32 +21,27 @@ import { useCustomCategories, useRefreshCategories } from "@/app/components/cate
 import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
 import type { CategoryRecord } from "@/lib/finance/types";
-import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { MAX_SCREENSHOTS, type FeedbackKind } from "@/lib/feedback/send";
 import { shrinkScreenshot } from "@/lib/feedback/shrink";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { HomeScreen } from "@/lib/web/home";
+import { ReminderPreview } from "@/app/components/reminder-preview";
 import "./settings-screen.css";
+import { CHECKIN_FREQUENCIES, flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
 import { fitTime, timeBounds } from "@/lib/reminders/slot-range";
 
-type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
+type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "account" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
 
 /** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
-
-export const STRENGTHS: { value: ReminderStrength; label: string; detail: string }[] = [
-  { value: "gentle", label: "Gentle", detail: "Once" },
-  { value: "persistent", label: "Persistent", detail: "Every 15 min" },
-  { value: "wont_let_go", label: "Won’t let go", detail: "Full screen" },
-];
 
 const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 
 const AUTOMATED_LOGGING_SETUP = "/onboarding/texts";
 
-const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Home" }];
+const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "Alfred" }, { value: "overview", label: "Dashboard" }];
 
-export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, strength: initialStrength, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, milestones: initialMilestones = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
+export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, milestones: initialMilestones = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
   initial: AccountSettings;
   /** iPhone only: where the Send to Alfred shortcut stands. Null hides the row. */
   automatedLogging?: AutomatedLogging | null;
@@ -54,7 +49,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   previewDevice?: boolean;
   email: string;
   hasPassword: boolean;
-  strength: ReminderStrength;
   budgetAlerts?: boolean;
   /** The team's news by email; off from Settings or the email's own stop link. */
   newsEmails?: boolean;
@@ -67,7 +61,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [settings, setSettings] = useState(initial);
   const [email, setEmail] = useState(initialEmail);
   const [hasPassword, setHasPassword] = useState(initialHasPassword);
-  const [strength, setStrength] = useState(initialStrength);
   const [home, setHome] = useState(initialHome);
   const [budgetAlerts, setBudgetAlerts] = useState(initialBudgetAlerts);
   const [newsEmails, setNewsEmails] = useState(initialNewsEmails);
@@ -147,14 +140,10 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
             </button>
           </form>
         </li>
-        <li>
-          <button type="button" className="row danger" onClick={() => setScreen("delete")}>
-            <Glyph><SettingsIcon name="trash" /></Glyph>
-            <span className="label">Delete my data</span>
-          </button>
-        </li>
+        <Row icon="user" label="Account" onClick={() => setScreen("account")} />
       </Group>
-      {screen === "delete" ? <DeleteDataPage onBack={close} /> : null}
+      {screen === "account" ? <AccountPage onBack={close} onDelete={() => setScreen("delete")} onClose={() => setScreen("close-account")} /> : null}
+      {screen === "delete" ? <DeleteDataPage onBack={() => setScreen("account")} /> : null}
       {logging && (screen === "automated-logging" || screen === "unlink" || screen === "turn-off") ? (
         <AutomatedLoggingPage logging={logging} timeZone={settings.timezone} onBack={close} onUnlink={() => setScreen("unlink")} onTurnOff={() => setScreen("turn-off")} />
       ) : null}
@@ -164,9 +153,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
       {screen === "whats-new" ? <WhatsNewPage onBack={close} /> : null}
 
       {screen === "profile" ? (
-        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} onCloseAccount={() => setScreen("close-account")} />
+        <ProfilePage name={name} focusName={nameFirst} email={email} hasPassword={hasPassword} onBack={close} onSave={(preferredName) => save({ preferredName })} onEmail={() => setScreen("email")} onPassword={() => setScreen("password")} />
       ) : null}
-      {screen === "close-account" ? <CloseAccountPage onBack={() => setScreen("profile")} /> : null}
+      {screen === "close-account" ? <CloseAccountPage onBack={() => setScreen("account")} /> : null}
       {screen === "email" ? <EmailPage current={email} onBack={() => setScreen("profile")} onChanged={(next) => { setEmail(next); setScreen("profile"); }} /> : null}
       {screen === "password" ? <PasswordPage adding={!hasPassword} email={email} onBack={() => setScreen("profile")} onSaved={() => { setHasPassword(true); setScreen("profile"); }} /> : null}
       {screen === "currency" ? (
@@ -177,11 +166,9 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
         <NotificationsPage
           device={device}
           settings={settings}
-          strength={strength}
           budgetAlerts={budgetAlerts}
           alertsError={alertsError}
           onBack={close}
-          onStrength={setStrength}
           onBudgetAlerts={() => void flip("budgetAlerts", !budgetAlerts, setBudgetAlerts)}
           newsEmails={newsEmails}
           onNewsEmails={() => void flip("newsEmails", !newsEmails, setNewsEmails)}
@@ -382,6 +369,19 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
         return problem;
       }}
     />
+  );
+}
+
+/** "Account": out of the way at the end of Settings, the two things that can't be taken back. */
+function AccountPage({ onBack, onDelete, onClose }: { onBack: () => void; onDelete: () => void; onClose: () => void }) {
+  return (
+    <Page label="Account" onEscape={onBack}>
+      <Top title="Account" onBack={onBack} />
+      <ul className="card">
+        <Line label="Delete my data" danger onClick={onDelete} />
+        <Line label="Close my account" danger onClick={onClose} />
+      </ul>
+    </Page>
   );
 }
 
@@ -664,7 +664,7 @@ function Problem({ text }: { text: string }) {
   return text ? <p className="problem" role="alert">{text}</p> : null;
 }
 
-function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword, onCloseAccount }: {
+function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword }: {
   name: string;
   /** Opened from "Add your name": the cursor starts in the name field. */
   focusName?: boolean;
@@ -674,7 +674,6 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
   onSave: (name: string) => Promise<string>;
   onEmail: () => void;
   onPassword: () => void;
-  onCloseAccount: () => void;
 }) {
   const [name, setName] = useState(savedName);
   const [busy, setBusy] = useState(false);
@@ -698,7 +697,6 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
       <div className="grow" />
       <Problem text={error} />
       <div className="foot">
-        <button type="button" className="close-account" onClick={onCloseAccount}>Close my account</button>
         <button type="button" className="btn cancel" onClick={onBack}>Cancel</button>
         <button
           type="button"
@@ -1074,7 +1072,7 @@ function ChoicePage<T extends string>({ title, value, options, onBack, onPick }:
   );
 }
 
-function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: { value: T; label: string; detail?: string; lead?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
+function Radios<T extends string>({ label, value, options, onPick, disabled = false }: { label: string; value: T; options: readonly { value: T; label: string; detail?: string; lead?: string }[]; onPick: (value: T) => void; disabled?: boolean }) {
   return (
     <ul className="card" role="radiogroup" aria-label={label}>
       {options.map((option) => (
@@ -1105,18 +1103,16 @@ function clock(time: string) {
 
 /**
  * "Notifications": one switch for whether this device can get anything, then
- * how hard reminders push, budget alerts and check-in times. With the device
+ * how often check-ins come and when, and budget alerts. With the device
  * switch off nothing can reach them, so the rest is greyed out and nothing
  * below shows as on.
  */
-export function NotificationsPage({ device, settings, strength, budgetAlerts, newsEmails = true, milestones = true, alertsError, onBack, onStrength, onBudgetAlerts, onNewsEmails = () => {}, onMilestones = () => {}, onSave }: {
+export function NotificationsPage({ device, settings, budgetAlerts, newsEmails = true, milestones = true, alertsError, onBack, onBudgetAlerts, onNewsEmails = () => {}, onMilestones = () => {}, onSave }: {
   device: DeviceNotifications;
   settings: AccountSettings;
-  strength: ReminderStrength;
   budgetAlerts: boolean;
   alertsError: string;
   onBack: () => void;
-  onStrength: (value: ReminderStrength) => void;
   onBudgetAlerts: () => void;
   newsEmails?: boolean;
   onNewsEmails?: () => void;
@@ -1140,17 +1136,12 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
     }
   };
 
-  const pickStrength = async (next: ReminderStrength) => {
-    const before = strength;
-    onStrength(next);
-    setError("");
-    const response = await fetch("/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ strength: next }) }).catch(() => null);
-    const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
-    if (!response?.ok || !reply?.ok) {
-      onStrength(before);
-      setError(reply?.text ?? "Couldn’t save");
-    }
+  const frequency = frequencyOf({ morning: times.morningEnabled, commute: times.commuteEnabled, evening: times.eveningEnabled });
+  const pickFrequency = (next: CheckinFrequency) => {
+    const on = flagsFor(next);
+    void change({ ...times, morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
   };
+  const active = CHECK_INS.filter((item) => flagsFor(frequency)[item.slot]);
 
   return (
     <Page label="Notifications" onEscape={onBack}>
@@ -1164,9 +1155,22 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
       {off && device.checked ? <p className="note">Turn on notifications to get reminders and budget alerts.</p> : null}
       <Problem text={device.error} />
       <div className={off ? "options off" : "options"} aria-disabled={off || undefined}>
-        <section className="group" aria-label="Reminder strength">
-          <h2>Reminder strength</h2>
-          <Radios label="Reminder strength" value={strength} options={STRENGTHS} disabled={off} onPick={(next) => void pickStrength(next)} />
+        <section className="group" aria-label="Check-ins">
+          <h2>Check-ins</h2>
+          <Radios label="Check-ins" value={frequency} options={CHECKIN_FREQUENCIES} disabled={off} onPick={pickFrequency} />
+          <div className="reminder-preview"><ReminderPreview /></div>
+          <ul className="card">
+            {active.map((item) => (
+              <li key={item.key} className="row check-in">
+                <Glyph><Icon name={item.icon} /></Glyph>
+                <span className="label">{item.label}</span>
+                <label className="time">
+                  <span>{clock(times[item.time])}</span>
+                  <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
+                </label>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="group" aria-label="Alerts">
           <h2>Alerts</h2>
@@ -1176,24 +1180,6 @@ export function NotificationsPage({ device, settings, strength, budgetAlerts, ne
               <span className="label" id="budget-alerts-label">Budget alerts</span>
               <button type="button" role="switch" aria-labelledby="budget-alerts-label" aria-checked={budgetAlerts && !off} disabled={off} className="switch-button" onClick={onBudgetAlerts}><span className="switch" aria-hidden="true" /></button>
             </li>
-          </ul>
-        </section>
-        <section className="group" aria-label="Check-ins">
-          <h2>Check-ins</h2>
-          <ul className="card">
-            {CHECK_INS.map((item) => (
-              <li key={item.key} className="row check-in">
-                <Glyph><Icon name={item.icon} /></Glyph>
-                <span className="when">
-                  <span className="label" id={`${item.key}-label`}>{item.label}</span>
-                  <label className="time">
-                    <span>{clock(times[item.time])}</span>
-                    <input type="time" aria-label={`${item.label} time`} disabled={off} value={times[item.time]} {...timeBounds(item.slot)} onChange={(event) => { if (event.target.value) void change({ ...times, [item.time]: fitTime(item.slot, event.target.value) }); }} />
-                  </label>
-                </span>
-                <button type="button" role="switch" aria-labelledby={`${item.key}-label`} aria-checked={times[item.enabled] && !off} disabled={off} className="switch-button" onClick={() => void change({ ...times, [item.enabled]: !times[item.enabled] })}><span className="switch" aria-hidden="true" /></button>
-              </li>
-            ))}
           </ul>
         </section>
       </div>

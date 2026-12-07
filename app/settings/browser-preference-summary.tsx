@@ -2,7 +2,7 @@ import type { BrowserPreferenceChange, BrowserPreferencePlan, BrowserPreferenceR
 import { plainImportMessage } from "@/app/settings/portability-copy";
 
 const fieldLabels = { appearance: "Appearance", privacy: "Amounts on screen", home: "Start screen" };
-const valueLabels: Record<string, string> = { light: "Light", dark: "Dark", visible: "Show amounts", masked: "Hide amounts", chat: "Alfred", overview: "Home" };
+const valueLabels: Record<string, string> = { light: "Light", dark: "Dark", visible: "Show amounts", masked: "Hide amounts", chat: "Alfred", overview: "Dashboard" };
 
 function Changes({ changes }: { changes: BrowserPreferenceChange[] }) {
   if (!changes.length) return <p className="text-xs text-muted">No device preference changes.</p>;

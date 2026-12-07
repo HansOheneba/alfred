@@ -26,14 +26,14 @@ beforeEach(() => {
   mocks.skip.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
   mocks.later.mockResolvedValue({ date: "2026-11-19", later: ["commute", "evening"] });
   mocks.log = new MemoryMessageLog();
-  mocks.plan.mockResolvedValue({ strength: "persistent", slots: [
-    { slot: "morning", enabled: true, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
+  mocks.plan.mockResolvedValue({ slots: [
+    { slot: "morning", enabled: true, minute: 480 }, { slot: "commute", enabled: true, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
   ] });
 });
 
 describe("/api/checkins", () => {
   it("returns the unanswered check-in, privately", async () => {
-    const pending = { slot: "evening", name: "Evening check-in", time: "7:00 PM", text: "Evening check-in. How did today go?", strength: "wont_let_go" };
+    const pending = { slot: "evening", name: "Evening check-in", time: "7:00 PM", text: "Evening check-in. How did today go?", stats: { loggedToday: null, daysCheckedIn: 3, usual: [] } };
     mocks.pending.mockResolvedValueOnce(pending);
     const response = await GET();
     expect(await response.json()).toEqual({ ok: true, pending });
@@ -68,9 +68,9 @@ describe("/api/checkins", () => {
     ]);
   });
 
-  it("cuts down to the evening check-in on \"Fewer check-ins\" and says so in chat", async () => {
+  it("moves to once a day, in the evening, on \"Fewer check-ins\" and says so in chat", async () => {
     expect((await POST(post({ answer: "fewer" }))).status).toBe(200);
-    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { strength: "persistent", slots: [
+    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { slots: [
       { slot: "morning", enabled: false, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
     ] });
     expect((await mocks.log.listRecent(user.id, 10)).map((message) => [message.role, message.body])).toEqual([["assistant", "Okay, I’ll only check in in the evening now."]]);
@@ -81,9 +81,9 @@ describe("/api/checkins", () => {
     expect(mocks.resume).toHaveBeenCalledWith({}, user.id, expect.any(Date));
   });
 
-  it("starts fresh tomorrow on \"Yes, start Monday\": one gentle evening check-in, none more tonight", async () => {
+  it("starts fresh tomorrow on \"Yes, start Monday\": once a day in the evening, none more tonight", async () => {
     expect((await POST(post({ answer: "fresh" }))).status).toBe(200);
-    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { strength: "gentle", slots: [
+    expect(mocks.savePlan).toHaveBeenCalledWith({}, user.id, { slots: [
       { slot: "morning", enabled: false, minute: 480 }, { slot: "commute", enabled: false, minute: 780 }, { slot: "evening", enabled: true, minute: 1200 },
     ] });
     expect(mocks.skip).toHaveBeenCalledWith({}, user.id, expect.any(Date));

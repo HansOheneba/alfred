@@ -35,9 +35,9 @@ describe("Milestones storage", () => {
   afterAll(async () => { await db?.close(); });
 
   it("stamps a day once, and only the first check-in of the day brings a card", async () => {
-    expect(await stampToday(settings, OWNER, TZ, day("2026-11-16"), "log")).toMatchObject({ kind: "week", title: "1 of 3 days this week" });
+    expect(await stampToday(settings, OWNER, TZ, day("2026-11-16"), "log")).toMatchObject({ kind: "week", title: "1 of 7 days this week" });
     expect(await stampToday(settings, OWNER, TZ, day("2026-11-16"), "nothing")).toBeNull();
-    expect(await stampToday(settings, OWNER, TZ, day("2026-11-17"), "nothing")).toMatchObject({ title: "2 of 3 days this week" });
+    expect(await stampToday(settings, OWNER, TZ, day("2026-11-17"), "nothing")).toMatchObject({ title: "2 of 7 days this week" });
     expect(await stampToday(settings, OWNER, TZ, day("2026-11-18"), "looks_right")).toMatchObject({ kind: "goal", badge: "first_week" });
     expect((await loadMilestones(settings, OWNER, TZ, day("2026-11-18")))?.goalReached).toBe(true);
   });
@@ -56,7 +56,7 @@ describe("Milestones storage", () => {
     await checkInToday(settings, { ownerId: OWNER, timezone: TZ, now: day("2026-11-16"), source: "log", log });
     const posted = await log.listRecent(OWNER, 10);
     expect(posted).toHaveLength(1);
-    expect(posted[0]).toMatchObject({ role: "assistant", intent: "milestone:week", milestone: { title: "1 of 3 days this week" } });
+    expect(posted[0]).toMatchObject({ role: "assistant", intent: "milestone:week", milestone: { title: "1 of 7 days this week" } });
   });
 
   it("lists only today's payments logged from bank texts", async () => {

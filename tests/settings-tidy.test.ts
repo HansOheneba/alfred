@@ -21,7 +21,7 @@ const account = (change: Partial<AccountSettings> = {}): AccountSettings => ({
 } as AccountSettings);
 
 const screen = (change: Partial<AccountSettings> = {}, extra: Record<string, unknown> = {}) =>
-  renderToStaticMarkup(createElement(SettingsScreen, { initial: account(change), email: "ama@example.com", hasPassword: true, strength: "gentle", home: "chat", ...extra }));
+  renderToStaticMarkup(createElement(SettingsScreen, { initial: account(change), email: "ama@example.com", hasPassword: true, home: "chat", ...extra }));
 
 describe("the name step in onboarding", () => {
   it("prefills a Google sign-up's first name", () => {
@@ -37,7 +37,7 @@ describe("the name step in onboarding", () => {
   });
 
   it("requires a name: no empty skip, and none left out", () => {
-    const base = { incomeBracket: "2k_5k", incomeAmount: null, moneyPlaces: ["cash"], investChoice: "no", budgets: [], checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: true, time: "19:00" } }, reminderStrength: "gentle" };
+    const base = { incomeBracket: "2k_5k", incomeAmount: null, moneyPlaces: ["cash"], investChoice: "no", budgets: [], checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: true, time: "19:00" } } };
     expect(onboardingAnswersSchema.parse({ ...base, preferredName: " Mitch " }).preferredName).toBe("Mitch");
     expect(onboardingAnswersSchema.safeParse({ ...base, preferredName: "" }).success).toBe(false);
     expect(onboardingAnswersSchema.safeParse({ ...base, preferredName: "   " }).success).toBe(false);
@@ -77,10 +77,10 @@ describe("the Settings rows", () => {
     expect(html).not.toContain("Open to");
   });
 
-  it("keeps Log out neutral and only Delete my data red", () => {
+  it("keeps the Settings list free of red rows", () => {
     const html = screen();
     expect(html).toMatch(/<button type="submit" class="row">/);
-    expect(html).toContain('class="row danger"');
+    expect(html).not.toContain("danger");
     expect(html).not.toContain("tile-lg");
   });
 
@@ -101,8 +101,8 @@ describe("notifications", () => {
 
   const page = (on: boolean, budgetAlerts = true) => renderToStaticMarkup(createElement(NotificationsPage, {
     device: { on, checked: true, busy: false, error: "", toggle: vi.fn() },
-    settings: account(), strength: "persistent", budgetAlerts, alertsError: "",
-    onBack: vi.fn(), onStrength: vi.fn(), onBudgetAlerts: vi.fn(), onSave: vi.fn(),
+    settings: account(), budgetAlerts, alertsError: "",
+    onBack: vi.fn(), onBudgetAlerts: vi.fn(), onSave: vi.fn(),
   }));
   const switchFor = (html: string, label: string) => html.match(new RegExp(`<button[^>]*aria-labelledby="${label}"[^>]*>`))?.[0] ?? "";
 
@@ -112,8 +112,9 @@ describe("notifications", () => {
     expect(html).toContain("Turn on notifications to get reminders and budget alerts.");
     expect(html).toContain('class="options off"');
     expect(switchFor(html, "device-notifications-label")).not.toContain("disabled");
-    for (const label of ["budget-alerts-label", "morning-label", "afternoon-label", "evening-label"]) expect(switchFor(html, label)).toContain("disabled");
-    expect(html.match(/role="radio"[^>]*disabled/g)).toHaveLength(3);
+    expect(switchFor(html, "budget-alerts-label")).toContain("disabled");
+    expect(html.match(/role="radio"[^>]*disabled/g)).toHaveLength(2);
+    expect(html.match(/type="time"[^>]*disabled/g)).toHaveLength(3);
   });
 
   it("never shows budget alerts on while nothing can reach the device", () => {
@@ -147,5 +148,37 @@ describe("Automated logging in Settings", () => {
 
   it("other devices don't get it", () => {
     expect(screen()).not.toContain("Automated logging");
+  });
+});
+
+describe("Check-ins in Settings › Notifications", () => {
+  const page = (change: Partial<AccountSettings>) => renderToStaticMarkup(createElement(NotificationsPage, {
+    device: { on: true, checked: true, busy: false, error: "", toggle: async () => {} },
+    settings: account(change), budgetAlerts: true, alertsError: "",
+    onBack: () => {}, onBudgetAlerts: () => {}, onSave: async () => "",
+  }));
+  const radios = (html: string) => [...html.matchAll(/role="radio" aria-checked="(true|false)"[^>]*>.*?<span class="label">([^<]+)<\/span>/g)].map((match) => [match[2], match[1]]);
+  const rows = (html: string) => [...html.matchAll(/<li class="row check-in">.*?<span class="label">([^<]+)<\/span>.*?<span>([^<]+)<\/span>/g)].map((match) => [match[1], match[2]]);
+
+  it("is one group: two choices, the picture, then a time for each check-in that comes", () => {
+    const html = page({});
+    expect(html.match(/<h2>Check-ins<\/h2>/g)).toHaveLength(1);
+    expect(html).not.toContain("Reminder strength");
+    expect(radios(html)).toEqual([["Once a day", "false"], ["Three times a day", "true"]]);
+    expect(html).toContain('class="lockprev"');
+    expect(rows(html)).toEqual([["Morning", "8:00 AM"], ["Afternoon", "1:00 PM"], ["Evening", "7:00 PM"]]);
+    expect(html.indexOf("Three times a day")).toBeLessThan(html.indexOf("lockprev"));
+    expect(html.indexOf("lockprev")).toBeLessThan(html.indexOf('class="row check-in"'));
+  });
+
+  it("shows only the evening check-in once a day, with no switches on the rows", () => {
+    const html = page({ morningEnabled: false, commuteEnabled: false, eveningEnabled: true, eveningTime: "20:30" });
+    expect(radios(html)).toEqual([["Once a day", "true"], ["Three times a day", "false"]]);
+    expect(rows(html)).toEqual([["Evening", "8:30 PM"]]);
+    expect(html).not.toMatch(/check-in"[^>]*>(?:(?!<\/li>).)*role="switch"/);
+  });
+
+  it("reads any other mix as once a day", () => {
+    expect(radios(page({ morningEnabled: true, commuteEnabled: false, eveningEnabled: true }))[0]).toEqual(["Once a day", "true"]);
   });
 });

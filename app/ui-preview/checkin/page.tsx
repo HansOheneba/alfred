@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CheckinScreen, type Pending } from "@/app/components/checkin-takeover";
 
 const pending: Pending = {
-  slot: "evening", name: "Evening check-in", time: "8:00 PM", text: "Ama, evening check-in. How did today go?", strength: "wont_let_go",
+  slot: "evening", name: "Evening check-in", time: "8:00 PM", text: "Ama, evening check-in. How did today go?",
   stats: {
     loggedToday: null,
     daysCheckedIn: 23,

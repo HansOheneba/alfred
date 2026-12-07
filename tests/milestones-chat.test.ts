@@ -9,7 +9,7 @@ import { saysNothingToday } from "@/lib/reminders/checkin-chat";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { NOW, profile, settings } from "./helpers";
 
-const NOTE: MilestoneNote = { kind: "week", done: ["2026-10-11"], title: "1 of 3 days this week", sub: "Two more to reach your weekly goal.", chip: null };
+const NOTE: MilestoneNote = { kind: "week", done: ["2026-10-11"], title: "1 of 7 days this week", sub: "Two more to reach your weekly goal.", chip: null };
 
 function deps(interpret: StudioDeps["interpret"]) {
   const base = settings({ authorizedUserIds: [42] });
@@ -71,6 +71,24 @@ describe("Milestones in chat", () => {
     expect(checkIn).toHaveBeenCalledWith(expect.any(String), expect.any(String), NOW, "nothing");
     expect(reply.text).toMatch(/nothing today/i);
     expect(reply.messages?.at(-1)).toMatchObject({ intent: "milestone:week", milestone: NOTE });
+  });
+
+  it("reads \"Nothing.\" as the answer to Alfred's own question, not as nothing to log today", async () => {
+    const interpret = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Okay, I won't log the GH₵2,000." }));
+    const { built, checkIn, messages } = deps(interpret);
+    await messages.append({ ownerId: profile().profileId, role: "user", channel: "web", body: "Spent 2000", clientId: "turn-spent-0001" });
+    await messages.append({ ownerId: profile().profileId, role: "assistant", channel: "web", body: "What was the GH₵2,000 for?", clientId: "turn-spent-0001" });
+    const reply = await handleProfileTurn(profile(), { text: "Nothing.", clientId: "turn-nothing-002" }, built);
+    expect(checkIn).not.toHaveBeenCalled();
+    expect(interpret).toHaveBeenCalled();
+    expect(reply.text).not.toMatch(/nothing today/i);
+  });
+
+  it("still counts \"Nothing\" after a check-in reminder", async () => {
+    const { built, checkIn, messages } = deps(lunch);
+    await messages.append({ ownerId: profile().profileId, role: "assistant", channel: "web", body: "Should I still check in this afternoon?", clientId: "checkin_ask", intent: "checkin:ask" });
+    await handleProfileTurn(profile(), { text: "nothing", clientId: "turn-nothing-003" }, built);
+    expect(checkIn).toHaveBeenCalled();
   });
 
   it("knows the ways people say there's nothing today, and nothing else", () => {

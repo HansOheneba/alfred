@@ -4,7 +4,7 @@
 .alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
 .alfred-onboarding button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .alfred-onboarding button:focus-visible,.alfred-onboarding input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-:is(.alfred-onboarding,.bt-picture) svg.i{width:1em;height:1em;display:block;flex:none}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) svg.i{width:1em;height:1em;display:block;flex:none}
 
 
 .alfred-onboarding .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:scale(1.04);
@@ -14,20 +14,20 @@
 .alfred-onboarding .pad-top{height:calc(env(safe-area-inset-top,0px) + 12px);flex:none}
 
 /* ---------- Alfred ---------- */
-:is(.alfred-onboarding,.bt-picture) .alfred{--look:0;--lookY:0;--open:1;width:var(--s);height:var(--s);position:relative;flex:none}
-:is(.alfred-onboarding,.bt-picture) .alfred .head{position:absolute;inset:0;transform:translate(calc(var(--look)*2.6%),calc(var(--lookY)*1.4%)) rotate(calc(var(--look)*5deg));transition:transform .9s var(--spring)}
-:is(.alfred-onboarding,.bt-picture) .alfred img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
-:is(.alfred-onboarding,.bt-picture) .alfred .eye{position:absolute;width:5.86%;height:13.7%;top:43.7%;border-radius:999px;
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred{--look:0;--lookY:0;--open:1;width:var(--s);height:var(--s);position:relative;flex:none}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .head{position:absolute;inset:0;transform:translate(calc(var(--look)*2.6%),calc(var(--lookY)*1.4%)) rotate(calc(var(--look)*5deg));transition:transform .9s var(--spring)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .eye{position:absolute;width:5.86%;height:13.7%;top:43.7%;border-radius:999px;
   background:radial-gradient(circle at 50% 35%,#fff3ff 0 18%,#d6a8ff 48%,#a45cff 100%);
   box-shadow:0 0 calc(var(--s)*.03) #c08bff,0 0 calc(var(--s)*.09) rgba(150,80,255,.55);
   transform:translate(calc(var(--look)*var(--s)*.05),calc(var(--lookY)*var(--s)*.025)) scaleY(var(--open));
   transition:transform .55s var(--spring),height .35s var(--spring),top .35s var(--spring),border-radius .35s}
-:is(.alfred-onboarding,.bt-picture) .alfred .eye.l{left:41.6%}:is(.alfred-onboarding,.bt-picture) .alfred .eye.r{left:68.3%}
-:is(.alfred-onboarding,.bt-picture) .alfred.blink{--open:.08}:is(.alfred-onboarding,.bt-picture) .alfred.blink .eye{transition:transform .07s linear}
-:is(.alfred-onboarding,.bt-picture) .alfred.happy .eye{height:6.4%;top:48%;border-radius:999px 999px 30% 30%}
-:is(.alfred-onboarding,.bt-picture) .alfred.think{--lookY:-1}
-:is(.alfred-onboarding,.bt-picture) .alfred .shadow{position:absolute;left:18%;right:18%;bottom:-9%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,10,60,.28),transparent);filter:blur(2px);animation:ob-shadow 4.5s ease-in-out infinite}
-:is(.alfred-onboarding,.bt-picture) .alfred.float .head{animation:ob-bob 4.5s ease-in-out infinite}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .eye.l{left:41.6%}:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .eye.r{left:68.3%}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred.blink{--open:.08}:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred.blink .eye{transition:transform .07s linear}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred.happy .eye{height:6.4%;top:48%;border-radius:999px 999px 30% 30%}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred.think{--lookY:-1}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .shadow{position:absolute;left:18%;right:18%;bottom:-9%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,10,60,.28),transparent);filter:blur(2px);animation:ob-shadow 4.5s ease-in-out infinite}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred.float .head{animation:ob-bob 4.5s ease-in-out infinite}
 @keyframes ob-bob{50%{translate:0 -4.5%}}
 @keyframes ob-shadow{50%{transform:scale(.82);opacity:.7}}
 
@@ -104,7 +104,7 @@
 .alfred-onboarding .choice:hover{background:var(--surface-2)}
 .alfred-onboarding .choice:active{transform:scale(.985)}
 @keyframes ob-rise{to{opacity:1;transform:none}}
-:is(.alfred-onboarding,.bt-picture) .tile{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;color:var(--fg);background:var(--bgc);transition:transform .4s var(--spring);line-height:32px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .tile{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;color:var(--fg);background:var(--bgc);transition:transform .4s var(--spring);line-height:32px}
 .alfred-onboarding .choice .txt{flex:1;min-width:0}
 .alfred-onboarding .choice .l{font-size:16px;font-weight:500;line-height:24px}
 .alfred-onboarding .choice .s{font-size:12px;color:var(--muted);line-height:16px;margin-top:1px}
@@ -251,11 +251,6 @@
 .alfred-onboarding .trow input[type=time]{border:0;background:var(--surface-2);border-radius:12px;height:36px;padding:0 8px;font:600 14px var(--font-sans);color:var(--ink);width:96px;flex:none;text-align:center;line-height:20px}
 .alfred-onboarding .trow input[type=time]::-webkit-calendar-picker-indicator{display:none}
 .alfred-onboarding .hint{font-size:12px;color:var(--muted);margin:2px 6px 0;line-height:16px}
-.alfred-onboarding .tog{width:52px;height:32px;border-radius:99px;background:var(--line-strong);position:relative;flex:none;transition:background .3s}
-.alfred-onboarding .tog::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .45s var(--spring)}
-.alfred-onboarding .tog[aria-checked="true"]{background:var(--accent)}
-.alfred-onboarding .tog[aria-checked="true"]::after{transform:translateX(20px)}
-.alfred-onboarding .trow.offrow .tile,.alfred-onboarding .trow.offrow .n,.alfred-onboarding .trow.offrow input{opacity:.4}
 .alfred-onboarding .addtime{display:flex;align-items:center;gap:8px;color:var(--accent);font-weight:600;padding:14px 6px;font-size:16px;line-height:24px}
 .alfred-onboarding .addtime svg{font-size:24px;line-height:32px}
 .alfred-onboarding .checkins .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
@@ -264,26 +259,19 @@
 /* ---------- Reminders ---------- */
 .alfred-onboarding .reminders .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
 .alfred-onboarding .reminders h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px;text-wrap:balance}
-.alfred-onboarding .lockprev{position:relative;height:250px;border-radius:24px;background:var(--hero);color:#fff;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-top:18px}
-.alfred-onboarding .lockprev .day{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
-.alfred-onboarding .lockprev .clock{font:700 52px/58px var(--font-sans);letter-spacing:-.02em}
-.alfred-onboarding .lp-stack{position:relative;width:calc(100% - 28px);margin-top:14px;transition:opacity .35s var(--out),transform .5s var(--spring)}
-.alfred-onboarding .lp-n{position:relative;z-index:2;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.95);color:#1d1c27;box-shadow:0 1px 2px rgba(28,26,43,.06),0 8px 20px -10px rgba(28,26,43,.14)}
-.alfred-onboarding .lp-n .t{font-size:12px;font-weight:600;display:flex;justify-content:space-between;line-height:16px}
-.alfred-onboarding .lp-n .t span{font-weight:400;color:#5e5870}
-.alfred-onboarding .lp-n .b{font-size:14px;line-height:20px}
-.alfred-onboarding .lp-slab{height:10px;margin:0 auto;border-radius:0 0 14px 14px;background:rgba(255,255,255,.7);transition:opacity .35s,transform .45s var(--spring);transform-origin:top}
-.alfred-onboarding .lp-slab.s1{width:92%}.alfred-onboarding .lp-slab.s2{width:84%;opacity:.45}
-.alfred-onboarding .lockprev.lv0 .lp-slab{opacity:0;transform:scaleY(0)}
-.alfred-onboarding .lp-more{text-align:center;font-size:12px;opacity:.75;margin-top:8px;transition:opacity .3s;line-height:16px}
-.alfred-onboarding .lockprev.lv0 .lp-more{opacity:0}
-.alfred-onboarding .lp-full{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--hero);opacity:0;transform:scale(1.06);transition:opacity .4s var(--out),transform .5s var(--out);pointer-events:none}
-.alfred-onboarding .lp-full .k{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
-.alfred-onboarding .lp-full .clock{font:700 40px/46px var(--font-sans)}
-.alfred-onboarding .lp-full .go{margin-top:4px;padding:10px 26px;border-radius:99px;background:#fff;color:var(--hero);font-weight:700;font-size:15px;line-height:20px}
-.alfred-onboarding .lockprev.lv2 .lp-full{opacity:1;transform:none}
-.alfred-onboarding .lp-full{z-index:5}
-.alfred-onboarding .lockprev.lv2 .lp-stack{opacity:0;transform:translateY(20px)}
+:is(.alfred-onboarding,.reminder-preview) .lockprev{position:relative;height:250px;border-radius:24px;background:var(--hero);color:#fff;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-top:18px}
+:is(.alfred-onboarding,.reminder-preview) .lockprev .day{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
+:is(.alfred-onboarding,.reminder-preview) .lockprev .clock{font:700 52px/58px var(--font-sans);letter-spacing:-.02em}
+:is(.alfred-onboarding,.reminder-preview) .lp-stack{position:relative;width:calc(100% - 28px);margin-top:14px;transition:opacity .35s var(--out),transform .5s var(--spring)}
+:is(.alfred-onboarding,.reminder-preview) .lp-n{position:relative;z-index:2;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:rgba(255,255,255,.95);color:#1d1c27;box-shadow:0 1px 2px rgba(28,26,43,.06),0 8px 20px -10px rgba(28,26,43,.14)}
+:is(.alfred-onboarding,.reminder-preview) .lp-n .t{font-size:12px;font-weight:600;display:flex;justify-content:space-between;line-height:16px}
+:is(.alfred-onboarding,.reminder-preview) .lp-n .t span{font-weight:400;color:#5e5870}
+:is(.alfred-onboarding,.reminder-preview) .lp-n .b{font-size:14px;line-height:20px}
+:is(.alfred-onboarding,.reminder-preview) .lp-full{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--hero);opacity:0;transform:scale(1.06);transition:opacity .4s var(--out),transform .5s var(--out);pointer-events:none}
+:is(.alfred-onboarding,.reminder-preview) .lp-full .k{font-size:13px;font-weight:600;opacity:.75;line-height:18px}
+:is(.alfred-onboarding,.reminder-preview) .lp-full .clock{font:700 40px/46px var(--font-sans)}
+:is(.alfred-onboarding,.reminder-preview) .lp-full .go{margin-top:4px;padding:10px 26px;border-radius:99px;background:#fff;color:var(--hero);font-weight:700;font-size:15px;line-height:20px}
+:is(.alfred-onboarding,.reminder-preview) .lp-full{z-index:5}
 .alfred-onboarding .levels{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:4px 14px}
 .alfred-onboarding .lvl{width:100%;display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line);text-align:left}
 .alfred-onboarding .lvl:first-child{border-top:0}
@@ -292,7 +280,6 @@
 .alfred-onboarding .lvl.on .dot::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--accent-ink);animation:ob-tick .35s var(--spring)}
 .alfred-onboarding .lvl .n{flex:1;font-weight:600;font-size:16px;line-height:24px}
 .alfred-onboarding .lvl.on .n{color:var(--accent)}
-.alfred-onboarding .lvl .v{color:var(--muted);font-size:14px;line-height:20px}
 .alfred-onboarding .reminders .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
 .alfred-onboarding .reminders .actions .btn{width:100%}
 
@@ -464,9 +451,9 @@
 .alfred-onboarding .bt .btn{height:44px;width:100%;padding:0 16px 0 12px;font-size:14px;font-weight:500;line-height:20px;letter-spacing:-.1px}
 .alfred-onboarding .bt .btn.secondary{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
 .alfred-onboarding .bt .err{margin:0}
-:is(.alfred-onboarding,.bt-picture) .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-:is(.alfred-onboarding,.bt-picture) .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
-:is(.alfred-onboarding,.bt-picture) .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-text b{font-size:16px;font-weight:600;line-height:19px;color:var(--ink)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-text small{font-size:13px;line-height:16px;color:var(--muted)}
 .alfred-onboarding .bt-list{list-style:none;margin:0;padding:6px 16px;background:var(--surface);border:1px solid var(--line);border-radius:24px}
 .alfred-onboarding .bt-row{display:flex;align-items:center;gap:12px;padding:12px 0}
 .alfred-onboarding .bt-row + .bt-row{border-top:1px solid var(--line)}
@@ -477,43 +464,43 @@
 .alfred-onboarding .bt-row[data-state="done"] .bt-num{background:var(--income-soft);color:var(--income);font-size:16px}
 .alfred-onboarding .bt-value{flex:none;font-size:15px;line-height:18px;color:var(--muted)}
 .alfred-onboarding .bt .bt-body{margin:0;font-size:16px;line-height:22px;letter-spacing:-.1px;color:var(--muted)}
-:is(.alfred-onboarding,.bt-picture) .bt-app{flex:none;width:72px;height:72px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--hero)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-app{flex:none;width:72px;height:72px;border-radius:18px;display:grid;place-items:center;position:relative;background:var(--hero)}
 .alfred-onboarding .bt .bt-preview{gap:4px;padding:10px 20px}
 .alfred-onboarding .bt-trust{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:20px;letter-spacing:-.1px}
 .alfred-onboarding .bt-trust .bt-text b{line-height:24px}
 .alfred-onboarding .bt-trust .bt-text small{font-size:14px;line-height:20px}
 .alfred-onboarding .bt-lock{flex:none;width:36px;height:36px;border-radius:999px;display:grid;place-items:center;font-size:20px;background:var(--accent-soft);color:var(--accent)}
-:is(.alfred-onboarding,.bt-picture) .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
-:is(.alfred-onboarding,.bt-picture) .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
-:is(.alfred-onboarding,.bt-picture) .bt-hero{border-radius:24px;background:var(--hero)}
-:is(.alfred-onboarding,.bt-picture) .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
-:is(.alfred-onboarding,.bt-picture) .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
-:is(.alfred-onboarding,.bt-picture) .bt-sms b{font-size:12px;font-weight:600;line-height:14px;color:var(--hero-muted)}
-:is(.alfred-onboarding,.bt-picture) .bt-sms span{font-size:14px;line-height:19px;color:var(--hero-ink)}
-:is(.alfred-onboarding,.bt-picture) .bt-down{font-size:22px;color:var(--hero-muted)}
-:is(.alfred-onboarding,.bt-picture) .bt-card{align-self:stretch;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
-:is(.alfred-onboarding,.bt-picture) .bt-card-top{display:flex;align-items:center;gap:12px}
-:is(.alfred-onboarding,.bt-picture) .bt-card .tile{border-radius:12px;font-size:20px;line-height:20px}
-:is(.alfred-onboarding,.bt-picture) .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-sheet{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;border-radius:24px;background:var(--surface-2)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-sheet b{font-size:20px;font-weight:700;line-height:24px;color:var(--ink)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-hero{border-radius:24px;background:var(--hero)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-preview{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-sms{align-self:stretch;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:18px;background:var(--hero-chip)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-sms b{font-size:12px;font-weight:600;line-height:14px;color:var(--hero-muted)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-sms span{font-size:14px;line-height:19px;color:var(--hero-ink)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-down{font-size:22px;color:var(--hero-muted)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-card{align-self:stretch;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-card-top{display:flex;align-items:center;gap:12px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-card .tile{border-radius:12px;font-size:20px;line-height:20px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
 .alfred-onboarding .bt-card-buttons{display:flex;gap:10px}
 .alfred-onboarding .bt-card-buttons .btn{flex:1;min-width:0}
 /* Make it automatic: the video, then one Shortcuts action per screen. Drawings come in a light and a dark version. */
-:is(.alfred-onboarding,.bt-picture) .bt-dark,:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture) .bt-light{display:none}
-:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture) .bt-dark{display:block}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-dark,:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-light{display:none}
+:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-dark{display:block}
 /* The video under "Turn on the automation": a phone in a card with Play on it, and the place in the video under it. */
-:is(.alfred-onboarding,.bt-picture) .bt-player{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding:17px 16px 18px;border-radius:28px;background:var(--surface);border:1px solid var(--line)}
-:is(.alfred-onboarding,.bt-picture) .bt-phone{height:min(472px,56dvh);aspect-ratio:224/472;position:relative;box-sizing:border-box;border:6px solid #1c1c1f;border-radius:38px;overflow:hidden;background:#f2f2f7}
-:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture) .bt-phone{background:#000}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-player{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding:17px 16px 18px;border-radius:28px;background:var(--surface);border:1px solid var(--line)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone{height:min(472px,56dvh);aspect-ratio:224/472;position:relative;box-sizing:border-box;border:6px solid #1c1c1f;border-radius:38px;overflow:hidden;background:#f2f2f7}
+:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone{background:#000}
 /* The video is a 700×1240 recording with its own caption on white, or #1c1c1e in dark; the phone takes its shape. */
-:is(.alfred-onboarding,.bt-picture) .bt-phone.video{aspect-ratio:700/1240;background:#fff}
-:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture) .bt-phone.video{background:#1c1c1e}
-:is(.alfred-onboarding,.bt-picture) .bt-phone img,:is(.alfred-onboarding,.bt-picture) .bt-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
-:is(.alfred-onboarding,.bt-picture) .bt-phone video{object-fit:contain}
-:is(.alfred-onboarding,.bt-picture) .bt-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;padding:0;border:0;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 22%,transparent),0 8px 24px rgba(0,0,0,.28);cursor:pointer}
-:is(.alfred-onboarding,.bt-picture) .bt-scrub{align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 7px;font-size:12px;font-weight:500;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-:is(.alfred-onboarding,.bt-picture) .bt-scrub input{flex:1;min-width:0;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--accent),var(--accent)) 0 50%/var(--played,0%) 4px no-repeat,linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 4px no-repeat;border-radius:2px}
-:is(.alfred-onboarding,.bt-picture) .bt-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2)}
-:is(.alfred-onboarding,.bt-picture) .bt-scrub input::-moz-range-thumb{width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone.video{aspect-ratio:700/1240;background:#fff}
+:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone.video{background:#1c1c1e}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone img,:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone video{object-fit:contain}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;padding:0;border:0;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 22%,transparent),0 8px 24px rgba(0,0,0,.28);cursor:pointer}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub{align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 7px;font-size:12px;font-weight:500;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub input{flex:1;min-width:0;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--accent),var(--accent)) 0 50%/var(--played,0%) 4px no-repeat,linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 4px no-repeat;border-radius:2px}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub input::-moz-range-thumb{width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface)}
 
 .bt-guide-pick{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
 .bt-pick{display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -521,3 +508,12 @@
 .bt-pick-options{display:flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .bt-pick-options button{height:36px;padding:0 16px;border-radius:999px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;cursor:pointer;transition:background .2s,color .2s}
 .bt-pick-options button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink)}
+
+/* The check-in preview, shared by onboarding and Settings › Notifications. It plays what happens:
+   one notification, then Alfred takes the whole screen. */
+.reminder-preview{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);font-family:var(--font-sans)}
+:is(.alfred-onboarding,.reminder-preview) .lockprev .lp-stack{animation:rp-stack 6s var(--out) infinite}
+:is(.alfred-onboarding,.reminder-preview) .lockprev .lp-full{animation:rp-full 6s var(--out) infinite}
+@keyframes rp-stack{0%,8%{opacity:1;transform:none}52%{opacity:1;transform:none}62%,92%{opacity:0;transform:translateY(20px)}100%{opacity:1;transform:none}}
+@keyframes rp-full{0%,52%{opacity:0;transform:scale(1.06)}62%,92%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){:is(.alfred-onboarding,.reminder-preview) .lockprev :is(.lp-stack,.lp-full){animation:none}:is(.alfred-onboarding,.reminder-preview) .lockprev .lp-full{opacity:1;transform:none}}

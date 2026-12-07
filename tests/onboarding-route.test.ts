@@ -30,7 +30,6 @@ const body = {
   investChoice: "no",
   budgets: ["transport"],
   checkIns: { morning: { enabled: true, time: "08:00" }, afternoon: { enabled: true, time: "13:00" }, evening: { enabled: true, time: "19:00" } },
-  reminderStrength: "persistent",
 };
 const post = (value: unknown, origin = "https://alfred.example") =>
   new Request("https://alfred.example/api/onboarding", { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(value) });

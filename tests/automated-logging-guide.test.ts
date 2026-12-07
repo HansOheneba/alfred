@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 /** The one screen a person sees when the step opens on `start`. */
 function screenAt(start: TextsPhase, guide: GuideFit = "ios27", Screens = BalanceTextsScreens) {
   const markup = renderToStaticMarkup(createElement(Screens, { active: true, guide, start, onDone: () => undefined }));
-  const shown = markup.split("<section").filter((section) => /class="screen bt on"/.test(section));
+  const shown = markup.split("<section class=\"screen").filter((section) => / bt on"/.test(section));
   expect(shown).toHaveLength(1);
   return shown[0];
 }
@@ -89,7 +89,7 @@ describe("Step 3, turn on the automation", () => {
     expect(text(screen)).toContain("Step 3 of 3");
     expect(title(screen)).toBe("Last step: turn on the automation");
     expect(screen).toContain('class="bt-sms"');
-    expect(screen).toContain('class="bt-card"');
+    expect(screen).toContain('class="alfred-notice"');
     expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
     expect(buttons(screen)).toEqual(["Show me how"]);
   });

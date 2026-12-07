@@ -1,5 +1,6 @@
 import { addDays } from "@/lib/finance/dates";
 import { reminderText, type ReminderKind } from "@/lib/reminders/due";
+import { flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
 
 /**
  * The comeback ladder. When someone goes quiet, check-ins change by the day
@@ -166,37 +167,24 @@ export function likelySpends(spends: readonly PastSpend[], slotMinute: number, o
  * ---------------------------------------------------------------------------------------------- */
 
 export type CheckinPlan = {
-  strength: "gentle" | "persistent" | "wont_let_go";
   slots: { slot: ReminderKind; enabled: boolean; minute: number }[];
 };
 
-const IN_THE: Record<ReminderKind, string> = { morning: "in the morning", commute: "in the afternoon", evening: "in the evening" };
+const planFrequency = (plan: CheckinPlan): CheckinFrequency => {
+  const on = (kind: ReminderKind) => plan.slots.some((slot) => slot.slot === kind && slot.enabled);
+  return frequencyOf({ morning: on("morning"), commute: on("commute"), evening: on("evening") });
+};
 
-/**
- * The smallest change that means fewer check-ins:
- * - more than one check-in on: keep only the latest (usually the evening one);
- * - one check-in that repeats: make it Gentle, so it comes once with no repeats;
- * - already one Gentle check-in: nothing left to cut, so nothing changes.
- */
-export function fewerCheckins(plan: CheckinPlan): { plan: CheckinPlan; text: string } {
-  const on = plan.slots.filter((slot) => slot.enabled).sort((a, b) => b.minute - a.minute);
-  if (on.length > 1) {
-    const keep = on[0];
-    return {
-      plan: { ...plan, slots: plan.slots.map((slot) => ({ ...slot, enabled: slot.slot === keep.slot })) },
-      text: `Okay, I’ll only check in ${IN_THE[keep.slot]} now.`,
-    };
-  }
-  if (on.length === 1 && plan.strength !== "gentle") {
-    return { plan: { ...plan, strength: "gentle" }, text: `Okay, I’ll check in once ${IN_THE[on[0].slot]}, with no repeats.` };
-  }
-  const only = on[0];
-  return { plan, text: only ? `You’re down to one check-in a day already, ${IN_THE[only.slot]}.` : "Check-ins are off already." };
+/** "Yes, start Monday", and "Fewer check-ins": once a day, in the evening. */
+export function freshStart(plan: CheckinPlan): CheckinPlan {
+  const on = flagsFor("once");
+  return { slots: plan.slots.map((slot) => ({ ...slot, enabled: on[slot.slot] })) };
 }
 
-/** "Yes, start Monday": one Gentle check-in, in the evening. */
-export function freshStart(plan: CheckinPlan): CheckinPlan {
-  return { strength: "gentle", slots: plan.slots.map((slot) => ({ ...slot, enabled: slot.slot === "evening" })) };
+/** Fewer check-ins means once a day, in the evening. Once a day already has nothing left to cut. */
+export function fewerCheckins(plan: CheckinPlan): { plan: CheckinPlan; text: string } {
+  if (planFrequency(plan) === "three") return { plan: freshStart(plan), text: "Okay, I’ll only check in in the evening now." };
+  return { plan, text: "You’re down to one check-in a day already, in the evening." };
 }
 
 /* ------------------------------------------------------------------------------------------------

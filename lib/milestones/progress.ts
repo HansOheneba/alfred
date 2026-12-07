@@ -2,6 +2,8 @@ import { addDays, startOfWeek } from "@/lib/finance/dates";
 
 /** Days with a stamp each week (Monday to Sunday) to reach the weekly goal. */
 export const WEEKLY_GOAL = 3;
+/** "This week" counts every day from Monday to Sunday; the goal is only how many of them earn the week. */
+export const DAYS_IN_WEEK = 7;
 
 export type BadgeId = "first_week" | "checkins_7" | "streak_4";
 
@@ -119,7 +121,7 @@ export function noteForToday(milestones: Milestones): MilestoneNote | null {
     return {
       kind: "week",
       done: milestones.week.filter((day) => day.done).map((day) => day.date),
-      title: `${daysThisWeek} of ${WEEKLY_GOAL} days this week`,
+      title: `${daysThisWeek} of ${DAYS_IN_WEEK} days this week`,
       sub,
       chip: milestones.chip,
     };

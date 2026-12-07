@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { categoryLook } from "@/app/components/category-look";
 import { sendJson } from "@/app/components/ui";
 import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
-import { Icon, tile } from "./parts";
-import type { IconName } from "./icons";
+import { Icon } from "./parts";
+import { NoticeCard } from "@/app/chat/notice-card";
 
 export type { GuideFit, GuideVersion, TextsPhase };
 
@@ -360,34 +359,23 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
   );
 }
 
-/**
- * A MoMo text turning into Alfred's log card. Outside onboarding it goes
- * without the card's Cancel and Confirm, so they aren't taken for real choices.
- */
-export function BalanceTextsPicture({ buttons = true }: { buttons?: boolean }) {
+/** A fictional MoMo payment, as Chat shows it once Alfred has logged it. */
+const EXAMPLE: Parameters<typeof NoticeCard>[0]["message"] = {
+  text: "",
+  createdAt: "2026-12-07T13:14:00.000Z",
+  notice: { source: "momo", direction: "out", amount: "45.00", currency: "GHS", party: "Chop Bar", at: "2026-12-07T13:14:00.000Z" },
+  receipts: [{ item: "Chop Bar", category: "Eating out", amount: "45.00", currency: "GHS", date: "2026-12-07", transactionId: "00000000-0000-4000-8000-000000000045" }],
+};
+
+/** A MoMo text turning into the card Chat shows for it: logged straight away, nothing to confirm. */
+export function BalanceTextsPicture() {
   return (
     <div className="bt-picture">
       <div className="bt-hero bt-preview" aria-hidden="true">
-        <div className="bt-sms"><b>MoMo</b><span>Payment of GHS 45.00 to KOFI CHOP BAR. Balance GHS 312.40</span></div>
+        <div className="bt-sms"><b>MoMo</b><span>Payment of GHS 45.00 to CHOP BAR. Balance GHS 312.40</span></div>
         <Icon name="caret-down" className="i bt-down" />
-        <LogCard payee="Kofi Chop Bar" detail="Eating out" amount="GHS 45.00" look={categoryLook("Eating out")} buttons={buttons} />
+        <NoticeCard message={EXAMPLE} />
       </div>
-    </div>
-  );
-}
-
-type Look = { tone: Parameters<typeof tile>[0]; icon: IconName };
-
-/** A payment as Alfred's Confirm card shows it: what it was, its category, the amount, then Cancel and Confirm. */
-function LogCard({ payee, detail, amount, look, buttons }: { payee: string; detail: string; amount: string; look: Look; buttons: boolean }) {
-  return (
-    <div className="bt-card">
-      <div className="bt-card-top">
-        <span className="tile" style={tile(look.tone)}><Icon name={look.icon} /></span>
-        <span className="bt-text"><b>{payee}</b><small>{detail}</small></span>
-        <strong>{amount}</strong>
-      </div>
-      {buttons ? <div className="bt-card-buttons"><span className="btn secondary">Cancel</span><span className="btn primary">Confirm</span></div> : null}
     </div>
   );
 }

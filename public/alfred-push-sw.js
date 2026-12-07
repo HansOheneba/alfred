@@ -114,7 +114,7 @@ self.addEventListener('push', event => {
     return;
   }
   if (kind === 'checkin') {
-    // Each round replaces the last and buzzes again, and stays until they act on it.
+    // Each check-in replaces the last and stays until they act on it.
     event.waitUntil(Promise.all([setBadge(true), self.registration.showNotification(checkinTitle || notice.title, {
       body: checkin || notice.body, data: checkinOpen ? { kind, open: true } : { kind }, tag: 'alfred-checkin', renotify: true, requireInteraction: true,
       actions: [{ action: 'log', title: 'Log spending' }, { action: 'nothing', title: 'Nothing to log' }],
@@ -161,7 +161,7 @@ self.addEventListener('notificationclick', event => {
   // "Log … again" sends it to Alfred in chat, where it gets its Confirm card like any log.
   const target = kind === 'checkin' && event.action === 'again' && say ? '/chat?tap=1&say=' + encodeURIComponent(say)
     : kind === 'checkin' && event.action === 'time' ? '/settings?open=notifications'
-    // Won't let go: a tap opens the full-screen check-in, which they must answer.
+    // A tap on a check-in opens the full-screen check-in, which they must answer.
     : kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId);
   event.waitUntil((async () => {
     const href = new URL(target, self.location.origin).href;

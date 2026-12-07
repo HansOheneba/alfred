@@ -10,7 +10,6 @@ import { loadAccountSettings } from "@/lib/accounts/settings-store";
 import { loadAutomatedLogging } from "@/lib/bank/automated-logging-store";
 import { bankTextsOn } from "@/lib/bank/switch";
 import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
-import { loadReminderStrength } from "@/lib/reminders/strength-store";
 import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { loadNewsEmails } from "@/lib/email/news";
 import { loadMilestonesOn } from "@/lib/milestones/store";
@@ -46,9 +45,8 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
       </AppShell>
     );
   }
-  // These shouldn't stop Settings opening: they fall back to gentle and on.
-  const [strength, budgetAlerts, newsEmails, milestones, cookieStore, { open }, automatedLogging] = await Promise.all([
-    loadReminderStrength(database, account.userId).catch(() => "gentle" as const),
+  // These shouldn't stop Settings opening: they fall back to on.
+  const [budgetAlerts, newsEmails, milestones, cookieStore, { open }, automatedLogging] = await Promise.all([
     loadBudgetAlerts(database, account.userId).catch(() => true),
     loadNewsEmails(database, account.userId).catch(() => true),
     loadMilestonesOn(database, account.userId).catch(() => true),
@@ -67,7 +65,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         initial={settings}
         email={account.email}
         hasPassword={account.hasPassword}
-        strength={strength}
         budgetAlerts={budgetAlerts}
         newsEmails={newsEmails}
         milestones={milestones}

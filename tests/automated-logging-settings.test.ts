@@ -140,7 +140,7 @@ describe("the Automated logging screen", () => {
   const today = new Date();
   today.setUTCHours(10, 56, 0, 0);
   const render = (logging: AutomatedLogging, start: "automated-logging" | "unlink" | "turn-off" = "automated-logging") =>
-    renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, strength: "gentle", home: "chat", automatedLogging: logging, start }));
+    renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, home: "chat", automatedLogging: logging, start }));
   const page = (html: string) => html.slice(html.indexOf('aria-label="Automated logging"'));
   const labels = (html: string) => [...page(html).matchAll(/class="label">([^<]+)</g)].map((match) => match[1]);
 
@@ -179,7 +179,7 @@ describe("the Automated logging screen", () => {
 
   it("the Settings row says where it stands and opens the screen instead of setup", () => {
     for (const [logging, value] of [[{ status: "on", lastText: null }, "On"], [{ status: "not_linked", lastText: null }, "Not linked"], [{ status: "not_set_up" }, "Not set up"]] as const) {
-      const html = renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, strength: "gentle", home: "chat", automatedLogging: logging }));
+      const html = renderToStaticMarkup(createElement(SettingsScreen, { initial: account, email: "ama@example.com", hasPassword: true, home: "chat", automatedLogging: logging }));
       expect(html).toMatch(new RegExp(`<button type="button" class="row">.*?Automated logging</span><span class="value">${value}<`));
     }
   });

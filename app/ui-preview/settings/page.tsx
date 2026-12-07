@@ -6,7 +6,7 @@ import { FixedCategoryCatalog } from "@/app/components/category-catalog";
 import { SettingsScreen } from "@/app/settings/settings-screen";
 import type { AutomatedLogging } from "@/lib/bank/automated-logging";
 
-const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance", "delete", "close-account", "automated-logging", "unlink", "turn-off"] as const;
+const SCREENS = ["profile", "email", "password", "currency", "categories", "notifications", "start-screen", "appearance", "account", "delete", "close-account", "automated-logging", "unlink", "turn-off"] as const;
 /** Two categories of their own, as Alfred makes them from chat. */
 const OWN = ["QA stuff", "QA newcat"].map((name, index) => ({ categoryId: `preview-${index}`, userId: "preview", name, type: "expense" as const, createdAt: "2026-12-01T12:00:00.000Z", rowNumber: index + 1 }));
 
@@ -44,7 +44,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ screen?: string
         }}
         email="ama.mensah@example.com"
         hasPassword={false}
-        strength="wont_let_go"
         home="overview"
         start={start}
         previewDevice={device === "on" ? true : device === "off" ? false : undefined}

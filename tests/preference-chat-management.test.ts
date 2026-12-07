@@ -109,11 +109,26 @@ describe("confirmed preference management", () => {
     expect(result.kind).toBe("confirm");
     expect(result.text).toContain('Evening time: "20:00" → "21:00"');
     expect(result.text).toContain("Africa/Accra");
-    expect(result.text).toContain("does not guarantee delivery");
+    expect(result.text).toContain("devices where notifications are on");
     expect((await executePreferenceManagement(await pending(ctx), ctx)).text).toContain("Saved those check-in preferences");
     expect((await preferences.readReminders(OWNER)).values).toEqual({ ...initialReminders, eveningEnabled: true, eveningTime: "21:00" });
     expect(normaliseReminderTime("12 am")).toBe("00:00");
     expect(normaliseReminderTime("12 pm")).toBe("12:00");
+  });
+
+  it("keeps check-ins to once or three times a day when asked in chat", async () => {
+    const { ctx, preferences } = fixture();
+    const fixtureWith = (store: MemoryPreferenceManagementStore) => ({ ...fixture().ctx, preferences: store });
+    // Turning the morning one on means three times a day.
+    const on = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { morningEnabled: true } }, ctx);
+    expect(on.kind).toBe("confirm");
+    await executePreferenceManagement(await pending(ctx), ctx);
+    expect((await preferences.readReminders(OWNER)).values).toMatchObject({ morningEnabled: true, commuteEnabled: true, eveningEnabled: true });
+    // Turning the afternoon one off means once a day, in the evening.
+    const off = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { commuteEnabled: false } }, fixtureWith(preferences));
+    expect(off.text).toContain("Morning check-in: on → off");
+    expect(off.text).toContain("Afternoon check-in: on → off");
+    expect(off.text).not.toContain("Evening check-in");
   });
 
   it("invalidates reminder review when timezone changes and supports a fresh review in the new timezone", async () => {

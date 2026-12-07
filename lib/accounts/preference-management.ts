@@ -14,6 +14,7 @@ import {
   type NotificationPreferenceSnapshot,
 } from "./preference-management-schema";
 import { convertSavedMoney } from "@/lib/money/convert";
+import { flagsFor, frequencyOf } from "@/lib/reminders/frequency";
 import { minuteFits } from "@/lib/reminders/slot-range";
 
 const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
@@ -131,7 +132,7 @@ export function createSupabasePreferenceManagementStore(settings: SupabaseSettin
 
 const labels: Record<string, string> = {
   preferredName: "Preferred name", currency: "Default currency", timezone: "Timezone", communicationPreference: "Reply detail", financialGoals: "Financial goals",
-  morningEnabled: "Morning check-in", commuteEnabled: "Commute check-in", eveningEnabled: "Evening check-in", morningTime: "Morning time", commuteTime: "Commute time", eveningTime: "Evening time",
+  morningEnabled: "Morning check-in", commuteEnabled: "Afternoon check-in", eveningEnabled: "Evening check-in", morningTime: "Morning time", commuteTime: "Afternoon time", eveningTime: "Evening time",
   paymentMentions: "Payment mentions", outgoingMentions: "Outgoing payment mentions", paymentPush: "Payment push", paymentPreview: "Payment preview", billReminders: "Bill reminders", weeklyOverview: "Weekly overview",
 };
 const formatValue = (value: unknown) => typeof value === "boolean" ? value ? "on" : "off" : JSON.stringify(value);
@@ -139,7 +140,7 @@ const needsPush = (changes: Partial<ManagedNotificationPreferences>) => changes.
 const unavailable = "I can't load these settings right now. Nothing was changed. Use Settings once the existing settings storage is available.";
 const pushUnavailable = "Push notifications need configured delivery, the current notice policy and a recent healthy scheduled recovery check-in before they can be enabled. Nothing was changed.";
 const stale = "Those settings changed since I asked. Please ask again so you can review the current values. Nothing was changed.";
-const reminderNote = "These are the existing Telegram check-ins. Delivery requires a linked Telegram chat and the configured reminder job; saving this preference does not guarantee delivery.";
+const reminderNote = "Check-ins come as notifications on devices where notifications are on.";
 const notificationNote = "This saves your preferences. Push delivery also needs browser permission, a connected device and the configured delivery services; it does not register a device or guarantee delivery.";
 
 /** Bare 12-hour wording is kept ambiguous instead of being treated as morning. */
@@ -190,6 +191,14 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
         changes[key] = time;
       }
       const expected = await store.readReminders(ownerId);
+      // Check-ins come once a day or three times: turning the morning or afternoon one on means all three, turning one off the evening one alone.
+      if (changes.morningEnabled !== undefined || changes.commuteEnabled !== undefined || changes.eveningEnabled !== undefined) {
+        const now = expected.values;
+        const on = flagsFor(changes.morningEnabled || changes.commuteEnabled ? "three"
+          : [changes.morningEnabled, changes.commuteEnabled, changes.eveningEnabled].includes(false) ? "once"
+          : frequencyOf({ morning: now.morningEnabled, commute: now.commuteEnabled, evening: now.eveningEnabled }));
+        Object.assign(changes, { morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
+      }
       payload = { type: action.type, changes, expected, originUpdateId: String(ctx.updateId) };
       note = `Times use your current timezone, ${expected.timezone}. ${reminderNote}`;
     } else {

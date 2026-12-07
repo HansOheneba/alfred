@@ -125,6 +125,14 @@ async function withoutRepeatedName(said: TurnReply, ctx: ActionContext, deps: Tu
   return text === reply.text ? reply : { ...reply, text };
 }
 
+/** Whether Alfred's last message was a question of its own, so the person's reply answers it. */
+async function answersQuestion(deps: TurnDeps, ctx: ActionContext, options: TurnOptions): Promise<boolean> {
+  if (!deps.messages || options.newTopic) return false;
+  const recent = await deps.messages.listRecent(ctx.profile.profileId, 4);
+  const last = recent.filter((item) => item.clientId !== options.excludeClientId).at(-1);
+  return last?.role === "assistant" && !last.intent?.startsWith("checkin:") && /\?\s*$/.test(last.body);
+}
+
 /** What the model was asked and chose on this turn, for its trace. */
 type TurnSeen = { actions: string[]; model: string | null };
 
@@ -133,8 +141,9 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   step("Reading your message");
   // Someone who may be in crisis gets a helpline at once, never a model's guess.
   if (soundsLikeCrisis(text)) return { kind: "text", text: crisisReply(ctx.profile.currency), intent: "chat:crisis" };
-  // Typing "nothing to log" is the same as the button: it earns today, with no model call.
-  if (ctx.checkIn && saysNothingToday(text)) {
+  // Typing "nothing to log" is the same as the button: it earns today, with no model call. Not when it answers
+  // a question Alfred just asked, like "What was the GH₵2,000 for?": that "Nothing." is about the payment.
+  if (ctx.checkIn && saysNothingToday(text) && !(await answersQuestion(deps, ctx, options))) {
     const [transactions, milestone] = await Promise.all([readReportingTransactions(ctx.store, ctx.profile.profileId), ctx.checkIn("nothing").catch(() => null)]);
     const reply = nothingReply({ transactions, userId: ctx.profile.profileId, currency: ctx.profile.currency, today: zonedYmd(ctx.now, ctx.profile.timezone) });
     return { kind: "text", text: reply.text, intent: "checkin:nothing", ...(reply.chart ? { chart: reply.chart } : {}), ...(milestone ? { milestone } : {}) };

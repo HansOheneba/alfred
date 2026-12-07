@@ -1,12 +1,11 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
 import { sendCheckinPush, type CheckinExtras, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
-import type { ReminderStrength } from "@/lib/onboarding/answers";
 import { fitMinute } from "@/lib/reminders/slot-range";
 import { ladderPush, ladderSlot, usualSpendDate, type LikelySpend } from "@/lib/reminders/comeback";
 import { daysCheckedIn, ladderToday, likelySpendsFor, spendOn, spentToday } from "@/lib/reminders/comeback-store";
-import { checkinText, dueCheckin, localMinute, slotClock, SLOT_NAMES, type CheckinChannel, type CheckinOwner, type DueCheckin } from "@/lib/reminders/checkins";
-import type { ReminderKind } from "@/lib/reminders/due";
+import { dueCheckin, localMinute, slotClock, SLOT_NAMES, type CheckinChannel, type CheckinOwner, type DueCheckin } from "@/lib/reminders/checkins";
+import { reminderText, type ReminderKind } from "@/lib/reminders/due";
 import { query } from "@/lib/supabase/connection";
 
 type OwnerRow = {
@@ -14,7 +13,6 @@ type OwnerRow = {
   preferred_name: string;
   timezone: string;
   currency: string;
-  reminder_strength: ReminderStrength;
   morning_enabled: boolean;
   commute_enabled: boolean;
   evening_enabled: boolean;
@@ -34,7 +32,6 @@ const ownerFrom = (row: OwnerRow, senders: CheckinSenders): CheckinOwner => ({
   ownerId: row.owner_id,
   name: row.preferred_name.trim(),
   timezone: row.timezone,
-  strength: row.reminder_strength,
   slots: [
     // A time saved outside its part of the day (an old 8:30 afternoon) goes out at the nearest time inside it.
     { slot: "morning", enabled: row.morning_enabled, minute: fitMinute("morning", row.morning_minute) },
@@ -46,7 +43,7 @@ const ownerFrom = (row: OwnerRow, senders: CheckinSenders): CheckinOwner => ({
 });
 
 const OWNER_SQL = `
-  select p.id::text as owner_id, p.preferred_name, p.timezone, p.currency, r.reminder_strength,
+  select p.id::text as owner_id, p.preferred_name, p.timezone, p.currency,
          r.morning_enabled, r.commute_enabled, r.evening_enabled, r.morning_minute, r.commute_minute, r.evening_minute,
          case when t.locked_at is not null then t.chat_id::text end as chat_id,
          exists (select 1 from public.push_subscriptions s
@@ -77,10 +74,10 @@ async function claim(settings: SupabaseSettings, due: DueCheckin, channel: Check
   const rows = await query<{ id: string }>(
     settings,
     `insert into public.checkin_sends (owner_id, local_date, slot, round, channel)
-     values ($1::uuid, $2::date, $3, $4, $5)
+     values ($1::uuid, $2::date, $3, 0, $4)
      on conflict (owner_id, local_date, slot, round, channel) do nothing
      returning id::text`,
-    [due.ownerId, due.localDate, due.slot, due.round, channel],
+    [due.ownerId, due.localDate, due.slot, channel],
   );
   return rows[0]?.id ?? null;
 }
@@ -106,19 +103,19 @@ export async function sendPush(settings: SupabaseSettings, ownerId: string, text
 type CheckinMessage = { title: string; text: string; telegram: string; open: boolean; extras?: CheckinExtras };
 
 /**
- * What this round says, or null when it shouldn't go out. Days 1–2 of quiet
- * are as always. From day 3 the comeback ladder takes over: one push at their
- * latest check-in outside quiet hours, no repeats, and none at all once it has
- * gone quiet after day 14.
+ * What this check-in says, or null when it shouldn't go out. Days 1–2 of quiet
+ * are as always: a tap opens the full-screen check-in. From day 3 the comeback
+ * ladder takes over: one push at their latest check-in outside quiet hours,
+ * and none at all once it has gone quiet after day 14.
  */
 async function checkinMessage(settings: SupabaseSettings, owner: CheckinOwner, currency: string, due: DueCheckin): Promise<CheckinMessage | null> {
   const { ladder } = await ladderToday(settings, owner.ownerId, owner.timezone, due.localDate);
   if (ladder.kind === "normal") {
-    const text = checkinText(due.slot, due.round, owner.name);
-    return { title: SLOT_NAMES[due.slot], text, telegram: text, open: owner.strength === "wont_let_go" };
+    const text = reminderText(due.slot, owner.name);
+    return { title: SLOT_NAMES[due.slot], text, telegram: text, open: true };
   }
   if (ladder.kind === "quiet") return null;
-  if (due.round !== 0 || ladderSlot(owner.slots)?.slot !== due.slot) return null;
+  if (ladderSlot(owner.slots)?.slot !== due.slot) return null;
   // Sunday's letter can be the day's one push; a plain check-in doesn't follow it.
   if (ladder.step === "plain" && await letterPushedOn(settings, owner.ownerId, due.localDate)) return null;
   const usual = ladder.step === "usual" ? await spendOn(settings, owner.ownerId, usualSpendDate(due.localDate)) : null;
@@ -139,7 +136,7 @@ async function letterPushedOn(settings: SupabaseSettings, ownerId: string, local
 }
 
 /**
- * Sends every check-in round that's due now. Safe to run as often as every
+ * Sends every check-in that's due now. Safe to run as often as every
  * minute and from more than one scheduler: each send is claimed first.
  */
 export async function deliverCheckins(input: { settings: SupabaseSettings; now: Date; senders: CheckinSenders; deadlineAt?: number }): Promise<{ sent: number }> {
@@ -166,7 +163,7 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
           logError(`checkin_${channel}`, error);
         }
         if (delivered) sent += 1;
-        // Free the claim so the next run in this round's window tries again.
+        // Free the claim so the next run in this check-in's window tries again.
         else await query(settings, "delete from public.checkin_sends where id = $1::uuid", [claimed]);
       }
     } catch (error) {
@@ -177,9 +174,8 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
 }
 
 export type PendingCheckin = {
-  slot: ReminderKind; name: string; time: string; text: string; strength: ReminderStrength;
-  /** For the full-screen check-in (Won't let go). */
-  stats?: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
+  slot: ReminderKind; name: string; time: string; text: string;
+  stats: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
 };
 
 /**
@@ -203,15 +199,12 @@ export async function pendingCheckin(settings: SupabaseSettings, ownerId: string
     .sort((a, b) => b.minute - a.minute)[0];
   if (!latest) return null;
   if (await checkinAnswered(settings, { ownerId, localDate: local.date, slot: latest.slot, slotMinute: latest.minute, timezone: row.timezone })) return null;
-  const pending: PendingCheckin = { slot: latest.slot, name: SLOT_NAMES[latest.slot], time: slotClock(latest.minute), text: checkinText(latest.slot, 0, owner.name), strength: owner.strength };
-  // Only the full-screen check-in shows these, so only Won't let go reads them.
-  if (owner.strength !== "wont_let_go") return pending;
   const [loggedToday, days, usual] = await Promise.all([
     spentToday(settings, ownerId, row.currency, local.date),
     daysCheckedIn(settings, ownerId, row.timezone),
     likelySpendsFor(settings, { ownerId, timezone: row.timezone, currency: row.currency, slotMinute: latest.minute, today: local.date }),
   ]);
-  return { ...pending, stats: { loggedToday, daysCheckedIn: days, usual } };
+  return { slot: latest.slot, name: SLOT_NAMES[latest.slot], time: slotClock(latest.minute), text: reminderText(latest.slot, owner.name), stats: { loggedToday, daysCheckedIn: days, usual } };
 }
 
 async function ownerToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ owner: CheckinOwner; date: string; minute: number }> {
@@ -272,5 +265,5 @@ export async function checkinsLaterToday(settings: SupabaseSettings, ownerId: st
 
 /** For tests: how a saved row becomes the times Alfred sends at. */
 export function checkinOwnerForTest(minutes: { morning_minute: number; commute_minute: number; evening_minute: number }): CheckinOwner {
-  return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", currency: "GHS", reminder_strength: "persistent", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
+  return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", currency: "GHS", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
 }

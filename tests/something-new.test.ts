@@ -151,23 +151,23 @@ describe("an answer in one place closes both", () => {
     expect(open).toContain(">Set it up in Settings</button>");
     expect(open.match(/<button/g)).toHaveLength(2);
     expect(open).not.toContain("Not now");
-    expect(open).toContain("Kofi Chop Bar");
+    expect(open).toContain("Chop Bar");
     expect(open).not.toContain("Cancel");
     expect(open).not.toContain(">Confirm<");
     const answered = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: false }));
-    expect(answered).toContain("Kofi Chop Bar");
+    expect(answered).toContain("Chop Bar");
     expect(answered).not.toContain(">Set it up for me</button>");
     expect(answered).not.toContain(">Set it up in Settings</button>");
   });
 
   it("Chat shows one card: New, the title, Alfred's words without the lead-in, then the picture", () => {
     const card = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: true }));
-    expect(card.match(/<section/g)).toHaveLength(1);
+    expect(card.match(/<section class="alfred-something-new/g)).toHaveLength(1);
     expect(card).toContain(">New<");
     expect(card).toContain("Alfred can log your balance texts now");
     expect(card).toContain("I can log your balance texts for you.");
     expect(card).not.toContain("Something new:");
-    expect(card.indexOf("I can log")).toBeLessThan(card.indexOf("Kofi Chop Bar"));
+    expect(card.indexOf("I can log")).toBeLessThan(card.indexOf("Chop Bar"));
   });
 
   it("the pop-up has the design's pill, title and the same two answers, and its picture has no Cancel or Confirm", () => {

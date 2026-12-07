@@ -64,10 +64,10 @@ describe("milestonesFor", () => {
 describe("noteForToday", () => {
   it("shows progress on days one and two", () => {
     expect(noteForToday(milestonesFor(["2026-11-16"], "2026-11-16"))).toMatchObject({
-      kind: "week", title: "1 of 3 days this week", sub: "Two more to reach your weekly goal.", done: ["2026-11-16"],
+      kind: "week", title: "1 of 7 days this week", sub: "Two more to reach your weekly goal.", done: ["2026-11-16"],
     });
     const withStreak = noteForToday(milestonesFor([...goalWeek("2026-11-09"), "2026-11-16", "2026-11-18"], "2026-11-18"));
-    expect(withStreak).toMatchObject({ title: "2 of 3 days this week", sub: "One more to keep your streak going." });
+    expect(withStreak).toMatchObject({ title: "2 of 7 days this week", sub: "One more to keep your streak going." });
   });
 
   it("asks for a new streak after a miss", () => {

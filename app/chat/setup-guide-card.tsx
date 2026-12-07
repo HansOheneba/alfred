@@ -34,7 +34,7 @@ function AutomationVideo() {
 
 /** Each card's picture, the same as its setup screen's. */
 const PICTURES: Record<SetupStep, (live: boolean) => ReactNode> = {
-  offer: () => <BalanceTextsPicture buttons={false} />,
+  offer: () => <BalanceTextsPicture />,
   add: () => <div className="bt-picture"><ShortcutTile /></div>,
   link: () => <div className="bt-picture"><ShortcutTile /></div>,
   automation: () => <div className="bt-picture"><AutomationVideo /></div>,

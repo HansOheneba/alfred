@@ -13,7 +13,7 @@ import "./something-new.css";
 
 /** Each announcement's picture; both forms show it the same way. */
 const PICTURES: Record<AnnouncementId, ReactNode> = {
-  "balance-texts": <BalanceTextsPicture buttons={false} />,
+  "balance-texts": <BalanceTextsPicture />,
 };
 
 /** Whether Chat can walk them through it right there, so Set it up for me sits beside Set it up in Settings. */

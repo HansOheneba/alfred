@@ -10,12 +10,12 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   {
     name: "Milestones",
     intents: ["milestone"],
-    text: `A day counts once they check in: a payment they confirm, "Nothing to log", or "Looks right" on the day's automatic payments. Only the first check-in of a day counts. The weekly goal is ${WEEKLY_GOAL} days between Monday and Sunday. After a check-in, Chat shows a card with this week's days (like "1 of ${WEEKLY_GOAL} days this week"), and Home has a Milestones card with the week, the streak and badges. The streak is weeks in a row that reached the goal; weeks before their first check-in never break it. Badges: First Week (the goal reached once), 7 Check-ins (seven days in all), 4 Weeks in a Row. It's about keeping up the habit of logging, never about how much they spend. They can turn Milestones off in Settings, under Reminders; days still count while it's off.`,
+    text: `A day counts once they check in: a payment they confirm, "Nothing to log", or "Looks right" on the day's automatic payments. Only the first check-in of a day counts. The weekly goal is ${WEEKLY_GOAL} days between Monday and Sunday. After a check-in, Chat shows a card with this week's days (like "1 of 7 days this week"; the goal is still ${WEEKLY_GOAL} of them), and Dashboard has a Milestones card with the week, the streak and badges. The streak is weeks in a row that reached the goal; weeks before their first check-in never break it. Badges: First Week (the goal reached once), 7 Check-ins (seven days in all), 4 Weeks in a Row. It's about keeping up the habit of logging, never about how much they spend. They can turn Milestones off in Settings, under Notifications; days still count while it's off.`,
   },
   {
     name: "Check-ins",
     intents: ["checkin"],
-    text: "Morning, commute and evening reminders to log what they spent, at times they choose in Settings, under Reminders. \"Nothing to log\" answers one when there's nothing new, and Alfred then shows their spending so far; when more check-ins are due that day, Alfred asks whether they should still come. If they go quiet, the reminders change over the following days instead of repeating, and stop after two weeks until they come back.",
+    text: "Reminders to log spending, once a day (evening) or three (morning, afternoon, evening), set in Settings, under Notifications; a tap opens a full-screen check-in. \"Nothing to log\" answers one when there's nothing new, and Alfred then shows their spending so far; when more check-ins are due that day, Alfred asks whether they should still come. If they go quiet, the reminders change over the next days, and stop after two weeks until they come back.",
   },
   {
     name: "Weekly letter",

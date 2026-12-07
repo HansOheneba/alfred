@@ -20,7 +20,7 @@ describe("phone tab bar", () => {
   it("shows five named tabs in order", () => {
     expect(phoneTabs("dashboard").map(({ name, href }) => [name, href])).toEqual([
       ["Alfred", "/chat"],
-      ["Home", "/dashboard"],
+      ["Dashboard", "/dashboard"],
       ["Activity", "/activity"],
       ["Budgets", "/budgets"],
       ["Settings", "/settings"],
@@ -29,7 +29,7 @@ describe("phone tab bar", () => {
 
   it.each([
     ["chat", "Alfred"],
-    ["dashboard", "Home"],
+    ["dashboard", "Dashboard"],
     ["activity", "Activity"],
     ["budgets", "Budgets"],
     ["settings", "Settings"],
