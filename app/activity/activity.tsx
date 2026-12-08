@@ -110,7 +110,7 @@ const SAVED_NOTE_MS = 6_000;
 /** "Saved · Lunch · GHS 15.00". */
 export const savedLine = (saved: Pick<JustSaved, "item" | "amount" | "currency">) => `Saved · ${saved.item} · ${money(Math.round(Number(saved.amount) * 100), saved.currency)}`;
 
-export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage }) {
+export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage, openId = null }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage; openId?: string | null }) {
   const router = useRouter();
   const web = useWeb();
   const thisMonth = today.slice(0, 7);
@@ -122,7 +122,13 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
   const [filtering, setFiltering] = useState(false);
-  const [open, setOpen] = useState<ActivityRow | null>(null);
+  const [open, setOpen] = useState<ActivityRow | null>(() => firstPage.rows.find((row) => row.id === openId) ?? null);
+  // The page stays alive between visits, so a later notification tap opens its own payment.
+  const [openedFor, setOpenedFor] = useState(openId);
+  if (openId !== openedFor) {
+    setOpenedFor(openId);
+    if (openId) setOpen(firstPage.rows.find((row) => row.id === openId) ?? null);
+  }
   const [editing, setEditing] = useState<LedgerRow | null>(null);
   const categories = useMemo(() => firstPage.categories, [firstPage.categories]);
   const methods = useMemo(() => firstPage.methods ?? [], [firstPage.methods]);

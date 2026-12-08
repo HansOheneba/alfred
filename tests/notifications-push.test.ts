@@ -79,15 +79,17 @@ describe("private Web Push transport", () => {
       expect(payload.payment).toEqual(details);
       expect(payload.notification.body).toBe(paymentPushBody(details));
       expect(payload.notification.body).toContain(amount==='10000.15'?'GH₵10,000.15':'GH₵'+amount);
-      expect(payload.notification.navigate).toBe('https://app.alfred.designtechie.com/chat?payment='+id);
+      expect(payload.notification.navigate).toBe('https://app.alfred.designtechie.com/activity?payment='+id);
     }
-    expect(paymentPushBody({amount:'1',currency:'USD',direction:'out'})).toBe('Money out · −USD 1.00. Open Alfred to chat.');
+    expect(paymentPushBody({amount:'1',currency:'USD',direction:'out'})).toBe('Money out · −USD 1.00.');
     expect(paymentPushBody({amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'})).toBe('Card hold · GH₵500.01. Open Alfred to chat.');
     expect(paymentPushBody({amount:'500.01',currency:'GHS',direction:'out',activity:'hold_settle'})).toBe('Card settlement alert · GH₵500.01. Open Alfred to review.');
     const holdPreview=notificationPayload('payment','11111111-1111-4111-8111-111111111111',{amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'});
     expect(holdPreview.cardActivity).toEqual({amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'});
     expect(holdPreview.payment).toBeUndefined();
     expect(holdPreview.notification.body).toBe('Card hold · GH₵500.01. Open Alfred to chat.');
+    expect(holdPreview.notification.navigate).toBe('https://app.alfred.designtechie.com/chat?payment='+id);
+    expect(notificationPayload('payment',id,{amount:'1.00',currency:'GHS',direction:'in',ask:{account:'MoMo'}}).notification.navigate).toBe('https://app.alfred.designtechie.com/chat?payment='+id);
     for(const activity of ['payment','raw SMS',{},null])expect(paymentPushDetails({amount:'1',currency:'GHS',direction:'out',activity})).toBeNull();
     expect(paymentPushDetails({amount:'1',currency:'GHS',direction:'in',activity:'card_hold'})).toBeNull();
     expect(paymentPushDetails({amount:'1',currency:'GHS',direction:'out',activity:'card_hold',transfer:{}})).toBeNull();

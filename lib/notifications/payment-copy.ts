@@ -59,5 +59,5 @@ export function paymentPushBody(details: PaymentPushDetails): string {
     const { fromAccount, toAccount } = valid.transfer;
     return fromAccount && toAccount ? `Transfer · ${amount} · ${fromAccount} → ${toAccount}.` : `Transfer · ${amount} between your accounts.`;
   }
-  return `${valid.direction === "in" ? "Money in · +" : "Money out · −"}${amount}. Open Alfred to chat.`;
+  return `${valid.direction === "in" ? "Money in · +" : "Money out · −"}${amount}.`;
 }

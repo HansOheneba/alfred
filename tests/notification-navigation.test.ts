@@ -51,6 +51,13 @@ describe("notification taps bring a usable first-party window forward", () => {
     expect(exact.focus).toHaveBeenCalledBefore(exact.navigate);
     expect(draft.focus).not.toHaveBeenCalled(); expect(draft.navigate).not.toHaveBeenCalled(); expect(worker.openWindow).not.toHaveBeenCalled();
   });
+  it("opens a logged payment's details in Activity, and a payment with a question in Chat", async () => {
+    const existing = client(origin + "/dashboard"), worker = await clickWorker([existing]);
+    await worker.click({ kind: "payment", targetId: payment, view: "activity" }).completed;
+    expect(existing.navigate).toHaveBeenLastCalledWith(`${origin}/activity?payment=${payment}`);
+    await worker.click({ kind: "payment", targetId: payment, view: "elsewhere" }).completed;
+    expect(existing.navigate).toHaveBeenLastCalledWith(href);
+  });
   it("focuses an existing non-payment destination without an unnecessary reload", async () => {
     const settings = client(origin + "/settings"), worker = await clickWorker([settings]);
     await worker.click({ kind: "test" }).completed;

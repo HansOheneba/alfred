@@ -101,7 +101,9 @@ export function notificationPayload(kind: PushKind, targetId?: string, details?:
   if (details !== undefined && (kind !== 'payment' || !target || !payment)) throw new Error('Invalid payment details.');
   const message = suppliedMessage === undefined ? null : messagePushDetails(suppliedMessage);
   if (kind === "message" && !message || suppliedMessage !== undefined && (kind !== "message" || !message)) throw new Error("Invalid message notification.");
-  const path = target ? `/chat?payment=${target}` : selected.path;
+  // A plain logged payment opens its details in Activity; anything with a question opens Chat.
+  const logged = payment && !payment.activity && !payment.ask && !payment.transfer;
+  const path = target ? `${logged ? "/activity" : "/chat"}?payment=${target}` : selected.path;
   return {
     web_push: 8030,
     kind,

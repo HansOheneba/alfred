@@ -20,9 +20,9 @@ async function setBadge(on) {
 function paymentTarget(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;
 }
-function noticePath(kind, targetId) {
+function noticePath(kind, targetId, view) {
   const target = kind === 'payment' ? paymentTarget(targetId) : null;
-  return target ? '/chat?payment=' + target : Object.hasOwn(notices, kind) ? notices[kind].path : '/chat';
+  return target ? (view === 'activity' ? '/activity?payment=' : '/chat?payment=') + target : Object.hasOwn(notices, kind) ? notices[kind].path : '/chat';
 }
 function paymentBody(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -44,7 +44,7 @@ function paymentBody(value) {
     const from = label(value.transfer.fromAccount), to = label(value.transfer.toAccount);
     return from && to ? 'Transfer · ' + amount + ' · ' + from + ' → ' + to + '.' : 'Transfer · ' + amount + ' between your accounts.';
   }
-  return (value.direction === 'in' ? 'Money in · +' : 'Money out · −') + amount + '. Open Alfred to chat.';
+  return (value.direction === 'in' ? 'Money in · +' : 'Money out · −') + amount + '.';
 }
 async function clientResult(promise, fallback) {
   let timer;
@@ -60,7 +60,7 @@ self.addEventListener('push', event => {
   // Arbitrary nested notification text and links remain ignored. Old payloads
   // without a structured preview keep the discreet copy.
   let kind = 'payment', targetId = null, payment = null, message = null, checkin = null, checkinTitle = null, checkinOpen = false, budget = null;
-  let checkinActions = null, checkinSay = null, checkinGentle = false, checkinLetter = false, announcement = null;
+  let checkinActions = null, checkinSay = null, checkinGentle = false, checkinLetter = false, announcement = null, logged = false;
   try {
     const supplied = event.data.json();
     if (typeof supplied.kind === 'string' && Object.hasOwn(notices, supplied.kind)) kind = supplied.kind;
@@ -100,7 +100,12 @@ self.addEventListener('push', event => {
         if (supplied.cardActivity !== undefined) {
           const card = supplied.cardActivity;
           if (supplied.payment === undefined && card && typeof card === 'object' && ['card_hold', 'hold_settle'].includes(card.activity)) payment = paymentBody(card);
-        } else payment = paymentBody(supplied.payment);
+        } else {
+          payment = paymentBody(supplied.payment);
+          // A plain logged payment opens its details in Activity; anything with a question opens Chat.
+          const value = supplied.payment;
+          logged = Boolean(payment) && value.ask === undefined && value.transfer === undefined && value.activity === undefined;
+        }
       }
     }
   } catch {}
@@ -135,7 +140,7 @@ self.addEventListener('push', event => {
     return;
   }
   event.waitUntil(self.registration.showNotification(notice.title, {
-    body: message?.text || payment || notice.body, data: { kind, ...(targetId ? { targetId } : {}) },
+    body: message?.text || payment || notice.body, data: { kind, ...(targetId ? { targetId } : {}), ...(targetId && logged ? { view: 'activity' } : {}) },
     // A retry replaces this payment's notice, without replacing a different payment.
     ...(message ? { tag: 'alfred-message-' + message.id } : targetId ? { tag: 'alfred-payment-' + targetId } : kind !== 'payment' ? { tag: 'alfred-' + kind } : {}),
   }));
@@ -162,7 +167,7 @@ self.addEventListener('notificationclick', event => {
   const target = kind === 'checkin' && event.action === 'again' && say ? '/chat?tap=1&say=' + encodeURIComponent(say)
     : kind === 'checkin' && event.action === 'time' ? '/settings?open=notifications'
     // A tap on a check-in opens the full-screen check-in, which they must answer.
-    : kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId);
+    : kind === 'checkin' && event.notification.data?.open === true && event.action !== 'log' ? '/chat?checkin=open' : noticePath(kind, event.notification.data?.targetId, event.notification.data?.view);
   event.waitUntil((async () => {
     const href = new URL(target, self.location.origin).href;
     let windows = [];
