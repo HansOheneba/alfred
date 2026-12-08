@@ -58,6 +58,21 @@ describe("SMS ingest", () => {
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
+  it("notes a turned-away key against the phone that sent it, so the app can say it tried with an old key", async () => {
+    mocks.ownerForToken.mockResolvedValue(null);
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send(JSON.stringify({ text: PAYMENT }), { "x-alfred-account": "0123456789abcdef", "x-alfred-shortcut": "2" });
+    expect(response.status).toBe(401);
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_rejected_at = now()"), ["0123456789abcdef", "old_key"]);
+  });
+
+  it("notes nothing for an account header that isn't one Alfred hands out", async () => {
+    mocks.ownerForToken.mockResolvedValue(null);
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send(JSON.stringify({ text: PAYMENT }), { "x-alfred-account": "owner-1' or 1=1" });
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
   it("remembers an empty ping and logs its shape without any message text", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const response = await send("   ", { "content-type": "text/plain; charset=utf-8" });

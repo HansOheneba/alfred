@@ -2,6 +2,7 @@ import { after } from "next/server";
 
 import { announceWhenQuiet, ingestBankMessages, ownerForToken, releaseHeldTexts } from "@/lib/bank/service";
 import { HOLD_MS } from "@/lib/bank/holds";
+import { noteRejected } from "@/lib/bank/ingest-keys";
 import { deliverBankAutomation } from "@/lib/bank/automation";
 import { LIMITS } from "@/lib/config";
 import { getDatabaseSettings } from "@/lib/env";
@@ -113,6 +114,8 @@ export async function POST(request: Request): Promise<Response> {
     const owner = await ownerForToken(settings, token);
     if (!owner) {
       logRejected(request, "invalid_key");
+      // The shortcut says whose phone it is, so the app can tell them their phone tried with an old key.
+      await noteRejected(settings, request.headers.get("x-alfred-account"), "old_key").catch((error) => logError("sms_note_rejected", error));
       return reply({ ok: false, error: "invalid_key", text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, 401);
     }
     const { profile } = owner;
