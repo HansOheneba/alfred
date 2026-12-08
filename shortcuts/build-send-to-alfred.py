@@ -10,7 +10,7 @@ The file name is the name the shortcut imports as.
 
 It keeps its link inside itself, never in a file: an iPhone with iCloud Drive off has no Shortcuts folder,
 and Get File and Save File both stop there with "The selected location doesn't exist". On import it asks
-for one thing, "Paste what Alfred copied": Alfred's Add the shortcut copies
+for one thing, "Paste your Alfred key": Alfred's Copy my key copies
 `alfred-link:{"key":"alf_…","pass":"…","account":"…"}` (lib/bank/shortcut-link.ts), and the answer becomes
 the text of its first action. Adding it again with a new paste is how it is linked again.
 
@@ -40,7 +40,7 @@ STAGING = "https://alfred-staging.designtechie.com"
 OBJ = "￼"
 FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
 LINK_MARKER = "alfred-link:"
-PASTE_QUESTION = "Paste what Alfred copied"
+PASTE_QUESTION = "Paste your Alfred key"
 LINKED = ("Linked to Alfred", "Go back to Alfred to finish.")
 NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 NOT_PASTED = ("Not linked yet", "Add Send to Alfred again from Alfred, and paste when it asks.")

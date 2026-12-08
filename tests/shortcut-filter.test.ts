@@ -71,7 +71,7 @@ const headers = (post: Record<string, unknown>) => JSON.stringify(post.WFHTTPHea
 describe("the built Shortcut", () => {
   it("asks one thing on import, to paste what Alfred copied, into its first action, and bakes in no key", () => {
     const shortcut = built();
-    expect(shortcut.WFWorkflowImportQuestions).toEqual([{ ActionIndex: 0, Category: "Parameter", DefaultValue: "", ParameterKey: "WFTextActionText", Text: "Paste what Alfred copied" }]);
+    expect(shortcut.WFWorkflowImportQuestions).toEqual([{ ActionIndex: 0, Category: "Parameter", DefaultValue: "", ParameterKey: "WFTextActionText", Text: "Paste your Alfred key" }]);
     expect(id(shortcut.WFWorkflowActions[0])).toBe("gettext");
     expect(JSON.stringify(shortcut)).not.toMatch(/alf_[A-Za-z0-9]/);
   });

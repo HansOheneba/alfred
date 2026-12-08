@@ -24,8 +24,8 @@ export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURICompon
  * until someone adds the new file in Shortcuts, copies its iCloud link and puts both here.
  */
 export const SHORTCUT_ICLOUD = {
-  url: "https://www.icloud.com/shortcuts/86a1d7ad3d9f4705ae2f91f84113a354",
-  fileSha256: "82300a89c944b8692b2f7c1c43e92e56664706e424425a0bc6b09ede8e54273f",
+  url: "https://www.icloud.com/shortcuts/491b19ff577f408899f981214132d12e",
+  fileSha256: "92a182cd3d99a3487a34535b8bede7bdf06a27984563017eadc997c7b9cb5da7",
 } as const;
 
 /** The oldest iOS whose Message automation can run without asking first. */
@@ -101,21 +101,25 @@ export function shortcutsGuideFor(userAgent: string | null): GuideFit {
 }
 
 /**
- * The step's screens, in order: the intro, Step 1 add the shortcut, Step 2 link it, Step 3 turn on the automation
- * and its video, then You're all set. `linking` is Step 2 while Alfred waits to hear from the shortcut.
+ * The step's screens, in order: the intro, Step 1 copy the key, Step 2 add the shortcut, Step 3 link it, Step 4
+ * turn on the automation and its video, then You're all set. `linking` is Step 3 while Alfred waits to hear from the shortcut.
  */
-export type TextsPhase = "intro" | "add" | "link" | "linking" | "automation" | "video" | "done";
+export type TextsPhase = "intro" | "copy" | "add" | "link" | "linking" | "automation" | "video" | "done";
 export type TextsScreen = Exclude<TextsPhase, "linking">;
-export const TEXTS_SCREENS: readonly TextsScreen[] = ["intro", "add", "link", "automation", "video", "done"];
+export const TEXTS_SCREENS: readonly TextsScreen[] = ["intro", "copy", "add", "link", "automation", "video", "done"];
 export const screenOf = (phase: TextsPhase): TextsScreen => (phase === "linking" ? "link" : phase);
 
-/** Set it up, Add the shortcut and Add it again, Link to my account, Alfred hearing from the shortcut, Show me how, and Done on the video. */
-export type TextsEvent = "start" | "add" | "link" | "linked" | "show" | "watched";
+/**
+ * Set it up, Copy my key, Add the shortcut, Add it again (back to copying a new key), Link to my account, Alfred
+ * hearing from the shortcut, Show me how, and Done on the video.
+ */
+export type TextsEvent = "start" | "copied" | "add" | "again" | "link" | "linked" | "show" | "watched";
 const NEXT: Record<TextsPhase, Partial<Record<TextsEvent, TextsPhase>>> = {
-  intro: { start: "add" },
+  intro: { start: "copy" },
+  copy: { copied: "add" },
   add: { add: "link" },
-  link: { add: "link", link: "linking" },
-  linking: { add: "link", link: "linking", linked: "automation" },
+  link: { again: "copy", link: "linking" },
+  linking: { again: "copy", link: "linking", linked: "automation" },
   automation: { show: "video" },
   video: { watched: "done" },
   done: {},

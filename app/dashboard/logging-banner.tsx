@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 /** Set it up opens the setup on Step 1, past the intro the banner already stands in for. */
-export const LOGGING_SETUP_FROM_HOME = "/onboarding/texts?start=add";
+export const LOGGING_SETUP_FROM_HOME = "/onboarding/texts?start=copy";
 
 /** Saves Not now for the account. A failed save only means the banner comes back next time. */
 export function dismissLoggingBanner(request: typeof fetch = fetch): Promise<boolean> {

@@ -12,7 +12,7 @@ import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 import { SHORTCUT_ICLOUD } from "@/lib/onboarding/balance-texts";
-import { addShortcutWithKey, linkShortcut } from "@/app/onboarding/balance-texts";
+import { copyKey, linkShortcut } from "@/app/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -96,12 +96,12 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     }
   }
 
-  /** A new key is copied, then the shortcut file opens; Shortcuts asks for the key once while adding it. */
-  async function addShortcut() {
+  /** Copy my key: a new key, which Shortcuts asks for once while adding the shortcut. */
+  async function copyNewKey() {
     setBusy(true);
     setError("");
     try {
-      await addShortcutWithKey();
+      await copyKey();
       setToken(null);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again.");
@@ -206,9 +206,12 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         </p>
         <ol className="flex flex-col gap-3 text-sm text-muted">
           <Step n={1}>
-            After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
+            After approving iPhone forwarding, you can copy your key, add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
             <div className="mt-2 flex flex-wrap gap-2">
-              <a href={SHORTCUT_ICLOUD.url} onClick={(event) => { event.preventDefault(); void addShortcut(); }} className={buttonClassName({ size: "sm" })}>
+              <Button size="sm" onClick={() => void copyNewKey()} disabled={busy} aria-busy={busy}>
+                Copy my key
+              </Button>
+              <a href={SHORTCUT_ICLOUD.url} className={buttonClassName({ size: "sm" })}>
                 Add the shortcut
               </a>
               <Button size="sm" variant="primary" onClick={() => linkShortcut(window.location.href)} disabled={busy} aria-busy={busy}>

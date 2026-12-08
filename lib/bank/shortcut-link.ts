@@ -7,7 +7,7 @@ import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config"
 export const LINK_MARKER = "alfred-link:";
 
 /**
- * What Add the shortcut copies, for the shortcut's one import question ("Paste what Alfred copied").
+ * What Copy my key copies, for the shortcut's one import question ("Paste your Alfred key").
  * The shortcut keeps it inside itself, never in a file: iPhones with iCloud Drive off have no Shortcuts folder.
  */
 export type ShortcutLink = { key: string; pass?: string; account: string };

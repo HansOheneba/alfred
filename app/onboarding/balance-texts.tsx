@@ -12,7 +12,7 @@ import { NoticeCard } from "@/app/chat/notice-card";
 export type { GuideFit, GuideVersion, TextsPhase };
 
 /**
- * A new key, as the text the shortcut asks for on import ("Paste what Alfred copied").
+ * A new key, as the text the shortcut asks for on import ("Paste your Alfred key").
  * A plain request, not sendJson: a failure here must not block every other save on the page.
  */
 async function createPaste(): Promise<string> {
@@ -33,13 +33,12 @@ async function copyWhenReady(text: Promise<string>): Promise<void> {
 }
 
 /**
- * Add the shortcut: a new key, copied for the shortcut's one question on import, then the shortcut itself.
- * Call it straight from the tap. It goes to the shortcut only once the key is copied, so nothing is cut off.
+ * Copy my key: a new key on the clipboard, for the shortcut's one question when it is added ("Paste your Alfred key").
+ * Call it straight from the tap, so the copy still counts as part of it.
  */
-export async function addShortcutWithKey(make: () => Promise<string> = createPaste): Promise<void> {
+export async function copyKey(make: () => Promise<string> = createPaste): Promise<void> {
   const paste = make();
   await Promise.all([paste, copyWhenReady(paste)]);
-  openAddShortcut();
 }
 
 /** Link to my account: runs the shortcut once, which sends Alfred the key it was given. Makes no new key. */
@@ -52,20 +51,21 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Shortcuts' Add Shortcut sheet, from the iCloud link. */
-function openAddShortcut(): void {
+/** Add the shortcut: Shortcuts' Add Shortcut sheet, from the iCloud link. */
+export function openAddShortcut(): void {
   window.location.assign(SHORTCUT_ICLOUD.url);
 }
 
-/** The three things the setup needs, as the checklist names them before and after each is done. */
+/** The four things the setup needs, as the checklist names them before and after each is done. */
 const TASKS = [
+  { todo: "Copy your key", done: "Key copied" },
   { todo: "Add the shortcut", done: "Shortcut added" },
   { todo: "Link to your account", done: "Linked to your account" },
   { todo: "Turn on the automation", done: "Automation on" },
 ] as const;
 /** `todo` on the intro, `now` for the step on screen, `next` for those after it. */
 type TaskState = "todo" | "now" | "next" | "done";
-type Checklist = readonly [TaskState, TaskState, TaskState];
+type Checklist = readonly [TaskState, TaskState, TaskState, TaskState];
 
 /** "Connect balance texts", iPhone only: add the Send to Alfred shortcut, link it to the account, then turn on one Message automation. */
 export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDone }: {
@@ -85,13 +85,18 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   const screenClass = (id: TextsScreen) => (at(id) ? " on" : TEXTS_SCREENS.indexOf(id) < TEXTS_SCREENS.indexOf(screen) ? " off" : "");
   const shown = (id: TextsScreen) => ({ className: `screen bt${screenClass(id)}`, "aria-hidden": !at(id), inert: !at(id) });
 
-  const addShortcut = () => {
+  const copy = () => {
     setError("");
     setBusy(true);
-    addShortcutWithKey()
-      .then(() => window.setTimeout(() => dispatch("add"), 800))
+    copyKey()
+      .then(() => dispatch("copied"))
       .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again."))
       .finally(() => setBusy(false));
+  };
+
+  const addShortcut = () => {
+    openAddShortcut();
+    window.setTimeout(() => dispatch("add"), 800);
   };
 
   const linkAccount = () => {
@@ -114,7 +119,7 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
         <div className="scroll">
           <h2>Want Alfred to log your balance texts for you?</h2>
           <BalanceTextsPicture />
-          <TaskList tasks={["todo", "todo", "todo"]} />
+          <TaskList tasks={["todo", "todo", "todo", "todo"]} />
           <div className="bt-trust">
             <span className="bt-lock"><Icon name="lock" /></span>
             <span className="bt-text"><b>Only payment texts reach Alfred.</b><small>Codes, chats and everything else stay on your phone.</small></span>
@@ -126,42 +131,55 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
         </div>
       </section>
 
+      <section {...shown("copy")} aria-label="Copy your key">
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 1 of 4</p>
+          <h2>Copy your key</h2>
+          <ShortcutTile />
+          <TaskList tasks={["now", "next", "next", "next"]} />
+        </div>
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={copy}>Copy my key</button>
+          {error && screen === "copy" ? <p className="err" role="alert">{error}</p> : null}
+        </div>
+      </section>
+
       <section {...shown("add")} aria-label="Add Send to Alfred">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 1 of 3</p>
+          <p className="bt-step">Step 2 of 4</p>
           <h2>Add Send to Alfred</h2>
           <ShortcutTile />
-          <TaskList tasks={["now", "next", "next"]} />
+          <TaskList tasks={["done", "now", "next", "next"]} />
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={addShortcut}>Add the shortcut</button>
-          {error && screen === "add" ? <p className="err" role="alert">{error}</p> : null}
+          <button type="button" className="btn primary" onClick={addShortcut}>Add the shortcut</button>
         </div>
       </section>
 
       <section {...shown("link")} aria-label="Link to your account">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 2 of 3</p>
+          <p className="bt-step">Step 3 of 4</p>
           <h2>Link to your account</h2>
           <ShortcutTile />
-          <TaskList tasks={["done", "now", "next"]} />
+          <TaskList tasks={["done", "done", "now", "next"]} />
         </div>
         <div className="actions">
           {error && screen === "link" ? <p className="err" role="alert">{error}</p> : null}
           <button type="button" className="btn primary" disabled={busy} onClick={linkAccount}>Link to my account</button>
-          <button type="button" className="btn secondary" disabled={busy} onClick={addShortcut}>Add it again</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => dispatch("again")}>Add it again</button>
         </div>
       </section>
 
       <section {...shown("automation")} aria-label="Turn on the automation">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 3 of 3</p>
+          <p className="bt-step">Step 4 of 4</p>
           <h2>Last step: turn on the automation</h2>
           <BalanceTextsPicture />
-          <TaskList tasks={["done", "done", "now"]} off />
+          <TaskList tasks={["done", "done", "done", "now"]} off />
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => dispatch("show")}>Show me how</button>
@@ -171,7 +189,7 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
       <section {...shown("video")} aria-label="How to turn on the automation">
         <div className="pad-top" />
         <div className="scroll">
-          <p className="bt-step">Step 3 of 3</p>
+          <p className="bt-step">Step 4 of 4</p>
           <h2>Turn on the automation</h2>
           <AutomationGuide fit={fit} shown={at("video")} />
         </div>
@@ -187,7 +205,7 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
           <h2>You’re all set</h2>
           <p className="bt-body">Alfred will log your payments automatically as their texts arrive.</p>
           <ShortcutTile />
-          <TaskList tasks={["done", "done", "done"]} />
+          <TaskList tasks={["done", "done", "done", "done"]} />
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={onDone}>Done</button>
@@ -207,7 +225,7 @@ export function ShortcutTile() {
   );
 }
 
-/** The three tasks, each in its state. `off` says the automation isn't on yet beside the last one. */
+/** The four tasks, each in its state. `off` says the automation isn't on yet beside the last one. */
 function TaskList({ tasks, off = false }: { tasks: Checklist; off?: boolean }) {
   return (
     <ol className="bt-list">

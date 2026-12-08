@@ -6,34 +6,37 @@ import { iosTooOld, OLDEST_IOS, showsBalanceTexts } from "@/lib/onboarding/balan
  * card from Alfred in the conversation. A button press (or, at Link, the shortcut checking in) moves it
  * on, never the model.
  */
-export const SETUP_STEPS = ["offer", "add", "link", "automation", "done"] as const;
+export const SETUP_STEPS = ["offer", "copy", "add", "link", "automation", "done"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 /** An Alfred message that is one of the walkthrough's cards. */
 export type SetupGuide = { step: SetupStep };
 /** The steps a button press moves to; the offer comes only from Alfred's answer. */
-export const SETUP_MOVES = ["add", "link", "automation", "done"] as const;
+export const SETUP_MOVES = ["copy", "add", "link", "automation", "done"] as const;
 export type SetupMove = (typeof SETUP_MOVES)[number];
 
 export const SETUP_INTENT = "setup:balance-texts";
 
 /** Each card as the setup screens say it: the step count over the title, and any words under it. */
 export const SETUP_CARDS: Record<SetupMove, { count?: string; title: string; words?: string }> = {
-  add: { count: "Step 1 of 3", title: "Add the shortcut" },
-  link: { count: "Step 2 of 3", title: "Link to your account" },
-  automation: { count: "Step 3 of 3", title: "Last step: turn on the automation" },
+  copy: { count: "Step 1 of 4", title: "Copy your key" },
+  add: { count: "Step 2 of 4", title: "Add the shortcut" },
+  link: { count: "Step 3 of 4", title: "Link to your account" },
+  automation: { count: "Step 4 of 4", title: "Last step: turn on the automation" },
   done: { title: "Almost there", words: "I’ll know it’s on when your next payment text comes through." },
 };
 
 /**
  * How the walkthrough moves: the step each one follows ("anywhere" starts it over), what the person
- * tapped to get there, saved as their message (null when Alfred moves on by itself), Alfred's line
+ * tapped to get there, saved as their message (null when Alfred moves on by itself; Copy your key comes from
+ * Set it up for me or, back from linking, Add it again), Alfred's line
  * before the card, and the card as a chat message, which is what Alfred reads back later.
  */
-const MOVES: Record<SetupMove, { after: SetupStep | "anywhere"; said: string | null; before?: string; text: string }> = {
-  add: { after: "anywhere", said: "Set it up for me", text: "Step 1 of 3: Add the shortcut" },
-  link: { after: "add", said: "I’ve added it", text: "Step 2 of 3: Link to your account" },
-  automation: { after: "link", said: null, before: "You’re linked.", text: "Last step: turn on the automation" },
-  done: { after: "automation", said: "Done", text: "Almost there. I’ll know it’s on when your next payment text comes through." },
+const MOVES: Record<SetupMove, { after: SetupStep | "anywhere"; said: (at: SetupStep | null) => string | null; before?: string; text: string }> = {
+  copy: { after: "anywhere", said: (at) => (at === "link" ? "Add it again" : "Set it up for me"), text: "Step 1 of 4: Copy your key" },
+  add: { after: "copy", said: () => "Copy my key", text: "Step 2 of 4: Add the shortcut" },
+  link: { after: "add", said: () => "I’ve added it", text: "Step 3 of 4: Link to your account" },
+  automation: { after: "link", said: () => null, before: "You’re linked.", text: "Last step: turn on the automation" },
+  done: { after: "automation", said: () => "Done", text: "Almost there. I’ll know it’s on when your next payment text comes through." },
 };
 
 export const SETUP_OFFER = "I can set it up with you right here. It takes about two minutes on your iPhone.";
@@ -77,7 +80,8 @@ export async function moveSetup(log: MessageLog, ownerId: string, step: SetupMov
   if (move.after !== "anywhere" && at !== move.after) return "out_of_step";
   const clientId = `setup_${step}_${(card ?? recent.at(-1))?.id ?? "start"}`;
   const from = (body: string, role: ChatMessageRecord["role"], key = clientId) => ({ ownerId, role, channel: "web" as const, body, clientId: key, intent: SETUP_INTENT });
-  if (move.said) await log.append(from(move.said, "user"));
+  const said = move.said(at);
+  if (said) await log.append(from(said, "user"));
   if (move.before) await log.append(from(move.before, "assistant", `${clientId}_before`));
   await log.append({ ...from(move.text, "assistant"), setupGuide: { step } });
   return "moved";

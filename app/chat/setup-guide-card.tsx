@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
-import { AutomationGuide, BalanceTextsPicture, addShortcutWithKey, linkShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
+import { AutomationGuide, BalanceTextsPicture, copyKey, linkShortcut, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
 import "@/app/onboarding/onboarding.css";
 import "@/app/components/something-new.css";
 import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
@@ -32,6 +32,7 @@ function AutomationVideo() {
 /** Each card's picture, the same as its setup screen's. */
 const PICTURES: Record<SetupStep, (live: boolean) => ReactNode> = {
   offer: () => <BalanceTextsPicture />,
+  copy: () => <div className="bt-picture"><ShortcutTile /></div>,
   add: () => <div className="bt-picture"><ShortcutTile /></div>,
   link: () => <div className="bt-picture"><ShortcutTile /></div>,
   automation: () => <div className="bt-picture"><AutomationVideo /></div>,
@@ -67,8 +68,28 @@ function OfferActions({ onMoved }: ActionsProps) {
   const { state, waiting, move } = useMove(onMoved);
   return (
     <Buttons label="Set up automated logging" state={state}>
-      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={waiting} onClick={() => void move("add")}>Set it up for me</button>
+      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={waiting} onClick={() => void move("copy")}>Set it up for me</button>
       <Link className="alfred-chat-answer-chip" href={ANNOUNCEMENTS["balance-texts"].href}>Set it up in Settings</Link>
+    </Buttons>
+  );
+}
+
+function CopyActions({ onMoved }: ActionsProps) {
+  const { state, waiting, move } = useMove(onMoved);
+  const [copying, setCopying] = useState(false);
+  const [error, setError] = useState("");
+  const copy = () => {
+    setError("");
+    setCopying(true);
+    copyKey()
+      .then(() => move("add"))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn’t make your key. Try again."))
+      .finally(() => setCopying(false));
+  };
+  return (
+    <Buttons label={SETUP_CARDS.copy.title} state={state}>
+      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={copying || waiting} aria-busy={copying} onClick={copy}>Copy my key</button>
+      {error ? <p className="alfred-production-chat-notSaved" role="alert">{error}</p> : null}
     </Buttons>
   );
 }
@@ -76,48 +97,27 @@ function OfferActions({ onMoved }: ActionsProps) {
 function AddActions({ onMoved }: ActionsProps) {
   const { state, waiting, move } = useMove(onMoved);
   const [added, setAdded] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState("");
   const add = () => {
-    setError("");
-    setAdding(true);
-    addShortcutWithKey()
-      .then(() => setAdded(true))
-      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn’t make your key. Try again."))
-      .finally(() => setAdding(false));
+    openAddShortcut();
+    setAdded(true);
   };
   return (
     <Buttons label={SETUP_CARDS.add.title} state={state}>
-      <button type="button" className="alfred-chat-answer-chip" data-kind={added ? undefined : "suggested"} disabled={adding} aria-busy={adding} onClick={add}>Add the shortcut</button>
+      <button type="button" className="alfred-chat-answer-chip" data-kind={added ? undefined : "suggested"} onClick={add}>Add the shortcut</button>
       {added ? <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={waiting} onClick={() => void move("link")}>I’ve added it</button> : null}
-      {error ? <p className="alfred-production-chat-notSaved" role="alert">{error}</p> : null}
     </Buttons>
   );
 }
 
 function LinkActions({ onMoved }: ActionsProps) {
-  const { state, move } = useMove(onMoved);
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState("");
+  const { state, waiting, move } = useMove(onMoved);
   const linked = useEffectEvent(() => void move("automation"));
   // While this card is on screen, Alfred listens for the shortcut and moves on by itself once it checks in.
   useEffect(() => watchLinked(linked), []);
-  const link = () => {
-    setError("");
-    linkShortcut(window.location.href);
-  };
-  const addAgain = () => {
-    setError("");
-    setAdding(true);
-    addShortcutWithKey()
-      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn’t make your key. Try again."))
-      .finally(() => setAdding(false));
-  };
   return (
     <Buttons label={SETUP_CARDS.link.title} state={state}>
-      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" onClick={link}>Link to my account</button>
-      <button type="button" className="alfred-chat-answer-chip" disabled={adding} aria-busy={adding} onClick={addAgain}>Add it again</button>
-      {error ? <p className="alfred-production-chat-notSaved" role="alert">{error}</p> : null}
+      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" onClick={() => linkShortcut(window.location.href)}>Link to my account</button>
+      <button type="button" className="alfred-chat-answer-chip" disabled={waiting} onClick={() => void move("copy")}>Add it again</button>
     </Buttons>
   );
 }
@@ -134,6 +134,7 @@ function AutomationActions({ onMoved }: ActionsProps) {
 
 const ACTIONS: Record<SetupStep, ComponentType<ActionsProps> | null> = {
   offer: OfferActions,
+  copy: CopyActions,
   add: AddActions,
   link: LinkActions,
   automation: AutomationActions,

@@ -99,7 +99,7 @@ describe("the banner itself", () => {
     expect(banner).toContain(`<a class="go" href="${LOGGING_SETUP_FROM_HOME.replace("&", "&amp;")}">Set it up</a>`);
     expect(banner).toContain('<button type="button">Not now</button>');
     expect(banner).toContain('src="/alfred.png"');
-    expect(LOGGING_SETUP_FROM_HOME).toBe("/onboarding/texts?start=add");
+    expect(LOGGING_SETUP_FROM_HOME).toBe("/onboarding/texts?start=copy");
     expect(html.indexOf("Went out")).toBeLessThan(html.indexOf("logging-banner"));
     expect(html.slice(html.indexOf("Went out"), html.indexOf("logging-banner"))).toMatch(/<\/section><section class="$/);
   });

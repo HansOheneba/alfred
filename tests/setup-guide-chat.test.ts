@@ -83,7 +83,7 @@ describe("after Done, waiting to hear from the automation", () => {
   const HOURS_LATER = new Date("2026-12-05T20:00:00Z");
   async function atDone() {
     await offerInChat();
-    for (const step of ["add", "link", "automation", "done"]) await tap(step);
+    for (const step of ["copy", "add", "link", "automation", "done"]) await tap(step);
   }
   const loadChat = async (now: Date) => nudgeSetupIfQuiet(log, AMA, await log.listRecent(AMA, 80), now);
 
@@ -99,7 +99,7 @@ describe("after Done, waiting to hear from the automation", () => {
 
   it("says nothing before Done, so a text mid-walkthrough doesn't claim it's on", async () => {
     await offerInChat();
-    await tap("add");
+    await tap("copy");
     const before = await thread();
     await confirmSetupWorking(log, AMA);
     expect(await thread()).toEqual(before);
@@ -138,6 +138,7 @@ describe("moving through the walkthrough in Chat", () => {
   it("goes from the offer to Almost there with the person's taps and Alfred's cards, asking no model", async () => {
     await offerInChat();
     const network = vi.spyOn(globalThis, "fetch");
+    expect((await tap("copy")).status).toBe(200);
     expect((await tap("add")).status).toBe(200);
     expect((await tap("link")).status).toBe(200);
     expect((await tap("automation")).status).toBe(200);
@@ -147,9 +148,11 @@ describe("moving through the walkthrough in Chat", () => {
     expect(await thread()).toEqual([
       ["assistant", SETUP_OFFER, "offer"],
       ["user", "Set it up for me", null],
-      ["assistant", "Step 1 of 3: Add the shortcut", "add"],
+      ["assistant", "Step 1 of 4: Copy your key", "copy"],
+      ["user", "Copy my key", null],
+      ["assistant", "Step 2 of 4: Add the shortcut", "add"],
       ["user", "I’ve added it", null],
-      ["assistant", "Step 2 of 3: Link to your account", "link"],
+      ["assistant", "Step 3 of 4: Link to your account", "link"],
       // Linking moves on by itself: Alfred says so, with no tap from them.
       ["assistant", "You’re linked.", null],
       ["assistant", "Last step: turn on the automation", "automation"],
@@ -160,16 +163,16 @@ describe("moving through the walkthrough in Chat", () => {
   });
 
   it("starts from the announcement with no card yet", async () => {
-    expect((await tap("add")).status).toBe(200);
-    expect(await thread()).toEqual([["user", "Set it up for me", null], ["assistant", "Step 1 of 3: Add the shortcut", "add"]]);
+    expect((await tap("copy")).status).toBe(200);
+    expect(await thread()).toEqual([["user", "Set it up for me", null], ["assistant", "Step 1 of 4: Copy your key", "copy"]]);
   });
 
   it("is safe to tap twice, one after the other or both at once", async () => {
     await offerInChat();
-    await Promise.all([tap("add"), tap("add")]);
-    expect((await tap("add")).status).toBe(200);
+    await Promise.all([tap("copy"), tap("copy")]);
+    expect((await tap("copy")).status).toBe(200);
     expect(await thread()).toHaveLength(3);
-    await Promise.all([tap("link"), tap("link")]);
+    await Promise.all([tap("add"), tap("add")]);
     expect(await thread()).toHaveLength(5);
   });
 
@@ -178,11 +181,20 @@ describe("moving through the walkthrough in Chat", () => {
     expect((await tap("link")).status).toBe(409);
     expect((await tap("done")).status).toBe(409);
     expect(await thread()).toHaveLength(1);
-    for (const step of ["add", "link", "automation", "done", "add"]) await tap(step);
-    expect((await thread()).at(-1)).toEqual(["assistant", "Step 1 of 3: Add the shortcut", "add"]);
+    expect((await tap("add")).status).toBe(409);
+    for (const step of ["copy", "add", "link", "automation", "done", "copy"]) await tap(step);
+    expect((await thread()).at(-1)).toEqual(["assistant", "Step 1 of 4: Copy your key", "copy"]);
+  });
+
+  it("goes back to copying a new key on Add it again, saying Add it again", async () => {
+    await offerInChat();
+    for (const step of ["copy", "add", "link"]) await tap(step);
+    expect((await tap("copy")).status).toBe(200);
+    expect((await thread()).slice(-2)).toEqual([["user", "Add it again", null], ["assistant", "Step 1 of 4: Copy your key", "copy"]]);
   });
 
   it("while waiting at Link, has the setup screen the shortcut opens send them back to Chat, until linked", async () => {
+    await tap("copy");
     await tap("add");
     expect((await tap("link")).headers.get("set-cookie")).toMatch(/^alfred-texts-setup=chat; Path=\/; Max-Age=1800; HttpOnly; SameSite=Lax; Secure$/);
     expect((await tap("automation")).headers.get("set-cookie")).toMatch(/^alfred-texts-setup=; Path=\/; Max-Age=0;/);
@@ -231,27 +243,36 @@ describe("each step's card", () => {
     expect(html).toContain("<p>Tap Add Shortcut in the Shortcuts app, then come back here.</p><p>I can set it up");
   });
 
-  it("step 1: the count, the title, the shortcut's tile, and Add the shortcut; I've added it comes after tapping it", () => {
+  it("step 1: the count, the title, the shortcut's tile, and only Copy my key", () => {
+    const html = card("copy");
+    expect(html).toContain(">Step 1 of 4<");
+    expect(html).toContain("<h2>Copy your key</h2>");
+    expect(html).toContain("<b>Send to Alfred</b>");
+    expect(html).toContain(">Copy my key</button>");
+    expect(html).not.toContain(">Add the shortcut</button>");
+  });
+
+  it("step 2: the count, the title, the shortcut's tile, and Add the shortcut; I've added it comes after tapping it", () => {
     const html = card("add");
-    expect(html).toContain(">Step 1 of 3<");
+    expect(html).toContain(">Step 2 of 4<");
     expect(html).toContain("<h2>Add the shortcut</h2>");
     expect(html).toContain("<b>Send to Alfred</b>");
     expect(html).toContain(">Add the shortcut</button>");
     expect(html).not.toContain("I’ve added it");
   });
 
-  it("step 2: Link to my account and Add it again", () => {
+  it("step 3: Link to my account and Add it again", () => {
     const html = card("link");
-    expect(html).toContain(">Step 2 of 3<");
+    expect(html).toContain(">Step 3 of 4<");
     expect(html).toContain("<h2>Link to your account</h2>");
     expect(html).toContain("<b>Send to Alfred</b>");
     expect(html).toContain(">Link to my account</button>");
     expect(html).toContain(">Add it again</button>");
   });
 
-  it("step 3: asks which iOS until the phone says, then Done and Open Shortcuts", () => {
+  it("step 4: asks which iOS until the phone says, then Done and Open Shortcuts", () => {
     const html = card("automation");
-    expect(html).toContain(">Step 3 of 3<");
+    expect(html).toContain(">Step 4 of 4<");
     expect(html).toContain("<h2>Last step: turn on the automation</h2>");
     // Rendered before the browser is known, so it asks; on the phone the browser's version decides when it can.
     expect(html).toContain("Which iOS is your iPhone on?");
@@ -279,7 +300,7 @@ describe("each step's card", () => {
     expect(html).not.toContain("<button");
   });
 
-  it.each(["offer", "add", "link", "automation"] as const)("an earlier %s card keeps its picture but loses its buttons", (step) => {
+  it.each(["offer", "copy", "add", "link", "automation"] as const)("an earlier %s card keeps its picture but loses its buttons", (step) => {
     const html = card(step, false, SETUP_OFFER);
     expect(html).not.toContain("alfred-something-new-chips");
     expect(html).not.toMatch(/<button[^>]*alfred-chat-answer-chip/);

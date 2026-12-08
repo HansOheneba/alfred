@@ -73,10 +73,10 @@ const rows = (markup: string) =>
   [...markup.matchAll(/<li class="bt-row" data-state="([a-z]+)"[^>]*>.*?<b>([^<]*)<\/b>(?:<\/span><span class="bt-value">([^<]*))?/g)].map(([, state, title, value]) => `${title}: ${state}${value ? ` (${value})` : ""}`);
 
 describe("the intro", () => {
-  it("lists the three things the setup needs, then says only payment texts reach Alfred, above Set it up and Not now", () => {
+  it("lists the four things the setup needs, then says only payment texts reach Alfred, above Set it up and Not now", () => {
     for (const guide of ["ios27", "automation-tab"] as const) {
       const screen = screenAt("intro", guide);
-      expect(rows(screen)).toEqual(["Add the shortcut: todo", "Link to your account: todo", "Turn on the automation: todo"]);
+      expect(rows(screen)).toEqual(["Copy your key: todo", "Add the shortcut: todo", "Link to your account: todo", "Turn on the automation: todo"]);
       expect(text(screen)).toContain("Turn on the automationOnly payment texts reach Alfred.Codes, chats and everything else stay on your phone.");
       expect(buttons(screen)).toEqual(["Set it up", "Not now"]);
     }
@@ -84,13 +84,13 @@ describe("the intro", () => {
 });
 
 describe("Step 3, turn on the automation", () => {
-  it("shows the text turning into a log card, the first two ticked, the automation Off, and only Show me how", () => {
+  it("shows the text turning into a log card, the first three ticked, the automation Off, and only Show me how", () => {
     const screen = screenAt("automation");
-    expect(text(screen)).toContain("Step 3 of 3");
+    expect(text(screen)).toContain("Step 4 of 4");
     expect(title(screen)).toBe("Last step: turn on the automation");
     expect(screen).toContain('class="bt-sms"');
     expect(screen).toContain('class="alfred-notice"');
-    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
+    expect(rows(screen)).toEqual(["Key copied: done", "Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
     expect(buttons(screen)).toEqual(["Show me how"]);
   });
 });
@@ -98,7 +98,7 @@ describe("Step 3, turn on the automation", () => {
 describe("the video", () => {
   it("plays the video of the theme's look in a phone, muted and inline, starting from Play, with Done and Open Shortcuts", () => {
     const screen = screenAt("video");
-    expect(text(screen)).toContain("Step 3 of 3");
+    expect(text(screen)).toContain("Step 4 of 4");
     expect(title(screen)).toBe("Turn on the automation");
     expect(screen).not.toMatch(/bt-progress|<progress/);
     for (const theme of ["light", "dark"] as const) {
@@ -141,11 +141,11 @@ describe("the video", () => {
 });
 
 describe("You're all set", () => {
-  it("ticks all three, says what happens now, and has only Done", () => {
+  it("ticks all four, says what happens now, and has only Done", () => {
     const screen = screenAt("done");
     expect(title(screen)).toBe("You’re all set");
     expect(text(screen)).toContain("Alfred will log your payments automatically as their texts arrive.");
-    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Automation on: done"]);
+    expect(rows(screen)).toEqual(["Key copied: done", "Shortcut added: done", "Linked to your account: done", "Automation on: done"]);
     expect(buttons(screen)).toEqual(["Done"]);
   });
 });

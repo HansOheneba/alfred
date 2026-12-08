@@ -6,7 +6,7 @@
 macOS checks a shortcut's actions the way iOS does, so a broken action ("Please choose a value
 for each parameter") fails here before anyone's iPhone sees it. The check copy is built by
 build-send-to-alfred.py with two changes only: it posts to a local recorder on 127.0.0.1, and a made-up
-link is built in where the real one asks "Paste what Alfred copied" on import. The made-up key is kept in
+link is built in where the real one asks "Paste your Alfred key" on import. The made-up key is kept in
 ~/.cache/alfred-shortcut-check.json between --import and the run. It is named "Send to Alfred Check"; the
 real "Send to Alfred" is never run. Import a fresh copy after every change to the builder. Shortcuts can
 keep the old copy beside the new one ("Replace" sometimes adds a second): pass --name with a new name, or an

@@ -67,7 +67,7 @@ export function SomethingNewSheet({ id, onClose }: { id: AnnouncementId; onClose
   /** The walkthrough happens in Chat, so it starts there and Chat opens. */
   const walkthrough = async () => {
     setBusy(true);
-    if (await sendAnnouncementAnswer(id) && await sendSetupStep("add")) router.push("/chat");
+    if (await sendAnnouncementAnswer(id) && await sendSetupStep("copy")) router.push("/chat");
     else setBusy(false);
   };
   return (
@@ -108,7 +108,7 @@ export function SomethingNewInChat({ id, text, open, onAnswered }: { id: Announc
   const setUp = useSetUp(id);
   const walkthrough = async () => {
     setState("busy");
-    const saved = await sendAnnouncementAnswer(id) && await sendSetupStep("add");
+    const saved = await sendAnnouncementAnswer(id) && await sendSetupStep("copy");
     setState(saved ? "answered" : "failed");
     // Their Set it up for me and Alfred's first step are in Chat now.
     if (saved) onAnswered?.();
