@@ -83,7 +83,8 @@ describe("the built Shortcut", () => {
 
   it("reads the key from the paste, with the marker taken off", () => {
     const actions = built().WFWorkflowActions;
-    expect(actions.slice(0, 7).map(id)).toEqual(["gettext", "gettext", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "text.match"]);
+    expect(actions.slice(0, 8).map(id)).toEqual(["gettext", "gettext", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "getvalueforkey", "text.match"]);
+    expect(actions.slice(4, 7).map((item) => item.WFWorkflowActionParameters.WFDictionaryKey)).toEqual(["key", "pass", "account"]);
     expect(actions[2].WFWorkflowActionParameters).toMatchObject({ WFReplaceTextFind: "^\\s*alfred-link:", WFReplaceTextReplace: "", WFReplaceTextRegularExpression: true });
     expect(JSON.stringify(actions[2].WFWorkflowActionParameters.WFInput)).toContain(actions[0].WFWorkflowActionParameters.UUID as string);
   });
@@ -118,6 +119,18 @@ describe("the built Shortcut", () => {
     expect(headers(text)).not.toContain("x-alfred-link");
     expect(ping).not.toHaveProperty("WFHTTPBodyType");
     expect(headers(ping)).not.toContain("x-alfred-link");
+  });
+
+  it("says whose phone it is and which shortcut it is on every request, so an old key can still be put down to someone", () => {
+    const actions = built().WFWorkflowActions;
+    const accountId = actions.find((item) => item.WFWorkflowActionParameters.WFDictionaryKey === "account")!.WFWorkflowActionParameters.UUID as string;
+    const posts = actions.map((item) => item.WFWorkflowActionParameters).filter((item) => "WFURL" in item);
+    expect(posts).toHaveLength(3);
+    for (const post of posts) {
+      expect(headers(post)).toContain("x-alfred-account");
+      expect(headers(post)).toContain(accountId);
+      expect(headers(post)).toMatch(/x-alfred-shortcut.*"string":"2"/);
+    }
   });
 
   it("sends the empty ping when the input has no character, since an empty Text still has a value", () => {

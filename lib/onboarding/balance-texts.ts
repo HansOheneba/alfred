@@ -132,31 +132,45 @@ export function textsStep(phase: TextsPhase, event: TextsEvent): TextsPhase {
 
 export const LINK_POLL_MS = 2000;
 
-async function isLinked(): Promise<boolean> {
+/** What Alfred last heard from the phone: linked, or turned away (an old key) at a time. */
+type LinkState = { linked: boolean; rejectedAt: string | null };
+
+async function linkState(): Promise<LinkState> {
   try {
     const response = await fetch("/api/bank/token", { cache: "no-store" });
-    const result = (await response.json()) as { ok?: boolean; linked?: boolean };
-    return result.ok === true && result.linked === true;
+    const result = (await response.json()) as { ok?: boolean; linked?: boolean; rejected?: { at?: unknown } | null };
+    const at = typeof result.rejected?.at === "string" ? result.rejected.at : null;
+    return { linked: result.ok === true && result.linked === true, rejectedAt: result.ok === true ? at : null };
   } catch {
-    return false;
+    return { linked: false, rejectedAt: null };
   }
 }
 
 /**
  * Asks Alfred whether the shortcut has linked: now, every LINK_POLL_MS while the page shows, and whenever
- * the person comes back to it from Shortcuts. Calls onLinked once, then stops. Returns stop.
+ * the person comes back to it from Shortcuts. Calls onLinked once, then stops. Calls onRejected once when the
+ * phone tried after `since` with a key Alfred turned away (an old shortcut, or one added before the last key
+ * was copied), and carries on, since adding it again links it. Returns stop.
  */
-export function watchLinked(onLinked: () => void): () => void {
+export function watchLinked(onLinked: () => void, onRejected: () => void = () => {}, since: number = Date.now()): () => void {
   let stopped = false;
   let checking = false;
+  let toldRejected = false;
   const check = async () => {
     if (stopped || checking || document.visibilityState === "hidden") return;
     checking = true;
-    const linked = await isLinked();
+    const state = await linkState();
     checking = false;
-    if (!linked || stopped) return;
-    stop();
-    onLinked();
+    if (stopped) return;
+    if (state.linked) {
+      stop();
+      onLinked();
+      return;
+    }
+    if (!toldRejected && state.rejectedAt && Date.parse(state.rejectedAt) >= since) {
+      toldRejected = true;
+      onRejected();
+    }
   };
   const onEvent = () => void check();
   const timer = setInterval(onEvent, LINK_POLL_MS);

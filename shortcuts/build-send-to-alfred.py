@@ -18,6 +18,9 @@ Alfred's "Link to my account" runs it with `alfred-link` as input. Then it sends
 x-alfred-link header, so Alfred sees the key arrive, says whether that worked, and stops. Alfred runs it
 through x-callback-url, so Shortcuts itself goes back to the page that asked.
 
+Every request also carries x-alfred-account (from the paste) and x-alfred-shortcut, so a key Alfred no
+longer knows can still be put down to the right person.
+
 A Message automation runs it with the text as input. Then, with the key and pass it was given
 (stopping quietly without them), it:
   1. sends an empty ping and stops when there is no input, so Settings can
@@ -45,6 +48,8 @@ LINKED = ("Linked to Alfred", "Go back to Alfred to finish.")
 NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 NOT_PASTED = ("Not linked yet", "Add Send to Alfred again from Alfred, and paste when it asks.")
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
+# Sent on every request, so Alfred can tell this shortcut from older copies (lib/bank/ingest-keys.ts).
+VERSION = "2"
 
 
 def uid() -> str:
@@ -118,10 +123,13 @@ def value_for(value_id: str, dict_id: str, key: str) -> dict:
     return action("getvalueforkey", UUID=value_id, WFGetDictionaryValueType="Value", WFDictionaryKey=key, WFInput=attachment(output(dict_id, "Dictionary")))
 
 
-def post(host: str, key: dict, pass_: dict, body: dict | None = None, link: bool = False, post_id: str | None = None) -> dict:
+def post(host: str, key: dict, pass_: dict, account: dict, body: dict | None = None, link: bool = False, post_id: str | None = None) -> dict:
     headers = [
         {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(key, "Bearer ")},
         {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(pass_)},
+        # Whose phone this is (a hash, never the id): a key Alfred turns away can still be put down to them.
+        {"WFItemType": 0, "WFKey": text("x-alfred-account"), "WFValue": token(account)},
+        {"WFItemType": 0, "WFKey": text("x-alfred-shortcut"), "WFValue": text(VERSION)},
     ]
     if link:
         headers.append({"WFItemType": 0, "WFKey": text("x-alfred-link"), "WFValue": text("1")})
@@ -161,10 +169,12 @@ def build(host: str, saved_link: str | None = None) -> dict:
     """saved_link: the paste, built in instead of asked on import. Only the check on a Mac uses it."""
     host = host.rstrip("/")
     saved_id, input_id, json_id, dict_id, key_id, pass_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid(), uid()
+    account_id = uid()
     credential_id, payment_id, masked_id, date_id, link_id, post_id = uid(), uid(), uid(), uid(), uid(), uid()
     has_text, has_input, is_credential, no_payment, unlinked, asked_link, linking = uid(), uid(), uid(), uid(), uid(), uid(), uid()
     message = output(input_id, "Text")
     key, pass_ = output(key_id, "Dictionary Value"), output(pass_id, "Dictionary Value")
+    account = output(account_id, "Dictionary Value")
     is_link = lambda match_id: match(match_id, f"^{LINK_MARKER.rstrip(':')}", message, case_sensitive=True)
 
     actions = [
@@ -184,6 +194,7 @@ def build(host: str, saved_link: str | None = None) -> dict:
         dictionary(dict_id, output(json_id, "Updated Text")),
         value_for(key_id, dict_id, "key"),
         value_for(pass_id, dict_id, "pass"),
+        value_for(account_id, dict_id, "account"),
         match(key_ok, KEY_PATTERN, key),
         # No key: a message stops quietly; Link to my account says to add it again.
         if_value(unlinked, output(key_ok, "Matches"), False),
@@ -196,7 +207,7 @@ def build(host: str, saved_link: str | None = None) -> dict:
         # Link to my account: tell Alfred the key arrived, say whether it worked.
         is_link(link_id := uid()),
         if_value(linking, output(link_id, "Matches"), True),
-        post(host, key, pass_, link=True, post_id=post_id),
+        post(host, key, pass_, account, link=True, post_id=post_id),
         *say_if_linked(post_id),
         # No Open URL: from Safari, x-callback-url goes back after the alert; the Home Screen app can't be opened by URL.
         action("exit"),
@@ -222,9 +233,9 @@ def build(host: str, saved_link: str | None = None) -> dict:
             WFReplaceTextReplace=FILTER["mask"]["replacement"],
         ),
         action("format.date", UUID=date_id, WFDateFormatStyle="ISO 8601", WFISO8601IncludeTime=True, WFDate=token({"Type": "CurrentDate"})),
-        post(host, key, pass_, {"text": output(masked_id, "Updated Text"), "receivedAt": output(date_id, "Formatted Date")}),
+        post(host, key, pass_, account, {"text": output(masked_id, "Updated Text"), "receivedAt": output(date_id, "Formatted Date")}),
         otherwise(has_input),
-        post(host, key, pass_),
+        post(host, key, pass_, account),
         end_if(has_input),
     ]
 

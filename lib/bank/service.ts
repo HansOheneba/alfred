@@ -4,7 +4,8 @@ import { AUTOMATIC_CATEGORY, ingestPreparedBankText, prepareBankText, type Inges
 import { holdOrLog, releaseDueHolds } from "@/lib/bank/holds";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
-import { createSupabaseBankStore, hashIngestToken, sentAmount, type BankMessage } from "@/lib/bank/store";
+import { ownerOfIngestKey } from "@/lib/bank/ingest-keys";
+import { createSupabaseBankStore, sentAmount, type BankMessage } from "@/lib/bank/store";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
 import { newTransactionId } from "@/lib/finance/ids";
 import { createSupabasePeopleStore } from "@/lib/people/store";
@@ -19,14 +20,10 @@ import { pairAutomationTransfers } from "@/lib/bank/automation-transfers";
 /** The person a forwarding secret belongs to, if it's valid, and whether their texts are only being tested. */
 export async function ownerForToken(settings: SupabaseSettings, token: string): Promise<{ profile: UserProfile; testMode: boolean } | null> {
   if (!/^alf_[A-Za-z0-9_-]{20,64}$/.test(token.trim())) return null;
-  const rows = await query<{ owner_id: string; test_mode: boolean }>(
-    settings,
-    "update public.ingest_tokens set last_used_at = now() where token_hash = $1 returning owner_id::text, test_mode",
-    [hashIngestToken(token)],
-  );
-  const row = rows[0];
-  const profile = row ? await createSupabaseAccountDirectory(settings).loadOwner(row.owner_id) : null;
-  return profile ? { profile, testMode: row.test_mode === true } : null;
+  // The current key, or one Copy my key replaced, so a shortcut already on the phone keeps working.
+  const row = await ownerOfIngestKey(settings, token.trim());
+  const profile = row ? await createSupabaseAccountDirectory(settings).loadOwner(row.ownerId) : null;
+  return profile && row ? { profile, testMode: row.testMode } : null;
 }
 
 /** Reads bank text for one person and files what it can. Announcing is separate: see announceWhenQuiet. */

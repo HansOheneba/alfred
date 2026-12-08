@@ -21,6 +21,7 @@ import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
 import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages, releaseHeldTexts } from "@/lib/bank/service";
+import { forgetEarlierKeys } from "@/lib/bank/ingest-keys";
 import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
 import { answerLookalike, transferQuestionFor } from "@/lib/bank/lookalikes";
 import { createNotificationStore } from "@/lib/notifications/store";
@@ -194,13 +195,16 @@ describe("Link to my account", () => {
     expect(prefs.payment_mentions_since).not.toBeNull();
   });
 
-  it("is not linked again after a new key, and an old key's ping doesn't count", async () => {
+  it("asks to link again after a new key, but a shortcut with the earlier key keeps working until texts are turned off", async () => {
     await linkPing(key);
     expect(await linked()).toBe(true);
     await makeKey();
     expect(await linked()).toBe(false);
+    // Copying a key again doesn't cut off the shortcut already on the phone.
+    expect((await linkPing(key)).status).toBe(200);
+    expect(await linked()).toBe(true);
+    await forgetEarlierKeys(settings, OWNER);
     expect((await linkPing(key)).status).toBe(401);
-    expect(await linked()).toBe(false);
   });
 
   it("is not linked without a key", async () => {

@@ -147,6 +147,28 @@ describe("checking for the link", () => {
     expect(onLinked).toHaveBeenCalledTimes(1);
   });
 
+  it("says once when the phone was turned away with an old key since checking began, and keeps checking", async () => {
+    vi.setSystemTime(new Date("2026-12-08T14:00:00Z"));
+    const replies = [
+      { ok: true, linked: false, rejected: { at: "2026-12-08T13:00:00.000Z", reason: "old_key" } },
+      { ok: true, linked: false, rejected: { at: "2026-12-08T14:00:01.000Z", reason: "old_key" } },
+      { ok: true, linked: false, rejected: { at: "2026-12-08T14:00:01.000Z", reason: "old_key" } },
+      { ok: true, linked: true, rejected: null },
+    ];
+    fetchMock.mockImplementation(async () => Response.json(replies.shift()));
+    const onLinked = vi.fn();
+    const onRejected = vi.fn();
+    watchLinked(onLinked, onRejected, Date.now());
+    await vi.advanceTimersByTimeAsync(0);
+    // A turn-away from before this check started isn't news.
+    expect(onRejected).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(LINK_POLL_MS * 2);
+    expect(onRejected).toHaveBeenCalledTimes(1);
+    expect(onLinked).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(LINK_POLL_MS);
+    expect(onLinked).toHaveBeenCalledTimes(1);
+  });
+
   it("waits while the page is hidden and checks the moment the person comes back", async () => {
     page.visibilityState = "hidden";
     answers = [true];

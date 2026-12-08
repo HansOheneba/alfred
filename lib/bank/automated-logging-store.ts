@@ -1,4 +1,5 @@
 import type { AutomatedLogging } from "@/lib/bank/automated-logging";
+import { forgetEarlierKeys } from "@/lib/bank/ingest-keys";
 import { newIngestToken } from "@/lib/bank/store";
 import { bankTextsOn } from "@/lib/bank/switch";
 import { showsBalanceTexts } from "@/lib/onboarding/balance-texts";
@@ -28,6 +29,8 @@ export async function unlinkAutomatedLogging(settings: SupabaseSettings, ownerId
     "update public.ingest_tokens set token_hash = $2, last_used_at = null where owner_id = $1::uuid returning owner_id::text",
     [ownerId, newIngestToken().hash],
   );
+  // Earlier keys Copy my key kept working stop too.
+  await forgetEarlierKeys(settings, ownerId);
   return rows.length > 0;
 }
 

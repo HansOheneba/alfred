@@ -56,6 +56,9 @@ export function openAddShortcut(): void {
   window.location.assign(SHORTCUT_ICLOUD.url);
 }
 
+/** Said on Link when Alfred turned the phone away: its shortcut has a key from before the last Copy my key, or it's an old shortcut. */
+export const OLD_KEY_TEXT = "Your phone reached Alfred with an old key. Tap Add it again, copy your key, and paste it when Shortcuts asks. If Shortcuts offers Keep Both, choose Replace.";
+
 /** The four things the setup needs, as the checklist names them before and after each is done. */
 const TASKS = [
   { todo: "Copy your key", done: "Key copied" },
@@ -109,7 +112,8 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it, then go straight on.
   useEffect(() => {
     if (!active || phase !== "linking") return;
-    return watchLinked(() => dispatch("linked"));
+    // A minute's grace before now: the shortcut may have run just before this screen started checking.
+    return watchLinked(() => dispatch("linked"), () => setError(OLD_KEY_TEXT), Date.now() - 60_000);
   }, [active, phase]);
 
   return (
