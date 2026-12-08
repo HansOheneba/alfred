@@ -11,7 +11,7 @@ import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } 
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
-import { SHORTCUT_FILE } from "@/lib/onboarding/balance-texts";
+import { SHORTCUT_ICLOUD } from "@/lib/onboarding/balance-texts";
 import { addShortcutWithKey, linkShortcut } from "@/app/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
@@ -208,7 +208,7 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
           <Step n={1}>
             After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
             <div className="mt-2 flex flex-wrap gap-2">
-              <a href={SHORTCUT_FILE} onClick={(event) => { event.preventDefault(); void addShortcut(); }} className={buttonClassName({ size: "sm" })}>
+              <a href={SHORTCUT_ICLOUD.url} onClick={(event) => { event.preventDefault(); void addShortcut(); }} className={buttonClassName({ size: "sm" })}>
                 Add the shortcut
               </a>
               <Button size="sm" variant="primary" onClick={() => linkShortcut(window.location.href)} disabled={busy} aria-busy={busy}>

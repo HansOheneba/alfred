@@ -1,8 +1,6 @@
 import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-screen";
 
-/** The file's name is the name the shortcut imports as. */
-export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
 /**
  * After Link to my account, Shortcuts opens `back` once the shortcut has finished, so people land on the page
  * they left instead of a fresh one. Not from Alfred on the Home Screen: iOS would open `back` in the browser,
@@ -18,22 +16,17 @@ export function comeBackTo(link: string, back: string, onHomeScreen: boolean): s
 /** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
 export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
-/** A page with one button that opens the shortcut file, for Alfred on the Home Screen to hand over to Safari. */
-export const ADD_SHORTCUT_PAGE = "/add-shortcut";
-
 /**
- * Where "Add the shortcut" goes: the file this build serves, so people always get the shortcut as it is now.
- * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Safari hands a .shortcut
- * file to the Shortcuts app; Chrome and the other iPhone browsers save it to Files, so from those the same file
- * opens in Safari. From the Home Screen, opening the file swaps Alfred for it with no way back, so Safari opens
- * the Add the shortcut page instead and Alfred stays on Step 2. (x-safari- straight to the file only brought
- * Safari forward.)
+ * Where "Add the shortcut" goes: Send to Alfred shared from iCloud, which opens Shortcuts' Add Shortcut sheet
+ * from Safari, other browsers and Alfred on the Home Screen alike. (A .shortcut file served from here doesn't:
+ * Safari downloads it, and the Home Screen app swaps Alfred for it with no way back.) The link is a copy of
+ * public/Send to Alfred.shortcut, so it records that file's SHA-256, and a test fails when the file changes
+ * until someone adds the new file in Shortcuts, copies its iCloud link and puts both here.
  */
-export function shortcutFileHref(origin: string, hints: DeviceHints): string {
-  if (hints.standalone) return `x-safari-${origin}${ADD_SHORTCUT_PAGE}`;
-  const browser = phoneBrowser(hints);
-  return browser?.startsWith("ios-") && browser !== "ios-safari" ? `x-safari-${origin}${SHORTCUT_FILE}` : SHORTCUT_FILE;
-}
+export const SHORTCUT_ICLOUD = {
+  url: "https://www.icloud.com/shortcuts/86a1d7ad3d9f4705ae2f91f84113a354",
+  fileSha256: "82300a89c944b8692b2f7c1c43e92e56664706e424425a0bc6b09ede8e54273f",
+} as const;
 
 /** The oldest iOS whose Message automation can run without asking first. */
 export const OLDEST_IOS = 17;

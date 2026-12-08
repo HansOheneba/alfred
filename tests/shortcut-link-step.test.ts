@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addShortcutWithKey, BalanceTextsOnly, BalanceTextsScreens } from "@/app/onboarding/balance-texts";
 import { sendJson } from "@/app/components/ui";
-import { LINK_POLL_MS, screenOf, textsStep, watchLinked, type TextsEvent, type TextsPhase } from "@/lib/onboarding/balance-texts";
+import { LINK_POLL_MS, screenOf, SHORTCUT_ICLOUD, textsStep, watchLinked, type TextsEvent, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
 const router = vi.hoisted(() => ({ push: () => undefined, bfcacheId: "visit-1" }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -189,22 +189,18 @@ describe("Add the shortcut copies the key first", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("asks Alfred for a new key, copies what to paste, then opens the shortcut file", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ ok: true, paste: PASTE }));
-    vi.stubGlobal("fetch", fetchMock);
-    await addShortcutWithKey();
-    expect(fetchMock).toHaveBeenCalledWith("/api/bank/token", expect.objectContaining({ method: "POST" }));
-    expect(copied).toEqual([PASTE]);
-    expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatch(/\.shortcut$/);
-  });
-
-  it("from the Home Screen, copies the key and opens the Add the shortcut page in Safari, not the file", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, paste: PASTE })));
-    vi.stubGlobal("window", { location: { origin: "https://alfred.example", assign: (url: string) => opened.push(url) }, matchMedia: () => ({ matches: true }) });
-    await addShortcutWithKey();
-    expect(opened).toEqual(["x-safari-https://alfred.example/add-shortcut"]);
-    expect(copied).toEqual([PASTE]);
+  it("asks Alfred for a new key, copies what to paste, then opens the shortcut's iCloud link, in Safari and from the Home Screen", async () => {
+    for (const homeScreen of [false, true]) {
+      copied = [];
+      opened = [];
+      const fetchMock = vi.fn(async () => Response.json({ ok: true, paste: PASTE }));
+      vi.stubGlobal("fetch", fetchMock);
+      vi.stubGlobal("window", { location: { origin: "https://alfred.example", assign: (url: string) => opened.push(url) }, matchMedia: () => ({ matches: homeScreen }) });
+      await addShortcutWithKey();
+      expect(fetchMock).toHaveBeenCalledWith("/api/bank/token", expect.objectContaining({ method: "POST" }));
+      expect(copied).toEqual([PASTE]);
+      expect(opened).toEqual([SHORTCUT_ICLOUD.url]);
+    }
   });
 
   it("opens nothing and says what Alfred said when it refuses, and other saves on the page still work", async () => {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { shortcutLinkUrl } from "@/lib/bank/shortcut-link";
-import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, GUIDE_PICK_KEY, screenOf, SHORTCUT_EDITOR, SHORTCUT_ICLOUD, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
 import { NoticeCard } from "@/app/chat/notice-card";
@@ -52,9 +52,9 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** The shortcut file this build serves: through Safari from other iPhone browsers and from the Home Screen. */
+/** Shortcuts' Add Shortcut sheet, from the iCloud link. */
 function openAddShortcut(): void {
-  window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
+  window.location.assign(SHORTCUT_ICLOUD.url);
 }
 
 /** The three things the setup needs, as the checklist names them before and after each is done. */
