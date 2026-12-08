@@ -4,17 +4,6 @@ import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-scre
 /** The file's name is the name the shortcut imports as. */
 export const SHORTCUT_FILE = "/Send%20to%20Alfred.shortcut";
 /**
- * The shortcut shared from iCloud, which opens in any browser, keyed by the Alfred host it sends to.
- * Each build points at one host, so a host without its own link gets the file instead.
- */
-const SHORTCUT_ICLOUD_URLS: Readonly<Record<string, string>> = {
-  "alfred-staging.designtechie.com": "https://www.icloud.com/shortcuts/e8feb767b61046de9e8cf0786a3de014",
-};
-export function shortcutIcloudUrl(host: string): string | null {
-  return SHORTCUT_ICLOUD_URLS[host.replace(/^app\./, "")] ?? null;
-}
-
-/**
  * After Link to my account, Shortcuts opens `back` once the shortcut has finished, so people land on the page
  * they left instead of a fresh one. Not from Alfred on the Home Screen: iOS would open `back` in the browser,
  * so Shortcuts stays put, they switch back to Alfred, and the page moves on by itself.
@@ -30,10 +19,13 @@ export function comeBackTo(link: string, back: string, onHomeScreen: boolean): s
 export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
 /**
- * Where "Add the shortcut" goes. Only Safari hands a .shortcut file to the Shortcuts app; Chrome and the
- * other iPhone browsers save it to Files, where it does nothing. From those, open the same file in Safari.
+ * Where "Add the shortcut" goes: the file this build serves, so people always get the shortcut as it is now.
+ * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Only Safari hands a
+ * .shortcut file to the Shortcuts app; Chrome, the other iPhone browsers and Alfred on the Home Screen don't,
+ * so from those the same file opens in Safari.
  */
 export function shortcutFileHref(origin: string, hints: DeviceHints): string {
+  if (hints.standalone && /\b(iPhone|iPod)\b/.test(hints.userAgent)) return `x-safari-${origin}${SHORTCUT_FILE}`;
   const browser = phoneBrowser(hints);
   return browser?.startsWith("ios-") && browser !== "ios-safari" ? `x-safari-${origin}${SHORTCUT_FILE}` : SHORTCUT_FILE;
 }

@@ -9,25 +9,14 @@ const FIREFOX = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWeb
 const HOME_SCREEN = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
 describe("Add the shortcut on an iPhone", () => {
-  it("opens the file straight from Safari and from Alfred on the home screen", () => {
+  it("opens the file this build serves straight from Safari", () => {
     expect(shortcutFileHref(ORIGIN, { userAgent: SAFARI })).toBe(SHORTCUT_FILE);
-    expect(shortcutFileHref(ORIGIN, { userAgent: HOME_SCREEN, standalone: true })).toBe(SHORTCUT_FILE);
   });
 
-  it("opens the same file in Safari from Chrome and other browsers, which only save it to Files", () => {
+  it("opens the same file in Safari from Alfred on the Home Screen, Chrome and other browsers", () => {
+    expect(shortcutFileHref(ORIGIN, { userAgent: HOME_SCREEN, standalone: true })).toBe(`x-safari-https://alfred.example${SHORTCUT_FILE}`);
     for (const userAgent of [CHROME, FIREFOX]) {
       expect(shortcutFileHref(ORIGIN, { userAgent })).toBe(`x-safari-https://alfred.example${SHORTCUT_FILE}`);
     }
-  });
-});
-
-describe("the iCloud link for Add the shortcut", () => {
-  it("is the staging shortcut on staging and nothing elsewhere, so other hosts get the file", async () => {
-    const { shortcutIcloudUrl } = await import("@/lib/onboarding/balance-texts");
-    expect(shortcutIcloudUrl("alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/e8feb767b61046de9e8cf0786a3de014");
-    expect(shortcutIcloudUrl("app.alfred-staging.designtechie.com")).toBe("https://www.icloud.com/shortcuts/e8feb767b61046de9e8cf0786a3de014");
-    expect(shortcutIcloudUrl("alfred.designtechie.com")).toBeNull();
-    expect(shortcutIcloudUrl("app.alfred.designtechie.com")).toBeNull();
-    expect(shortcutIcloudUrl("localhost:3000")).toBeNull();
   });
 });

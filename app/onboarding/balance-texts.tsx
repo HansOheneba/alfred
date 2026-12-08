@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { sendJson } from "@/app/components/ui";
-import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, shortcutIcloudUrl, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
 import { NoticeCard } from "@/app/chat/notice-card";
@@ -35,9 +35,9 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Add the shortcut: this host's iCloud link where it has one, else the file (through Safari from other iPhone browsers). */
+/** Add the shortcut: the file this build serves, through Safari when Alfred is open anywhere else. */
 export function openAddShortcut(): void {
-  window.location.assign(shortcutIcloudUrl(window.location.host) ?? shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
+  window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
 }
 
 /** The three things the setup needs, as the checklist names them before and after each is done. */
