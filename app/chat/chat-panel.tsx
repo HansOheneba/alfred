@@ -370,6 +370,8 @@ export function ChatPanel({
   useEffect(() => () => { publishChatRead({ ownerId, messageId: null, active: false }); }, [ownerId]);
   const selectedPaymentArticle = useRef<HTMLElement>(null);
   const paymentEntryScrolled = useRef(false);
+  /** The payment a notification opened stays in view while the rest of the conversation loads in around it, until they touch the thread. */
+  const holdPaymentCard = useRef(false);
   const observedAssistant = useRef(initialMessages.filter((message) => message.role === "assistant").at(-1)?.id);
   const refreshQueued = useRef(false);
   const threadRefresh = useRef<ReturnType<typeof createOwnedChatThreadRefresh> | null>(null);
@@ -495,8 +497,9 @@ export function ChatPanel({
     const node = selectedPaymentArticle.current;
     if (!node) return;
     paymentEntryScrolled.current = true;
+    holdPaymentCard.current = true;
     stickToBottom.current = false;
-    node.scrollIntoView({ block: "center" });
+    if (threadRef.current) centerIn(threadRef.current, node);
     node.focus({ preventScroll: true });
   }, [paymentEntry, activePaymentTarget, messages]);
 
@@ -504,6 +507,8 @@ export function ChatPanel({
     const node = threadRef.current;
     if (!node) return;
     const alignThread = () => {
+      const card = selectedPaymentArticle.current;
+      if (holdPaymentCard.current && card) { centerIn(node, card); return; }
       if (stickToBottom.current) node.scrollTop = messages.length > 0 || busy ? node.scrollHeight : 0;
     };
     alignThread();
@@ -610,15 +615,18 @@ export function ChatPanel({
     };
   }, [ownerId, publishThread, refreshThread, loadInitialChoices, loadInitialThread, activePaymentTarget, requestData, onReadProgress]);
 
+  function letGoOfPaymentCard() { holdPaymentCard.current = false; }
+
   function onThreadScroll() {
     const node = threadRef.current;
     if (!node) return;
-    stickToBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 96;
+    if (!holdPaymentCard.current) stickToBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 96;
     publishVisibleChat();
   }
 
   async function send(body: Record<string, unknown>, userText?: string, clientId?: string) {
     if (sending.current || sessionChanged) return;
+    holdPaymentCard.current = false;
     if (!chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic && typeof body.text === "string")) return;
     let completed = false;
     let sessionRejected = false;
@@ -870,7 +878,7 @@ export function ChatPanel({
         {readProgress.choices?.state === "error" ? <div className="mx-6 mt-3 text-sm text-muted" role="status"><p>The answer choices couldn&apos;t load. You can type your reply or try again.</p><button type="button" className="alfred-chat-answer-chip mt-2" onClick={refreshThread}>Try again</button></div> : null}
 
         {online ? null : <p className="alfred-production-chat-offline" role="status"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.4931 5.05688C15.4775 4.92414 15.4353 4.79592 15.369 4.67984C15.3028 4.56377 15.2138 4.46222 15.1075 4.38125C13.0648 2.82731 10.5666 1.99035 8.00001 2C5.43341 1.99035 2.93525 2.82731 0.892507 4.38125C0.786173 4.46222 0.697229 4.56377 0.630977 4.67984C0.564725 4.79592 0.522521 4.92414 0.506882 5.05688C0.491163 5.18928 0.502681 5.3235 0.540728 5.4513C0.578776 5.57909 0.64255 5.69775 0.728132 5.8L7.22813 13.6394C7.32209 13.7528 7.44007 13.8441 7.57355 13.9064C7.70703 13.9688 7.85268 14.0007 8.00001 14C8.14691 14.0004 8.29208 13.9682 8.4251 13.9059C8.55812 13.8435 8.67569 13.7525 8.76938 13.6394L15.2694 5.8C15.3554 5.69795 15.4196 5.57938 15.4581 5.45158C15.4966 5.32378 15.5085 5.18945 15.4931 5.05688ZM8.00001 13L1.50563 5.17125C3.37317 3.7538 5.65549 2.99076 8.00001 3C10.3445 2.99076 12.6268 3.7538 14.4944 5.17125L8.00001 13Z" /></svg>You’re offline</p>}
-        <div ref={threadRef} tabIndex={0} className="alfred-production-chat-scroll" aria-busy={busy || historyLoading} onScroll={onThreadScroll}>
+        <div ref={threadRef} tabIndex={0} className="alfred-production-chat-scroll" aria-busy={busy || historyLoading} onScroll={onThreadScroll} onTouchStart={letGoOfPaymentCard} onWheel={letGoOfPaymentCard} onKeyDown={letGoOfPaymentCard}>
           {!historyLoaded && !sessionChanged && readProgress.history?.state === "error" ? <div className="alfred-production-chat-historyError" role="status"><p>Your conversation couldn&apos;t load. Please try again.</p><button type="button" className="alfred-chat-answer-chip mt-2" onClick={refreshThread}>Try again</button></div> : null}
           {!empty ? (
             <div className="alfred-production-chat-thread" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
@@ -978,6 +986,11 @@ function MessageTime({ at }: { at: string }) {
 }
 
 /** An emphasis only; every answer and navigation action uses the same chip. */
+/** Scrolls only the conversation, never the page around it, so the message box stays put. */
+function centerIn(thread: HTMLElement, card: HTMLElement) {
+  thread.scrollTop += card.getBoundingClientRect().top - thread.getBoundingClientRect().top - (thread.clientHeight - card.offsetHeight) / 2;
+}
+
 function isSelectedPaymentMessage(message: ThreadMessage, entry: PaymentChatEntry | null): boolean {
   return entry?.state === "ready" && (message.id === entry.message.id || Boolean(message.clientId && message.clientId === entry.message.clientId));
 }
