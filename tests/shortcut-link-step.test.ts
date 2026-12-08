@@ -2,7 +2,8 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BalanceTextsOnly, BalanceTextsScreens } from "@/app/onboarding/balance-texts";
+import { BalanceTextsOnly, BalanceTextsScreens, linkMaker } from "@/app/onboarding/balance-texts";
+import { sendJson } from "@/app/components/ui";
 import { LINK_POLL_MS, screenOf, textsStep, watchLinked, type TextsEvent, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
 const router = vi.hoisted(() => ({ push: () => undefined, bfcacheId: "visit-1" }));
@@ -165,5 +166,27 @@ describe("checking for the link", () => {
     await vi.advanceTimersByTimeAsync(LINK_POLL_MS * 3);
     page.dispatchEvent(new Event("visibilitychange"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("making the link while Add the shortcut leaves for Safari", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("makes it again after a cut-off request, and other saves on the page still work", async () => {
+    const link = "shortcuts://x-callback-url/run-shortcut?name=Send%20to%20Alfred";
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Load failed"))
+      .mockResolvedValueOnce(Response.json({ ok: true, link }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const linkNow = linkMaker();
+    await expect(linkNow()).rejects.toThrow();
+    await expect(linkNow()).resolves.toBe(link);
+    await expect(sendJson("/api/anything", "POST", {})).resolves.toEqual({ ok: true });
+  });
+
+  it("says what Alfred said when it refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: false, text: "Sign in first." }, { status: 401 })));
+    await expect(linkMaker()()).rejects.toThrow("Sign in first.");
   });
 });

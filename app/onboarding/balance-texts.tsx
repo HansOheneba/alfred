@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { sendJson } from "@/app/components/ui";
 import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
@@ -11,8 +10,18 @@ import { NoticeCard } from "@/app/chat/notice-card";
 
 export type { GuideFit, GuideVersion, TextsPhase };
 
-/** A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept. */
-const createLink = () => sendJson<{ link: string }>("/api/bank/token", "POST", {}).then((result) => result.link);
+/**
+ * A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept.
+ * A plain request, not sendJson: Add the shortcut starts it and then leaves for Safari, which can cut it off,
+ * and sendJson would then block every save on the page. A new key only replaces the last, so asking again is safe.
+ */
+async function createLink(): Promise<string> {
+  const response = await fetch("/api/bank/token", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
+  const body = (await response.json().catch(() => null)) as { ok?: boolean; link?: unknown; error?: unknown; text?: unknown } | null;
+  if (response.ok && body?.ok === true && typeof body.link === "string") return body.link;
+  const said = typeof body?.text === "string" ? body.text : typeof body?.error === "string" ? body.error : "";
+  throw new Error(said || "Alfred couldn't link your shortcut. Try again.");
+}
 
 /**
  * Link to my account's address, made once when the shortcut is added so the tap can open Shortcuts
