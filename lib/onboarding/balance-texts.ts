@@ -20,12 +20,11 @@ export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURICompon
 
 /**
  * Where "Add the shortcut" goes: the file this build serves, so people always get the shortcut as it is now.
- * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Only Safari hands a
- * .shortcut file to the Shortcuts app; Chrome, the other iPhone browsers and Alfred on the Home Screen don't,
- * so from those the same file opens in Safari.
+ * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Safari and Alfred on the
+ * Home Screen hand a .shortcut file to the Shortcuts app; Chrome and the other iPhone browsers save it to Files,
+ * so from those the same file opens in Safari. Not from the Home Screen: there x-safari- only brought Safari forward.
  */
 export function shortcutFileHref(origin: string, hints: DeviceHints): string {
-  if (hints.standalone && /\b(iPhone|iPod)\b/.test(hints.userAgent)) return `x-safari-${origin}${SHORTCUT_FILE}`;
   const browser = phoneBrowser(hints);
   return browser?.startsWith("ios-") && browser !== "ios-safari" ? `x-safari-${origin}${SHORTCUT_FILE}` : SHORTCUT_FILE;
 }

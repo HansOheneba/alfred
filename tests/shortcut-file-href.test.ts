@@ -9,12 +9,12 @@ const FIREFOX = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWeb
 const HOME_SCREEN = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
 describe("Add the shortcut on an iPhone", () => {
-  it("opens the file this build serves straight from Safari", () => {
+  it("opens the file this build serves straight from Safari and from Alfred on the Home Screen", () => {
     expect(shortcutFileHref(ORIGIN, { userAgent: SAFARI })).toBe(SHORTCUT_FILE);
+    expect(shortcutFileHref(ORIGIN, { userAgent: HOME_SCREEN, standalone: true })).toBe(SHORTCUT_FILE);
   });
 
-  it("opens the same file in Safari from Alfred on the Home Screen, Chrome and other browsers", () => {
-    expect(shortcutFileHref(ORIGIN, { userAgent: HOME_SCREEN, standalone: true })).toBe(`x-safari-https://alfred.example${SHORTCUT_FILE}`);
+  it("opens the same file in Safari from Chrome and other browsers, which only save it to Files", () => {
     for (const userAgent of [CHROME, FIREFOX]) {
       expect(shortcutFileHref(ORIGIN, { userAgent })).toBe(`x-safari-https://alfred.example${SHORTCUT_FILE}`);
     }

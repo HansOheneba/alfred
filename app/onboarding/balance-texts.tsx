@@ -44,7 +44,7 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Add the shortcut: the file this build serves, through Safari when Alfred is open anywhere else. */
+/** Add the shortcut: the file this build serves, through Safari from other iPhone browsers. */
 export function openAddShortcut(): void {
   window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
 }
