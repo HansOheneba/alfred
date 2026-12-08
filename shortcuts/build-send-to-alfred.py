@@ -187,6 +187,11 @@ def say_if_linked(post_id: str) -> list[dict]:
     ]
 
 
+def pending_file(link_file: str) -> str:
+    """alfred-link.json → alfred-link-pending.json: where a new link is saved first."""
+    return link_file[: -len(".json")] + "-pending.json" if link_file.endswith(".json") else link_file + "-pending"
+
+
 def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
     """Input from "Link to my account": confirm a switch, save the key, pass and account, tell Alfred, say whether it worked."""
     is_link, json_id, dict_id, key_id, pass_id, account_id, key_ok = uid(), uid(), uid(), uid(), uid(), uid(), uid()
@@ -210,6 +215,10 @@ def link_actions(host: str, message: dict, link_file: str) -> list[dict]:
         value_for(account_id, dict_id, "account"),
         match(key_ok, KEY_PATTERN, key),
         *stop_unless(output(key_ok, "Matches")),
+        # Save before the first read: Save File makes the Shortcuts folder on an iPhone that has never had one,
+        # while Get File stops there with "The selected location doesn't exist", even with Error If Not Found off.
+        # It goes beside the link, so a Cancel at "Switch Alfred account?" leaves the saved link as it was.
+        action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(pending_file(link_file)), WFSaveFileOverwrite=True),
         *confirm_switch(key, account, link_file),
         action("documentpicker.save", UUID=uid(), WFInput=attachment(output(dict_id, "Dictionary")), WFAskWhereToSave=False, WFFileDestinationPath=text(link_file), WFSaveFileOverwrite=True),
         post(host, key, pass_, link=True, post_id=post_id),

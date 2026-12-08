@@ -81,9 +81,10 @@ describe("the built Shortcut", () => {
   it("links first, then reads the saved key, then filters and posts", () => {
     expect(built().WFWorkflowActions.map(id).filter((name) => name !== "conditional")).toEqual([
       "gettext",
-      // A link from Alfred: read it, check the key, ask before switching accounts, save it, tell Alfred, say whether it worked.
+      // A link from Alfred: read it, check the key, save it aside (which makes the Shortcuts folder), ask before switching
+      // accounts, save it, tell Alfred, say whether it worked.
       "text.match", "text.replace", "detect.dictionary", "getvalueforkey", "getvalueforkey", "getvalueforkey", "text.match", "exit",
-      "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "gettext", "text.match", "alert",
+      "documentpicker.save", "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "gettext", "text.match", "alert",
       "documentpicker.save", "downloadurl", "text.match", "alert", "alert", "exit",
       // A message: the saved key, or stop.
       "documentpicker.open", "detect.dictionary", "getvalueforkey", "getvalueforkey", "exit",
@@ -95,9 +96,12 @@ describe("the built Shortcut", () => {
 
   it("saves the link to the Shortcuts folder without asking, and reads it from there", () => {
     const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
-    const save = params.find((item) => "WFFileDestinationPath" in item)!;
-    expect(plain(save.WFFileDestinationPath)).toBe(LINK_FILE);
-    expect(save).toMatchObject({ WFAskWhereToSave: false, WFSaveFileOverwrite: true });
+    const saves = params.filter((item) => "WFFileDestinationPath" in item);
+    // The new link is saved beside the real one before anything is read, so an iPhone without a Shortcuts folder gets one.
+    expect(saves.map((item) => plain(item.WFFileDestinationPath))).toEqual(["alfred-link-pending.json", LINK_FILE]);
+    const firstSave = params.indexOf(saves[0]);
+    expect(params.findIndex((item) => "WFGetFilePath" in item)).toBeGreaterThan(firstSave);
+    for (const save of saves) expect(save).toMatchObject({ WFAskWhereToSave: false, WFSaveFileOverwrite: true });
     const opens = params.filter((item) => "WFGetFilePath" in item);
     expect(opens).toHaveLength(2);
     for (const open of opens) {
@@ -133,8 +137,9 @@ describe("the built Shortcut", () => {
     const alert = at("alert");
     expect(params(alert - 1)).toMatchObject({ WFControlFlowMode: 0, WFCondition: 100, WFInput: { Variable: { Value: { OutputName: "Matches", OutputUUID: params(check).UUID } } } });
     expect(params(alert + 1)).toMatchObject({ WFControlFlowMode: 2, GroupingIdentifier: params(alert - 1).GroupingIdentifier });
-    expect(alert).toBeLessThan(at("documentpicker.save"));
-    // Cancel stops the shortcut, so nothing is saved or sent.
+    expect(alert).toBeLessThan(at("documentpicker.save", alert));
+    expect(plain(params(at("documentpicker.save", alert)).WFFileDestinationPath)).toBe(LINK_FILE);
+    // Cancel stops the shortcut, so the saved link stays as it was and nothing is sent.
     expect(params(alert)).toMatchObject({
       WFAlertActionTitle: "Switch Alfred account?",
       WFAlertActionMessage: "Payment texts from this iPhone will go to a different Alfred account.",
@@ -147,7 +152,7 @@ describe("the built Shortcut", () => {
   it("keeps the link somewhere else only when asked, for the check on a Mac", () => {
     const params = built(undefined, "alfred-test-link.json").WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
     const paths = params.flatMap((item) => [item.WFGetFilePath, item.WFFileDestinationPath]).filter(Boolean).map(plain);
-    expect(paths).toEqual(["alfred-test-link.json", "alfred-test-link.json", "alfred-test-link.json"]);
+    expect(paths).toEqual(["alfred-test-link-pending.json", "alfred-test-link.json", "alfred-test-link.json", "alfred-test-link.json"]);
   });
 
   it("only treats input starting with the link marker as a link", () => {
