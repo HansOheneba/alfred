@@ -647,7 +647,7 @@ describe("a text that may be one side of a transfer waits for its other side", (
     const card = async () => (await db.query<{ id: string; meta: { notice: { pending?: true }; receipts?: unknown[] } }>("select id::text, meta from messages where owner_id = $1", [OWNER])).rows;
     const [pending] = await card();
     await waitOut();
-    expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv · Money in. Did you move GH₵100.00 to your MoMo?"]);
+    expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv · Money in. Where did the GH₵100.00 in your MoMo come from?"]);
     // The same card settled, no longer Pending, and the question goes out as a notification.
     const [settled] = await card();
     expect(settled.id).toBe(pending.id);
@@ -655,6 +655,9 @@ describe("a text that may be one side of a transfer waits for its other side", (
     expect(settled.meta.receipts).toHaveLength(1);
     expect(asked).toHaveLength(1);
     const [id] = (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1", [OWNER])).rows.map((row) => row.id);
+    expect((await transferQuestionFor(createSupabaseBankStore(settings), OWNER, id, "Africa/Accra"))?.buttons.flat().map((button) => button.text)).toEqual(["It's money in", "My own money"]);
+    expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, null)).toEqual({ text: "Okay, it stays as money in.", changed: false });
+    expect(await counted()).toHaveLength(1);
     const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, "+");
     expect(answer).toEqual({ text: "Got it. GH₵100.00 · Transfer between your accounts.", changed: true });
     expect(await counted()).toEqual([]);
@@ -676,8 +679,8 @@ describe("a text that may be one side of a transfer waits for its other side", (
   });
 
   it("words the question notification by the account the text came from", () => {
-    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "in", ask: { account: "MoMo" } })).toBe("Did you move GH₵1.00 to your MoMo?");
-    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "out", ask: { account: "Hubtel" } })).toBe("Did you move GH₵1.00 from your Hubtel?");
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "in", ask: { account: "MoMo" } })).toBe("Where did the GH₵1.00 in your MoMo come from?");
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "out", ask: { account: "Hubtel" } })).toBe("Where did the GH₵1.00 from your Hubtel go?");
   });
 
   it("shows a shop payment at once", async () => {

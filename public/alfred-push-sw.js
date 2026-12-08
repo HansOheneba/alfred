@@ -37,7 +37,7 @@ function paymentBody(value) {
   const label = input => typeof input === 'string' && input.trim().length > 0 && input.trim().length <= 60 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(input.trim()) ? input.trim() : null;
   if (value.ask !== undefined) {
     const account = value.ask && typeof value.ask === 'object' && !Array.isArray(value.ask) && value.transfer === undefined ? label(value.ask.account) : null;
-    return account ? 'Did you move ' + amount + (value.direction === 'in' ? ' to' : ' from') + ' your ' + account + '?' : null;
+    return account ? (value.direction === 'in' ? 'Where did the ' + amount + ' in your ' + account + ' come from?' : 'Where did the ' + amount + ' from your ' + account + ' go?') : null;
   }
   if (value.transfer !== undefined) {
     if (!value.transfer || typeof value.transfer !== 'object' || Array.isArray(value.transfer)) return null;

@@ -98,7 +98,7 @@ export function parseSameAsChoice(choice: string): { lateId: string; earlierId: 
 }
 
 /** Every question starts this way, so Chat can tell it apart without a read. */
-export const asksSameAs = (body: string) => /\b(?:Is this (?:the same payment as|the other side of|one of these)|Did you move)\b/.test(body);
+export const asksSameAs = (body: string) => /\b(?:Is this (?:the same payment as|the other side of|one of these)|Did you move|Where did the)\b/.test(body);
 
 /**
  * Money that came in or went out through a bank, wallet or payment rail, with
@@ -114,12 +114,12 @@ export async function findAloneTransfer(bank: BankStore, ownerId: string, messag
   return message;
 }
 
-/** "Did you move GH₵1.00 to your MoMo?", "Did you move GH₵50.00 from MoMo to your Absa Bank?" */
+/** "Where did the GH₵1.00 in your MoMo come from?", "Where did the GH₵50.00 from your MoMo go?" */
 function aloneQuestion(message: BankMessage): { text: string; buttons: InlineButton[][] } {
   const amount = formatAmount(message.amount, message.currency);
   const place = placeName(message.source);
-  const text = message.direction === "in" ? `Did you move ${amount} to your ${place}?` : `Did you move ${amount} from ${place} to your ${placeName("other", message.counterparty)}?`;
-  return { text, buttons: [[{ text: "Yes, I moved it", callbackData: `d:${message.id}:${ALONE}` }, { text: "No", callbackData: sameAsChoice(message.id, null) }]] };
+  const text = message.direction === "in" ? `Where did the ${amount} in your ${place} come from?` : `Where did the ${amount} from your ${place} go?`;
+  return { text, buttons: [[{ text: `It's money ${message.direction}`, callbackData: sameAsChoice(message.id, null) }, { text: "My own money", callbackData: `d:${message.id}:${ALONE}` }]] };
 }
 
 /** The question to ask about an automation text that may be the other side of a move or a repeat, if any. */

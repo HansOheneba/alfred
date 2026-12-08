@@ -54,7 +54,7 @@ export function paymentPushBody(details: PaymentPushDetails): string {
   const amount = `${valid.currency === "GHS" ? "GH₵" : `${valid.currency} `}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${fraction}`;
   if (valid.activity === "card_hold") return `Card hold · ${amount}. Open Alfred to chat.`;
   if (valid.activity === "hold_settle") return `Card settlement alert · ${amount}. Open Alfred to review.`;
-  if (valid.ask) return `Did you move ${amount} ${valid.direction === "in" ? "to" : "from"} your ${valid.ask.account}?`;
+  if (valid.ask) return valid.direction === "in" ? `Where did the ${amount} in your ${valid.ask.account} come from?` : `Where did the ${amount} from your ${valid.ask.account} go?`;
   if (valid.transfer) {
     const { fromAccount, toAccount } = valid.transfer;
     return fromAccount && toAccount ? `Transfer · ${amount} · ${fromAccount} → ${toAccount}.` : `Transfer · ${amount} between your accounts.`;
