@@ -199,14 +199,11 @@ describe("Add the shortcut copies the key first", () => {
     expect(opened[0]).toMatch(/\.shortcut$/);
   });
 
-  it("from the Home Screen, downloads the file instead of going to it, so Alfred stays on screen", async () => {
+  it("from the Home Screen, copies the key and opens the Add the shortcut page in Safari, not the file", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, paste: PASTE })));
-    const clicked: { href: string; download: string }[] = [];
-    vi.stubGlobal("document", { createElement: () => { const link = { href: "", download: "", click: () => clicked.push({ href: link.href, download: link.download }) }; return link; } });
     vi.stubGlobal("window", { location: { origin: "https://alfred.example", assign: (url: string) => opened.push(url) }, matchMedia: () => ({ matches: true }) });
     await addShortcutWithKey();
-    expect(opened).toEqual([]);
-    expect(clicked).toEqual([{ href: "/Send%20to%20Alfred.shortcut", download: "Send to Alfred.shortcut" }]);
+    expect(opened).toEqual(["x-safari-https://alfred.example/add-shortcut"]);
     expect(copied).toEqual([PASTE]);
   });
 

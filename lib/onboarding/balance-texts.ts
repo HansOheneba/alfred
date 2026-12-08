@@ -18,13 +18,19 @@ export function comeBackTo(link: string, back: string, onHomeScreen: boolean): s
 /** "Open Shortcuts" opens the Send to Alfred editor, where the guide adds the Message trigger. */
 export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}`;
 
+/** A page with one button that opens the shortcut file, for Alfred on the Home Screen to hand over to Safari. */
+export const ADD_SHORTCUT_PAGE = "/add-shortcut";
+
 /**
  * Where "Add the shortcut" goes: the file this build serves, so people always get the shortcut as it is now.
- * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Safari and Alfred on the
- * Home Screen hand a .shortcut file to the Shortcuts app; Chrome and the other iPhone browsers save it to Files,
- * so from those the same file opens in Safari. Not from the Home Screen: there x-safari- only brought Safari forward.
+ * (An iCloud link is a copy shared by hand, and went stale when the shortcut changed.) Safari hands a .shortcut
+ * file to the Shortcuts app; Chrome and the other iPhone browsers save it to Files, so from those the same file
+ * opens in Safari. From the Home Screen, opening the file swaps Alfred for it with no way back, so Safari opens
+ * the Add the shortcut page instead and Alfred stays on Step 2. (x-safari- straight to the file only brought
+ * Safari forward.)
  */
 export function shortcutFileHref(origin: string, hints: DeviceHints): string {
+  if (hints.standalone) return `x-safari-${origin}${ADD_SHORTCUT_PAGE}`;
   const browser = phoneBrowser(hints);
   return browser?.startsWith("ios-") && browser !== "ios-safari" ? `x-safari-${origin}${SHORTCUT_FILE}` : SHORTCUT_FILE;
 }
