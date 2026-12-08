@@ -2,7 +2,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BalanceTextsOnly, BalanceTextsScreens, linkMaker } from "@/app/onboarding/balance-texts";
+import { addShortcutWithKey, BalanceTextsOnly, BalanceTextsScreens } from "@/app/onboarding/balance-texts";
 import { sendJson } from "@/app/components/ui";
 import { LINK_POLL_MS, screenOf, textsStep, watchLinked, type TextsEvent, type TextsPhase } from "@/lib/onboarding/balance-texts";
 
@@ -169,24 +169,42 @@ describe("checking for the link", () => {
   });
 });
 
-describe("making the link while Add the shortcut leaves for Safari", () => {
+describe("Add the shortcut copies the key first", () => {
+  const PASTE = 'alfred-link:{"key":"alf_AbC-dEf_0123456789abcdefghijKLMN","account":"0123456789abcdef"}';
+  let copied: string[];
+  let opened: string[];
+
+  beforeEach(() => {
+    copied = [];
+    opened = [];
+    class Item {
+      constructor(readonly parts: Record<string, Promise<Blob>>) {}
+    }
+    vi.stubGlobal("ClipboardItem", Item);
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1",
+      clipboard: { write: async (items: Item[]) => { copied.push(await (await items[0].parts["text/plain"]).text()); } },
+    });
+    vi.stubGlobal("window", { location: { origin: "https://alfred.example", assign: (url: string) => opened.push(url) }, matchMedia: () => ({ matches: false }) });
+  });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("makes it again after a cut-off request, and other saves on the page still work", async () => {
-    const link = "shortcuts://x-callback-url/run-shortcut?name=Send%20to%20Alfred";
-    const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new TypeError("Load failed"))
-      .mockResolvedValueOnce(Response.json({ ok: true, link }))
-      .mockResolvedValueOnce(Response.json({ ok: true }));
+  it("asks Alfred for a new key, copies what to paste, then opens the shortcut file", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ ok: true, paste: PASTE }));
     vi.stubGlobal("fetch", fetchMock);
-    const linkNow = linkMaker();
-    await expect(linkNow()).rejects.toThrow();
-    await expect(linkNow()).resolves.toBe(link);
-    await expect(sendJson("/api/anything", "POST", {})).resolves.toEqual({ ok: true });
+    await addShortcutWithKey();
+    expect(fetchMock).toHaveBeenCalledWith("/api/bank/token", expect.objectContaining({ method: "POST" }));
+    expect(copied).toEqual([PASTE]);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatch(/\.shortcut$/);
   });
 
-  it("says what Alfred said when it refuses", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: false, text: "Sign in first." }, { status: 401 })));
-    await expect(linkMaker()()).rejects.toThrow("Sign in first.");
+  it("opens nothing and says what Alfred said when it refuses, and other saves on the page still work", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ ok: false, text: "Sign in first." }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ ok: true })));
+    await expect(addShortcutWithKey()).rejects.toThrow("Sign in first.");
+    expect(opened).toEqual([]);
+    await expect(sendJson("/api/anything", "POST", {})).resolves.toEqual({ ok: true });
   });
 });

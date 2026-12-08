@@ -41,33 +41,31 @@ describe("the account a link is for", () => {
   it("is 16 hex characters that give away neither the id nor the email", () => {
     expect(ACCOUNT).toMatch(/^[0-9a-f]{16}$/);
     expect(OWNER.replace(/-/g, "")).not.toContain(ACCOUNT);
-    const url = shortcutLinkUrl({ key: KEY, account: ACCOUNT });
-    expect(url).not.toContain(OWNER);
-    expect(url).not.toMatch(/%40|@/);
+    const paste = linkPayload({ key: KEY, account: ACCOUNT });
+    expect(paste).not.toContain(OWNER);
+    expect(paste).not.toContain("@");
   });
 });
 
 describe("the Link to my account address", () => {
-  it("runs Send to Alfred with the payload as text, every part encoded", () => {
-    const url = shortcutLinkUrl({ key: KEY, pass: PASS, account: ACCOUNT });
-    expect(url.startsWith("shortcuts://x-callback-url/run-shortcut?name=Send%20to%20Alfred&input=text&text=alfred-link%3A%7B%22key%22%3A%22")).toBe(true);
-    expect(url).not.toMatch(/[{}"\s]/);
+  it("runs Send to Alfred with just the word alfred-link, so no key ever travels in an address", () => {
+    const url = shortcutLinkUrl();
+    expect(url).toBe("shortcuts://x-callback-url/run-shortcut?name=Send%20to%20Alfred&input=text&text=alfred-link");
     const params = new URL(url).searchParams;
     expect(params.get("name")).toBe("Send to Alfred");
-    expect(params.get("input")).toBe("text");
-    expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, pass: PASS, account: ACCOUNT });
+    expect(params.get("text")).toBe("alfred-link");
+    expect(url).not.toContain("alf_");
   });
 
   it("comes back to the page that asked, whether the shortcut finished, was cancelled or failed", () => {
     const back = "https://alfred.example/chat";
-    const params = new URL(comeBackTo(shortcutLinkUrl({ key: KEY, account: ACCOUNT }), back, false)).searchParams;
+    const params = new URL(comeBackTo(shortcutLinkUrl(), back, false)).searchParams;
     expect([params.get("x-success"), params.get("x-cancel"), params.get("x-error")]).toEqual([back, back, back]);
-    expect(readLinkPayload(params.get("text") ?? "")).toEqual({ key: KEY, account: ACCOUNT });
+    expect(params.get("text")).toBe("alfred-link");
   });
 
   it("sends nobody back from Alfred on the Home Screen, where iOS would open the browser instead", () => {
-    const link = shortcutLinkUrl({ key: KEY, account: ACCOUNT });
-    expect(comeBackTo(link, "https://alfred.example/chat", true)).toBe(link);
+    expect(comeBackTo(shortcutLinkUrl(), "https://alfred.example/chat", true)).toBe(shortcutLinkUrl());
   });
 });
 

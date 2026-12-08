@@ -12,7 +12,7 @@ import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 import { SHORTCUT_FILE } from "@/lib/onboarding/balance-texts";
-import { openAddShortcut } from "@/app/onboarding/balance-texts";
+import { addShortcutWithKey, linkShortcut } from "@/app/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -96,17 +96,15 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     }
   }
 
-  /** A new key, handed straight to the shortcut by opening the Link to my account address. */
-  async function linkShortcut() {
+  /** A new key is copied, then the shortcut file opens; Shortcuts asks for the key once while adding it. */
+  async function addShortcut() {
     setBusy(true);
     setError("");
     try {
-      const result = await sendJson<{ link: string }>("/api/bank/token", "POST", {});
+      await addShortcutWithKey();
       setToken(null);
-      window.location.href = result.link;
-      router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again.");
     } finally {
       setBusy(false);
     }
@@ -210,10 +208,10 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
           <Step n={1}>
             After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
             <div className="mt-2 flex flex-wrap gap-2">
-              <a href={SHORTCUT_FILE} onClick={(event) => { event.preventDefault(); openAddShortcut(); }} className={buttonClassName({ size: "sm" })}>
+              <a href={SHORTCUT_FILE} onClick={(event) => { event.preventDefault(); void addShortcut(); }} className={buttonClassName({ size: "sm" })}>
                 Add the shortcut
               </a>
-              <Button size="sm" variant="primary" onClick={() => void linkShortcut()} disabled={busy} aria-busy={busy}>
+              <Button size="sm" variant="primary" onClick={() => linkShortcut(window.location.href)} disabled={busy} aria-busy={busy}>
                 Link to my account
               </Button>
             </div>

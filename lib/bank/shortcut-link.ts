@@ -7,8 +7,8 @@ import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config"
 export const LINK_MARKER = "alfred-link:";
 
 /**
- * What "Link to my account" hands the shortcut, which saves it to Shortcuts/alfred-link.json.
- * `account` stays the same for one person across links, so the shortcut asks before switching only to someone else.
+ * What Add the shortcut copies, for the shortcut's one import question ("Paste what Alfred copied").
+ * The shortcut keeps it inside itself, never in a file: iPhones with iCloud Drive off have no Shortcuts folder.
  */
 export type ShortcutLink = { key: string; pass?: string; account: string };
 
@@ -45,12 +45,15 @@ export function readLinkPayload(input: string): ShortcutLink | null {
   return typeof pass === "string" && pass ? { key, pass, account } : { key, account };
 }
 
+/** What "Link to my account" runs the shortcut with: it sends the key it was given on import back to Alfred. */
+export const LINK_INPUT = "alfred-link";
+
 /**
- * Where "Link to my account" goes: runs the shortcut with the link as its text. The x-callback form lets the
- * page add where Shortcuts comes back to once the shortcut is done (comeBackTo in lib/onboarding/balance-texts).
+ * Where "Link to my account" goes: runs the shortcut once. The x-callback form lets the page add where
+ * Shortcuts comes back to once the shortcut is done (comeBackTo in lib/onboarding/balance-texts).
  */
-export function shortcutLinkUrl(link: ShortcutLink): string {
-  return `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(linkPayload(link))}`;
+export function shortcutLinkUrl(): string {
+  return `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${LINK_INPUT}`;
 }
 
 /**

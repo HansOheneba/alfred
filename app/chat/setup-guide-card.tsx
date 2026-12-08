@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
-import { AutomationGuide, BalanceTextsPicture, linkMaker, onHomeScreen, openAddShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
+import { AutomationGuide, BalanceTextsPicture, addShortcutWithKey, linkShortcut, ShortcutTile } from "@/app/onboarding/balance-texts";
 import "@/app/onboarding/onboarding.css";
 import "@/app/components/something-new.css";
 import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
@@ -19,9 +19,6 @@ export async function sendSetupStep(step: SetupMove, request: typeof fetch = fet
     return false;
   }
 }
-
-/** Link to my account's address for this visit: made when Add the shortcut is tapped, used on the next card. */
-const chatLink = linkMaker();
 
 const noSubscription = () => () => undefined;
 
@@ -79,46 +76,47 @@ function OfferActions({ onMoved }: ActionsProps) {
 function AddActions({ onMoved }: ActionsProps) {
   const { state, waiting, move } = useMove(onMoved);
   const [added, setAdded] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
   const add = () => {
-    chatLink().catch(() => undefined);
-    openAddShortcut();
-    setAdded(true);
+    setError("");
+    setAdding(true);
+    addShortcutWithKey()
+      .then(() => setAdded(true))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn’t make your key. Try again."))
+      .finally(() => setAdding(false));
   };
   return (
     <Buttons label={SETUP_CARDS.add.title} state={state}>
-      <button type="button" className="alfred-chat-answer-chip" data-kind={added ? undefined : "suggested"} onClick={add}>Add the shortcut</button>
+      <button type="button" className="alfred-chat-answer-chip" data-kind={added ? undefined : "suggested"} disabled={adding} aria-busy={adding} onClick={add}>Add the shortcut</button>
       {added ? <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={waiting} onClick={() => void move("link")}>I’ve added it</button> : null}
+      {error ? <p className="alfred-production-chat-notSaved" role="alert">{error}</p> : null}
     </Buttons>
   );
 }
 
 function LinkActions({ onMoved }: ActionsProps) {
   const { state, move } = useMove(onMoved);
-  const [linking, setLinking] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const linked = useEffectEvent(() => void move("automation"));
   // While this card is on screen, Alfred listens for the shortcut and moves on by itself once it checks in.
   useEffect(() => watchLinked(linked), []);
-  const link = async () => {
+  const link = () => {
     setError("");
-    setLinking(true);
-    try {
-      window.location.href = comeBackTo(await chatLink(), window.location.href, onHomeScreen());
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Alfred couldn’t link your shortcut. Try again.");
-    } finally {
-      setLinking(false);
-    }
+    linkShortcut(window.location.href);
   };
   const addAgain = () => {
     setError("");
-    chatLink().catch(() => undefined);
-    openAddShortcut();
+    setAdding(true);
+    addShortcutWithKey()
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn’t make your key. Try again."))
+      .finally(() => setAdding(false));
   };
   return (
     <Buttons label={SETUP_CARDS.link.title} state={state}>
-      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" disabled={linking} onClick={() => void link()}>Link to my account</button>
-      <button type="button" className="alfred-chat-answer-chip" onClick={addAgain}>Add it again</button>
+      <button type="button" className="alfred-chat-answer-chip" data-kind="suggested" onClick={link}>Link to my account</button>
+      <button type="button" className="alfred-chat-answer-chip" disabled={adding} aria-busy={adding} onClick={addAgain}>Add it again</button>
       {error ? <p className="alfred-production-chat-notSaved" role="alert">{error}</p> : null}
     </Buttons>
   );

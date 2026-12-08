@@ -1,5 +1,5 @@
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { linkPayload, shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
 import { newIngestToken } from "@/lib/bank/store";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
@@ -27,7 +27,7 @@ export async function GET(): Promise<Response> {
 
 /**
  * Creates (or replaces) the person's forwarding key. The key is shown once and only its hash is kept.
- * `link` is the "Link to my account" address that hands the key to the shortcut.
+ * `paste` is what the person pastes once when Shortcuts adds Send to Alfred; `link` runs it to confirm the link.
  */
 export async function POST(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
@@ -41,12 +41,13 @@ export async function POST(): Promise<Response> {
        on conflict (owner_id) do update set token_hash = excluded.token_hash, created_at = now(), last_used_at = null`,
       [owner.profile.profileId, hash],
     );
-    const link = shortcutLinkUrl({
+    // What the shortcut asks for on import; the person pastes it there.
+    const paste = linkPayload({
       key: token,
       pass: stagingPass(process.env, owner.settings.supabase.projectRef),
       account: shortcutAccount(owner.profile.profileId),
     });
-    return Response.json({ ok: true, token, link }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, token, paste, link: shortcutLinkUrl() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     logError("ingest_token", error);
     return fail("A forwarding key could not be created.", 500);

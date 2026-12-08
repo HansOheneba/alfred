@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
+import { shortcutLinkUrl } from "@/lib/bank/shortcut-link";
 import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
@@ -11,32 +12,39 @@ import { NoticeCard } from "@/app/chat/notice-card";
 export type { GuideFit, GuideVersion, TextsPhase };
 
 /**
- * A new key, and the Link to my account address that hands it to the shortcut. Only the address is kept.
- * A plain request, not sendJson: Add the shortcut starts it and then leaves for Safari, which can cut it off,
- * and sendJson would then block every save on the page. A new key only replaces the last, so asking again is safe.
+ * A new key, as the text the shortcut asks for on import ("Paste what Alfred copied").
+ * A plain request, not sendJson: a failure here must not block every other save on the page.
  */
-async function createLink(): Promise<string> {
+async function createPaste(): Promise<string> {
   const response = await fetch("/api/bank/token", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
-  const body = (await response.json().catch(() => null)) as { ok?: boolean; link?: unknown; error?: unknown; text?: unknown } | null;
-  if (response.ok && body?.ok === true && typeof body.link === "string") return body.link;
+  const body = (await response.json().catch(() => null)) as { ok?: boolean; paste?: unknown; error?: unknown; text?: unknown } | null;
+  if (response.ok && body?.ok === true && typeof body.paste === "string") return body.paste;
   const said = typeof body?.text === "string" ? body.text : typeof body?.error === "string" ? body.error : "";
-  throw new Error(said || "Alfred couldn't link your shortcut. Try again.");
+  throw new Error(said || "Alfred couldn't make your key. Try again.");
+}
+
+/** Puts text on the clipboard while the tap still counts: Safari takes a ClipboardItem whose text arrives later. */
+async function copyWhenReady(text: Promise<string>): Promise<void> {
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((value) => new Blob([value], { type: "text/plain" })) })]);
+  } else {
+    await navigator.clipboard.writeText(await text);
+  }
 }
 
 /**
- * Link to my account's address, made once when the shortcut is added so the tap can open Shortcuts
- * straight away. Each new key replaces the last, so it's made again only after a failure.
+ * Add the shortcut: a new key, copied for the shortcut's one question on import, then the shortcut itself.
+ * Call it straight from the tap. It goes to the shortcut only once the key is copied, so nothing is cut off.
  */
-export function linkMaker(): () => Promise<string> {
-  let made: Promise<string> | null = null;
-  return () => {
-    if (!made) {
-      const next = createLink();
-      made = next;
-      next.catch(() => { if (made === next) made = null; });
-    }
-    return made;
-  };
+export async function addShortcutWithKey(make: () => Promise<string> = createPaste): Promise<void> {
+  const paste = make();
+  await Promise.all([paste, copyWhenReady(paste)]);
+  openAddShortcut();
+}
+
+/** Link to my account: runs the shortcut once, which sends Alfred the key it was given. Makes no new key. */
+export function linkShortcut(back: string): void {
+  window.location.href = comeBackTo(shortcutLinkUrl(), back, onHomeScreen());
 }
 
 /** Alfred is running as the app added to the Home Screen, not in a browser tab. */
@@ -44,8 +52,8 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Add the shortcut: the file this build serves, through Safari from other iPhone browsers. */
-export function openAddShortcut(): void {
+/** The shortcut file this build serves, through Safari from other iPhone browsers. */
+function openAddShortcut(): void {
   window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
 }
 
@@ -71,7 +79,6 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   const [phase, dispatch] = useReducer(textsStep, start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [linkNow] = useState(linkMaker);
 
   const screen = screenOf(phase);
   const at = (id: TextsScreen) => active && screen === id;
@@ -80,24 +87,18 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
 
   const addShortcut = () => {
     setError("");
-    linkNow().catch(() => undefined);
-    openAddShortcut();
-    window.setTimeout(() => dispatch("add"), 800);
+    setBusy(true);
+    addShortcutWithKey()
+      .then(() => window.setTimeout(() => dispatch("add"), 800))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again."))
+      .finally(() => setBusy(false));
   };
 
-  const linkAccount = async () => {
+  const linkAccount = () => {
     setError("");
-    setBusy(true);
-    try {
-      const url = await linkNow();
-      dispatch("link");
-      // The same place the shortcut used to open itself: the setup screen, on Step 2, checking.
-      window.location.href = comeBackTo(url, `${window.location.origin}/onboarding/texts?linked=1`, onHomeScreen());
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
-    } finally {
-      setBusy(false);
-    }
+    dispatch("link");
+    // The same place the shortcut used to open itself: the setup screen, on Step 2, checking.
+    linkShortcut(`${window.location.origin}/onboarding/texts?linked=1`);
   };
 
   // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it, then go straight on.
@@ -134,7 +135,8 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
           <TaskList tasks={["now", "next", "next"]} />
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={addShortcut}>Add the shortcut</button>
+          <button type="button" className="btn primary" disabled={busy} aria-busy={busy} onClick={addShortcut}>Add the shortcut</button>
+          {error && screen === "add" ? <p className="err" role="alert">{error}</p> : null}
         </div>
       </section>
 
@@ -148,8 +150,8 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
         </div>
         <div className="actions">
           {error && screen === "link" ? <p className="err" role="alert">{error}</p> : null}
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void linkAccount()}>Link to my account</button>
-          <button type="button" className="btn secondary" onClick={addShortcut}>Add it again</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={linkAccount}>Link to my account</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={addShortcut}>Add it again</button>
         </div>
       </section>
 

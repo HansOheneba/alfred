@@ -174,9 +174,9 @@ describe("Link to my account", () => {
   const linkPing = (token: string) => POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "x-alfred-link": "1" } }));
 
   it("shows linked once the shortcut's link ping arrives with the new key, without counting it as an empty run", async () => {
-    const made = (await (await makeKey()).json()) as { token: string; link: string };
-    const payload = new URL(made.link).searchParams.get("text") ?? "";
-    expect(readLinkPayload(payload)).toEqual({ key: made.token, account: shortcutAccount(OWNER) });
+    const made = (await (await makeKey()).json()) as { token: string; paste: string; link: string };
+    expect(readLinkPayload(made.paste)).toEqual({ key: made.token, account: shortcutAccount(OWNER) });
+    expect(made.link).not.toContain(made.token);
     expect(await linked()).toBe(false);
 
     const response = await linkPing(made.token);
