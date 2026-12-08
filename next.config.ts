@@ -61,11 +61,6 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
-        // A download, not a page: inline, the Home Screen app swaps Alfred for the file with no way back.
-        source: "/:file(.*\\.shortcut)",
-        headers: [{ key: "Content-Disposition", value: 'attachment; filename="Send to Alfred.shortcut"' }],
-      },
-      {
         // Later rules win for the same header, so this stricter policy stays on the service worker.
         // The service worker must always be re-checked so updates reach installed apps.
         source: "/sw.js",
