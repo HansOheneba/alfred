@@ -1,7 +1,5 @@
 "use client";
 
-import type { CSSProperties } from "react";
-
 import { BADGE_ICONS } from "@/app/dashboard/milestones-card";
 import { Icon } from "@/app/onboarding/parts";
 import { WEEKLY_GOAL, type MilestoneNote } from "@/lib/milestones/progress";
@@ -16,22 +14,20 @@ export function MilestoneCard({ note, fresh }: { note: MilestoneNote; fresh: boo
 }
 
 function WeekCard({ note, fresh }: { note: Extract<MilestoneNote, { kind: "week" }>; fresh: boolean }) {
-  const count = note.done.length;
+  const latest = note.done[note.done.length - 1];
   return (
     <section className={`alfred-milestone week${fresh ? " fresh" : ""}`} aria-label={note.title}>
       <div className="alfred-milestone-top">
         <span>This week</span>
         {note.chip ? <span className={`alfred-milestone-chip ${note.chip.tone}`}><Icon name="fire" />{note.chip.text}</span> : null}
       </div>
-      <ol className="alfred-milestone-days" style={{ "--filled": Math.max(0, count - 1) } as CSSProperties} aria-hidden="true">
-        <i className="track" /><i className="fill" />
-        {Array.from({ length: WEEKLY_GOAL }, (_, index) => {
-          const done = index < count;
-          const latest = index === count - 1;
+      <ol className="alfred-milestone-days" aria-hidden="true">
+        {weekOf(latest).map((date) => {
+          const done = note.done.includes(date);
           return (
-            <li key={index} className={done ? latest ? "done latest" : "done" : index === count ? "next" : undefined}>
+            <li key={date} className={done ? date === latest ? "done latest" : "done" : undefined}>
               <span className="stamp">{done ? <Icon name="check" /> : null}</span>
-              <span className="day">{done ? dayName(note.done[index]) : ""}</span>
+              <span className="day">{dayName(date)}</span>
             </li>
           );
         })}
@@ -40,6 +36,13 @@ function WeekCard({ note, fresh }: { note: Extract<MilestoneNote, { kind: "week"
       <p>{note.sub}</p>
     </section>
   );
+}
+
+/** Monday to Sunday of the week a day falls in. */
+function weekOf(date: string): string[] {
+  const day = new Date(`${date}T00:00:00Z`);
+  const monday = day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000;
+  return Array.from({ length: 7 }, (_, index) => new Date(monday + index * 86_400_000).toISOString().slice(0, 10));
 }
 
 function GoalCard({ note, fresh }: { note: Extract<MilestoneNote, { kind: "goal" }>; fresh: boolean }) {

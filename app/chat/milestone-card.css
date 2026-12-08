@@ -9,15 +9,11 @@
 .alfred-milestone-chip.muted{background:var(--surface-2);color:var(--muted)}
 .alfred-milestone-chip.muted .i{color:var(--faint)}
 
-/* Three goal days on a track; the fill runs from the first stamp to the latest. */
-.alfred-milestone-days{--gap:92px;--size:44px;position:relative;display:flex;gap:calc(var(--gap) - var(--size));margin:0;padding:0;list-style:none}
-.alfred-milestone-days .track,.alfred-milestone-days .fill{position:absolute;top:calc(var(--size) / 2 - 1.5px);left:calc(var(--size) / 2);height:3px;border-radius:2px}
-.alfred-milestone-days .track{width:calc(var(--gap) * 2);background:var(--line)}
-.alfred-milestone-days .fill{width:calc(var(--gap) * var(--filled));background:var(--accent);transform-origin:left}
-.alfred-milestone-days li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:var(--size)}
-.alfred-milestone-days .stamp{display:grid;place-items:center;width:var(--size);height:var(--size);border-radius:999px;background:var(--surface-2);color:var(--accent-ink);font-size:20px;box-sizing:border-box}
+/* Monday to Sunday; the days checked in are stamped, the latest one named in purple. */
+.alfred-milestone-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-self:stretch;margin:0;padding:0;list-style:none}
+.alfred-milestone-days li{display:flex;flex-direction:column;align-items:center;gap:6px}
+.alfred-milestone-days .stamp{display:grid;place-items:center;width:34px;height:34px;border-radius:999px;background:var(--surface-2);color:var(--accent-ink);font-size:16px;box-sizing:border-box}
 .alfred-milestone-days .done .stamp{background:var(--accent)}
-.alfred-milestone-days .next .stamp{background:var(--surface);border:1.5px dashed var(--accent)}
 .alfred-milestone-days .day{min-height:16px;font-size:12px;line-height:16px;font-weight:500;color:var(--faint)}
 .alfred-milestone-days .latest .day{color:var(--accent);font-weight:600}
 
@@ -34,7 +30,6 @@
 
 /* Motion, once, as the card arrives. */
 .alfred-milestone.fresh{animation:ms-card-in .4s var(--ease-out,cubic-bezier(.2,.8,.2,1)) both}
-.alfred-milestone.week.fresh .fill{animation:ms-fill .4s var(--ease-in-out,ease-in-out) .3s both}
 .alfred-milestone.week.fresh .latest .stamp{animation:ms-pop .45s cubic-bezier(.34,1.56,.64,1) .7s both}
 .alfred-milestone.week.fresh .latest .day,.alfred-milestone.week.fresh h3,.alfred-milestone.week.fresh p{animation:ms-rise .32s var(--ease-out,ease-out) both}
 .alfred-milestone.week.fresh .latest .day{animation-delay:.85s}
@@ -51,7 +46,6 @@
 .alfred-milestone.goal.fresh .alfred-milestone-pips li:nth-child(2){animation-delay:.8s}
 .alfred-milestone.goal.fresh .alfred-milestone-pips li:nth-child(3){animation-delay:.9s}
 @keyframes ms-card-in{from{transform:translateY(16px) scale(.97);opacity:0}}
-@keyframes ms-fill{from{transform:scaleX(0)}}
 @keyframes ms-pop{from{transform:scale(.3);opacity:0}}
 @keyframes ms-rise{from{transform:translateY(8px);opacity:0}}
 @keyframes ms-slide{from{transform:translateX(10px);opacity:0}}
