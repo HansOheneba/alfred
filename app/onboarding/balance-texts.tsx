@@ -44,9 +44,15 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Add the shortcut: the file this build serves, through Safari from other iPhone browsers. */
+/**
+ * Add the shortcut: the file this build serves, through Safari from other iPhone browsers. From the Home Screen
+ * the file opens in a sheet over Alfred: going there would swap Alfred for the file, with no way back to the setup.
+ */
 export function openAddShortcut(): void {
-  window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
+  const standalone = onHomeScreen();
+  const href = shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone });
+  if (standalone && window.open(href, "_blank")) return;
+  window.location.assign(href);
 }
 
 /** The three things the setup needs, as the checklist names them before and after each is done. */
