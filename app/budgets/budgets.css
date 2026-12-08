@@ -15,10 +15,6 @@
 .alfred-budgets .switcher button:disabled{opacity:.35}
 .alfred-budgets .switcher .current{min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500;text-align:center}
 
-/* Left in your budgets: a Glow card (app/components/glow-card.css) with a meter */
-.alfred-budgets .hero .meter{width:100%;height:8px;margin-top:6px;border-radius:999px;background:var(--line);overflow:hidden}
-.alfred-budgets .hero .meter b{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .5s var(--ease-out,ease-out)}
-.alfred-budgets .hero .meter.over b{background:var(--danger)}
 
 /* Section headings */
 .alfred-budgets section{display:flex;flex-direction:column;gap:12px}
@@ -119,7 +115,6 @@
   .alfred-budgets .new-budget:active{transform:scale(.96)}
 
   /* Left in your budgets */
-  .alfred-budgets .hero{padding:28px 28px 20px;box-shadow:none}
 
   /* Your budgets */
   .alfred-budgets .section-head{padding:0}

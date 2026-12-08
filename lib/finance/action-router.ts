@@ -27,7 +27,8 @@ import {
 import { overCap } from "@/lib/finance/amount-cap";
 import { amountProblem, canonicalizeAmount, formatMinor, overLimitReply, toMinor } from "@/lib/finance/money";
 import { budgetMath } from "@/lib/finance/budgets";
-import { budgetCategory, budgetLine, saveBudgetFor } from "@/lib/finance/budget-save";
+import { budgetCategory, budgetLine, monthWord, saveBudgetFor } from "@/lib/finance/budget-save";
+import { spokenMoney } from "@/lib/finance/spoken-money";
 import { REMOVE_NOTE, removeQuestion } from "@/lib/finance/remove-copy";
 import { chartSummary, drawChart } from "@/lib/finance/charts";
 import { buildInsights } from "@/lib/finance/insights";
@@ -1202,6 +1203,15 @@ async function setBudget(
   if (plain && overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
   // When saves are always asked about (a repaired amount such as "5oo" sets this), a budget is too.
   const big = plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
+  // A category that already has a budget that month is never replaced without asking.
+  const existing = plain && named.ok ? (await ctx.store.listBudgets(ctx.profile.profileId))
+    .find((item) => item.period === period && item.category === named.name && item.currency === ctx.profile.currency) : undefined;
+  if (plain && named.ok && existing) {
+    if (canonicalizeAmount(existing.amount) === plain) return { kind: "text", text: `Your ${named.name} budget for ${monthWord(period)} is already ${spokenMoney(plain, ctx.profile.currency)}.` };
+    return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}You already have a ${named.name} budget of ${spokenMoney(existing.amount, existing.currency)} for ${monthWord(period)}. Change it to ${spokenMoney(plain, ctx.profile.currency)}?`, {
+      type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
+    });
+  }
   if (plain && named.ok && (big || ctx.confirmTransactions === "always")) {
     return saveConfirmation(ctx, `${big ? `${BIG_QUESTION}\n` : ""}Set the ${named.name} budget to ${formatMoneyAmount(plain, ctx.profile.currency)} for ${monthName(period)}?`, {
       type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,

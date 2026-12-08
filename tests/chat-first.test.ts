@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { converse } from "@/lib/conversation/turn";
-import type { ActionContext } from "@/lib/finance/action-router";
+import { executeConfirmed, type ActionContext } from "@/lib/finance/action-router";
 import { budgetCommand } from "@/lib/finance/budget-save";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
-import type { FinanceAction } from "@/lib/finance/schemas";
+import { pendingPayloadSchema, type FinanceAction } from "@/lib/finance/schemas";
 import { profile } from "./helpers";
 
 const owner = { profile: profile(42, { currency: "PLN", timezone: "Europe/Warsaw" }), store: new MemoryFinanceStore() };
@@ -39,7 +39,7 @@ function chat() {
   const model = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Sure.", topic: "money" }));
   const say = (text: string) => converse(text, ctx(), { store: owner.store, messages: new MemoryMessageLog(), interpret: model, createId: () => `id-${++sequence}` }, { channel: "web" });
   const budgets = () => owner.store.listBudgets("42");
-  return { say, budgets, model };
+  return { say, budgets, model, ctx };
 }
 
 describe("logging a payment starts in chat", () => {
@@ -83,14 +83,21 @@ describe("setting a budget in chat", () => {
   });
 
   it("creates then updates exactly one budget, in the profile currency, and Undo takes each back", async () => {
-    const { say, budgets, model } = chat();
+    const { say, budgets, model, ctx } = chat();
     const first = await say("Budget 300 for food this month");
     expect(model).not.toHaveBeenCalled();
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00", currency: "PLN", period: "2026-12" })]);
     expect(first.text).toBe("Food budget set to 300 zł for December.");
     expect(first.receipts).toEqual([expect.objectContaining({ item: "Food budget set to 300 zł for December", budget: { period: "2026-12", previous: null } })]);
 
-    const second = await say("Set food to 450");
+    // Food already has a budget: Alfred asks before replacing it, and nothing changes until they say yes.
+    const asked = await say("Set food to 450");
+    expect(asked.text).toContain("You already have a Food budget of 300 zł for December. Change it to 450 zł?");
+    expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00" })]);
+    expect(await owner.store.listPendingActions("42")).toHaveLength(1);
+    // Confirm on the card.
+    const [card] = await owner.store.listPendingActions("42");
+    const second = await executeConfirmed(pendingPayloadSchema.parse(JSON.parse(card.payloadJson)), ctx());
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "450.00", currency: "PLN", period: "2026-12" })]);
     expect(second.receipts?.[0].budget).toEqual({ period: "2026-12", previous: "300.00" });
 
@@ -99,6 +106,14 @@ describe("setting a budget in chat", () => {
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00" })]);
     expect(await undoBudgetSave(first.receipts![0], routeFetch)).toBe(true);
     expect(await budgets()).toEqual([]);
+  });
+
+  it("says so when the budget is already that amount", async () => {
+    const { say, budgets } = chat();
+    await say("Budget 300 for food this month");
+    const again = await say("Set food to 300");
+    expect(again.text).toBe("Your Food budget for December is already 300 zł.");
+    expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00" })]);
   });
 
   it("never budgets money coming in", async () => {
