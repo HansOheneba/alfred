@@ -13,7 +13,7 @@ as input (lib/bank/shortcut-link.ts). Then it:
   1. asks "Switch Alfred account?" when link.json already holds a different account (or, for a link.json
      saved before links carried one, a different key), and stops on Cancel, so a web page can't quietly
      send this iPhone's payment texts to someone else's account;
-  2. saves that dictionary to Shortcuts/Alfred/link.json;
+  2. saves that dictionary to Shortcuts/alfred-link.json;
   3. sends the empty ping with the x-alfred-link header, so Alfred sees the key arrive;
   4. stops. Alfred runs it through x-callback-url, so Shortcuts itself goes back to the page that asked.
 
@@ -39,7 +39,9 @@ STAGING = "https://alfred-staging.designtechie.com"
 OBJ = "￼"
 FILTER = json.loads((Path(__file__).parent / "sms-filter.json").read_text())
 LINK_MARKER = "alfred-link:"
-LINK_FILE = "Alfred/link.json"
+# At the top of the Shortcuts folder, not in a folder of its own: on an iPhone that never had an Alfred
+# folder, Get File stops with "The selected location doesn't exist" even with Error If Not Found off.
+LINK_FILE = "alfred-link.json"
 LINKED = ("Linked to Alfred", "Go back to Alfred to finish.")
 NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"

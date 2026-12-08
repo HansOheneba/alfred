@@ -7,7 +7,7 @@ import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config"
 export const LINK_MARKER = "alfred-link:";
 
 /**
- * What "Link to my account" hands the shortcut, which saves it to Shortcuts/Alfred/link.json.
+ * What "Link to my account" hands the shortcut, which saves it to Shortcuts/alfred-link.json.
  * `account` stays the same for one person across links, so the shortcut asks before switching only to someone else.
  */
 export type ShortcutLink = { key: string; pass?: string; account: string };

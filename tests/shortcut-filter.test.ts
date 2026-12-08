@@ -64,7 +64,7 @@ describe("the Shortcut's filter", () => {
 });
 
 type Action = { WFWorkflowActionIdentifier: string; WFWorkflowActionParameters: Record<string, unknown> };
-const LINK_FILE = "Alfred/link.json";
+const LINK_FILE = "alfred-link.json";
 const id = (item: Action) => item.WFWorkflowActionIdentifier.replace("is.workflow.actions.", "");
 const plain = (field: unknown) => (field as { Value: { string: string } }).Value.string;
 const headers = (post: Record<string, unknown>) => JSON.stringify(post.WFHTTPHeaders);
@@ -145,9 +145,9 @@ describe("the built Shortcut", () => {
   });
 
   it("keeps the link somewhere else only when asked, for the check on a Mac", () => {
-    const params = built(undefined, "Alfred-test/link.json").WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
+    const params = built(undefined, "alfred-test-link.json").WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
     const paths = params.flatMap((item) => [item.WFGetFilePath, item.WFFileDestinationPath]).filter(Boolean).map(plain);
-    expect(paths).toEqual(["Alfred-test/link.json", "Alfred-test/link.json", "Alfred-test/link.json"]);
+    expect(paths).toEqual(["alfred-test-link.json", "alfred-test-link.json", "alfred-test-link.json"]);
   });
 
   it("only treats input starting with the link marker as a link", () => {

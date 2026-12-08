@@ -6,8 +6,8 @@
 macOS checks a shortcut's actions the way iOS does, so a broken action ("Please choose a value
 for each parameter") fails here before anyone's iPhone sees it. The check copy is built by
 build-send-to-alfred.py with two changes only: it posts to a local recorder on 127.0.0.1, and it
-keeps its link in Shortcuts/Alfred-test/link.json, so it never reads or writes the real
-Alfred/link.json that syncs to the iPhone. It is named "Send to Alfred Check"; the real
+keeps its link in Shortcuts/alfred-test-link.json, so it never reads or writes the real
+alfred-link.json that syncs to the iPhone. It is named "Send to Alfred Check"; the real
 "Send to Alfred" is never run. Import a fresh copy after every change to the builder. Shortcuts can keep
 the old copy beside the new one ("Replace" sometimes adds a second): pass --name with a new name, or an
 identifier from `shortcuts list --show-identifiers`. A new copy's first link run waits on a Shortcuts
@@ -26,7 +26,6 @@ import argparse
 import importlib.util
 import json
 import secrets
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -36,7 +35,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 NAME = "Send to Alfred Check"
-LINK_DIR = "Alfred-test"
+LINK_FILE = "alfred-test-link.json"
 SHORTCUTS_FOLDER = Path.home() / "Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents"
 PAYMENT = "Payment made for GHS 25.00 to AKUA SAMPLE Current Balance: GHS 100.00 Available Balance: GHS 100.00. Reference: lunch. Transaction ID: 52100000001. Fee charged: GHS0.25 TAX charged: 0."
 
@@ -72,7 +71,7 @@ def import_copy(port: int, name: str) -> None:
     work = Path(tempfile.mkdtemp(prefix="alfred-check-"))
     unsigned, signed = work / "check.unsigned.shortcut", work / f"{name}.shortcut"
     with open(unsigned, "wb") as handle:
-        plistlib.dump(builder().build(f"http://127.0.0.1:{port}", f"{LINK_DIR}/link.json"), handle, fmt=plistlib.FMT_XML)
+        plistlib.dump(builder().build(f"http://127.0.0.1:{port}", LINK_FILE), handle, fmt=plistlib.FMT_XML)
     subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", str(unsigned), "--output", str(signed)], check=True)
     subprocess.run(["open", str(signed)], check=True)
     print(f'Shortcuts is open on "{name}". Click Add Shortcut (delete any older copy first), then run this again without --import.')
@@ -93,7 +92,7 @@ def run(name: str, payload: str | None, timeout: int) -> str:
 
 
 def saved() -> dict | None:
-    path = SHORTCUTS_FOLDER / LINK_DIR / "link.json"
+    path = SHORTCUTS_FOLDER / LINK_FILE
     return json.loads(path.read_text()) if path.exists() else None
 
 
@@ -118,7 +117,7 @@ def main() -> int:
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Recorder)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    shutil.rmtree(SHORTCUTS_FOLDER / LINK_DIR, ignore_errors=True)
+    (SHORTCUTS_FOLDER / LINK_FILE).unlink(missing_ok=True)
     me, someone = secrets.token_hex(8), secrets.token_hex(8)
     first_key, second_key, other_key = (f"alf_{secrets.token_urlsafe(24)}" for _ in range(3))
     failures: list[str] = []
@@ -164,7 +163,7 @@ def main() -> int:
             print('   "Switch Alfred account?" may still be open on screen: click Cancel.')
     finally:
         server.shutdown()
-        shutil.rmtree(SHORTCUTS_FOLDER / LINK_DIR, ignore_errors=True)
+        (SHORTCUTS_FOLDER / LINK_FILE).unlink(missing_ok=True)
 
     print("All good." if not failures else f"{len(failures)} failed.")
     return 1 if failures else 0
