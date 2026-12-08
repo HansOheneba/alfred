@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { shortcutLinkUrl } from "@/lib/bank/shortcut-link";
-import { comeBackTo, GUIDE_PICK_KEY, screenOf, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { comeBackTo, GUIDE_PICK_KEY, screenOf, SHORTCUT_FILE, shortcutFileHref, SHORTCUT_EDITOR, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
 import { NoticeCard } from "@/app/chat/notice-card";
@@ -52,9 +52,19 @@ export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** The shortcut file this build serves, through Safari from other iPhone browsers. */
+/**
+ * The shortcut file this build serves, through Safari from other iPhone browsers. From the Home Screen it is
+ * downloaded, not gone to: going there swaps Alfred for the file, with no way back to the setup.
+ */
 function openAddShortcut(): void {
-  window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: onHomeScreen() }));
+  if (onHomeScreen()) {
+    const link = document.createElement("a");
+    link.href = SHORTCUT_FILE;
+    link.download = "Send to Alfred.shortcut";
+    link.click();
+    return;
+  }
+  window.location.assign(shortcutFileHref(window.location.origin, { userAgent: navigator.userAgent, standalone: false }));
 }
 
 /** The three things the setup needs, as the checklist names them before and after each is done. */

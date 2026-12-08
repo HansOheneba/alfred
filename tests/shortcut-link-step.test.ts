@@ -199,6 +199,17 @@ describe("Add the shortcut copies the key first", () => {
     expect(opened[0]).toMatch(/\.shortcut$/);
   });
 
+  it("from the Home Screen, downloads the file instead of going to it, so Alfred stays on screen", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, paste: PASTE })));
+    const clicked: { href: string; download: string }[] = [];
+    vi.stubGlobal("document", { createElement: () => { const link = { href: "", download: "", click: () => clicked.push({ href: link.href, download: link.download }) }; return link; } });
+    vi.stubGlobal("window", { location: { origin: "https://alfred.example", assign: (url: string) => opened.push(url) }, matchMedia: () => ({ matches: true }) });
+    await addShortcutWithKey();
+    expect(opened).toEqual([]);
+    expect(clicked).toEqual([{ href: "/Send%20to%20Alfred.shortcut", download: "Send to Alfred.shortcut" }]);
+    expect(copied).toEqual([PASTE]);
+  });
+
   it("opens nothing and says what Alfred said when it refuses, and other saves on the page still work", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(Response.json({ ok: false, text: "Sign in first." }, { status: 401 }))
