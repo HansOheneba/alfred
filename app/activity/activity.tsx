@@ -674,7 +674,6 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canEdit = editable(row);
-  // An entry logged from a bank or MoMo text, a transfer included, can be changed to what it really was.
   const fromText: ReasonTarget | null = row.type === "transfer" ? { bankMessageId: row.id.slice("transfer:".length) } : canEdit ? { transactionId: row.id } : null;
   const [reason, setReason] = useState<{ direction: "in" | "out"; current: string | null } | null>(null);
   const asked = fromText ? new URLSearchParams(fromText).toString() : "";

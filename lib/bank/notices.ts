@@ -323,12 +323,6 @@ export async function redrawNotices(settings:SupabaseSettings,ownerId:string,ban
   for(const row of shown)if(await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone))redrawn++;
   return redrawn;
 }
-/**
- * Gives each of these texts its own card in Chat when it shares one with the
- * other side of a transfer it's no longer part of. The shared card stays with
- * the text it was drawn for; the other text gets a new card, which the next
- * redraw fills in. A cleared Chat gets no card back.
- */
 export async function separateNotices(settings:SupabaseSettings,ownerId:string,bankIds:string[]):Promise<void>{
   for(const bankId of bankIds){
     await query(settings,`with shared as (

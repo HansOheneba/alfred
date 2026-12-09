@@ -33,7 +33,6 @@
 .alfred-notice-fee > span:last-child { color: var(--ink); font-size: 13px; line-height: 17px; font-weight: 510; font-variant-numeric: tabular-nums; }
 .alfred-notice-question { margin: 0; font-size: 14px; line-height: 18px; font-weight: 510; }
 .alfred-production-chat-notice { min-width: 0; }
-/* A logged card is one tap target: tapping it asks what the payment was. */
 .alfred-notice[data-changeable] { position: relative; transition: border-color .15s, transform var(--dur-fast, .12s) var(--ease-out, ease-out); }
 .alfred-notice[data-changeable]:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .alfred-notice[data-changeable]:active { transform: scale(.99); }

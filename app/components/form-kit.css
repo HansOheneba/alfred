@@ -1,4 +1,3 @@
-/* Sheets, full-screen pages and form pieces shared by Activity, Budgets, Invest, adding a payment and "What was this?". */
 .alfred-add{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);color:var(--ink);font-family:var(--font-sans)}
 .alfred-add .i{width:1em;height:1em;flex:none;display:block}
 .alfred-add h2{margin:0}
@@ -67,5 +66,4 @@
 /* Web: Add transaction sits at the right of the page header ("Web / Overview · Page header"), so each screen's
    1200px page column is position:relative and this button is pinned to its top-right corner, 48px tall. */
 @media (min-width:761px){.alfred-add .fab{position:absolute;top:8px;right:0;bottom:auto;height:48px;padding:0 16px 0 12px;box-shadow:none}}
-/* "What was this?": the choices for a payment logged from a text, the current one picked. */
 .alfred-reason-choices{display:flex;flex-direction:column;gap:12px}

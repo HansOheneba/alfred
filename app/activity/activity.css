@@ -247,5 +247,4 @@
 /* "Saved": the same floating line as a logged payment, with nothing to tap. */
 .alfred-activity .logged-toast.plain{padding-right:16px}
 
-/* What was this? sits just above Remove payment. */
 .alfred-activity .page .reason + :is(.btn.outline-danger,.confirm){margin-top:10px}

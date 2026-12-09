@@ -39,10 +39,8 @@ export function noticeSource(message: Notice): string {
   return `${sourceName(message.notice?.source ?? "other")} text`;
 }
 
-/** A logged card that a tap can change: the text it came from, which way the money went, and what it counts as now. */
 export type ChangeableNotice = { bankMessageId: string; direction: "in" | "out"; current: string };
 
-/** A card logged from a text, as income, spending or Between my accounts, can be tapped to say what it was instead. */
 export function changeableNotice(message: Notice): ChangeableNotice | null {
   const id = message.paymentNotice?.bankMessageId, notice = message.notice;
   if (!id || !notice || noticeStatus(message) !== "logged") return null;
@@ -76,10 +74,7 @@ function Fee({ fee, currency }: { fee?: string; currency: string }) {
   return fee && toMinor(fee) > 0 ? <div className="alfred-notice-fee"><span>Fee · counts as spending</span><span>−{formatAmount(fee, currency)}</span></div> : null;
 }
 
-/**
- * A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices").
- * `onChange` makes the whole card one tap target, for a logged card whose reason can be changed.
- */
+/** A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices"). */
 export function NoticeCard({ message, children, onChange }: { message: Notice; children?: ReactNode; onChange?: () => void }) {
   const status = noticeStatus(message);
   const source = noticeSource(message);

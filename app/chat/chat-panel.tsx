@@ -312,7 +312,6 @@ export function ChatPanel({
   // "Always for …" under a payment question, by card: a tapped or typed answer remembers the payee only when its card's is on.
   const [alwaysFor, setAlwaysFor] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  // The logged card whose "What was this?" sheet is open.
   const [changing, setChanging] = useState<ChangeableNotice | null>(null);
   const [error, setError] = useState("");
   const [paymentEntry, setPaymentEntry] = useState(initialPaymentEntry);

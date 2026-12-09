@@ -114,20 +114,10 @@ export async function findAloneTransfer(bank: BankStore, ownerId: string, messag
   return message;
 }
 
-/** "Where did the GH₵1.00 in your MoMo come from?", "Where did the GH₵50.00 from your MoMo go?" */
-function aloneQuestion(message: BankMessage): { text: string; buttons: InlineButton[][] } {
-  const amount = formatAmount(message.amount, message.currency);
-  const place = placeName(message.source);
-  const text = message.direction === "in" ? `Where did the ${amount} in your ${place} come from?` : `Where did the ${amount} from your ${place} go?`;
-  return { text, buttons: [[{ text: `It's money ${message.direction}`, callbackData: sameAsChoice(message.id, null) }, { text: "Between my accounts", callbackData: `d:${message.id}:${ALONE}` }]] };
-}
-
 /** The question to ask about an automation text that may be the other side of a move or a repeat, if any. */
 export async function transferQuestionFor(bank: BankStore, ownerId: string, messageId: string, timeZone: string): Promise<{ text: string; buttons: InlineButton[][] } | null> {
   const lookalike = await findLookalike(bank, ownerId, messageId);
-  if (lookalike) return lookalikeQuestion(lookalike, timeZone);
-  const alone = await findAloneTransfer(bank, ownerId, messageId);
-  return alone ? aloneQuestion(alone) : null;
+  return lookalike ? lookalikeQuestion(lookalike, timeZone) : null;
 }
 
 export function lookalikeQuestion({ late, earlier }: Lookalike, timeZone: string): { text: string; buttons: InlineButton[][] } {

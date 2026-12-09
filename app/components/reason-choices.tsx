@@ -7,14 +7,9 @@ import { announceLedgerChange } from "@/app/components/ledger-events";
 import { BusyLabel } from "@/app/components/status";
 import { reasonChoices } from "@/lib/bank/reason-choices";
 
-/** The text a Chat card stands for, or the entry an Activity row was logged as. */
 export type ReasonTarget = { bankMessageId: string } | { transactionId: string };
 export type ReasonChoicesProps = { target: ReasonTarget; direction: "in" | "out"; current: string | null; onChanged: () => void };
 
-/**
- * What a payment logged from a text was, as chips with the current one picked.
- * A tap changes it once and never remembers the payee.
- */
 export function ReasonChoices({ target, direction, current, onChanged }: ReasonChoicesProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -42,7 +37,6 @@ export function ReasonChoices({ target, direction, current, onChanged }: ReasonC
   );
 }
 
-/** "What was this?" over Chat, for a logged card. */
 export function ReasonSheet({ onClose, ...props }: Omit<ReasonChoicesProps, "onChanged"> & { onClose: () => void; onChanged: () => void }) {
   return (
     <div className="alfred-reason">

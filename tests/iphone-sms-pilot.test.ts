@@ -676,15 +676,15 @@ describe("a text that may be one side of a transfer waits for its other side", (
     expect(waiting.meta.receipts).toBeUndefined();
     expect(await counted()).toEqual([]);
     expect(await midnight()).toBe(1);
-    // At midnight the same card is logged as money in, and asks whether they moved it.
+    // At midnight the same card is logged as money in. It asks nothing: tapping it changes it.
     const [settled] = await card();
     expect(settled.id).toBe(pending.id);
     expect(settled.meta.paymentNotice.requiresPurpose).toBe(false);
     expect(settled.meta.receipts).toHaveLength(1);
     expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows.map((row) => row.body))
-      .toEqual(["Logged GH₵100.00 from Credit.Inv · Money in. Where did the GH₵100.00 in your MoMo come from?"]);
+      .toEqual(["Logged GH₵100.00 from Credit.Inv · Money in."]);
     const [id] = (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1", [OWNER])).rows.map((row) => row.id);
-    expect((await transferQuestionFor(createSupabaseBankStore(settings), OWNER, id, "Africa/Accra"))?.buttons.flat().map((button) => button.text)).toEqual(["It's money in", "Between my accounts"]);
+    expect(await transferQuestionFor(createSupabaseBankStore(settings), OWNER, id, "Africa/Accra")).toBeNull();
     expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, null)).toEqual({ text: "Okay, it stays as money in.", changed: false });
     expect(await counted()).toHaveLength(1);
     const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, "+");
@@ -900,7 +900,6 @@ describe("What was this? on a payment logged from a text", () => {
   const ask = async (ref: Ref) => (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
   const change = (ref: Ref, choice: string) => changeReason(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...ref, choice }) }));
   const TO_AKUA = "Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30";
-  /** The text, and the entry it counts under now. */
   async function logged() {
     return (await db.query<{ id: string; transaction_id: string | null }>("select id::text, transaction_id::text from bank_messages where owner_id = $1", [OWNER])).rows[0];
   }
@@ -914,7 +913,6 @@ describe("What was this? on a payment logged from a text", () => {
     expect((await change({ transactionId: text.transaction_id! }, "Between my accounts")).status).toBe(200);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
     expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
-    // A Between entry is offered its choices too, from its Chat card or its Activity transfer row.
     expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: "Between my accounts" } });
 
     expect((await change({ bankMessageId: text.id }, "Food")).status).toBe(200);
@@ -962,17 +960,26 @@ describe("What was this? on a payment logged from a text", () => {
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
     const states = (await db.query<{ id: string; kind: string; status: string }>("select id::text, kind, status from bank_messages where owner_id = $1", [OWNER])).rows;
     expect(states).toEqual(expect.arrayContaining([{ id: incoming.id, kind: "payment", status: "recorded" }, { id: outgoing.id, kind: "payment", status: "needs_label" }]));
-    // The person said it wasn't their own money moving, so the route the pair taught is no longer known.
     expect((await db.query("select from_source, to_source, known from transfer_routes where owner_id = $1", [OWNER])).rows).toEqual([{ from_source: "hubtel", to_source: "momo", known: false }]);
-    // Each side has its own card again: the other side asks what it was for, the changed side is logged.
     const cards = (await db.query<{ bank_id: string; meta: { moved?: unknown; paymentNotice: { bankMessageId: string; requiresPurpose: boolean } } }>(
       "select r.bank_message_id::text as bank_id, m.meta from bank_notice_receipts r join messages m on m.id = r.message_id where r.owner_id = $1", [OWNER])).rows;
     expect(cards.map((card) => [card.bank_id, card.meta.paymentNotice.bankMessageId, card.meta.paymentNotice.requiresPurpose, card.meta.moved ?? null]).sort())
       .toEqual([[incoming.id, incoming.id, false, null], [outgoing.id, outgoing.id, true, null]].sort());
     expect(await count("messages")).toBe(2);
-    // A second tap from the stale card changes nothing.
     expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(409);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
+  });
+
+  it("takes apart a transfer paired from Mac texts too", async () => {
+    const now = new Date();
+    await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
+    await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
+    await db.query("update bank_messages set channel = 'mac' where owner_id = $1", [OWNER]);
+    const sides = (await db.query<{ id: string; direction: string }>("select id::text, direction from bank_messages where owner_id = $1 and kind = 'transfer_own'", [OWNER])).rows;
+    const incoming = sides.find((side) => side.direction === "in")!, outgoing = sides.find((side) => side.direction === "out")!;
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(200);
+    const states = (await db.query<{ id: string; kind: string; status: string }>("select id::text, kind, status from bank_messages where owner_id = $1", [OWNER])).rows;
+    expect(states).toEqual(expect.arrayContaining([{ id: incoming.id, kind: "payment", status: "recorded" }, { id: outgoing.id, kind: "payment", status: "needs_label" }]));
   });
 
   it("isn't offered for a payment typed in by hand", async () => {

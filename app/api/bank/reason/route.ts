@@ -6,7 +6,6 @@ import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 const id = z.string().uuid();
-/** The text itself, from a Chat card, or the entry it was logged as, from Activity. */
 const ref = z.union([z.object({ bankMessageId: id }), z.object({ transactionId: id })]);
 
 /** What a payment logged from a text was filed as, for its "What was this?" choices. `reason` is null when it can't be changed here. */

@@ -328,7 +328,6 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
-  // When the saved accounts show the other side, the two texts are linked as one transfer.
   if (transferChoice?.code === "t" && deps.transferConversations && focus && transferChoice.messageId === focus.bankMessageId) {
     const context = await deps.transferConversations.inspect(ctx.profile.profileId, focus.bankMessageId).catch(() => null);
     if (context?.status === "candidate" || context?.status === "paired") return answerText("Between my accounts", ctx, deps, clientId, ledgerChanged, focus);
