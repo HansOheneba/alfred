@@ -5,6 +5,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 
 import { shortcutLinkUrl } from "@/lib/bank/shortcut-link";
 import { HEALTH_FIX, TRIGGER_WORD, type AutomationHealth } from "@/lib/bank/automation-health";
+import { loadVideo } from "@/lib/onboarding/guide-video";
 import { comeBackTo, GUIDE_PICK_KEY, screenOf, SHORTCUT_EDITOR, SHORTCUT_ICLOUD, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchHealth, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
@@ -353,49 +354,86 @@ export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean 
   );
 }
 
+/** Where the player is: nothing yet, fetching the file, playing, paused, or the file wouldn't load. */
+type VideoState = "idle" | "loading" | "playing" | "paused" | "failed";
+
+/**
+ * Plays from memory: the visible theme's file is fetched whole as soon as the screen shows (see loadVideo), so a
+ * tap plays at once. A tap before it's ready waits for it; if iOS then won't start without a fresh tap (Low Power
+ * Mode), Play shows again. If the file can't load, the still stays with Try again, and nothing else on the screen waits on it.
+ */
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
-  const [playing, setPlaying] = useState(false);
+  const [state, setState] = useState<VideoState>("idle");
   // Until it first plays, the still underneath shows; iOS draws nothing for a video it hasn't loaded.
   const [started, setStarted] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
   // Both versions are on the page; the other theme's is hidden.
   const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
 
+  /** The visible video with its file in memory, fetched now if it isn't yet. */
+  const ready = async (video: HTMLVideoElement) => {
+    if (video.getAttribute("src")) return video;
+    const blob = await loadVideo(video.dataset.file ?? "");
+    if (!video.getAttribute("src")) video.src = URL.createObjectURL(blob);
+    return video;
+  };
+
   useEffect(() => {
-    if (!shown) for (const video of videos.current) video.pause();
+    if (!shown) {
+      for (const video of videos.current) video.pause();
+      return;
+    }
+    // Fetch it while they read the screen, so Play doesn't wait. A failure here waits for their tap to say so.
+    const video = visible();
+    if (video) void ready(video).catch(() => undefined);
   }, [shown]);
 
-  // The first Play streams the file, so it starts while the rest loads; opening Chat or a setup screen downloads nothing.
+  const play = (video: HTMLVideoElement) =>
+    video.play().catch((error: unknown) => {
+      // iOS wants a tap of its own (Low Power Mode): Play shows again, and that tap starts it.
+      setState(error instanceof DOMException && error.name === "NotAllowedError" ? "paused" : "failed");
+    });
+
   const toggle = () => {
     const video = visible();
     if (!video) return;
-    if (!video.getAttribute("src") && video.dataset.file) video.src = video.dataset.file;
-    if (video.paused) void video.play().catch(() => undefined);
-    else video.pause();
+    if (!video.paused) {
+      video.pause();
+      return;
+    }
+    // Already in memory: play inside the tap, which iOS always allows.
+    if (video.getAttribute("src")) {
+      void play(video);
+      return;
+    }
+    setState("loading");
+    ready(video).then(play, () => setState("failed"));
   };
-  // Staging puts every file behind its sign-in cookie, which iOS leaves off a video's own requests.
-  // When streaming is turned away, the page fetches the whole file with its cookie and plays that.
-  const fetchWhole = async (video: HTMLVideoElement) => {
-    const file = video.dataset.file;
-    if (!file || video.dataset.whole) return;
-    video.dataset.whole = "1";
-    const blob = await fetch(file, { credentials: "same-origin" }).then((response) => (response.ok ? response.blob() : null)).catch(() => null);
-    if (!blob) return;
-    video.src = URL.createObjectURL(blob);
-    void video.play().catch(() => undefined);
+
+  const retry = () => {
+    for (const video of videos.current) {
+      if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+      video.removeAttribute("src");
+      video.load();
+    }
+    toggle();
   };
+
   const seek = (at: number) => {
     for (const video of videos.current) moveTo(video, at);
     setStarted(true);
     setTime((now) => ({ ...now, at }));
   };
   const timed = useCallback((video: HTMLVideoElement) => setTime({ at: video.currentTime, length: video.duration || 0 }), []);
-  // Its length may have loaded before the page could listen for it.
+  // Its length may have loaded before the page could listen for it. Its memory copy goes with it.
   const keep = useCallback((video: HTMLVideoElement) => {
     videos.current.add(video);
     if (video.readyState > 0) timed(video);
-    return () => { videos.current.delete(video); };
+    return () => {
+      videos.current.delete(video);
+      if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+    };
   }, [timed]);
 
   return (
@@ -418,9 +456,9 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
             preload="none"
             aria-label="Turning on the automation in Shortcuts"
             onClick={toggle}
-            onPlay={() => { setPlaying(true); setStarted(true); }}
-            onPause={() => setPlaying(false)}
-            onError={(event) => void fetchWhole(event.currentTarget)}
+            onPlaying={() => { setState("playing"); setStarted(true); }}
+            onPause={() => setState((now) => (now === "failed" ? now : "paused"))}
+            onError={(event) => { if (event.currentTarget.getAttribute("src")) setState("failed"); }}
             onLoadedMetadata={(event) => timed(event.currentTarget)}
             onTimeUpdate={(event) => timed(event.currentTarget)}
           />
@@ -428,9 +466,15 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           // eslint-disable-next-line @next/next/no-img-element -- a fixed drawing in /public, already sized for phones
           <img key={theme} className={`bt-${theme}`} src={themed(guide.poster, theme)} alt="The Shortcuts app" width={224} height={501} />
         ))}
-        {playing ? null : guide.video
-          ? <button type="button" className="bt-play" aria-label="Play" onClick={toggle}><PlayMark /></button>
-          : <span className="bt-play" aria-hidden="true"><PlayMark /></span>}
+        {!guide.video ? <span className="bt-play" aria-hidden="true"><PlayMark /></span>
+          : state === "failed" ? (
+            <div className="bt-video-failed" role="alert">
+              <p>The video didn’t load.</p>
+              <button type="button" className="bt-retry" onClick={retry}>Try again</button>
+            </div>
+          )
+          : state === "playing" ? null
+          : <button type="button" className="bt-play" aria-label={state === "loading" ? "Loading the video" : "Play"} aria-busy={state === "loading"} disabled={state === "loading"} onClick={toggle}>{state === "loading" ? <span className="bt-spin" aria-hidden="true" /> : <PlayMark />}</button>}
       </div>
       {guide.video ? (
         // Kept in place but unseen until the video has said how long it is.

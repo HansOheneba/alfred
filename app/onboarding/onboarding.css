@@ -503,6 +503,13 @@
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone img,:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone video{object-fit:contain}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;padding:0;border:0;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 22%,transparent),0 8px 24px rgba(0,0,0,.28);cursor:pointer}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-play:disabled{cursor:progress}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-spin{width:26px;height:26px;border-radius:999px;border:3px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor;animation:bt-spin .8s linear infinite}
+@keyframes bt-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-spin{animation-duration:2.4s}}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-video-failed{position:absolute;inset:auto 12px 50%;transform:translateY(50%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 8px 24px rgba(0,0,0,.18);text-align:center}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-video-failed p{margin:0;font-size:14px;line-height:18px;color:var(--ink)}
+:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-retry{min-height:36px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:14px;font-weight:600;background:var(--accent);color:var(--accent-ink);cursor:pointer}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub{align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 7px;font-size:12px;font-weight:500;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub input{flex:1;min-width:0;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--accent),var(--accent)) 0 50%/var(--played,0%) 4px no-repeat,linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 4px no-repeat;border-radius:2px}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:999px;background:var(--accent);border:2px solid var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.2)}

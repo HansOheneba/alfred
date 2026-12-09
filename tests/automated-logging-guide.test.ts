@@ -114,7 +114,7 @@ describe("the video", () => {
       expect(existsSync(path.join("public", src))).toBe(true);
       expect(existsSync(path.join("public", poster))).toBe(true);
     }
-    expect(screen).toContain('<button type="button" class="bt-play" aria-label="Play">');
+    expect(screen).toMatch(/<button type="button" class="bt-play" aria-label="Play" aria-busy="false"[^>]*>/);
     expect(screen).toContain('class="bt-scrub"');
     expect(screen).toContain('<a class="btn secondary" href="shortcuts://open-shortcut?name=Send%20to%20Alfred">Open Shortcuts</a>');
     expect(buttons(screen)).toEqual(["Done", "Open Shortcuts"]);
