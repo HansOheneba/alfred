@@ -51,6 +51,8 @@ type IngestOptions = { channel: BankMessage["channel"]; sender?: string | null; 
 /** Choices offered when Alfred asks what a payment was, in button order. */
 export const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"] as const;
 export const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
+/** Income buttons, in order. Business is left off; its place in IN_CHOICES keeps buttons already sent meaning what they said. */
+export const IN_BUTTONS: readonly (typeof IN_CHOICES)[number][] = ["Salary", "Gift", "Refund", "Other"];
 
 /** Card messages name no payee, so there's nothing to learn from them. */
 export function learnable(counterparty: string): boolean {
@@ -118,6 +120,8 @@ async function record(
 ): Promise<string> {
   const id = deps.createId();
   const timestamp = deps.now.toISOString();
+  // A payee's confirmation the bank's own text already joined while it waited: the entry is paid from that account.
+  const joined = input.suffix === undefined && isPayeeConfirmation(message.raw) ? await joinedDebit(deps, profile, message) : null;
   await deps.ledger.appendTransaction({
     transactionId: id,
     createdAt: timestamp,
@@ -128,13 +132,23 @@ async function record(
     currency: message.currency,
     category: input.category,
     description: input.description.slice(0, 200),
-    paymentMethod: paymentMethod(message),
+    paymentMethod: joined ? sourceName(joined.source) : paymentMethod(message),
     notes: input.notes ?? "",
     status: "active",
     updatedAt: timestamp,
     sourceUpdateId: `bank:${message.id}${input.suffix ?? ""}`,
   });
+  if (joined) await deps.bank.updateMessage(profile.profileId, joined.id, { transactionId: id });
   return id;
+}
+
+/** The bank's debit joined to a payee's confirmation before either was filed: the one text matched to it with no entry yet. */
+async function joinedDebit(deps: IngestDeps, profile: UserProfile, confirmation: BankMessage): Promise<BankMessage | null> {
+  const at = Date.parse(confirmation.occurredAt);
+  const around = await deps.bank.listBetween(profile.profileId, new Date(at - PAYEE_JOIN_MS).toISOString(), new Date(at + PAYEE_JOIN_MS).toISOString());
+  const debits = around.filter((item) => item.id !== confirmation.id && item.status === "matched" && !item.transactionId && item.direction === "out" &&
+    item.source !== "other" && !isPayeeConfirmation(item.raw) && item.currency === confirmation.currency && Number(item.amount) === Number(confirmation.amount));
+  return debits.length === 1 ? debits[0] : null;
 }
 
 /** How long before the money moved someone may tell Alfred about it: as they pay, not a day ahead. */
@@ -249,7 +263,7 @@ export async function ingestBankText(
  */
 async function settle(
   deps: IngestDeps, profile: UserProfile, stored: BankMessage,
-  { refund, categories, feeRecorded }: { refund: boolean; categories: Awaited<ReturnType<typeof readCategories>>; feeRecorded: boolean },
+  { refund, categories, feeRecorded, merchants }: { refund: boolean; categories: Awaited<ReturnType<typeof readCategories>>; feeRecorded: boolean; merchants: boolean },
 ): Promise<IngestOutcome> {
   const manual = await findManualMatch(deps, profile, stored);
   if (manual) {
@@ -268,6 +282,11 @@ async function settle(
   }
 
   const rule = learnable(stored.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(stored.counterparty)) : null;
+  // A payee the person said is always money between their own accounts.
+  if (rule?.kind === "transfer") {
+    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "transfer", kind: "transfer_own" });
+    return { message: { ...stored, status: "transfer", kind: "transfer_own" }, outcome: "transfer", feeRecorded };
+  }
   // Someone who chips in toward a bill: their money lowers that category's spending.
   if (rule?.kind === "chip_in") {
     const billCategory = stored.direction === "in" ? normalizeCategory(rule.category, "expense", categories) : null;
@@ -287,8 +306,8 @@ async function settle(
     return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded };
   }
 
-  // Well-known merchants (ECG, Bolt, DSTV…) don't need asking about.
-  const payee = stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
+  // Well-known merchants (ECG, Bolt, DSTV…) don't need asking about, except by the automation, which asks about every text.
+  const payee = merchants && stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
   if (payee?.kind === "merchant") {
     const description = payee.label || titleCase(stored.counterparty);
     const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: payee.category, description });
@@ -307,11 +326,15 @@ async function mayBeTransfer(deps: IngestDeps, profile: UserProfile, stored: Ban
   return automationTransferPairs([stored], nearby, await deps.bank.accountNames(profile.profileId), new Set(), knownRoutes(routes)).length > 0;
 }
 
-/** Settles a held text whose other side never came, as if it had just arrived. */
-export async function settleHeld(deps: IngestDeps, profile: UserProfile, held: BankMessage): Promise<IngestOutcome> {
+/**
+ * Settles a held text whose other side never came, as if it had just arrived.
+ * `merchants` files well-known merchants too; an automation text that just
+ * arrived waits for its reason instead.
+ */
+export async function settleHeld(deps: IngestDeps, profile: UserProfile, held: BankMessage, { merchants }: { merchants: boolean }): Promise<IngestOutcome> {
   await deps.bank.updateMessage(profile.profileId, held.id, { heldUntil: null });
   const categories = await readCategories(deps.ledger, profile.profileId);
-  return settle(deps, profile, { ...held, heldUntil: null }, { refund: false, categories, feeRecorded: Boolean(held.feeTransactionId) });
+  return settle(deps, profile, { ...held, heldUntil: null }, { refund: false, categories, feeRecorded: Boolean(held.feeTransactionId), merchants });
 }
 
 export async function ingestPreparedBankText(
@@ -412,16 +435,16 @@ export async function ingestPreparedBankText(
       continue;
     }
 
-    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded }));
+    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded, merchants: options.channel !== "shortcut" || stored.kind === "card_hold" }));
   }
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
 }
 
-/** Automation texts log on their own, never with a question: money in or money out. */
+/** What an automation text still waiting at midnight is logged as when nothing else explains it. */
 export const AUTOMATIC_CATEGORY = { in: "Money in", out: "Money out" } as const;
 
-/** Files a payment the automation picked up that nothing else explained. Money out counts as spending, money in as income. */
+/** Files a payment the automation picked up that nothing explained by midnight. Money out counts as spending, money in as income. */
 export async function logAutomatically(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<IngestOutcome> {
   const direction = message.direction === "out" ? "out" : "in";
   const category = AUTOMATIC_CATEGORY[direction];
@@ -502,8 +525,8 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await deps.bank.updateMessage(profile.profileId, payment.id, { counterparty: shop });
       payment.counterparty = shop;
     }
-    // The receipt came second: a shop Alfred knows files the waiting payment now, with no question.
-    const known = stored === receipt && payment.status === "needs_label" ? classifyPayee(shop) : null;
+    // The receipt came second: a shop Alfred knows files the waiting payment now, with no question. An automation text still asks.
+    const known = stored === receipt && payment.status === "needs_label" && payment.channel !== "shortcut" ? classifyPayee(shop) : null;
     if (known?.kind === "merchant") {
       await applyLabel(deps, profile, payment.id, { kind: "category", category: known.category, description: known.label || shop }, { learn: false });
       payment.transactionId = (await deps.bank.getMessage(profile.profileId, payment.id))?.transactionId ?? null;
@@ -592,8 +615,7 @@ async function joinPayeeConfirmation(deps: IngestDeps, profile: UserProfile, sto
   let debit: BankMessage = { ...other, counterparty: stored.counterparty };
   if (debit.transactionId) await deps.ledger.updateTransaction(profile.profileId, debit.transactionId, { description: describe(debit) });
   else {
-    const settled = await settleHeld(deps, profile, debit);
-    debit = settled.outcome === "needs_label" && debit.channel === "shortcut" ? (await logAutomatically(deps, profile, settled.message)).message : settled.message;
+    debit = (await settleHeld(deps, profile, debit, { merchants: debit.channel !== "shortcut" })).message;
   }
   await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: debit.transactionId });
   return { message: { ...stored, status: "matched", transactionId: debit.transactionId }, outcome: "matched" };
@@ -623,6 +645,14 @@ export type Label =
   | { kind: "chip_in"; category: string; description?: string | null; person?: string | null };
 
 export type LabelResult = { ok: true; text: string; changes: LabelChange[] } | { ok: false; text: string };
+
+/** The answer for money moving between the person's own accounts, on every button that offers it. */
+export const BETWEEN_ACCOUNTS = "Between my accounts";
+
+/** An automation text logged as income or spending, which can still be marked Between my accounts. */
+export function loggedAutomatically(message: Pick<BankMessage, "channel" | "kind" | "status" | "transactionId">): boolean {
+  return (message.channel === "shortcut" || message.channel === "mac") && message.kind === "payment" && message.status === "recorded" && Boolean(message.transactionId);
+}
 
 /** "Kofi Mensah's share", for a chip-in with no description of its own. */
 function chipInDescription(message: BankMessage): string {
@@ -667,7 +697,7 @@ async function loanReply(loans: LoanStore, ownerId: string, kind: keyof typeof L
 export async function applyLabel(deps: IngestDeps, profile: UserProfile, messageId: string, label: Label, options: { learn?: boolean } = {}): Promise<LabelResult> {
   const message = await deps.bank.getMessage(profile.profileId, messageId);
   if (!message) return { ok: false, text: "I couldn't find that payment anymore." };
-  if (message.status !== "needs_label") return { ok: false, text: "That one is already sorted." };
+  if (message.status !== "needs_label" && !(label.kind === "transfer" && loggedAutomatically(message))) return { ok: false, text: "That one is already sorted." };
   const categories = await readCategories(deps.ledger, profile.profileId);
   const money = formatAmount(message.amount, message.currency);
   const change: LabelChange = { messageId: message.id, previous: { status: message.status, kind: message.kind }, transactionIds: [] };
@@ -715,16 +745,31 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     };
   }
   if (label.kind === "transfer") {
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: "transfer", kind: "transfer_own" });
-    // A named sender or recipient that is "my own money" is one of the person's own accounts; remember it.
-    const named = learnable(message.counterparty) && classifyPayee(message.counterparty).kind === "person";
-    if (named) await deps.bank.addAccountName(profile.profileId, titleCase(message.counterparty));
+    // Already logged by the automation: its entry stops counting. Any fee still does.
+    if (message.transactionId) {
+      await deps.ledger.updateTransaction(profile.profileId, message.transactionId, { status: "deleted" });
+      change.released = message.transactionId;
+    }
+    await deps.bank.updateMessage(profile.profileId, message.id, { status: "transfer", kind: "transfer_own", transactionId: null });
+    const changes = [change];
+    const remembers = options.learn !== false && deps.remember !== false && learnable(message.counterparty);
+    if (remembers) {
+      const key = payeeKey(message.counterparty);
+      change.rule = { payeeKey: key, previous: await deps.bank.getRule(profile.profileId, key) };
+      await deps.bank.saveRule(profile.profileId, { payeeKey: key, category: BETWEEN_ACCOUNTS, description: "", kind: "transfer" });
+      // Other texts with the same payee that were waiting move too.
+      for (const item of await deps.bank.listMessages(profile.profileId, "needs_label")) {
+        if (item.id === message.id || payeeKey(item.counterparty) !== key || !["payment", "unknown"].includes(item.kind)) continue;
+        await deps.bank.updateMessage(profile.profileId, item.id, { status: "transfer", kind: "transfer_own" });
+        changes.push({ messageId: item.id, previous: { status: item.status, kind: item.kind }, transactionIds: [] });
+      }
+    }
+    const who = titleCase(message.counterparty);
+    const feeNote = Number(message.fee) > 0 ? ` The ${formatAmount(message.fee, message.currency)} fee still counts under Fees.` : "";
     return {
       ok: true,
-      text: named
-        ? `Noted. ${money} was your own money moving between accounts, so it isn't counted. I'll treat ${titleCase(message.counterparty)} as you from now on.`
-        : `Noted. ${money} was your own money moving between accounts, so it isn't counted as income or spending.`,
-      changes: [change],
+      text: `Noted. ${money} moved between your accounts, so it isn't counted as income or spending.${feeNote}${remembers ? ` I'll do the same for ${who} from now on.` : ""}`,
+      changes,
     };
   }
   if (label.kind === "lent" || label.kind === "repaid" || label.kind === "borrowed" || label.kind === "paid_back") {
@@ -791,7 +836,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
   const category = normalizeCategory(label.category, type, categories);
   if (!category) {
     return { ok: false, text: message.direction === "in"
-      ? `${money} came in, so it can't be ${label.category} spending. If it was money onto your own card or account to pay for something, choose My own money, and tell me which payment it paid for.`
+      ? `${money} came in, so it can't be ${label.category} spending. If it was money onto your own card or account to pay for something, choose Between my accounts, and tell me which payment it paid for.`
       : `${label.category} isn't one of the categories I use for spending. Pick one below or tell me in other words.` };
   }
   const splitFee = label.includedFee ? canonicalizeAmount(label.includedFee) : null;
@@ -920,7 +965,8 @@ export async function undoLabels(deps: IngestDeps, profile: UserProfile, changes
       if (change.rule.previous) await deps.bank.saveRule(profile.profileId, change.rule.previous);
       else await deps.bank.deleteRule(profile.profileId, change.rule.payeeKey);
     }
-    await deps.bank.updateMessage(profile.profileId, change.messageId, { status: change.previous.status, kind: change.previous.kind, transactionId: null });
+    if (change.released) await deps.ledger.updateTransaction(profile.profileId, change.released, { status: "active" });
+    await deps.bank.updateMessage(profile.profileId, change.messageId, { status: change.previous.status, kind: change.previous.kind, transactionId: change.released ?? null });
     reopened += 1;
   }
   return reopened;

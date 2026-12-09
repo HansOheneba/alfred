@@ -58,7 +58,8 @@ export type ChatMessageRecord = {
 };
 
 /** Where the text came from, when the money moved, which way and with whom. */
-export type PaymentNotice = { source: string; direction: "in" | "out"; amount: string; currency: string; party: string | null; at: string; fee?: string; hold?: true; pending?: true };
+/** `between`: one side of money moving between the person's own accounts, its other side not among the texts. */
+export type PaymentNotice = { source: string; direction: "in" | "out"; amount: string; currency: string; party: string | null; at: string; fee?: string; hold?: true; pending?: true; between?: true };
 
 /** Where the money left and where it arrived, with the sender's fee when there was one. */
 export type MovedCard = { amount: string; currency: string; from: { name: string; source: string }; to: { name: string; source: string }; fee?: string };

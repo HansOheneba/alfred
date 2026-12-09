@@ -35,6 +35,8 @@ export type BankMessage = {
   readBy: "rules" | "model";
   /** While set, the text may be one side of a transfer and waits, unseen, for its other side. */
   heldUntil?: string | null;
+  /** When the text reached Alfred. */
+  createdAt?: string;
 };
 
 /** A route money moves along between the person's own accounts, like Hubtel → MoMo. */
@@ -42,13 +44,14 @@ export type TransferRoute = { from: string; to: string; known: boolean; declines
 /** Learned from a "Yes, I moved it" or a proven pair; a "No" counts against it; a correction forgets it. */
 export type RouteChange = "known" | "declined" | "forget";
 
-export type NewBankMessage = Omit<BankMessage, "id" | "transactionId" | "feeTransactionId" | "askedAt" | "readBy" | "heldUntil"> & { textHash: string; readBy?: BankMessage["readBy"] };
+export type NewBankMessage = Omit<BankMessage, "id" | "transactionId" | "feeTransactionId" | "askedAt" | "readBy" | "heldUntil" | "createdAt"> & { textHash: string; readBy?: BankMessage["readBy"] };
 
 export type BankBalance = { source: BankSource; balance: string; at: string };
 
 /** What a payee means: a category, or someone chipping in toward bills in that category. */
 /** For an `investment` rule, `description` is the investment's name. */
-export type PayeeRule = { payeeKey: string; category: string; description: string; kind?: "category" | "chip_in" | "investment" };
+/** A `transfer` rule files the payee's texts as money between the person's own accounts. */
+export type PayeeRule = { payeeKey: string; category: string; description: string; kind?: "category" | "chip_in" | "investment" | "transfer" };
 
 /** One thing a label changed, recorded so "undo" can put it back. */
 export type LabelChange = {
@@ -63,6 +66,8 @@ export type LabelChange = {
   /** What the payment was filed as, like "Transport" or "paying you back", so a correction can refer to it. */
   filedAs?: string;
   rule?: { payeeKey: string; previous: PayeeRule | null };
+  /** The entry an already-logged payment stopped counting under, so undo can count it again. */
+  released?: string;
 };
 
 export interface BankStore {
@@ -129,10 +134,11 @@ type MessageRow = {
   held_until?: Date | null;
   raw: string;
   read_by: BankMessage["readBy"];
+  created_at?: Date;
 };
 
 const columns = `id, owner_id, source, channel, external_id, direction, kind, amount::text, fee::text, currency, counterparty,
-  balance::text, occurred_at, status, transaction_id::text, fee_transaction_id::text, asked_at, raw, read_by`;
+  balance::text, occurred_at, status, transaction_id::text, fee_transaction_id::text, asked_at, raw, read_by, created_at`;
 
 function fromRow(row: MessageRow): BankMessage {
   return {
@@ -155,6 +161,7 @@ function fromRow(row: MessageRow): BankMessage {
     askedAt: row.asked_at ? row.asked_at.toISOString() : null,
     raw: row.raw,
     readBy: row.read_by ?? "rules",
+    ...(row.created_at ? { createdAt: new Date(row.created_at).toISOString() } : {}),
     // Read only where holds are asked about, so older schemas without the column still load.
     ...(row.held_until !== undefined ? { heldUntil: row.held_until ? new Date(row.held_until).toISOString() : null } : {}),
   };
@@ -301,7 +308,7 @@ export function createSupabaseBankStore(settings: SupabaseSettings): BankStore {
       return new Set(rows.map((row) => row.id));
     },
     async getRule(ownerId, payeeKey) {
-      const rows = await query<{ payee_key: string; category: string; description: string; kind: "category" | "chip_in" }>(
+      const rows = await query<{ payee_key: string; category: string; description: string; kind: NonNullable<PayeeRule["kind"]> }>(
         settings,
         "select payee_key, category, description, kind from public.payee_rules where owner_id = $1::uuid and payee_key = $2",
         [ownerId, payeeKey],

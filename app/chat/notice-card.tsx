@@ -38,6 +38,12 @@ export function noticeSource(message: Notice): string {
   return `${sourceName(message.notice?.source ?? "other")} text`;
 }
 
+/** A logged payment, not yet a transfer, that can still be marked Between my accounts: the bank message it came from. */
+export function movableBetween(message: Notice): string | null {
+  const id = message.paymentNotice?.bankMessageId;
+  return id && noticeStatus(message) === "logged" && !message.moved && !message.notice?.between && message.receipts?.length ? id : null;
+}
+
 /** The question the notice still asks, if any: what a payment was for, or whether a text repeats another. */
 export function noticeQuestion(message: Notice): string | null {
   if (message.paymentNotice?.requiresPurpose) return "What was this for?";
@@ -99,10 +105,12 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
         <>
           <div className="alfred-notice-body">
             <Line
-              look={notice.direction === "in" ? MONEY_IN : spent(receipt?.category ?? "")}
-              name={receipt?.item ?? notice.party ?? (notice.direction === "in" ? "Money in" : "Money out")}
-              detail={status === "needs-reason" || !receipt ? (notice.direction === "in" ? "Money in" : "Money out") : receipt.category}
-              amount={<span className="alfred-notice-amount" data-direction={notice.direction}>{notice.direction === "in" ? "+" : "−"}{formatAmount(receipt?.amount ?? notice.amount, receipt?.currency ?? notice.currency)}</span>} />
+              look={notice.between ? TRANSFER : notice.direction === "in" ? MONEY_IN : spent(receipt?.category ?? "")}
+              name={notice.between ? notice.party ?? "Transfer" : receipt?.item ?? notice.party ?? (notice.direction === "in" ? "Money in" : "Money out")}
+              detail={notice.between ? "Between your accounts" : status === "needs-reason" || !receipt ? (notice.direction === "in" ? "Money in" : "Money out") : receipt.category}
+              amount={notice.between
+                ? <span className="alfred-notice-amount" data-direction="between">{formatAmount(notice.amount, notice.currency)}</span>
+                : <span className="alfred-notice-amount" data-direction={notice.direction}>{notice.direction === "in" ? "+" : "−"}{formatAmount(receipt?.amount ?? notice.amount, receipt?.currency ?? notice.currency)}</span>} />
           </div>
           <Fee fee={notice.fee} currency={notice.currency} />
         </>

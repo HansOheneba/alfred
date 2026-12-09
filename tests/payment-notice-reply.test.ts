@@ -534,10 +534,10 @@ describe("replying to a proactive payment-purpose question", () => {
     const other = await state.payment(1, { counterparty: "FICTIONAL SAME PAYER" });
     const target = await state.payment(2, { counterparty: "FICTIONAL SAME PAYER" });
     const visible = await state.notice(target);
-    const business = (await openChoices(state.owner, state.deps, visible)).flat().find(choice => choice.label === "Business")!;
+    const gift = (await openChoices(state.owner, state.deps, visible)).flat().find(choice => choice.label === "Gift")!;
     // Another notice may land after the question was displayed.
     await state.notice(other);
-    const input = { choice: business.choice!, clientId: "purpose-choice-exact-once", replyToPayment: visible.paymentNotice };
+    const input = { choice: gift.choice!, clientId: "purpose-choice-exact-once", replyToPayment: visible.paymentNotice };
     const first = await handleProfileTurn(state.owner, input, state.deps);
     const replay = await handleProfileTurn(state.owner, input, state.deps);
     expect(first.ledgerChanged).toBe(true);
@@ -1118,7 +1118,7 @@ describe("captured payment notices cannot be skipped", () => {
       const first = await handleProfileTurn(state.owner, input, state.deps);
       expect(first.text).toContain("keep this payment pending");
       expect(first.text).not.toContain("Ask something else");
-      expect(first.choices?.flat().map(choice => choice.label)).toContain(direction === "in" ? "Business" : "Food");
+      expect(first.choices?.flat().map(choice => choice.label)).toContain(direction === "in" ? "Gift" : "Food");
       expect(first.choices?.flat().map(choice => choice.label)).not.toContain("Skip");
       expect(first.messages?.find(message => message.role === "assistant")?.paymentNotice).toEqual({ bankMessageId: source.id, requiresPurpose: true });
       expect((await handleProfileTurn(state.owner, input, state.deps)).text).toBe(first.text);
@@ -1200,7 +1200,7 @@ describe("captured payment notices cannot be skipped", () => {
     expect(reply.messages?.find(message => message.role === "assistant")?.paymentNotice).toBeUndefined();
     expect(reply.messages?.find(message => message.role === "assistant")?.newTopic).toBe(true);
     expect((await currentQuestion(state.ingest, state.owner, { currentMessageId: source.id }))?.message.id).toBe(source.id);
-    expect((await openChoices(state.owner, state.deps, notice)).flat().map(choice => choice.label)).toContain("Business");
+    expect((await openChoices(state.owner, state.deps, notice)).flat().map(choice => choice.label)).toContain("Gift");
     expect(await state.bank.getMessage(state.owner.profileId, source.id)).toEqual(before);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
   });

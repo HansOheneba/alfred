@@ -306,7 +306,7 @@ export function ReviewClient({ items, timeZone }: { items: ReviewItem[]; timeZon
                       {busy === "pass_through" ? <Spinner className="size-3" /> : null}For someone else
                     </button>
                     <button type="button" className={chip} disabled={busy !== null} onClick={() => label("transfer", "transfer")}>
-                      {busy === "transfer" ? <Spinner className="size-3" /> : null}My own money
+                      {busy === "transfer" ? <Spinner className="size-3" /> : null}Between my accounts
                     </button>
                   </div>
                 )}

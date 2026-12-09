@@ -58,7 +58,7 @@ function writeCategories(value: LocalCategoryStore) {
   try { localStorage.setItem(CATEGORY_KEY, encoded); } catch { /* The demo still works for this browser session. */ }
   window.dispatchEvent(new Event(CATEGORY_EVENT));
 }
-const ACTION_LABELS: Record<Action, string> = { category: "Category", chip_in: "Their share of a bill", refund: "Refund", pass_through: "For someone else", transfer: "My own money", skip: "Skipped", lent: "I lent it", repaid: "Paying me back", borrowed: "Lent to me", paid_back: "Paying them back" };
+const ACTION_LABELS: Record<Action, string> = { category: "Category", chip_in: "Their share of a bill", refund: "Refund", pass_through: "For someone else", transfer: "Between my accounts", skip: "Skipped", lent: "I lent it", repaid: "Paying me back", borrowed: "Lent to me", paid_back: "Paying them back" };
 
 export function PreviewReviewClient({ items: initialItems, timeZone }: { items: ReviewItem[]; timeZone: string }) {
   const categoryData = useSyncExternalStore(subscribeCategories, categorySnapshot, () => "");
@@ -356,7 +356,7 @@ export function PreviewReviewClient({ items: initialItems, timeZone }: { items: 
                       {busy === "pass_through" ? <Spinner className="size-3" /> : null}For someone else
                     </button>
                     <button type="button" className={chip} disabled={busy !== null} onClick={() => label("transfer", "transfer")}>
-                      {busy === "transfer" ? <Spinner className="size-3" /> : null}My own money
+                      {busy === "transfer" ? <Spinner className="size-3" /> : null}Between my accounts
                     </button>
                     <button type="button" className={chip} disabled={busy !== null} onClick={() => label("skip", "skip")}>
                       {busy === "skip" ? <Spinner className="size-3" /> : null}Skip

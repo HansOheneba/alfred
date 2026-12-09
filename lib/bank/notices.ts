@@ -25,11 +25,11 @@ export type PaymentMention = {clientId:string;body:string;intent:"automation:inc
 export const MENTION_MAX_AGE_MS = 24 * 60 * 60_000;
 
 /** What a payment notice in Chat shows about the text: its source, when, which way, how much and with whom. */
-export function noticeOf(message:{source?:string;direction:'in'|'out';kind?:string;amount:string;currency:string;fee?:string|null;counterparty:string|null;occurredAt:string}):PaymentNotice {
+export function noticeOf(message:{source?:string;direction:'in'|'out';kind?:string;status?:string;amount:string;currency:string;fee?:string|null;counterparty:string|null;occurredAt:string}):PaymentNotice {
   const name=message.counterparty?.trim().replace(/\s+/g,' ')??'';
   return {source:message.source??'other',direction:message.direction==='in'?'in':'out',amount:message.amount,currency:message.currency,
     party:name?(name===name.toUpperCase()?placeName('other',name):name):null,at:message.occurredAt,
-    ...(message.fee&&toMinor(message.fee)>0?{fee:message.fee}:{}),...(message.kind==='card_hold'?{hold:true as const}:{})};
+    ...(message.fee&&toMinor(message.fee)>0?{fee:message.fee}:{}),...(message.kind==='card_hold'?{hold:true as const}:{}),...(message.kind==='transfer_own'&&message.status==='transfer'?{between:true as const}:{})};
 }
 
 export function incomingPaymentMention(message:MentionCandidate):PaymentMention|null {
@@ -263,7 +263,8 @@ async function dress(settings:SupabaseSettings,ownerId:string,candidate:MentionC
       on conflict do nothing`,[ownerId,partner,mention.clientId]).catch(()=>undefined);
   }
 }
-const noticeKey=(ownerId:string,bankId:string)=>`bank_notice_${createHash('sha256').update(`${ownerId}\0${bankId}`).digest('hex')}`;
+/** The client id of the card a text shows as in Chat. */
+export const noticeKey=(ownerId:string,bankId:string)=>`bank_notice_${createHash('sha256').update(`${ownerId}\0${bankId}`).digest('hex')}`;
 
 /**
  * Settles Pending cards whose wait is over, in place: the same card becomes
@@ -282,22 +283,45 @@ export async function settlePendingNotices(settings:SupabaseSettings,ownerId:str
   const zone=timeZoneOnce(settings,ownerId);
   let settled=0;
   for(const row of pending){
-    const candidate=(await query<CandidateRow>(settings,`${CANDIDATE_SQL} where b.owner_id=$1::uuid and b.id=$2::uuid`,[ownerId,row.bank_id])).map(toCandidate)[0];
-    const found=candidate?paymentActivityMention(candidate):null;
-    if(!candidate||!found){
-      await query(settings,`update public.messages set meta=jsonb_set(meta,'{notice}',(meta->'notice')-'pending') where owner_id=$1::uuid and client_id=$2 and role='assistant'`,[ownerId,row.client_id]);
-      continue;
-    }
-    const mention=await withQuestion(bank,ownerId,candidate,found,zone);
-    await query(settings,`update public.messages set body=$3,intent=$4,meta=(coalesce(meta,'{}'::jsonb)-'receipts'-'moved')||jsonb_build_object('ledgerChanged',$5::boolean,
-        'paymentNotice',jsonb_build_object('bankMessageId',$6::text,'requiresPurpose',$7::boolean))
-      where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
-      [ownerId,row.client_id,mention.body,mention.intent,mention.ledgerChanged,candidate.id,mention.requiresPurpose]);
-    await dress(settings,ownerId,candidate,mention);
-    if('asks' in mention&&mention.asks)await enqueueAsk(candidate.id).catch(()=>undefined);
-    settled++;
+    const mention=await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone);
+    if(mention&&'asks' in mention&&mention.asks)await enqueueAsk(row.bank_id).catch(()=>undefined);
+    if(mention)settled++;
   }
   return settled;
+}
+
+/** Draws a card again, in place, from where its text stands now. Returns what it says, or null when there's nothing to show. */
+async function redraw(settings:SupabaseSettings,bank:ReturnType<typeof createSupabaseBankStore>,ownerId:string,bankId:string,clientId:string,zone:()=>Promise<string>):Promise<(PaymentMention&{asks?:true})|null>{
+  const candidate=(await query<CandidateRow>(settings,`${CANDIDATE_SQL} where b.owner_id=$1::uuid and b.id=$2::uuid`,[ownerId,bankId])).map(toCandidate)[0];
+  const found=candidate?paymentActivityMention(candidate):null;
+  if(!candidate||!found){
+    await query(settings,`update public.messages set meta=jsonb_set(meta,'{notice}',(meta->'notice')-'pending') where owner_id=$1::uuid and client_id=$2 and role='assistant'`,[ownerId,clientId]);
+    return null;
+  }
+  const mention=await withQuestion(bank,ownerId,candidate,found,zone);
+  await query(settings,`update public.messages set body=$3,intent=$4,meta=(coalesce(meta,'{}'::jsonb)-'receipts'-'moved')||jsonb_build_object('ledgerChanged',$5::boolean,
+      'paymentNotice',jsonb_build_object('bankMessageId',$6::text,'requiresPurpose',$7::boolean))
+    where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
+    [ownerId,clientId,mention.body,mention.intent,mention.ledgerChanged,candidate.id,mention.requiresPurpose]);
+  await dress(settings,ownerId,candidate,mention);
+  return mention;
+}
+
+/**
+ * Draws these texts' cards again where they already show in Chat, so a text
+ * logged at midnight, or marked Between my accounts, reads as it now stands.
+ * Returns how many cards changed.
+ */
+export async function redrawNotices(settings:SupabaseSettings,ownerId:string,bankIds:string[]):Promise<number>{
+  if(!bankIds.length)return 0;
+  const shown=await query<{bank_id:string;client_id:string}>(settings,`select r.bank_message_id::text as bank_id,m.client_id from public.bank_notice_receipts r
+    join public.messages m on m.owner_id=r.owner_id and m.id=r.message_id and m.role='assistant'
+    where r.owner_id=$1::uuid and r.bank_message_id=any($2::uuid[]) and m.client_id like 'bank\\_notice\\_%'`,[ownerId,bankIds]);
+  const bank=createSupabaseBankStore(settings);
+  const zone=timeZoneOnce(settings,ownerId);
+  let redrawn=0;
+  for(const row of shown)if(await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone))redrawn++;
+  return redrawn;
 }
 /** Compatibility export: callers now recover each explicitly enabled direction. */
 export const recoverIncomingPaymentMentions=recoverPaymentActivityMentions;

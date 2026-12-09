@@ -1,3 +1,4 @@
+import { logOvernight } from "@/lib/bank/holds";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/connection", () => ({ query: vi.fn(async () => [{ chat_id: "100" }]) }));
@@ -79,15 +80,17 @@ describe("bill-pay purchases texted by MoMo and the shop", () => {
     const withReader = { ...deps, readUnknown };
     const at = new Date("2026-11-24T08:53:00.000Z");
     const texts = order === "momo-first" ? [[momo, "MobileMoney"], [receipt, "Oraimo"]] : [[receipt, "Oraimo"], [momo, "MobileMoney"]];
+    deps.bank.now = () => at;
     for (const [text, sender] of texts) await ingestBankText(withReader, owner, text, { channel: "shortcut", sender, receivedAt: at });
-    const messages = await deps.bank.listMessages(owner.profileId);
-    const rows = await deps.ledger.listTransactions(owner.profileId);
-    return { messages, rows };
+    return { deps, owner };
   }
 
-  it.each(["momo-first", "shop-first"] as const)("counts it once, under the shop's name and what it sells (%s)", async (order) => {
-    const { messages, rows } = await both(order);
-    expect(messages.filter((item) => item.status === "needs_label")).toEqual([]);
-    expect(rows.filter((item) => item.status === "active")).toEqual([expect.objectContaining({ amount: "257.00", category: "Personal", description: "Phone accessories" })]);
+  it.each(["momo-first", "shop-first"] as const)("waits for a reason under the shop's name, then at midnight counts it once under what the shop sells (%s)", async (order) => {
+    const { deps, owner } = await both(order);
+    expect((await deps.bank.listMessages(owner.profileId, "needs_label")).map((item) => [item.amount, item.counterparty])).toEqual([["257.00", "Oraimo"]]);
+    expect(await deps.ledger.listTransactions(owner.profileId)).toEqual([]);
+    await logOvernight({ ...deps, now: new Date("2026-11-25T00:01:00.000Z") }, owner);
+    expect((await deps.bank.listMessages(owner.profileId)).filter((item) => item.status === "needs_label")).toEqual([]);
+    expect((await deps.ledger.listTransactions(owner.profileId)).filter((item) => item.status === "active")).toEqual([expect.objectContaining({ amount: "257.00", category: "Personal", description: "Phone accessories" })]);
   });
 });

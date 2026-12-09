@@ -119,7 +119,7 @@ function aloneQuestion(message: BankMessage): { text: string; buttons: InlineBut
   const amount = formatAmount(message.amount, message.currency);
   const place = placeName(message.source);
   const text = message.direction === "in" ? `Where did the ${amount} in your ${place} come from?` : `Where did the ${amount} from your ${place} go?`;
-  return { text, buttons: [[{ text: `It's money ${message.direction}`, callbackData: sameAsChoice(message.id, null) }, { text: "My own money", callbackData: `d:${message.id}:${ALONE}` }]] };
+  return { text, buttons: [[{ text: `It's money ${message.direction}`, callbackData: sameAsChoice(message.id, null) }, { text: "Between my accounts", callbackData: `d:${message.id}:${ALONE}` }]] };
 }
 
 /** The question to ask about an automation text that may be the other side of a move or a repeat, if any. */

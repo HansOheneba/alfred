@@ -13,7 +13,8 @@ import { createVoice, type Voice } from "@/lib/ai/voice";
 import { createSupabaseNotebookStore, type NotebookStore } from "@/lib/notebook/store";
 import { createSupabasePeopleStore, payeeNamesFrom, type PeopleStore } from "@/lib/people/store";
 import { createSupabaseLoanStore, type LoanStore } from "@/lib/finance/loans";
-import { bankAccess, type IngestDeps } from "@/lib/bank/ingest";
+import { bankAccess, loggedAutomatically, type IngestDeps } from "@/lib/bank/ingest";
+import { noticeKey, redrawNotices } from "@/lib/bank/notices";
 import { chooseLabel, currentQuestion, proposedLabelApplier } from "@/lib/bank/reply";
 import { parseLabelCallback } from "@/lib/bank/notify";
 import { answerTransferConversation } from "@/lib/bank/transfer-conversation";
@@ -90,6 +91,8 @@ export type StudioDeps = {
   /** Deterministic, owner-scoped pairing of the two captured bank alerts. */
   transferConversations?: TransferConversationDeps | null;
   paymentResolutions?: PaymentResolutionDeps | null;
+  /** Draws these texts' cards in Chat again, after an answer changed how they stand. */
+  redrawNotices?: ((ownerId: string, bankIds: string[]) => Promise<unknown>) | null;
   /** Runs work as one database change under the person's bank-text lock, the one incoming texts take. */
   bankLock?: (<T>(ownerId: string, work: () => Promise<T>) => Promise<T>) | null;
   /** The Accounts page's Needs attention list, for sorting it in chat. */
@@ -324,8 +327,15 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
-  if (deps.transferConversations && focus && transferChoice?.code === "t" && transferChoice.messageId === focus.bankMessageId) {
-    return answerText("My own money", ctx, deps, clientId, ledgerChanged, focus);
+  if (transferChoice?.code === "t") {
+    // Between my accounts on a text already logged: it stops counting as income or spending.
+    const target = await deps.bank?.getMessage(ctx.profile.profileId, transferChoice.messageId);
+    if (ingest && target && loggedAutomatically(target)) return answerMovedBetween(choice, target.id, ingest, ctx, deps, clientId, ledgerChanged, remember);
+    // When the saved accounts show the other side, the two texts are linked as one transfer.
+    if (deps.transferConversations && focus && transferChoice.messageId === focus.bankMessageId) {
+      const context = await deps.transferConversations.inspect(ctx.profile.profileId, focus.bankMessageId).catch(() => null);
+      if (context?.status === "candidate" || context?.status === "paired") return answerText("Between my accounts", ctx, deps, clientId, ledgerChanged, focus);
+    }
   }
   const chosen = !ingest || focus !== undefined && !focus?.requiresPurpose
     ? null
@@ -345,6 +355,23 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const messages =
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
+}
+
+/** Between my accounts on a card already logged: the entry stops counting, the card is drawn again, and Alfred says so. */
+async function answerMovedBetween(choice: string, bankId: string, ingest: IngestDeps, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, remember = false): Promise<StudioResult> {
+  const ownerId = ctx.profile.profileId;
+  const move = () => chooseLabel(ingest, ctx.profile, choice, { learn: remember, messageId: bankId, next: false });
+  const chosen = deps.bankLock ? await deps.bankLock(ownerId, move) : await move();
+  const text = chosen?.reply.text ?? "That button is no longer valid.";
+  const moved = text.startsWith("✓");
+  if (moved) await deps.redrawNotices?.(ownerId, [bankId])?.catch((error) => logError("bank_notice_redraw", error));
+  if (deps.messages) {
+    await deps.messages.append({ ownerId, role: "user", body: chosen?.said ?? "Between my accounts", channel: "web", clientId });
+    await deps.messages.append({ ownerId, role: "assistant", body: text, channel: "web", clientId, intent: "bank:label", ledgerChanged: moved || ledgerChanged() });
+  }
+  const card = moved && deps.messages ? await deps.messages.listByClientId(ownerId, noticeKey(ownerId, bankId)) : [];
+  const messages = clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ownerId, clientId))] : undefined;
+  return { text, messages, choices: [], ...(moved ? { ledgerChanged: true } : {}) };
 }
 
 /** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
@@ -522,6 +549,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     transferConversations: bankTextsOn() ? createTransferConversationDeps(settings.supabase) : null,
     paymentResolutions: bankTextsOn() ? createPaymentResolutionDeps(settings.supabase) : null,
     bankLock: bankTextsOn() ? (ownerId, work) => withBankIngestTransaction(settings.supabase, ownerId, work) : null,
+    redrawNotices: bankTextsOn() ? (ownerId, bankIds) => redrawNotices(settings.supabase, ownerId, bankIds) : null,
     sorting: bankTextsOn() ? createSupabaseSorter(settings.supabase) : null,
   };
 }

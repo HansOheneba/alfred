@@ -13,6 +13,7 @@ import { deliverBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { deliverWeeklyLetters } from "@/lib/reminders/weekly-letter";
 import { createTelegramClient } from "@/lib/telegram/client";
 import { bankTextsOn } from "@/lib/bank/switch";
+import { logAllOvernightTexts } from "@/lib/bank/service";
 export const maxDuration=60;
 export async function POST(request:Request):Promise<Response> {
   const expected=process.env.ALFRED_NOTIFICATION_CRON_SECRET?.trim();
@@ -30,6 +31,12 @@ export async function POST(request:Request):Promise<Response> {
       // One heartbeat covers both recovery tasks. A partial run must remain
       // unhealthy so settings and new push opt-ins cannot claim full recovery.
       throw new Error("Private payment mention recovery could not complete.");
+    });
+    // At each person's midnight, automation texts still waiting for a reason are logged as Alfred's best guess.
+    // A failure here never blocks notifications.
+    const overnight=!bankTextsOn()?0:await logAllOvernightTexts(settings,Math.min(Date.now()+10_000,deadlineAt-45_000)).catch(()=>{
+      logError("bank_overnight",new Error("Overnight logging could not complete."));
+      return 0;
     });
     // Check-ins repeat every 15 minutes, so they ride on this frequent run. A
     // failure here never blocks payment and message notifications.
@@ -49,7 +56,7 @@ export async function POST(request:Request):Promise<Response> {
     const messages=await dispatchMessageNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,Math.min(20_000,deadlineAt-Date.now()-20_000))});
     const result=await dispatchScheduledNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,deadlineAt-Date.now())});
     await recordRecoveryCompletion(settings);
-    return privateJSON({ok:true,mentionsRecovered,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,weeklyLetters:weeklyLetters.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
+    return privateJSON({ok:true,mentionsRecovered,overnight,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,weeklyLetters:weeklyLetters.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
   }
   catch{
     if(settings)await recordRecoveryFailure(settings).catch(()=>undefined);

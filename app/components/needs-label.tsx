@@ -63,12 +63,10 @@ function Item({ item, compact }: { item: LedgerBankItem; compact: boolean }) {
             {category}
           </button>
         ))}
-        {item.direction === "in" ? (
-          <button type="button" className={chip} disabled={busy !== null} onClick={() => void label("transfer", { action: "transfer" })}>
-            {busy === "transfer" ? <Spinner className="size-3" /> : null}
-            My own money
-          </button>
-        ) : null}
+        <button type="button" className={chip} disabled={busy !== null} onClick={() => void label("transfer", { action: "transfer" })}>
+          {busy === "transfer" ? <Spinner className="size-3" /> : null}
+          Between my accounts
+        </button>
       </div>
       {noteOpen ? (
         <label className="mt-2.5 block">

@@ -1,4 +1,4 @@
-import { IN_CHOICES, OUT_CHOICES, labelQuestion, learnable, looksLikeOwner, titleCase, type IngestOutcome, type Label } from "@/lib/bank/ingest";
+import { BETWEEN_ACCOUNTS, IN_BUTTONS, IN_CHOICES, OUT_CHOICES, labelQuestion, learnable, looksLikeOwner, titleCase, type IngestOutcome, type Label } from "@/lib/bank/ingest";
 import { classifyPayee } from "@/lib/bank/payees";
 import { holdFor } from "@/lib/bank/related";
 import type { BankMessage, BankStore } from "@/lib/bank/store";
@@ -67,26 +67,30 @@ async function send(delivery: Delivery, chatId: number, text: string, buttons?: 
 
 /** Category buttons under a question. Callback data is `b:<message id>:<code>`. */
 export function labelButtons(message: BankMessage, ownerName = "", options: { settling?: boolean; lending?: boolean; investing?: boolean } = {}): InlineButton[][] {
-  const choices: readonly string[] = message.direction === "out" ? OUT_CHOICES : IN_CHOICES;
   const ownerLike = looksLikeOwner(message.counterparty, ownerName);
-  const remember = learnable(message.counterparty) && !ownerLike ? titleCase(message.counterparty) : undefined;
-  const buttons: InlineButton[] = choices.map((category, index) => ({ text: category, callbackData: `b:${message.id}:c${index}`, ...(remember ? { remember } : {}) }));
+  const payee = learnable(message.counterparty) ? titleCase(message.counterparty) : undefined;
+  const remember = payee && !ownerLike ? payee : undefined;
+  // The code is the category's place in OUT_CHOICES or IN_CHOICES, so a button already sent keeps its meaning.
+  const category = (name: string, index: number): InlineButton => ({ text: name, callbackData: `b:${message.id}:c${index}`, ...(remember ? { remember } : {}) });
+  const categories = message.direction === "out" ? OUT_CHOICES.map(category) : IN_BUTTONS.map((name) => category(name, IN_CHOICES.indexOf(name)));
+  // Offered on every text, either way, and remembered for the payee like a category.
+  const own: InlineButton = { text: BETWEEN_ACCOUNTS, callbackData: `b:${message.id}:t`, ...(payee ? { remember: payee } : {}) };
   const rows: InlineButton[][] = [];
   // Skipping a possible card-hold debit means it's the same payment, which is the likely answer.
   if (message.kind === "hold_settle") {
     rows.push([{ text: "Yes, same payment", callbackData: `b:${message.id}:s` }]);
-    for (let index = 0; index < buttons.length; index += 4) rows.push(buttons.slice(index, index + 4));
+    for (let index = 0; index < categories.length; index += 4) rows.push(categories.slice(index, index + 4));
     return rows;
   }
-  const own: InlineButton = { text: message.direction === "in" ? "My own money" : "My own account", callbackData: `b:${message.id}:t` };
   // When the sender looks like the person, or a debt is open with them, the likeliest answer goes first.
   if (options.settling) {
     rows.push([message.direction === "in" ? { text: "Yes, paying me back", callbackData: `b:${message.id}:r` } : { text: "Yes, paying them back", callbackData: `b:${message.id}:p` }]);
   }
   if (ownerLike) rows.push([own]);
+  // Money in: Salary, Gift, Refund, Between my accounts, Other. Money out: the spending categories, then Between my accounts.
+  const buttons = ownerLike ? categories : message.direction === "in" ? [...categories.slice(0, -1), own, ...categories.slice(-1)] : [...categories, own];
   for (let index = 0; index < buttons.length; index += 4) rows.push(buttons.slice(index, index + 4));
   const extra: InlineButton[] = [];
-  if (message.direction === "in" && !ownerLike) extra.push(own);
   // Lending and borrowing need a name, so they're offered only when the message names a person.
   if (options.lending && !ownerLike && learnable(message.counterparty) && classifyPayee(message.counterparty).kind === "person") {
     extra.push(message.direction === "out" ? { text: "I lent it", callbackData: `b:${message.id}:l` } : { text: "Lent to me", callbackData: `b:${message.id}:b` });
@@ -123,7 +127,7 @@ export function labelFromCode(message: BankMessage, code: string): Label | null 
 /** What a button press reads as in the conversation. */
 export function labelChoiceText(label: Label): string {
   if (label.kind === "category") return label.category;
-  if (label.kind === "transfer") return "My own money";
+  if (label.kind === "transfer") return BETWEEN_ACCOUNTS;
   if (label.kind === "repaid") return "Paying me back";
   if (label.kind === "lent") return "I lent it";
   if (label.kind === "borrowed") return "Lent to me";

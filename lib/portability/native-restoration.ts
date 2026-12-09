@@ -56,7 +56,7 @@ const schemas: Record<NativeTable, z.ZodType<Record<string, unknown>>> = {
   investment_contributions: z.object({ id: uuid, investment_id: uuid, amount: decimal(16,2,{nonzero:true,signed:true}), currency, occurred_on: day, bank_message_id: uuid.nullable(), note: text(200,0), created_at: instant }),
   loans: z.object({ id: uuid, person: text(120), person_key: text(120), kind: z.enum(["lent","repaid","borrowed","paid_back"]), amount: decimal(14,2,{positive:true}), currency, occurred_at: instant, note: text(200,0), bank_message_id: uuid.nullable(), created_at: instant }),
   people: z.object({ person_key: text(120), name: text(120), note: text(300), updated_at: instant }),
-  payee_rules: z.object({ payee_key: text(120), category: text(120), description: text(400,0), kind: z.enum(["category","chip_in","investment"]), updated_at: instant }),
+  payee_rules: z.object({ payee_key: text(120), category: text(120), description: text(400,0), kind: z.enum(["category","chip_in","investment","transfer"]), updated_at: instant }),
   about_me: z.object({ id: uuid, note: text(300), account: z.string().regex(/^\d{3,4}$/).nullable(), created_at: instant }),
   messages: z.object({ id: uuid, channel: z.enum(["web","telegram"]), role: z.enum(["user","assistant"]), body: text(4000), created_at: instant, client_id: z.string().min(8).max(80).nullable(), intent: text(40).nullable(), meta: z.unknown().nullable() }),
 };

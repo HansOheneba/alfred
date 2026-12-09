@@ -1,7 +1,8 @@
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { AUTOMATIC_CATEGORY, ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
-import { holdOrLog, releaseDueHolds } from "@/lib/bank/holds";
+import { holdOrWait, logOvernight, releaseDueHolds } from "@/lib/bank/holds";
+import { redrawNotices } from "@/lib/bank/notices";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
 import { ownerOfIngestKey } from "@/lib/bank/ingest-keys";
@@ -14,6 +15,7 @@ import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { query, withBankIngestTransaction } from "@/lib/supabase/connection";
 import { createTelegramClient } from "@/lib/telegram/client";
 import { getStudioSettings } from "@/lib/env";
+import { logError } from "@/lib/log";
 import { reconcileNewOwnTransfers } from "@/lib/bank/own-transfers";
 import { pairAutomationTransfers } from "@/lib/bank/automation-transfers";
 
@@ -71,12 +73,12 @@ export async function ingestBankMessages(
       }
     }
     if (automatic) {
-      // Automation never asks what a payment was for: what may be one side of a transfer waits for its other side,
-      // and whatever is still unexplained is logged as money in or money out.
+      // What may be one side of a transfer waits for its other side; whatever is still unexplained
+      // waits for the person to say what it was for, until midnight.
       for (const outcome of result.outcomes) {
         if (outcome.outcome !== "needs_label" || outcome.message.kind !== "payment") continue;
         const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
-        if (current?.status === "needs_label" && current.kind === "payment" && !current.transactionId) Object.assign(outcome, await holdOrLog(deps, profile, current));
+        if (current?.status === "needs_label" && current.kind === "payment" && !current.transactionId) Object.assign(outcome, await holdOrWait(deps, profile, current));
       }
       // A reopened leg that didn't pair after all goes back to how it was logged.
       for (const [messageId, transactionId] of reopened) {
@@ -100,6 +102,41 @@ export async function releaseHeldTexts(settings: SupabaseSettings, profile: User
   if (!due.length) return 0;
   const deps = { bank, ledger: createSupabaseFinanceStore(settings), loans: createSupabaseLoanStore(settings), now: new Date(), createId: newTransactionId };
   return withBankIngestTransaction(settings, profile.profileId, () => releaseDueHolds(deps, profile));
+}
+
+/** Automation texts still waiting from before today, in the person's own time zone. */
+const OVERNIGHT_SQL = `from public.bank_messages b join public.profiles p on p.id=b.owner_id
+  join pg_timezone_names z on z.name=p.timezone
+  where b.channel='shortcut' and b.kind='payment' and b.status='needs_label' and b.transaction_id is null
+    and (b.created_at at time zone z.name)::date < (now() at time zone z.name)::date`;
+
+/**
+ * Logs the person's automation texts still waiting from before their midnight
+ * as Alfred's best guess, then draws their cards in Chat again so they read
+ * Logged. Runs every minute from the scheduled dispatcher and when Chat opens.
+ * Returns how many it logged.
+ */
+export async function logOvernightTexts(settings: SupabaseSettings, profile: UserProfile): Promise<number> {
+  const due = await query<{ id: string }>(settings, `select b.id::text ${OVERNIGHT_SQL} and b.owner_id=$1::uuid limit 1`, [profile.profileId]);
+  if (!due.length) return 0;
+  const deps = { bank: createSupabaseBankStore(settings), ledger: createSupabaseFinanceStore(settings), loans: createSupabaseLoanStore(settings), now: new Date(), createId: newTransactionId };
+  // A hold whose wait is over is settled first, so it's swept like any other waiting text.
+  const logged = await withBankIngestTransaction(settings, profile.profileId, async () => (await releaseDueHolds(deps, profile), logOvernight(deps, profile)));
+  await redrawNotices(settings, profile.profileId, logged.map((message) => message.id));
+  return logged.length;
+}
+
+/** Everyone's overnight sweep, for the scheduled dispatcher. One person failing never stops the rest. */
+export async function logAllOvernightTexts(settings: SupabaseSettings, deadlineAt = Date.now() + 10_000): Promise<number> {
+  const owners = await query<{ owner_id: string }>(settings, `select distinct b.owner_id::text ${OVERNIGHT_SQL} limit 50`);
+  const directory = createSupabaseAccountDirectory(settings);
+  let logged = 0;
+  for (const { owner_id } of owners) {
+    if (Date.now() >= deadlineAt) break;
+    const profile = await directory.loadOwner(owner_id).catch(() => null);
+    if (profile) logged += await logOvernightTexts(settings, profile).catch((error) => (logError("bank_overnight", error), 0));
+  }
+  return logged;
 }
 
 /**

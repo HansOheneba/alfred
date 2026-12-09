@@ -13,6 +13,7 @@ import { logError } from "@/lib/log";
 import { deliverDueReminders } from "@/lib/reminders/deliver";
 import { createTelegramClient, type TelegramSender } from "@/lib/telegram/client";
 import { bankTextsOn } from "@/lib/bank/switch";
+import { logAllOvernightTexts } from "@/lib/bank/service";
 
 export const maxDuration = 60;
 
@@ -37,7 +38,12 @@ export async function GET(request: Request): Promise<Response> {
       logError("bank_questions", error);
       return 0;
     });
-    return Response.json({ ok: true, sent: result.sent, asked });
+    // A backstop for the every-minute dispatcher: texts still waiting from before midnight are logged.
+    const overnight = !bankTextsOn() ? 0 : await logAllOvernightTexts(settings.supabase).catch((error) => {
+      logError("bank_overnight", error);
+      return 0;
+    });
+    return Response.json({ ok: true, sent: result.sent, asked, overnight });
   } catch (error) {
     logError("reminders", error);
     return Response.json({ ok: false }, { status: 500 });
