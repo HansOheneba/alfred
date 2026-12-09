@@ -35,7 +35,7 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   {
     name: "Automated logging",
     intents: ["setup"],
-    text: "On iPhone only: they add the Send to Alfred shortcut, link it to their account, and turn on a Message automation for texts containing \"Balance\". After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. Some card purchase texts don't contain \"Balance\", so not every payment comes through.",
+    text: "On iPhone only: they add the Send to Alfred shortcut, link it to their account, and turn on a Message automation for texts containing \"GHS\", set to Run Immediately, then make a small payment so setup can check a text comes through. After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. If a payment text doesn't arrive, Settings → Automated logging says what went wrong: an old key (add the shortcut again and choose Replace) or an automation that runs without the message (set Send to Alfred's input to Shortcut Input).",
   },
   {
     name: "Something new",

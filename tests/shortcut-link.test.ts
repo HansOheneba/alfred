@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { ALFRED_STAGING_PROJECT_REF, ALFRED_SUPABASE_PROJECT_REF } from "@/lib/config";
-import { linkPayload, readLinkPayload, shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { linkPayload, readLinkPayload, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { comeBackTo } from "@/lib/onboarding/balance-texts";
 
 const KEY = "alf_AbC-dEf_0123456789abcdefghijKLMN";

@@ -79,9 +79,14 @@ describe("moving through the setup", () => {
     expect(run("add", "linked")).toBe("add");
   });
 
-  it("goes from the automation to the video and from the video to You're all set, and nothing skips them", () => {
+  it("goes from the automation to the video, then checks a real text comes through before You're all set, and nothing skips them", () => {
     expect(run("automation", "show")).toBe("video");
-    expect(run("video", "watched")).toBe("done");
+    expect(run("video", "watched")).toBe("check");
+    expect(run("check", "heard")).toBe("done");
+    expect(run("check", "again")).toBe("copy");
+    expect(run("check", "show")).toBe("video");
+    for (const event of ["start", "copied", "add", "link", "linked", "watched"] as const) expect(textsStep("check", event)).toBe("check");
+    expect(run("video", "heard")).toBe("video");
     for (const event of ["start", "copied", "add", "again", "link", "linked", "watched"] as const) expect(textsStep("automation", event)).toBe("automation");
     for (const event of ["start", "copied", "add", "again", "link", "linked", "show", "watched"] as const) expect(textsStep("done", event)).toBe("done");
   });

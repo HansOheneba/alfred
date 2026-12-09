@@ -17,6 +17,7 @@ import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-ico
 import type { AccountSettings } from "@/lib/accounts/settings-store";
 import { EMAIL_OTP_LENGTH, emailOtpDigits, isEmailOtp } from "@/lib/auth/email-otp";
 import { AUTOMATED_LOGGING_STATUS, lastTextLabel, type AutomatedLogging } from "@/lib/bank/automated-logging";
+import { HEALTH_FIX } from "@/lib/bank/automation-health";
 import { useCustomCategories, useRefreshCategories } from "@/app/components/category-catalog";
 import { fallbackCategory, mergeTargets } from "@/lib/finance/category-remove";
 import { allCurrencies, capitalised, currencyName, findCurrencies, flagFor } from "@/lib/finance/currency-names";
@@ -455,6 +456,12 @@ export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBa
           </li>
         ) : null}
       </ul>
+      {logging.status !== "not_set_up" && logging.problem ? (
+        <div className="card note" role="alert">
+          <p className="note-title">{HEALTH_FIX[logging.problem]?.title}</p>
+          <p className="note-body">{HEALTH_FIX[logging.problem]?.fix}</p>
+        </div>
+      ) : null}
       {logging.status === "not_set_up" ? (
         <ul className="card">
           <Line label="Set up" href={AUTOMATED_LOGGING_SETUP} />

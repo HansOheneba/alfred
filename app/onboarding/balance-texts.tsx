@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { shortcutLinkUrl } from "@/lib/bank/shortcut-link";
-import { comeBackTo, GUIDE_PICK_KEY, screenOf, SHORTCUT_EDITOR, SHORTCUT_ICLOUD, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
+import { HEALTH_FIX, TRIGGER_WORD, type AutomationHealth } from "@/lib/bank/automation-health";
+import { comeBackTo, GUIDE_PICK_KEY, screenOf, SHORTCUT_EDITOR, SHORTCUT_ICLOUD, SHORTCUTS_GUIDES, TEXTS_SCREENS, textsStep, watchHealth, watchLinked, themed, type GuideFit, type GuideVersion, type ShortcutsGuide, type TextsPhase, type TextsScreen, type Theme } from "@/lib/onboarding/balance-texts";
 import { Bot } from "./bot";
 import { Icon } from "./parts";
 import { NoticeCard } from "@/app/chat/notice-card";
@@ -82,6 +83,7 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   const [phase, dispatch] = useReducer(textsStep, start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [health, setHealth] = useState<AutomationHealth>("waiting");
 
   const screen = screenOf(phase);
   const at = (id: TextsScreen) => active && screen === id;
@@ -115,6 +117,17 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
     // A minute's grace before now: the shortcut may have run just before this screen started checking.
     return watchLinked(() => dispatch("linked"), () => setError(OLD_KEY_TEXT), Date.now() - 60_000);
   }, [active, phase]);
+
+  // The check: from the moment it shows, wait for a real text to come through the automation, saying what's wrong if
+  // the phone tries and fails. A minute's grace, as in linking: the payment may have landed just before.
+  useEffect(() => {
+    if (!active || phase !== "check") return;
+    return watchHealth((now) => {
+      setHealth(now);
+      if (now === "working") dispatch("heard");
+    }, Date.now() - 60_000);
+  }, [active, phase]);
+  const problem = HEALTH_FIX[health];
 
   return (
     <>
@@ -196,6 +209,7 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
           <p className="bt-step">Step 4 of 4</p>
           <h2>Turn on the automation</h2>
           <AutomationGuide fit={fit} shown={at("video")} />
+          <MissedSteps />
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => dispatch("watched")}>Done</button>
@@ -203,11 +217,38 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
         </div>
       </section>
 
+      <section {...shown("check")} aria-label="Check it works">
+        <div className="pad-top" />
+        <div className="scroll">
+          <p className="bt-step">Step 4 of 4</p>
+          <h2>Now try it with a payment</h2>
+          <p className="bt-body">Send or receive any amount, even GH₵1. When its text arrives, Alfred will show it here.</p>
+          {problem ? (
+            <div className="bt-trust bt-problem" role="alert">
+              <span className="bt-lock"><Icon name="info" /></span>
+              <span className="bt-text"><b>{problem.title}</b><small>{problem.fix}</small></span>
+            </div>
+          ) : (
+            <div className="bt-trust" role="status">
+              <span className="bt-lock bt-waiting"><Icon name="hourglass" /></span>
+              <span className="bt-text"><b>Waiting for your payment text</b><small>Keep this screen open, or come back to it after paying.</small></span>
+            </div>
+          )}
+          <TaskList tasks={["done", "done", "done", "now"]} />
+        </div>
+        <div className="actions">
+          {health === "old_key" ? <button type="button" className="btn primary" onClick={() => dispatch("again")}>Set it up again</button>
+            : health === "no_text" ? <a className="btn primary" href={SHORTCUT_EDITOR}>Open Shortcuts</a>
+            : <button type="button" className="btn primary" onClick={() => dispatch("show")}>Watch the video again</button>}
+          <button type="button" className="btn secondary" onClick={onDone}>I’ll check later</button>
+        </div>
+      </section>
+
       <section {...shown("done")} aria-label="You’re all set">
         <div className="pad-top" />
         <div className="scroll">
           <h2>You’re all set</h2>
-          <p className="bt-body">Alfred will log your payments automatically as their texts arrive.</p>
+          <p className="bt-body">Your text came through. Alfred will log your payments automatically as their texts arrive.</p>
           <ShortcutTile />
           <TaskList tasks={["done", "done", "done", "done"]} />
         </div>
@@ -216,6 +257,26 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
         </div>
       </section>
     </>
+  );
+}
+
+/** The settings people most often miss in the video, said once more under it. */
+const MISSED = [
+  { title: `Texts containing “${TRIGGER_WORD}”`, detail: "Type it exactly. Every bank and MoMo payment text has it." },
+  { title: "Runs without asking", detail: "Choose Run Immediately, or turn off Confirm Before Run. Otherwise nothing happens unless you tap a banner." },
+  { title: "Send to Alfred gets the Message", detail: "Its input should say Shortcut Input, not be empty." },
+] as const;
+
+function MissedSteps() {
+  return (
+    <ol className="bt-list bt-missed" aria-label="Check these three">
+      {MISSED.map((item, index) => (
+        <li key={item.title} className="bt-row" data-state="now">
+          <span className="bt-num">{index + 1}</span>
+          <span className="bt-text"><b>{item.title}</b><small>{item.detail}</small></span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -18,7 +18,8 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
-import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
+import { readLinkPayload } from "@/lib/bank/shortcut-link";
+import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { newIngestToken } from "@/lib/bank/store";
 import { ingestBankMessages, releaseHeldTexts } from "@/lib/bank/service";
 import { forgetEarlierKeys } from "@/lib/bank/ingest-keys";

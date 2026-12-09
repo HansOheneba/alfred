@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { ALFRED_STAGING_PROJECT_REF, type AlfredProjectRef } from "@/lib/config";
 
@@ -16,14 +14,6 @@ const KEY = /^alf_[A-Za-z0-9_-]{20,64}$/;
 const ACCOUNT = /^[0-9a-f]{16}$/;
 /** The shortcut puts the pass into a web address as it is, so only plain characters may pass. */
 const PASS = /^[A-Za-z0-9_-]{8,128}$/;
-
-/**
- * Who a link is for, without saying who: the same for every link one person makes, different between people.
- * It sits in a web address and on the phone, so it is a hash, never the id or email.
- */
-export function shortcutAccount(ownerId: string): string {
-  return createHash("sha256").update(`alfred-shortcut-account:${ownerId}`).digest("hex").slice(0, 16);
-}
 
 /** `alfred-link:{"key":"alf_…","pass":"…","account":"…"}`. The shortcut parses everything after the marker as a dictionary. */
 export function linkPayload({ key, pass, account }: ShortcutLink): string {

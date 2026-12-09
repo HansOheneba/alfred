@@ -1,5 +1,6 @@
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { linkPayload, shortcutAccount, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { linkPayload, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-link";
+import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { forgetEarlierKeys, replaceIngestKey } from "@/lib/bank/ingest-keys";
 import { newIngestToken } from "@/lib/bank/store";
 import { logError } from "@/lib/log";
@@ -7,25 +8,29 @@ import { query } from "@/lib/supabase/connection";
 import { offerSetupAgain } from "@/lib/onboarding/chat-setup";
 import { fail, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
+import { automationHealth, type HealthSignals } from "@/lib/bank/automation-health";
 
-/** Whether the person's current key has reached Alfred from their phone, as "Link to my account" does. */
+/** Whether the person's current key has reached Alfred from their phone, as "Link to my account" does, and how the automation is doing. */
 export async function GET(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
-    const rows = await query<{ linked: boolean; rejected_at: Date | string | null; rejected_reason: string | null }>(
+    const rows = await query<{ linked: boolean; rejected_at: Date | string | null; rejected_reason: string | null; last_used_at: Date | string | null; last_empty_at: Date | string | null; last_text_at: Date | string | null }>(
       owner.settings.supabase,
       // A turned-away attempt only counts while it's newer than the last time the phone got through.
       `select last_used_at is not null as linked,
          case when last_rejected_at > coalesce(last_used_at, '-infinity') then last_rejected_at end as rejected_at,
-         case when last_rejected_at > coalesce(last_used_at, '-infinity') then last_rejected_reason end as rejected_reason
+         case when last_rejected_at > coalesce(last_used_at, '-infinity') then last_rejected_reason end as rejected_reason,
+         last_used_at, last_empty_at, last_text_at
        from public.ingest_tokens where owner_id = $1::uuid`,
       [owner.profile.profileId],
     );
     const row = rows[0];
-    const rejected = row?.rejected_at ? { at: new Date(row.rejected_at).toISOString(), reason: row.rejected_reason ?? "old_key" } : null;
-    return Response.json({ ok: true, linked: row?.linked === true, rejected }, { headers: { "Cache-Control": "no-store" } });
+    const iso = (at: Date | string | null | undefined) => (at ? new Date(at).toISOString() : null);
+    const rejected = row?.rejected_at ? { at: iso(row.rejected_at), reason: row.rejected_reason ?? "old_key" } : null;
+    const signals: HealthSignals = { hasKey: Boolean(row), lastUsedAt: iso(row?.last_used_at), lastEmptyAt: iso(row?.last_empty_at), lastRejectedAt: rejected?.at ?? null, lastTextAt: iso(row?.last_text_at) };
+    return Response.json({ ok: true, linked: row?.linked === true, rejected, signals, health: automationHealth(signals) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     logError("ingest_token_linked", error);
     return fail("Alfred couldn't check your shortcut.", 500);
