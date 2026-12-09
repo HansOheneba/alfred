@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { NoticeCard, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
+import { changeableNotice, NoticeCard, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
 import { noticeOf } from "@/lib/bank/notices";
 
 const AT = "2026-12-06T14:14:00.000Z";
@@ -64,5 +64,22 @@ describe("what the server keeps for a notice", () => {
       .toEqual({ source: "momo", direction: "out", amount: "45.00", currency: "GHS", party: "Shell Accra", at: AT, fee: "0.50", hold: true });
     expect(noticeOf({ direction: "in", amount: "5.00", currency: "GHS", fee: "0.00", counterparty: null, occurredAt: AT }))
       .toEqual({ source: "other", direction: "in", amount: "5.00", currency: "GHS", party: null, at: AT });
+  });
+
+  it("has no buttons once logged: the whole card is one tap that asks what it was", () => {
+    const logged = { ...base, notice: out, receipts: [receipt], paymentNotice: { bankMessageId: "b1", requiresPurpose: false } };
+    expect(changeableNotice(logged)).toEqual({ bankMessageId: "b1", direction: "out", current: "Transport" });
+    const html = renderToStaticMarkup(createElement(NoticeCard, { message: logged, onChange: () => undefined }));
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="What was this?"');
+    expect(html).not.toContain("alfred-chat-answer-chip");
+  });
+
+  it("offers a transfer from a text its choices too, but never a card still waiting, pending or removed", () => {
+    expect(changeableNotice({ ...base, notice: { ...out, between: true }, paymentNotice: { bankMessageId: "b2", requiresPurpose: false } }))
+      .toEqual({ bankMessageId: "b2", direction: "out", current: "Between my accounts" });
+    expect(changeableNotice({ ...base, notice: out, paymentNotice: { bankMessageId: "b3", requiresPurpose: true } })).toBeNull();
+    expect(changeableNotice({ ...base, notice: { ...out, pending: true }, paymentNotice: { bankMessageId: "b4", requiresPurpose: false } })).toBeNull();
+    expect(changeableNotice({ ...base, notice: out, receipts: [receipt], receiptsGone: true, paymentNotice: { bankMessageId: "b5", requiresPurpose: false } })).toBeNull();
   });
 });

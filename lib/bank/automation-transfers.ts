@@ -144,3 +144,18 @@ export async function pairAutomationTransfers(bank: BankStore, ownerId: string, 
   }
   return { paired, released };
 }
+
+/**
+ * The other side a text marked as a transfer was paired with, found the way
+ * Chat draws the pair as one card: the opposite side, the same money, within a
+ * day, closest first. Null when it stands alone.
+ */
+export async function transferPartner(bank: BankStore, ownerId: string, side: BankMessage): Promise<BankMessage | null> {
+  const at = Date.parse(side.occurredAt);
+  const moved = (message: BankMessage) => message.channel === "shortcut" && message.kind === "transfer_own" && message.status === "transfer";
+  if (!moved(side) || !Number.isFinite(at)) return null;
+  const nearby = await bank.listBetween(ownerId, new Date(at - LATE_MS).toISOString(), new Date(at + LATE_MS).toISOString());
+  const apart = (message: BankMessage) => Math.abs(Date.parse(message.occurredAt) - at);
+  return nearby.filter((other) => other.id !== side.id && moved(other) && pairable(side, other) && withinLate(side, other))
+    .sort((a, b) => apart(a) - apart(b) || a.id.localeCompare(b.id))[0] ?? null;
+}

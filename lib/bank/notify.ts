@@ -1,4 +1,5 @@
-import { BETWEEN_ACCOUNTS, IN_BUTTONS, IN_CHOICES, OUT_CHOICES, labelQuestion, learnable, looksLikeOwner, titleCase, type IngestOutcome, type Label } from "@/lib/bank/ingest";
+import { BETWEEN_ACCOUNTS, IN_BUTTONS, IN_CHOICES, OUT_CHOICES } from "@/lib/bank/reason-choices";
+import { labelQuestion, learnable, looksLikeOwner, titleCase, type IngestOutcome, type Label } from "@/lib/bank/ingest";
 import { classifyPayee } from "@/lib/bank/payees";
 import { holdFor } from "@/lib/bank/related";
 import type { BankMessage, BankStore } from "@/lib/bank/store";

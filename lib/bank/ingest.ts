@@ -15,6 +15,7 @@ import { findPerson, owedBy, oweTo, personKey, type LoanStore } from "@/lib/fina
 import { canonicalizeAmount, formatAmount, toMinor } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import { PAYMENT_NOTICE_STAYS_PENDING } from "./notice-policy";
+import { BETWEEN_ACCOUNTS } from "./reason-choices";
 
 export type IngestDeps = {
   bank: BankStore;
@@ -47,12 +48,6 @@ export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessag
 export const REPEAT_WINDOW_MS = 10 * 60_000;
 
 type IngestOptions = { channel: BankMessage["channel"]; sender?: string | null; receivedAt?: Date };
-
-/** Choices offered when Alfred asks what a payment was, in button order. */
-export const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"] as const;
-export const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
-/** Income buttons, in order. Business is left off; its place in IN_CHOICES keeps buttons already sent meaning what they said. */
-export const IN_BUTTONS: readonly (typeof IN_CHOICES)[number][] = ["Salary", "Gift", "Refund", "Other"];
 
 /** Card messages name no payee, so there's nothing to learn from them. */
 export function learnable(counterparty: string): boolean {
@@ -645,9 +640,6 @@ export type Label =
   | { kind: "chip_in"; category: string; description?: string | null; person?: string | null };
 
 export type LabelResult = { ok: true; text: string; changes: LabelChange[] } | { ok: false; text: string };
-
-/** The answer for money moving between the person's own accounts, on every button that offers it. */
-export const BETWEEN_ACCOUNTS = "Between my accounts";
 
 /** An automation text logged as income or spending, which can still be marked Between my accounts. */
 export function loggedAutomatically(message: Pick<BankMessage, "channel" | "kind" | "status" | "transactionId">): boolean {

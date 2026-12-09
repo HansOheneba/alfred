@@ -18,7 +18,7 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
-import { GET as readBetween, POST as moveBetween } from "@/app/api/bank/between/route";
+import { GET as readReason, POST as changeReason } from "@/app/api/bank/reason/route";
 import { readLinkPayload } from "@/lib/bank/shortcut-link";
 import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { newIngestToken } from "@/lib/bank/store";
@@ -894,33 +894,92 @@ describe("airtime or data bought through Hubtel", () => {
   });
 });
 
-describe("Activity: Between my accounts on an entry logged from a text", () => {
+describe("What was this? on a payment logged from a text", () => {
   beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: profile(), store: createSupabaseFinanceStore(settings) }));
-  const ask = (transactionId: string) => readBetween(new Request(`https://alfred.test/api/bank/between?transactionId=${transactionId}`));
-  const move = (transactionId: string) => moveBetween(new Request("https://alfred.test/api/bank/between", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) }));
+  type Ref = { transactionId: string } | { bankMessageId: string };
+  const ask = async (ref: Ref) => (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+  const change = (ref: Ref, choice: string) => changeReason(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...ref, choice }) }));
+  const TO_AKUA = "Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30";
+  /** The text, and the entry it counts under now. */
+  async function logged() {
+    return (await db.query<{ id: string; transaction_id: string | null }>("select id::text, transaction_id::text from bank_messages where owner_id = $1", [OWNER])).rows[0];
+  }
 
-  it("takes a logged text out of spending once, keeps its fee and remembers nothing", async () => {
-    await live("Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30", "2026-12-04T09:00:00Z");
+  it("turns a logged text into Between my accounts and back into spending, keeping the fee and remembering nothing", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
     expect(await midnight()).toBe(1);
-    const [entry] = (await db.query<{ transaction_id: string }>("select transaction_id from transactions where owner_id = $1 and status = 'active' and category = 'Money out'", [OWNER])).rows;
-    expect(await (await ask(entry.transaction_id)).json()).toEqual({ ok: true, movable: true });
+    const text = await logged();
+    expect(await ask({ transactionId: text.transaction_id! })).toEqual({ ok: true, reason: { direction: "out", current: null } });
 
-    const response = await move(entry.transaction_id);
-    expect(response.status).toBe(200);
+    expect((await change({ transactionId: text.transaction_id! }, "Between my accounts")).status).toBe(200);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
     expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
+    // A Between entry is offered its choices too, from its Chat card or its Activity transfer row.
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: "Between my accounts" } });
+
+    expect((await change({ bankMessageId: text.id }, "Food")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }, { type: "expense", category: "Food", amount: "30.00" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "payment", status: "recorded" }]);
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: "Food" } });
     expect(await count("payee_rules")).toBe(0);
-    // Moved already: no button, and a second tap changes nothing.
-    expect(await (await ask(entry.transaction_id)).json()).toEqual({ ok: true, movable: false });
-    expect((await move(entry.transaction_id)).status).toBe(409);
-    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+  });
+
+  it("moves a logged entry to another category in place, with no second entry", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    await midnight();
+    const { transaction_id: entry } = await logged();
+    expect((await change({ transactionId: entry! }, "Transport")).status).toBe(200);
+    expect((await change({ transactionId: entry! }, "Food")).status).toBe(200);
+    expect((await logged()).transaction_id).toBe(entry);
+    expect((await db.query("select category, status from transactions where owner_id = $1 and category <> 'Fees'", [OWNER])).rows).toEqual([{ category: "Food", status: "active" }]);
+    expect(await count("payee_rules")).toBe(0);
+  });
+
+  it("changes nothing on a second tap for what it already is, and says so", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    await midnight();
+    const text = await logged();
+    expect((await change({ bankMessageId: text.id }, "Between my accounts")).status).toBe(200);
+    const before = { counted: await counted(), messages: await messages() };
+    const again = await change({ bankMessageId: text.id }, "Between my accounts");
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ ok: false, text: "It's already Between my accounts." });
+    expect({ counted: await counted(), messages: await messages() }).toEqual(before);
+  });
+
+  it("takes a paired transfer apart: the changed side counts as income and the other side waits for its reason again", async () => {
+    const now = new Date();
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
+    await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
+    await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    expect(await count("messages")).toBe(1);
+    const sides = (await db.query<{ id: string; direction: string }>("select id::text, direction from bank_messages where owner_id = $1 and kind = 'transfer_own'", [OWNER])).rows;
+    const incoming = sides.find((side) => side.direction === "in")!, outgoing = sides.find((side) => side.direction === "out")!;
+    expect(await ask({ bankMessageId: incoming.id })).toEqual({ ok: true, reason: { direction: "in", current: "Between my accounts" } });
+
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
+    const states = (await db.query<{ id: string; kind: string; status: string }>("select id::text, kind, status from bank_messages where owner_id = $1", [OWNER])).rows;
+    expect(states).toEqual(expect.arrayContaining([{ id: incoming.id, kind: "payment", status: "recorded" }, { id: outgoing.id, kind: "payment", status: "needs_label" }]));
+    // The person said it wasn't their own money moving, so the route the pair taught is no longer known.
+    expect((await db.query("select from_source, to_source, known from transfer_routes where owner_id = $1", [OWNER])).rows).toEqual([{ from_source: "hubtel", to_source: "momo", known: false }]);
+    // Each side has its own card again: the other side asks what it was for, the changed side is logged.
+    const cards = (await db.query<{ bank_id: string; meta: { moved?: unknown; paymentNotice: { bankMessageId: string; requiresPurpose: boolean } } }>(
+      "select r.bank_message_id::text as bank_id, m.meta from bank_notice_receipts r join messages m on m.id = r.message_id where r.owner_id = $1", [OWNER])).rows;
+    expect(cards.map((card) => [card.bank_id, card.meta.paymentNotice.bankMessageId, card.meta.paymentNotice.requiresPurpose, card.meta.moved ?? null]).sort())
+      .toEqual([[incoming.id, incoming.id, false, null], [outgoing.id, outgoing.id, true, null]].sort());
+    expect(await count("messages")).toBe(2);
+    // A second tap from the stale card changes nothing.
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(409);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
   });
 
   it("isn't offered for a payment typed in by hand", async () => {
     const typed = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     await createSupabaseFinanceStore(settings).appendTransaction({ transactionId: typed, createdAt: "2026-12-04T09:00:00Z", transactionDate: "2026-12-04", userId: OWNER, type: "income", amount: "500.00", currency: "GHS", category: "Other", description: "From my bank", paymentMethod: "", notes: "", status: "active", updatedAt: "2026-12-04T09:00:00Z", sourceUpdateId: "web:typed" });
-    expect(await (await ask(typed)).json()).toEqual({ ok: true, movable: false });
-    expect((await move(typed)).status).toBe(409);
+    expect(await ask({ transactionId: typed })).toEqual({ ok: true, reason: null });
+    expect((await change({ transactionId: typed }, "Between my accounts")).status).toBe(409);
     expect(await counted()).toEqual([{ type: "income", category: "Other", amount: "500.00" }]);
   });
 });

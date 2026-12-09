@@ -323,6 +323,25 @@ export async function redrawNotices(settings:SupabaseSettings,ownerId:string,ban
   for(const row of shown)if(await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone))redrawn++;
   return redrawn;
 }
+/**
+ * Gives each of these texts its own card in Chat when it shares one with the
+ * other side of a transfer it's no longer part of. The shared card stays with
+ * the text it was drawn for; the other text gets a new card, which the next
+ * redraw fills in. A cleared Chat gets no card back.
+ */
+export async function separateNotices(settings:SupabaseSettings,ownerId:string,bankIds:string[]):Promise<void>{
+  for(const bankId of bankIds){
+    await query(settings,`with shared as (
+        select m.conversation_id,m.intent from public.bank_notice_receipts r join public.messages m on m.owner_id=r.owner_id and m.id=r.message_id and m.role='assistant'
+        where r.owner_id=$1::uuid and r.bank_message_id=$2::uuid and m.client_id<>$3),
+      card as (insert into public.messages(conversation_id,owner_id,channel,role,body,client_id,intent,meta)
+        select conversation_id,$1::uuid,'web','assistant','Payment',$3,intent,jsonb_build_object('paymentNotice',jsonb_build_object('bankMessageId',$2::text,'requiresPurpose',false)) from shared
+        on conflict(owner_id,client_id,role) where client_id is not null do update set body=public.messages.body
+        returning id)
+      update public.bank_notice_receipts set message_id=(select id from card) where owner_id=$1::uuid and bank_message_id=$2::uuid and exists(select 1 from card)`,
+      [ownerId,bankId,noticeKey(ownerId,bankId)]);
+  }
+}
 /** Compatibility export: callers now recover each explicitly enabled direction. */
 export const recoverIncomingPaymentMentions=recoverPaymentActivityMentions;
 export async function recoverAllPaymentActivityMentions(settings:SupabaseSettings,now=new Date()):Promise<number>{

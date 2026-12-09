@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MemoryMessageLog, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { ingestBankText, type IngestDeps } from "@/lib/bank/ingest";
+import { logOvernight } from "@/lib/bank/holds";
 import { noticeKey, noticeOf } from "@/lib/bank/notices";
 import { MemoryBankStore, type BankMessage } from "@/lib/bank/store";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
@@ -42,7 +43,7 @@ function setup() {
     const saved = await messages.append({ ownerId: owner.profileId, role: "assistant", channel: "web", body: "What was this for?", clientId: noticeKey(owner.profileId, message.id), intent: `automation:${message.direction === "in" ? "incoming" : "outgoing"}-payment`, paymentNotice });
     return { message, card: { ...saved, notice: noticeOf(message) } };
   };
-  return { owner, bank, store, deps, redrawNotices, arrive };
+  return { owner, bank, store, deps, ingest, redrawNotices, arrive };
 }
 
 const codes = (choices: { choice?: string }[][] | undefined) => (choices ?? []).flat().flatMap((item) => item.choice ? [item.choice] : []);
@@ -83,6 +84,14 @@ describe("two automation texts waiting at once", () => {
     // The newer card keeps its buttons; the older one has none left.
     const after = await waitingNoticeChoices(owner, deps, [older.card, newer.card]);
     expect([...after.keys()]).toEqual([newer.message.id]);
+  });
+
+  it("gives a card logged at midnight no buttons, even read from history drawn while it waited", async () => {
+    const { owner, deps, ingest, arrive } = setup();
+    const waiting = await arrive(TO_RUKAYA, "2026-10-25T10:00:00.000Z");
+    ingest.now = new Date("2026-10-26T00:01:00.000Z");
+    expect((await logOvernight(ingest, owner)).map((message) => message.status)).toEqual(["recorded"]);
+    expect((await waitingNoticeChoices(owner, deps, [waiting.card])).size).toBe(0);
   });
 
   it("offers nothing when no card waits, without reading a single text", async () => {

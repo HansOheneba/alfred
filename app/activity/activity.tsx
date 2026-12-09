@@ -13,6 +13,7 @@ import { toneStyle, type CategoryLook } from "@/app/components/category-look";
 import { announceLedgerChange } from "@/app/components/ledger-events";
 import { brief, dayName, money, shortDate, signed, wholeBrief } from "@/app/components/money-format";
 import { Page, Sheet } from "@/app/components/form-kit";
+import { ReasonChoices, type ReasonTarget } from "@/app/components/reason-choices";
 import { NoPaymentsArt } from "@/app/components/no-payments-art";
 import { BusyLabel, Spinner } from "@/app/components/status";
 import { Icon } from "@/app/onboarding/parts";
@@ -673,23 +674,16 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canEdit = editable(row);
-  // Only an entry logged from a bank or MoMo text can be marked Between my accounts.
-  const [movable, setMovable] = useState(false);
+  // An entry logged from a bank or MoMo text, a transfer included, can be changed to what it really was.
+  const fromText: ReasonTarget | null = row.type === "transfer" ? { bankMessageId: row.id.slice("transfer:".length) } : canEdit ? { transactionId: row.id } : null;
+  const [reason, setReason] = useState<{ direction: "in" | "out"; current: string | null } | null>(null);
+  const asked = fromText ? new URLSearchParams(fromText).toString() : "";
   useEffect(() => {
-    if (!canEdit) return;
+    if (!asked) return;
     let live = true;
-    void fetch(`/api/bank/between?transactionId=${encodeURIComponent(row.id)}`).then((response) => response.json()).then((body: { movable?: boolean }) => { if (live) setMovable(Boolean(body.movable)); }).catch(() => undefined);
+    void fetch(`/api/bank/reason?${asked}`).then((response) => response.json()).then((body: { reason?: { direction: "in" | "out"; current: string | null } | null }) => { if (live) setReason(body.reason ?? null); }).catch(() => undefined);
     return () => { live = false; };
-  }, [canEdit, row.id]);
-  const moveBetween = async () => {
-    setBusy(true);
-    setError("");
-    const response = await fetch("/api/bank/between", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id }) }).catch(() => null);
-    const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
-    setBusy(false);
-    if (response?.ok && body?.ok) { announceLedgerChange(); onDeleted(); }
-    else setError(body?.text || "That payment couldn’t be moved.");
-  };
+  }, [asked]);
   const remove = async () => {
     setBusy(true);
     setError("");
@@ -734,7 +728,7 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
       </ul>
       <div className="grow" />
       {error ? <p className="problem" role="alert">{error}</p> : null}
-      {movable && !confirm ? <button type="button" className="btn outline" disabled={busy} aria-busy={busy} onClick={() => void moveBetween()}><BusyLabel busy={busy}>Between my accounts</BusyLabel></button> : null}
+      {fromText && reason && !confirm ? <fieldset className="reason"><legend>What was this?</legend><ReasonChoices target={fromText} direction={reason.direction} current={reason.current} onChanged={onDeleted} /></fieldset> : null}
       {canEdit ? (
         confirm ? (
           <RemoveChoice name={row.description || row.category} busy={busy} onRemove={() => void remove()} onKeep={() => setConfirm(false)} />

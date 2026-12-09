@@ -3,6 +3,7 @@ import { categoryLook, toneStyle } from "@/app/components/category-look";
 import type { IconName } from "@/app/onboarding/icons";
 import { Icon } from "@/app/onboarding/parts";
 import type { ThreadMessage } from "@/lib/accounts/thread";
+import { BETWEEN_ACCOUNTS } from "@/lib/bank/reason-choices";
 import { sourceName } from "@/lib/bank/source-name";
 import { formatAmount, toMinor } from "@/lib/finance/money";
 import "./notice-card.css";
@@ -38,10 +39,15 @@ export function noticeSource(message: Notice): string {
   return `${sourceName(message.notice?.source ?? "other")} text`;
 }
 
-/** A logged payment, not yet a transfer, that can still be marked Between my accounts: the bank message it came from. */
-export function movableBetween(message: Notice): string | null {
-  const id = message.paymentNotice?.bankMessageId;
-  return id && noticeStatus(message) === "logged" && !message.moved && !message.notice?.between && message.receipts?.length ? id : null;
+/** A logged card that a tap can change: the text it came from, which way the money went, and what it counts as now. */
+export type ChangeableNotice = { bankMessageId: string; direction: "in" | "out"; current: string };
+
+/** A card logged from a text, as income, spending or Between my accounts, can be tapped to say what it was instead. */
+export function changeableNotice(message: Notice): ChangeableNotice | null {
+  const id = message.paymentNotice?.bankMessageId, notice = message.notice;
+  if (!id || !notice || noticeStatus(message) !== "logged") return null;
+  const current = notice.between ? BETWEEN_ACCOUNTS : message.receipts?.[0]?.category;
+  return current ? { bankMessageId: id, direction: notice.direction, current } : null;
 }
 
 /** The question the notice still asks, if any: what a payment was for, or whether a text repeats another. */
@@ -70,8 +76,11 @@ function Fee({ fee, currency }: { fee?: string; currency: string }) {
   return fee && toMinor(fee) > 0 ? <div className="alfred-notice-fee"><span>Fee · counts as spending</span><span>−{formatAmount(fee, currency)}</span></div> : null;
 }
 
-/** A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices"). */
-export function NoticeCard({ message, children }: { message: Notice; children?: ReactNode }) {
+/**
+ * A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices").
+ * `onChange` makes the whole card one tap target, for a logged card whose reason can be changed.
+ */
+export function NoticeCard({ message, children, onChange }: { message: Notice; children?: ReactNode; onChange?: () => void }) {
   const status = noticeStatus(message);
   const source = noticeSource(message);
   const at = message.notice?.at ?? message.createdAt;
@@ -79,7 +88,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
   const { moved, notice } = message;
   const receipt = message.receipts?.[0];
   return (
-    <section className="alfred-notice" aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
+    <section className="alfred-notice" data-changeable={onChange ? true : undefined} aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
       <header className="alfred-notice-head">
         <span className="alfred-notice-from">
           <span className="alfred-notice-sourceIcon"><Icon name={moved ? sourceIcon(moved.from.source) : sourceIcon(notice?.source ?? "other")} /></span>
@@ -117,6 +126,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
       ) : null}
       {question && (children || status === "needs-reason") ? <p className="alfred-notice-question">{question}</p> : null}
       {children}
+      {onChange ? <button type="button" className="alfred-notice-change" aria-label="What was this?" onClick={onChange} /> : null}
     </section>
   );
 }

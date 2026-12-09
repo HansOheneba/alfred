@@ -1,16 +1,12 @@
 // Every text the iPhone automation picks up waits for the person's reason;
 // what's still waiting at their midnight is logged as Alfred's best guess.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { logOvernight } from "@/lib/bank/holds";
 import { applyLabel, ingestBankText, undoLabels, type IngestDeps } from "@/lib/bank/ingest";
 import { labelButtons } from "@/lib/bank/notify";
-import { noticeKey } from "@/lib/bank/notices";
 import { MemoryBankStore } from "@/lib/bank/store";
-import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
-import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
 
 const TO_RUKAYA = (id: string, amount = "18.50") =>
@@ -135,42 +131,5 @@ describe("at midnight in the person's own time zone", () => {
     deps.now = new Date("2026-10-26T00:01:00.000Z");
     expect(await logOvernight(deps, owner)).toEqual([expect.objectContaining({ id: waiting.message.id, status: "recorded" })]);
     expect(await active()).toEqual([["Fees", "0.38"], ["Food", "18.50"]]);
-  });
-});
-
-describe("Between my accounts on a logged card in Chat", () => {
-  it("takes the payment out of spending and draws its card again", async () => {
-    const owner = profile(42);
-    const bank = new MemoryBankStore();
-    const store = new MemoryFinanceStore();
-    const messages = new MemoryMessageLog();
-    const redrawNotices = vi.fn(async () => 1);
-    let sequence = 0;
-    const now = new Date("2026-10-26T09:00:00.000Z");
-    const deps: StudioDeps = {
-      settings: {
-        ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
-        supabase: { projectRef: ALFRED_SUPABASE_PROJECT_REF, host: ALFRED_SUPABASE_HOST, user: ALFRED_SUPABASE_USER, database: "postgres", password: "synthetic-only" },
-        authorizedUserIds: [42], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "auto",
-      },
-      bank, store, messages, interpret: vi.fn(), now: () => now, redrawNotices,
-      createId: () => `7a1b2c3d-2222-4222-8222-${String(++sequence).padStart(12, "0")}`,
-      createActionId: () => "synthetic-action",
-    };
-    const ingest: IngestDeps = { bank, ledger: store, now: new Date("2026-10-25T10:00:00.000Z"), createId: deps.createId };
-    bank.now = () => ingest.now;
-    const text = (await ingestBankText(ingest, owner, TO_RUKAYA("90806991210"), { channel: "shortcut" })).outcomes[0].message;
-    ingest.now = new Date("2026-10-26T00:01:00.000Z");
-    await logOvernight(ingest, owner);
-    await messages.append({ ownerId: owner.profileId, role: "assistant", channel: "web", body: "Logged GH₵18.50 to Rukaya Issifu · Money out.", clientId: noticeKey(owner.profileId, text.id), intent: "automation:outgoing-payment", paymentNotice: { bankMessageId: text.id, requiresPurpose: false } });
-
-    const reply = await handleProfileTurn(owner, { choice: `b:${text.id}:t`, clientId: "between-logged-card", replyToPayment: null }, deps);
-    expect(reply.text).toBe("✓ Noted. GH₵18.50 moved between your accounts, so it isn't counted as income or spending. The GH₵0.38 fee still counts under Fees.");
-    expect(reply.ledgerChanged).toBe(true);
-    expect((await store.listTransactions(owner.profileId)).filter((row) => row.status === "active").map((row) => row.category)).toEqual(["Fees"]);
-    expect(redrawNotices).toHaveBeenCalledWith(owner.profileId, [text.id]);
-    // The card comes back with the reply, so Chat can draw it again in place.
-    expect(reply.messages?.map((message) => message.clientId)).toEqual([noticeKey(owner.profileId, text.id), "between-logged-card", "between-logged-card"]);
-    expect(bank.rules.size).toBe(0);
   });
 });

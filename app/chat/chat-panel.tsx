@@ -11,7 +11,8 @@ import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loadin
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { MilestoneCard } from "@/app/chat/milestone-card";
-import { movableBetween, NoticeCard } from "@/app/chat/notice-card";
+import { changeableNotice, NoticeCard, type ChangeableNotice } from "@/app/chat/notice-card";
+import { ReasonSheet } from "@/app/components/reason-choices";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -311,6 +312,8 @@ export function ChatPanel({
   // "Always for …" under a payment question, by card: a tapped or typed answer remembers the payee only when its card's is on.
   const [alwaysFor, setAlwaysFor] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // The logged card whose "What was this?" sheet is open.
+  const [changing, setChanging] = useState<ChangeableNotice | null>(null);
   const [error, setError] = useState("");
   const [paymentEntry, setPaymentEntry] = useState(initialPaymentEntry);
   const paymentEntryCurrent = useRef(initialPaymentEntry);
@@ -903,7 +906,7 @@ export function ChatPanel({
                 ) : message.role === "assistant" && (message.notice || message.moved) ? (
                   // A payment read from a text is a notice: no Alfred mark, full width, with its question and answers inside.
                   <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
-                    <NoticeCard message={message}>{!newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : movableBetween(message) && !busy ? <MoveBetween onMove={() => void send({ choice: `b:${movableBetween(message)}:t` }, "Between my accounts")} /> : null}</NoticeCard>
+                    <NoticeCard message={message} onChange={!busy && !cardOptions(message).length && changeableNotice(message) ? () => setChanging(changeableNotice(message)) : undefined}>{!newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : null}</NoticeCard>
                   </article>
                 ) : message.role === "assistant" && message.chart?.kind === "month" ? (
                   // How's my month: the card is the whole answer, full width, with no words over it.
@@ -989,6 +992,7 @@ export function ChatPanel({
       <ContextSheet open={statsOpen} onClose={() => setStatsOpen(false)}>
         {contextLedger ? <StatsPanel context={contextLedger} /> : contextError ? <div role="alert"><p>{contextError}</p><button type="button" className={buttonClassName({ variant: "secondary", size: "sm" })} onClick={() => void loadContext()}>Try again</button></div> : <ChatContextSkeleton />}
       </ContextSheet>
+      {changing ? <ReasonSheet target={{ bankMessageId: changing.bankMessageId }} direction={changing.direction} current={changing.current} onClose={() => setChanging(null)} onChanged={() => { setChanging(null); refreshThread(); }} /> : null}
     </div>
   );
 }
@@ -1055,15 +1059,6 @@ function MessageText({ text }: { text: string }) {
 /** The taps that belong to one open card, such as "Another category" beside "Bolt → Transport?". */
 function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatChoice, { choice: string }>[] {
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
-}
-
-/** On a logged payment card: it was money moving between the person's own accounts after all. */
-function MoveBetween({ onMove }: { onMove: () => void }) {
-  return (
-    <div className="alfred-chat-answers-chips">
-      <button className="alfred-chat-answer-chip" type="button" onClick={onMove}>Between my accounts</button>
-    </div>
-  );
 }
 
 function AnswerChoices({ id, choices, always, onAlways, onChoose }: { id: string; choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {

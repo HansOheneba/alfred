@@ -2,7 +2,8 @@ import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-director
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { AUTOMATIC_CATEGORY, ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
 import { holdOrWait, logOvernight, releaseDueHolds } from "@/lib/bank/holds";
-import { redrawNotices } from "@/lib/bank/notices";
+import { redrawNotices, separateNotices } from "@/lib/bank/notices";
+import { changeReason, NOT_CHANGEABLE, reasonNow, type ReasonNow } from "@/lib/bank/change-reason";
 import { announceOutcomes } from "@/lib/bank/notify";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
 import { ownerOfIngestKey } from "@/lib/bank/ingest-keys";
@@ -137,6 +138,52 @@ export async function logAllOvernightTexts(settings: SupabaseSettings, deadlineA
     if (profile) logged += await logOvernightTexts(settings, profile).catch((error) => (logError("bank_overnight", error), 0));
   }
   return logged;
+}
+
+/** Which text a Chat card or an Activity entry stands for: the text itself, or the entry it was logged as. */
+export type TextRef = { bankMessageId: string } | { transactionId: string };
+
+async function textFor(settings: SupabaseSettings, ownerId: string, ref: TextRef): Promise<BankMessage | null> {
+  const id = "bankMessageId" in ref ? ref.bankMessageId
+    : (await query<{ id: string }>(settings, "select id::text from public.bank_messages where owner_id=$1::uuid and transaction_id::text=$2 limit 1", [ownerId, ref.transactionId]))[0]?.id;
+  return id ? createSupabaseBankStore(settings).getMessage(ownerId, id) : null;
+}
+
+/** A transfer linked to the person's saved accounts is changed with those accounts, not here. */
+async function linkedToAccounts(settings: SupabaseSettings, ownerId: string, message: BankMessage): Promise<boolean> {
+  if (message.kind !== "transfer_own") return false;
+  const rows = await query<{ linked: boolean }>(settings, `select exists(select 1 from public.accounting_states s
+    cross join lateral jsonb_array_elements(coalesce(s.state->'transfers','[]'::jsonb)) l(value)
+    where s.owner_id=$1::uuid and $2 in (l.value->'outgoing'->>'movementId',l.value->'incoming'->>'movementId')) as linked`, [ownerId, `bank:${message.id}`]);
+  return rows[0]?.linked === true;
+}
+
+/** What a text logged on its own was filed as, for its "What was this?" choices; null when it can't be changed here. */
+export async function readTextReason(settings: SupabaseSettings, ownerId: string, ref: TextRef): Promise<ReasonNow | null> {
+  const message = await textFor(settings, ownerId, ref);
+  if (!message || await linkedToAccounts(settings, ownerId, message)) return null;
+  return reasonNow(createSupabaseFinanceStore(settings), ownerId, message);
+}
+
+/**
+ * Changes what a text logged on its own was, under the same lock as arriving
+ * texts so a text pairing at that moment can't race it, then draws its Chat
+ * card again, and a card of its own for any other side it came apart from.
+ */
+export async function changeTextReason(settings: SupabaseSettings, profile: UserProfile, ref: TextRef, choice: string): Promise<{ ok: boolean; text: string }> {
+  const ownerId = profile.profileId;
+  const deps = { bank: createSupabaseBankStore(settings), ledger: createSupabaseFinanceStore(settings), loans: createSupabaseLoanStore(settings), now: new Date(), createId: newTransactionId };
+  const result = await withBankIngestTransaction(settings, ownerId, async () => {
+    const message = await textFor(settings, ownerId, ref);
+    if (!message || await linkedToAccounts(settings, ownerId, message)) return { ok: false as const, text: NOT_CHANGEABLE };
+    return changeReason(deps, profile, message.id, choice);
+  });
+  if (result.ok) {
+    await separateNotices(settings, ownerId, result.redraw)
+      .then(() => redrawNotices(settings, ownerId, result.redraw))
+      .catch((error) => logError("bank_notice_redraw", error));
+  }
+  return { ok: result.ok, text: result.text };
 }
 
 /**
