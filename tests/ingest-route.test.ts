@@ -127,6 +127,21 @@ describe("SMS ingest", () => {
     expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at = now()"), ["owner-1", kept]);
   });
 
+  it.each(["credential", "not_payment"])("counts a text the phone kept to itself (%s) as the automation working, with nothing stored", async (reason) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send("", { "x-alfred-skipped": reason });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, outcome: "skipped" });
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at = now(), last_text_kept = false"), ["owner-1"]);
+    expect(mocks.query).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_empty_at"), expect.anything());
+    expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
+  });
+
+  it("treats an unknown skipped reason as an empty run", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    expect((await send("", { "x-alfred-skipped": "anything" })).status).toBe(400);
+  });
+
   it("doesn't count an empty run as a text", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     await send("");
