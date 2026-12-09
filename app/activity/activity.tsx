@@ -673,6 +673,23 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canEdit = editable(row);
+  // Only an entry logged from a bank or MoMo text can be marked Between my accounts.
+  const [movable, setMovable] = useState(false);
+  useEffect(() => {
+    if (!canEdit) return;
+    let live = true;
+    void fetch(`/api/bank/between?transactionId=${encodeURIComponent(row.id)}`).then((response) => response.json()).then((body: { movable?: boolean }) => { if (live) setMovable(Boolean(body.movable)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [canEdit, row.id]);
+  const moveBetween = async () => {
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/bank/between", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: row.id }) }).catch(() => null);
+    const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    setBusy(false);
+    if (response?.ok && body?.ok) { announceLedgerChange(); onDeleted(); }
+    else setError(body?.text || "That payment couldn’t be moved.");
+  };
   const remove = async () => {
     setBusy(true);
     setError("");
@@ -717,6 +734,7 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
       </ul>
       <div className="grow" />
       {error ? <p className="problem" role="alert">{error}</p> : null}
+      {movable && !confirm ? <button type="button" className="btn outline" disabled={busy} aria-busy={busy} onClick={() => void moveBetween()}><BusyLabel busy={busy}>Between my accounts</BusyLabel></button> : null}
       {canEdit ? (
         confirm ? (
           <RemoveChoice name={row.description || row.category} busy={busy} onRemove={() => void remove()} onKeep={() => setConfirm(false)} />

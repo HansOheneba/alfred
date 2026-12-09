@@ -226,7 +226,7 @@
   .alfred-activity .page.drawer .pill{height:36px;padding:0 14px;border-radius:18px}
   .alfred-activity .page .top :is(.round.close,.round.big){width:36px;height:36px;border:0;background:var(--surface-2);font-size:18px}
   .alfred-activity .page.drawer .hero .amount{font-size:40px;line-height:48px}
-  .alfred-activity .page.drawer .btn.outline-danger{height:46px}
+  .alfred-activity .page.drawer :is(.btn.outline-danger,.btn.outline){height:46px}
 
   /* Editing a payment: a centred dialog */
   .alfred-activity .page.dialog{display:flex;padding:24px;box-sizing:border-box}
@@ -246,3 +246,6 @@
 
 /* "Saved": the same floating line as a logged payment, with nothing to tap. */
 .alfred-activity .logged-toast.plain{padding-right:16px}
+
+/* Between my accounts sits just above Remove payment. */
+.alfred-activity .page .btn.outline + .btn.outline-danger,.alfred-activity .page .btn.outline + .confirm{margin-top:10px}

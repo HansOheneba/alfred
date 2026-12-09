@@ -18,6 +18,7 @@ vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof impor
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
+import { GET as readBetween, POST as moveBetween } from "@/app/api/bank/between/route";
 import { readLinkPayload } from "@/lib/bank/shortcut-link";
 import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { newIngestToken } from "@/lib/bank/store";
@@ -890,5 +891,36 @@ describe("airtime or data bought through Hubtel", () => {
     await live(withdrawal("5.00"), "2026-12-07T02:50:34Z");
     await midnight();
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "1.00" }, { type: "expense", category: "Money out", amount: "5.00" }]);
+  });
+});
+
+describe("Activity: Between my accounts on an entry logged from a text", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: profile(), store: createSupabaseFinanceStore(settings) }));
+  const ask = (transactionId: string) => readBetween(new Request(`https://alfred.test/api/bank/between?transactionId=${transactionId}`));
+  const move = (transactionId: string) => moveBetween(new Request("https://alfred.test/api/bank/between", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) }));
+
+  it("takes a logged text out of spending once, keeps its fee and remembers nothing", async () => {
+    await live("Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30", "2026-12-04T09:00:00Z");
+    expect(await midnight()).toBe(1);
+    const [entry] = (await db.query<{ transaction_id: string }>("select transaction_id from transactions where owner_id = $1 and status = 'active' and category = 'Money out'", [OWNER])).rows;
+    expect(await (await ask(entry.transaction_id)).json()).toEqual({ ok: true, movable: true });
+
+    const response = await move(entry.transaction_id);
+    expect(response.status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
+    expect(await count("payee_rules")).toBe(0);
+    // Moved already: no button, and a second tap changes nothing.
+    expect(await (await ask(entry.transaction_id)).json()).toEqual({ ok: true, movable: false });
+    expect((await move(entry.transaction_id)).status).toBe(409);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+  });
+
+  it("isn't offered for a payment typed in by hand", async () => {
+    const typed = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    await createSupabaseFinanceStore(settings).appendTransaction({ transactionId: typed, createdAt: "2026-12-04T09:00:00Z", transactionDate: "2026-12-04", userId: OWNER, type: "income", amount: "500.00", currency: "GHS", category: "Other", description: "From my bank", paymentMethod: "", notes: "", status: "active", updatedAt: "2026-12-04T09:00:00Z", sourceUpdateId: "web:typed" });
+    expect(await (await ask(typed)).json()).toEqual({ ok: true, movable: false });
+    expect((await move(typed)).status).toBe(409);
+    expect(await counted()).toEqual([{ type: "income", category: "Other", amount: "500.00" }]);
   });
 });
