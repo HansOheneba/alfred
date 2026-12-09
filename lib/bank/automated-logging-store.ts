@@ -1,4 +1,5 @@
 import type { AutomatedLogging } from "@/lib/bank/automated-logging";
+import { automationHealth } from "@/lib/bank/automation-health";
 import { forgetEarlierKeys } from "@/lib/bank/ingest-keys";
 import { newIngestToken } from "@/lib/bank/store";
 import { bankTextsOn } from "@/lib/bank/switch";
@@ -7,16 +8,21 @@ import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 
 export async function loadAutomatedLogging(settings: SupabaseSettings, ownerId: string): Promise<AutomatedLogging> {
-  const rows = await query<{ linked: boolean; last_text: Date | string | null }>(
+  const rows = await query<{ last_used_at: Date | string | null; last_empty_at: Date | string | null; last_rejected_at: Date | string | null; last_text: Date | string | null }>(
     settings,
-    `select t.last_used_at is not null as linked,
-       (select max(b.created_at) from public.bank_messages b where b.owner_id = t.owner_id and b.channel = 'shortcut') as last_text
+    // A text turned away as not a payment still shows the automation works, so it counts as the last text too.
+    `select t.last_used_at, t.last_empty_at, t.last_rejected_at,
+       greatest(t.last_text_at, (select max(b.created_at) from public.bank_messages b where b.owner_id = t.owner_id and b.channel = 'shortcut')) as last_text
      from public.ingest_tokens t where t.owner_id = $1::uuid`,
     [ownerId],
   );
   const row = rows[0];
   if (!row) return { status: "not_set_up" };
-  return { status: row.linked ? "on" : "not_linked", lastText: row.last_text === null ? null : new Date(row.last_text).toISOString() };
+  const iso = (at: Date | string | null) => (at === null ? null : new Date(at).toISOString());
+  const lastText = iso(row.last_text);
+  const health = automationHealth({ hasKey: true, lastUsedAt: iso(row.last_used_at), lastEmptyAt: iso(row.last_empty_at), lastRejectedAt: iso(row.last_rejected_at), lastTextAt: lastText });
+  const problem = health === "old_key" || health === "no_text" ? health : null;
+  return { status: row.last_used_at !== null ? "on" : "not_linked", lastText, ...(problem ? { problem } : {}) };
 }
 
 /**

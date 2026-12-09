@@ -2,11 +2,12 @@
  * Where the iPhone Shortcut stands for one person, read from public.ingest_tokens:
  * no row is not set up, a row the shortcut has used is on, and a row it hasn't
  * used yet (just made, or unlinked) is not linked. `lastText` is when the latest
- * payment text arrived through the shortcut, if one ever has.
+ * payment text arrived through the shortcut, if one ever has. `problem` is what went wrong since the phone
+ * last got a text through (see automationHealth), so Settings can say how to fix it.
  */
 export type AutomatedLogging =
   | { status: "not_set_up" }
-  | { status: "on" | "not_linked"; lastText: string | null };
+  | { status: "on" | "not_linked"; lastText: string | null; problem?: "old_key" | "no_text" | null };
 
 export const AUTOMATED_LOGGING_STATUS: Record<AutomatedLogging["status"], string> = { on: "On", not_linked: "Not linked", not_set_up: "Not set up" };
 

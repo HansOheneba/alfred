@@ -84,6 +84,20 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
     expect(await loadAutomatedLogging(settings, OWNER)).toEqual({ status: "on", lastText: "2026-12-04T10:56:00.000Z" });
   });
 
+  it("says the automation sends no text until a real text comes through, and counts a text that wasn't a payment", async () => {
+    const token = await setUp();
+    await link(token);
+    const send = (body: string) => ingest(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "text/plain" }, body }));
+    expect((await send("")).status).toBe(400);
+    expect(await loadAutomatedLogging(settings, OWNER)).toMatchObject({ status: "on", lastText: null, problem: "no_text" });
+    // after() is mocked away, so the route's bookkeeping is done here as the route does it.
+    await db.query("update public.ingest_tokens set last_text_at = now() + interval '1 second', last_text_kept = false where owner_id = $1::uuid", [OWNER]);
+    const logging = await loadAutomatedLogging(settings, OWNER);
+    expect(logging).toMatchObject({ status: "on" });
+    expect(logging).not.toHaveProperty("problem");
+    expect(logging.status !== "not_set_up" && logging.lastText).toBeTruthy();
+  });
+
   it("Unlink stops the old key working and leaves the setup Not linked", async () => {
     const token = await setUp();
     await link(token);

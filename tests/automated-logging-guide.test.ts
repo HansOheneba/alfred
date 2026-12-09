@@ -140,6 +140,20 @@ describe("the video", () => {
   });
 });
 
+describe("checking a real text comes through", () => {
+  it("asks for a payment, waits for its text, and lets them leave to check later", () => {
+    const screen = screenAt("check");
+    expect(title(screen)).toBe("Now try it with a payment");
+    expect(text(screen)).toContain("Waiting for your payment text");
+    expect(buttons(screen)).toEqual(["Watch the video again", "I’ll check later"]);
+  });
+
+  it("repeats under the video the three settings people miss", () => {
+    const screen = text(screenAt("video"));
+    for (const setting of ["Texts containing “GHS”", "Run Immediately", "Confirm Before Run", "Shortcut Input"]) expect(screen).toContain(setting);
+  });
+});
+
 describe("You're all set", () => {
   it("ticks all four, says what happens now, and has only Done", () => {
     const screen = screenAt("done");

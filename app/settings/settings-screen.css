@@ -208,3 +208,7 @@
 .alfred-prefs .whats-new-text b{font-size:15px;line-height:20px;font-weight:590;color:var(--ink);overflow-wrap:anywhere}
 .alfred-prefs .whats-new-text small{font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
 .alfred-prefs .whats-new-empty{margin:0;font-size:14px;line-height:20px;color:var(--muted);text-align:center}
+/* Automated logging: what went wrong with the iPhone automation, and the fix. */
+.alfred-prefs .card.note{display:flex;flex-direction:column;gap:4px;padding:14px 16px}
+.alfred-prefs .note-title{margin:0;font-size:15px;font-weight:600;line-height:20px;color:var(--danger)}
+.alfred-prefs .note-body{margin:0;font-size:14px;line-height:20px;color:var(--muted)}

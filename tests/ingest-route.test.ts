@@ -18,6 +18,8 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
   },
 }));
 
+import { after } from "next/server";
+
 import { POST } from "@/app/api/ingest/sms/route";
 
 const KEY = { authorization: "Bearer alf_test" };
@@ -113,6 +115,23 @@ describe("SMS ingest", () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ ok: false, error: "dropped", reason });
     expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a payment text", PAYMENT, true],
+    ["a text that isn't a payment", "I still owe you the GHS 50 balance", false],
+  ])("notes when %s came through the automation, so setup can say Got it", async (_label, text, kept) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send(JSON.stringify({ text }));
+    for (const [task] of vi.mocked(after).mock.calls) await (task as () => Promise<unknown>)();
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at = now()"), ["owner-1", kept]);
+  });
+
+  it("doesn't count an empty run as a text", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send("");
+    for (const [task] of vi.mocked(after).mock.calls) await (task as () => Promise<unknown>)();
+    expect(mocks.query).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at"), expect.anything());
   });
 
   it("masks a long number the Shortcut left in before anything is stored", async () => {

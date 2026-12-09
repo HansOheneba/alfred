@@ -8,10 +8,10 @@ import type { PhoneBrowser } from "@/lib/web/home-screen";
 import type { GuideFit, TextsPhase } from "@/lib/onboarding/balance-texts";
 
 const SCREENS: Screen[] = ["welcome", "checkins", "reminders", "texts", "home", "first"];
-const TEXTS_STEPS: TextsPhase[] = ["intro", "copy", "add", "link", "linking", "automation", "video", "done"];
+const TEXTS_STEPS: TextsPhase[] = ["intro", "copy", "add", "link", "linking", "automation", "video", "check", "done"];
 const BROWSERS: PhoneBrowser[] = ["ios-safari", "ios-chrome", "ios-edge", "ios-firefox", "ios-other", "ios-in-app", "android-chrome", "android-samsung", "android-firefox", "android-edge", "android-opera", "android-other", "android-in-app"];
 
-/** The onboarding flow with a made-up person, for checking it without signing in. ?screen= opens a later screen; ?currency= sizes the first spend; ?browser= shows the home screen steps for that phone browser; ?country= offers that country's currencies first; ?device=iphone adds the balance texts step, ?ios=18 or ?ios=27 picks its video (27 by default), and ?step= opens one of its screens: intro, copy, add, link, linking, automation, video or done. Never in a production build. */
+/** The onboarding flow with a made-up person, for checking it without signing in. ?screen= opens a later screen; ?currency= sizes the first spend; ?browser= shows the home screen steps for that phone browser; ?country= offers that country's currencies first; ?device=iphone adds the balance texts step, ?ios=18 or ?ios=27 picks its video (27 by default), and ?step= opens one of its screens: intro, copy, add, link, linking, automation, video, check or done. Never in a production build. */
 export default function OnboardingStudy({ searchParams }: { searchParams: Promise<{ screen?: string; currency?: string; browser?: string; country?: string; device?: string; step?: string; ios?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;

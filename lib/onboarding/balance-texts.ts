@@ -1,5 +1,6 @@
 import { SHORTCUT_NAME } from "@/lib/bank/shortcut-name";
 import { phoneBrowser, safariMajor, type DeviceHints } from "@/lib/web/home-screen";
+import { after, automationHealth, type AutomationHealth, type HealthSignals } from "@/lib/bank/automation-health";
 
 /**
  * After Link to my account, Shortcuts opens `back` once the shortcut has finished, so people land on the page
@@ -102,18 +103,19 @@ export function shortcutsGuideFor(userAgent: string | null): GuideFit {
 
 /**
  * The step's screens, in order: the intro, Step 1 copy the key, Step 2 add the shortcut, Step 3 link it, Step 4
- * turn on the automation and its video, then You're all set. `linking` is Step 3 while Alfred waits to hear from the shortcut.
+ * turn on the automation and its video, the check that a real text comes through, then You're all set. `linking`
+ * is Step 3 while Alfred waits to hear from the shortcut.
  */
-export type TextsPhase = "intro" | "copy" | "add" | "link" | "linking" | "automation" | "video" | "done";
+export type TextsPhase = "intro" | "copy" | "add" | "link" | "linking" | "automation" | "video" | "check" | "done";
 export type TextsScreen = Exclude<TextsPhase, "linking">;
-export const TEXTS_SCREENS: readonly TextsScreen[] = ["intro", "copy", "add", "link", "automation", "video", "done"];
+export const TEXTS_SCREENS: readonly TextsScreen[] = ["intro", "copy", "add", "link", "automation", "video", "check", "done"];
 export const screenOf = (phase: TextsPhase): TextsScreen => (phase === "linking" ? "link" : phase);
 
 /**
  * Set it up, Copy my key, Add the shortcut, Add it again (back to copying a new key), Link to my account, Alfred
- * hearing from the shortcut, Show me how, and Done on the video.
+ * hearing from the shortcut, Show me how, Done on the video, and a real text coming through the automation.
  */
-export type TextsEvent = "start" | "copied" | "add" | "again" | "link" | "linked" | "show" | "watched";
+export type TextsEvent = "start" | "copied" | "add" | "again" | "link" | "linked" | "show" | "watched" | "heard";
 const NEXT: Record<TextsPhase, Partial<Record<TextsEvent, TextsPhase>>> = {
   intro: { start: "copy" },
   copy: { copied: "add" },
@@ -121,7 +123,9 @@ const NEXT: Record<TextsPhase, Partial<Record<TextsEvent, TextsPhase>>> = {
   link: { again: "copy", link: "linking" },
   linking: { again: "copy", link: "linking", linked: "automation" },
   automation: { show: "video" },
-  video: { watched: "done" },
+  video: { watched: "check" },
+  // An old key here means adding the shortcut again; watching the video again is Back to it.
+  check: { heard: "done", again: "copy", show: "video" },
   done: {},
 };
 
@@ -174,6 +178,66 @@ export function watchLinked(onLinked: () => void, onRejected: () => void = () =>
   };
   const onEvent = () => void check();
   const timer = setInterval(onEvent, LINK_POLL_MS);
+  document.addEventListener("visibilitychange", onEvent);
+  window.addEventListener("focus", onEvent);
+  function stop() {
+    stopped = true;
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onEvent);
+    window.removeEventListener("focus", onEvent);
+  }
+  onEvent();
+  return stop;
+}
+
+export const CHECK_POLL_MS = 3000;
+
+/**
+ * What the automation has done since `since`: anything from before setup's last step (an empty run or a text
+ * from an earlier setup) doesn't count, so the check only says Got it for a text that came through now.
+ */
+export function healthSince(signals: HealthSignals, since: number): AutomationHealth {
+  return automationHealth({
+    ...signals,
+    lastEmptyAt: after(signals.lastEmptyAt, since) ? signals.lastEmptyAt : null,
+    lastRejectedAt: after(signals.lastRejectedAt, since) ? signals.lastRejectedAt : null,
+    lastTextAt: after(signals.lastTextAt, since) ? signals.lastTextAt : null,
+  });
+}
+
+async function readSignals(): Promise<HealthSignals | null> {
+  try {
+    const response = await fetch("/api/bank/token", { cache: "no-store" });
+    const result = (await response.json()) as { ok?: boolean; signals?: HealthSignals };
+    return result.ok === true && result.signals ? result.signals : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Setup's last check: asks Alfred how the automation is doing every CHECK_POLL_MS while the page shows, and when
+ * the person comes back from making a payment. Calls onHealth with each change; stops by itself once it's working.
+ */
+export function watchHealth(onHealth: (health: AutomationHealth) => void, since: number): () => void {
+  let stopped = false;
+  let checking = false;
+  let last: AutomationHealth | null = null;
+  const check = async () => {
+    if (stopped || checking || document.visibilityState === "hidden") return;
+    checking = true;
+    const signals = await readSignals();
+    checking = false;
+    if (stopped || !signals) return;
+    const health = healthSince(signals, since);
+    if (health !== last) {
+      last = health;
+      onHealth(health);
+    }
+    if (health === "working") stop();
+  };
+  const onEvent = () => void check();
+  const timer = setInterval(onEvent, CHECK_POLL_MS);
   document.addEventListener("visibilitychange", onEvent);
   window.addEventListener("focus", onEvent);
   function stop() {

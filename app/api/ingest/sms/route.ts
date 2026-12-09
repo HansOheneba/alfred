@@ -145,15 +145,20 @@ export async function POST(request: Request): Promise<Response> {
       return reply({ ok: true, outcome: "test", receipt });
     }
     // A real text came through the automation, so it's on: the walkthrough waiting at Done can say so.
-    const heardFromAutomation = () => after(() => confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)));
+    // Setup's last screen and Settings read when a real text last came through, and whether it was kept.
+    // One job after the reply, so the text's own delivery keeps its place first.
+    const heardFromAutomation = (kept: boolean) => after(() => Promise.all([
+      query(settings, "update public.ingest_tokens set last_text_at = now(), last_text_kept = $2 where owner_id = $1::uuid", [profile.profileId, kept]).catch((error) => logError("sms_last_text", error)),
+      confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)),
+    ]));
     if (screened.kind === "dropped") {
       logRejected(request, screened.reason);
-      heardFromAutomation();
+      heardFromAutomation(false);
       return reply({ ok: false, error: "dropped", reason: screened.reason, text: "That isn't a payment text, so Alfred didn't keep it." }, 422);
     }
     const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt });
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
-    heardFromAutomation();
+    heardFromAutomation(true);
     // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
     // A text that may be one side of a transfer waits for its other side. If none comes, settle it when the wait ends.
