@@ -25,8 +25,8 @@ export const SHORTCUT_EDITOR = `shortcuts://open-shortcut?name=${encodeURICompon
  * until someone adds the new file in Shortcuts, copies its iCloud link and puts both here.
  */
 export const SHORTCUT_ICLOUD = {
-  url: "https://www.icloud.com/shortcuts/491b19ff577f408899f981214132d12e",
-  fileSha256: "92a182cd3d99a3487a34535b8bede7bdf06a27984563017eadc997c7b9cb5da7",
+  url: "https://www.icloud.com/shortcuts/8462f6ee482c46e89c753416f01125b9",
+  fileSha256: "afb59b95a976d10b9aeedcc0cba850eb4c3c993d5d204f706de863e85332382f",
 } as const;
 
 /** The oldest iOS whose Message automation can run without asking first. */
