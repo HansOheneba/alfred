@@ -324,6 +324,7 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   if (lookalike) return answerSameAs(lookalike, ctx, deps, clientId);
   ctx.progress?.("Filing that payment");
   const ingest = ingestFor(deps, ctx.now, remember);
+  // The card the tap came from: Chat sends each card's own binding, so a tap on an older card answers that card.
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
@@ -348,12 +349,16 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
     : undefined;
   const said = chosen?.said ?? "Label";
   const text = chosen?.reply.text ?? "That button is no longer valid.";
+  // The answered card is drawn again as it now stands, so it closes while other waiting cards keep their buttons.
+  const filed = focus?.requiresPurpose && !paymentNotice?.requiresPurpose && text.startsWith("✓") ? focus.bankMessageId : null;
+  if (filed) await deps.redrawNotices?.(ctx.profile.profileId, [filed])?.catch((error) => logError("bank_notice_redraw", error));
   if (deps.messages) {
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId, paymentNotice: focus ?? undefined });
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: text, channel: "web", clientId, intent: "bank:label", ledgerChanged: ledgerChanged(), paymentNotice, newTopic: focus !== undefined || undefined });
   }
+  const card = filed && deps.messages ? await deps.messages.listByClientId(ctx.profile.profileId, noticeKey(ctx.profile.profileId, filed)) : [];
   const messages =
-    clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+    clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId))] : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
 }
 
@@ -461,6 +466,22 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   }
   if (!last.intent?.startsWith("bank:")) return [];
   return chatChoices((await currentQuestion(ingest, profile))?.buttons);
+}
+
+/** How many waiting automation cards in the loaded conversation get their own buttons. */
+const WAITING_CARDS = 20;
+
+/**
+ * Each automation card still waiting for a reason gets its own buttons, keyed
+ * by its text's id, so several texts can be answered in any order.
+ */
+export async function waitingNoticeChoices(profile: UserProfile, deps: StudioDeps, history: readonly ChatMessageRecord[]): Promise<Map<string, ChatChoice[][]>> {
+  const waiting = [...new Set(history.flatMap((message) =>
+    message.role === "assistant" && message.notice && !message.notice.pending && message.paymentNotice?.requiresPurpose ? [message.paymentNotice.bankMessageId] : []))].slice(-WAITING_CARDS);
+  const ingest = waiting.length ? ingestFor(deps, deps.now()) : null;
+  if (!ingest) return new Map();
+  const asked = await Promise.all(waiting.map(async (id) => [id, chatChoices((await currentQuestion(ingest, profile, { currentMessageId: id }))?.buttons)] as const));
+  return new Map(asked.filter(([, choices]) => choices.length));
 }
 
 const STALE_CARD = "That question was replaced by a newer one, so nothing was saved from it.";

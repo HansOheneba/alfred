@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/chat/route";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), connection: vi.fn(), open: vi.fn(), profile: vi.fn(), history: vi.fn(), choices: vi.fn(), turn: vi.fn(), allow: vi.fn(), network: vi.fn(), paymentEntry: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), connection: vi.fn(), open: vi.fn(), profile: vi.fn(), history: vi.fn(), choices: vi.fn(), turn: vi.fn(), allow: vi.fn(), network: vi.fn(), paymentEntry: vi.fn(), waiting: vi.fn() }));
 vi.mock("@/app/chat/payment-entry", async importOriginal => ({ ...await importOriginal<typeof import("@/app/chat/payment-entry")>(), loadPaymentChatEntry: mocks.paymentEntry }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.auth }));
@@ -10,7 +10,7 @@ vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: { projectRef
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: mocks.open }));
 vi.mock("@/lib/accounts/supabase-directory", () => ({ createSupabaseAccountDirectory: () => ({ loadOwner: mocks.profile }) }));
 vi.mock("@/lib/accounts/supabase-messages", () => ({ createSupabaseMessageLog: () => ({ listRecent: mocks.history }) }));
-vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: mocks.turn, openChoices: mocks.choices }));
+vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: mocks.turn, openChoices: mocks.choices, waitingNoticeChoices: mocks.waiting }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = mocks.allow; } }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 
@@ -27,6 +27,7 @@ beforeEach(() => {
   mocks.allow.mockResolvedValue(true);
   mocks.turn.mockResolvedValue({ text: "Filed", messages: [message], choices: [[choice]], ledgerChanged: true });
   mocks.paymentEntry.mockResolvedValue({ state: "unavailable" });
+  mocks.waiting.mockResolvedValue(new Map());
   mocks.network.mockImplementation(() => { throw new Error("Synthetic API tests must never request a network service"); });
   vi.stubGlobal("fetch", mocks.network);
 });
@@ -42,6 +43,24 @@ describe("owner-stamped private Chat history and payment choices", () => {
     expect(mocks.history).toHaveBeenCalledExactlyOnceWith(ownerId, 80);
     expect(mocks.profile).toHaveBeenCalledExactlyOnceWith(ownerId);
     expect(mocks.choices).toHaveBeenCalledExactlyOnceWith(profile, { synthetic: true }, message);
+  });
+
+  it.each(["history", null])("gives every waiting automation card its own answer choices (part=%s)", async part => {
+    const card = (id: string, bankMessageId: string, requiresPurpose = true) => ({ id, role: "assistant", body: "What was this for?", channel: "web", createdAt: "2026-11-03T08:00:00.000Z", clientId: `bank_notice_${id}`, intent: "automation:outgoing-payment", paymentNotice: { bankMessageId, requiresPurpose }, notice: { source: "momo", direction: "out", amount: "18.50", currency: "GHS", party: "Fictional", at: "2026-11-03T08:00:00.000Z" } });
+    const older = card("older", "00000000-0000-4000-8000-00000000000a"), newer = card("newer", "00000000-0000-4000-8000-00000000000b"), logged = card("logged", "00000000-0000-4000-8000-00000000000c", false);
+    const own = (bankMessageId: string) => [[{ label: "Food", choice: `b:${bankMessageId}:c0`, remember: "Fictional" }]];
+    mocks.history.mockResolvedValue([older, newer, logged]);
+    mocks.waiting.mockResolvedValue(new Map([[older.paymentNotice.bankMessageId, own(older.paymentNotice.bankMessageId)], [newer.paymentNotice.bankMessageId, own(newer.paymentNotice.bankMessageId)]]));
+    const response = await GET(new Request(`https://fictional.example/api/chat${part ? `?part=${part}` : ""}`));
+    const body = await response.json();
+    expect(body.messages.map((item: { choices?: unknown }) => item.choices)).toEqual([own(older.paymentNotice.bankMessageId), own(newer.paymentNotice.bankMessageId), undefined]);
+    expect(mocks.waiting).toHaveBeenCalledExactlyOnceWith(profile, { synthetic: true }, [older, newer, logged]);
+  });
+
+  it("keeps history usable when the waiting cards' choices can't be worked out", async () => {
+    mocks.waiting.mockRejectedValue(new Error("Synthetic waiting-card lookup unavailable"));
+    const response = await GET(new Request("https://fictional.example/api/chat?part=history"));
+    expect(await response.json()).toMatchObject({ ok: true, ownerId, messages: [{ id: message.id }] });
   });
 
   it("keeps history usable when optional answer-choice lookup fails", async () => {

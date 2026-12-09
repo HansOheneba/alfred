@@ -1,3 +1,4 @@
+import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import type { ChatChannel, ChatChart, ChatMessageRecord } from "@/lib/accounts/messages";
 
 export type ThreadMessage = {
@@ -32,6 +33,8 @@ export type ThreadMessage = {
   setupGuide?: ChatMessageRecord["setupGuide"];
   moved?: ChatMessageRecord["moved"];
   notice?: ChatMessageRecord["notice"];
+  /** A waiting automation card's own answer buttons. */
+  choices?: ChatChoice[][];
 };
 
 export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {

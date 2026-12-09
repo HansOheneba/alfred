@@ -13,7 +13,7 @@ vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: { projectRef
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: async () => "ready" }));
 vi.mock("@/lib/accounts/supabase-directory", () => ({ createSupabaseAccountDirectory: () => ({ loadOwner: mocks.profile }) }));
 vi.mock("@/lib/accounts/supabase-messages", () => ({ createSupabaseMessageLog: () => ({ listRecent: mocks.history }) }));
-vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: vi.fn(), openChoices: mocks.choices }));
+vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: vi.fn(), openChoices: mocks.choices, waitingNoticeChoices: async () => new Map() }));
 vi.mock("@/lib/web/chat-budget-offers", () => ({ postBudgetOffersSafely: mocks.post, openBudgetOffers: mocks.openOffers }));
 vi.mock("@/lib/supabase/connection", () => ({ query: async () => [] }));
 vi.mock("@/lib/log", () => ({ logError: mocks.log }));

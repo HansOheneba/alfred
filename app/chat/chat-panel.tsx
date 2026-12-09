@@ -75,6 +75,7 @@ type ServerMessage = {
   setupGuide?: ThreadMessage["setupGuide"];
   moved?: ThreadMessage["moved"];
   notice?: ThreadMessage["notice"];
+  choices?: ChatChoice[][];
   /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
@@ -307,8 +308,8 @@ export function ChatPanel({
   const { restore: restoreDraftFocus } = useChatDraftFocus(draftScope);
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
-  // "Always for …" under a payment question: a tapped or typed answer remembers the payee only when it's on.
-  const [alwaysFor, setAlwaysFor] = useState(false);
+  // "Always for …" under a payment question, by card: a tapped or typed answer remembers the payee only when its card's is on.
+  const [alwaysFor, setAlwaysFor] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paymentEntry, setPaymentEntry] = useState(initialPaymentEntry);
@@ -624,7 +625,7 @@ export function ChatPanel({
     publishVisibleChat();
   }
 
-  async function send(body: Record<string, unknown>, userText?: string, clientId?: string) {
+  async function send(body: Record<string, unknown>, userText?: string, clientId?: string, card?: ThreadMessage) {
     if (sending.current || sessionChanged) return;
     holdPaymentCard.current = false;
     if (!chatSubmissionReady(activePaymentTarget, paymentEntry, historyLoaded, newTopic && typeof body.text === "string")) return;
@@ -637,15 +638,17 @@ export function ChatPanel({
     setStep(null);
     setRevealing(null);
     const shownChoices = choices;
-    const remembering = alwaysFor && (typeof body.text === "string" || typeof body.choice === "string") && shownChoices.flat().some((item) => item.remember !== undefined);
-    setAlwaysFor(false);
+    // A tap answers its own card; typed words answer the card the conversation is on.
+    const answering = card ?? (paymentEntry?.state === "ready" ? messages.find((message) => isSelectedPaymentMessage(message, paymentEntry)) : visibleMessages.at(-1));
+    const remembering = Boolean(answering && alwaysFor.has(threadKey(answering))) && (typeof body.text === "string" || typeof body.choice === "string") && Boolean(answering && cardOptions(answering).flat().some((item) => item.remember !== undefined));
+    if (answering) setAlwaysFor((current) => { const next = new Set(current); next.delete(threadKey(answering)); return next; });
     threadRefresh.current?.cancel();
     setChoices([]);
     const bodyClientId = typeof body.clientId === "string" ? body.clientId : undefined;
     const turnId = clientId ?? bodyClientId ?? (userText ? crypto.randomUUID() : undefined);
     const original = turnId ? messages.find((message) => message.role === "user" && message.clientId === turnId) : undefined;
     const startsNewTopic = typeof body.text === "string" && (original ? Boolean(original.newTopic) : newTopic);
-    const replyToPayment = (typeof body.text === "string" || typeof body.choice === "string")
+    const replyToPayment = card?.paymentNotice && typeof body.choice === "string" ? card.paymentNotice : (typeof body.text === "string" || typeof body.choice === "string")
       ? startsNewTopic ? undefined : linkedPaymentReplyContext(messages, turnId, paymentEntry ? paymentEntry.state === "ready" ? paymentEntry.message.paymentNotice : null : undefined)
       : undefined;
     if (userText && turnId) {
@@ -718,7 +721,9 @@ export function ChatPanel({
         mergeThread(
           current.map((message) =>
             // A card is answered by its button or by a typed yes or no. Either way it's settled, never "Not saved".
-            isSettledBy(message.actionId, body.actionId, payload.settledActionId) ? { ...message, settled: true } : message,
+            isSettledBy(message.actionId, body.actionId, payload.settledActionId) ? { ...message, settled: true }
+              // A card's buttons go once it's answered; the other waiting cards keep theirs.
+              : card && threadKey(message) === threadKey(card) ? { ...message, choices: undefined } : message,
           ),
           incoming,
         ),
@@ -857,6 +862,15 @@ export function ChatPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sayOnOpen, sayAsks, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
   const last = visibleMessages.at(-1);
+  /** The buttons a card shows: a waiting automation card's own, else the open question's on the newest card or the opened payment. */
+  function cardOptions(message: ThreadMessage): ChatChoice[][] {
+    if (message.notice && message.paymentNotice?.requiresPurpose && message.choices?.length) return message.choices;
+    if (message.actionId && !message.settled) return [];
+    return (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) ? choices : [];
+  }
+  function switchAlways(message: ThreadMessage, on: boolean) {
+    setAlwaysFor((current) => { const next = new Set(current); if (on) next.add(threadKey(message)); else next.delete(threadKey(message)); return next; });
+  }
   // Only the newest save can be undone from its line: Undo takes back the entry added last.
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
@@ -889,7 +903,7 @@ export function ChatPanel({
                 ) : message.role === "assistant" && (message.notice || message.moved) ? (
                   // A payment read from a text is a notice: no Alfred mark, full width, with its question and answers inside.
                   <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
-                    <NoticeCard message={message}>{!(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : movableBetween(message) && !busy ? <MoveBetween onMove={() => void send({ choice: `b:${movableBetween(message)}:t` }, "Between my accounts")} /> : null}</NoticeCard>
+                    <NoticeCard message={message}>{!newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : movableBetween(message) && !busy ? <MoveBetween onMove={() => void send({ choice: `b:${movableBetween(message)}:t` }, "Between my accounts")} /> : null}</NoticeCard>
                   </article>
                 ) : message.role === "assistant" && message.chart?.kind === "month" ? (
                   // How's my month: the card is the whole answer, full width, with no words over it.
@@ -927,7 +941,7 @@ export function ChatPanel({
                     <MessageTime at={message.createdAt} />
                     {message.weekly && "card" in message.weekly && message.id !== revealing ? <WeeklyLetterCard card={message.weekly.card} /> : null}
                     {message.chart && message.chart.kind !== "month" && message.id !== revealing ? <ReplyChart chart={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /> : null}
-                    {message.id !== revealing && !(message.actionId && !message.settled) && (paymentEntry?.state === "ready" ? isSelectedPaymentMessage(message, paymentEntry) : message === last) && !newTopic && !busy && choices.length ? <AnswerChoices choices={choices} always={alwaysFor} onAlways={setAlwaysFor} onChoose={(item) => void send({ choice: item.choice }, item.label)} /> : null}
+                    {message.id !== revealing && !newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : null}
                   </div>
                 </article>
               ) : (
@@ -1052,7 +1066,7 @@ function MoveBetween({ onMove }: { onMove: () => void }) {
   );
 }
 
-function AnswerChoices({ choices, always, onAlways, onChoose }: { choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
+function AnswerChoices({ id, choices, always, onAlways, onChoose }: { id: string; choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {
   const items = choices.flat();
   const payee = items.find((item) => item.choice !== undefined && item.remember)?.remember;
   return (
@@ -1064,9 +1078,9 @@ function AnswerChoices({ choices, always, onAlways, onChoose }: { choices: ChatC
       </div>
       {payee ? (
         <div className="alfred-chat-remember">
-          <span id="alfred-chat-remember-title" className="alfred-chat-remember-title">Always for {payee}</span>
-          <span id="alfred-chat-remember-detail" className="alfred-chat-remember-detail">Next time, no question</span>
-          <button type="button" role="switch" aria-checked={always} aria-labelledby="alfred-chat-remember-title" aria-describedby="alfred-chat-remember-detail" className="alfred-chat-remember-switch" onClick={() => onAlways(!always)}><span aria-hidden="true" /></button>
+          <span id={`${id}:remember-title`} className="alfred-chat-remember-title">Always for {payee}</span>
+          <span id={`${id}:remember-detail`} className="alfred-chat-remember-detail">Next time, no question</span>
+          <button type="button" role="switch" aria-checked={always} aria-labelledby={`${id}:remember-title`} aria-describedby={`${id}:remember-detail`} className="alfred-chat-remember-switch" onClick={() => onAlways(!always)}><span aria-hidden="true" /></button>
         </div>
       ) : null}
     </div>
@@ -1246,6 +1260,8 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.moved ? { moved: message.moved } : {}),
     ...(message.notice ? { notice: message.notice } : {}),
+    // Always set, so a newer read of a card that no longer waits takes its buttons away.
+    choices: message.choices,
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
