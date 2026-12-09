@@ -146,10 +146,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     // A real text came through the automation, so it's on: the walkthrough waiting at Done can say so.
     // Setup's last screen and Settings read when a real text last came through, and whether it was kept.
-    const heardFromAutomation = (kept: boolean) => {
-      after(() => query(settings, "update public.ingest_tokens set last_text_at = now(), last_text_kept = $2 where owner_id = $1::uuid", [profile.profileId, kept]).catch((error) => logError("sms_last_text", error)));
-      after(() => confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)));
-    };
+    // One job after the reply, so the text's own delivery keeps its place first.
+    const heardFromAutomation = (kept: boolean) => after(() => Promise.all([
+      query(settings, "update public.ingest_tokens set last_text_at = now(), last_text_kept = $2 where owner_id = $1::uuid", [profile.profileId, kept]).catch((error) => logError("sms_last_text", error)),
+      confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)),
+    ]));
     if (screened.kind === "dropped") {
       logRejected(request, screened.reason);
       heardFromAutomation(false);
