@@ -27,6 +27,8 @@ A Message automation runs it with the text as input. Then, with the key and pass
      show that the automation fired;
   2. stops on a one-time code, verification code, PIN or password;
   3. stops unless a payment phrase has its own amount attached;
+     (on 2 and 3 it first tells Alfred only that it skipped one and why, with no text, so setup
+     and Settings can see the automation runs;)
   4. cuts long numbers to their last four digits;
   5. posts {text, receivedAt} as JSON.
 The patterns come from shortcuts/sms-filter.json (`npm run shortcut:filter`),
@@ -49,7 +51,7 @@ NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 NOT_PASTED = ("Not linked yet", "Add Send to Alfred again from Alfred, and paste when it asks.")
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
 # Sent on every request, so Alfred can tell this shortcut from older copies (lib/bank/ingest-keys.ts).
-VERSION = "2"
+VERSION = "3"
 
 
 def uid() -> str:
@@ -123,7 +125,7 @@ def value_for(value_id: str, dict_id: str, key: str) -> dict:
     return action("getvalueforkey", UUID=value_id, WFGetDictionaryValueType="Value", WFDictionaryKey=key, WFInput=attachment(output(dict_id, "Dictionary")))
 
 
-def post(host: str, key: dict, pass_: dict, account: dict, body: dict | None = None, link: bool = False, post_id: str | None = None) -> dict:
+def post(host: str, key: dict, pass_: dict, account: dict, body: dict | None = None, link: bool = False, post_id: str | None = None, skipped: str | None = None) -> dict:
     headers = [
         {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(key, "Bearer ")},
         {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(pass_)},
@@ -133,6 +135,9 @@ def post(host: str, key: dict, pass_: dict, account: dict, body: dict | None = N
     ]
     if link:
         headers.append({"WFItemType": 0, "WFKey": text("x-alfred-link"), "WFValue": text("1")})
+    if skipped:
+        # The text stayed on the phone; only why goes to Alfred, so it knows the automation ran.
+        headers.append({"WFItemType": 0, "WFKey": text("x-alfred-skipped"), "WFValue": text(skipped)})
     params = {
         "UUID": post_id or uid(),
         "WFURL": f"{host}/api/ingest/sms",
@@ -217,10 +222,12 @@ def build(host: str, saved_link: str | None = None) -> dict:
         if_value(has_input, output(has_text, "Matches"), True),
         match(credential_id, FILTER["credential"], message),
         if_value(is_credential, output(credential_id, "Matches"), True),
+        post(host, key, pass_, account, skipped="credential"),
         action("exit"),
         end_if(is_credential),
         match(payment_id, FILTER["payment"], message),
         if_value(no_payment, output(payment_id, "Matches"), False),
+        post(host, key, pass_, account, skipped="not_payment"),
         action("exit"),
         end_if(no_payment),
         action(

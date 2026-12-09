@@ -125,6 +125,15 @@ export async function POST(request: Request): Promise<Response> {
       after(() => updateNotificationPreferences(settings, profile.profileId, { paymentMentions: true, outgoingMentions: true }).catch((error) => logError("sms_link_mentions", error)));
       return reply({ ok: true, outcome: "linked" });
     }
+    // The automation ran and the phone kept the text to itself (a code, or not a payment): it said so with no
+    // content. The automation works, so setup and Settings count it as heard, not as an empty run.
+    const skipped = request.headers.get("x-alfred-skipped");
+    if (input.kind === "ping" && (skipped === "credential" || skipped === "not_payment")) {
+      logInfo("sms_skipped_on_phone", { reason: skipped });
+      await query(settings, "update public.ingest_tokens set last_text_at = now(), last_text_kept = false where owner_id = $1::uuid", [profile.profileId]);
+      after(() => confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)));
+      return reply({ ok: true, outcome: "skipped" });
+    }
     if (input.kind === "ping") {
       // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });

@@ -46,6 +46,10 @@ export const PAYMENT_PHRASES: readonly PaymentPhrase[] = [
   { id: "withdrawal-deposit", coverage: "best_effort", pattern: String.raw`\b(?:withdrawal|deposit)\b${NOT_BALANCE}{0,30}?${AMOUNT}` },
   { id: "you-have", coverage: "best_effort", pattern: String.raw`\bYou have (?:received|sent|paid|bought|withdrawn|deposited) ${AMOUNT}` },
   { id: "amount-sent", coverage: "best_effort", pattern: String.raw`${AMOUNT}\s+(?:sent to|received from|paid to|transferred to)\b` },
+  // Seen on a real phone and dropped there before these: a MoMo loan paid in, a wallet pull, a merchant's receipt.
+  { id: "loan-paid-in", coverage: "tested", pattern: String.raw`\bLoan of ${AMOUNT}\s+was paid into\b` },
+  { id: "sent-to-your-account", coverage: "tested", pattern: String.raw`\bhas sent ${AMOUNT}\s+to your account\b` },
+  { id: "your-payment-received", coverage: "tested", pattern: String.raw`\bYour payment of ${AMOUNT}\s+has been (?:received|completed|successful)\b` },
 ];
 
 /** One-time codes, PINs and passwords. Such a text never leaves the phone, whatever else it says. */

@@ -109,8 +109,15 @@ describe("the built Shortcut", () => {
     const params = built().WFWorkflowActions.map((item) => item.WFWorkflowActionParameters);
     expect(params.filter((item) => "WFMatchTextPattern" in item).map((item) => item.WFMatchTextPattern)).toEqual(["^alf_[A-Za-z0-9_-]{20,64}$", "^alfred-link", "^alfred-link", "\\blinked\\b", "\\S", committed.credential, committed.payment]);
     expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
-    const [link, text, ping] = params.filter((item) => "WFURL" in item);
-    for (const post of [link, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
+    const [link, skippedCode, skippedOther, text, ping] = params.filter((item) => "WFURL" in item);
+    for (const post of [link, skippedCode, skippedOther, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
+    // A text kept on the phone: only why goes to Alfred, never the text.
+    expect(headers(skippedCode)).toMatch(/x-alfred-skipped.*"string":"credential"/);
+    expect(headers(skippedOther)).toMatch(/x-alfred-skipped.*"string":"not_payment"/);
+    for (const skipped of [skippedCode, skippedOther]) {
+      expect(skipped).not.toHaveProperty("WFHTTPBodyType");
+      expect(skipped).not.toHaveProperty("WFJSONValues");
+    }
     expect(headers(link)).toContain("x-alfred-link");
     expect(link).not.toHaveProperty("WFHTTPBodyType");
     expect(text).toMatchObject({ WFHTTPBodyType: "JSON" });
@@ -125,11 +132,11 @@ describe("the built Shortcut", () => {
     const actions = built().WFWorkflowActions;
     const accountId = actions.find((item) => item.WFWorkflowActionParameters.WFDictionaryKey === "account")!.WFWorkflowActionParameters.UUID as string;
     const posts = actions.map((item) => item.WFWorkflowActionParameters).filter((item) => "WFURL" in item);
-    expect(posts).toHaveLength(3);
+    expect(posts).toHaveLength(5);
     for (const post of posts) {
       expect(headers(post)).toContain("x-alfred-account");
       expect(headers(post)).toContain(accountId);
-      expect(headers(post)).toMatch(/x-alfred-shortcut.*"string":"2"/);
+      expect(headers(post)).toMatch(/x-alfred-shortcut.*"string":"3"/);
     }
   });
 
