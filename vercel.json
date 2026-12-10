@@ -2,12 +2,6 @@
   "regions": [
     "dub1"
   ],
-  "crons": [
-    {
-      "path": "/api/cron/reminders",
-      "schedule": "0 8 * * *"
-    }
-  ],
   "git": {
     "deploymentEnabled": {
       "staging": false
