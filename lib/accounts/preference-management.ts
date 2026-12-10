@@ -19,6 +19,8 @@ import { minuteFits } from "@/lib/reminders/slot-range";
 
 const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4:59 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
 
+export const CURRENCY_CHANGE_NOTE = "Your payments, budgets, goals, bills and loans will be converted at today's rate.";
+
 export type { PreferenceAction, PreferencePending } from "./preference-management-schema";
 export type PreferenceManagementStore = {
   readProfile(ownerId: string): Promise<ProfilePreferenceSnapshot>;
@@ -179,7 +181,7 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
     let note = "";
     if (action.type === "update_profile_settings") {
       payload = { ...action, expected: await store.readProfile(ownerId), originUpdateId: String(ctx.updateId) };
-      if (action.changes.currency) note = "Your payments, budgets, goals, bills and loans will be converted at today's rate.";
+      if (action.changes.currency) note = CURRENCY_CHANGE_NOTE;
       if (action.changes.timezone) note += `${note ? " " : ""}Existing check-in times will use the new timezone.`;
     } else if (action.type === "update_reminder_settings") {
       const changes: Partial<ReminderPreferences> = { ...action.changes };
