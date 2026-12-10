@@ -10,6 +10,7 @@ import { MessageRow } from '@/components/chat/message-row';
 import { CardAnswers, Choices, LiveStep } from '@/components/chat/turn-extras';
 import { Spacing } from '@/constants/theme';
 import { cardAnswers, loadHistory, mergeThread, newClientId, sendTurn, type ChatChoice, type ChatMessage, type TurnBody } from '@/lib/chat';
+import { useMarkOverviewStale } from '@/lib/overview';
 import { usePalette } from '@/lib/use-palette';
 
 const MAX_CHARS = 2000;
@@ -17,6 +18,7 @@ const MAX_CHARS = 2000;
 /** Chat with Alfred: the home tab. Replies stream their steps in while Alfred works. */
 export default function ChatScreen() {
   const palette = usePalette();
+  const markOverviewStale = useMarkOverviewStale();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [choices, setChoices] = useState<ChatChoice[][]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +68,7 @@ export default function ChatScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const turn = await sendTurn(body, setStep);
+      if (turn.ledgerChanged) markOverviewStale();
       const answered = 'actionId' in body ? body.actionId : turn.settledActionId;
       setMessages((current) =>
         mergeThread(

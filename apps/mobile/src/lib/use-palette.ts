@@ -1,8 +1,12 @@
 import { useColorScheme } from 'react-native';
 
-import { Colors, type Palette } from '@/constants/theme';
+import { Colors, Tones, type Palette } from '@/constants/theme';
 
 /** The light or dark palette, following the phone's appearance setting. */
 export function usePalette(): Palette {
   return Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+}
+
+export function useTones(): (typeof Tones)['light' | 'dark'] {
+  return Tones[useColorScheme() === 'dark' ? 'dark' : 'light'];
 }
