@@ -19,10 +19,8 @@ import { usePalette } from '@/lib/use-palette';
 import { useEdit, write } from '@/lib/write';
 
 type Editing = { draft: PaymentDraft; made: string[] };
-/** The payment the sheet shows, and the edit to it while the form is open. */
 export type PaymentOpen = { row: ActivityRow; editing: Editing | null };
 
-/** Chips shown before "More". */
 const SHOWN = 6;
 const MAX_CATEGORY = 40;
 const KINDS = ['Spent', 'Received'] as const;
@@ -144,7 +142,6 @@ function PaymentDetail({ row, today, onEdit }: { row: ActivityRow; today: string
   );
 }
 
-/** The web's payment form: kind, amount, name, category, day and how it was paid. */
 function PaymentForm({ row, editing, overview, custom, onChange }: { row: LedgerRow; editing: Editing; overview: Overview; custom: CustomCategory[]; onChange: (editing: Editing) => void }) {
   const palette = usePalette();
   const [more, setMore] = useState(false);

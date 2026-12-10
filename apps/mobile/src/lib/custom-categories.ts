@@ -16,7 +16,6 @@ async function readCategories(): Promise<Exclude<CategoriesLoad, { status: 'load
   }
 }
 
-/** The person's own categories, read when the screen or form that needs them opens, or, `later`, at the first reload. */
 export function useCustomCategories({ later = false } = {}) {
   const [load, setLoad] = useState<CategoriesLoad>({ status: 'loading' });
   const reload = useCallback(() => {

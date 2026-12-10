@@ -119,7 +119,6 @@ export function TrackedRow({ item, currency }: { item: Tracked; currency: string
   );
 }
 
-/** `offer` adds what each tracked category offers under it, where limits can be set. */
 export function BudgetList({ budgets, tracked, currency, onOpen, offer }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void; offer?: (item: Tracked) => ReactNode }) {
   return (
     <Card>

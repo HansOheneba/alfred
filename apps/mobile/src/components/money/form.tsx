@@ -27,7 +27,6 @@ export function Problem({ text }: { text: string }) {
   );
 }
 
-/** The amount, large, after the currency, with the decimal keypad. */
 export function AmountInput({ currency, value, onChange, label, autoFocus = false }: { currency: string; value: string; onChange: (value: string) => void; label: string; autoFocus?: boolean }) {
   const palette = usePalette();
   return (
@@ -62,7 +61,6 @@ export function TextField({ value, onChange, label, maxLength }: { value: string
   );
 }
 
-/** A wrap of choices, one picked; categories show their tile. */
 export function Chips({ items, picked, onPick, kind, extra }: { items: readonly string[]; picked: string; onPick: (item: string) => void; kind?: 'expense' | 'income'; extra?: ReactNode }) {
   const palette = usePalette();
   return (
@@ -96,7 +94,6 @@ export function ChipButton({ title, icon, onPress }: { title: string; icon: 'plu
   );
 }
 
-/** A row in a list of choices, with a checkmark on the one picked. */
 export function CheckRow({ label, detail, lead, on, onPress, disabled = false }: { label: string; detail?: string; lead?: string | null; on: boolean; onPress: () => void; disabled?: boolean }) {
   const palette = usePalette();
   return (
@@ -118,7 +115,6 @@ const dateOf = (ymd: string) => new Date(Number(ymd.slice(0, 4)), Number(ymd.sli
 const ymdOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const clockDate = (minute: number) => new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60);
 
-/** The system's compact date picker, for a "YYYY-MM-DD" date up to `latest`. */
 export function DateField({ value, latest, onChange, label }: { value: string; latest: string; onChange: (value: string) => void; label: string }) {
   const palette = usePalette();
   const dark = useColorScheme() === 'dark';
@@ -136,7 +132,6 @@ export function DateField({ value, latest, onChange, label }: { value: string; l
   );
 }
 
-/** The system's compact time picker, for minutes after midnight within `range`. */
 export function TimeField({ minute, range, onChange, disabled }: { minute: number; range: { from: number; to: number }; onChange: (minute: number) => void; disabled: boolean }) {
   const palette = usePalette();
   const dark = useColorScheme() === 'dark';

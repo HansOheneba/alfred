@@ -20,9 +20,7 @@ import { failed, succeeded, useEdit, write, type WriteResult } from '@/lib/write
 
 const monthOnly = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
 
-/** A limit being set: for a budget they have, from an offer, or a new one with its category still to pick. */
 type BudgetForm = { category: string; amount: string; pick: boolean; quickFrom: number };
-/** The budget sheet shows a budget, or the form, which for an existing budget goes back to it on Cancel. */
 type BudgetOpen = { budget: Budget; form: null } | { budget: Budget | null; form: BudgetForm };
 
 const newForm = (): BudgetForm => ({ category: '', amount: '', pick: true, quickFrom: 0 });
@@ -73,7 +71,6 @@ function Month({ overview }: { overview: Overview }) {
   );
 }
 
-/** A new month starts empty; one tap carries last month's budgets over. */
 function CopyBudgets({ from, month }: { from: Budget[]; month: string }) {
   const changed = useOverviewChanged();
   const { edit, run } = useEdit();
@@ -95,7 +92,6 @@ function CopyBudgets({ from, month }: { from: Budget[]; month: string }) {
 
 type OfferState = { status: 'shown' } | { status: 'setting' } | { status: 'failed'; text: string } | { status: 'hidden' };
 
-/** "You spend about … a month on Food. Make that your budget?" with Set it, Change and Not now. */
 function Offer({ item, offerMinor, currency, month, onChange }: { item: Tracked; offerMinor: number; currency: string; month: string; onChange: (form: BudgetForm) => void }) {
   const palette = usePalette();
   const changed = useOverviewChanged();
@@ -230,7 +226,6 @@ function BudgetSheet({ sheet, overview, month, taken }: { sheet: SheetHandle<Bud
   );
 }
 
-/** The category, when it's still to pick, the amount each month, and four round amounts to start from. */
 function LimitForm({ form, currency, choices, onOpen, onChange }: { form: BudgetForm; currency: string; choices: string[]; onOpen: () => void; onChange: (form: BudgetForm) => void }) {
   const palette = usePalette();
   useEffect(() => {

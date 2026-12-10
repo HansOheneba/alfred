@@ -37,7 +37,6 @@ async function readSettings(): Promise<Exclude<Load, { status: 'loading' }>> {
 
 const openWebSettings = () => void Linking.openURL(`${API_URL}/settings`).catch(() => undefined);
 
-/** One change at a time: shown as made while it saves, and put back if it doesn't. */
 type Change = { kind: 'patch'; patch: SettingsPatch } | { kind: 'switch'; key: SwitchKey; on: boolean };
 type Saving = { status: 'editing' } | { status: 'saving'; change: Change } | { status: 'failed'; text: string };
 
@@ -114,7 +113,6 @@ function Details({ settings, onSaved }: { settings: AppSettings; onSaved: (setti
   const shown = saving.status === 'saving' ? applyChange(settings, saving.change) : settings;
   const busy = saving.status === 'saving';
 
-  // PATCH /api/settings answers with every setting; the switches' route answers only the one it changed.
   const send = async (change: Change): Promise<WriteResult<{ settings: AppSettings }>> => {
     if (change.kind === 'patch') return write('/api/settings', 'PATCH', change.patch, 'Couldn’t save');
     const result = await write('/api/settings/reminders', 'POST', { [change.key]: change.on }, 'Couldn’t save');
@@ -245,7 +243,6 @@ function Details({ settings, onSaved }: { settings: AppSettings; onSaved: (setti
   );
 }
 
-/** A check-in's time with the system picker; the save waits until the picker has settled. */
 function TimeRow({ label, time, range, disabled, onPick }: { label: string; time: string; range: { from: number; to: number }; disabled: boolean; onPick: (time: string) => void }) {
   const palette = usePalette();
   const [draft, setDraft] = useState<number | null>(null);
@@ -324,7 +321,6 @@ function CurrencySheet({ open, current, saving, onPick, onClose, onDismissed }: 
   );
 }
 
-/** Built-in categories, their own, adding one, and removing one of theirs with somewhere for its payments to go. */
 function CategoriesSheet({ open, onClose, onDismissed }: { open: boolean; onClose: () => void; onDismissed: () => void }) {
   const palette = usePalette();
   const changed = useOverviewChanged();
@@ -457,7 +453,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A settings row: read-only, opening a screen here, or opening Alfred on the web. */
 function Row({ label, value, onPress, external = false }: { label: string; value?: string; onPress?: () => void; external?: boolean }) {
   const palette = usePalette();
   const content = (

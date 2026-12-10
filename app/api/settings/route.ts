@@ -28,7 +28,6 @@ const settingsBody = z.object({
   eveningTime: z.string(),
 });
 
-/** What the iPhone app changes, one or a few at a time. Everything left out keeps its saved value. */
 const settingsPatch = settingsBody
   .pick({ preferredName: true, currency: true, morningEnabled: true, commuteEnabled: true, eveningEnabled: true, morningTime: true, commuteTime: true, eveningTime: true })
   .partial()

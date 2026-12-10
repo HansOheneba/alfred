@@ -7,7 +7,6 @@ export function plain(minor: number): string {
   return `${grouped(Math.floor(cents / 100))}.${String(cents % 100).padStart(2, '0')}`;
 }
 
-/** A typed amount in minor units: "1,250.5" is 125050. NaN when it isn't a number. */
 export const typedMinor = (amount: string) => Math.round(Number(amount.replace(/,/g, '')) * 100);
 
 export function signed(sign: '+' | '−', shown: string): string {

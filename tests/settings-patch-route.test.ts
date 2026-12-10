@@ -16,7 +16,6 @@ import { PATCH } from "@/app/api/settings/route";
 const OWNER = "00000000-0000-4000-8000-0000000000e5";
 const MORNING_RULE = "Morning is before noon, afternoon is 12 to 4 PM, and evening is after 5 PM.";
 
-/** One synthetic person's saved settings, changed by the route's own update queries. */
 let row: Record<string, unknown>;
 const updates = () => mocks.query.mock.calls.filter(([, sql]) => /^\s*update/.test(String(sql)));
 const patch = (value: unknown) =>

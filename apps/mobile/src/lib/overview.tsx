@@ -66,7 +66,6 @@ export function OverviewProvider({ children }: { children: ReactNode }) {
   const markStale = useCallback(() => {
     stale.current = true;
   }, []);
-  // A read already running may have started before the change, so the fresh read waits for it.
   const changed = useCallback(async () => {
     await running.current;
     await read(false);
@@ -96,7 +95,6 @@ export function useMarkOverviewStale(): () => void {
   return useOverviewStore().markStale;
 }
 
-/** After the app saves a change: reads the overview again, so every tab shows it. */
 export function useOverviewChanged(): () => Promise<void> {
   return useOverviewStore().changed;
 }

@@ -11,7 +11,6 @@ export function useSheet<T>() {
     item: sheet?.item ?? null,
     open: sheet?.open ?? false,
     show: (item: T) => setSheet({ item, open: true }),
-    /** Changes what an open sheet shows; a sheet closed meanwhile stays closed. */
     update: (item: T) => setSheet((current) => (current ? { ...current, item } : null)),
     close: () => setSheet((current) => (current ? { ...current, open: false } : null)),
     dismissed: () => setSheet(null),
@@ -22,7 +21,6 @@ export type SheetHandle<T> = ReturnType<typeof useSheet<T>>;
 
 export type SheetAction = { title: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 
-/** A page sheet with a title, Done on the right, or Cancel and Save while a form is open. */
 export function Sheet({ open, title, onClose, onDismissed, leading, trailing, children }: {
   open: boolean;
   title: string;

@@ -19,7 +19,6 @@ import { minuteFits } from "@/lib/reminders/slot-range";
 
 const SLOT_HOURS = { morning: "The morning check-in can be any time before noon.", commute: "The afternoon check-in can be from 12 PM to 4:59 PM.", evening: "The evening check-in can be from 5 PM to 11:59 PM." } as const;
 
-/** What a currency change does, said before it's made, in chat and in the iPhone app's Settings. */
 export const CURRENCY_CHANGE_NOTE = "Your payments, budgets, goals, bills and loans will be converted at today's rate.";
 
 export type { PreferenceAction, PreferencePending } from "./preference-management-schema";
