@@ -110,13 +110,6 @@ export async function listRawTransactions(settings:SupabaseSettings,userId:strin
 }
 
 export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceStore {
-  async function categoriesReady(): Promise<boolean> {
-    return (await query<{ ready: boolean }>(settings, "select to_regclass('public.custom_categories') is not null as ready"))[0]?.ready === true;
-  }
-  async function categoryStyleReady(): Promise<boolean> {
-    return (await query<{ ready: boolean }>(settings,
-      "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='custom_categories' and column_name='tone') as ready"))[0]?.ready === true;
-  }
   async function readReporting(userId:string) {
     const { loadAccountingReadModel }=await import("@/lib/finance/accounting/persisted-store");
     const accounting=await loadAccountingReadModel(settings,userId);
@@ -299,15 +292,12 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
     },
 
     async listCategories(userId) {
-      if (!await categoriesReady()) return [];
-      const style = await categoryStyleReady() ? ", icon, tone" : "";
       return (await query<CategoryRow>(settings,
-        `select id, category_id, owner_id::text, name, type, created_at${style} from public.custom_categories where owner_id=$1::uuid order by id`,
+        `select id, category_id, owner_id::text, name, type, created_at, icon, tone from public.custom_categories where owner_id=$1::uuid order by id`,
         [userId])).map(categoryFrom);
     },
 
     async removeCategory(userId, categoryId, moveTo, now) {
-      if (!await categoriesReady()) return null;
       const rows = await query<{ moved: string }>(settings, `with gone as (
           delete from public.custom_categories where owner_id=$1::uuid and category_id=$2 returning name, type
         ), moved as (
@@ -331,21 +321,14 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       const validated = validateCategoryName(row.name, row.type);
       if (!validated.ok) throw new DatabaseError(validated.message);
       if (budget && !validCategoryBudget(row, validated.name, budget)) throw new AuthError("The category budget is invalid. Nothing was changed.");
-      if (!await categoriesReady()) throw new DatabaseError("Custom categories are not ready. Nothing was changed.");
-      const values: unknown[] = [row.categoryId, row.userId, validated.name, row.type, row.createdAt];
-      const styled = (isCategoryIcon(row.icon) || isCategoryTone(row.tone)) && await categoryStyleReady();
-      const categorySql = styled ? `with saved_category as (
+      const values: unknown[] = [row.categoryId, row.userId, validated.name, row.type, row.createdAt,
+        isCategoryIcon(row.icon) ? row.icon : null, isCategoryTone(row.tone) ? row.tone : null];
+      const categorySql = `with saved_category as (
         insert into public.custom_categories as existing (category_id,owner_id,name,type,created_at,icon,tone)
         values ($1,$2::uuid,$3,$4,$5,$6,$7)
         on conflict (owner_id,type,lower(name)) do update set name=existing.name
         returning id,category_id,owner_id::text,name,type,created_at,icon,tone
-      )` : `with saved_category as (
-        insert into public.custom_categories as existing (category_id,owner_id,name,type,created_at)
-        values ($1,$2::uuid,$3,$4,$5)
-        on conflict (owner_id,type,lower(name)) do update set name=existing.name
-        returning id,category_id,owner_id::text,name,type,created_at
       )`;
-      if (styled) values.push(isCategoryIcon(row.icon) ? row.icon : null, isCategoryTone(row.tone) ? row.tone : null);
       let sql = `${categorySql} select * from saved_category`;
       if (budget) {
         const at = values.length;
