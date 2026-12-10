@@ -3,17 +3,16 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Card, CategoryTile, EmptyCard, PaymentRow } from '@/components/money/parts';
+import { Card, EmptyCard, PaymentRow } from '@/components/money/parts';
+import { PaymentSheet, type PaymentOpen } from '@/components/money/payment-sheet';
 import { MoneyScroll, Screen, Title } from '@/components/money/screen';
-import { Sheet, useSheet } from '@/components/money/sheet';
+import { useSheet } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
 import { useActivityPages } from '@/lib/transaction-pages';
-import { categoryLook } from '@/lib/category-look';
-import { dayName } from '@/lib/money';
 import { useOverview } from '@/lib/overview';
 import {
-  ACTIVITY_SHOWS, activityDays, activityMonth, isPlainQuery, rowAmount, rowDetail, rowSubtitle, rowTitle,
-  type ActivityDay, type ActivityRow, type ActivityShow, type Overview,
+  ACTIVITY_SHOWS, activityDays, activityMonth, isPlainQuery, rowSubtitle,
+  type ActivityDay, type ActivityShow, type Overview,
 } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -48,7 +47,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
   const search = useDebounced(text, SEARCH_WAIT_MS);
   const query = { show, search };
   const { listing, more, retry } = useActivityPages(overview.firstPage, query, () => void refresh());
-  const sheet = useSheet<ActivityRow>();
+  const sheet = useSheet<PaymentOpen>();
 
   const clear = () => {
     setShow('all');
@@ -154,7 +153,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
               index === section.data.length - 1 && styles.cellLast,
             ]}>
             {index ? <View style={[styles.rowLine, { backgroundColor: palette.line }]} /> : null}
-            <PaymentRow row={item} subtitle={rowSubtitle(item)} onPress={() => sheet.show(item)} />
+            <PaymentRow row={item} subtitle={rowSubtitle(item)} onPress={() => sheet.show({ row: item, editing: null })} />
           </View>
         )}
         onEndReached={() => {
@@ -163,9 +162,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         onEndReachedThreshold={0.6}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={palette.muted} />}
       />
-      <Sheet open={sheet.open} title={sheet.item?.type === 'transfer' ? 'Transfer' : 'Payment'} onClose={sheet.close} onDismissed={sheet.dismissed}>
-        {sheet.item ? <PaymentDetail row={sheet.item} today={overview.today} /> : null}
-      </Sheet>
+      <PaymentSheet sheet={sheet} overview={overview} />
     </Screen>
   );
 }
@@ -180,33 +177,6 @@ function DayHeader({ day }: { day: ActivityDay }) {
       {day.shortDate ? <Text style={[styles.dayNote, { color: palette.muted }]}>{day.shortDate}</Text> : null}
       <Text style={[styles.dayNet, { color: palette.muted }]}>{day.net}</Text>
     </View>
-  );
-}
-
-function PaymentDetail({ row, today }: { row: ActivityRow; today: string }) {
-  const palette = usePalette();
-  const amount = rowAmount(row);
-  const color = { in: palette.income, out: palette.outgoing, moved: palette.transfer, aside: palette.ink }[amount.tone];
-  return (
-    <>
-      <View style={styles.detailHero}>
-        <CategoryTile look={categoryLook(row.category, row.type)} size={64} />
-        <Text style={[styles.detailTitle, { color: palette.ink }]}>{rowTitle(row)}</Text>
-        <Text style={[styles.detailAmount, { color }]}>{amount.text}</Text>
-        {amount.tone === 'aside' ? <Text style={[styles.dayNote, { color: palette.muted }]}>Not spending</Text> : null}
-        <Text style={[styles.dayNote, { color: palette.muted }]}>{dayName(row.date, today)}</Text>
-      </View>
-      <Card>
-        {rowDetail(row, today).map(([label, value], index) => (
-          <View key={label} style={[styles.line, index > 0 && { borderTopColor: palette.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <Text style={[styles.lineLabel, { color: palette.muted }]}>{label}</Text>
-            <Text style={[styles.lineValue, { color: palette.ink }]} selectable>
-              {value}
-            </Text>
-          </View>
-        ))}
-      </Card>
-    </>
   );
 }
 
@@ -235,10 +205,4 @@ const styles = StyleSheet.create({
   cellFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   cellLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   rowLine: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
-  detailHero: { alignItems: 'center', gap: 6, paddingTop: Spacing.two },
-  detailTitle: { fontSize: 22, fontWeight: '600', textAlign: 'center', marginTop: Spacing.two },
-  detailAmount: { fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: 14 },
-  lineLabel: { fontSize: 15 },
-  lineValue: { flex: 1, fontSize: 15, textAlign: 'right' },
 });

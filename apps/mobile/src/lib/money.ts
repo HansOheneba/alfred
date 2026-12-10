@@ -7,6 +7,8 @@ export function plain(minor: number): string {
   return `${grouped(Math.floor(cents / 100))}.${String(cents % 100).padStart(2, '0')}`;
 }
 
+export const typedMinor = (amount: string) => Math.round(Number(amount.replace(/,/g, '')) * 100);
+
 export function signed(sign: '+' | '−', shown: string): string {
   return /[1-9]/.test(shown) ? `${sign}${shown}` : shown;
 }

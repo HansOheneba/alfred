@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(),
   allow: vi.fn(),
 }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: mocks.user }));
 vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: async () => null }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }), getDatabaseSettings: () => ({}) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
@@ -52,6 +52,25 @@ describe("POST /api/settings/reminders", () => {
     expect((await postReminders(post("/api/settings/reminders", { budgetAlerts: false }, "https://elsewhere.example"))).status).toBe(403);
     mocks.user.mockResolvedValue(null);
     expect((await postReminders(post("/api/settings/reminders", { budgetAlerts: false }))).status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  const fromApp = (value: unknown, authorization = "Bearer fictional.app.token") =>
+    new Request("https://alfred.example/api/settings/reminders", { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify(value) });
+
+  it("takes a switch from the iPhone app, which signs in with its token and sends no Origin", async () => {
+    mocks.query.mockResolvedValue([]);
+    const response = await postReminders(fromApp({ newsEmails: false }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, newsEmails: false });
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("news"), expect.arrayContaining([user.id, false]));
+  });
+
+  it("still refuses a cookie request with no Origin, or one whose Authorization isn't a Bearer token", async () => {
+    const noOrigin = new Request("https://alfred.example/api/settings/reminders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ budgetAlerts: false }) });
+    expect((await postReminders(noOrigin)).status).toBe(403);
+    expect((await postReminders(fromApp({ budgetAlerts: false }, "Basic fictional"))).status).toBe(403);
+    expect(mocks.user).not.toHaveBeenCalled();
     expect(mocks.query).not.toHaveBeenCalled();
   });
 });

@@ -13,7 +13,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, { backgroundColor: palette.bg, borderColor: palette.line }, style]}>{children}</View>;
 }
 
-export function SectionHead({ title, note }: { title: string; note?: string }) {
+export function SectionHead({ title, note, action }: { title: string; note?: string; action?: { title: string; onPress: () => void } }) {
   const palette = usePalette();
   return (
     <View style={styles.sectionHead}>
@@ -21,6 +21,11 @@ export function SectionHead({ title, note }: { title: string; note?: string }) {
         {title}
       </Text>
       {note ? <Text style={[styles.note, { color: palette.muted }]}>{note}</Text> : null}
+      {action ? (
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={action.onPress} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
+          <Text style={[styles.headAction, { color: palette.accent }]}>{action.title}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -114,7 +119,7 @@ export function TrackedRow({ item, currency }: { item: Tracked; currency: string
   );
 }
 
-export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void }) {
+export function BudgetList({ budgets, tracked, currency, onOpen, offer }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void; offer?: (item: Tracked) => ReactNode }) {
   return (
     <Card>
       {budgets.map((budget, index) => (
@@ -127,6 +132,7 @@ export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Bu
         <View key={`tracked-${item.category}`}>
           {index || budgets.length ? <RowLine inset={Spacing.three} /> : null}
           <TrackedRow item={item} currency={currency} />
+          {offer?.(item)}
         </View>
       ))}
     </Card>
@@ -178,6 +184,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: Spacing.two },
   sectionTitle: { fontSize: 20, fontWeight: '600' },
   note: { fontSize: 14 },
+  headAction: { fontSize: 16, fontWeight: '500' },
   tile: { alignItems: 'center', justifyContent: 'center' },
   payment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing.three, paddingVertical: 12 },
   what: { flex: 1, gap: 2 },
