@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Claude Code worktrees hold full copies of the project.
     ".claude/**",
+    // The native app has its own lint, types and packages.
+    "apps/**",
   ]),
 ]);
 
