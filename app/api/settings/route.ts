@@ -1,10 +1,15 @@
+import { connection } from "next/server";
 import { z } from "zod";
 
 import { loadAccountSettings, openAccount, saveAccountSettings, type AccountSettings } from "@/lib/accounts/settings-store";
 import { NOT_INVITED } from "@/lib/auth/invites";
+import { loadNewsEmails } from "@/lib/email/news";
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
+import { loadMilestonesOn } from "@/lib/milestones/store";
+import { loadBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { getAuthUser } from "@/lib/supabase/session";
+import { appSettings } from "@/lib/web/app-settings";
 
 const settingsBody = z.object({
   preferredName: z.string().trim().max(80),
@@ -21,6 +26,30 @@ const settingsBody = z.object({
   commuteTime: z.string(),
   eveningTime: z.string(),
 });
+
+const readHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+
+/** The iPhone app's Settings tab: profile, money and notification choices, as the web Settings page loads them. */
+export async function GET(): Promise<Response> {
+  await connection();
+  const user = await getAuthUser();
+  if (!user) return Response.json({ ok: false, text: "Sign in first." }, { status: 401, headers: readHeaders });
+  try {
+    const database = getStudioSettings().supabase;
+    if ((await openAccount(database, user)) === "not_invited") return Response.json({ ok: false, text: NOT_INVITED }, { status: 403, headers: readHeaders });
+    // As on the web page, the switches fall back to on rather than stop Settings opening.
+    const [account, budgetAlerts, newsEmails, milestones] = await Promise.all([
+      loadAccountSettings(database, user.id),
+      loadBudgetAlerts(database, user.id).catch(() => true),
+      loadNewsEmails(database, user.id).catch(() => true),
+      loadMilestonesOn(database, user.id).catch(() => true),
+    ]);
+    return Response.json({ ok: true, ownerId: user.id, settings: appSettings(account, user, { budgetAlerts, newsEmails, milestones }) }, { headers: readHeaders });
+  } catch (error) {
+    logError("settings_read", error);
+    return Response.json({ ok: false, text: "Settings could not be loaded. Please try again." }, { status: 503, headers: readHeaders });
+  }
+}
 
 export async function POST(request: Request): Promise<Response> {
   const user = await getAuthUser();
