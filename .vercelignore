@@ -1,0 +1,2 @@
+# The native app (apps/mobile) ships through EAS, not Vercel.
+apps/
