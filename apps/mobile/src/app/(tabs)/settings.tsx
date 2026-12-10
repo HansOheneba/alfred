@@ -25,9 +25,8 @@ async function readSettings(): Promise<Exclude<Load, { status: 'loading' }>> {
   }
 }
 
-/** The web's pages for what the app can't do yet: the data download, and What's new and Help in web Settings. */
-const WEB = { download: '/api/account/export', settings: '/settings' } as const;
-const openWeb = (path: string) => void Linking.openURL(`${API_URL}${path}`).catch(() => undefined);
+/** Web Settings, for what the app can't do yet: the data download, What's new, and Help. Its export needs a web sign-in, so the page guides it. */
+const openWebSettings = () => void Linking.openURL(`${API_URL}/settings`).catch(() => undefined);
 const onOff = (on: boolean) => (on ? 'On' : 'Off');
 
 /** Who is signed in, their money and notification choices (read-only for now), their data, and signing out. */
@@ -71,11 +70,11 @@ export default function SettingsScreen() {
           <Details settings={load.settings} />
         )}
         <Group title="Your data">
-          <Row label="Download my data" onPress={() => openWeb(WEB.download)} external />
+          <Row label="Download my data" onPress={openWebSettings} external />
           <RowLine inset={Spacing.three} />
-          <Row label="What’s new" onPress={() => openWeb(WEB.settings)} external />
+          <Row label="What’s new" onPress={openWebSettings} external />
           <RowLine inset={Spacing.three} />
-          <Row label="Help and feedback" onPress={() => openWeb(WEB.settings)} external />
+          <Row label="Help and feedback" onPress={openWebSettings} external />
         </Group>
         <Button title="Sign out" kind="danger" onPress={confirmSignOut} />
       </ScrollView>
