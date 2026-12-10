@@ -103,8 +103,7 @@ export function notificationPayload(kind: PushKind, targetId?: string, details?:
     web_push: 8030,
     kind,
     ...(target ? { targetId: target } : {}),
-    ...(payment && !payment.activity ? { payment } : {}),
-    ...(payment?.activity ? { cardActivity: payment } : {}),
+    ...(payment ? { payment } : {}),
     ...(message ? { message } : {}),
     notification: { title: selected.title, body: message?.text ?? (payment ? paymentPushBody(payment) : selected.body), navigate: DASHBOARD_URL + path, silent: false, ...(message ? { tag: `alfred-message-${message.id}` } : {}) },
   };

@@ -85,8 +85,7 @@ describe("private Web Push transport", () => {
     expect(paymentPushBody({amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'})).toBe('Card hold · GH₵500.01. Open Alfred to chat.');
     expect(paymentPushBody({amount:'500.01',currency:'GHS',direction:'out',activity:'hold_settle'})).toBe('Card settlement alert · GH₵500.01. Open Alfred to review.');
     const holdPreview=notificationPayload('payment','11111111-1111-4111-8111-111111111111',{amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'});
-    expect(holdPreview.cardActivity).toEqual({amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'});
-    expect(holdPreview.payment).toBeUndefined();
+    expect(holdPreview.payment).toEqual({amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'});
     expect(holdPreview.notification.body).toBe('Card hold · GH₵500.01. Open Alfred to chat.');
     expect(holdPreview.notification.navigate).toBe('https://app.alfred.designtechie.com/chat?payment='+id);
     expect(notificationPayload('payment',id,{amount:'1.00',currency:'GHS',direction:'in',ask:{account:'MoMo'}}).notification.navigate).toBe('https://app.alfred.designtechie.com/chat?payment='+id);
@@ -155,7 +154,7 @@ describe("notification-only service worker",()=>{
     const worker={location:{origin:'https://alfred.hansopoku.com'},registration:{showNotification:async(title:string,options:typeof shown[number]['options'])=>{shown.push({title,options});}},clients:{matchAll:async()=>[],openWindow:async(url:string)=>{opened.push(url);}},addEventListener:(name:string,fn:(event:unknown)=>void)=>handlers.set(name,fn)};
     vm.runInNewContext(source,{self:worker,URL,Object,setTimeout,clearTimeout});
     const first='11111111-1111-4111-8111-111111111111',second='22222222-2222-4222-8222-222222222222';
-    for(const targetId of [first,second,first]){handlers.get('push')!({data:{json:()=>({kind:'payment',targetId,notification:{navigate:'https://evil.invalid',body:'PRIVATE_FICTIONAL_DETAILS'}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;}
+    for(const targetId of [first,second,first]){handlers.get('push')!({data:{json:()=>({kind:'payment',targetId,notification:{navigate:'https://evil.invalid'}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;}
     expect(shown[0].options.tag).not.toBe(shown[1].options.tag);
     expect(shown[0].options.tag).toBe(shown[2].options.tag);
     expect(JSON.stringify(shown)).not.toMatch(/PRIVATE_FICTIONAL_DETAILS|evil/);
@@ -168,30 +167,32 @@ describe("notification-only service worker",()=>{
     handlers.get('notificationclick')!({notification:{close:()=>{},data:shown.at(-1)!.options.data},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
     expect(opened.at(-1)).toBe('https://alfred.hansopoku.com/settings');
   });
-  it('shows only validated structured financial previews and keeps legacy or malformed payloads discreet',async()=>{
+  it('shows the payment copy the server sends and stays discreet when it is missing or malformed',async()=>{
     const source=await readFile(new URL('../public/alfred-push-sw.js',import.meta.url),'utf8');
     const handlers=new Map<string,(event:unknown)=>void>();const shown:{body:string;data:unknown}[]=[];let done:Promise<unknown>|undefined;
     const worker={registration:{showNotification:async(_title:string,options:typeof shown[number])=>{shown.push(options);}},addEventListener:(name:string,fn:(event:unknown)=>void)=>handlers.set(name,fn)};
     vm.runInNewContext(source,{self:worker,URL,Object,setTimeout,clearTimeout});
     const targetId='11111111-1111-4111-8111-111111111111';
-    for(const payment of [
+    for(const details of [
       {amount:'0.5',currency:'GHS',direction:'in'},
       {amount:'12345.67',currency:'USD',direction:'out'},
       {amount:'1.00',currency:'GHS',direction:'in',transfer:{fromAccount:'Hubtel wallet',toAccount:'MTN MoMo'}},
       {amount:'1',currency:'GHS',direction:'out',transfer:{fromAccount:'bad\nSMS',toAccount:'MoMo'}},
       {amount:'500.01',currency:'GHS',direction:'out',activity:'card_hold'},
       {amount:'500.01',currency:'GHS',direction:'out',activity:'hold_settle'},
-    ]){
-      handlers.get('push')!({data:{json:()=>({kind:'payment',targetId,...('activity' in payment&&payment.activity?{cardActivity:payment}:{payment}),notification:{body:'UNTRUSTED_RAW_SMS',navigate:'https://evil.invalid'}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
-      expect(shown.at(-1)?.body).toBe(paymentPushBody(payment as Parameters<typeof paymentPushBody>[0]));
+    ] as const){
+      const payload=notificationPayload('payment',targetId,details);
+      handlers.get('push')!({data:{json:()=>payload},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
+      expect(shown.at(-1)?.body).toBe(payload.notification.body);
+      expect((shown.at(-1)?.data as {view?:string}).view).toBe(payload.notification.navigate.includes('/activity?')?'activity':undefined);
       expect(JSON.stringify(shown.at(-1)?.data)).not.toMatch(/amount|currency|Hubtel/);
     }
-    for(const payment of [undefined,{amount:'-1',currency:'GHS',direction:'in'},{amount:'1.001',currency:'GHS',direction:'in'},{amount:'1',currency:'GHS\nPRIVATE',direction:'in'},{amount:'1',currency:'GHS',direction:'out',activity:'raw SMS'},{amount:'1',currency:'GHS',direction:'in',activity:'card_hold'}]){
-      handlers.get('push')!({data:{json:()=>({kind:'payment',targetId,payment})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
+    for(const body of [undefined,'','x\nPRIVATE','x'.repeat(181),{text:'PRIVATE'}]){
+      handlers.get('push')!({data:{json:()=>({kind:'payment',targetId,notification:{body}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
       expect(shown.at(-1)?.body).toBe(notificationPayload('payment').notification.body);
     }
-    handlers.get('push')!({data:{json:()=>({kind:'test',targetId,payment:{amount:'1',currency:'GHS',direction:'in'}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
+    handlers.get('push')!({data:{json:()=>({kind:'test',targetId,notification:{body:'PRIVATE'}})},waitUntil:(p:Promise<unknown>)=>{done=p;}});await done;
     expect(shown.at(-1)?.body).toBe('This is a test notification from Alfred.');
-    expect(JSON.stringify(shown)).not.toMatch(/UNTRUSTED_RAW_SMS|evil|bad\\nSMS/);
+    expect(JSON.stringify(shown)).not.toMatch(/PRIVATE|bad\\nSMS/);
   });
 });

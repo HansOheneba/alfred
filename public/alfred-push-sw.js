@@ -22,28 +22,6 @@ function noticePath(kind, targetId, view) {
   const target = kind === 'payment' ? paymentTarget(targetId) : null;
   return target ? (view === 'activity' ? '/activity?payment=' : '/chat?payment=') + target : Object.hasOwn(notices, kind) ? notices[kind].path : '/chat';
 }
-function paymentBody(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      typeof value.amount !== 'string' || !/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(value.amount) || !/[1-9]/.test(value.amount) ||
-      typeof value.currency !== 'string' || !/^[A-Z]{3}$/.test(value.currency) || (value.direction !== 'in' && value.direction !== 'out')) return null;
-  const [whole, fraction = ''] = value.amount.split('.');
-  const amount = (value.currency === 'GHS' ? 'GH₵' : value.currency + ' ') + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + fraction.padEnd(2, '0');
-  if (value.activity !== undefined) {
-    if (!['card_hold', 'hold_settle'].includes(value.activity) || value.direction !== 'out' || value.transfer !== undefined) return null;
-    return value.activity === 'card_hold' ? 'Card hold · ' + amount + '. Open Alfred to chat.' : 'Card settlement alert · ' + amount + '. Open Alfred to review.';
-  }
-  const label = input => typeof input === 'string' && input.trim().length > 0 && input.trim().length <= 60 && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(input.trim()) ? input.trim() : null;
-  if (value.ask !== undefined) {
-    const account = value.ask && typeof value.ask === 'object' && !Array.isArray(value.ask) && value.transfer === undefined ? label(value.ask.account) : null;
-    return account ? (value.direction === 'in' ? 'Where did the ' + amount + ' in your ' + account + ' come from?' : 'Where did the ' + amount + ' from your ' + account + ' go?') : null;
-  }
-  if (value.transfer !== undefined) {
-    if (!value.transfer || typeof value.transfer !== 'object' || Array.isArray(value.transfer)) return null;
-    const from = label(value.transfer.fromAccount), to = label(value.transfer.toAccount);
-    return from && to ? 'Transfer · ' + amount + ' · ' + from + ' → ' + to + '.' : 'Transfer · ' + amount + ' between your accounts.';
-  }
-  return (value.direction === 'in' ? 'Money in · +' : 'Money out · −') + amount + '.';
-}
 async function clientResult(promise, fallback) {
   let timer;
   try {
@@ -90,14 +68,9 @@ self.addEventListener('push', event => {
     if (supplied.kind === 'payment') {
       targetId = paymentTarget(supplied.targetId);
       if (targetId) {
-        if (supplied.cardActivity !== undefined) {
-          const card = supplied.cardActivity;
-          if (supplied.payment === undefined && card && typeof card === 'object' && ['card_hold', 'hold_settle'].includes(card.activity)) payment = paymentBody(card);
-        } else {
-          payment = paymentBody(supplied.payment);
-          const value = supplied.payment;
-          logged = Boolean(payment) && value.ask === undefined && value.transfer === undefined && value.activity === undefined;
-        }
+        payment = plainText(supplied.notification?.body);
+        const value = supplied.payment;
+        logged = Boolean(payment) && Boolean(value) && typeof value === 'object' && value.ask === undefined && value.transfer === undefined && value.activity === undefined;
       }
     }
   } catch {}
