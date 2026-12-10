@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { OverviewProvider } from '@/lib/overview';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,15 +17,18 @@ function Routes() {
   }, [loading]);
 
   if (loading) return null;
+  // Keyed by who is signed in: signing out, or in as someone else, starts the money tabs empty.
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session}>
-        <Stack.Screen name="(tabs)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
-      </Stack.Protected>
-    </Stack>
+    <OverviewProvider key={session?.user.id ?? 'signed-out'}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+      </Stack>
+    </OverviewProvider>
   );
 }
 
