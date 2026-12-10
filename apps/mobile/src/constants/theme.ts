@@ -11,6 +11,13 @@ export const Colors = {
     muted: '#736d7d',
     accent: '#6941c6',
     accentSoft: '#f3effd',
+    income: '#286d59',
+    incomeTint: '#d9ede3',
+    outgoing: '#b3261e',
+    outgoingTint: '#f7dcd8',
+    transfer: '#2b5fb8',
+    danger: '#c8231a',
+    dangerSoft: '#fdecea',
   },
   dark: {
     bg: '#30302e',
@@ -20,9 +27,41 @@ export const Colors = {
     muted: '#b5b3ab',
     accent: '#b9a6f5',
     accentSoft: '#251d3d',
+    income: '#9ac9a8',
+    incomeTint: '#24452f',
+    outgoing: '#f28b82',
+    outgoingTint: '#4d2421',
+    transfer: '#8ab4f8',
+    danger: '#ff8a80',
+    dangerSoft: '#3a1c1a',
   },
 } as const;
 
 export type Palette = (typeof Colors)['light' | 'dark'];
 
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;
+
+export const Tones = {
+  light: {
+    groceries: { fg: '#d2621b', bg: '#fff0e3' },
+    transport: { fg: '#2f6bcb', bg: '#e7f0fd' },
+    eating: { fg: '#c2416f', bg: '#fdebf1' },
+    rent: { fg: '#4b57c2', bg: '#ecedfb' },
+    utilities: { fg: '#a87a06', bg: '#fff5d6' },
+    data: { fg: '#0f8584', bg: '#dff4f3' },
+    income: { fg: '#2b8452', bg: '#e4f3ea' },
+    invest: { fg: '#7254ca', bg: '#efeafc' },
+    other: { fg: '#6e6878', bg: '#f1f0f4' },
+  },
+  dark: {
+    groceries: { fg: '#f2a066', bg: '#2e1f12' },
+    transport: { fg: '#86b2f2', bg: '#132136' },
+    eating: { fg: '#f08db0', bg: '#33171f' },
+    rent: { fg: '#9ea6f2', bg: '#1c1e36' },
+    utilities: { fg: '#e8c25a', bg: '#2e2610' },
+    data: { fg: '#6fd3cf', bg: '#10292a' },
+    income: { fg: '#8fd1a8', bg: '#14261b' },
+    invest: { fg: '#b3a3ec', bg: '#221d33' },
+    other: { fg: '#a9a3b3', bg: '#1e1e22' },
+  },
+} as const;
