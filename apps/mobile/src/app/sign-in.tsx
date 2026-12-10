@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { OTP_LENGTH, OtpInput } from '@/components/otp-input';
 import { Spacing } from '@/constants/theme';
 import { requestSignInCode } from '@/lib/api';
 import { API_URL } from '@/lib/config';
@@ -20,6 +21,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * sends it, Supabase checks it) or a password. New accounts start on the web,
  * where the invite list lives.
  */
+// The fields hold their own text and React only reads it (no `value` prop): writing the
+// text back on every keystroke loses characters when they arrive quickly.
 export default function SignInScreen() {
   const palette = usePalette();
   const [step, setStep] = useState<Step>('email');
@@ -28,6 +31,8 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Each code sent gets fresh, empty boxes.
+  const [codeRound, setCodeRound] = useState(0);
   const [notice, setNotice] = useState('');
   const secondField = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -47,15 +52,17 @@ export default function SignInScreen() {
     setBusy(false);
     if (!result.ok) return fail(result.text);
     setCode('');
+    setCodeRound((round) => round + 1);
     setStep('code');
     setNotice(again ? 'A new code is on its way.' : `We sent a code to ${cleanEmail}.`);
     setTimeout(() => secondField.current?.focus(), 50);
   }
 
-  async function verifyCode() {
+  async function verifyCode(entered = code) {
+    if (busy) return;
     setBusy(true);
     setError('');
-    const { error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' });
+    const { error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token: entered, type: 'email' });
     setBusy(false);
     if (verifyError) return fail(verifyError.message);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -92,7 +99,6 @@ export default function SignInScreen() {
           <View style={styles.form}>
             <TextInput
               style={[field, step !== 'email' && { color: palette.muted }]}
-              value={email}
               onChangeText={setEmail}
               editable={step === 'email' && !busy}
               placeholder="Email"
@@ -109,19 +115,16 @@ export default function SignInScreen() {
             />
 
             {step === 'code' ? (
-              <TextInput
+              <OtpInput
+                key={codeRound}
                 ref={secondField}
-                style={[field, styles.code]}
-                value={code}
-                onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 8))}
-                placeholder="Code"
-                placeholderTextColor={palette.muted}
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
+                onChange={(next) => {
+                  setCode(next);
+                  if (error) setError('');
+                }}
+                onComplete={(next) => void verifyCode(next)}
                 editable={!busy}
-                onSubmitEditing={() => code.length >= 6 && verifyCode()}
-                accessibilityLabel="Sign-in code"
+                invalid={Boolean(error)}
               />
             ) : null}
 
@@ -129,7 +132,6 @@ export default function SignInScreen() {
               <TextInput
                 ref={secondField}
                 style={field}
-                value={password}
                 onChangeText={setPassword}
                 placeholder="Password"
                 placeholderTextColor={palette.muted}
@@ -157,7 +159,7 @@ export default function SignInScreen() {
             ) : null}
             {step === 'code' ? (
               <>
-                <Button title="Sign in" onPress={verifyCode} busy={busy} disabled={code.length < 6} />
+                <Button title="Sign in" onPress={() => void verifyCode()} busy={busy} disabled={code.length < OTP_LENGTH} />
                 <Button title="Send a new code" kind="plain" onPress={() => sendCode(true)} disabled={busy} />
                 <Button title="Use a different email" kind="plain" onPress={() => goTo('email')} disabled={busy} />
               </>
@@ -191,7 +193,6 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 16, lineHeight: 22 },
   form: { gap: Spacing.three, marginTop: Spacing.four },
   field: { minHeight: 50, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17 },
-  code: { fontSize: 22, letterSpacing: 6, fontVariant: ['tabular-nums'] },
   error: { color: '#d92d20', fontSize: 15, lineHeight: 20 },
   footer: { textAlign: 'center', fontSize: 15, marginTop: 'auto', paddingTop: Spacing.four },
 });
