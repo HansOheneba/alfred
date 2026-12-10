@@ -111,7 +111,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: palette.bg }]}>
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.screen, { backgroundColor: palette.bg }]}>
       <View style={[styles.header, { borderBottomColor: palette.line }]}>
         <Image source={require('@/assets/images/icon.png')} style={styles.avatar} accessibilityIgnoresInvertColors />
         <Text style={[styles.title, { color: palette.ink }]}>Alfred</Text>
