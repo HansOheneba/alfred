@@ -1,6 +1,6 @@
 import type { SupabaseSettings,UserProfile } from '@/lib/config';
 import { logError } from '@/lib/log';
-import { recoverIncomingPaymentMentions,settlePendingNotices } from './notices';
+import { recoverPaymentActivityMentions,settlePendingNotices } from './notices';
 import { createNotificationStore } from '@/lib/notifications/store';
 import { recoverPaymentNotifications,drainOwnerNotifications } from '@/lib/notifications/service';
 import { loadNotificationPreferences } from '@/lib/notifications/store';
@@ -11,7 +11,7 @@ export async function deliverBankAutomation(settings:SupabaseSettings,profile:Us
   const prefs=await loadNotificationPreferences(settings,profile.profileId).catch(()=>{logError('bank_notice_preferences',new Error('Notification preferences could not be loaded.'));return null;});
   if(!prefs||(!prefs.paymentMentions&&!prefs.outgoingMentions&&!prefs.paymentPush)||Date.now()>=deadlineAt)return;
   const mentions=async()=>{
-    if(prefs.paymentMentions||prefs.outgoingMentions)await recoverIncomingPaymentMentions(settings,profile.profileId,new Date(),Math.min(deadlineAt,Date.now()+10_000),{ownerId:profile.profileId,preferences:prefs}).catch(()=>logError('bank_private_notice',new Error('Private payment notice recovery could not complete.')));
+    if(prefs.paymentMentions||prefs.outgoingMentions)await recoverPaymentActivityMentions(settings,profile.profileId,new Date(),Math.min(deadlineAt,Date.now()+10_000),{ownerId:profile.profileId,preferences:prefs}).catch(()=>logError('bank_private_notice',new Error('Private payment notice recovery could not complete.')));
     if(Date.now()+17_000<=deadlineAt)await deliverOwnerMessageNotifications(settings,profile.profileId,{timeBudgetMs:Math.max(0,deadlineAt-Date.now())}).catch(()=>logError('bank_message_push',new Error('Message notification recovery could not complete.')));
   };
   const devices=async()=>{

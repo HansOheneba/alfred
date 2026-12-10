@@ -7,7 +7,7 @@ vi.mock("@/lib/env", () => ({ getDatabaseSettings: () => ({ projectRef: "fixture
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { async allow() { return true; } } }));
 vi.mock("@/lib/notifications/store", () => ({ loadNotificationPreferences: mocks.preferences }));
-vi.mock("@/lib/bank/notices", () => ({ recoverIncomingPaymentMentions: mocks.mentions }));
+vi.mock("@/lib/bank/notices", () => ({ recoverPaymentActivityMentions: mocks.mentions }));
 vi.mock("@/lib/notifications/service", () => ({ recoverPaymentNotifications: mocks.recover, drainOwnerNotifications: mocks.drain }));
 vi.mock("@/lib/bank/automation", async (load) => {
   const actual = await load<typeof import("@/lib/bank/automation")>();

@@ -301,7 +301,6 @@ export async function separateNotices(settings:SupabaseSettings,ownerId:string,b
       [ownerId,bankId,noticeKey(ownerId,bankId)]);
   }
 }
-export const recoverIncomingPaymentMentions=recoverPaymentActivityMentions;
 export async function recoverAllPaymentActivityMentions(settings:SupabaseSettings,now=new Date()):Promise<number>{
   const deadlineAt=Date.now()+10_000;
   const owners=await query<{owner_id:string}>(settings,`select distinct p.owner_id::text from public.notification_preferences p join public.bank_messages b on b.owner_id=p.owner_id
