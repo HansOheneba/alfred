@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DayBarsChart, MonthsChart } from '@/components/money/charts';
-import { Card, CategoryTile, EmptyCard, Meter, MonthSwitcher, PaymentRow, RowLine, SectionHead } from '@/components/money/parts';
+import { BudgetList, Card, EmptyCard, MonthSwitcher, PaymentRow, RowLine, SectionHead } from '@/components/money/parts';
 import { MoneyScroll } from '@/components/money/screen';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { figure, money, SHORT_MONTHS } from '@/lib/money';
 import { useOverview } from '@/lib/overview';
 import {
-  budgetLine, budgetsReady, compared, dayBars, firstDashboardMonth, lastMonths, monthBudgets, monthTotals, recentDay, recentPayments,
+  budgetsReady, compared, dayBars, firstDashboardMonth, lastMonths, monthBudgets, monthTotals, recentDay, recentPayments,
   shiftMonth, watching, whereItWent, type Overview,
 } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
@@ -154,37 +154,7 @@ function Budgets({ overview, month }: { overview: Overview; month: string }) {
   return (
     <View>
       <SectionHead title="Budgets" />
-      <Card>
-        {budgets.map((budget, index) => {
-          const line = budgetLine(budget, overview.currency);
-          return (
-            <View key={budget.budgetId}>
-              {index ? <RowLine inset={Spacing.three} /> : null}
-              <View style={styles.budget}>
-                <View style={styles.budgetTop}>
-                  <Text style={[styles.budgetName, { color: palette.ink }]}>{budget.category}</Text>
-                  {line.over ? <Text style={[styles.badge, { color: palette.danger, backgroundColor: palette.dangerSoft }]}>Over budget</Text> : null}
-                  <Text style={[styles.budgetState, { color: line.over ? palette.danger : palette.muted }]}>{line.state}</Text>
-                </View>
-                <Meter fill={line.fill} over={line.over} />
-                <Text style={[styles.muted, { color: palette.muted }]}>{line.of}</Text>
-              </View>
-            </View>
-          );
-        })}
-        {tracked.map((item, index) => (
-          <View key={`tracked-${item.category}`}>
-            {index || budgets.length ? <RowLine inset={Spacing.three} /> : null}
-            <View style={styles.tracked}>
-              <CategoryTile look={categoryLook(item.category)} size={34} />
-              <View style={styles.readyText}>
-                <Text style={[styles.budgetName, { color: palette.ink }]}>{item.category}</Text>
-                <Text style={[styles.muted, { color: palette.muted }]}>{money(item.spentMinor, overview.currency)} spent this month</Text>
-              </View>
-            </View>
-          </View>
-        ))}
-      </Card>
+      <BudgetList budgets={budgets} tracked={tracked} currency={overview.currency} />
     </View>
   );
 }
@@ -296,12 +266,6 @@ const styles = StyleSheet.create({
   readyText: { flex: 1, gap: 2 },
   readyTitle: { fontSize: 16, fontWeight: '600' },
   muted: { fontSize: 13 },
-  budget: { padding: Spacing.three, gap: 8 },
-  budgetTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  budgetName: { flex: 1, fontSize: 16, fontWeight: '500' },
-  badge: { fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  budgetState: { fontSize: 14, fontVariant: ['tabular-nums'] },
-  tracked: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: Spacing.three },
   totals: { flexDirection: 'row', gap: Spacing.three },
   total: { flex: 1, gap: 2 },
   totalAmount: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },

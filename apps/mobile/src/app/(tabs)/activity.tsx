@@ -7,7 +7,7 @@ import { Card, CategoryTile, EmptyCard, PaymentRow } from '@/components/money/pa
 import { MoneyScroll, Screen, Title } from '@/components/money/screen';
 import { Sheet, useSheet } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
-import { useActivityPages } from '@/lib/activity-pages';
+import { useActivityPages } from '@/lib/transaction-pages';
 import { categoryLook } from '@/lib/category-look';
 import { dayName } from '@/lib/money';
 import { useOverview } from '@/lib/overview';

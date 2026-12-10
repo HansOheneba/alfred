@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { apiFetch } from '@/lib/api';
-import { activityPath, isPlainQuery, type ActivityQuery, type ActivityRow, type TransactionPage } from '@/lib/overview-view';
+import {
+  activityPath, budgetPage, budgetPaymentsPath, isPlainQuery, type ActivityQuery, type ActivityRow, type LedgerRow, type TransactionPage,
+} from '@/lib/overview-view';
 
 type Page = { rows: ActivityRow[]; total: number; nextCursor: string | null };
 
@@ -70,4 +72,22 @@ export function useActivityPages(firstPage: TransactionPage, query: ActivityQuer
   const retry = () => setRead(null);
 
   return { listing, more, retry };
+}
+
+/** A budget's detail reads back at most this many pages of the category's spending. */
+const BUDGET_PAGES = 6;
+
+/** What went on a budget's category in its month, newest first, paging until the pages reach back before it. */
+export async function readBudgetPayments(category: string, month: string): Promise<{ ok: true; rows: LedgerRow[] } | { ok: false; text: string }> {
+  const rows: LedgerRow[] = [];
+  let cursor: string | null = null;
+  for (let index = 0; index < BUDGET_PAGES; index++) {
+    const result = await readPage(budgetPaymentsPath(category, cursor));
+    if (!result.ok) return { ok: false, text: 'Payments couldn’t be loaded.' };
+    const { found, done } = budgetPage(result.page.rows, month);
+    rows.push(...found);
+    cursor = result.page.nextCursor;
+    if (!cursor || done) break;
+  }
+  return { ok: true, rows };
 }

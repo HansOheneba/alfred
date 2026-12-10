@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import { Spacing } from '@/constants/theme';
 import { categoryLook, type CategoryLook } from '@/lib/category-look';
-import { monthName, rowAmount, type ActivityRow } from '@/lib/overview-view';
+import { money, usedShare } from '@/lib/money';
+import { budgetLine, monthName, rowAmount, type ActivityRow, type Budget, type Tracked } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
 /** A rounded card on the page. */
@@ -82,6 +83,65 @@ export function Meter({ fill, over, thick = false }: { fill: number; over: boole
   );
 }
 
+/** A budget in a list: how much is left or over, and how full it is. Opens its detail when it can. */
+export function BudgetRow({ budget, currency, onPress }: { budget: Budget; currency: string; onPress?: () => void }) {
+  const palette = usePalette();
+  const line = budgetLine(budget, currency);
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${budget.category}${line.over ? ', over budget' : ''}, ${line.state}, ${line.of}`}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.budget, pressed && { backgroundColor: palette.surface2 }]}>
+      <View style={styles.budgetTop}>
+        <Text style={[styles.budgetName, { color: palette.ink }]}>{budget.category}</Text>
+        {line.over ? <Text style={[styles.badge, { color: palette.danger, backgroundColor: palette.dangerSoft }]}>Over budget</Text> : null}
+        <Text style={[styles.budgetState, { color: line.over ? palette.danger : palette.muted }]}>{line.state}</Text>
+      </View>
+      <Meter fill={line.fill} over={line.over} />
+      <View style={styles.budgetTop}>
+        <Text style={[styles.budgetOf, { color: palette.muted }]}>{line.of}</Text>
+        <Text style={[styles.budgetOf, { color: palette.muted }]}>{usedShare(budget.spentMinor, budget.budgetMinor)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** A category they keep an eye on with no limit: what went on it this month. */
+export function TrackedRow({ item, currency }: { item: Tracked; currency: string }) {
+  const palette = usePalette();
+  return (
+    <View style={styles.tracked}>
+      <CategoryTile look={categoryLook(item.category)} size={34} />
+      <View style={styles.what}>
+        <Text style={[styles.budgetName, { color: palette.ink }]}>{item.category}</Text>
+        <Text style={[styles.budgetOf, { color: palette.muted }]}>{money(item.spentMinor, currency)} spent this month</Text>
+      </View>
+    </View>
+  );
+}
+
+/** A card of budgets, then the categories being watched, with lines between. */
+export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void }) {
+  return (
+    <Card>
+      {budgets.map((budget, index) => (
+        <View key={budget.budgetId}>
+          {index ? <RowLine inset={Spacing.three} /> : null}
+          <BudgetRow budget={budget} currency={currency} onPress={onOpen ? () => onOpen(budget) : undefined} />
+        </View>
+      ))}
+      {tracked.map((item, index) => (
+        <View key={`tracked-${item.category}`}>
+          {index || budgets.length ? <RowLine inset={Spacing.three} /> : null}
+          <TrackedRow item={item} currency={currency} />
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 /** Back and forward a month, between the first month there is and this one. */
 export function MonthSwitcher({ month, first, last, onChange }: { month: string; first: string; last: string; onChange: (by: -1 | 1) => void }) {
   const palette = usePalette();
@@ -138,6 +198,13 @@ const styles = StyleSheet.create({
   amountText: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'] },
   notSpending: { fontSize: 12 },
   line: { height: StyleSheet.hairlineWidth },
+  budget: { padding: Spacing.three, gap: 8 },
+  budgetTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  budgetName: { flex: 1, fontSize: 16, fontWeight: '500' },
+  badge: { fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  budgetState: { fontSize: 14, fontVariant: ['tabular-nums'] },
+  budgetOf: { flex: 1, fontSize: 13, fontVariant: ['tabular-nums'] },
+  tracked: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: Spacing.three },
   meter: { height: 6, borderRadius: 3, overflow: 'hidden' },
   meterThick: { height: 10, borderRadius: 5 },
   meterFill: { height: '100%', borderRadius: 999 },
