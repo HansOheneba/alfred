@@ -8,7 +8,7 @@ import { Screen, Title } from '@/components/money/screen';
 import { Spacing } from '@/constants/theme';
 import { apiFetch } from '@/lib/api';
 import { API_URL } from '@/lib/config';
-import { checkinFrequency, checkinTimes, type AppSettings } from '@/lib/settings-view';
+import { checkinFrequency, checkinTimes, clock, type AppSettings } from '@/lib/settings-view';
 import { supabase } from '@/lib/supabase';
 import { usePalette } from '@/lib/use-palette';
 
@@ -105,7 +105,7 @@ function Details({ settings }: { settings: AppSettings }) {
         {times.map((item) => (
           <View key={item.label}>
             <RowLine inset={Spacing.three} />
-            <Row label={item.label} value={item.time} />
+            <Row label={item.label} value={clock(item.time)} />
           </View>
         ))}
         <RowLine inset={Spacing.three} />
