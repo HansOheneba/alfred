@@ -74,10 +74,10 @@ describe("bill conversational management", () => {
 
   it("uses strict reads and reports unavailability instead of a false empty list", async () => {
     const { ctx,bills } = setup();
-    bills.strictList = vi.fn().mockRejectedValue(new Error("synthetic unavailable"));
+    bills.list = vi.fn().mockRejectedValue(new Error("synthetic unavailable"));
     expect((await handleBillManagement({ type: "get_bills" },ctx)).text).toContain("can't manage saved bills");
     expect((await handleBillManagement(create,ctx)).text).toContain("can't manage saved bills");
-    expect(await bills.list(OWNER)).toEqual([]);
+    expect(bills.bills).toEqual([]);
   });
 
   it("lists active records only unless paused bills are requested, scoped to the owner", async () => {
@@ -167,28 +167,27 @@ describe("bill confirmed SQL writes", () => {
       mock.query.mockImplementation(async (_settings: unknown,sql: string,values: unknown[]) => (await db.query(sql,values)).rows);
       const store = createSupabaseBillStore({} as SupabaseSettings);
       await db.query(`insert into bills (id,owner_id,name,next_date,amount,currency,cadence,active,created_at,updated_at) values ($1,$2,'Fictional fibre','2026-12-10',240,'GHS','monthly',true,'2026-11-01T12:00:00.123456Z','2026-11-01T12:00:00.654321Z')`,[sample().id,OWNER]);
-      const before = (await store.strictList!(OWNER))[0];
+      const before = (await store.list(OWNER))[0];
       expect(before.createdAt).toBe("2026-11-01T12:00:00.123456Z"); expect(before.updatedAt).toBe("2026-11-01T12:00:00.654321Z");
       const after = { ...before,amount: null,updatedAt: NOW.toISOString() };
       expect(await store.applyConfirmed!(OTHER,{ kind: "update",before,after })).toBe("missing");
       expect(await store.applyConfirmed!(OWNER,{ kind: "update",before,after })).toBe("applied");
       expect(await store.applyConfirmed!(OWNER,{ kind: "update",before,after })).toBe("already_applied");
-      const current = (await store.strictList!(OWNER))[0];
+      const current = (await store.list(OWNER))[0];
       await db.query(`update bills set updated_at='2026-11-05T15:00:00.000001Z' where id=$1`,[current.id]);
       expect(await store.applyConfirmed!(OWNER,{ kind: "delete",before: current })).toBe("stale");
       expect(await store.applyConfirmed!(OWNER,{ kind: "update",before: current,after: { ...current,active: false,updatedAt: "2026-11-05T16:00:00.000Z" } })).toBe("stale");
-      const precise = (await store.strictList!(OWNER))[0];
+      const precise = (await store.list(OWNER))[0];
       expect(await store.applyConfirmed!(OWNER,{ kind: "delete",before: precise })).toBe("applied");
       const created = sample({ id: "00000000-0000-4000-8000-000000000099",createdAt: NOW.toISOString(),updatedAt: NOW.toISOString() });
       expect(await store.applyConfirmed!(OWNER,{ kind: "create",bill: created })).toBe("applied");
       expect(await store.applyConfirmed!(OWNER,{ kind: "create",bill: created })).toBe("already_applied");
       expect(await store.applyConfirmed!(OTHER,{ kind: "create",bill: { ...created,ownerId: OTHER } })).toBe("missing");
       await expect(store.save(OWNER,{ id: sample().id,name: "Missing",nextDate: "2026-12-10",amount: "2.00",currency: "GHS",cadence: "once" })).rejects.toThrow("no longer available");
-      expect(await store.strictList!(OWNER)).toHaveLength(1);
-      expect(await store.strictList!(OTHER)).toEqual([]);
+      expect(await store.list(OWNER)).toHaveLength(1);
+      expect(await store.list(OTHER)).toEqual([]);
       await db.exec("drop table bills");
-      await expect(store.strictList!(OWNER)).rejects.toThrow();
-      expect(await store.list(OWNER)).toEqual([]);
+      await expect(store.list(OWNER)).rejects.toThrow();
     } finally { await db.close(); }
   });
 });

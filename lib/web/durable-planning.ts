@@ -12,10 +12,11 @@ import { loadLedgerBankMetadata } from "./ledger-bank-metadata";
 import type { Ledger, LedgerBudget } from "./ledger";
 import type { DurableInsightData } from "./durable-insight-query";
 import { bankTextsOn } from "@/lib/bank/switch";
+import { logError } from "@/lib/log";
 
 export async function loadDurablePlanning(profile: UserProfile, settings: StudioSettings) {
  const owner=profile.profileId,store=createSupabaseFinanceStore(settings.supabase);
- const [budgets,goals,loans,bills,held,metadata]=await Promise.all([store.listBudgets(owner),store.listSavingsGoals(owner),createSupabaseLoanStore(settings.supabase).list(owner),createSupabaseBillStore(settings.supabase).list(owner),(bankTextsOn() ? createSupabaseBankStore(settings.supabase).listMessages(owner, "needs_label") : Promise.resolve([])),loadLedgerBankMetadata(settings.supabase,owner)]);
+ const [budgets,goals,loans,bills,held,metadata]=await Promise.all([store.listBudgets(owner),store.listSavingsGoals(owner),createSupabaseLoanStore(settings.supabase).list(owner),createSupabaseBillStore(settings.supabase).list(owner).catch((error:unknown)=>(logError('bills_list',error),[])),(bankTextsOn() ? createSupabaseBankStore(settings.supabase).listMessages(owner, "needs_label") : Promise.resolve([])),loadLedgerBankMetadata(settings.supabase,owner)]);
  return {budgets,goals,loans,bills,held:held.slice(0,20),metadata};
 }
 export function durableBudgetMath(budgets: Awaited<ReturnType<typeof loadDurablePlanning>>['budgets'], spending: DurableInsightData['budgetSpending']): LedgerBudget[] {

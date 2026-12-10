@@ -54,7 +54,6 @@ export type BillWriteResult = "applied" | "already_applied" | "stale" | "missing
 
 export interface BillStore {
   list(ownerId: string): Promise<BillRecord[]>;
-  strictList?(ownerId: string): Promise<BillRecord[]>;
   applyConfirmed?(ownerId: string, operation: ConfirmedBillOperation): Promise<BillWriteResult>;
   save(ownerId: string, bill: NewBill): Promise<BillRecord>;
   setActive(ownerId: string, id: string, active: boolean): Promise<void>;
@@ -117,11 +116,11 @@ function validOperation(ownerId: string, operation: ConfirmedBillOperation): boo
 }
 
 export function createSupabaseBillStore(settings: SupabaseSettings): BillStore {
-  const strictList = async (ownerId: string) => (await query<BillRow>(settings,
-    `select ${SELECT_BILL} from public.bills where owner_id=$1::uuid order by active desc,next_date asc,name asc`, [ownerId])).map(fromRow);
   return {
-    async list(ownerId) { return strictList(ownerId).catch(() => []); },
-    strictList,
+    async list(ownerId) {
+      return (await query<BillRow>(settings,
+        `select ${SELECT_BILL} from public.bills where owner_id=$1::uuid order by active desc,next_date asc,name asc`, [ownerId])).map(fromRow);
+    },
     async applyConfirmed(ownerId, operation) {
       if (!validOperation(ownerId, operation)) return "missing";
       if (operation.kind === "create") {
@@ -196,7 +195,6 @@ export class MemoryBillStore implements BillStore {
   async list(ownerId: string): Promise<BillRecord[]> {
     return this.bills.filter((item) => item.ownerId === ownerId).map((item) => ({ ...item }));
   }
-  async strictList(ownerId: string): Promise<BillRecord[]> { return this.list(ownerId); }
   async applyConfirmed(ownerId: string, operation: ConfirmedBillOperation): Promise<BillWriteResult> {
     if (!validOperation(ownerId, operation)) return "missing";
     const target = operation.kind === "create" ? operation.bill : operation.before;

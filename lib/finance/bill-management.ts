@@ -29,9 +29,9 @@ export async function handleBillManagement(input: BillManagementAction, ctx: Bil
   const parsed = billManagementActionSchema.safeParse(input);
   if (!parsed.success) return { kind: "text", text: "Those bill details aren't valid. Check the name, amount, date, currency and repeat schedule." };
   const action = parsed.data;
-  if (!ctx.bills?.strictList) return unavailable();
+  if (!ctx.bills) return unavailable();
   let bills: BillRecord[];
-  try { bills = (await ctx.bills.strictList(ctx.profile.profileId)).filter(bill => bill.ownerId === ctx.profile.profileId); }
+  try { bills = (await ctx.bills.list(ctx.profile.profileId)).filter(bill => bill.ownerId === ctx.profile.profileId); }
   catch { return unavailable(); }
   if (action.type === "get_bills") {
     const rows = bills.filter(bill => (action.include_inactive || bill.active) && (!action.name || nameKey(bill.name) === nameKey(action.name)));

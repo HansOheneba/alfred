@@ -93,7 +93,7 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
     store.listSavingsGoals(userId),
     loadBank(settings, profile),
     createSupabaseLoanStore(settings.supabase).list(userId),
-    createSupabaseBillStore(settings.supabase).list(userId),
+    createSupabaseBillStore(settings.supabase).list(userId).catch((error: unknown) => (logError("bills_list", error), [])),
     createSupabasePinStore(settings.supabase).list(userId).catch((error: unknown) => (logError("pins_list", error), [])),
     createSupabaseTrackedStore(settings.supabase).list(userId).catch((error: unknown) => (logError("tracked_list", error), [])),
   ]);

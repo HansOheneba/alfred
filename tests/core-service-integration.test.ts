@@ -36,10 +36,10 @@ describe("shared channel service management", () => {
     const { deps, bills, interpret } = fixtures(bill);
     const proposal = await handleProfileTurn(profile(), { text: "Track a GHS 100 monthly fibre bill due 2026-11-12" }, deps);
     expect(proposal.actionId).toBeDefined(); expect(proposal.ledgerChanged).toBe(false);
-    expect(await bills.strictList("42")).toEqual([]);
+    expect(await bills.list("42")).toEqual([]);
     const outcome = await handleProfileTurn(profile(), { decision: "confirm", actionId: proposal.actionId! }, deps);
     expect(outcome.text).toContain("Tracked"); expect(outcome.ledgerChanged).toBe(true);
-    expect(await bills.strictList("42")).toMatchObject([{ name: "Fictional fibre", amount: "100.00", ownerId: "42" }]);
+    expect(await bills.list("42")).toMatchObject([{ name: "Fictional fibre", amount: "100.00", ownerId: "42" }]);
     expect(interpret).toHaveBeenCalledTimes(1);
   });
 
@@ -82,7 +82,7 @@ describe("shared channel service management", () => {
     const { deps, store, bills, preferences } = fixtures({ type: "several", actions: [bill, { type: "update_profile_settings", changes: { preferredName: "Sample" } }] });
     const reply = await handleProfileTurn(profile(), { text: "Track my fibre bill and call me Sample" }, deps);
     expect(reply.text).toContain("one change at a time"); expect(reply.actionId).toBeUndefined();
-    expect(await store.listPendingActions("42")).toEqual([]); expect(await bills.strictList("42")).toEqual([]);
+    expect(await store.listPendingActions("42")).toEqual([]); expect(await bills.list("42")).toEqual([]);
     expect((await preferences.readProfile("42")).values.preferredName).toBe("Fictional owner");
   });
 
@@ -91,7 +91,7 @@ describe("shared channel service management", () => {
     const result = await handleProfileTurn(profile(), { text: "Track fibre and set my Food budget" }, deps);
     expect(result.text).toContain("one change at a time");
     expect(result.actionId).toBeUndefined(); expect(await store.listPendingActions("42")).toEqual([]);
-    expect(await bills.strictList("42")).toEqual([]); expect(await store.listBudgets("42")).toEqual([]);
+    expect(await bills.list("42")).toEqual([]); expect(await store.listBudgets("42")).toEqual([]);
   });
 
   it("does not present two category writes under a single confirmation", async () => {
@@ -108,7 +108,7 @@ describe("shared channel service management", () => {
     const { deps, store, bills } = fixtures(bill);
     const result = await handleProfileTurn(profile(), { text: "Add this bill", replyToPayment: { bankMessageId: "fictional-closed-payment", requiresPurpose: false } }, deps);
     expect(result.actionId).toBeUndefined(); expect(result.text).toContain("Nothing was changed");
-    expect(await store.listPendingActions("42")).toEqual([]); expect(await bills.strictList("42")).toEqual([]);
+    expect(await store.listPendingActions("42")).toEqual([]); expect(await bills.list("42")).toEqual([]);
   });
 
   it("normalizes model bill amounts and teaches only implemented service behavior", () => {

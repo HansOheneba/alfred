@@ -36,7 +36,7 @@ export function trackTurnData(deps: StudioDeps) {
     deps: {
       ...deps,
       store: observe(deps.store, "finance", ["appendTransaction", "updateTransaction", "saveBudget", "deleteBudget", "createCategory", "appendSavingsGoal", "updateSavingsGoal"], ["listTransactions", "listReportTransactions", "readReporting", "listBudgets", "listSavingsGoals", "listCategories"]),
-      bills: deps.bills ? observe(deps.bills, "bills", ["save", "setActive", "remove", "applyConfirmed"], ["list", "strictList"]) : deps.bills,
+      bills: deps.bills ? observe(deps.bills, "bills", ["save", "setActive", "remove", "applyConfirmed"], ["list"]) : deps.bills,
       accountManagement: deps.accountManagement ? observe(deps.accountManagement, "accountManagement", ["save"], ["read"]) : deps.accountManagement,
       preferences: deps.preferences ? observe(deps.preferences, "preferences", ["updateProfile", "updateReminders", "updateNotifications"], ["readProfile", "readReminders", "readNotifications"]) : deps.preferences,
       bank: deps.bank ? observe(deps.bank, "bank", ["insertMessage", "updateMessage", "correctDate", "saveRule", "deleteRule", "addAccountName"]) : deps.bank,
