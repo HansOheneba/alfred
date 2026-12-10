@@ -7,7 +7,6 @@ import * as web from "@/app/components/money-format";
 
 import * as app from "../apps/mobile/src/lib/money";
 
-/** Amounts in minor units around every edge the formats have: zero, rounding, the million mark, compact rounding up a unit. */
 const AMOUNTS = [
   0, 1, 5, 49, 50, 99, 100, 101, 149, 150, 999, 1_000, 12_345, 99_999, 100_000, 148_000, 1_234_567,
   99_999_949, 99_999_950, 99_999_999, 100_000_000, 100_000_001, 104_999_999, 105_000_000, 115_000_000, 125_000_000,

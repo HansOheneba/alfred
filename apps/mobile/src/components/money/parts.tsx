@@ -8,13 +8,11 @@ import { money, usedShare } from '@/lib/money';
 import { budgetLine, monthName, rowAmount, type ActivityRow, type Budget, type Tracked } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
-/** A rounded card on the page. */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const palette = usePalette();
   return <View style={[styles.card, { backgroundColor: palette.bg, borderColor: palette.line }, style]}>{children}</View>;
 }
 
-/** A section's heading, with an optional note on the right. */
 export function SectionHead({ title, note }: { title: string; note?: string }) {
   const palette = usePalette();
   return (
@@ -27,7 +25,6 @@ export function SectionHead({ title, note }: { title: string; note?: string }) {
   );
 }
 
-/** A category's icon on its soft colour. */
 export function CategoryTile({ look, size = 40 }: { look: CategoryLook; size?: number }) {
   const tone = useTones()[look.tone];
   return (
@@ -37,7 +34,6 @@ export function CategoryTile({ look, size = 40 }: { look: CategoryLook; size?: n
   );
 }
 
-/** One payment in a list: its tile, what it was, and the amount, signed as the web signs it. */
 export function PaymentRow({ row, subtitle, onPress }: { row: ActivityRow; subtitle: string; onPress?: () => void }) {
   const palette = usePalette();
   const amount = rowAmount(row);
@@ -67,13 +63,11 @@ export function PaymentRow({ row, subtitle, onPress }: { row: ActivityRow; subti
   );
 }
 
-/** A thin line between rows in a card, starting after the tile. */
 export function RowLine({ inset = 68 }: { inset?: number }) {
   const palette = usePalette();
   return <View style={[styles.line, { marginLeft: inset, backgroundColor: palette.line }]} />;
 }
 
-/** How full a budget is; red once it's over. */
 export function Meter({ fill, over, thick = false }: { fill: number; over: boolean; thick?: boolean }) {
   const palette = usePalette();
   return (
@@ -83,7 +77,6 @@ export function Meter({ fill, over, thick = false }: { fill: number; over: boole
   );
 }
 
-/** A budget in a list: how much is left or over, and how full it is. Opens its detail when it can. */
 export function BudgetRow({ budget, currency, onPress }: { budget: Budget; currency: string; onPress?: () => void }) {
   const palette = usePalette();
   const line = budgetLine(budget, currency);
@@ -108,7 +101,6 @@ export function BudgetRow({ budget, currency, onPress }: { budget: Budget; curre
   );
 }
 
-/** A category they keep an eye on with no limit: what went on it this month. */
 export function TrackedRow({ item, currency }: { item: Tracked; currency: string }) {
   const palette = usePalette();
   return (
@@ -122,7 +114,6 @@ export function TrackedRow({ item, currency }: { item: Tracked; currency: string
   );
 }
 
-/** A card of budgets, then the categories being watched, with lines between. */
 export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void }) {
   return (
     <Card>
@@ -142,7 +133,6 @@ export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Bu
   );
 }
 
-/** Back and forward a month, between the first month there is and this one. */
 export function MonthSwitcher({ month, first, last, onChange }: { month: string; first: string; last: string; onChange: (by: -1 | 1) => void }) {
   const palette = usePalette();
   const arrow = (by: -1 | 1) => {
@@ -169,7 +159,6 @@ export function MonthSwitcher({ month, first, last, onChange }: { month: string;
   );
 }
 
-/** A card for something that has nothing in it yet: what will show here. */
 export function EmptyCard({ icon, title, text, children }: { icon: 'chart.bar' | 'chart.pie' | 'list.bullet.rectangle' | 'magnifyingglass'; title: string; text?: string; children?: ReactNode }) {
   const palette = usePalette();
   return (

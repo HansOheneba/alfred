@@ -47,7 +47,6 @@ export type TurnResult = {
   messages?: ServerMessage[];
   choices?: ChatChoice[][];
   settledActionId?: string;
-  /** Whether the turn changed the books, so the money tabs read them again. */
   ledgerChanged?: boolean;
 };
 
@@ -69,6 +68,5 @@ export async function sendTurn(
     // The card's id comes with the turn, for the newest message Alfred sent.
     return message.role === 'assistant' && index === incoming.length - 1 ? { ...view, actionId: payload.actionId ?? null } : view;
   });
-  // The server says false only when it's sure nothing changed, so a reply without it counts as a change.
   return { messages, choices: payload.choices ?? [], settledActionId: payload.settledActionId, ledgerChanged: payload.ledgerChanged !== false };
 }

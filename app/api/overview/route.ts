@@ -9,7 +9,6 @@ import { loadOverview } from "@/lib/web/overview";
 export const maxDuration = 60;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-/** The iPhone app's Dashboard, Activity and Budgets: the read the web's Home and Activity make, trimmed to what they show. */
 export async function GET(): Promise<Response> {
   await connection();
   try {

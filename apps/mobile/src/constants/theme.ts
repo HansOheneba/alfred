@@ -41,7 +41,6 @@ export type Palette = (typeof Colors)['light' | 'dark'];
 
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;
 
-/** Category tiles: a strong colour on a soft fill, from the web's --cat-* tokens. */
 export const Tones = {
   light: {
     groceries: { fg: '#d2621b', bg: '#fff0e3' },

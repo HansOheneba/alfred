@@ -25,16 +25,13 @@ async function readSettings(): Promise<Exclude<Load, { status: 'loading' }>> {
   }
 }
 
-/** Web Settings, for what the app can't do yet: the data download, What's new, and Help. Its export needs a web sign-in, so the page guides it. */
 const openWebSettings = () => void Linking.openURL(`${API_URL}/settings`).catch(() => undefined);
 const onOff = (on: boolean) => (on ? 'On' : 'Off');
 
-/** Who is signed in, their money and notification choices (read-only for now), their data, and signing out. */
 export default function SettingsScreen() {
   const palette = usePalette();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
 
-  // Read once when the tab first shows; pull to refresh brings in a change made on the web.
   useEffect(() => {
     void readSettings().then(setLoad);
   }, []);
@@ -135,7 +132,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A settings line: a label and its value, or a link out to the web. */
 function Row({ label, value, onPress, external = false }: { label: string; value?: string; onPress?: () => void; external?: boolean }) {
   const palette = usePalette();
   const content = (

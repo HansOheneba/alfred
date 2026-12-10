@@ -14,7 +14,6 @@ import { usePalette } from '@/lib/use-palette';
 
 const monthOnly = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
 
-/** Each month's budgets, over-budget first; tap one for how it's going and what counted toward it. */
 export default function BudgetsScreen() {
   const { load, refresh } = useOverview();
   return (
@@ -50,7 +49,6 @@ function Month({ overview }: { overview: Overview }) {
 
 type Payments = { status: 'loading' } | { status: 'ready'; rows: LedgerRow[] } | { status: 'error'; text: string };
 
-/** One budget: spent against the limit, what's left and for how many days, and the payments that counted. */
 function BudgetDetail({ budget, month, today }: { budget: Budget; month: string; today: string }) {
   const palette = usePalette();
   const line = budgetLine(budget, budget.currency);

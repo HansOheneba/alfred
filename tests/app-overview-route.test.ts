@@ -20,7 +20,6 @@ const firstPage: OverviewTransactionPage = {
 const monthly = [{ month: "2026-12", label: "Dec", spent: 4_500, income: 0, aside: 0 }];
 const monthCategories = { "2026-12": [{ category: "Food", minor: 4_500 }] };
 const dayTotals = [{ date: "2026-12-09", spent: 4_500, income: 0 }];
-/** What loadOverview returns, with the parts the app must never receive. */
 const loaded = {
   ledger: {
     today: "2026-12-10", currency: "GHS", rows: [], budgets: [budget], goals: [], insights: ["fictional insight"],

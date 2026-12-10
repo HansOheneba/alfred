@@ -19,7 +19,6 @@ const budget = (category: string, spentMinor: number, budgetMinor: number, over:
   ({ budgetId: category, period: "2026-12", category, amount: (budgetMinor / 100).toFixed(2), currency: "GHS", spentMinor, budgetMinor, remainingMinor: Math.max(0, budgetMinor - spentMinor), ...over });
 const month = (value: string, income: number, spent: number) => ({ month: value, label: value, income, spent, aside: 0 });
 
-/** An overview as the server's own builder makes it, so the app is read against the real shape. */
 function overview(over: Partial<Overview> = {}): Overview {
   const built = appOverview({
     ledger: { today: "2026-12-10", currency: "GHS", budgets: [], tracked: [] },

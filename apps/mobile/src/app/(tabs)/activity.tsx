@@ -17,10 +17,8 @@ import {
 } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
-/** Typing waits this long before searching, so each key isn't a request. */
 const SEARCH_WAIT_MS = 250;
 
-/** Every payment, newest first under its day, with a search and the web's Show filters. */
 export default function ActivityScreen() {
   const { load, refresh } = useOverview();
   if (load.status !== 'ready') {
@@ -46,7 +44,6 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
   const palette = usePalette();
   const [show, setShow] = useState<ActivityShow>('all');
   const [text, setText] = useState('');
-  // The box keeps its own text and React only reads it, so fast typing isn't lost; a new key clears it.
   const [field, setField] = useState(0);
   const search = useDebounced(text, SEARCH_WAIT_MS);
   const query = { show, search };
@@ -186,7 +183,6 @@ function DayHeader({ day }: { day: ActivityDay }) {
   );
 }
 
-/** A payment opened from the list, read-only for now: what it was, the amount, and its details. */
 function PaymentDetail({ row, today }: { row: ActivityRow; today: string }) {
   const palette = usePalette();
   const amount = rowAmount(row);

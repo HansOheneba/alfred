@@ -1,9 +1,3 @@
-/**
- * The colour and icon a category gets, by the web's rules (app/components/category-look.ts), with SF Symbols
- * for the web's icons. No imports, so the root suite can check the colours match the web's.
- * Categories someone styled themselves keep these defaults in the app for now.
- */
-
 export type CategoryTone = 'groceries' | 'transport' | 'eating' | 'rent' | 'utilities' | 'data' | 'income' | 'invest' | 'other';
 export type CategoryIcon =
   | 'fork.knife' | 'cart' | 'car' | 'house' | 'bolt' | 'wifi' | 'chart.line.uptrend.xyaxis' | 'building.columns'
@@ -23,7 +17,6 @@ const RULES: [RegExp, CategoryLook][] = [
   [/people|gift|social|family/, { tone: 'eating', icon: 'gift' }],
 ];
 
-/** Moves between their own accounts: the purple tile with the transfer arrows. */
 export const TRANSFER_LOOK: CategoryLook = { tone: 'invest', icon: 'arrow.left.arrow.right' };
 
 export function categoryLook(category: string, type: 'income' | 'expense' | 'transfer' = 'expense'): CategoryLook {

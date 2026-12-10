@@ -8,7 +8,6 @@ import type { OverviewLoad } from '@/lib/overview';
 import type { Overview } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
-/** A tab's page: the phone's background, clear of the status bar and the floating tab bar. */
 export function Screen({ children }: { children: ReactNode }) {
   const palette = usePalette();
   return (
@@ -18,7 +17,6 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-/** The tab's large title, as iOS draws one. */
 export function Title({ children }: { children: string }) {
   const palette = usePalette();
   return (
@@ -28,7 +26,6 @@ export function Title({ children }: { children: string }) {
   );
 }
 
-/** What a money tab shows until the overview is ready: a spinner, or why not and Try again. */
 export function NotReady({ load, onRetry }: { load: Exclude<OverviewLoad, { status: 'ready' }>; onRetry: () => void }) {
   const palette = usePalette();
   if (load.status === 'idle' || load.status === 'loading') {
@@ -48,7 +45,6 @@ export function NotReady({ load, onRetry }: { load: Exclude<OverviewLoad, { stat
   );
 }
 
-/** A scrolling money tab with pull to refresh; its content draws once the overview is ready. */
 export function MoneyScroll({ title, load, refresh, children }: { title: string; load: OverviewLoad; refresh: () => Promise<void>; children: (overview: Overview) => ReactNode }) {
   const palette = usePalette();
   return (

@@ -15,7 +15,6 @@ import {
 } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
-/** Home's month at a glance: money in and out, where it went, budgets, the latest payments and how months compare. */
 export default function DashboardScreen() {
   const { load, refresh } = useOverview();
   return (

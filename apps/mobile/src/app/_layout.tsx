@@ -17,7 +17,6 @@ function Routes() {
   }, [loading]);
 
   if (loading) return null;
-  // Keyed by who is signed in: signing out, or in as someone else, starts the money tabs empty.
   return (
     <OverviewProvider key={session?.user.id ?? 'signed-out'}>
       <Stack screenOptions={{ headerShown: false }}>

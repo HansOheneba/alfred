@@ -29,7 +29,6 @@ const settingsBody = z.object({
 
 const readHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-/** The iPhone app's Settings tab: profile, money and notification choices, as the web Settings page loads them. */
 export async function GET(): Promise<Response> {
   await connection();
   const user = await getAuthUser();
@@ -37,7 +36,6 @@ export async function GET(): Promise<Response> {
   try {
     const database = getStudioSettings().supabase;
     if ((await openAccount(database, user)) === "not_invited") return Response.json({ ok: false, text: NOT_INVITED }, { status: 403, headers: readHeaders });
-    // As on the web page, the switches fall back to on rather than stop Settings opening.
     const [account, budgetAlerts, newsEmails, milestones] = await Promise.all([
       loadAccountSettings(database, user.id),
       loadBudgetAlerts(database, user.id).catch(() => true),

@@ -2,14 +2,14 @@ import type { AccountSettings } from "@/lib/accounts/settings-store";
 
 type CheckIn = { on: boolean; time: string };
 
-/** What the iPhone app's Settings tab shows, read-only for now. Nothing about Telegram or bank texts. */
+/** Body of GET /api/settings. Nothing about Telegram or bank texts. */
 export type AppSettings = {
   name: string;
   email: string;
   hasPassword: boolean;
   currency: string;
   timezone: string;
-  /** Each check-in and its "HH:MM" time; the commute one is the afternoon check-in. */
+  /** Each check-in's time is "HH:MM". */
   checkins: { morning: CheckIn; commute: CheckIn; evening: CheckIn };
   budgetAlerts: boolean;
   newsEmails: boolean;

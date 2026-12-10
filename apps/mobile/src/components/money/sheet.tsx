@@ -4,10 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
-/**
- * What a sheet shows, and whether it's up. Closing keeps the item until iOS has slid the sheet away,
- * so it doesn't go blank on the way down.
- */
+/** Closing keeps the item until Modal's onDismiss, after iOS has slid the sheet away, so it doesn't go blank on the way down. */
 export function useSheet<T>() {
   const [sheet, setSheet] = useState<{ item: T; open: boolean } | null>(null);
   return {
@@ -19,7 +16,6 @@ export function useSheet<T>() {
   };
 }
 
-/** iOS's page sheet: swipe down or Done to close. */
 export function Sheet({ open, title, onClose, onDismissed, children }: { open: boolean; title: string; onClose: () => void; onDismissed: () => void; children: ReactNode }) {
   const palette = usePalette();
   return (

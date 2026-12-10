@@ -7,7 +7,6 @@ import {
 
 type Page = { rows: ActivityRow[]; total: number; nextCursor: string | null };
 
-/** Activity's list for one search: its first page on the way, the pages read so far, or why it couldn't be read. */
 export type Listing =
   | { status: 'loading' }
   | { status: 'ready'; page: Page; more: 'idle' | 'loading' | 'failed' }
@@ -15,7 +14,6 @@ export type Listing =
 
 type PageResult = { ok: true; page: Page } | { ok: false; stale: boolean; text: string };
 
-/** One page from GET /api/overview/transactions. A 409 means the records changed and paging starts again. */
 export async function readPage(path: string): Promise<PageResult> {
   try {
     const response = await apiFetch(path);
@@ -27,11 +25,6 @@ export async function readPage(path: string): Promise<PageResult> {
   }
 }
 
-/**
- * The payments for a search, newest first. The plain list starts from the overview's own first page;
- * a search or a filter reads its own. Pages read for one search are dropped when the search, or the
- * overview under it, changes.
- */
 export function useActivityPages(firstPage: TransactionPage, query: ActivityQuery, onRecordsChanged: () => void) {
   const { show } = query;
   const search = query.search.trim();
@@ -57,7 +50,6 @@ export function useActivityPages(firstPage: TransactionPage, query: ActivityQuer
     const page = listing.page;
     setRead({ key, listing: { status: 'ready', page, more: 'loading' } });
     void readPage(activityPath({ show, search }, page.nextCursor)).then((result) => {
-      // Records changed under the list: start again from the top, with a fresh overview for the plain list.
       if (!result.ok && result.stale && plain) onRecordsChanged();
       setRead((current) => {
         if (current?.key !== key) return current;
@@ -68,16 +60,13 @@ export function useActivityPages(firstPage: TransactionPage, query: ActivityQuer
     });
   };
 
-  /** Try again after the first page failed. */
   const retry = () => setRead(null);
 
   return { listing, more, retry };
 }
 
-/** A budget's detail reads back at most this many pages of the category's spending. */
 const BUDGET_PAGES = 6;
 
-/** What went on a budget's category in its month, newest first, paging until the pages reach back before it. */
 export async function readBudgetPayments(category: string, month: string): Promise<{ ok: true; rows: LedgerRow[] } | { ok: false; text: string }> {
   const rows: LedgerRow[] = [];
   let cursor: string | null = null;

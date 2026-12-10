@@ -4,9 +4,8 @@ import type { MonthCategories, OverviewSummary } from "./overview-summary";
 import type { OverviewTransactionPage } from "./overview-transactions";
 
 /**
- * What the iPhone app's Dashboard, Activity and Budgets show, from the same read as the web pages:
- * the month figures, budgets and the first page of payments. Bank texts, accounting, reports, pins,
- * bills and loans stay on the server. Money is in minor units, except the `amount` strings.
+ * Body of GET /api/overview. Bank texts, accounting, reports, pins, bills and loans stay on the server.
+ * Money is in minor units, except the `amount` strings.
  */
 export type AppOverview = {
   /** Today in the person's timezone, "YYYY-MM-DD". */
@@ -21,7 +20,6 @@ export type AppOverview = {
   monthCategories: MonthCategories;
   /** Money in and spending on each day with any, oldest first. */
   dayTotals: { date: string; spent: number; income: number }[];
-  /** Whether they've logged anything at all. */
   hasPayments: boolean;
   /** The newest payments, every kind and month, as Activity's paging route answers them. */
   firstPage: OverviewTransactionPage;
