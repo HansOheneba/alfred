@@ -84,16 +84,6 @@ export function applyPatch(settings: AppSettings, patch: SettingsPatch): AppSett
   return { ...settings, name: patch.preferredName?.trim() ?? settings.name, currency: patch.currency ?? settings.currency, checkins };
 }
 
-export function checkinFrequency(checkins: AppSettings['checkins']): string {
-  const value = frequencyOf({ morning: checkins.morning.on, commute: checkins.commute.on, evening: checkins.evening.on });
-  return SETTINGS_FREQUENCIES.find((item) => item.value === value)?.label ?? '';
-}
-
-export function clock(time: string): string {
-  const [hours, minutes] = time.split(':').map(Number);
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
-}
-
 /** The check-ins that are on, the commute one named Afternoon, each with its "HH:MM" time. */
 export function checkinTimes(checkins: AppSettings['checkins']): { slot: SlotKey; label: string; time: string }[] {
   return SLOTS.filter((slot) => checkins[slot].on).map((slot) => ({ slot, label: SLOT_LABEL[slot], time: checkins[slot].time }));
