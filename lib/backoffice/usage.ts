@@ -81,7 +81,7 @@ const TZ = `'${TEAM_TIME_ZONE}'`;
 export const TILES = `select
   (select count(*) from public.profiles)::int as people,
   (select count(distinct owner_id) from public.messages where role = 'user' and created_at >= $2::timestamptz)::int as active_today,
-  (select count(distinct owner_id) from public.messages where role = 'user' and created_at >= now() - interval '7 days')::int as active_week,
+  (select count(distinct owner_id) from public.messages where role = 'user' and created_at >= $3::timestamptz)::int as active_week,
   (select count(*) from public.messages where role = 'user' and created_at >= $1::timestamptz)::int as messages,
   (select count(*) from public.transactions where status = 'active' and created_at >= $1::timestamptz)::int as logged`;
 
@@ -200,7 +200,7 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
   const person = personId && UUID.test(personId) ? (await query<PersonRow>(settings, PERSON, [personId, since]))[0] ?? null : null;
   const owner = person?.id ?? null;
   const everyone = person ? null : Promise.all([
-    query<{ people: number; active_today: number; active_week: number; messages: number; logged: number }>(settings, TILES, [since, rangeStart("1d", now)!.toISOString()]),
+    query<{ people: number; active_today: number; active_week: number; messages: number; logged: number }>(settings, TILES, [since, rangeStart("1d", now)!.toISOString(), new Date(now.getTime() - 7 * DAY_MS).toISOString()]),
     query<{ bucket: string; count: number }>(settings, NEW_PEOPLE_PER_WEEK, [since]),
     query<{ invited: number; made_account: number; finished_setup: number; logged_something: number; came_back: number }>(settings, FUNNEL),
     query<{ id: string; name: string; joined: Date; last_active: Date | null; messages: number; logged: number }>(settings, PEOPLE, [since]),
