@@ -1,4 +1,5 @@
 import { logError, logInfo } from "@/lib/log";
+import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
 /**
  * Tells whoever runs Alfred that the model provider has cut it off, on
@@ -12,6 +13,7 @@ export async function alertOperator(
   text: string,
   options: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; now?: number } = {},
 ): Promise<boolean> {
+  if (telegramDisconnected()) return false;
   const env = options.env ?? process.env;
   const chatId = Number(env.ALFRED_OPERATOR_TELEGRAM_ID?.trim());
   const token = env.TELEGRAM_BOT_TOKEN?.trim();
