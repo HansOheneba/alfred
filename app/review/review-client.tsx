@@ -7,10 +7,8 @@ import { useMemo, useState } from "react";
 import { Spinner } from "@/app/components/status";
 import { Button, EmptyState, inputClass, sendJson } from "@/app/components/ui";
 import { formatAmount } from "@/lib/finance/money";
+import { IN_CHOICES, OUT_CHOICES } from "@/lib/bank/reason-choices";
 import type { ReviewItem } from "@/lib/web/review";
-
-const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"];
-const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"];
 
 type Action = "category" | "chip_in" | "refund" | "pass_through" | "transfer" | "lent" | "repaid" | "borrowed" | "paid_back";
 type Group = { key: string; who: string; items: ReviewItem[] };

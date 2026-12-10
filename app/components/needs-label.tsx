@@ -8,9 +8,7 @@ import { Spinner } from "@/app/components/status";
 import { Button, inputClass, sendJson } from "@/app/components/ui";
 import type { LedgerBankItem } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
-
-const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"];
-const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"];
+import { IN_CHOICES, OUT_CHOICES } from "@/lib/bank/reason-choices";
 
 type Body = { action: "category" | "transfer" | "skip"; category?: string };
 

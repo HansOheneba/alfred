@@ -10,9 +10,6 @@ import type { ReviewItem } from "@/lib/web/review";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import "./preview-review.css";
 
-const OUT_CHOICES: readonly string[] = EXPENSE_CATEGORIES;
-const IN_CHOICES: readonly string[] = INCOME_CATEGORIES;
-
 type Action = "category" | "chip_in" | "refund" | "pass_through" | "transfer" | "skip" | "lent" | "repaid" | "borrowed" | "paid_back";
 type Group = { key: string; who: string; items: ReviewItem[] };
 
@@ -130,8 +127,8 @@ export function PreviewReviewClient({ items: initialItems, timeZone }: { items: 
     });
   }
 
-  const outChoices = [...OUT_CHOICES, ...customCategories.out];
-  const inChoices = [...IN_CHOICES, ...customCategories.in];
+  const outChoices = [...EXPENSE_CATEGORIES, ...customCategories.out];
+  const inChoices = [...INCOME_CATEGORIES, ...customCategories.in];
   const categoryDirection = share || refunding ? "out" : direction ?? "out";
   const currentChoices = categoryDirection === "out" ? outChoices : inChoices;
   function createAndApply(event?: FormEvent<HTMLFormElement>) {

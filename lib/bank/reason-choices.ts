@@ -1,5 +1,7 @@
-export const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"] as const;
-export const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
+import { INCOME_CATEGORIES, type EXPENSE_CATEGORIES } from "@/lib/finance/categories";
+
+export const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"] as const satisfies readonly (typeof EXPENSE_CATEGORIES)[number][];
+export const IN_CHOICES = INCOME_CATEGORIES;
 export const IN_BUTTONS: readonly (typeof IN_CHOICES)[number][] = ["Salary", "Gift", "Refund", "Other"];
 export const BETWEEN_ACCOUNTS = "Between my accounts";
 
