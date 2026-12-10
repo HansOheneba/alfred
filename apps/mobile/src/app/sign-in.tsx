@@ -20,6 +20,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * sends it, Supabase checks it) or a password. New accounts start on the web,
  * where the invite list lives.
  */
+// The fields hold their own text and React only reads it (no `value` prop): writing the
+// text back on every keystroke loses characters when they arrive quickly.
 export default function SignInScreen() {
   const palette = usePalette();
   const [step, setStep] = useState<Step>('email');
@@ -47,6 +49,7 @@ export default function SignInScreen() {
     setBusy(false);
     if (!result.ok) return fail(result.text);
     setCode('');
+    secondField.current?.clear();
     setStep('code');
     setNotice(again ? 'A new code is on its way.' : `We sent a code to ${cleanEmail}.`);
     setTimeout(() => secondField.current?.focus(), 50);
@@ -92,7 +95,6 @@ export default function SignInScreen() {
           <View style={styles.form}>
             <TextInput
               style={[field, step !== 'email' && { color: palette.muted }]}
-              value={email}
               onChangeText={setEmail}
               editable={step === 'email' && !busy}
               placeholder="Email"
@@ -112,8 +114,8 @@ export default function SignInScreen() {
               <TextInput
                 ref={secondField}
                 style={[field, styles.code]}
-                value={code}
                 onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 8))}
+                maxLength={8}
                 placeholder="Code"
                 placeholderTextColor={palette.muted}
                 keyboardType="number-pad"
@@ -129,7 +131,6 @@ export default function SignInScreen() {
               <TextInput
                 ref={secondField}
                 style={field}
-                value={password}
                 onChangeText={setPassword}
                 placeholder="Password"
                 placeholderTextColor={palette.muted}

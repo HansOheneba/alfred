@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,6 +27,8 @@ export default function ChatScreen() {
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState('');
   const sending = useRef(false);
+  // The box holds its own text and React only reads it: writing it back on every keystroke drops fast typing.
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
 
   /** Shows the conversation once it's read; state changes only when the read settles. */
   const load = useCallback(
@@ -89,6 +91,7 @@ export default function ChatScreen() {
     const said = text.trim();
     if (!said || busy) return;
     setText('');
+    input.current?.clear();
     void send({ text: said, clientId: newClientId() }, { text: said });
   }
 
@@ -155,7 +158,7 @@ export default function ChatScreen() {
         <View style={[styles.composer, { borderTopColor: palette.line, backgroundColor: palette.bg }]}>
           <TextInput
             style={[styles.input, { backgroundColor: palette.surface2, color: palette.ink }]}
-            value={text}
+            ref={input}
             onChangeText={setText}
             placeholder="Tell Alfred about a payment…"
             placeholderTextColor={palette.muted}
