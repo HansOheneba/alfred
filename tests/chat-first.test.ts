@@ -19,7 +19,6 @@ const { ChatPanel, undoBudgetSave } = await import("@/app/chat/chat-panel");
 
 const NOW = new Date("2026-12-01T10:00:00.000Z");
 
-/** Fetch that answers from the real /api/budgets route, as the Budgets sheet and chat's Undo call it. */
 const routeFetch = (async (_url: string, init: RequestInit) => {
   const request = new Request("http://localhost/api/budgets", init);
   return init.method === "DELETE" ? budgetsRoute.DELETE(request) : budgetsRoute.POST(request);
@@ -47,7 +46,6 @@ describe("logging a payment starts in chat", () => {
     const markup = renderToStaticMarkup(createElement(AddPayment));
     expect(TELL_ALFRED).toBe("/chat?focus=1&from=home");
     expect(markup).toContain(`href="/chat?focus=1&amp;from=home"`);
-    // It is labelled for where it goes, so landing in chat is expected.
     expect(markup).toContain("Tell Alfred");
     expect(markup).not.toContain("Add transaction");
   });
@@ -90,18 +88,15 @@ describe("setting a budget in chat", () => {
     expect(first.text).toBe("Food budget set to 300 zł for December.");
     expect(first.receipts).toEqual([expect.objectContaining({ item: "Food budget set to 300 zł for December", budget: { period: "2026-12", previous: null } })]);
 
-    // Food already has a budget: Alfred asks before replacing it, and nothing changes until they say yes.
     const asked = await say("Set food to 450");
     expect(asked.text).toContain("You already have a Food budget of 300 zł for December. Change it to 450 zł?");
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00" })]);
     expect(await owner.store.listPendingActions("42")).toHaveLength(1);
-    // Confirm on the card.
     const [card] = await owner.store.listPendingActions("42");
     const second = await executeConfirmed(pendingPayloadSchema.parse(JSON.parse(card.payloadJson)), ctx());
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "450.00", currency: "PLN", period: "2026-12" })]);
     expect(second.receipts?.[0].budget).toEqual({ period: "2026-12", previous: "300.00" });
 
-    // Undo on the change puts 300 back; Undo on the first save removes it.
     expect(await undoBudgetSave(second.receipts![0], routeFetch)).toBe(true);
     expect(await budgets()).toEqual([expect.objectContaining({ category: "Food", amount: "300.00" })]);
     expect(await undoBudgetSave(first.receipts![0], routeFetch)).toBe(true);

@@ -28,7 +28,6 @@ export async function readDisplayWorkerStatus(settings: SupabaseSettings) {
   return statusSchema.parse(row?.result);
 }
 
-/** Storage rows are display facts only. No reducer or financial writer consumes them. */
 export function displayRowsForPublication(rows: DurableModelRow[]) {
   return rows.map(row => ({ id: row.id, kind: row.kind, ordinal: row.ordinal, account_id: row.accountId ?? null,
     date: row.date ?? null, currency: row.currency ?? null, category: row.category ?? null, direction: row.direction ?? null,
@@ -38,7 +37,6 @@ export function displayRowsForPublication(rows: DurableModelRow[]) {
     needs_attention: row.needsAttention ?? false, group_key: row.groupKey ?? null, relation_id: row.relationId ?? null, payload: row.payload }));
 }
 
-/** No detached work: a durable lease survives process death, and the database fences every publication. */
 export async function runDisplayWorker(settings: SupabaseSettings, options: { maxOwners?: number; budgetMs?: number; ownerId?: string } = {}, overrides: Partial<DisplayWorkerDependencies> = {}): Promise<DisplayWorkerReport> {
   const deps = { ...defaults, ...overrides }, maxOwners = options.maxOwners ?? 1, budgetMs = options.budgetMs ?? DISPLAY_WORKER_BUDGET_MS;
   if (!Number.isInteger(maxOwners) || maxOwners < 1 || maxOwners > 10 || !Number.isFinite(budgetMs) || budgetMs <= 0 || budgetMs > DISPLAY_WORKER_BUDGET_MS) throw new Error("Invalid display worker limits.");
@@ -57,23 +55,19 @@ export async function runDisplayWorker(settings: SupabaseSettings, options: { ma
     if (job.leaseToken !== requestedToken || (options.ownerId !== undefined && job.ownerId !== options.ownerId)) throw new Error("The display worker lease could not be verified.");
     report.claimed += 1;
     const fail = async (code: "source_changed" | "build_failed" | "publish_failed") => {
-      // Error text can contain financial details; only bounded generic codes are stored.
-      try { await deps.execute(settings, "select alfred_display.fail($1::uuid,$2::uuid,$3::text) as result", [job.ownerId, job.leaseToken, code]); } catch { /* The lease expires if the database cannot record this attempt. */ }
+      try { await deps.execute(settings, "select alfred_display.fail($1::uuid,$2::uuid,$3::text) as result", [job.ownerId, job.leaseToken, code]); } catch {}
     };
     let phase: "build_failed" | "publish_failed" = "build_failed";
     try {
       const [captured] = await deps.execute<{ result: unknown }>(settings, "select alfred_display.capture($1::uuid,$2::text,$3::uuid) as result", [job.ownerId, job.definition, job.leaseToken]);
       if (!captured?.result) { report.stale += 1; await fail("source_changed"); continue; }
       const baseline = baselineSchema.parse(captured.result);
-      // This await must finish after capture. Parallel capture/loading can consume
-      // invalidation evidence for source versions the canonical builder never read.
       const source = await deps.load(settings, job.ownerId);
       if (source.availability !== "ready" || source.sourceVersion === null || source.state.ownerId !== job.ownerId) throw new Error("The canonical source could not be verified.");
       const model = deps.build(source);
       if (model.definition !== job.definition || model.manifest.ownerId !== job.ownerId || model.manifest.revision !== source.state.revision || model.manifest.sourceVersion !== source.sourceVersion) throw new Error("The display publication did not match its canonical source.");
       if (deps.now() - started >= budgetMs) { report.stale += 1; await fail("source_changed"); continue; }
       const rows = displayRowsForPublication(model.rows), manifest = JSON.stringify(model.manifest), payload = JSON.stringify(rows);
-      // Wire names change the byte count; validate the actual SQL payload too.
       if (Buffer.byteLength(manifest) + Buffer.byteLength(payload) > ACCOUNTING_DISPLAY_LIMITS.maxBytes) throw new Error("The complete display publication exceeds its size limit.");
       phase = "publish_failed";
       const [published] = await deps.execute<{ result: { status?: string } | null }>(settings,
@@ -84,8 +78,6 @@ export async function runDisplayWorker(settings: SupabaseSettings, options: { ma
       else throw new Error("The database did not confirm display publication.");
     } catch {
       report.failed += 1;
-      // A failed/ambiguous display publication is not retried here. The token and
-      // lease guards make later scheduler recovery safe without financial replay.
       await fail(phase);
     }
   }
@@ -93,7 +85,6 @@ export async function runDisplayWorker(settings: SupabaseSettings, options: { ma
 }
 
 type FreshDependencies = { run: typeof runDisplayWorker; execute: Execute; now: () => number; pause: () => Promise<void> };
-/** A miss can rebuild once under a durable owner lease. A busy lease is awaited briefly; no stale model is returned. */
 export async function ensureFreshDisplay(settings: SupabaseSettings, ownerId: string, overrides: Partial<FreshDependencies> = {}): Promise<boolean> {
   if (!z.uuid().safeParse(ownerId).success) throw new Error("Invalid display owner.");
   const deps: FreshDependencies = { run: runDisplayWorker, execute: query, now: Date.now, pause: () => new Promise(resolve => setTimeout(resolve, 250)), ...overrides };
@@ -101,8 +92,6 @@ export async function ensureFreshDisplay(settings: SupabaseSettings, ownerId: st
   const result = await deps.run(settings, { ownerId, maxOwners: 1, budgetMs: 15_000 });
   if (result.published > 0) return true;
   if (result.failed > 0) return false;
-  // Another worker may already hold this owner's lease. Every poll checks only
-  // the cheap event/manifest gate, never complete sources or cached old totals.
   for (let attempt = 0; attempt < 20 && deps.now() - started < 5_000; attempt += 1) {
     const [row] = await deps.execute<{ result: unknown }>(settings, "select alfred_display.manifest($1::uuid,$2::text) as result", [ownerId, ACCOUNTING_DISPLAY_DEFINITION]);
     if (row?.result) return true;

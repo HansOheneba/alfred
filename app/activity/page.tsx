@@ -43,7 +43,6 @@ const Problem = ({ message, retry }: { message: string; retry: string }) => (
   <div className="alfred-ui-dashboard text-sm text-muted" role="status"><p>{message}</p><a href={retry} className="mt-3 inline-flex underline">Try again</a></div>
 );
 
-/** A notification about a logged payment names its text; the payment it logged opens on arrival. */
 async function openedPayment(account: Ready, searchParams: ActivitySearchParams): Promise<string | null> {
   const { payment } = await searchParams;
   const messageId = paymentTargetId(Array.isArray(payment) ? payment[0] : payment);

@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { budgetAlertPayload, checkinPayload, notificationPayload } from "@/lib/notifications/push";
 
-// iPhone puts "from Alfred" under every web-app notification, so a title of "Alfred" reads "Alfred from Alfred".
 describe("notification titles", () => {
   it("never uses Alfred as the title", () => {
     const titles = [

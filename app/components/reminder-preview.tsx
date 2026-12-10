@@ -8,9 +8,7 @@ import "@/app/onboarding/onboarding.css";
 const noSubscription = () => () => {};
 const todayLabel = () => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
-/** A lock screen showing what a check-in does: one notification, then Alfred takes the whole screen. */
 export function ReminderPreview({ className = "" }: { className?: string }) {
-  // Read the date in the browser only, so the preview shows the person's own today.
   const today = useSyncExternalStore(noSubscription, todayLabel, () => "");
   return (
     <div className={`lockprev ${className}`.trim()} aria-hidden="true">

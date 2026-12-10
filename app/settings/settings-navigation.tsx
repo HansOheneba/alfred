@@ -31,7 +31,6 @@ export const SETTINGS_GROUPS = [
 export type SettingsNavigationStatus = { text: string; tone?: "positive" };
 export type SettingsNavigationStatuses = Partial<Record<SettingsSectionId, SettingsNavigationStatus>>;
 
-/** Describe saved settings and already-loaded bank facts without starting another read. */
 export function settingsNavigationStatuses(
   saved: Pick<AccountSettings, "telegramLocked" | "telegramUserId" | "morningEnabled" | "commuteEnabled" | "eveningEnabled" | "timezone">,
   bank?: Pick<LedgerBank, "connected" | "lastUsedAt">,
@@ -50,7 +49,7 @@ export function settingsNavigationStatuses(
       if (bank.lastUsedAt && Number.isFinite(Date.parse(bank.lastUsedAt))) {
         try {
           lastUsed = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: saved.timezone }).format(new Date(bank.lastUsedAt));
-        } catch { /* Keep the known setup state if a stored timezone cannot be formatted. */ }
+        } catch {}
       }
       statuses.bank = { text: `Forwarding key ready${lastUsed ? ` · used ${lastUsed}` : ""}` };
     }
@@ -90,7 +89,6 @@ function SettingsIcon({ section }: { section: SettingsSectionId }) {
   return <span className="alfred-settings-navigationIcon" aria-hidden="true"><svg className="alfred-settings-navigationSymbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" focusable="false">{sectionIcons[section]}</svg></span>;
 }
 
-/** Preserve existing notification links while keeping one Settings destination. */
 export function resolveSettingsSection(hash: string): SettingsSectionId | null {
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
   if (id === "notifications" || id === "automations-notifications") return "automations";

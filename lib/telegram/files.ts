@@ -3,14 +3,12 @@ import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
 export type TelegramPhoto = { file_id: string; file_size?: number; width?: number };
 
-/** The sharpest version of a photo that is still small enough to read. */
 export function pickPhoto(sizes: TelegramPhoto[] | undefined): TelegramPhoto | null {
   if (!sizes?.length) return null;
   const fitting = sizes.filter((item) => !item.file_size || item.file_size <= MAX_IMAGE_BYTES);
   return (fitting.length ? fitting : sizes).reduce((best, item) => ((item.width ?? 0) > (best.width ?? 0) ? item : best));
 }
 
-/** Downloads a file a user sent the bot. The token stays on the server. */
 export async function downloadTelegramFile(token: string, fileId: string, fetchImpl: typeof fetch = fetch): Promise<Buffer> {
   if (telegramDisconnected()) throw new Error("Alfred is disconnected from Telegram.");
   const meta = await fetchImpl(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`, {

@@ -89,7 +89,6 @@ describe("browser security headers", () => {
     expect(header("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(header("Strict-Transport-Security")).toMatch(/max-age=\d+/);
     expect(header("Content-Security-Policy")).toContain("frame-ancestors 'none'");
-    // The service worker keeps its stricter policy, because later rules win.
     expect(rules.at(-1)?.source).toBe("/sw.js");
   });
 

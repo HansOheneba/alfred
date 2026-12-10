@@ -10,7 +10,6 @@ export function currencyName(code: string): string {
   try {
     name = new Intl.DisplayNames(['en'], { type: 'currency' }).of(code) ?? code;
   } catch {
-    // An engine without currency names shows the code.
   }
   const words = name.split(' ');
   if (words.length > 1 && /^[A-Z][a-z]+$/.test(words[words.length - 1])) words[words.length - 1] = words[words.length - 1].toLowerCase();
@@ -19,7 +18,6 @@ export function currencyName(code: string): string {
 
 export const capitalised = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-/** The flag of the country a currency belongs to; shared currencies such as XOF have none. */
 export function flagFor(code: string): string | null {
   if (!/^[A-Z]{3}$/.test(code) || code.startsWith('X')) return null;
   return String.fromCodePoint(...[...code.slice(0, 2)].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));

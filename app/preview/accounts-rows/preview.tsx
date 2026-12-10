@@ -5,7 +5,6 @@ import type { CashMovement } from "@/lib/finance/accounting/types";
 import { formatMinor } from "@/lib/finance/money";
 import "@/app/accounts/accounts.css";
 
-/** Fictional rows, to see how counted and set-aside payments read side by side. */
 const row = (id: string, description: string, category: string, amountMinor: number, status: CashMovement["status"]): CashMovement => ({
   id, ownerId: "sample", accountId: null, direction: "out", status, amountMinor, feeMinor: 0, currency: "GHS", date: "2026-11-05", occurredAt: null,
   description, category, sourceId: id, sourceKind: "transaction", sourceFingerprint: id, legacyTransactionId: null, feeTransactionId: null, legacyClassification: null,

@@ -9,7 +9,6 @@ import { MARK_ACCOUNT_CREATED } from "@/lib/waitlist/invite";
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 
-// Configuration and rows are synthetic; every database call is intercepted above.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const TELEGRAM = 123456789;
@@ -146,7 +145,6 @@ describe("account read paths on an ephemeral synthetic PostgreSQL", () => {
   }, 30_000);
   beforeEach(async () => {
     await db.exec("truncate auth.users cascade");
-    // The actual profile trigger creates the initial complete companion rows.
     await db.query("insert into auth.users(id) values($1::uuid)", [OWNER]);
     await db.query("update public.profiles set preferred_name=$2,financial_goals=$3,communication_preference='detailed' where id=$1::uuid", [OWNER, "Fictional existing profile", "Keep this fictional goal"]);
     await db.query("update public.reminder_preferences set morning_enabled=true,morning_minute=485 where owner_id=$1::uuid", [OWNER]);
@@ -211,7 +209,6 @@ describe("account read paths on an ephemeral synthetic PostgreSQL", () => {
   });
 
   it.each(["telegram_accounts", "conversations", "reminder_preferences"] as const)("repairs an actually missing %s row then re-reads settings in six calls", async (table) => {
-    // The table name is a fixed test case, never request-controlled input.
     await db.query(`delete from public.${table} where owner_id=$1::uuid`, [OWNER]);
 
     expect(await loadAccountSettings(settings, OWNER)).toMatchObject({ preferredName: "Fictional existing profile", financialGoals: "Keep this fictional goal", communicationPreference: "detailed" });

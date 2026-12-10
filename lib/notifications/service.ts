@@ -28,7 +28,6 @@ async function ownerZone(settings:SupabaseSettings,ownerId:string):Promise<strin
 export async function enqueuePaymentNotice(settings:SupabaseSettings,ownerId:string,bankMessageId:string):Promise<number> {
   return createNotificationStore(settings).enqueuePayment(ownerId,bankMessageId);
 }
-/** Recover bank-commit/enqueue gaps, including duplicate ingestion retries. No history replay. */
 export async function recoverPaymentNotifications(settings:SupabaseSettings,ownerId:string,options:{deadlineAt?:number;limit?:number}={}):Promise<number> {
   const deadline=options.deadlineAt??Date.now()+5_000,limit=Math.max(1,Math.min(options.limit??10,50));
   if(Date.now()>=deadline)return 0;
@@ -47,8 +46,6 @@ export async function recoverPaymentNotifications(settings:SupabaseSettings,owne
   return queued;
 }
 async function stillScheduled(settings:SupabaseSettings,delivery:QueuedDelivery,now:Date,timeZone:string):Promise<boolean> {
-  // Payment nudges are immediate at every local hour. Only bill and weekly
-  // notices use a time window; device/system notification settings still apply.
   if(delivery.kind==="payment")return true;
   const clock=localClock(now,timeZone);
   if(delivery.kind==="weekly")return clock.weekday==="Sun"&&clock.hour===18&&delivery.targetDate===clock.day&&await recentAcceptedAlert(settings,delivery.ownerId,now);
@@ -70,8 +67,6 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
   if(!result.recoveryReady)return result;
   const pending=await store.pending(ownerId,now),max=Math.max(1,Math.min(options.maxAttemptsPerRun??3,3));
   result.deferred=Math.max(0,pending.length-max);
-  // At most three concurrent provider requests, each with a 15s timeout. Stop
-  // before claiming if the serverless invocation lacks a safe completion budget.
   const runs=await Promise.allSettled(pending.slice(0,max).map(async(item)=>{
     if(clock()+17_000>deadline){result.deferred++;return;}
     if(!await stillScheduled(settings,item,now,zone)){await store.cancel(ownerId,item.id);result.skipped++;return;}
@@ -91,10 +86,7 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
         const source=claim.resourceId?await store.paymentDetails(ownerId,claim.resourceId,claim.eventKey):null;
         if(!source){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-source-unavailable"});result.skipped++;return;}
         target=source.targetId;
-        // A queued job never stores financial copy. Recheck after source loading,
-        // so turning notifications off also covers work that has already been queued.
         if(!await store.paymentConsent(ownerId,claim.id,source.details,now)){await store.finish(ownerId,claim.id,{status:"canceled",reason:"payment-consent-or-source-changed"});result.skipped++;return;}
-        // The bank's own text already shows the amount on the lock screen.
         details=source.details;
       }
       const send:Sender=options.send??((subscription,config,kind,targetId,payment)=>sendWebPush(subscription,config,kind,undefined,targetId,payment));
@@ -103,7 +95,6 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
       outcome=pushResult(response.status,claim.attempts,now);
       if(response.status===404||response.status===410)await store.unsubscribe(ownerId,{id:claim.subscriptionId});
     } catch(error) {
-      // Unclassified errors could have occurred after a send; never retry them.
       outcome=transportStarted?pushResult(error instanceof PushFailure?error.stage:"connection",claim.attempts,now):{
         ...pushResult("encryption",claim.attempts,now),reason:"payment-preparation-unavailable",
       };
@@ -119,8 +110,6 @@ export async function drainOwnerNotifications(settings:SupabaseSettings,ownerId:
 }
 function addDay(day:string):string{return new Date(Date.parse(day+"T12:00:00Z")+86_400_000).toISOString().slice(0,10);}
 async function recentAcceptedAlert(settings:SupabaseSettings,ownerId:string,now:Date):Promise<boolean> {
-  // Conservatively suppress weekly notices when no recent accepted provider
-  // alert exists. This is not a delivery health check.
   const rows=await query<{fresh:boolean}>(settings,`select exists(select 1 from public.bank_messages where owner_id=$1::uuid and channel in ('mac','shortcut') and created_at>$2::timestamptz-interval '48 hours') as fresh`,[ownerId,now.toISOString()]);
   return rows[0]?.fresh===true;
 }

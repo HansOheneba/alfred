@@ -5,10 +5,8 @@ import { logError } from "@/lib/log";
 import { milestonesFor, noteForToday, type Milestones, type MilestoneNote } from "@/lib/milestones/progress";
 import { query } from "@/lib/supabase/connection";
 
-/** What earned the day: a log they confirmed, "Nothing to log", or "Looks right" on today's automatic payments. */
 export type CheckinSource = "log" | "nothing" | "looks_right";
 
-/** On unless they've switched it off in Reminders, or nothing is saved yet. */
 export async function loadMilestonesOn(settings: SupabaseSettings, ownerId: string): Promise<boolean> {
   const rows = await query<{ milestones: boolean }>(settings, "select milestones from public.reminder_preferences where owner_id = $1::uuid", [ownerId]);
   return rows[0]?.milestones ?? true;
@@ -32,17 +30,11 @@ export async function loadCheckinDays(settings: SupabaseSettings, ownerId: strin
   return rows.map((row) => row.day);
 }
 
-/** Their progress today, or null when they've switched Milestones off. */
 export async function loadMilestones(settings: SupabaseSettings, ownerId: string, timezone: string, now: Date): Promise<Milestones | null> {
   const [on, days] = await Promise.all([loadMilestonesOn(settings, ownerId), loadCheckinDays(settings, ownerId)]);
   return on ? milestonesFor(days, zonedYmd(now, timezone)) : null;
 }
 
-/**
- * Stamps today for them. Only the first check-in of the day counts, so the
- * note comes back only then, and only while Milestones are on. Days are still
- * stamped while they're off, so turning them back on never starts from zero.
- */
 export async function stampToday(
   settings: SupabaseSettings,
   ownerId: string,
@@ -61,7 +53,6 @@ export async function stampToday(
   return noteForToday(milestonesFor(await loadCheckinDays(settings, ownerId), today));
 }
 
-/** Alfred's card for the day just stamped. One per day, so a retry never posts it twice. */
 export async function postMilestone(log: MessageLog, ownerId: string, today: string, note: MilestoneNote): Promise<ChatMessageRecord> {
   return log.append({
     ownerId, role: "assistant", channel: "web", body: `${note.title}. ${note.sub}`,
@@ -69,10 +60,6 @@ export async function postMilestone(log: MessageLog, ownerId: string, today: str
   });
 }
 
-/**
- * Stamps today and, when it's the first check-in of the day, puts the card in
- * chat. A failure here never stops the log or the answer it came with.
- */
 export async function checkInToday(
   settings: SupabaseSettings,
   input: { ownerId: string; timezone: string; now: Date; source: CheckinSource; log?: MessageLog },
@@ -85,7 +72,6 @@ export async function checkInToday(
   }
 }
 
-/** A payment logged for them today from their bank texts, for the Today sheet's "Looks right". */
 export type LoggedForYou = { id: string; description: string; category: string; type: "income" | "expense"; amount: string; currency: string; time: string };
 
 export async function loggedForYouToday(settings: SupabaseSettings, ownerId: string, timezone: string, now: Date): Promise<LoggedForYou[]> {

@@ -15,7 +15,6 @@ const OWN =
   "Payment received for GHS 500.00 from HANS OHENEBA ADUSE OPOKU Current Balance: GHS 618.03 . Available Balance: GHS 618.03. Reference: HANS OHENEBA ADUSE OPOKU ,GIPS Transfer from GCB Bank. Transaction ID: 90803989481. TRANSACTION FEE: 0.00";
 const LOAN = "Payment received for GHS 515.00 from Loan  Account  Current Balance: GHS 629.28 . Available Balance: GHS 629.28. Reference: . Transaction ID: 90804260790.";
 
-/** A resolver that answers whichever payment was just asked about. */
 function answersCurrent(label: Parameters<typeof applyLabel>[3]): LabelResolver {
   return async ({ waiting }) => (waiting.current ? [{ messageIds: [waiting.current.id], label }] : []);
 }
@@ -88,7 +87,6 @@ describe("bank ingest", () => {
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(3) })).duplicates).toBe(1);
     bank.now = () => at(20);
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(20) })).duplicates).toBe(0);
-    // A repeat of the later text is still a repeat.
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(22) })).duplicates).toBe(1);
     expect(bank.messages).toHaveLength(2);
   });

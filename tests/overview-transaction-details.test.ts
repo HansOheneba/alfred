@@ -9,7 +9,6 @@ import { accountingReportRows } from "@/lib/finance/accounting/view";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { formatMinor } from "@/lib/finance/money";
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -154,7 +153,7 @@ describe("in-place transaction details", () => {
   it("opens details with buttons on both layouts and leaves only View all as an Accounts link", () => {
     const records = withLedgerReceipts(accountingReportRows(state()), state(), OWNER);
     const html = renderToStaticMarkup(createElement(TransactionsTable, { rows: [...records, row()], category: null, onClearCategory: vi.fn(), rangeLabel: "this month" }));
-    expect(html.match(/aria-label="View details for /g)).toHaveLength(8); // Four desktop buttons and four mobile rows.
+    expect(html.match(/aria-label="View details for /g)).toHaveLength(8);
     expect(html.match(/href="\/accounts\?tab=activity(?:&amp;[^"]*)?"/g)).toHaveLength(1);
     expect(html).toContain("View all transactions");
     const actions = html.match(/<div class="alfred-transaction-headerActions">[\s\S]*?<\/div>/)?.[0];

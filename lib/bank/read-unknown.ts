@@ -9,18 +9,9 @@ import type { ModelSettings, SupabaseSettings } from "@/lib/config";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
 
-/**
- * Reads a bank text Alfred has no rules for, so a new bank works without
- * anyone writing rules first. The model says what the text means; the server
- * then checks every figure against the text itself, so nothing it invents can
- * get into the books: an amount, fee or balance must be written in the text,
- * and a payee or transaction id must appear in it word for word.
- */
 export type UnknownTextReader = (text: string, options: { sender: string | null; now: Date; ownerId: string }) => Promise<ParsedBankMessage[]>;
 
-/** Worth asking the model about: names cedis and has a figure. Any sender: the model tells alerts from people's messages. */
 export function looksLikeMoney(text: string): boolean {
-  // GHS, GHC (still common in bank texts), GH₵, GH¢, or cedis written out.
   return /\bGH(?:S|C|₵|¢)|\bcedis?\b/i.test(text) && /\d/.test(text) && text.length <= 1200;
 }
 
@@ -63,7 +54,6 @@ const answerSchema = z.object({
 
 export type ModelAlert = z.infer<typeof answerSchema>["alerts"][number];
 
-/** "1,947.22" → "1947.22"; every figure written in the text. */
 function figuresIn(text: string): Set<string> {
   const figures = new Set<string>();
   for (const match of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
@@ -81,12 +71,10 @@ function figure(value: string | null | undefined, figures: Set<string>): string 
 
 const squash = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 
-/** A short source name for the bank: from the sender ID when it's a name ("Ecobank"), else from the model. */
 export function sourceSlug(sender: string | null, bank: string | null | undefined): string {
   for (const candidate of [sender, bank]) {
     if (!candidate || !/[a-z]/i.test(candidate) || candidate.includes("@")) continue;
     const slug = candidate
-      // "FidelityBank" is "Fidelity Bank"; "Ecobank" and "CalBank" are names of their own.
       .replace(/(?<=[a-z]{4})Bank\b/g, " Bank")
       .toLowerCase()
       .replace(/\b(?:bank|ghana|gh|ltd|limited|plc)\b/g, " ")
@@ -99,19 +87,13 @@ export function sourceSlug(sender: string | null, bank: string | null | undefine
   return "other";
 }
 
-/**
- * Keeps only what the text backs up. Returns null for an alert that moves no
- * money, or whose amount or direction can't be confirmed from the text.
- */
 export function checkAlert(text: string, alert: ModelAlert, options: { sender: string | null; now: Date }): ParsedBankMessage | null {
-  // Only a provider's own alert goes in the books; a person's message about money never does.
   if (alert.from_provider === false || !alert.moves_money || !alert.direction) return null;
   const figures = figuresIn(text);
   const amount = figure(alert.amount, figures);
   if (!amount || Number(amount) <= 0) return null;
   const said = squash(text);
   const named = alert.counterparty?.trim() && said.includes(squash(alert.counterparty)) ? alert.counterparty.replace(/\s+/g, " ").trim() : "";
-  // Card merchants come as codes like SPOTIFY_P47E4EAB37_STOCKHOLM_SE.
   const counterparty = (named.includes("_") ? cardMerchant(named) : named).slice(0, 120);
   const reference = alert.transaction_id?.trim() ?? "";
   const externalId = /^[A-Za-z0-9-]{4,64}$/.test(reference) && text.includes(reference) ? reference : null;
@@ -135,7 +117,6 @@ export function checkAlert(text: string, alert: ModelAlert, options: { sender: s
   };
 }
 
-/** With a database, each call is recorded against the person for the team's usage page. */
 export function createUnknownTextReader(settings: ModelSettings, fetchImpl?: typeof fetch, database?: SupabaseSettings | null): UnknownTextReader {
   return async (text, options) => {
     try {

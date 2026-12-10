@@ -1,7 +1,6 @@
 import { Skeleton } from "@/app/components/status";
 import type { TeamTab } from "@/lib/web/team-paths";
 
-/** Grey blocks in each tab's own layout while it loads, so the page fills in without jumping. */
 export function TeamSkeleton({ tab }: { tab: TeamTab }) {
   return (
     <>

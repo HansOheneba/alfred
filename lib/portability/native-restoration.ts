@@ -68,7 +68,6 @@ const PROFILE_DEFAULTS = { preferred_name: "", currency: "GHS", timezone: "Afric
 const PROFILE_SCHEMA = { preferred_name: text(80,0), currency, timezone: text(80).refine((value) => {try { new Intl.DateTimeFormat("en",{timeZone:value});return true;}catch{return false;}}), communication_preference: z.enum(["concise","detailed"]), financial_goals: text(2000,0) };
 const REMINDER_DEFAULTS = { morning_minute:480,commute_minute:510,evening_minute:1200 };
 
-/** Restores only existing native features. No executable actions or raw cash-source rows are replayed. */
 export function planNativeRestoration(current: AlfredNativeExport, sources: NativeRestoreSource[], destinationNamespace: string, now: string,ruleContext?:NativeRuleContext) {
   void now;
   const plan: NativePlan = { tables:Object.fromEntries(Object.keys(NATIVE_TABLES).map((table)=>[table,[]])) as unknown as NativePlan["tables"],origins:[],profileChanges:{},reminderChanges:{} };
@@ -92,7 +91,7 @@ export function planNativeRestoration(current: AlfredNativeExport, sources: Nati
       return {target,origin:{table,recordKey:target,namespace,sourceKey:originalKey} as NativeOrigin};
     };
     const investmentIds = new Map<string,string>();
-    for(const row of source.native.tables.investments ?? []) {try{investmentIds.set(String(row.id),identity("investments",row).target);}catch{/* The row loop reports invalid provenance without throwing outside validation. */}}
+    for(const row of source.native.tables.investments ?? []) {try{investmentIds.set(String(row.id),identity("investments",row).target);}catch{}}
     for(const [table,definition] of Object.entries(NATIVE_TABLES) as [NativeTable,typeof NATIVE_TABLES[NativeTable]][]) {
       const records=source.native.tables[definition.source] ?? [];
       if(!Array.isArray(records)) {summary.conflicts.push(`${definition.source}: expected an array of native records.`);continue;}
@@ -118,7 +117,6 @@ export function planNativeRestoration(current: AlfredNativeExport, sources: Nati
           else summary.conflicts.push(`${definition.source}: record ${key} differs from an existing destination record. Nothing will be overwritten.`);
           continue;
         }
-        // Natural unique constraints must be previewed even when stable IDs differ.
         const naturalKey=uniqueKey(table,row);
         const collision=naturalKey!==null && uniqueKeys[table].has(naturalKey);
         if(collision) {summary.conflicts.push(`${definition.source}: a different destination record already uses this feature's unique name or category.`);continue;}
@@ -160,7 +158,6 @@ export function planNativeRestoration(current: AlfredNativeExport, sources: Nati
   if(rules.plan)plan.accountRules=rules.plan;
   Object.assign(summary.counts,rules.counts);Object.assign(summary.additions,rules.additions);Object.assign(summary.duplicateCounts,rules.duplicates);summary.duplicates+=rules.duplicates.account_rules+rules.duplicates.account_bindings;
   summary.conflicts.push(...rules.conflicts);summary.coverage.push(...rules.coverage);warnings.push(...rules.warnings);
-  // Only invalid settings block an import. A differing destination choice is simply kept.
   summary.conflicts.push(...summary.settings.conflicts);
   if(summary.settings.applied.length) summary.coverage.push({dataset:"alfred.native.settings.safe-defaults",status:"supported",count:summary.settings.applied.length,reason:"Only safe default destination fields receive imported values; non-default destination settings are never overwritten."});
   if(summary.settings.preserved.length) summary.coverage.push({dataset:"alfred.native.settings.notification-and-source-controls",status:"preserved",count:summary.settings.preserved.length,reason:summary.settings.preserved.join(" ")});

@@ -3,12 +3,10 @@
 .alfred-add h2{margin:0}
 .alfred-add button{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 
-/* Floating "Add transaction", above the tab bar */
 .alfred-add .fab{position:fixed;z-index:40;right:max(16px,calc(50vw - 280px));bottom:calc(96px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;text-decoration:none;box-shadow:0 10px 15px rgba(18,15,26,.14);transition:transform .15s var(--ease-out,ease-out)}
 .alfred-add .fab .i{font-size:20px}
 .alfred-add .fab:active{transform:scale(.96)}
 @media (max-width:760px){.alfred-add .fab{bottom:calc(var(--alfred-tab-bar) + 12px)}
-  /* The page scrolls clear of both the tab bar and the floating button, so neither covers the last row. */
   .alfred-ui-pageShell:has(.alfred-add .fab){padding-bottom:calc(var(--alfred-tab-bar) + 76px)}}
 :is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs,.alfred-reason) .round{position:relative;display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:20px;flex:none;transition:transform .15s var(--ease-out,ease-out)}
 :is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs,.alfred-reason) .round:active{transform:scale(.94)}
@@ -63,7 +61,5 @@
 @keyframes activity-up{from{transform:translateY(32px);opacity:0}}
 @keyframes activity-in{from{transform:translateX(24px);opacity:0}}
 @media (prefers-reduced-motion:reduce){:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs,.alfred-reason) .scrim,:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs,.alfred-reason) .sheet,:is(.alfred-activity,.alfred-add,.alfred-budgets,.alfred-invest,.alfred-prefs,.alfred-reason) .page{animation:none}}
-/* Web: Add transaction sits at the right of the page header ("Web / Overview · Page header"), so each screen's
-   1200px page column is position:relative and this button is pinned to its top-right corner, 48px tall. */
 @media (min-width:761px){.alfred-add .fab{position:absolute;top:8px;right:0;bottom:auto;height:48px;padding:0 16px 0 12px;box-shadow:none}}
 .alfred-reason-choices{display:flex;flex-direction:column;gap:12px}

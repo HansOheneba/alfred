@@ -1,4 +1,3 @@
-/** Which screen "/" opens on. Chat is the default until a person picks Overview in Settings. */
 export type HomeScreen = "chat" | "overview";
 
 export const HOME_COOKIE = "alfred-home";

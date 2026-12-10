@@ -1,6 +1,5 @@
 import "./concept.css";
 
-// Explicitly namespaced: the existing *.css Turbopack loader bypasses CSS Modules.
 export const previewStyles = {
   study: "alfred-ui-study",
   current: "alfred-ui-current",

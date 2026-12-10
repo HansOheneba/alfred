@@ -138,7 +138,6 @@ describe("browser preference portability", () => {
     await expect(h.transport.confirm(p.id)).rejects.toThrow("Connection lost");
     const reloaded = withBrowserPreferences(h.base, h.env); const receipts = await reloaded.receipts();
     expect(receipts[0].id).toBe(h.receipt.id); expect(receipts[0].browserPreferences?.status).toBe("unknown"); expect(receipts[0].undoAvailable).toBe(false); expect(h.presented).toHaveLength(0);
-    // Retrying the original staged preview can confirm the idempotent finance result and then apply once.
     const recovered = await h.transport.confirm(p.id); expect(recovered.browserPreferences?.status).toBe("applied"); expect(h.presented).toHaveLength(1);
   });
   it("merges only exact server receipt identities and never invents receipts from device storage", async () => {

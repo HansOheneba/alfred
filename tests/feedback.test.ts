@@ -329,7 +329,6 @@ describe("the Help and feedback screen", () => {
   });
 });
 
-// Optional local SQL engine. No application configuration or live database is loaded.
 const modulePath = process.env.ALFRED_PGLITE_MODULE ?? resolve("node_modules/@electric-sql/pglite/dist/index.js");
 interface Database { exec(sql: string): Promise<unknown>; query<T = Record<string, unknown>>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>; close(): Promise<void> }
 
@@ -346,7 +345,7 @@ describe.skipIf(!existsSync(modulePath))("feedback table on an ephemeral Postgre
       create table storage.buckets(id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);`);
     const migration = readFileSync(resolve("supabase/migrations/20261202130000_feedback.sql"), "utf8");
     await db.exec(migration);
-    await db.exec(migration); // Safe to run twice.
+    await db.exec(migration);
     await db.query("insert into public.profiles(id) values($1),($2)", [OWNER, OTHER]);
   }, 30_000);
   afterAll(async () => { await db?.close(); });

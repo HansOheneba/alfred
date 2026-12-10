@@ -90,7 +90,6 @@ export async function readDurableOverviewPage(settings: SupabaseSettings, profil
  return tryReadDurableBundle<DurableOverviewFacts["page"]>(settings,profile.profileId,DURABLE_OVERVIEW_PAGE_SQL,[profile.currency,today,JSON.stringify(durableOverviewOptions(today,query,offset))]);
 }
 
-/** Zero-fill calendar series after aggregating in SQL; no historical details enter the process. */
 export function overviewSummaryFromFacts(bundle: DurableBundle<DurableOverviewFacts>, today: string, currency: string, setup: OverviewSummary["setup"]): OverviewSummary {
  const facts=bundle.data, year=overviewYearRange(today), frames=monthlySeries([],year,currency);
  const byMonth=new Map(facts.months.map(row=>[row.month,row]));

@@ -3,10 +3,6 @@ import type { BankTextPreview } from "@/lib/bank/ingest";
 import type { SmsScreen } from "@/lib/bank/sms-filter";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * What test mode keeps about one forwarded text: the fields Alfred read, or
- * why it would have been dropped. Never the text itself.
- */
 export type SmsTestReceipt =
   | {
       dropped: false;
@@ -23,11 +19,9 @@ export type SmsTestReceipt =
   | {
       dropped: true;
       receivedAt: string;
-      /** credential and no_payment_phrase: the phone's filter. declined: a refused card payment. unread: live would ask the model. */
       reason: "credential" | "no_payment_phrase" | "declined" | "unread";
     };
 
-/** How many receipts are kept per person; older ones are dropped. */
 export const KEPT_RECEIPTS = 20;
 
 export function testReceipt(screened: SmsScreen, preview: BankTextPreview | null, receivedAt: Date, currency: string): SmsTestReceipt {
@@ -69,7 +63,6 @@ export async function latestTestReceipts(settings: SupabaseSettings, ownerId: st
   return rows.map((row) => row.receipt);
 }
 
-/** Turns test mode on or off. False when the person has no forwarding key yet. */
 export async function setTestMode(settings: SupabaseSettings, ownerId: string, on: boolean): Promise<boolean> {
   const rows = await query<{ owner_id: string }>(settings, "update public.ingest_tokens set test_mode = $2 where owner_id = $1::uuid returning owner_id::text", [ownerId, on]);
   return rows.length > 0;

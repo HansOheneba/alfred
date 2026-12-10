@@ -1,4 +1,3 @@
-// Automatic payments show in Chat as notices, not as messages from Alfred.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

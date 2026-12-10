@@ -8,7 +8,6 @@ import { usePalette } from '@/lib/use-palette';
 const PAST_DAY = '8c';
 const PAST_MONTH = '73';
 const STUB = 2 / 26;
-/** @expo/ui's Chart has no y-domain prop, so invisible rules at +1 and -1 keep both halves the same height. */
 const HALVES: ChartDataPoint[] = [
   { x: 'top', y: 1, color: '#00000000' },
   { x: 'bottom', y: -1, color: '#00000000' },
@@ -46,7 +45,6 @@ export function MonthsChart({ chart, currency }: { chart: Extract<LastMonths, { 
       <Host style={styles.months} pointerEvents="none">
         <Chart type="bar" data={data} referenceLines={HALVES} showGrid={false} animate={false} barStyle={{ cornerRadius: 4, width: 18 }} />
       </Host>
-      {/* @expo/ui's showGrid={false} also hides both axes, so the chart draws no labels; with no axes its bars fill the width in equal bands. */}
       <View style={styles.labels}>
         {chart.months.map((month) => (
           <Text key={month.month} style={[styles.label, { color: month.current ? palette.ink : palette.muted, fontWeight: month.current ? '600' : '400' }]}>

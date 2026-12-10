@@ -1,7 +1,6 @@
 import type { IconName } from "@/app/onboarding/icons";
 import { isCategoryIcon, isCategoryTone } from "@/lib/finance/category-style";
 
-/** A category someone made, with the icon and colour they may have picked. */
 export type StyledCategory = { name: string; type: "income" | "expense"; icon?: string | null; tone?: string | null };
 
 export type CategoryTone = "groceries" | "transport" | "eating" | "rent" | "utilities" | "data" | "income" | "invest" | "other";
@@ -20,10 +19,6 @@ const RULES: [RegExp, CategoryLook][] = [
   [/people|gift|social|family/, { tone: "eating", icon: "hand-coins" }],
 ];
 
-/**
- * The colour and icon a category gets everywhere it appears. Categories are
- * free text that Alfred makes, so this matches on words and falls back to grey.
- */
 export function categoryLook(category: string, type: "income" | "expense" = "expense", custom: readonly StyledCategory[] = []): CategoryLook {
   const own = custom.find((item) => item.type === type && item.name.toLowerCase() === category.toLowerCase());
   if (own && (isCategoryIcon(own.icon) || isCategoryTone(own.tone))) {
@@ -35,5 +30,4 @@ export function categoryLook(category: string, type: "income" | "expense" = "exp
   return RULES.find(([rule]) => rule.test(name))?.[1] ?? { tone: "other", icon: "wallet" };
 }
 
-/** CSS variables for a category's strong colour and soft fill. */
 export const toneStyle = (tone: CategoryTone) => ({ "--fg": `var(--cat-${tone})`, "--bgc": `var(--cat-${tone}-bg)` }) as Record<string, string>;

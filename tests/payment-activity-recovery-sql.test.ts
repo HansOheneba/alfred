@@ -51,7 +51,6 @@ beforeEach(async () => {
   await db.exec('truncate profiles,conversations,messages,bank_messages,transactions,notification_preferences,bank_notice_receipts cascade');
   now = (await db.query<{ value: Date }>('select now() value')).rows[0].value;
   mocks.query.mockReset();
-  // Execute the real recovery, preference and atomic writer SQL in memory.
   mocks.query.mockImplementation(async (_settings, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
 });
 afterAll(async () => { await db.close(); });

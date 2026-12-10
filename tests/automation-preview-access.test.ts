@@ -54,8 +54,6 @@ describe("preview proxy keeps real auth untouched", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fixture-public-key");
   }
   function fixtureRequest(path: string, method = "GET"): NextRequest {
-    // Throwing accessors prove the early return never reads credentials or
-    // constructs a client, even if a browser happens to have session cookies.
     return {
       nextUrl: new URL(`https://fixture.example.invalid${path}`), method,
       get headers() { throw Error("Fixture auth bypass must not inspect headers"); },

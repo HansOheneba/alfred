@@ -1,4 +1,3 @@
-/* "Glow": a month's one big number on a soft purple glow, shared by Home and Budgets. */
 .glow{display:flex;flex-direction:column;gap:16px;padding:24px 20px 16px;border:1px solid var(--line);border-radius:28px;background:radial-gradient(120% 90% at 50% 0%,rgb(105 65 198/.16) 0%,rgb(105 65 198/.05) 45%,transparent 75%),#faf9fd;color:var(--ink);box-shadow:var(--card-shadow,none)}
 :root[data-theme="dark"] .glow{background:radial-gradient(120% 90% at 50% 0%,rgb(185 166 245/.30) 0%,rgb(185 166 245/.08) 45%,transparent 75%),var(--surface-2)}
 .glow .glow-main{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;text-align:center}

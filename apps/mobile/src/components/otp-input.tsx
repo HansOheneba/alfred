@@ -3,22 +3,16 @@ import { Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 
 import { usePalette } from '@/lib/use-palette';
 
-/** Digits in an email code. Must match lib/auth/email-otp.ts EMAIL_OTP_LENGTH and Supabase's "Email OTP Length". */
 export const OTP_LENGTH = 6;
 
 type Props = {
   ref: RefObject<ComponentRef<typeof TextInput> | null>;
   onChange: (code: string) => void;
-  /** Called once the last digit is in, typed, pasted or filled from the email. */
   onComplete: (code: string) => void;
   editable: boolean;
   invalid?: boolean;
 };
 
-/**
- * The code as six boxes, like the web app's. One hidden field does the typing, so
- * paste and iOS's "From Mail" code suggestion still work; the boxes only show it.
- */
 export function OtpInput({ ref, onChange, onComplete, editable, invalid = false }: Props) {
   const palette = usePalette();
   const [code, setCode] = useState('');
@@ -99,6 +93,5 @@ const styles = StyleSheet.create({
   },
   digit: { fontSize: 26, fontWeight: '600', fontVariant: ['tabular-nums'] },
   caret: { width: 2, height: 28, borderRadius: 1 },
-  // Covers the boxes so a tap lands in the field, but draws nothing.
   hidden: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.015, color: 'transparent' },
 });

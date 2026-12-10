@@ -31,7 +31,6 @@ describe("logging a payment from Activity search", () => {
     const requestId = "6f1c1a52-7d0e-4c55-9d7a-1f6c2f0b9a11";
     const createId = ids();
     const first = await (await handleSearchLog(owner, { text: "50 on bolt", requestId }, NOW, createId)).json();
-    // The same tap arriving twice (a retry) still saves once.
     await handleSearchLog(owner, { text: "50 on bolt", requestId }, NOW, createId);
 
     const rows = await active();

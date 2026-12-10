@@ -7,7 +7,6 @@ export const syntheticRuleAccounts: RuleAccount[] = [
   { id: "synthetic-work-bank", label: "Fictional work bank", provider: "gcb", currency: "GHS" },
 ];
 
-/** In-memory interface responses only; durable behavior is covered by the SQL tests. */
 export function createSyntheticAccountRulesTransport(): AccountRulesTransport {
   const at = "2026-11-02T00:00:00.000Z";
   let state: AccountRuleState = { ownerId: "synthetic-owner", revision: 0, bindings: [], rules: [{ id: "00000000-0000-4000-8000-000000000101", accountId: syntheticRuleAccounts[0].id, matchMode: "exact", merchantExact: "fictional market merchant", direction: "out", category: "Food", active: true, priority: 0, effectiveFrom: at, createdAt: at, revision: 0 }] };

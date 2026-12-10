@@ -6,7 +6,6 @@ import { getDatabaseSettings, readPublicStatus } from "@/lib/env";
 import { query } from "@/lib/supabase/connection";
 import { AMOUNT_WIDTH_READY_SQL, amountWidth, schemaReady } from "@/lib/supabase/finance-capabilities";
 
-/** Whether the caller sent the cron secret, which is the only way to see which parts are set up. */
 function trusted(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
@@ -15,13 +14,6 @@ function trusted(request: Request): boolean {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-/**
- * 200 when the database holds every amount, both invite-only locks are on and
- * the password rule is in place;
- * 503 when any of them is missing, so the deploy checks fail loudly. On Vercel
- * a lock that can't be confirmed counts as missing; on a laptop with no
- * Supabase it is skipped.
- */
 export async function GET(request: Request): Promise<Response> {
   await connection();
   const ready = (sql: string) => async () => (await query<{ ready: boolean | null }>(getDatabaseSettings(), sql))[0]?.ready ?? null;

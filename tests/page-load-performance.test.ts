@@ -74,8 +74,6 @@ function fixtureRows(sql: string) {
     morning_enabled: false, commute_enabled: false, evening_enabled: false, morning_minute: 480, commute_minute: 540, evening_minute: 1140,
   }];
   if (/from public\.messages/i.test(sql)) return [{ id: "fictional-assistant", role: "assistant", body: "How can I help?", channel: "web", created_at: new Date(AT), client_id: null, intent: "chat:other", meta: null }];
-  // The established fictional owner has ready schemas and empty financial source
-  // tables. Actual production loaders still hydrate/project these empty sources.
   return [];
 }
 
@@ -114,7 +112,6 @@ beforeAll(() => {
   io.auth.mockImplementation(async () => { authRequests++; await new Promise(resolve => setTimeout(resolve, rtt)); return signedIn ? { id: OWNER, email: "fictional@example.invalid" } : null; });
   io.query.mockImplementation(async (_settings: unknown, sql: string, values: unknown[] = []) => {
     const name = source(sql);
-    // Global market/schema catalogs are the only unowned reads in this fixture.
     if (values.length && name !== "market_prices") expect(values[0]).toBe(OWNER);
     const event = { request: scope.getStore() ?? "unknown", source: name, queuedAt: Date.now() - started, startedAt: -1, completedAt: -1 };
     events.push(event);

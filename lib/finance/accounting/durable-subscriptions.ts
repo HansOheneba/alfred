@@ -8,7 +8,6 @@ import type { SubscriptionsData } from "@/app/accounts/subscriptions-actions";
 import { DURABLE_FRESH_CTE, tryReadDurableBundle } from "./durable-read";
 
 const scope = "r.owner_id=$1::uuid and r.definition=$2::text and r.token=(fresh.publication->>'token')::bigint and r.epoch=(fresh.publication->>'epoch')::bigint";
-/** Subscriptions use only primary accounting reports, independently of Overview's legacy/raw overlay. */
 export const DURABLE_SUBSCRIPTIONS_SQL = `with ${DURABLE_FRESH_CTE},
   primary_rows as materialized (
     select r.payload->'subscriptionReport' as report,(r.payload->>'subscriptionReportOrdinal')::bigint as ordinal,r.payload->'subscriptionRenewalGroup' as service

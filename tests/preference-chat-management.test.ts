@@ -119,12 +119,10 @@ describe("confirmed preference management", () => {
   it("keeps check-ins to once or three times a day when asked in chat", async () => {
     const { ctx, preferences } = fixture();
     const fixtureWith = (store: MemoryPreferenceManagementStore) => ({ ...fixture().ctx, preferences: store });
-    // Turning the morning one on means three times a day.
     const on = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { morningEnabled: true } }, ctx);
     expect(on.kind).toBe("confirm");
     await executePreferenceManagement(await pending(ctx), ctx);
     expect((await preferences.readReminders(OWNER)).values).toMatchObject({ morningEnabled: true, commuteEnabled: true, eveningEnabled: true });
-    // Turning the afternoon one off means once a day, in the evening.
     const off = await handlePreferenceManagement({ type: "update_reminder_settings", changes: { commuteEnabled: false } }, fixtureWith(preferences));
     expect(off.text).toContain("Morning check-in: on → off");
     expect(off.text).toContain("Afternoon check-in: on → off");
@@ -279,8 +277,6 @@ describe("owner-scoped partial settings SQL", () => {
       ALFRED_NOTIFICATION_RECOVERY_SCHEDULE_ID: "synthetic-preferences", ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS: "60",
     })) vi.stubEnv(name, value);
     let policyReady = true, recoveryReady = true, writes = 0;
-    // Readiness captures its clock before querying. A query-time heartbeat can
-    // otherwise appear to come from the future when the millisecond changes.
     const completedAt = new Date(Date.now() - 1000);
     const execute: PreferenceExecute = async <T extends Record<string, unknown>>(_settings: SupabaseSettings, sql: string) => {
       if (sql.includes("to_regprocedure")) return [{ ready: policyReady }] as unknown as T[];

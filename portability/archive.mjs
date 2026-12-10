@@ -1,4 +1,3 @@
-/** Finance portability v1. Browser/Worker/Node compatible; deliberately no ZIP extraction or compression. */
 export const MAX_ARCHIVE_BYTES = 20_000_000;
 export const MAX_RECORDS = 50_000;
 const MAX_MANIFEST_BYTES = 128_000;
@@ -96,7 +95,6 @@ async function sha256(bytes) {
 }
 const count = (value) => (Array.isArray(value) ? value.length : Object.keys(value).length);
 
-/** Validate common records and every link before a destination maps any IDs. Native datasets remain opaque JSON. */
 export function validateDatasets(datasets) {
   checkJson(datasets);
   if (!object(datasets) || Object.keys(datasets).length > 64) fail('dataset map');
@@ -312,7 +310,6 @@ function validateManifest(manifest) {
   }
 }
 
-// CRC guards transport corruption; SHA-256 dataset hashes are in the manifest. Neither authenticates the sender.
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {
@@ -340,7 +337,7 @@ export function zip(entries) {
     file.offset = offset;
     view.setUint32(offset, 0x04034b50, true);
     view.setUint16(offset + 4, 20, true);
-    view.setUint16(offset + 12, 0x21, true); // deterministic DOS date: 1980-01-01
+    view.setUint16(offset + 12, 0x21, true);
     view.setUint32(offset + 14, file.crc, true);
     view.setUint32(offset + 18, file.bytes.length, true);
     view.setUint32(offset + 22, file.bytes.length, true);
@@ -498,7 +495,6 @@ export async function readArchive(bytes) {
       dataText = decoder.decode(entries['data.json']);
     const manifest = JSON.parse(manifestText),
       payload = JSON.parse(dataText);
-    // Canonical JSON disallows ambiguous duplicate keys, alternate encodings and duplicate identity interpretations.
     if (canonicalStringify(manifest) !== manifestText || canonicalStringify(payload) !== dataText)
       fail('JSON must be canonical');
     validateManifest(manifest);
@@ -517,7 +513,6 @@ export async function readArchive(bytes) {
       )
         fail('dataset count or SHA-256 mismatch');
     }
-    // Export time/coverage do not change identity; retrying a fresh export of the same snapshot is idempotent.
     const archiveId = await hashValue({
       format: manifest.format,
       version: manifest.version,

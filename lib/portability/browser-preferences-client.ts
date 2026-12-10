@@ -35,14 +35,13 @@ function localState(storage: StorageLike) {
   return { appearanceRaw, privacyRaw, appearance: appearanceRaw === "dark" ? "dark" as const : "light" as const, privacy: privacyRaw === "masked" ? "masked" as const : "visible" as const };
 }
 
-/** Read only these two non-secret presentation values; never serialize arbitrary localStorage. */
 export function browserPreferenceExportQuery(storage: StorageLike = window.localStorage): string {
   const current = localState(storage);
   return new URLSearchParams({ appearance: current.appearance, privacy: current.privacy }).toString();
 }
 export function availableBrowserPreferenceExportQuery(storage: () => StorageLike = () => window.localStorage): string {
   try { return browserPreferenceExportQuery(storage()); }
-  catch { return ""; } // The server records this dataset as unavailable; finance export still works.
+  catch { return ""; }
 }
 
 async function homeRequest(method: "GET" | "POST", body?: unknown): Promise<BrowserPreferences["home"]> {
@@ -87,11 +86,6 @@ function publicEntry(entry: Entry, serverUndone = false): BrowserPreferenceRecei
   };
 }
 
-/**
- * Finance commits first. A persisted device journal makes the separate browser
- * steps explicit and idempotent. Any uncertain outcome blocks automatic undo;
- * this does not claim a transaction across PostgreSQL, cookies and localStorage.
- */
 export function withBrowserPreferences<P extends ServerPreview, R extends ServerReceipt, U extends ServerUndo>(base: Transport<P, R, U>, env: BrowserPreferenceEnvironment = defaultEnvironment) {
   const plans = new Map<string, { archiveId: string; plan: BrowserPreferencePlan; before: DeviceState }>();
   const memory = new Map<string, Entry>();
@@ -127,7 +121,7 @@ export function withBrowserPreferences<P extends ServerPreview, R extends Server
     env.storage().setItem(DEVICE_IMPORT_RECEIPTS_KEY, encoded);
     if (env.storage().getItem(DEVICE_IMPORT_RECEIPTS_KEY) !== encoded) throw new Error("Device import history could not be saved.");
   }
-  function bestEffort(entry: Entry) { memory.set(entry.previewId, structuredClone(entry)); try { save(entry); } catch { /* Return this uncertain state with its authoritative finance receipt. */ } }
+  function bestEffort(entry: Entry) { memory.set(entry.previewId, structuredClone(entry)); try { save(entry); } catch {} }
   function allEntries(): Entry[] {
     const current = new Map(entries().map((entry) => [entry.previewId, entry]));
     for (const entry of memory.values()) current.set(entry.previewId, entry);
@@ -153,7 +147,6 @@ export function withBrowserPreferences<P extends ServerPreview, R extends Server
   function writeLocal(key: string, raw: string | null) { if (raw === null) env.storage().removeItem(key); else env.storage().setItem(key, raw); }
   async function movePreferences(from: DeviceState, to: DeviceState) {
     await unchanged(from);
-    // Local writes are synchronous. Re-check both keys immediately before writing.
     const expectedLocal = localState(env.storage());
     if (expectedLocal.appearanceRaw !== from.appearanceRaw || expectedLocal.privacyRaw !== from.privacyRaw) throw new Error("Browser preferences changed during import. No later preference was overwritten.");
     if (from.appearanceRaw !== to.appearanceRaw) writeLocal(APPEARANCE_KEY, to.appearanceRaw);
@@ -197,14 +190,11 @@ export function withBrowserPreferences<P extends ServerPreview, R extends Server
       }
       if (!env.lockingAvailable()) throw new Error("This browser can no longer coordinate preference changes. Preview the archive again to import finance records with preferences preserved only.");
       return env.withLock(async () => {
-      // A retry for a finance receipt already observed on this device must not
-      // reapply preferences, even if the person has since changed the browser.
       const completedAttempt = allEntries().find((item) => item.previewId === previewId && item.receiptId);
       if (completedAttempt) return attach(await base.confirm(previewId));
       if (staged.plan.conflicts.length) throw new Error("Resolve the browser preference conflicts before importing.");
       await unchanged(staged.before);
       const entry: Entry = { previewId, archiveId: staged.archiveId, preparedAt: env.now(), phase: "prepared", before: staged.before, changes: staged.plan.changes, warnings: [] };
-      // Fail before finance commits if device history cannot be written.
       save(entry);
       const receipt = await base.confirm(previewId);
       knownServerReceipts.set(receipt.id, receipt);
@@ -212,7 +202,7 @@ export function withBrowserPreferences<P extends ServerPreview, R extends Server
       if (receipt.undoneAt) { entry.phase = "undone"; entry.after = entry.before; bestEffort(entry); return attach(receipt); }
       try {
         const previous = allEntries().find((item) => item.receiptId === receipt.id && item.archiveId === receipt.archiveId);
-        if (previous) return attach(receipt); // An idempotent finance retry never reapplies preferences.
+        if (previous) return attach(receipt);
         entry.phase = "applying"; save(entry);
         const target: DeviceState = { preferences: { ...entry.before.preferences }, appearanceRaw: entry.before.appearanceRaw, privacyRaw: entry.before.privacyRaw };
         for (const change of entry.changes) {
@@ -231,8 +221,6 @@ export function withBrowserPreferences<P extends ServerPreview, R extends Server
     async undo(receiptId: string): Promise<U & { browserPreferences?: BrowserPreferenceReceipt }> {
       const preserved = [...memory.values()].find((item) => item.receiptId === receiptId && item.phase === "preserved");
       if (preserved) return { ...await base.undo(receiptId), browserPreferences: publicEntry(preserved) };
-      // Check persisted history before choosing whether this operation needs the
-      // preference lock. Imports performed on another device have no local change.
       const current = allEntries();
       const known = knownServerReceipts.get(receiptId);
       const entry = current.find((item) => item.receiptId === receiptId && (!known || item.archiveId === known.archiveId));

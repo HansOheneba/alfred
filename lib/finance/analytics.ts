@@ -3,7 +3,6 @@ import { addDays, endOfMonth, inclusiveDays, toIso, type DateRange } from "@/lib
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord } from "@/lib/finance/types";
 
-/** A transaction trimmed to what the browser needs. Amounts are in minor units. */
 export type LedgerRow = {
   id: string;
   date: string;
@@ -14,7 +13,6 @@ export type LedgerRow = {
   category: string;
   description: string;
   paymentMethod: string;
-  /** Compact receipt facts from the same accounting snapshot as this report row. No raw alerts or audit history. */
   receipt?: LedgerReceipt;
 };
 
@@ -34,21 +32,11 @@ export type LedgerReceipt = {
   sourceMissing: boolean;
 };
 
-/**
- * Money moved between two of the person's own accounts, as Activity lists it: one row, "MoMo to Absa",
- * for the amount that arrived. It is never income, spending or money put aside, so no total takes it.
- * Totals take LedgerRow, which can't hold one; only Activity's list takes ActivityRow.
- */
 export type TransferRow = Omit<LedgerRow, "type" | "receipt"> & { type: "transfer"; from: string; to: string };
 export type ActivityRow = LedgerRow | TransferRow;
 
-/** When a payment was recorded, for ordering; a time that can't be read sorts as the same moment. */
 const recordedAt = (value: string) => { const time = Date.parse(value); return Number.isNaN(time) ? 0 : time; };
 
-/**
- * Newest day first. Within a day the rows stay in the order they were recorded, oldest first; a list
- * that shows newest first turns that round. Ids are random, so they say nothing about order.
- */
 export function toLedgerRows(transactions: TransactionRecord[]): LedgerRow[] {
   return transactions
     .filter((item) => item.status === "active")
@@ -101,14 +89,12 @@ export function presetRange(preset: RangePreset, today: string, rows: LedgerRow[
   return { start: earliest.slice(0, 8) + "01", end: endOfMonth(today) };
 }
 
-/** The same-length stretch just before a range, for "vs previous" comparisons. */
 export function previousRange(range: DateRange): DateRange {
   const days = inclusiveDays(range);
   const end = addDays(range.start, -1);
   return { start: addDays(end, -(days - 1)), end };
 }
 
-/** Rows in a range and currency. "spending" is money out less what's put aside; "expense" is all money out. */
 export function inRows<Row extends ActivityRow>(rows: Row[], range: DateRange, currency: string, type?: "income" | "expense" | "spending"): Row[] {
   return rows.filter(
     (row) => row.currency === currency && row.date >= range.start && row.date <= range.end
@@ -116,7 +102,6 @@ export function inRows<Row extends ActivityRow>(rows: Row[], range: DateRange, c
   );
 }
 
-/** A day's money in less its money out, as Activity shows it beside the date. */
 export function dayNet(rows: ActivityRow[]): number {
   return rows.reduce((net, row) => net + (row.type === "income" ? row.minor : isSpending(row) ? -row.minor : 0), 0);
 }
@@ -140,7 +125,6 @@ export function categoryTotals(rows: LedgerRow[]): { category: string; minor: nu
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Spending and income per calendar month across a range. */
 export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: string) {
   const series: { month: string; label: string; spent: number; income: number; aside: number }[] = [];
   let cursor = range.start.slice(0, 7);
@@ -163,7 +147,6 @@ export function monthlySeries(rows: LedgerRow[], range: DateRange, currency: str
   return series;
 }
 
-/** Spending per day across a range, with a running total. */
 export function dailySeries(rows: LedgerRow[], range: DateRange, currency: string) {
   const totals = new Map<string, number>();
   for (const row of inRows(rows, range, currency, "spending")) totals.set(row.date, (totals.get(row.date) ?? 0) + row.minor);
@@ -177,7 +160,6 @@ export function dailySeries(rows: LedgerRow[], range: DateRange, currency: strin
   return days;
 }
 
-/** Spending by weekday, Monday first, for spotting weekend habits. */
 export function weekdaySeries(rows: LedgerRow[]) {
   const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const totals = names.map((label) => ({ label, spent: 0 }));
@@ -190,7 +172,6 @@ export function weekdaySeries(rows: LedgerRow[]) {
   return totals;
 }
 
-/** Where a category's money went, grouped by description. */
 export function topDescriptions(rows: LedgerRow[], limit = 6) {
   const groups = new Map<string, { label: string; minor: number; count: number }>();
   for (const row of rows) {
@@ -203,7 +184,6 @@ export function topDescriptions(rows: LedgerRow[], limit = 6) {
   return [...groups.values()].sort((left, right) => right.minor - left.minor).slice(0, limit);
 }
 
-/** Which account or payment method the period's spending came out of. */
 export function accountTotals(rows: LedgerRow[]): { account: string; minor: number; count: number }[] {
   const totals = new Map<string, { minor: number; count: number }>();
   for (const row of rows) {
@@ -228,10 +208,6 @@ export type WeeklyPace = {
   changePercent: number | null;
 };
 
-/**
- * Compares spending this week (Monday through `today`) against the exact same
- * elapsed weekday stretch of last week.
- */
 export function weeklyPace(rows: LedgerRow[], today: string, currency: string): WeeklyPace {
   const [year, month, day] = today.split("-").map(Number);
   const weekdayIndex = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
@@ -266,11 +242,6 @@ export type SankeyFlowModel = {
   massMinor: number;
 };
 
-/**
- * Builds the model for the "Where it came from / Where it went" Sankey flow
- * diagram: income sources on the left, spending categories on the right, and
- * either net recorded inflow or outflow beyond recorded income to balance the two sides.
- */
 export function buildSankeyModel(incomeRows: LedgerRow[], expenseRows: LedgerRow[]): SankeyFlowModel {
   const sources = categoryTotals(incomeRows)
     .filter((item) => item.minor > 0)

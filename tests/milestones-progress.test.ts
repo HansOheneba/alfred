@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { milestonesFor, noteForToday } from "@/lib/milestones/progress";
 
-// Week of Mon 16 Nov 2026. Earlier weeks start 9 Nov, 2 Nov, 26 Oct, 19 Oct.
 const goalWeek = (monday: string) => {
   const [y, m, d] = monday.split("-").map(Number);
   return [0, 2, 4].map((offset) => new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10));

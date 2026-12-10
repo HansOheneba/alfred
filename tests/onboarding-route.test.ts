@@ -20,7 +20,6 @@ vi.mock("@/lib/announcements/store", () => ({ coveredByOnboarding: mocks.covered
 import { GET, POST } from "@/app/api/onboarding/route";
 import { signedInAccount } from "@/app/signed-in";
 
-// A synthetic person; nothing here reaches a real account.
 const user = { id: "00000000-0000-4000-8000-0000000000c3" };
 const body = {
   preferredName: "Ama",
@@ -104,7 +103,6 @@ describe("signedInAccount", () => {
     expect(await signedInAccount({ onboarding: true })).toMatchObject({ kind: "ready" });
     mocks.openOwnerProfile.mockResolvedValue(profile({ onboarded: true }));
     expect(await signedInAccount()).toMatchObject({ kind: "ready" });
-    // Profiles loaded without onboarding facts are treated as onboarded.
     mocks.openOwnerProfile.mockResolvedValue(profile());
     expect(await signedInAccount()).toMatchObject({ kind: "ready" });
     expect(mocks.redirect).not.toHaveBeenCalled();

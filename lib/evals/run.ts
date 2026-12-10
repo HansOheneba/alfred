@@ -26,19 +26,12 @@ export type CaseResult = { id: string; title: string; tags: string[]; passed: bo
 
 const OWNER_ID = "00000000-0000-4000-8000-0000000e0a10";
 
-/** Words that say Alfred couldn't do what was asked. */
 const STUCK = /\b(?:couldn't|could not|can't|cannot|doesn't fit|didn't catch|isn't one of|not sure what you|unable to)\b/i;
 
-/**
- * A dead end: Alfred says it couldn't do something, saved nothing, and offers
- * no way forward (no Confirm, no answer buttons, no question). Checked on every
- * step of every case, so a new dead end fails even where nobody wrote a test for it.
- */
 export function isDeadEnd(reply: { text: string; asksToConfirm: boolean; choices: number }, savedSomething: boolean): boolean {
   return !savedSomething && !reply.asksToConfirm && reply.choices === 0 && !reply.text.includes("?") && STUCK.test(reply.text);
 }
 
-/** One fresh, in-memory person with only this case's books. Nothing here touches a real database. */
 async function world(evalCase: EvalCase, settings: StudioSettings, brain: Brain) {
   const owner = { profileId: OWNER_ID, telegramUserId: null, chatId: null, preferredName: evalCase.name, timezone: "Africa/Accra", currency: "GHS", communicationPreference: "concise", toneNote: "" } as unknown as UserProfile;
   const now = new Date(evalCase.now);
@@ -106,7 +99,6 @@ async function world(evalCase: EvalCase, settings: StudioSettings, brain: Brain)
   return { owner, deps, refs, tick: () => { clock += 60_000; } };
 }
 
-/** The Accounts page's books with the case's imported or held payments, on one account, all needing attention. */
 function attentionBooks(evalCase: EvalCase): AccountingState {
   const state = emptyAccountingState(OWNER_ID);
   if (!evalCase.setup.attention.length) return state;
@@ -124,7 +116,6 @@ function attentionBooks(evalCase: EvalCase): AccountingState {
   return state;
 }
 
-/** Everything a step could change, to tell whether it saved anything. */
 async function snapshot(deps: StudioDeps): Promise<string> {
   const sorted = deps.sorting instanceof MemorySorter ? deps.sorting.state.movements.map((item) => [item.status, item.category]) : [];
   const [transactions, loans, messages, notes] = await Promise.all([
@@ -142,7 +133,6 @@ async function snapshot(deps: StudioDeps): Promise<string> {
   ]);
 }
 
-/** Plays one case with the given model and checks what was saved. */
 export async function runCase(evalCase: EvalCase, settings: StudioSettings, brain: Brain): Promise<CaseResult> {
   const started = Date.now();
   const { owner, deps, refs, tick } = await world(evalCase, settings, brain);
@@ -255,7 +245,6 @@ async function checkFinal(evalCase: EvalCase, deps: StudioDeps, refs: Map<string
   return problems;
 }
 
-/** Pass rate overall and per tag. */
 export function summarize(results: CaseResult[]) {
   const rate = (items: CaseResult[]) => (items.length ? items.filter((item) => item.passed).length / items.length : 1);
   const tags = [...new Set(results.flatMap((item) => item.tags))].sort();

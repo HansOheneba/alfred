@@ -17,7 +17,6 @@ describe("sign in as designed", () => {
     expect(markup).toContain("Sign in with a password");
     expect(markup).toContain("New to Alfred?");
     expect(markup).toContain('href="/signup"');
-    // The old phone-only extras are gone
     expect(markup).not.toContain("Email code");
     expect(markup).not.toContain("No password needed");
     expect(markup).not.toContain("Been invited?");

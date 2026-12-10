@@ -1,9 +1,7 @@
-/* "How's my month looking?" as a card. Figma: Mobile › Chat · Month at a glance. */
 .alfred-month{display:grid;gap:16px;margin-top:4px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-variant-numeric:tabular-nums}
 .alfred-month header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .alfred-month header b{font-size:13px;font-weight:600;color:var(--ink)}
 .alfred-month header span{font-size:12px;color:var(--muted)}
-/* What went out, never what's left: Alfred can't see the account balance. */
 .alfred-month .out-total{display:grid;justify-items:start;gap:4px}
 .alfred-month .out-total small{font-size:12px;font-weight:500;color:var(--muted)}
 .alfred-month .out-total strong{font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em}

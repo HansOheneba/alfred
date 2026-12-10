@@ -1,6 +1,5 @@
 import type { PendingImportDetail } from "@/app/settings/pending-import-types";
 
-/** Fictional, deliberately unsupported source meanings; no feature is activated. */
 export function syntheticPendingDetail(): PendingImportDetail {
   const at = "2026-11-02T10:00:00.000Z";
   const movement = (id: string, accountId: string, direction: "in" | "out", amountMinor: number, date: string, description: string, sourceFingerprint: string) => ({

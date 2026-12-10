@@ -1,11 +1,6 @@
 import type { ChatMessageRecord } from "@/lib/accounts/messages";
 import { WEEKLY_GOAL } from "@/lib/milestones/progress";
 
-/**
- * What the app does beyond the conversation, so Alfred can explain any of it
- * when someone asks ("What's this?"). Every Chat intent prefix the server
- * writes belongs to one of these; tests/features-known.test.ts checks that.
- */
 export const FEATURES: readonly { name: string; intents: readonly string[]; text: string }[] = [
   {
     name: "Milestones",
@@ -59,7 +54,6 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   },
 ];
 
-/** Intents of the conversation itself, not a feature: replies like chat:other, and the first welcome. */
 export const CORE_INTENTS: readonly string[] = ["chat", "welcome"];
 
 export const FEATURE_LINES = [
@@ -67,16 +61,10 @@ export const FEATURE_LINES = [
   ...FEATURES.map((feature) => `${feature.name}: ${feature.text}`),
 ];
 
-/** Card fields on a Chat message: everything but its words and bookkeeping. */
 type CardField = Exclude<keyof ChatMessageRecord, "id" | "role" | "body" | "channel" | "createdAt" | "clientId" | "intent" | "ledgerChanged" | "newTopic" | "paymentNotice">;
 
 const money = (minor: number, currency: string) => `${currency} ${(minor / 100).toFixed(2)}`;
 
-/**
- * How a message with each card reads to the model. Adding a card to
- * ChatMessageRecord without a line here fails to compile, so Alfred always
- * knows what the person saw.
- */
 const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, text: string) => string } = {
   chart: (chart, text) => `${text} [Chart shown${"title" in chart ? `: ${chart.title}` : ""}]`,
   image: (_, text) => `[Picture they sent, with the words read from it] ${text}`,
@@ -94,7 +82,6 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 
-/** What the model reads for one Chat message: its words, with any card shown alongside. */
 export function historyBody(item: Pick<ChatMessageRecord, "body" | CardField>): string {
   return (Object.keys(CARDS) as CardField[]).reduce(
     (text, field) => item[field] ? (CARDS[field] as (card: unknown, text: string) => string)(item[field], text) : text,

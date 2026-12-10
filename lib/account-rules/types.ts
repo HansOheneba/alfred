@@ -49,10 +49,8 @@ export class AccountRuleError extends Error {
 }
 export const emptyAccountRuleState = (ownerId: string): AccountRuleState => ({ ownerId, revision: 0, rules: [], bindings: [] });
 
-/** Mirrors Money's exact merchant normalization; it never performs fuzzy/AI matching. */
 export const normalizeRuleText = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
-/** One name per payment provider, so "MTN MoMo", "Mobile money" and "momo" all mean MoMo. */
 export function transferProvider(value: string): string {
   const normalized = normalizeRuleText(value).replace(/[^a-z0-9]/g, "");
   if (["momo", "mtn", "mtnmomo", "mtnmobilemoney", "mobilemoney"].includes(normalized)) return "momo";

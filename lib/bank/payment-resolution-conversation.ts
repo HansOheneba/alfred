@@ -34,7 +34,6 @@ function originalList(context:PaymentResolutionContext):string {
   return context.originals.slice(0,5).map(row=>`${formatAmount((row.amountMinor/100).toFixed(2),row.currency)} on ${row.date}${safe(row.description)?` · ${safe(row.description)}`:""}`).join("; ");
 }
 function returnSelection(text:string,context:PaymentResolutionContext):Proposal|null {
-  // Explicit figures only. Never take an unspoken full original amount as the return.
   const currencyWords=text.match(/\b(?:GHS|USD|EUR|GBP|NGN)\b/gi)??[];
   if(currencyWords.some(value=>value.toUpperCase()!==context.source?.currency))return null;
   const dates=text.match(/\b\d{4}-\d{2}-\d{2}\b/g)??[];
@@ -53,8 +52,6 @@ function returnQuestion(context:PaymentResolutionContext,proposal:Extract<Propos
   return `Should I link ${formatAmount((proposal.principalMinor/100).toFixed(2),original.currency)} as returned principal from your ${formatAmount((original.amountMinor/100).toFixed(2),original.currency)} payment on ${original.date}? This reduces the original spending by only the returned amount, without removing recorded fees.`;
 }
 
-/** The original user's words start a concrete question. Only the exact saved
- * server proposal plus unchanged owned evidence can turn a later yes into a write. */
 export async function answerPaymentResolution(input:{text:string;ownerId:string;focus?:ChatMessageRecord["paymentNotice"]|null;clientId?:string;messages?:MessageLog|null;service?:PaymentResolutionDeps|null}):Promise<TurnReply|null>{
   if(!input.focus||!input.service)return null;
   let kind=requestKind(input.text);const yes=affirmative(input.text),possibleSelection=!kind&&/\d/.test(input.text);

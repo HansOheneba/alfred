@@ -44,7 +44,6 @@ const applyChange = (settings: AppSettings, change: Change): AppSettings =>
   change.kind === 'patch' ? applyPatch(settings, change.patch) : { ...settings, [change.key]: change.on };
 
 const WHOLE_DAY = { from: 0, to: 23 * 60 + 59 };
-/** A time settles this long after the picker stops, so a spin through the hours saves once. */
 const PICK_WAIT_MS = 800;
 const SWITCHES: readonly { key: SwitchKey; group: string; label: string }[] = [
   { key: 'budgetAlerts', group: 'Alerts', label: 'Budget alerts' },

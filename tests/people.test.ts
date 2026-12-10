@@ -55,7 +55,6 @@ describe("reading more MoMo texts", () => {
     expect(wendy.outcome).toBe("needs_label");
     expect(purposeOf(wendy.message)).toBe("WiFi");
     expect((await questionFor(deps.loans, owner, wendy.message)).text).toMatch(/came in from Wendy Amanda Dedo Kwashie · .+, marked “WiFi”\. What was it\?/);
-    // Your own money from GCB is still your own money.
     expect((await ingestBankText(deps, owner, FROM_GCB, { channel: "mac" })).outcomes[0].outcome).toBe("transfer");
     expect(purposeOf({ raw: GRACE, counterparty: "GRACE OPPONG" })).toBe("");
   });
@@ -75,7 +74,6 @@ describe("chipping in toward a bill", () => {
     expect(utilities.every((item) => item.type === "expense")).toBe(true);
     expect(bank.rules.get("grace oppong")).toMatchObject({ kind: "chip_in", category: "Utilities" });
 
-    // Next month it's filed the same way on its own.
     const again = await ingestBankText(deps, owner, GRACE_AGAIN, { channel: "mac" });
     expect(again.outcomes[0]).toMatchObject({ outcome: "recorded", category: "Utilities", chipIn: true });
     expect(summarize(again.outcomes, "GHS")).toEqual(["Counted GH₵125.00 from Grace Oppong as their share of Utilities."]);
@@ -87,7 +85,6 @@ describe("chipping in toward a bill", () => {
     const done = await applyLabel(deps, owner, grace.id, { kind: "chip_in", category: "Utilities", description: "the fibre", person: "Cyril" });
     expect(done.text).toBe("Counted GH₵125.00 from Grace Oppong as Cyril's share of Utilities, so it lowers what you spent there instead of counting as income.");
     expect((await ledger.listTransactions("42"))[0]).toMatchObject({ amount: "-125.00", description: "Cyril's share of the fibre, sent by Grace Oppong" });
-    // Grace may send money for other reasons, so she isn't filed automatically next time.
     expect(bank.rules.has("grace oppong")).toBe(false);
   });
 

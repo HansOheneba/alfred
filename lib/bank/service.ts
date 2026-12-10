@@ -20,16 +20,13 @@ import { logError } from "@/lib/log";
 import { reconcileNewOwnTransfers } from "@/lib/bank/own-transfers";
 import { pairAutomationTransfers } from "@/lib/bank/automation-transfers";
 
-/** The person a forwarding secret belongs to, if it's valid, and whether their texts are only being tested. */
 export async function ownerForToken(settings: SupabaseSettings, token: string): Promise<{ profile: UserProfile; testMode: boolean } | null> {
   if (!/^alf_[A-Za-z0-9_-]{20,64}$/.test(token.trim())) return null;
-  // The current key, or one Copy my key replaced, so a shortcut already on the phone keeps working.
   const row = await ownerOfIngestKey(settings, token.trim());
   const profile = row ? await createSupabaseAccountDirectory(settings).loadOwner(row.ownerId) : null;
   return profile && row ? { profile, testMode: row.testMode } : null;
 }
 
-/** Reads bank text for one person and files what it can. Announcing is separate: see announceWhenQuiet. */
 export async function ingestBankMessages(
   settings: SupabaseSettings,
   profile: UserProfile,
@@ -44,28 +41,21 @@ export async function ingestBankMessages(
     createId: newTransactionId,
     readUnknown: unknownReader(settings),
   };
-  // The unfamiliar-bank reader can call an external model. Finish that before
-  // acquiring a database connection or holding an owner lock.
   const prepared = await prepareBankText(deps, profile, text, options);
   if (prepared.parsed.length === 0) return { outcomes: [], duplicates: 0, found: 0, durableMessageIds: [] };
   return withBankIngestTransaction(settings, profile.profileId, async () => {
-    // Texts held earlier whose wait is over are settled first, so a new text never pairs with a stale hold by accident.
     if (options.channel === "shortcut") await releaseDueHolds(deps, profile);
     const result = await ingestPreparedBankText(deps, profile, prepared, options);
     const fresh = result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status) && !outcome.message.transactionId).map((outcome) => outcome.message.id);
     const automatic = options.channel === "shortcut";
-    // A leg the automation already logged may be the other half of this transfer: open it again so the two can pair.
     const reopened = automatic ? await reopenAutomaticPeers(settings, deps, profile.profileId, fresh) : new Map<string, string>();
     const pairedIds = await reconcileNewOwnTransfers(settings, profile, fresh);
-    // Without saved accounts, the automation's texts can still prove both sides of a transfer on their own.
     if (automatic) {
       const unpaired = fresh.filter((id) => !pairedIds.has(id));
       const { paired, released } = await pairAutomationTransfers(deps.bank, profile.profileId, unpaired, await loggedLateSides(settings, profile.profileId, unpaired));
       for (const id of paired) pairedIds.add(id);
-      // A side logged hours earlier as money in or out was the person's own money after all.
       for (const transactionId of released) await deps.ledger.updateTransaction(profile.profileId, transactionId, { status: "deleted" });
     }
-    // Return the committed classification, including a pair recognized when the second leg arrived.
     for (const outcome of result.outcomes) {
       if (!pairedIds.has(outcome.message.id)) continue;
       const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
@@ -74,14 +64,11 @@ export async function ingestBankMessages(
       }
     }
     if (automatic) {
-      // What may be one side of a transfer waits for its other side; whatever is still unexplained
-      // waits for the person to say what it was for, until midnight.
       for (const outcome of result.outcomes) {
         if (outcome.outcome !== "needs_label" || outcome.message.kind !== "payment") continue;
         const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
         if (current?.status === "needs_label" && current.kind === "payment" && !current.transactionId) Object.assign(outcome, await holdOrWait(deps, profile, current));
       }
-      // A reopened leg that didn't pair after all goes back to how it was logged.
       for (const [messageId, transactionId] of reopened) {
         const current = await deps.bank.getMessage(profile.profileId, messageId);
         if (current?.status !== "needs_label") continue;
@@ -93,10 +80,6 @@ export async function ingestBankMessages(
   });
 }
 
-/**
- * Settles held texts whose wait is over, then writes their notices. Runs when
- * the wait ends, when the next text arrives, and when the person opens Chat.
- */
 export async function releaseHeldTexts(settings: SupabaseSettings, profile: UserProfile): Promise<number> {
   const bank = createSupabaseBankStore(settings);
   const due = await query<{ id: string }>(settings, "select id::text from public.bank_messages where owner_id=$1::uuid and held_until is not null and held_until<=now() limit 1", [profile.profileId]);
@@ -105,29 +88,20 @@ export async function releaseHeldTexts(settings: SupabaseSettings, profile: User
   return withBankIngestTransaction(settings, profile.profileId, () => releaseDueHolds(deps, profile));
 }
 
-/** Automation texts still waiting from before today, in the person's own time zone. */
 const OVERNIGHT_SQL = `from public.bank_messages b join public.profiles p on p.id=b.owner_id
   join pg_timezone_names z on z.name=p.timezone
   where b.channel='shortcut' and b.kind='payment' and b.status='needs_label' and b.transaction_id is null
     and (b.created_at at time zone z.name)::date < (now() at time zone z.name)::date`;
 
-/**
- * Logs the person's automation texts still waiting from before their midnight
- * as Alfred's best guess, then draws their cards in Chat again so they read
- * Logged. Runs every minute from the scheduled dispatcher and when Chat opens.
- * Returns how many it logged.
- */
 export async function logOvernightTexts(settings: SupabaseSettings, profile: UserProfile): Promise<number> {
   const due = await query<{ id: string }>(settings, `select b.id::text ${OVERNIGHT_SQL} and b.owner_id=$1::uuid limit 1`, [profile.profileId]);
   if (!due.length) return 0;
   const deps = { bank: createSupabaseBankStore(settings), ledger: createSupabaseFinanceStore(settings), loans: createSupabaseLoanStore(settings), now: new Date(), createId: newTransactionId };
-  // A hold whose wait is over is settled first, so it's swept like any other waiting text.
   const logged = await withBankIngestTransaction(settings, profile.profileId, async () => (await releaseDueHolds(deps, profile), logOvernight(deps, profile)));
   await redrawNotices(settings, profile.profileId, logged.map((message) => message.id));
   return logged.length;
 }
 
-/** Everyone's overnight sweep, for the scheduled dispatcher. One person failing never stops the rest. */
 export async function logAllOvernightTexts(settings: SupabaseSettings, deadlineAt = Date.now() + 10_000): Promise<number> {
   const owners = await query<{ owner_id: string }>(settings, `select distinct b.owner_id::text ${OVERNIGHT_SQL} limit 50`);
   const directory = createSupabaseAccountDirectory(settings);
@@ -178,11 +152,6 @@ export async function changeTextReason(settings: SupabaseSettings, profile: User
   return { ok: result.ok, text: result.text };
 }
 
-/**
- * Automation legs logged as money in or money out within ten minutes of a new
- * opposite leg of the same amount (less any fee). Each is reopened, its entry
- * set aside, so transfer pairing can see it. Returns message id → entry id.
- */
 async function reopenAutomaticPeers(
   settings: SupabaseSettings,
   deps: { bank: ReturnType<typeof createSupabaseBankStore>; ledger: ReturnType<typeof createSupabaseFinanceStore> },
@@ -203,11 +172,6 @@ async function reopenAutomaticPeers(
   return new Map(rows.map((row) => [row.id, row.transaction_id]));
 }
 
-/**
- * Automation texts logged as money in or money out up to a day either side of
- * a new opposite text of the same amount (less any fee): its other side may
- * have texted late. Returns message id → entry id.
- */
 async function loggedLateSides(settings: SupabaseSettings, ownerId: string, freshIds: string[]): Promise<Map<string, string>> {
   if (freshIds.length === 0) return new Map();
   const rows = await query<{ id: string; transaction_id: string }>(settings, `select b.id::text, b.transaction_id::text from public.bank_messages b
@@ -219,7 +183,6 @@ async function loggedLateSides(settings: SupabaseSettings, ownerId: string, fres
   return new Map(rows.map((row) => [row.id, row.transaction_id]));
 }
 
-/** The model reader for unfamiliar banks, or null when Claude isn't configured. */
 function unknownReader(database: SupabaseSettings) {
   try {
     return createUnknownTextReader(getStudioSettings().ai, undefined, database);
@@ -228,7 +191,6 @@ function unknownReader(database: SupabaseSettings) {
   }
 }
 
-/** How long a burst of forwarded texts must go quiet before Alfred sums it up. */
 export const ANNOUNCE_QUIET_MS = 6_000;
 
 function outcomeOf(message: BankMessage, filed: Map<string, { category: string; chipIn: boolean; refund: boolean }>, invested: Map<string, string>): IngestOutcome {
@@ -245,11 +207,6 @@ function outcomeOf(message: BankMessage, filed: Map<string, { category: string; 
   };
 }
 
-/**
- * Waits for forwarded texts to stop arriving, then tells the person about all
- * of them in one Telegram message. Every request schedules this; only the one
- * that finds the burst finished claims and announces it.
- */
 export async function announceWhenQuiet(
   settings: SupabaseSettings,
   profile: UserProfile,
@@ -269,7 +226,6 @@ export async function announceWhenQuiet(
       )
     : [];
   const filed = new Map(rows.map((row) => [row.transaction_id, { category: row.category, chipIn: row.chip_in && !row.refund, refund: row.refund }]));
-  // Which investment each payment went into, by the bank message it came from.
   const investedIds = claimed.filter((item) => item.status === "invested").map((item) => item.id);
   const investedRows = investedIds.length
     ? await query<{ bank_message_id: string; name: string }>(

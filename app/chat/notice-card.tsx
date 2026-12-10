@@ -30,7 +30,6 @@ export function noticeStatus(message: Notice): NoticeStatus {
   return "logged";
 }
 
-/** Where the text came from: "MoMo text", or "MoMo and Hubtel texts" for both sides of a transfer. */
 export function noticeSource(message: Notice): string {
   if (message.moved) {
     const names = [...new Set([message.moved.from.source, message.moved.to.source].map(sourceName))];
@@ -48,7 +47,6 @@ export function changeableNotice(message: Notice): ChangeableNotice | null {
   return current ? { bankMessageId: id, direction: notice.direction, current } : null;
 }
 
-/** The question the notice still asks, if any: what a payment was for, or whether a text repeats another. */
 export function noticeQuestion(message: Notice): string | null {
   if (message.paymentNotice?.requiresPurpose) return "What was this for?";
   const last = message.text.trim().split(/(?<=[.?!])\s+/).at(-1) ?? "";
@@ -74,7 +72,6 @@ function Fee({ fee, currency }: { fee?: string; currency: string }) {
   return fee && toMinor(fee) > 0 ? <div className="alfred-notice-fee"><span>Fee · counts as spending</span><span>−{formatAmount(fee, currency)}</span></div> : null;
 }
 
-/** A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices"). */
 export function NoticeCard({ message, children, onChange }: { message: Notice; children?: ReactNode; onChange?: () => void }) {
   const status = noticeStatus(message);
   const source = noticeSource(message);

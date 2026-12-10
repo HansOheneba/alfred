@@ -1,4 +1,3 @@
-/* Activity, from the redesign's "Mobile / Activity" and "Mobile / Transaction" frames. Text tops out at 24px on phones. */
 .alfred-activity{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 0;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
 .alfred-activity .i{width:1em;height:1em;flex:none;display:block}
 .alfred-activity h2{margin:0}
@@ -6,7 +5,6 @@
 .alfred-activity button:disabled{cursor:default}
 .alfred-activity .card{list-style:none;margin:0;border:1px solid var(--line);border-radius:24px;background:var(--surface)}
 
-/* Search and filters */
 .alfred-activity .search-row{display:flex;align-items:center;gap:8px}
 .alfred-activity .field{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--faint);font-size:14px;line-height:20px;letter-spacing:-.1px;text-align:left}
 .alfred-activity .field .i{font-size:20px;color:var(--faint)}
@@ -23,7 +21,6 @@
 .alfred-activity .chips button:active{transform:scale(.96)}
 .alfred-activity .chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 
-/* This month */
 .alfred-activity .month{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .alfred-activity .month>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:20px;background:var(--surface)}
 .alfred-activity .month .label{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
@@ -34,7 +31,6 @@
 .alfred-activity .month b.in{color:var(--income)}
 .alfred-activity .month b.out{color:var(--outgoing)}
 
-/* Days of payments */
 .alfred-activity .day{display:flex;flex-direction:column;gap:8px}
 .alfred-activity .day header{display:flex;align-items:center;gap:8px;padding:0 4px}
 .alfred-activity .day h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
@@ -49,21 +45,18 @@
 .alfred-activity .what b,.alfred-activity .what small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-activity .what b{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
 .alfred-activity .what small{font-size:12px;line-height:16px;color:var(--muted)}
-/* Beside a very long amount the category line wraps instead of being cut ("Misc · Manual /…"). */
 .alfred-activity .days .what small{overflow:visible;white-space:normal;overflow-wrap:anywhere}
 .alfred-activity .what mark{background:none;color:var(--accent)}
 .alfred-activity .amt{font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .alfred-activity .amt.in{color:var(--income)}
 .alfred-activity .amt.out{color:var(--outgoing)}
 .alfred-activity .amt.moved{color:var(--transfer)}
-/* Home's "Not spending" label, on money put into Savings or Investment. */
 .alfred-activity .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .alfred-activity .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
 .alfred-activity .not-spending{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);vertical-align:1px}
 .alfred-activity .hero .not-spending{margin-right:0}
 .alfred-activity .sentinel{height:1px}
 
-/* Search results */
 .alfred-activity .summary{display:flex;align-items:center;gap:8px;margin-top:-4px}
 .alfred-activity .summary h2{flex:1;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
 .alfred-activity .summary span{font-size:14px;line-height:20px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -75,7 +68,6 @@
 .alfred-activity .ask span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-activity .ask .i{font-size:16px;color:var(--muted)}
 
-/* A payment typed into search: one tap logs it */
 .alfred-activity .log-option{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px 10px 10px;border:0;border-radius:20px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.1px;text-align:left;cursor:pointer;transition:transform .15s var(--ease-out,ease-out),background .15s var(--ease-out,ease-out)}
 .alfred-activity .log-option:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 16%,var(--accent-soft));outline:0}
 .alfred-activity .log-option:active{transform:scale(.98)}
@@ -84,7 +76,6 @@
 .alfred-activity .log-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-activity .log-tag{flex:none;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
 
-/* Saved from search: a toast with Undo, above the tab bar */
 .alfred-activity .logged-toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--alfred-tab-bar) + 76px);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 32px);padding:8px 8px 8px 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 24px -12px rgba(20,14,48,.22),0 1px 2px rgba(20,14,48,.06);transform:translateX(-50%);animation:activity-toast-in .32s var(--ease-out,ease-out) both}
 .alfred-activity .logged-mark{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:999px;background:var(--success);color:var(--surface);font-size:16px}
 .alfred-activity .logged-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -94,16 +85,12 @@
 @media (min-width:761px){.alfred-activity .logged-toast{bottom:32px}}
 @media (prefers-reduced-motion:reduce){.alfred-activity .logged-toast{animation:none}}
 
-/* Nothing logged */
 .alfred-activity .empty{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:24px}
 .alfred-activity .empty.small{padding-top:48px}
 .alfred-activity .empty h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;text-align:center}
 
-/* Buttons */
 
-/* Filters sheet */
 
-/* Payment and edit pages */
 .alfred-activity .pill{height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-size:14px;line-height:20px;font-weight:600;color:var(--accent)}
 .alfred-activity .hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0;text-align:center}
 .alfred-activity .big-tile{display:grid;place-items:center;width:64px;height:64px;margin-bottom:4px;border-radius:22px;background:var(--bgc);color:var(--fg);font-size:32px}
@@ -121,13 +108,10 @@
 .alfred-activity .confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .alfred-activity .confirm .remove-note{grid-column:1/-1;margin:0 0 4px;text-align:center;color:var(--muted);font-size:14px;line-height:20px}
 
-/* Pieces that only one layout shows. Wrappers the web needs stay out of the phone's flow. */
 .alfred-activity :is(.toolbar,.days,.actions){display:contents}
 @media (max-width:760px){.alfred-activity .w-only{display:none!important}}
 @media (min-width:761px){.alfred-activity .m-only{display:none!important}}
 
-/* Web, from "Web / Activity" and its Search, Filters, Empty, Transaction and Edit frames: a 1200px page column
-   with the month switcher and Add transaction on one line, the toolbar, then the payments table beside the month. */
 @media (min-width:761px){
   .alfred-activity{position:relative;max-width:1200px;width:calc(100% - 80px);padding:8px 0 48px;gap:32px}
   .alfred-activity .month{display:none}
@@ -137,7 +121,6 @@
   .alfred-activity .month-switch button:disabled{opacity:.6}
   .alfred-activity .month-switch span{width:112px;font-size:12px;line-height:16px;font-weight:500;text-align:center}
 
-  /* Toolbar: search, the three chips, filters */
   .alfred-activity .toolbar{position:relative;display:flex;align-items:center;gap:12px}
   .alfred-activity .toolbar .search-row{display:contents}
   .alfred-activity .web-search{position:relative;flex:1;min-width:0}
@@ -153,7 +136,6 @@
   .alfred-activity .popover .sheet-title h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
   .alfred-activity .popover .pick button.with-tile{padding:7px 13px 7px 5px}
 
-  /* Search results under the bar */
   .alfred-activity .results-pop{left:0;right:0;gap:16px;padding:16px}
   .alfred-activity .results-pop .summary{margin:0;padding:0 4px}
   .alfred-activity .results-pop ul{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
@@ -163,14 +145,12 @@
   .alfred-activity .results-pop .ask{padding:16px 12px 4px;border-top:1px solid var(--line);border-radius:0;background:none}
   .alfred-activity .results-pop .ask>span:first-child{flex:none}
 
-  /* Payments table and the month beside it */
   .alfred-activity .columns{display:flex;align-items:flex-start;gap:24px}
   .alfred-activity .payments{display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
   .alfred-activity .section-head{display:flex;align-items:center;justify-content:space-between;height:28px}
   .alfred-activity .section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
   .alfred-activity .section-head a{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--accent);text-decoration:none}
   .alfred-activity .section-head a .i{font-size:16px}
-  /* display:block overrides Tailwind's .table utility, which would size the box to its widest row. */
   .alfred-activity .table{display:block;padding:4px 20px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
   .alfred-activity :is(.thead,.trow){display:flex;align-items:center;gap:16px}
   .alfred-activity .thead{padding:14px 0 10px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
@@ -215,10 +195,8 @@
   .alfred-activity .where .bar i{display:block;height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}
   .alfred-activity .where .bar i b{display:block;height:100%;border-radius:999px;background:var(--fg)}
 
-  /* Nothing logged yet */
   .alfred-activity .empty{box-sizing:border-box;min-height:602px;padding-top:120px}
 
-  /* One payment: a panel from the right over the page */
   .alfred-activity .page.drawer,.alfred-activity .page.dialog{background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
   .alfred-activity .page.drawer>.page-inner{width:460px;max-width:100%;margin:0 0 0 auto;padding:24px;gap:24px;border-left:1px solid var(--line);background:var(--surface);box-shadow:0 10px 32px -6px rgba(20,59,41,.14);animation:activity-in .26s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
   .alfred-activity .page.drawer .top{justify-content:flex-start;gap:8px}
@@ -228,7 +206,6 @@
   .alfred-activity .page.drawer .hero .amount{font-size:40px;line-height:48px}
   .alfred-activity .page.drawer .btn.outline-danger{height:46px}
 
-  /* Editing a payment: a centred dialog */
   .alfred-activity .page.dialog{display:flex;padding:24px;box-sizing:border-box}
   .alfred-activity .page.dialog>.page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;gap:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow)}
   .alfred-activity .page.dialog .top h2{order:-1}
@@ -244,7 +221,6 @@
   .alfred-activity .page.dialog .btn.ghost{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
 }
 
-/* "Saved": the same floating line as a logged payment, with nothing to tap. */
 .alfred-activity .logged-toast.plain{padding-right:16px}
 
 .alfred-activity .page .reason + :is(.btn.outline-danger,.confirm){margin-top:10px}

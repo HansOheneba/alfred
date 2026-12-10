@@ -101,7 +101,6 @@ describe("the step outside onboarding", () => {
   });
 
   it("starts over on each new visit and keeps its place on Back", () => {
-    // Next keeps a left page alive; a new key is a fresh set of screens, the same key keeps them.
     const screensKey = (bfcacheId: string) => {
       router.bfcacheId = bfcacheId;
       const page = BalanceTextsOnly({ guide: "ios27" }) as ReactElement<{ children: ReactElement<{ children: ReactElement }> }>;
@@ -165,7 +164,6 @@ describe("checking for the link", () => {
     const onRejected = vi.fn();
     watchLinked(onLinked, onRejected, Date.now());
     await vi.advanceTimersByTimeAsync(0);
-    // A turn-away from before this check started isn't news.
     expect(onRejected).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(LINK_POLL_MS * 2);
     expect(onRejected).toHaveBeenCalledTimes(1);

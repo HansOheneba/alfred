@@ -37,7 +37,7 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
     await db.query("insert into public.conversations (owner_id) values ($1), ($2) on conflict do nothing", [AMA, KOJO]);
     const message = (owner: string, channel: string, role: string, at: string) => db.query(
       "insert into public.messages (conversation_id, owner_id, channel, role, body, created_at) select id, $1, $2, $3, 'Spent 40 on lunch', $4 from public.conversations where owner_id = $1", [owner, channel, role, at]);
-    await message(AMA, "web", "user", "2026-11-18T10:00:00Z"); // week two for Ama
+    await message(AMA, "web", "user", "2026-11-18T10:00:00Z");
     await message(AMA, "web", "user", "2026-12-02T10:00:00Z");
     await message(AMA, "telegram", "user", "2026-12-03T08:00:00Z");
     await message(AMA, "web", "assistant", "2026-12-03T08:00:01Z");
@@ -55,8 +55,6 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
     await db.query("insert into public.team_members (profile_id) values ($1)", [KOJO]);
     await db.query("insert into public.team_log (actor_id, kind, subject, detail, created_at) values ($1, 'let_in', 'esi@example.com', '{\"emailed\": false}', '2026-12-02T09:00:00Z')", [KOJO]);
 
-    // A reader that can see everything except what people wrote and how much money moved, so any
-    // query reading messages.body, a transaction's amount or description, or a bank text's amount or words fails.
     await db.exec(`create role usage_reader bypassrls;
       grant usage on schema public, auth to usage_reader;
       grant select on all tables in schema public to usage_reader;
@@ -107,9 +105,7 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
 
   it("works out model spend from tokens, by month, range, model, purpose and person", async () => {
     const week = await loadUsage({} as SupabaseSettings, "7d", NOW);
-    // Haiku: 1M in ($0.10) + 1M out ($0.50); Sonnet: 1M cache reads at 0.1 × $2.
     expect(week.model.spentInRange).toBeCloseTo(0.8, 10);
-    // Kojo's November call isn't this month.
     if (week.scope.kind !== "everyone") throw new Error("expected everyone");
     expect(week.scope.spentThisMonth).toBeCloseTo(0.8, 10);
     expect(week.scope.limit).toBe(20);
@@ -140,15 +136,12 @@ describe.skipIf(!hasPglite)("usage on an ephemeral PostgreSQL", () => {
         { label: "Came back in week two", at: "2026-11-18T10:00:00.000Z" },
       ],
     });
-    // Kojo's message and model call are left out.
     expect(report.messagesPerDay.reduce((sum, bar) => sum + bar.values[0] + bar.values[1], 0)).toBe(3);
     expect(report.model.spentInRange).toBeCloseTo(0.8, 10);
     expect(report.model.calls).toBe(3);
     expect(report.readings).toEqual({ accepted: 0.75, changed: 0.25, undone: 0 });
     expect(report.replies.turns).toBe(2);
-    // The waitlist email that didn't send was Esi's, not Ama's.
     expect(report.wentWrong.unsentEmails).toBe(0);
-    // Nothing about money or what they wrote comes back.
     expect(JSON.stringify(report)).not.toMatch(/lunch|Lunch|"amount"|GHS/);
 
     const kojo = await loadUsage({} as SupabaseSettings, "30d", NOW, KOJO);

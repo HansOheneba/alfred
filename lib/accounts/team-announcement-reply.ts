@@ -1,13 +1,8 @@
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 
-/** What Alfred says after Got it under a team announcement. Fixed words, no model call. */
 export const GOT_IT_REPLY = "Anything to log today?";
 
-/**
- * Got it under one of their announcement cards: the card keeps the tap, so the button goes, and
- * Alfred asks if there's anything to log. Only their own card, and a second tap adds nothing.
- */
 export const GOT_IT = `with card as (
     update public.messages set meta = jsonb_set(meta, '{teamAnnouncement,gotIt}', 'true'::jsonb)
     where id = $2::uuid and owner_id = $1::uuid and intent = 'announcement:team' and meta ? 'teamAnnouncement'

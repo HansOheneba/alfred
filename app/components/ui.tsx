@@ -11,7 +11,6 @@ import { TemporalInput } from "./temporal-input";
 import "./dialog.css";
 import { sheetDragProps } from "./sheet-drag";
 
-// Category hues from the My Money palette: distinct, but muted enough to sit beside the teal.
 export const CATEGORY_COLORS = ["#6941c6", "#0f8584", "#c77493", "#c9a15f", "#6194dd", "#b94e5b", "#67a69b", "#9b91b3", "#e08a5c", "#8d8994"];
 
 export function categoryColor(index: number): string {
@@ -56,7 +55,6 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   const id = useId();
   const labelId = `${id}-label`, hintId = `${id}-hint`, errorId = `${id}-error`;
   let control = children;
-  // Associate direct native controls without changing custom components, refs or form behavior.
   if (isValidElement<{ "aria-labelledby"?: string; "aria-describedby"?: string; "aria-invalid"?: boolean | "true" | "false"; "aria-errormessage"?: string }>(children)
     && (children.type === Select || children.type === TemporalInput || typeof children.type === "string" && ["input", "select", "textarea"].includes(children.type))) {
     const description = [children.props["aria-describedby"], hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
@@ -78,7 +76,6 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 
 export const inputClass = "alfred-input";
 
-/** A modal built on <dialog>, so focus trapping and Escape come from the browser. */
 export function Dialog({ open, onClose, title, children, dismissible = true }: { open: boolean; onClose: () => void; title: string; children: ReactNode; dismissible?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -127,7 +124,6 @@ export function Dialog({ open, onClose, title, children, dismissible = true }: {
   );
 }
 
-/** Grouped modal actions: secondary first, primary last; stacked only on phones. */
 export function DialogActions({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <footer className={`alfred-dialog-actions ${className}`}><div className="alfred-dialog-actionGroup alfred-buttonGroup--mobileStack">{children}</div></footer>;
 }
@@ -170,7 +166,6 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
-/** POSTs JSON to one of Alfred's API routes and returns its JSON, throwing the server's message on failure. */
 export async function sendJson<T = unknown>(url: string, method: string, body: unknown): Promise<T> {
   return requestMutationJson<T>(url, method, body);
 }

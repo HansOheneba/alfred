@@ -28,18 +28,12 @@ export async function POST(request:Request):Promise<Response> {
     settings=getDatabaseSettings();
     const mentionsRecovered=!bankTextsOn()?0:await recoverAllIncomingPaymentMentions(settings).catch(()=>{
       logError("notification_mentions_recovery",new Error("Private payment mention recovery could not complete."));
-      // One heartbeat covers both recovery tasks. A partial run must remain
-      // unhealthy so settings and new push opt-ins cannot claim full recovery.
       throw new Error("Private payment mention recovery could not complete.");
     });
-    // At each person's midnight, automation texts still waiting for a reason are logged as Alfred's best guess.
-    // A failure here never blocks notifications.
     const overnight=!bankTextsOn()?0:await logAllOvernightTexts(settings,Math.min(Date.now()+10_000,deadlineAt-45_000)).catch(()=>{
       logError("bank_overnight",new Error("Overnight logging could not complete."));
       return 0;
     });
-    // Check-ins repeat every 15 minutes, so they ride on this frequent run. A
-    // failure here never blocks payment and message notifications.
     const checkins=await deliverCheckins({settings,now:new Date(),senders:checkinSenders(telegramSender()),deadlineAt:Math.min(Date.now()+15_000,deadlineAt-40_000)}).catch(()=>{
       logError("checkins",new Error("Check-ins could not complete."));
       return {sent:0};
@@ -48,7 +42,6 @@ export async function POST(request:Request):Promise<Response> {
       logError("budget_alerts",new Error("Budget alerts could not complete."));
       return {sent:0};
     });
-    // Sunday 7 PM local: the week's letter in chat and its one push.
     const weeklyLetters=await deliverWeeklyLetters({settings,now:new Date(),senders:checkinSenders(null),deadlineAt:Math.min(Date.now()+5_000,deadlineAt-30_000)}).catch(()=>{
       logError("weekly_letters",new Error("Weekly letters could not complete."));
       return {sent:0};
@@ -63,7 +56,6 @@ export async function POST(request:Request):Promise<Response> {
     return privateJSON({ok:false,text:"Scheduled notification processing could not complete."},503);
   }
 }
-/** Telegram, when this deployment has a bot token. */
 function telegramSender():((chatId:number,text:string)=>Promise<void>)|null {
   const token=process.env.TELEGRAM_BOT_TOKEN?.trim();
   if(!token)return null;

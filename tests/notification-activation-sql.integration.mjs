@@ -1,4 +1,3 @@
-// Pure in-memory database rehearsal. Never loads .env or opens a network connection.
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
@@ -32,8 +31,6 @@ try {
   }
   const statements = await Promise.all(expected.map(async name =>
     `${await readFile(new URL(name, directory), 'utf8')}\ninsert into public.alfred_schema_migrations(filename) values('${name}');`));
-  // Rehearse an interrupted batch after every draft has run. Schema and ledger
-  // must roll back together; no finance records or private notification data exist.
   await assert.rejects(db.exec(`begin; ${statements.join('\n')} select 1/0; commit;`), /division by zero/);
   assertions++;
   await db.exec('rollback');
@@ -65,8 +62,6 @@ try {
   const catalogTables = preflight.filter(row => typeof row.name === 'string');
   check(catalogTables.length, 7, 'Read-only preflight covers all new operational tables');
   check(catalogTables.every(row => row.present === true && row.row_security === true), true, 'Preflight table names and RLS match actual migration objects');
-  // Raw migration files are deliberately not a rerun mechanism. The applied
-  // ledger, not CREATE TABLE IF NOT EXISTS, must govern repeat deployments.
   await assert.rejects(db.exec(await readFile(new URL(expected[0], directory), 'utf8')), /already exists/);
   assertions++;
   console.log(`Notification activation rehearsal: ${assertions} assertions passed; in-memory only, no credentials or external requests.`);

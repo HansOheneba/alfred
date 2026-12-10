@@ -8,7 +8,6 @@ import "./milestone-card.css";
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayName = (date: string) => DAY[new Date(`${date}T00:00:00Z`).getUTCDay()];
 
-/** Milestones in chat, under Alfred's answer to a check-in. `fresh` plays the stamp once, as it arrives. */
 export function MilestoneCard({ note, fresh }: { note: MilestoneNote; fresh: boolean }) {
   return note.kind === "week" ? <WeekCard note={note} fresh={fresh} /> : <GoalCard note={note} fresh={fresh} />;
 }
@@ -38,7 +37,6 @@ function WeekCard({ note, fresh }: { note: Extract<MilestoneNote, { kind: "week"
   );
 }
 
-/** Monday to Sunday of the week a day falls in. */
 function weekOf(date: string): string[] {
   const day = new Date(`${date}T00:00:00Z`);
   const monday = day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000;

@@ -1,6 +1,5 @@
 import { createArchive, readArchive, type Archive, type Datasets } from "@/portability/archive.mjs";
 
-/** Fictional contract fixture. No source application, storage or external file is accessed. */
 export const JOURNEY_ACCOUNT_LABELS = ["Harbor payroll • 2468", "Kaya’s travel wallet"];
 export async function journeyArchive(day: string) {
   const at = `${day}T00:00:00.000Z`;
@@ -32,7 +31,6 @@ export async function journeyArchive(day: string) {
   });
 }
 
-/** Models the documented retained wrapper contract; it does not execute another app. */
 export async function retainedReturnArchive(bytes: Uint8Array) {
   const source: Archive = await readArchive(bytes);
   return createArchive({ sourceApp: "money-tracker", namespace: "synthetic:journey-return", timezone: source.manifest.timezone, currency: source.manifest.currency, exportedAt: source.manifest.exportedAt,

@@ -27,7 +27,6 @@ const lunch: LedgerRow = { ...saved, id: "7a1b2c3d-9191-4191-8191-000000000002",
 const page = (rows: LedgerRow[]) => ({ rows, total: rows.length, nextCursor: null, version: "v", queryKey: "k", categories: ["Food", "Savings"], methods: [] });
 const SPENDING_WORDS = /expense|spending|spent/i;
 
-/** The markup of the element that holds `text`'s row: the nearest list item or button around it. */
 function rowsWith(markup: string, text: string): string[] {
   return [...markup.matchAll(/<(li|button)\b[^>]*>(?:(?!<\/?\1\b)[\s\S])*?<\/\1>/g)].map((match) => match[0]).filter((row) => row.includes(text));
 }
@@ -42,7 +41,6 @@ describe("money put into Savings in Activity", () => {
       expect(row).toContain("Not spending");
       expect(row).not.toContain("−GHS 40.00");
     }
-    // The web table uses Home's web pill; the phone row stacks Home's small label under the amount.
     expect(markup).toContain('<span class="not-spending">Not spending</span>');
     expect(markup).toMatch(/<span class="amt saved">GHS 40\.00<small>Not spending<\/small><\/span>/);
   });
@@ -76,8 +74,6 @@ describe("money put into Savings on Home", () => {
 });
 
 describe("the chat reply for money put into Savings", () => {
-  // "savings" is never read by the rules, so the model reads it (mocked). The card and the saved line are never
-  // reworded, so a voice that would call it an expense never gets the chance.
   for (const worded of ["Done. GH₵40.00 is in as an expense under Savings.", "Done. GH₵40.00 put aside in Savings."]) {
     it(`never calls it an expense or spending on the card or once confirmed, with a voice that says: "${worded}"`, async () => {
       const store = new MemoryFinanceStore();
@@ -110,7 +106,6 @@ describe("the chat reply for money put into Savings", () => {
     const store = new MemoryFinanceStore();
     const action = (date: string) => ({ type: "create_transaction" as const, explicit: true, transactions: [{ transaction_type: "expense" as const, amount: "40.00", currency: "GHS", category: "Savings", description: "QA r16 savings", date, payment_method: "", notes: "" }] });
     const ctx = (confirm: "auto" | "always", n: number) => ({ profile: profile(42), store, now: NOW, updateId: n, chatId: 100, confirmTransactions: confirm, pendingTtlMs: 60_000, createId: () => `3f2a1c4e-1111-4111-8111-00000000001${n}`, createActionId: () => `actionid${n}` });
-    // Every log shows the Save this? card first, whatever the confirm setting; Confirm gives the saved line.
     const card = await handleAction(action("2026-10-11"), ctx("auto", 1));
     expect(card.kind).toBe("confirm");
     const cardText = "text" in card ? card.text : "";

@@ -1,4 +1,3 @@
-/* Shared by index.html (iOS 27) and automation-tab.html (iOS 17-26). */
 @font-face { font-family: "SFV"; src: url("file:///System/Library/Fonts/SFNS.ttf"); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 350px; height: 620px; overflow: hidden; }
@@ -28,7 +27,6 @@ body.dark { --bg: #1C1C1E; --ink: #ffffff; --accent: #B9A4F0; --blue: #0a84ff; -
 .press { position: absolute; background: var(--press); opacity: 0; }
 .caret { display: inline-block; width: 2px; height: 20px; background: var(--blue); border-radius: 1px; margin-left: 1px; }
 
-/* Alfred's Chat, where they go back to: Alfred's line, the step 3 card, and the message bar. */
 #L_alfred { background: var(--bg); }
 #L_alfred .said { position: absolute; left: 18px; top: 74px; color: var(--ink); font-size: 16px; }
 #acard { position: absolute; left: 14px; top: 108px; width: 322px; height: 140px; box-sizing: border-box; padding: 16px 16px 0;

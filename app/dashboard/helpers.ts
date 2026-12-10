@@ -1,6 +1,5 @@
 import { formatMinor } from "@/lib/finance/money";
 
-/** Short money for chart axes: GH₵1.2k rather than GH₵1,200.00. */
 export function compactMoney(minor: number, currency: string): string {
   const value = minor / 100;
   try {
@@ -10,7 +9,6 @@ export function compactMoney(minor: number, currency: string): string {
   }
 }
 
-/** "+12% vs previous" style delta. For spending, up is bad; for income, up is good. */
 export function delta(current: number, previous: number, upIsGood: boolean): { text: string; tone?: "good" | "bad" } {
   if (previous === 0 && current === 0) return { text: "No activity in either period" };
   if (previous === 0) return { text: "Nothing in the previous period" };

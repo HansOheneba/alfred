@@ -15,7 +15,6 @@ export type NativeImportSummary = {
   settings: { applied: string[]; preserved: string[]; conflicts: string[] };
 };
 
-/** A contradictory server summary must never expose a confirm action. */
 export function nativeSummaryBlocksImport(summary?: NativeImportSummary): boolean {
   return !!summary && (summary.conflicts.length > 0 || summary.settings.conflicts.length > 0);
 }

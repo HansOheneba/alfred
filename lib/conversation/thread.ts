@@ -2,10 +2,8 @@ import type { ChatMessageRecord } from "@/lib/accounts/messages";
 import type { WaitingPayments } from "@/lib/bank/reply";
 import type { PendingActionRecord } from "@/lib/finance/types";
 
-/** How much of Alfred's last message is quoted back to the model. */
 const QUOTE_CHARS = 400;
 
-/** "4 minutes ago", "3 hours ago", "yesterday". */
 function ago(at: string, now: Date): string {
   const minutes = Math.max(0, Math.round((now.getTime() - Date.parse(at)) / 60_000));
   if (minutes < 2) return "just now";
@@ -16,12 +14,6 @@ function ago(at: string, now: Date): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-/**
- * What the conversation is waiting on, for the model to read the next
- * message against: what Alfred said last, a confirmation still open, a
- * payment just asked about, or a promise to ask later. Short replies like
- * "ask", "yes" or "the second one" only make sense against these.
- */
 export function openThread(input: {
   history: ChatMessageRecord[];
   waiting: WaitingPayments | null;

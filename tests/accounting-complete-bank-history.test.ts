@@ -40,7 +40,6 @@ async function principalRows() {
 beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
-  // Existing source/financial schemas only: this regression does not depend on the new display migration.
   for (const name of readdirSync("supabase/migrations").filter(name => name.endsWith(".sql") && name <= "20261105144649_custom_categories.sql").sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   backend.query.mockImplementation(async (_settings, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
 }, 30_000);

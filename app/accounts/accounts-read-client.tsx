@@ -35,7 +35,6 @@ function Pager({ view, onPage }: { view: AccountsReadView; onPage: (page: number
   return <AccountPageControls page={page} pageCount={Math.max(1, Math.ceil(total / pageSize))} start={total ? page * pageSize + 1 : 0} end={Math.min((page + 1) * pageSize, total)} total={total} label={view.page.section === "snapshots" ? "Balances" : "Records"} onPage={onPage} />;
 }
 
-/** Each disclosure owns one bounded page; obsolete responses never publish into a newer owner/version. */
 export function useAccountsPanel(base: AccountsReadView, selection: Selection) {
   const [attempt, retry] = useState(0);
   const key = `${accountsViewQuery(base, selection)}:${attempt}`;
@@ -44,7 +43,6 @@ export function useAccountsPanel(base: AccountsReadView, selection: Selection) {
     let alive = true;
     void requestAccountsView({ ownerId: base.ownerId, query: accountsViewQuery(base, selection) }).then(view => { if (alive) setResult({ key, view }); }, error => { if (alive) setResult({ key, error: error instanceof Error ? error.message : "Records could not be loaded." }); });
     return () => { alive = false; };
-    // The serialized key contains every selection and source-version field.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, base.ownerId]);
   return { ...(result.key === key ? result : {}), retry: () => retry(value => value + 1) };
@@ -92,7 +90,6 @@ export function AccountsReadClient({ initialView, initialError = "", initialUpda
       if (shouldRead && next !== "subscriptions") void load(filterSelection(incoming, next));
     };
     restore(); window.addEventListener("popstate", restore); return () => window.removeEventListener("popstate", restore);
-    // Initial navigation is interpreted once; later server reads retain their own owner/version.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function navigate(next: string) {

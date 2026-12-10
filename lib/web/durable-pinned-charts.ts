@@ -6,7 +6,6 @@ import { chartQuerySchema, MAX_PINS, type PinnedChart } from "@/lib/finance/pins
 import { DURABLE_FRESH_CTE, tryReadDurableBundle, type DurableBundle } from "@/lib/finance/accounting/durable-read";
 
 const array = (sql: string) => `coalesce((select jsonb_agg(to_jsonb(item)) from (${sql}) item),'[]'::jsonb)`;
-/** Eight descriptions share one immutable publication and return aggregates, never historical details. */
 export const DURABLE_PINNED_CHARTS_SQL = `with ${DURABLE_FRESH_CTE},
  plans as materialized (select * from jsonb_to_recordset($3::jsonb) as p(pin_index integer,id text,measure text,bucket_by text,category text,start_date text,end_date text,previous_start text,previous_end text,frames jsonb,previous_frames jsonb)),
  ledger as materialized (

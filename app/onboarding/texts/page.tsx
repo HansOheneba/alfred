@@ -14,10 +14,8 @@ export const metadata: Metadata = { title: "Automated logging" };
 
 type Search = { searchParams: Promise<{ linked?: string | string[]; start?: string | string[] }> };
 
-/** The balance texts step on its own, for people who skipped it in onboarding or finished onboarding before it existed. */
 export default function BalanceTextsPage({ searchParams }: Search) {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
-  // The account and the device are request data, so they load inside Suspense.
   return (
     <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
       <SignedInBalanceTexts searchParams={searchParams} />
@@ -37,9 +35,7 @@ async function SignedInBalanceTexts({ searchParams }: Search) {
   }
   const userAgent = (await headers()).get("user-agent");
   if (!showsBalanceTexts(userAgent, bankTextsOn())) redirect("/settings");
-  // The shortcut comes back here with ?linked=1 once it has saved the key; Set it up on Home opens Step 1 with ?start=copy.
   const { linked, start } = await searchParams;
-  // Linking from the walkthrough in Chat: Chat moves on by itself once it hears from the shortcut.
   if (linked === "1" && (await cookies()).has(SETUP_IN_CHAT_COOKIE)) redirect("/chat");
   return <BalanceTextsOnly guide={shortcutsGuideFor(userAgent)} start={linked === "1" ? "linking" : start === "copy" || start === "add" ? "copy" : "intro"} />;
 }

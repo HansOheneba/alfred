@@ -5,12 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { SupabaseSettings } from "@/lib/config";
 import { convertSavedMoney, ratesInto, type Execute } from "@/lib/money/convert";
 
-// Synthetic database, owner and rates only. No network is used.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000c1";
 const OTHER = "00000000-0000-4000-8000-0000000000c2";
 
-/** One USD buys 15 GHS and 0.9 EUR. */
 function ratesFetch(rates: Record<string, number> = { USD: 1, GHS: 15, EUR: 0.9 }) {
   return vi.fn(async (url: string | URL | Request) => {
     expect(String(url)).toBe("https://open.er-api.com/v6/latest/USD");
@@ -91,11 +89,9 @@ describe("moving saved money into a new currency", () => {
   });
 
   it("brings back payments a currency switch had hidden", async () => {
-    // The profile already says USD, but its payments were saved in GHS.
     await db.query("update public.profiles set currency='USD' where id=$1::uuid", [OWNER]);
     expect(await convertSavedMoney(settings, OWNER, "USD", { fetchImpl: ratesFetch(), execute })).toMatchObject({ ok: true });
     expect(await one("select distinct currency from public.transactions where owner_id=$1::uuid", [OWNER])).toEqual([{ currency: "USD" }]);
-    // Income was already in USD terms, so it isn't converted again.
     expect(await one("select income_amount::text from public.profiles where id=$1::uuid", [OWNER])).toEqual([{ income_amount: "3000.00" }]);
   });
 
@@ -113,7 +109,6 @@ describe("moving saved money into a new currency", () => {
   });
 
   it("changes nothing when a converted amount would be too large", async () => {
-    // 1 USD = 0.000000000001 GHS makes the payments far bigger than a payment can hold.
     const huge = ratesFetch({ USD: 1, GHS: 0.000000000001 });
     expect(await convertSavedMoney(settings, OWNER, "USD", { fetchImpl: huge, execute })).toEqual({ ok: false, text: "Couldn’t move everything into USD. Nothing was changed." });
     expect(await one("select distinct currency from public.transactions where owner_id=$1::uuid", [OWNER])).toEqual([{ currency: "GHS" }]);

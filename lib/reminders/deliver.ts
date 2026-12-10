@@ -7,7 +7,6 @@ import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
 import { checkinSenders } from "@/lib/reminders/checkin-senders";
 import { query } from "@/lib/supabase/connection";
 
-/** Check-ins on every channel they have, then tomorrow's bill reminders on Telegram. */
 export async function deliverDueReminders(input: {
   settings: SupabaseSettings;
   now: Date;

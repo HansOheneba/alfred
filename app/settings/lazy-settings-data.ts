@@ -26,10 +26,6 @@ export async function loadOwnedSettingsData<T>(endpoint: string, resource: Resou
   return value as T;
 }
 
-/**
- * Component-local, owner-keyed data only. A server refresh or retry starts a new read;
- * the last loaded value stays on screen until it settles, so a save does not unmount the section.
- */
 export function useOwnedSettingsData<T>(endpoint: string, resource: Resource, enabled: boolean, initial: T | undefined, ownerId: string | undefined, refreshKey: string) {
   const [attempt, setAttempt] = useState(0);
   const readKey = `${refreshKey}:${attempt}`;
@@ -43,11 +39,9 @@ export function useOwnedSettingsData<T>(endpoint: string, resource: Resource, en
     void loadOwnedSettingsData<T>(endpoint, resource, ownerId, controller.signal).then((next) => {
       if (!controller.signal.aborted) setState({ scope, key: readKey, value: next });
     }).catch((cause) => {
-      // A failed reload must not keep presenting old totals as current.
       if (!controller.signal.aborted) setState({ scope, key: readKey, error: cause instanceof Error ? cause.message : message });
     });
     return () => controller.abort();
-    // State is committed by this request. Including it would abort every read it settles.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, endpoint, initial, ownerId, readKey, resource, scope]);
   const refreshing = enabled && initial === undefined && state.scope === scope && state.value !== undefined && state.key !== readKey;

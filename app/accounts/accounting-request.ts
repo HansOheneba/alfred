@@ -20,7 +20,6 @@ function validPayload(body: unknown): body is AccountsPayload {
     && [value.state.accounts, value.state.movements, value.state.snapshots, value.state.transfers, value.state.settlements, value.state.audit].every(Array.isArray);
 }
 
-/** Covers both response headers and body, even when a transport ignores abort. Never retries a write. */
 export async function requestAccounting({ method = "GET", action, ownerId, request = fetch, timeoutMs = ACCOUNTING_REQUEST_TIMEOUT_MS }: {
   method?: "GET" | "POST";
   action?: AccountingAction;

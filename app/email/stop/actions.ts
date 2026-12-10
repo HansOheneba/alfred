@@ -6,7 +6,6 @@ import { stopNewsEmails } from "@/lib/email/news";
 
 export type StopResult = "stopped" | "unknown" | "failed";
 
-/** "Stop these emails" from an announcement email. Works without signing in; the token says whose. */
 export async function stopEmails(token: string): Promise<StopResult> {
   try {
     return (await stopNewsEmails(getDatabaseSettings(), token)) ? "stopped" : "unknown";

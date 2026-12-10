@@ -4,11 +4,6 @@ import { toneStyle } from "@/app/components/category-look";
 import { Icon } from "@/app/onboarding/parts";
 import "./no-payments-art.css";
 
-/**
- * Fanned payment cards with Alfred, for screens with nothing logged yet
- * (Figma "Illustration / No payments"). With `budgets`, the cards carry
- * spending bars instead (Figma "Illustration / No budgets").
- */
 export function NoPaymentsArt({ budgets = false }: { budgets?: boolean }) {
   const bar = (share: number) => budgets ? <s><em style={{ width: `${share}%` }} /></s> : <s />;
   return (

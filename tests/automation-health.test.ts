@@ -18,7 +18,6 @@ describe("how far the iPhone automation has got", () => {
   });
 
   it("says the automation sends no text when it ran empty after the last real text", () => {
-    // Hans's phone on 8 Dec: linked, then one run that arrived empty, and nothing else.
     expect(automationHealth({ ...base, lastUsedAt: at(2), lastEmptyAt: at(2) })).toBe("no_text");
     expect(automationHealth({ ...base, lastUsedAt: at(9), lastEmptyAt: at(9), lastTextAt: at(4) })).toBe("no_text");
     expect(automationHealth({ ...base, lastUsedAt: at(9), lastEmptyAt: at(4), lastTextAt: at(9) })).toBe("working");

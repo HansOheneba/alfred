@@ -3,23 +3,17 @@ import { query } from "@/lib/supabase/connection";
 import { dayKey, TEAM_TIME_ZONE } from "@/lib/backoffice/dates";
 import { callCost, modelFamily, type ModelFamily, type ModelPurpose } from "@/lib/backoffice/model-use";
 
-/**
- * The Usage tab: counts and trends only, for everyone or one person. These queries
- * never read what anyone wrote (messages.body), amounts, payees or bank text.
- */
 
 export const USAGE_RANGES = ["7d", "30d", "all"] as const;
 export type UsageRange = (typeof USAGE_RANGES)[number];
 export const RANGE_LABEL: Record<UsageRange, string> = { "7d": "7 days", "30d": "30 days", all: "All time" };
 
-/** From the query string; anything else is the last 30 days. */
 export function parseUsageRange(value: unknown): UsageRange {
   return (USAGE_RANGES as readonly unknown[]).includes(value) ? (value as UsageRange) : "30d";
 }
 
 const DAY_MS = 86_400_000;
 
-/** The first day in the range, at midnight in the team's time zone (Accra is UTC all year), or null for all time. */
 export function rangeStart(range: UsageRange | "1d", now: Date): Date | null {
   if (range === "all") return null;
   const days = range === "1d" ? 1 : range === "7d" ? 7 : 30;
@@ -30,7 +24,6 @@ const monthStart = (now: Date) => new Date(`${dayKey(now).slice(0, 7)}-01T00:00:
 
 export type Bar = { label: string; values: number[] };
 
-/** Everyone: the whole beta's tiles, sign-ups, funnel, people table and monthly limit. */
 export type EveryoneScope = {
   kind: "everyone";
   tiles: { people: number; activeToday: number; activeThisWeek: number; messages: number; logged: number };
@@ -41,12 +34,10 @@ export type EveryoneScope = {
   spentThisMonth: number;
 };
 
-/** One person: their counts and when they reached each step. Never their money or their words. */
 export type PersonScope = {
   kind: "person";
   id: string;
   name: string;
-  /** Their sign-in email, for the team to act on the account; null if the sign-in is gone. */
   email: string | null;
   joined: string;
   lastActive: string | null;
@@ -57,10 +48,8 @@ export type PersonScope = {
 
 export type UsageReport = {
   range: UsageRange;
-  /** Everyone with an account, by name, for the person picker. */
   names: { id: string; name: string }[];
   scope: EveryoneScope | PersonScope;
-  /** Web then Telegram, per day (per week for all time). */
   messagesPerDay: Bar[];
   readings: { accepted: number; changed: number; undone: number } | null;
   wentWrong: { tooLong: number; busy: number; outOfCredit: number; unreadBankTexts: number; unsentEmails: number };
@@ -70,7 +59,6 @@ export type UsageReport = {
     calls: number;
     carefulShare: number;
     cacheShare: number;
-    /** Everyday then careful, per day (per week for all time). */
     spendPerDay: Bar[];
     byPurpose: { purpose: ModelPurpose; cost: number }[];
   };
@@ -85,7 +73,6 @@ export const TILES = `select
   (select count(*) from public.messages where role = 'user' and created_at >= $1::timestamptz)::int as messages,
   (select count(*) from public.transactions where status = 'active' and created_at >= $1::timestamptz)::int as logged`;
 
-/** In the queries below, $2 (or $3) is one person's id, or null for everyone. */
 const OWNER = (n: number) => `($${n}::uuid is null or owner_id = $${n}::uuid)`;
 
 export const MESSAGES_PER_BUCKET = `select to_char(date_trunc($2, created_at at time zone ${TZ}), 'YYYY-MM-DD') as bucket, channel, count(*)::int as count
@@ -94,7 +81,6 @@ export const MESSAGES_PER_BUCKET = `select to_char(date_trunc($2, created_at at 
 export const NEW_PEOPLE_PER_WEEK = `select to_char(date_trunc('week', created_at at time zone ${TZ}), 'YYYY-MM-DD') as bucket, count(*)::int as count
   from public.profiles where created_at >= $1::timestamptz group by 1`;
 
-/** Everyone let in from the waitlist, followed to their first week back. */
 export const FUNNEL = `with people as (
     select w.invited_at, w.account_created_at, p.id, p.created_at, p.onboarded_at
     from public.waitlist w
@@ -113,7 +99,6 @@ export const FUNNEL = `with people as (
 
 export const READINGS = `select kind, count(*)::int as count from public.corrections where created_at >= $1::timestamptz and ${OWNER(2)} group by kind`;
 
-/** $3 is the person's email, or null for everyone: the team's emails to them that didn't send. */
 export const WENT_WRONG = `select
   (select count(*) from public.model_calls where outcome = 'timeout' and created_at >= $1::timestamptz and ${OWNER(2)})::int as too_long,
   (select count(*) from public.model_calls where outcome = 'rate_limit' and created_at >= $1::timestamptz and ${OWNER(2)})::int as busy,
@@ -135,7 +120,6 @@ export const REPLIES = `select count(*)::int as turns, coalesce(avg(latency_ms),
     coalesce(avg(proposed::int), 0)::float8 as asked, coalesce(avg(refused::int), 0)::float8 as refused
   from public.turn_traces where created_at >= $1::timestamptz and ${OWNER(2)}`;
 
-/** Token totals by day, model, purpose and person; cost is worked out from them, never stored. */
 export const MODEL_TOTALS = `select to_char(created_at at time zone ${TZ}, 'YYYY-MM-DD') as day, model, purpose, owner_id::text,
     count(*)::int as calls,
     sum(input_tokens)::float8 as input, sum(output_tokens)::float8 as output,
@@ -144,10 +128,8 @@ export const MODEL_TOTALS = `select to_char(created_at at time zone ${TZ}, 'YYYY
 
 export const MONTHLY_LIMIT = "select monthly_model_limit_usd::float8 as usd from public.team_settings where id";
 
-/** Everyone with an account, for the picker. */
 export const NAMES = "select id::text, preferred_name as name from public.profiles order by lower(preferred_name), created_at";
 
-/** One person's tiles and the day they reached each step: counts and dates only. */
 export const PERSON = `select p.id::text, p.preferred_name as name, u.email, p.created_at as joined,
     (select max(m.created_at) from public.messages m where m.owner_id = p.id and m.role = 'user') as last_active,
     (select count(*) from public.messages m where m.owner_id = p.id and m.role = 'user' and m.created_at >= $2::timestamptz)::int as messages,
@@ -173,7 +155,6 @@ const personName = (name: string | null) => name?.trim() || "No name yet";
 
 type ModelRow = { day: string; model: string; purpose: ModelPurpose; owner_id: string | null; calls: number; input: number; output: number; cache_write: number; cache_read: number };
 
-/** Every bucket from start to now, so empty days show as gaps rather than disappearing. */
 function buckets(start: Date, now: Date, unit: "day" | "week"): string[] {
   const keys: string[] = [];
   let at = new Date(`${dayKey(start)}T00:00:00Z`);
@@ -188,12 +169,10 @@ const weekOf = (key: string) => {
   return dayKey(new Date(at.getTime() - ((at.getUTCDay() + 6) % 7) * DAY_MS));
 };
 
-/** The Usage tab for everyone, or for one person when personId names someone with an account. */
 export async function loadUsage(settings: SupabaseSettings, range: UsageRange, now: Date, personId: string | null = null): Promise<UsageReport> {
   const start = rangeStart(range, now);
   const since = start ? start.toISOString() : "-infinity";
   const month = monthStart(now);
-  // Model totals cover the range and this month, whichever starts first.
   const modelSince = start && start < month ? start.toISOString() : range === "all" ? "-infinity" : month.toISOString();
   const unit = range === "all" ? "week" : "day";
 
@@ -216,7 +195,6 @@ export async function loadUsage(settings: SupabaseSettings, range: UsageRange, n
   ]), everyone]);
   const newPeople = whole?.[1] ?? [];
 
-  // All time starts at the first week anything happened.
   const firstKey = [...perBucket.map((row) => row.bucket), ...newPeople.map((row) => row.bucket), ...modelRows.map((row) => row.day)].sort()[0];
   const chartStart = start ?? new Date(`${firstKey ?? dayKey(now)}T00:00:00Z`);
   const chartKeys = buckets(chartStart, now, unit);

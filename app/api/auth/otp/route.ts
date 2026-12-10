@@ -21,21 +21,11 @@ const requestBody = z.object({
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WINDOW_MS = 15 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
-/** Requests one address can make in 15 minutes, whatever the email. */
 const PER_ADDRESS = 10;
-/** Requests one IPv6 /64 (or IPv4 address) can make in 15 minutes, so stepping through addresses doesn't help. */
 const PER_NETWORK = 30;
-/** Requests for one email in 15 minutes. */
 const PER_EMAIL = 5;
-/** Codes Alfred actually emails in an hour across everyone. Requests that send nothing don't count. */
 const SENDS_PER_HOUR = 200;
-/**
- * Codes an hour each email can still get from each network once that cap is
- * full, so someone who fills it from their own networks can't stop a person
- * signing in from theirs.
- */
 const RESERVED_PER_HOUR = 3;
-/** The answer to every code request that gets this far, so it never says whether an email has an account. */
 const SENT = { ok: true } as const;
 
 const HAS_ACCOUNT = "select 1 from auth.users where lower(email) = $1 limit 1";
@@ -58,7 +48,6 @@ export async function POST(request: Request): Promise<Response> {
   const { email, mode } = parsed.data;
   const settings = getDatabaseSettings();
 
-  // Every request counts against the caller and the email, whether or not a code goes out.
   try {
     const now = Date.now();
     const allowed = await new DbRateLimiter(settings, PER_ADDRESS, WINDOW_MS).allow(callerBucket(request, "otp-device"), now)
@@ -87,9 +76,6 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ ok: false, text: "Email sign-in is not configured." }, { status: 503 });
   }
 
-  // Signing in answers straight away, the same for every email. Whether a code
-  // goes out (an account or an invite) is decided afterwards, so neither the
-  // answer nor how long it takes says who uses Alfred.
   const reserve = `${callerNetworkBucket(request, "otp-reserve")}:${email}`;
   if (mode === "sign-in") {
     after(async () => {
@@ -122,7 +108,6 @@ function supabaseAdmin() {
   return url && serviceRole ? createClient(url, serviceRole, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 }
 
-/** Makes a code and emails it. Only here does a request count against the hourly cap across everyone. */
 async function sendCode(settings: SupabaseSettings, mode: Mode, email: string, reserve: string): Promise<Sent> {
   const resend = readResendConfig();
   const admin = supabaseAdmin();

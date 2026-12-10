@@ -1,9 +1,7 @@
-/* Sign in, from Figma "Sign in · Email / Password / Code" and "Create an account", phone and web. */
 .auth-screen{position:relative;display:flex;flex-direction:column;min-height:100dvh;background:var(--bg);color:var(--ink)}
 .auth-logo{display:none}
 .auth-main{display:flex;flex:1;flex-direction:column;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
 .auth-column{display:flex;flex:1;flex-direction:column;width:100%;max-width:400px;margin:0 auto}
-/* Phone: the form sits in the middle, "New to Alfred?" at the bottom */
 .auth-column > .auth-mark{margin-top:auto;margin-bottom:16px}
 .auth-column > .auth-swap{display:flex;flex-direction:column}
 .auth-footer{margin-top:auto;padding-top:24px;text-align:center;color:var(--muted);font-size:14px;line-height:20px;letter-spacing:-.1px}
@@ -27,13 +25,11 @@
 .auth-link:disabled{opacity:.5;cursor:default}
 .auth-forgot{align-self:flex-end;margin-top:-12px}
 
-/* Password with Show inside the box */
 .auth-password{position:relative}
 .auth-screen .auth-password .alfred-input{padding-right:72px}
 .auth-screen .auth-password .alfred-input:focus{padding-right:71px}
 .auth-show{position:absolute;right:16px;bottom:16px;padding:0;border:0;background:none;color:var(--accent);font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
 
-/* "or", then Continue with Google */
 .auth-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;line-height:20px;letter-spacing:-.1px}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
 .auth-screen .auth-form .auth-google{gap:8px}
@@ -43,7 +39,6 @@
 .auth-agree a:hover{text-decoration:underline;text-underline-offset:3px}
 .auth-agree a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 
-/* The code screen: back, title, one box per digit */
 .auth-back{display:grid;place-items:center;width:36px;height:36px;margin-bottom:16px;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
 .auth-back .i{width:16px;height:16px}
 .auth-only-web{display:none}
@@ -56,7 +51,6 @@
 .auth-digits span{flex:1 1 0;min-width:0;display:grid;place-items:center;height:56px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-sizing:border-box;color:var(--ink);font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 .auth-digits span.on{border:2px solid var(--accent)}
 .auth-resend{align-self:flex-start}
-/* Phone: Sign in waits at the bottom */
 .is-verify .auth-column > .auth-swap{flex:1}
 .is-verify .auth-form{flex:1}
 .is-verify .auth-submit{order:2;margin-top:auto}

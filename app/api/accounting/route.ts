@@ -20,7 +20,6 @@ export async function POST(request:Request) {
   const owner=await requireOwner();
   if (owner instanceof Response) return owner;
   if (Number(request.headers.get("content-length"))>MAX_ACCOUNTING_COMMAND_BYTES) return fail("Financial request is too large.",413);
-  // Stream-bound before parsing; clients cannot bypass the limit with omitted Content-Length.
   const reader=request.body?.getReader();
   if (!reader) return fail("A financial action is required.",400);
   let size=0; const chunks:Uint8Array[]=[];

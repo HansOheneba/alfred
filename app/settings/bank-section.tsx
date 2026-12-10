@@ -69,7 +69,6 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 const em = "text-ink";
 
-/** Settings → Bank messages: forwarding key, iPhone Shortcut guide, own account names, balances and held payments. */
 export function BankSection({ bank, currency }: { bank: LedgerBank; currency: string }) {
   const router = useRouter();
   const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "https://alfred.designtechie.com");
@@ -96,7 +95,6 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     }
   }
 
-  /** Copy my key: a new key, which Shortcuts asks for once while adding the shortcut. */
   async function copyNewKey() {
     setBusy(true);
     setError("");

@@ -156,7 +156,6 @@ describe("conversational category and budget management", () => {
     const status = await handleAction({ type: "get_budget_status", category: "shopping", period: "2026-11" }, ctx);
     expect(status.text).toContain("GH₵1,975.00");
     const other = await handleAction({ type: "set_budget", category: "Shopping", amount: "2000.00", currency: "GHS", period: "2026-11" }, { ...ctx, profile: profile(43) });
-    // Someone else's category isn't theirs: they get their own, made with the budget, and the first person's stays as it was.
     expect(other.text).toBe("Shopping budget set to GH₵2,000 for November.");
     expect(await store.listBudgets("43")).toMatchObject([{ category: "Shopping", userId: "43" }]);
     expect(await store.listCategories("43")).toMatchObject([{ name: "Shopping" }]);
@@ -168,7 +167,6 @@ describe("conversational category and budget management", () => {
     const december = await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", period: "2026-12" }, ctx);
     expect(december.text).toBe("Food budget set to GH₵2,000 for December.");
     expect(december.receipts?.[0].budget).toEqual({ period: "2026-12", previous: null });
-    // A currency the model guessed doesn't change it: budgets are in the profile's currency.
     expect((await handleAction({ type: "set_budget", category: "Food", amount: "2000.00", currency: "USD" }, ctx)).text).toBe("Food budget set to GH₵2,000 for November.");
     expect((await store.listBudgets("42")).map((item) => [item.period, item.currency, item.amount])).toEqual([["2026-12", "GHS", "2000.00"], ["2026-11", "GHS", "2000.00"]]);
   });

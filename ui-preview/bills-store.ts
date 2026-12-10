@@ -47,7 +47,6 @@ function write(bills: BillRecord[]) {
   try { localStorage.setItem(KEY, cachedRaw); } catch { memoryOnly = true; }
   window.dispatchEvent(new Event(EVENT));
 }
-/** Same supported bill commands, applied only to invented browser-local records. */
 export async function dispatchPreviewBill(action: BillAction) {
   const bills = getPreviewBills();
   if (action.action === "save") {

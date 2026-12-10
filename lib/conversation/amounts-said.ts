@@ -2,7 +2,6 @@ import { canonicalizeAmount } from "@/lib/finance/money";
 
 const SCALE: Record<string, number> = { k: 1_000, m: 1_000_000 };
 
-/** Every amount written in a message, as canonical strings, reading shorthand like 1.2k as 1200.00. A negative one doesn't count. */
 export function amountsSaid(text: string): Set<string> {
   const said = new Set<string>();
   for (const match of text.matchAll(/(?<![-\u2212\d.,])(\d[\d,]*(?:\.\d+)?)\s*([km])?(?![\p{L}\d])/giu)) {
@@ -14,14 +13,8 @@ export function amountsSaid(text: string): Set<string> {
 }
 
 const WORD_SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, tn: 1e12, trillion: 1e12 };
-/** Words that say money moved or should be written down, so a big number is an amount rather than a phone number or a year. */
 const MONEY_MOVED = /\b(?:receiv\w*|got|earn\w*|paid|pay|spen[dt]\w*|bought|buy|sold|sell|sent|send|income|salary|came in|log|save|record|add|transfer\w*|deposit\w*|withdr[ae]w\w*|cost|lent|borrow\w*|budget\w*|limit)\b/i;
 
-/**
- * The largest amount a message names when it's more than one payment can hold
- * (LIMITS.maxMinor), or null. "5 billion", "5bn" and "5,000,000,000" all count; a
- * number starting with 0 or + is a phone number, not money.
- */
 export function amountOverLimit(text: string, maxMinor: number): number | null {
   if (!MONEY_MOVED.test(text)) return null;
   let largest: number | null = null;

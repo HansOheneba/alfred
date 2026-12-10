@@ -17,13 +17,10 @@ import { paymentSignInReturn } from "@/app/chat/payment-link";
 type AuthMode = "sign-in" | "sign-up";
 type Method = "code" | "password";
 type Screen = "credentials" | "verify";
-/** What is underway: a code on its way, a sign-in, or the trip to Google. */
 type Action = "send" | "resend" | "verify" | "password" | "google";
 
-/** Pages a team member signs in to come back to: the waitlist invite they opened, or a back-office tab. */
 const TEAM_RETURN = /^\/(?:invite\/[0-9a-f]{64}|(?:team\/)?(?:waitlist|feedback|usage|log))$/;
 
-/** Back to the team page that asked for sign-in, or a payment link from a notification; anything else goes home. */
 export function signInReturn(value: unknown): string {
   return typeof value === "string" && TEAM_RETURN.test(value) ? value : paymentSignInReturn(value);
 }
@@ -33,14 +30,9 @@ type OtpResponse = {
   text?: string;
 };
 
-/**
- * Sign in and Create an account, from Figma "Sign in · Email", "Sign in · Password",
- * "Sign in · Code" and "Create an account" (phone and web).
- */
 export function AuthForm({ mode, returnTo, preview }: {
   mode: AuthMode;
   returnTo?: string;
-  /** For the design preview only: open on a given screen with sample values. */
   preview?: { screen: Screen; email: string; code: string; method?: Method };
 }) {
   const router = useRouter();
@@ -53,7 +45,6 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [method, setMethod] = useState<Method>(preview?.method ?? "code");
   const [screen, setScreen] = useState<Screen>(preview?.screen ?? "credentials");
   const [typedError, setError] = useState("");
-  // Back from Google with a problem: the callback says which in the address.
   const returned = useSyncExternalStore(noSubscribe, returnedError, () => null);
   const [returnedSeen, setReturnedSeen] = useState(false);
   const error = typedError || (returnedSeen ? "" : googleSignInError(returned) ?? "");
@@ -61,7 +52,6 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [busy, setBusy] = useState<Action | null>(null);
   const [navigating, startNavigation] = useTransition();
   const working = busy !== null || navigating;
-  /** The button for what is underway spins; signed in, the submit keeps spinning while the next page loads. */
   const spins = (action: Action) => busy === action || (navigating && (action === "verify" || action === "password"));
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -132,7 +122,6 @@ export function AuthForm({ mode, returnTo, preview }: {
     }
   }
 
-  /** Signed in: the next page loads in a transition, so the button spins until it is on screen, not just until the code is accepted. */
   function goOn() {
     startNavigation(() => {
       router.push(signInReturn(returnTo));
@@ -187,7 +176,6 @@ export function AuthForm({ mode, returnTo, preview }: {
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      // On success the browser is already leaving for Google.
       if (oauthError) {
         setError("Alfred couldn't open Google sign-in. Try again or use your email.");
         setBusy(null);
@@ -204,7 +192,6 @@ export function AuthForm({ mode, returnTo, preview }: {
     clearFeedback();
   }
 
-  /** Forgot password: sign in with an emailed code instead, then set a new one in Settings. */
   function forgotPassword() {
     setMethod("code");
     setPassword("");
@@ -406,7 +393,6 @@ function Feedback({ error, notice }: { error: string; notice: string }) {
 const noSubscribe = () => () => {};
 const returnedError = () => new URLSearchParams(window.location.search).get("error");
 
-/** Google's own G, as Google asks sign-in buttons to show it. */
 function GoogleMark() {
   return (
     <svg className="auth-google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">

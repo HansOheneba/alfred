@@ -77,14 +77,11 @@ type ServerMessage = {
   moved?: ThreadMessage["moved"];
   notice?: ThreadMessage["notice"];
   choices?: ChatChoice[][];
-  /** Alfred's open confirmation on this message, so Yes and No survive a reload. */
   actionId?: string | null;
   cardExpired?: boolean;
 };
 
-/** Ways to start a first chat. The examples go in the message box to change before sending; only the question sends. */
 function startersFor(currency: string | undefined): Suggestion[] {
-  // The example is in their own currency; until that's known it goes without one.
   const spend = currency ? exampleSpend(currency) : "Spent on lunch";
   return [
     { label: spend, text: currency ? spend : "Spent ", fill: true },
@@ -98,10 +95,8 @@ function startersFor(currency: string | undefined): Suggestion[] {
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Accra" });
 const calendarDay = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Africa/Accra" });
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
-/** The day a message was sent, as "2026-11-29", in the same zone as its time. */
 const messageDay = (value: string) => validTime(value) ? calendarDay.format(new Date(value)) : "";
 
-/** Whether the browser has a connection; the server always assumes it does. */
 function useOnline(): boolean {
   return useSyncExternalStore((change) => {
     window.addEventListener("online", change); window.addEventListener("offline", change);
@@ -109,29 +104,14 @@ function useOnline(): boolean {
   }, () => navigator.onLine, () => true);
 }
 
-/**
- * What a reply saved, read back from the save: a small card per payment, "Okada · 7.00 · Transport",
- * or for a budget one line, "Food budget set to 300 for December".
- */
-/** How long a save's line offers Undo before it settles to "Saved". */
 export const UNDO_MS = 8_000;
-/** Where a saved line stands: counting down with Undo, settled as saved, or taken back. */
 export type ReceiptPhase = "counting" | "saved" | "undone";
 
-/**
- * A line counts down only for a save that arrived just now, in this visit, and only until its bar
- * runs out. After that, or after a reload, there is no Undo on it: "undo that" in chat and removing
- * it in Activity still work, and a line never offers to undo a row that may already be gone.
- */
 export function receiptPhase(input: { live: boolean; ended: boolean; undone: boolean }): ReceiptPhase {
   if (input.undone) return "undone";
   return input.live && !input.ended ? "counting" : "saved";
 }
 
-/**
- * A line reads as taken back when Undo was tapped on it in this visit, or when the conversation was
- * read again and its payments were gone: undone earlier, or removed in Activity.
- */
 export function lineUndone(message: Pick<ThreadMessage, "id" | "receipts" | "receiptsGone">, undone: ReadonlySet<string>): boolean {
   const last = message.receipts?.at(-1);
   return message.receiptsGone === true || (last !== undefined && undone.has(last.transactionId + message.id));
@@ -139,7 +119,6 @@ export function lineUndone(message: Pick<ThreadMessage, "id" | "receipts" | "rec
 
 function Receipts({ receipts, live, busy = false, onUndo, undone = false }: { receipts: NonNullable<ThreadMessage["receipts"]>; live: boolean; busy?: boolean; onUndo: () => void; undone?: boolean }) {
   const [ended, setEnded] = useState(false);
-  // Pointing at it, touching it or tabbing to Undo holds the countdown, and so does the app going to the background.
   const [held, setHeld] = useState(false);
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "hidden", () => false);
   const phase = receiptPhase({ live, ended, undone });
@@ -176,17 +155,10 @@ function subscribeVisibility(notify: () => void) {
   return () => document.removeEventListener("visibilitychange", notify);
 }
 
-/** True when this turn answered the card with this id: by its button, or by a typed yes or no. */
 export function isSettledBy(cardId: string | null | undefined, pressed: unknown, typed: string | null | undefined): boolean {
   return Boolean(cardId) && (cardId === pressed || cardId === typed);
 }
 
-/**
- * Whether chat sends a message by itself when it opens: always a short spend the rules can read, so
- * no link can make Alfred do anything else. Onboarding's first spend goes only while the conversation
- * is still empty. A usual spend tapped on a check-in (`asks`) goes any time, because it's sent asking
- * for a Confirm card and nothing is saved until they confirm.
- */
 export function saysOnOpen(input: { text: string; currency: string; historyLoaded: boolean; sendingAllowed: boolean; messageCount: number; asks?: boolean }): boolean {
   const text = input.text.trim();
   if (!text || text.length > 80 || !input.currency || !input.historyLoaded || !input.sendingAllowed) return false;
@@ -194,14 +166,11 @@ export function saysOnOpen(input: { text: string; currency: string; historyLoade
   return simpleLog(text, input.currency) !== null;
 }
 
-/** Takes back the payments a chat line saved, with the same route Activity uses to remove one. */
 export async function undoPaymentSave(receipts: SaveReceipt[], request: typeof fetch = fetch): Promise<boolean> {
   const results = await Promise.all(receipts.map((receipt) => request("/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: receipt.transactionId }) })));
-  // A row already removed in Activity is as undone as it gets: the line says so instead of offering Undo again.
   return results.every((response) => response.ok || response.status === 404);
 }
 
-/** Takes back a budget saved in chat: a new one goes, a changed one gets its old amount back. Same routes as the Budgets sheet. */
 export async function undoBudgetSave(receipt: SaveReceipt, request: typeof fetch = fetch): Promise<boolean> {
   if (!receipt.budget) return false;
   const response = receipt.budget.previous === null
@@ -210,10 +179,8 @@ export async function undoBudgetSave(receipt: SaveReceipt, request: typeof fetch
   return response.ok;
 }
 
-/** Wide screens show the month beside the conversation. */
 const WEB = "(min-width: 761px)";
 
-/** Size the draft without measuring an empty, not-yet-laid-out input. */
 export function resizeChatComposer(node: { value: string; scrollHeight: number; style: Pick<CSSStyleDeclaration, "height"> }) {
   if (!node.value) {
     node.style.height = "";
@@ -248,59 +215,41 @@ export function ChatPanel({
 }: {
   ownerId: string;
   name: string;
-  /** Opened from a tab's "Tell Alfred" button: after a save, the way back to that tab. */
   backTo?: { href: string; label: string } | null;
-  /** Onboarding's one-tap first spend: sent once as their first message, if the conversation is still empty. */
   sayOnOpen?: string;
-  /** A usual spend tapped on a check-in: sent once even into a conversation in use, asking for a Confirm card. */
   sayAsks?: boolean;
-  /** For the design preview: replies to treat as saved just now, so their lines count down. */
   justSavedIds?: string[];
-  /** Their own currency: for the example to start with, and for "Fill it in myself". */
   currency?: string;
   initialMessages: ThreadMessage[];
-  /** Answer buttons already supplied by a caller, with deferred refresh for saved bank questions. */
   initialChoices?: ChatChoice[][];
   loadInitialChoices?: boolean;
-  /** Authenticated shell is ready; source, history and optional answers load independently. */
   loadInitialThread?: boolean;
   ledger?: Ledger | null;
-  /** From the server's cheap empty-account check; the full summary loads only for the context sheet. */
   financialsEmpty?: boolean | null;
   initialQuestion?: string;
   initialPaymentEntry?: PaymentChatEntry | null;
   initialPaymentTarget?: string | null;
-  /** Identifies the current question/notification handoff without persisting a draft. */
   draftScope?: string;
-  /** Explicit transport seam for the guarded, fictional local preview. */
   requestData?: typeof fetch;
-  /** Opened from a + or "Set a budget with Alfred": the message box is ready to type in. */
   focusInput?: boolean;
-  /** Opened from a tab's "Tell Alfred" button: "Fill it in myself" sits under the message box. */
   fillMyself?: boolean;
-  /** Today in their timezone, for "Fill it in myself". */
   today?: string;
 }) {
   const refreshCategories = useRefreshCategories();
   const [text, setText] = useChatDraft(initialQuestion, ownerId, draftScope);
-  // Budget saves taken back from their line, keyed by receipt and message.
   const [undone, setUndone] = useState<Set<string>>(() => new Set());
   const undoBudget = useCallback(async (receipt: SaveReceipt, messageId: string) => {
     if (await undoBudgetSave(receipt, requestData).catch(() => false)) {
       setUndone((current) => new Set(current).add(receipt.transactionId + messageId));
     }
   }, [requestData]);
-  // A payment filled in by hand shows its saved line, with Undo, until the next message.
   const [handSaved, setHandSaved] = useState<{ receipt: SaveReceipt; at: string } | null>(null);
-  // Saves that arrived in this visit: only their lines count down with Undo.
   const [justSaved, setJustSaved] = useState<Set<string>>(() => new Set(justSavedIds));
   const showHandSaved = useCallback((saved?: SavedPayment) => {
     if (!saved) return;
     setHandSaved({ receipt: { transactionId: saved.transactionId, item: saved.description, amount: saved.amount, currency: saved.currency, category: saved.category, date: saved.transactionDate }, at: new Date().toISOString() });
-    // The tab they go back to says it too, so a save made by hand is never only a line in chat.
     rememberSaved(typeof window === "undefined" ? undefined : window.sessionStorage, { item: saved.description, amount: saved.amount, currency: saved.currency, category: saved.category });
   }, []);
-  // A payment's Undo takes back exactly the payments on that line, however many saves came after it.
   const undoPayments = useCallback(async (receipts: SaveReceipt[], messageId: string) => {
     if (await undoPaymentSave(receipts, requestData).catch(() => false)) {
       setUndone((current) => new Set(current).add(receipts.at(-1)!.transactionId + messageId));
@@ -309,7 +258,6 @@ export function ChatPanel({
   const { restore: restoreDraftFocus } = useChatDraftFocus(draftScope);
   const [messages, setMessages] = useState<ThreadMessage[]>(initialMessages);
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
-  // "Always for …" under a payment question, by card: a tapped or typed answer remembers the payee only when its card's is on.
   const [alwaysFor, setAlwaysFor] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState<ChangeableNotice | null>(null);
@@ -326,14 +274,11 @@ export function ChatPanel({
     history: { part: "history", state: loadInitialThread ? "loading" : "ready" },
     payment: { part: "payment", state: initialPaymentEntry?.state === "unavailable" ? "error" : initialPaymentTarget && initialPaymentEntry?.state !== "ready" ? "loading" : "ready" },
   });
-  // A payment link that couldn't be opened leaves an ordinary conversation, so what they type next is about something else.
   const newTopic = Boolean(activePaymentTarget) && readProgress.payment?.state === "error";
   const checkedInitialEmpty = useRef(initialFinancialsEmpty !== null);
   const [contextLedger, setContextLedger] = useState<ChatContext | null>(() => ledger ? buildChatContext(ledger) : null);
   const [contextError, setContextError] = useState("");
   const [contextVersion, setContextVersion] = useState(0);
-  // Keep the last confirmed answer during rechecks. null means status is unavailable
-  // or the owner changed; it never proves a fresh account.
   const [knownEmpty, setKnownEmpty] = useState<boolean | null>(ledger ? getGettingStartedState(ledger).isEmpty : initialFinancialsEmpty);
   const financialsEmpty = contextLedger ? contextLedger.setup.isEmpty : knownEmpty === true;
   const [statsOpen, setStatsOpen] = useChatContextController(!financialsEmpty && !sessionChanged);
@@ -344,12 +289,10 @@ export function ChatPanel({
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Pictures sent from this screen, shown from the browser's own copy until the page reloads.
   const sentImages = useRef(new Map<string, string>());
   const sentFiles = useRef(new Map<string, File>());
   const sending = useRef(false);
   const stickToBottom = useRef(!initialPaymentTarget);
-  // What Alfred is doing while a reply is worked out, then the reply appearing word by word.
   const [step, setStep] = useState<string | null>(null);
   const [revealing, setRevealing] = useState<string | null>(null);
   const keepAtBottom = useCallback(() => {
@@ -373,7 +316,6 @@ export function ChatPanel({
   useEffect(() => () => { publishChatRead({ ownerId, messageId: null, active: false }); }, [ownerId]);
   const selectedPaymentArticle = useRef<HTMLElement>(null);
   const paymentEntryScrolled = useRef(false);
-  /** The payment a notification opened stays in view while the rest of the conversation loads in around it, until they touch the thread. */
   const holdPaymentCard = useRef(false);
   const observedAssistant = useRef(initialMessages.filter((message) => message.role === "assistant").at(-1)?.id);
   const refreshQueued = useRef(false);
@@ -419,12 +361,10 @@ export function ChatPanel({
   useEffect(() => {
     if (!statsOpen) return;
     let active = true;
-    // Start after the sheet renders, and ignore a sheet closed before that happens.
     queueMicrotask(() => { if (active) void loadContext(); });
     return () => { active = false; };
   }, [statsOpen, contextVersion, loadContext]);
 
-  // On wide screens the month sits beside the conversation, so it loads with the page instead of with the sheet.
   useEffect(() => {
     if (sessionChanged || !window.matchMedia(WEB).matches) return;
     let active = true;
@@ -432,14 +372,12 @@ export function ChatPanel({
     return () => { active = false; };
   }, [contextVersion, loadContext, sessionChanged]);
 
-  // Writes can add or remove the last record; recheck the cheap server rule in either case.
   const afterOutcome = useCallback((ledgerChanged: boolean | undefined) => {
     invalidateAfterChatOutcome(ledgerChanged, invalidateContext, refreshCategories);
     void emptyStatus.refresh(ledgerChanged);
   }, [invalidateContext, emptyStatus, refreshCategories]);
   const afterOutcomeRef = useRef(afterOutcome);
   useEffect(() => { afterOutcomeRef.current = afterOutcome; }, [afterOutcome]);
-  // A payment added, changed or removed from Activity leaves this month's totals stale, even while this screen is kept.
   useEffect(() => onLedgerChange(() => afterOutcomeRef.current(true)), []);
 
   const publishThread = useCallback((payload: ThreadRefreshPayload) => {
@@ -447,10 +385,7 @@ export function ChatPanel({
     setMessages((current) => {
       const incoming = payload.messages.map(serverMessage);
       if (payload.part === "history") deferredHistory.current = incoming;
-      // History and the full thread read carry the recent window, so a notice missing from them was taken back.
       const next = mergeThread(payload.part === "history" || payload.part === "thread" || payload.part === undefined ? withoutRemovedNotices(current, incoming) : current, incoming);
-      // A later history packet must not replace the selected source's current
-      // acknowledgement with an older saved purpose question.
       return paymentEntryCurrent.current?.state === "ready" ? mergeThread(mergeThread(next, deferredHistory.current), [toThreadMessage(paymentEntryCurrent.current.message)]) : activePaymentTarget ? next.filter(message => !(message.role === "assistant" && message.paymentNotice?.bankMessageId === activePaymentTarget && message.clientId?.startsWith("bank_notice_"))) : next;
     });
     if (payload.choices !== undefined) setChoices(payload.choices);
@@ -487,7 +422,6 @@ export function ChatPanel({
 
   useEffect(() => () => { contextRequest.current?.abort(); }, []);
 
-  // A dashboard question is a draft, never an automatic financial action or POST.
   useEffect(() => {
     const node = inputRef.current;
     if (!node || restoreDraftFocus(node) || !(initialQuestion || focusInput)) return;
@@ -515,7 +449,6 @@ export function ChatPanel({
       if (stickToBottom.current) node.scrollTop = messages.length > 0 || busy ? node.scrollHeight : 0;
     };
     alignThread();
-    // The thread grows after its messages are drawn (answer chips, charts, saved lines, fonts): stay at the bottom through that too.
     const observer = new ResizeObserver(alignThread);
     const watch = () => { observer.disconnect(); observer.observe(node); for (const child of node.children) observer.observe(child); };
     watch();
@@ -553,8 +486,6 @@ export function ChatPanel({
           };
           if (!active || row.owner_id !== ownerId || !row.id || (row.role !== "user" && row.role !== "assistant")) return;
           if (row.channel !== "web" && row.channel !== "telegram") return;
-          // The selected alert is rendered from current owned source evidence,
-          // not a possibly stale notice body racing its push delivery.
           if (activePaymentTarget && row.role === "assistant" && row.intent?.startsWith("automation:") && row.meta?.paymentNotice?.bankMessageId === activePaymentTarget) {
             refreshThread();
             return;
@@ -640,7 +571,6 @@ export function ChatPanel({
     setStep(null);
     setRevealing(null);
     const shownChoices = choices;
-    // A tap answers its own card; typed words answer the card the conversation is on.
     const answering = card ?? (paymentEntry?.state === "ready" ? messages.find((message) => isSelectedPaymentMessage(message, paymentEntry)) : visibleMessages.at(-1));
     const remembering = Boolean(answering && alwaysFor.has(threadKey(answering))) && (typeof body.text === "string" || typeof body.choice === "string") && Boolean(answering && cardOptions(answering).flat().some((item) => item.remember !== undefined));
     if (answering) setAlwaysFor((current) => { const next = new Set(current); next.delete(threadKey(answering)); return next; });
@@ -707,8 +637,6 @@ export function ChatPanel({
         return;
       }
       setChoices(payload.choices ?? []);
-      // The saved reply now carries the binding; future ordinary conversation
-      // follows that response rather than reselecting the notification forever.
       publishPaymentEntry(null);
       setActivePaymentTarget(null);
       setHistoryLoaded(true);
@@ -722,9 +650,7 @@ export function ChatPanel({
       setMessages((current) =>
         mergeThread(
           current.map((message) =>
-            // A card is answered by its button or by a typed yes or no. Either way it's settled, never "Not saved".
             isSettledBy(message.actionId, body.actionId, payload.settledActionId) ? { ...message, settled: true }
-              // A card's buttons go once it's answered; the other waiting cards keep theirs.
               : card && threadKey(message) === threadKey(card) ? { ...message, choices: undefined } : message,
           ),
           incoming,
@@ -732,11 +658,9 @@ export function ChatPanel({
       );
       const saved = incoming.filter((message) => message.role === "assistant" && message.receipts?.length).map((message) => message.id);
       if (saved.length) setJustSaved((current) => new Set([...current, ...saved]));
-      // Alfred's words type out; a Milestones card under them plays its own motion once they're in.
       const lastAssistant = incoming.filter((message) => message.role === "assistant" && !message.milestone).at(-1);
       if (lastAssistant) observedAssistant.current = lastAssistant.id;
       if (lastAssistant && lastAssistant.chart?.kind !== "month" && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) setRevealing(lastAssistant.id);
-      // Only a server-observed write (or an older unknown outcome) invalidates financial context.
       afterOutcome(payload.ledgerChanged);
     } catch {
       afterOutcome(undefined);
@@ -837,14 +761,11 @@ export function ChatPanel({
 
   function canRetry(message: ThreadMessage, index: number): boolean {
     if (message.role !== "user" || busy || !message.clientId || message.status === "sending") return false;
-    // A picture can only go again while this screen still has it.
     if (message.image && !sentFiles.current.has(message.clientId)) return false;
     if (message.status === "failed") return true;
     return index === messages.length - 1 && !messages.slice(index + 1).some((item) => item.role === "assistant");
   }
 
-  // Until the owned history read finishes, only a freshly verified selected
-  // payment and an explicitly sent local turn are safe to show as conversation.
   const visibleMessages = historyLoaded ? messages : messages.filter(message => isSelectedPaymentMessage(message, paymentEntry) || message.role === "user" && (message.status === "sending" || message.status === "failed"));
   const empty = visibleMessages.length === 0;
   const showWelcome = empty && historyLoaded && !activePaymentTarget;
@@ -855,16 +776,12 @@ export function ChatPanel({
   useEffect(() => {
     if (saidOnOpen.current || !saysOnOpen({ text: sayOnOpen, currency: profileCurrency ?? "", historyLoaded, sendingAllowed, messageCount: messages.length, asks: sayAsks })) return;
     saidOnOpen.current = true;
-    // Out of the address first, so a reload or the back button never sends it again.
-    try { window.history.replaceState(window.history.state, "", "/chat"); } catch { /* The address just keeps it; the empty-conversation check still holds. */ }
+    try { window.history.replaceState(window.history.state, "", "/chat"); } catch {}
     const said = sayOnOpen.trim();
-    // A usual spend asks with a Confirm card, however this account saves things it's told.
     if (sayAsks) { if (!sending.current) void send({ text: said, ask: true }, said); } else submitText(sayOnOpen);
-    // submitText and send are this render's own; the facts above are what decide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sayOnOpen, sayAsks, profileCurrency, historyLoaded, sendingAllowed, messages.length]);
   const last = visibleMessages.at(-1);
-  /** The buttons a card shows: a waiting automation card's own, else the open question's on the newest card or the opened payment. */
   function cardOptions(message: ThreadMessage): ChatChoice[][] {
     if (message.notice && message.paymentNotice?.requiresPurpose && message.choices?.length) return message.choices;
     if (message.actionId && !message.settled) return [];
@@ -873,14 +790,10 @@ export function ChatPanel({
   function switchAlways(message: ThreadMessage, on: boolean) {
     setAlwaysFor((current) => { const next = new Set(current); if (on) next.add(threadKey(message)); else next.delete(threadKey(message)); return next; });
   }
-  // Only the newest save can be undone from its line: Undo takes back the entry added last.
   const online = useOnline();
   const today = messageDay(new Date().toISOString());
-  // The newest card keeps its buttons while the conversation goes on. A newer card takes its place, and answering
-  // that one never hands the buttons back to an older card (the server closes it too).
   const lastCard = messages.findLast((message) => message.role === "assistant" && message.actionId);
   const liveActionId = lastCard?.actionId && !lastCard.settled ? lastCard.actionId : null;
-  // Setting up automated logging: only the newest card keeps its buttons, and while it waits on one, nothing else is suggested.
   const liveSetupId = messages.findLast((message) => message.setupGuide)?.id;
   const showFollowUps = historyLoaded && !busy && last?.role === "assistant" && !(last.actionId && !last.settled) && !(last.setupGuide && last.setupGuide.step !== "done") && text.length === 0;
 
@@ -903,37 +816,30 @@ export function ChatPanel({
                 message.milestone ? (
                   revealing && justArrived(message.createdAt) ? null : <article key={threadKey(message)} className="alfred-production-chat-milestone"><MilestoneCard note={message.milestone} fresh={justArrived(message.createdAt)} /></article>
                 ) : message.role === "assistant" && (message.notice || message.moved) ? (
-                  // A payment read from a text is a notice: no Alfred mark, full width, with its question and answers inside.
                   <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
                     <NoticeCard message={message} onChange={!busy && !cardOptions(message).length && changeableNotice(message) ? () => setChanging(changeableNotice(message)) : undefined}>{!newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : null}</NoticeCard>
                   </article>
                 ) : message.role === "assistant" && message.chart?.kind === "month" ? (
-                  // How's my month: the card is the whole answer, full width, with no words over it.
                   <article key={threadKey(message)} className="alfred-production-chat-notice"><MonthCardView card={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /></article>
                 ) : message.role === "assistant" ? (
                 <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-assistant">
                   <div className="alfred-production-chat-messageIdentity"><AlfredMark size="size-7" /><span className="sr-only">Alfred</span>{message.channel === "telegram" ? <TelegramBadge /> : null}</div>
                   <div className="alfred-production-chat-assistantContent">
                     {message.id === revealing ? (
-                      // The reply arriving: its words first, then its chart, answers and buttons.
                       <div className="alfred-production-chat-bubble"><RevealText text={message.text} onTick={keepAtBottom} onDone={() => setRevealing(null)} /></div>
                     ) : message.announcement ? (
-                      // A feature announcement is one card: Alfred's words, the picture and the answers together.
                       <SomethingNewInChat id={message.announcement.id} text={message.text} open={message.announcement.open} onAnswered={refreshThread} />
                     ) : message.setupGuide ? (
                       <SetupGuideCard step={message.setupGuide.step} text={message.text} live={message.id === liveSetupId} onMoved={refreshThread} />
                     ) : message.teamAnnouncement ? (
                       <TeamAnnouncementCard id={message.id} title={message.teamAnnouncement.title} text={message.text} updates={message.teamAnnouncement.updates} gotIt={message.teamAnnouncement.gotIt} onGotIt={refreshThread} />
                     ) : message.actionId && !message.settled && message.actionId === liveActionId ? (
-                      // Alfred is waiting for a yes or no: the question and its two answers sit together, and the
-                      // payment's answer chips stay hidden so there's only one thing to do.
                       <section className="alfred-production-chat-decisionCard" aria-label="Alfred is waiting for your answer">
                         <CardBody text={message.text} today={today} />
                         <div className="alfred-production-chat-decisions">
                           <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>{cardAnswers(message.text).confirm}</button>
                           <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>{cardAnswers(message.text).cancel}</button>
                         </div>
-                        {/* "Bolt → Transport?": any other category is one more tap on the same card. */}
                         {cardChoices(choices, message.actionId).map((item) => <button key={item.choice} type="button" disabled={busy} className="alfred-chat-answer-chip mt-2" onClick={() => void send({ choice: item.choice }, item.label)}>{item.label}</button>)}
                       </section>
                     ) : message.budgetOffer?.open ? (
@@ -997,13 +903,10 @@ export function ChatPanel({
 }
 
 
-/** When a message was sent, under it on wide screens. */
 function MessageTime({ at }: { at: string }) {
   return validTime(at) ? <time className="alfred-production-chat-time" dateTime={at}>{clock.format(new Date(at))}</time> : null;
 }
 
-/** An emphasis only; every answer and navigation action uses the same chip. */
-/** Scrolls only the conversation, never the page around it, so the message box stays put. */
 function centerIn(thread: HTMLElement, card: HTMLElement) {
   thread.scrollTop += card.getBoundingClientRect().top - thread.getBoundingClientRect().top - (thread.clientHeight - card.offsetHeight) / 2;
 }
@@ -1016,8 +919,6 @@ function suggestedChoice(item: ChatChoice): boolean {
   return item.choice !== undefined && (/:[rp]$/.test(item.choice) || item.label.startsWith("Yes") || item.label.startsWith("My own"));
 }
 
-/** Alfred's words, with "• " lines shown as a real list so each item reads on its own. */
-/** A reply appearing a few words at a time. Screen readers get the whole reply at once. */
 function RevealText({ text, onTick, onDone }: { text: string; onTick: () => void; onDone: () => void }) {
   const words = useMemo(() => text.split(/(\s+)/), [text]);
   const total = words.filter((word) => word.trim()).length;
@@ -1026,7 +927,6 @@ function RevealText({ text, onTick, onDone }: { text: string; onTick: () => void
   const tick = useRef(onTick);
   useEffect(() => { done.current = onDone; tick.current = onTick; });
   useEffect(() => {
-    // A timer, not animation frames: those pause in a hidden tab, which would hold the chart and buttons back.
     const started = performance.now();
     const timer = setInterval(() => {
       const next = revealedWords(total, performance.now() - started);
@@ -1054,8 +954,6 @@ function MessageText({ text }: { text: string }) {
     : block.lines.join("\n").trim() ? <p key={index}>{block.lines.join("\n").trim()}</p> : null)}</>;
 }
 
-/** Tap-to-answer chips under Alfred's question about a bank payment. */
-/** The taps that belong to one open card, such as "Another category" beside "Bolt → Transport?". */
 function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatChoice, { choice: string }>[] {
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
 }
@@ -1131,8 +1029,6 @@ function TelegramBadge() {
   );
 }
 
-/** Scales a photo down before upload so it stays well under the server's body limit. */
-/** A JPEG no wider or taller than `edge`, or the file as it came when the browser can't draw it. */
 async function shrinkImage(file: File, edge: number, quality: number): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file);
@@ -1145,7 +1041,6 @@ async function shrinkImage(file: File, edge: number, quality: number): Promise<B
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     return blob ?? file;
   } catch {
-    // A browser that can't draw it sends it as it is; the server says which kinds it reads.
     return file;
   }
 }
@@ -1153,7 +1048,6 @@ async function shrinkImage(file: File, edge: number, quality: number): Promise<B
 type ThreadRefreshPayload = { messages: ServerMessage[]; choices?: ChatChoice[][]; paymentEntry?: PaymentChatEntry | null; part?: ChatReadProgress["part"] };
 export type ChatReadProgress = { part: "payment" | "history" | "choices" | "thread"; state: "loading" | "ready" | "error"; text?: string; sessionChanged?: boolean };
 
-/** Component-local fresh reads; late requests and other owners never publish history or answers. */
 export function createOwnedChatThreadRefresh(ownerId: string, publish: (payload: ThreadRefreshPayload) => void, request: typeof fetch = fetch, paymentTarget?: string | null, options: { progressive?: boolean; onProgress?: (progress: ChatReadProgress) => void; timeoutMs?: number } = {}) {
   let active = true;
   let sequence = 0;
@@ -1171,7 +1065,6 @@ export function createOwnedChatThreadRefresh(ownerId: string, publish: (payload:
       const target = paymentLinkId(paymentTarget);
       const valid = () => active && !controller.signal.aborted && sequence === version;
       let sourceVersion: string | undefined;
-      // Older responses omit this hint, so they retain the independent choices read.
       let choicesNeeded = true;
       const read = async (part: ChatReadProgress["part"]): Promise<boolean> => {
         const child = new AbortController(), abort = () => child.abort();
@@ -1254,14 +1147,12 @@ function serverMessage(message: ServerMessage): ThreadMessage {
     ...(message.setupGuide ? { setupGuide: message.setupGuide } : {}),
     ...(message.moved ? { moved: message.moved } : {}),
     ...(message.notice ? { notice: message.notice } : {}),
-    // Always set, so a newer read of a card that no longer waits takes its buttons away.
     choices: message.choices,
     ...(message.actionId ? { actionId: message.actionId } : {}),
     ...(message.cardExpired ? { cardExpired: true } : {}),
   };
 }
 
-/** A single payment waiting on Confirm: its category's icon, the amount, what it was, and the day. Any other card keeps its words. */
 function CardBody({ text, today }: { text: string; today: string }) {
   const look = useCategoryLook();
   const card = readLogCard(text);
@@ -1278,7 +1169,6 @@ function CardBody({ text, today }: { text: string; today: string }) {
   );
 }
 
-/** Alfred's budget suggestion: Set it saves that budget in one tap; Not now puts the offer away for 30 days. */
 export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNullable<ThreadMessage["budgetOffer"]> }) {
   const [state, setState] = useState<"open" | "busy" | "set" | "declined" | "failed">("open");
   const now = new Date();
@@ -1305,16 +1195,12 @@ export function BudgetOfferCard({ text, offer }: { text: string; offer: NonNulla
   );
 }
 
-/** Yes or No to Alfred asking whether today's later check-ins should still come. No model call: the app answers. */
 const freshStartAsked = (message: ThreadMessage | undefined) => Boolean(message?.weekly && "fresh" in message.weekly);
 
-/** A card from the last two minutes plays its motion; an older one sits still. */
 const justArrived = (createdAt: string) => Date.now() - Date.parse(createdAt) < 120_000;
 
-/** "Catch up on this week" starts the sentence for them to finish. */
 const CATCH_UP: Suggestion = { label: "Catch up on this week", text: "This week I spent ", fill: true };
 
-/** The Sunday letter's card: the week at a glance. */
 export function WeeklyLetterCard({ card }: { card: WeeklyLetterCardData }) {
   return (
     <section className="alfred-production-chat-weekly" aria-label={card.weekOf}>
@@ -1327,7 +1213,6 @@ export function WeeklyLetterCard({ card }: { card: WeeklyLetterCardData }) {
   );
 }
 
-/** Under the letter of a quiet week: start fresh tomorrow, or catch up on this one. */
 function FreshStartChips({ onAnswered, onCatchUp }: { onAnswered: () => void; onCatchUp: () => void }) {
   const [state, setState] = useState<"open" | "busy" | "failed">("open");
   const yes = async () => {

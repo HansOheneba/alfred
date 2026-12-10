@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { Logo } from "./parts";
 import "./beta.css";
 
-/** Who runs Alfred and where to reach them, shown on the Privacy and Terms pages. */
 export const OPERATOR = "DesignTech";
 export const CONTACT_EMAIL = "designtechie.co@gmail.com";
 
@@ -17,7 +16,6 @@ export function ContactLink() {
 
 export type LegalSection = { title: string; body: ReactNode };
 
-/** A plain reading page in the beta site's look: logo, title, sections, the same footer. */
 export function LegalPage({ title, updated, intro, sections }: { title: string; updated: string; intro: ReactNode; sections: LegalSection[] }) {
   return (
     <div className="beta">

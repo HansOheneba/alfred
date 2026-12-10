@@ -10,7 +10,6 @@ import { getAuthUser } from "@/lib/supabase/session";
 
 export type Owner = { profile: UserProfile; settings: StudioSettings; store: FinanceStore };
 
-/** The signed-in user's profile and ledger, or a JSON error response. */
 export async function requireOwner(): Promise<Owner | Response> {
   const user = await getAuthUser();
   if (!user) return fail("Sign in first.", 401);

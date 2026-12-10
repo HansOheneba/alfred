@@ -42,7 +42,6 @@ type TransactionRow = {
   source_update_id: string;
 };
 
-/** A transaction amount; chip-ins toward a bill are negative expenses. */
 function signedMoney(value: string): string {
   return value.trim().startsWith("-") ? `-${money(value.trim().slice(1))}` : money(value);
 }
@@ -77,7 +76,6 @@ function iso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-/** Preserve PostgreSQL's sub-millisecond version for exact confirmation guards. */
 function preciseIso(value: Date | string, raw?: string): string {
   const canonical = iso(value);
   const fraction = raw?.match(/\.(\d+)(?:Z|[+-]\d{2}(?::?\d{2})?)$/)?.[1];
@@ -104,7 +102,6 @@ function transactionFrom(row: TransactionRow): TransactionRecord {
   };
 }
 
-/** Raw immutable source rows for the accounting adapter; callers normally want listTransactions. */
 export async function listRawTransactions(settings:SupabaseSettings,userId:string):Promise<TransactionRecord[]> {
   const rows = await query<TransactionRow>(settings,`select id, transaction_id, created_at, transaction_date::text, coalesce(owner_id::text, user_id) as user_id, type, amount::text, currency,
     category, description, payment_method, notes, status, updated_at, source_update_id
@@ -116,15 +113,12 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
   async function categoriesReady(): Promise<boolean> {
     return (await query<{ ready: boolean }>(settings, "select to_regclass('public.custom_categories') is not null as ready"))[0]?.ready === true;
   }
-  /** Icons and colours arrive in a later migration; until it runs, categories keep the look picked from their name. */
   async function categoryStyleReady(): Promise<boolean> {
     return (await query<{ ready: boolean }>(settings,
       "select exists(select 1 from information_schema.columns where table_schema='public' and table_name='custom_categories' and column_name='tone') as ready"))[0]?.ready === true;
   }
   async function readReporting(userId:string) {
     const { loadAccountingReadModel }=await import("@/lib/finance/accounting/persisted-store");
-    // The accounting read fetches raw rows inside its source-version boundary,
-    // and supplies the same raw fallback when the accounting schema is absent.
     const accounting=await loadAccountingReadModel(settings,userId);
     if (accounting.availability !== "ready") return { transactions:accounting.rawTransactions, attention:null };
     const { projectAccountingTransactions }=await import("@/lib/finance/accounting/view");
@@ -305,7 +299,6 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
     },
 
     async listCategories(userId) {
-      // An additive migration must not take existing fixed-category paths offline before rollout.
       if (!await categoriesReady()) return [];
       const style = await categoryStyleReady() ? ", icon, tone" : "";
       return (await query<CategoryRow>(settings,
@@ -315,7 +308,6 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
 
     async removeCategory(userId, categoryId, moveTo, now) {
       if (!await categoriesReady()) return null;
-      // One statement, so the category never goes while its payments or budgets still carry its name.
       const rows = await query<{ moved: string }>(settings, `with gone as (
           delete from public.custom_categories where owner_id=$1::uuid and category_id=$2 returning name, type
         ), moved as (
@@ -342,8 +334,6 @@ export function createSupabaseFinanceStore(settings: SupabaseSettings): FinanceS
       if (!await categoriesReady()) throw new DatabaseError("Custom categories are not ready. Nothing was changed.");
       const values: unknown[] = [row.categoryId, row.userId, validated.name, row.type, row.createdAt];
       const styled = (isCategoryIcon(row.icon) || isCategoryTone(row.tone)) && await categoryStyleReady();
-      // One statement owns both writes. A budget failure rolls the category insert back too.
-      // A case-insensitive conflict returns the original spelling and identity, including across concurrent requests.
       const categorySql = styled ? `with saved_category as (
         insert into public.custom_categories as existing (category_id,owner_id,name,type,created_at,icon,tone)
         values ($1,$2::uuid,$3,$4,$5,$6,$7)

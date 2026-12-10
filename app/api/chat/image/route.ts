@@ -26,11 +26,6 @@ function present(message: ChatMessageRecord) {
   };
 }
 
-/**
- * Reads a picture sent from the web chat: bank texts are filed, anything else goes to Alfred as a message,
- * with the picture itself for the model to look at. A small copy is kept for their bubble, and the words
- * read from it stay with the message so later questions about it still make sense.
- */
 export async function POST(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -64,7 +59,6 @@ export async function POST(request: Request): Promise<Response> {
     const picture = shown ? { image: true as const } : {};
     const read = await readImageText({ bytes, mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot") })
       .catch(async (error: unknown) => {
-        // Their picture stays in the chat even when it couldn't be read this time.
         await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(""), channel: "web", clientId, ...picture });
         throw error;
       });
@@ -80,7 +74,6 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ ok: true, text: bankReply, messages: await thread(), ledgerChanged: true });
     }
 
-    // A receipt or anything else: Alfred reads the text like a message, and always confirms before saving.
     const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true, picture: { mime, base64: bytes.toString("base64") } });
     const result = await handleProfileTurn(profile, { text: screenshotBody(read.text).slice(0, LIMITS.maxUserTextChars), clientId }, deps);
     return Response.json({ ok: true, text: result.text, actionId: result.actionId ?? null, messages: (result.messages ?? []).map(present), ledgerChanged: result.ledgerChanged ?? true });

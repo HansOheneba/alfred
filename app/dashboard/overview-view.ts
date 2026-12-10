@@ -9,7 +9,6 @@ export type OverviewView = {
 
 export const DEFAULT_OVERVIEW_VIEW: OverviewView = { preset: "this_month", category: null, dailyMode: "daily", insightsOpen: false };
 
-/** Display preferences live in this history entry's URL, never a shared account cache. */
 export function overviewViewFromParams(params: Pick<URLSearchParams, "get">): OverviewView {
   const range = params.get("range"), category = params.get("category")?.trim();
   return {

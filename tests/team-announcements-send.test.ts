@@ -18,7 +18,6 @@ import { ALFRED_STAGING_PROJECT_REF } from "@/lib/config";
 import type { PushConfiguration } from "@/lib/notifications/push";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
 
-// Synthetic people and phones; nothing here reaches a real account or push service.
 const PYRO = "00000000-0000-4000-8000-0000000000b1";
 const AMA = "00000000-0000-4000-8000-0000000000e1";
 const KOFI = "00000000-0000-4000-8000-0000000000e2";
@@ -99,7 +98,6 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
 
     const [card] = await chat(KOFI);
     expect(card).toMatchObject({ body: "Your MoMo payment texts can now log themselves.", meta: { teamAnnouncement: { title: "Something new in Alfred" } } });
-    // Its intent keeps the new-message push from sending a second notification.
     expect(card.intent).toBe("announcement:team");
     expect(await chat(AMA)).toEqual([]);
 
@@ -222,7 +220,6 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
   it("stops starting pushes before the request would run out, keeping what went", async () => {
     for (let index = 0; index < 5; index++) await addPhone(db, AMA, "android");
     let now = 0;
-    // Each push takes ten seconds of the budget; the ones not started by then are left.
     const fetcher = vi.fn(async () => { now += 10_000; return new Response(null, { status: 201 }); });
     const result = await sendAnnouncement("live", { channel: "app", title: "T", body: "B", audience: "android" }, { config, fetcher, concurrency: 1, clock: () => now });
     expect(fetcher.mock.calls.length).toBeLessThan(5);
@@ -277,7 +274,6 @@ describe.skipIf(!hasPglite)("guessing the phone of subscriptions made before pla
       await add(KOFI, "https://fcm.googleapis.com/fcm/send/kofi");
       await add(ESI, "https://web.push.apple.com/esi");
       await add(ESI, "https://fcm.googleapis.com/fcm/send/esi");
-      // Ama's feedback came from an iPhone, Kofi's from an Android phone; Esi left no sign.
       await db.query("insert into public.feedback (owner_id, body, user_agent) values ($1, 'x', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)')", [AMA]);
       await db.query("insert into public.feedback (owner_id, body, user_agent) values ($1, 'x', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0.0.0 Mobile Safari/537.36')", [KOFI]);
       await db.exec("update public.push_subscriptions set platform = 'other'");

@@ -9,13 +9,10 @@ import { query } from "@/lib/supabase/connection";
 
 export type BudgetAlertKind = "nearly" | "over";
 
-/** Nearly used up at 80% of the budget. */
 export const NEARLY_SHARE = 0.8;
-/** Alerts wait for the morning instead of buzzing at night (local time). */
 export const ALERT_FIRST_MINUTE = 8 * 60;
 export const ALERT_LAST_MINUTE = 22 * 60;
 
-/** The alert a budget is due, if any: over beats nearly, and each goes out once. */
 export function budgetAlertKind(spentMinor: number, budgetMinor: number, sent: readonly BudgetAlertKind[]): BudgetAlertKind | null {
   if (budgetMinor <= 0) return null;
   if (spentMinor > budgetMinor) return sent.includes("over") ? null : "over";
@@ -23,7 +20,6 @@ export function budgetAlertKind(spentMinor: number, budgetMinor: number, sent: r
   return null;
 }
 
-/** Plain words, no advice: what's spent and what's left or over. */
 export function budgetAlertText(kind: BudgetAlertKind, input: { category: string; spentMinor: number; budgetMinor: number; currency: string }): string {
   const category = input.category.trim().slice(0, 40);
   if (kind === "over") return `You've gone over your ${category} budget this month by ${formatMinor(input.spentMinor - input.budgetMinor, input.currency)}.`;
@@ -39,16 +35,11 @@ type AlertRow = {
   amount: string;
   spent: string;
   timezone: string;
-  /** What's gone out already, as kind:channel. */
   sent: string[] | null;
   chat_id: string | null;
   has_push: boolean;
 };
 
-/**
- * This month's budgets for people who have alerts on, with what's been spent
- * since each budget was made (a budget made on the 15th counts from the 15th).
- */
 const ALERT_SQL = `
   with b as (
     select bu.owner_id, bu.budget_id, bu.period, bu.category, bu.currency, bu.amount, p.timezone,
@@ -90,7 +81,6 @@ async function sendPush(settings: SupabaseSettings, row: AlertRow, text: string,
     "select id::text, subscription from public.push_subscriptions where owner_id = $1::uuid and (expires_at is null or expires_at > $2::timestamptz)",
     [row.owner_id, now.toISOString()],
   );
-  // The device groups a budget's alerts together without seeing the budget's id.
   const tag = createHash("sha256").update(row.budget_id).digest("hex").slice(0, 16);
   const results = await Promise.allSettled(subscriptions.map(async (item) => {
     const response = await send(item.subscription, push.config, text, tag);
@@ -104,11 +94,6 @@ async function sendPush(settings: SupabaseSettings, row: AlertRow, text: string,
 
 export type BudgetAlertSenders = CheckinSenders & { pushAlert?: typeof sendBudgetAlertPush };
 
-/**
- * Sends the budget alerts that are due: once when a budget is nearly used up
- * and once when it goes over. Safe to run every minute from more than one
- * scheduler, since each send is claimed first.
- */
 export async function deliverBudgetAlerts(input: { settings: SupabaseSettings; now: Date; senders: BudgetAlertSenders; deadlineAt?: number }): Promise<{ sent: number }> {
   const { settings, now, senders } = input;
   if (!senders.push && !senders.telegram) return { sent: 0 };
@@ -124,7 +109,6 @@ export async function deliverBudgetAlerts(input: { settings: SupabaseSettings; n
       if (senders.push && row.has_push) channels.push("push");
       if (senders.telegram && row.chat_id) channels.push("telegram");
       for (const channel of channels) {
-        // Each channel keeps its own record, so one that failed still gets it next run.
         const sentHere = (row.sent ?? []).flatMap((item) => item.endsWith(`:${channel}`) ? [item.split(":")[0] as BudgetAlertKind] : []);
         const kind = budgetAlertKind(spentMinor, budgetMinor, sentHere);
         if (!kind) continue;
@@ -140,7 +124,6 @@ export async function deliverBudgetAlerts(input: { settings: SupabaseSettings; n
         }
         if (delivered) {
           sent += 1;
-          // Gone straight past nearly: that one never needs to come later.
           if (kind === "over") await claim(settings, row, "nearly", channel);
         } else await query(settings, "delete from public.budget_alert_sends where id = $1::uuid", [claimed]);
       }
@@ -151,7 +134,6 @@ export async function deliverBudgetAlerts(input: { settings: SupabaseSettings; n
   return { sent };
 }
 
-/** On unless they've switched it off, or nothing is saved yet. */
 export async function loadBudgetAlerts(settings: SupabaseSettings, ownerId: string): Promise<boolean> {
   const rows = await query<{ budget_alerts: boolean }>(settings, "select budget_alerts from public.reminder_preferences where owner_id = $1::uuid", [ownerId]);
   return rows[0]?.budget_alerts ?? true;

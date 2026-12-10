@@ -1,4 +1,3 @@
-// A transfer between your own money stays one transfer, even when you told Alfred about the same amount the day before.
 import { describe, expect, it } from "vitest";
 
 import { pairAutomationTransfers } from "@/lib/bank/automation-transfers";
@@ -16,7 +15,6 @@ async function run(order: string[]) {
   let sequence = 0;
   const deps: IngestDeps = { bank, ledger, now: new Date("2026-12-06T07:16:00.000Z"), createId: () => `7a1b2c3d-1111-4111-8111-${String(++sequence).padStart(12, "0")}` };
   const owner = profile(42);
-  // A refund told to Alfred by hand the morning before.
   await ledger.appendTransaction({ ...expense({ createdAt: "2026-12-05T06:25:00.000Z", transactionDate: "2026-12-05", amount: "1.00", description: "Refund", category: "Refund" }), type: "income", transactionId: "3f2a1c4e-9999-4999-8999-999999999999", sourceUpdateId: "update:1:0" });
   const ids: string[] = [];
   for (const text of order) {

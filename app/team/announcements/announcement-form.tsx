@@ -11,14 +11,12 @@ import { Preview, type EmailPreview } from "./preview";
 
 type Draft = { title: string; body: string; audience: Audience; channel: Channel; emails?: string[] };
 
-/** What one send reaches, in app and by email. */
 export function reachOf(audience: Audience, channel: Channel, reach: Reach, chosen: Person[]): { people: number; devices: number; emails: number } {
   const devices = !inApp(channel) ? 0 : audience === "person" ? chosen.reduce((sum, person) => sum + person.devices, 0) : reach.devices[audience];
   const emails = !byEmail(channel) ? 0 : audience === "person" ? chosen.filter((person) => person.news).length : reach.emails[audience];
   return { people: chosen.length, devices, emails };
 }
 
-/** The muted line beside Send: who and how many devices and emails the current choice reaches. */
 export function reachLine(audience: Audience, channel: Channel, reach: Reach, chosen: Person[]): string {
   const { devices, emails } = reachOf(audience, channel, reach, chosen);
   const parts = [...(inApp(channel) ? [deviceCount(devices, audience)] : []), ...(byEmail(channel) ? [emailCount(emails)] : [])];
@@ -28,10 +26,6 @@ export function reachLine(audience: Audience, channel: Channel, reach: Reach, ch
   return `Reaches ${chosen.length === 1 ? "them" : peopleCount(chosen.length)} · ${parts.join(" · ")}`;
 }
 
-/**
- * New announcement (Figma "Web / Team · Announcements"): a title, the message, who it goes to, how
- * (in app, email or both) and Send, which asks once. Choose people adds a picker of everyone's accounts. The action comes bound to the page's database.
- */
 export function AnnouncementForm({ reach, people, announce, email }: {
   reach: Reach;
   people: Person[];

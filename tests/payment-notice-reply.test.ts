@@ -16,7 +16,6 @@ import { expense, profile } from "./helpers";
 
 const NOW = new Date("2026-11-03T12:00:00.000Z");
 
-// A fixed rate instead of the live one: 1 USD is 12 GHS here.
 vi.mock("@/lib/money/convert", () => ({ ratesInto: async (target: string, sources: string[]) => Object.fromEntries(sources.filter(code => code !== target).map(code => [code, 12])) }));
 
 function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promise<InterpretedAction>) {
@@ -37,7 +36,6 @@ function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promis
     },
     bank, store, messages, interpret, now: () => NOW,
     createId: () => `7a1b2c3d-4444-4444-8444-${String(++sequence).padStart(12, "0")}`,
-    // The first card is "synthetic-payment-reply"; any card after it gets its own id, as in production.
     createActionId: () => ++cards === 1 ? "synthetic-payment-reply" : `synthetic-payment-reply-${cards}`,
   };
   const ingest = { bank, ledger: store, now: NOW, createId: deps.createId };
@@ -60,10 +58,8 @@ function setup(reply?: (request: InterpretRequest) => InterpretedAction | Promis
   return { owner, bank, store, messages, interpret, deps, ingest, payment, notice };
 }
 
-/** "Before I log …: the Fictional older lunch GH₵9.00 card is still open. Save it or drop it?" */
 const ASKS_ABOUT_OLDER = /^Before I log .+: the Fictional older lunch GH₵9\.00 card is still open\. Save it or drop it\?$/;
 
-/** Answers that question with "no": the older card is dropped and the new log's own card follows. */
 async function dropOlder(state: ReturnType<typeof setup>, clientId: string) {
   const dropped = await handleProfileTurn(state.owner, { text: "no", clientId, replyToPayment: null }, state.deps);
   expect(dropped.text).toMatch(/^Dropped Fictional older lunch GH₵9\.00\. Nothing was saved from it\.\n\n/);
@@ -194,7 +190,6 @@ describe("replying to a proactive payment-purpose question", () => {
     await state.notice(target);
     const result = await handleProfileTurn(state.owner, { text, clientId: `ungrounded-purpose-${category}-${description.replaceAll(" ", "-")}` }, state.deps);
     expect(result.ledgerChanged).toBe(false);
-    // Either Alfred asks again, or it offers the purpose they named with the invented detail dropped, for a yes first.
     if (result.actionId) expect(result.text).not.toContain(`(${description})`);
     else expect(result.text).toContain("haven't changed this payment");
     expect(result.messages?.find(message => message.role === "assistant")?.paymentNotice).toEqual({ bankMessageId: target.id, requiresPurpose: true });
@@ -251,7 +246,6 @@ describe("replying to a proactive payment-purpose question", () => {
     const classifyRequest = state.interpret.mock.calls[1][0];
     expect(classifyRequest.text).toBe("Gift");
     expect(JSON.stringify(classifyRequest.history)).not.toContain(purpose);
-    // The person's earlier words about this same payment are given as labelled context, never as chat history.
     expect(JSON.stringify(classifyRequest.open)).toContain(`Earlier about this payment they said: \\"${purpose}\\"`);
   });
 
@@ -268,10 +262,8 @@ describe("replying to a proactive payment-purpose question", () => {
 
   it.each([
     ["I spent 30 on lunch", "30.00", "GHS", "lunch"],
-    // An amount in words reads as the numeral it names.
     ["I spent thirty on lunch", "30.00", "GHS", "lunch"],
     ["I just spent GHS 30.50 on lunch", "30.50", "GHS", "lunch"],
-    // Kept in their own currency at today's rate, with what was paid in the note.
     ["I spent 30 USD on transport", "360.00", "GHS", "transport"],
   ])("accepts a narrowly grounded independent expense after a closed notice (%s)", async (text, amount, currency, description) => {
     const state = setup(() => { throw new Error("The grounded new-expense request must not need a model"); });
@@ -281,7 +273,6 @@ describe("replying to a proactive payment-purpose question", () => {
     const input = { text, clientId: `known-new-expense-${currency}-${amount.replaceAll(".", "-")}`, replyToPayment: notice.paymentNotice };
     const pending = await handleProfileTurn(state.owner, input, state.deps);
     const replay = await handleProfileTurn(state.owner, input, state.deps);
-    // The older card is still open, so Alfred asks about it before showing this log's card.
     expect(pending.actionId).toBe("synthetic-payment-reply");
     expect(pending.text).toMatch(ASKS_ABOUT_OLDER);
     expect(pending.ledgerChanged).toBe(false);
@@ -414,7 +405,6 @@ describe("replying to a proactive payment-purpose question", () => {
     expect(request.waiting).toBeNull();
     expect(request.open).toEqual([]);
     expect(request.history).toEqual([]);
-    // The model never sees the older card, but the chat does: it's asked about before the new log's card.
     expect(first.text).toMatch(ASKS_ABOUT_OLDER);
     expect(first.ledgerChanged).toBe(false);
     expect(replay.actionId).toBe(first.actionId);
@@ -535,7 +525,6 @@ describe("replying to a proactive payment-purpose question", () => {
     const target = await state.payment(2, { counterparty: "FICTIONAL SAME PAYER" });
     const visible = await state.notice(target);
     const gift = (await openChoices(state.owner, state.deps, visible)).flat().find(choice => choice.label === "Gift")!;
-    // Another notice may land after the question was displayed.
     await state.notice(other);
     const input = { choice: gift.choice!, clientId: "purpose-choice-exact-once", replyToPayment: visible.paymentNotice };
     const first = await handleProfileTurn(state.owner, input, state.deps);
@@ -909,7 +898,6 @@ describe("natural incoming payment purposes", () => {
   });
 });
 
-// An outgoing notice cannot use the incoming-only independent-expense escape.
 describe('outgoing notice duplicate-expense barrier',()=>{
  const action:FinanceAction={type:'create_transaction',explicit:true,transactions:[{transaction_type:'expense',amount:'30.00',currency:'GHS',category:'Food',description:'lunch',date:'2026-11-03',payment_method:'',notes:''}]};
  it('derives direction from the owned source and does not log a captured outgoing expense again',async()=>{

@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-/** The round back button at the top of a screen opened from a list, on a phone. */
 export function BackLink({ href }: { href: string }) {
   return (
     <Link href={href} className="team-back" aria-label="Back">

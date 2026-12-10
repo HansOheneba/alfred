@@ -24,7 +24,6 @@ function failure(status: number, text: string | undefined, fallback: string): Er
   return error;
 }
 
-/** The last 80 messages, and the answer buttons for the newest one when it asks something. */
 export async function loadHistory(): Promise<{ messages: ChatMessage[]; choices: ChatChoice[][] }> {
   const response = await apiFetch('/api/chat?part=history');
   const body = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string; messages?: ServerMessage[]; choicesNeeded?: boolean };
@@ -50,7 +49,6 @@ export type TurnResult = {
   ledgerChanged?: boolean;
 };
 
-/** One chat turn. Each step Alfred starts goes to onStep while the reply is worked out. */
 export async function sendTurn(
   body: TurnBody,
   onStep: (step: string) => void,
@@ -65,7 +63,6 @@ export async function sendTurn(
   const incoming = payload.messages ?? [];
   const messages = incoming.map((message, index) => {
     const view = fromServer(message);
-    // The card's id comes with the turn, for the newest message Alfred sent.
     return message.role === 'assistant' && index === incoming.length - 1 ? { ...view, actionId: payload.actionId ?? null } : view;
   });
   return { messages, choices: payload.choices ?? [], settledActionId: payload.settledActionId, ledgerChanged: payload.ledgerChanged !== false };

@@ -27,10 +27,6 @@ type EntryRow = {
 type Read = typeof query;
 const iso = (value: Date | string) => new Date(value).toISOString();
 
-/** Explicit notification navigation is a read, never an announcement replay or
- * classification. A current, deterministic view also covers push arriving
- * before its durable Chat notice, and stale notices whose source has changed.
- * The query deliberately excludes raw SMS and subscription/credential data. */
 export async function loadPaymentChatEntry(
   settings: SupabaseSettings, ownerId: string, requestedId: unknown,
   options: { execute?: Read; loadTransfer?: (settings: SupabaseSettings, ownerId: string, bankId: string) => Promise<OwnTransferNotice | null>; loadResolution?: typeof loadPaymentResolutionNotice } = {},
@@ -82,15 +78,12 @@ export async function loadPaymentChatEntry(
     message: {
       id: row.message_id ?? clientId, clientId, role: "assistant", channel: "web", body,
       createdAt: iso(row.message_created_at ?? row.created_at), intent: mention?.intent ?? (row.direction === "in" ? "automation:incoming-payment" : "automation:outgoing-payment"),
-      // Opening a notification does not itself mutate the ledger.
       ledgerChanged: false,
       paymentNotice: { bankMessageId: id, requiresPurpose: mention?.requiresPurpose ?? false },
     },
   };
 }
 
-/** Include an old target outside the normal history window once, retaining its
- * source position rather than copying an old question to the end of Chat. */
 export function includePaymentChatEntry(history: ChatMessageRecord[], entry: PaymentChatEntry | null): ChatMessageRecord[] {
   if (entry?.state !== "ready") return history;
   const message = entry.message;

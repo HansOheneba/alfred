@@ -51,7 +51,6 @@ export function parseOverviewTransactionQuery(params: URLSearchParams): Overview
   return querySchema.parse({ preset: params.get("range") ?? "this_month", category: params.get("category"), filters: { search: params.get("tx_q") ?? "", type: params.get("tx_type") ?? "all", category: params.get("tx_category") ?? "all", sort: params.get("tx_sort") ?? "date-desc" }, categories: listParam(params.get("tx_cats")), paid: listParam(params.get("tx_paid")) });
 }
 function reportVersion(profile: UserProfile, accounting: AccountingResult, rows: LedgerRow[], today: string): string {
-  // The legacy path has no durable source version, so fingerprint its actual read.
   return createHash("sha256").update(JSON.stringify([profile.profileId, profile.currency, today, accounting.state.revision, accounting.sourceVersion ?? rows])).digest("hex");
 }
 export function overviewTransactionPage(profile: UserProfile, accounting: AccountingResult, rows: LedgerRow[], today: string, input: OverviewTransactionQuery, cursor: string | null = null): OverviewTransactionPage {
@@ -64,8 +63,6 @@ export function overviewTransactionPage(profile: UserProfile, accounting: Accoun
     offset = value.offset;
   }
   const range = presetRange(query.preset, today, rows.filter(row => row.currency === profile.currency));
-  // Keep the established expense/income stable tie ordering of the Overview table. Transfers between
-  // the person's own accounts are listed too, but are never part of `rows`, so no total takes them.
   const money = [...inRows(rows, range, profile.currency, "expense"), ...inRows(rows, range, profile.currency, "income")];
   const candidates = [...money, ...inRows(transferRows(accounting.bankMessages, accounting.state), range, profile.currency)];
   const filtered = filterOverviewTransactions(candidates, { ...query.filters, category: query.category ?? query.filters.category }, query);
@@ -119,11 +116,9 @@ export async function loadOverview(profile: UserProfile, settings: StudioSetting
   }
   const { ledger, accounting } = await loadLedgerSnapshot(profile, settings, { receipts: false });
   const summary = buildOverviewSummary(ledger), firstPage = overviewTransactionPage(profile, accounting, ledger.rows, ledger.today, query);
-  // Complete rows stay on the server. Detail rows cross the boundary once in firstPage.
   return { ledger: { ...ledger, rows: [] }, summary, firstPage };
 }
 
-/** Full source-coherent accounting precedes filtering/pagination; never page raw inputs or mutate state. */
 export async function loadOverviewTransactionPage(profile: UserProfile, settings: StudioSettings, query: OverviewTransactionQuery, cursor: string | null) {
   query=querySchema.parse(query);
   const today=zonedYmd(new Date(),profile.timezone),offset=parsedCursor(cursor)?.offset??0;

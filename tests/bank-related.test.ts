@@ -7,7 +7,6 @@ import { MemoryBankStore } from "@/lib/bank/store";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { profile } from "./helpers";
 
-// Absa Ghana wordings, with the names and numbers changed.
 const DEBIT = (amount: string, balance: string, time = "18:33") =>
   `GHS ${amount} has been debited to your account ending 4821 as of 11 Oct 2026 ${time}. Your available balance is ${balance} Credit transactions may not yet have cleared`;
 const TRANSFER =
@@ -59,7 +58,6 @@ describe("texts about the same payment", () => {
     expect(summarize(debit.outcomes, "GHS")).toEqual([]);
     expect((await bank.listMessages("42", "needs_label")).map((item) => item.counterparty)).toEqual(["KOFI MENSAH ADDO"]);
     expect((await ledger.listTransactions("42")).map((item) => item.description)).toEqual(["Absa fee · Kofi Mensah Addo"]);
-    // The bare debit still reports the account's balance.
     expect(await bank.latestBalances("42")).toEqual([{ source: "absa", balance: "1946.22", at: "2026-10-11T18:33:00.000Z" }]);
   });
 
@@ -107,7 +105,6 @@ describe("card payments on hold", () => {
     const answered = await applyLabel(deps, owner, message.id, { kind: "skip" });
     expect(answered).toMatchObject({ ok: true, text: "Got it: GH₵33.00 was the Spotify payment going through, so it's only counted once." });
     expect((await ledger.listTransactions("42")).filter((item) => item.status === "active")).toHaveLength(1);
-    // Once matched, the hold isn't offered for the next debit.
     const next = await send("GHS 33.00 has been debited to your account ending 4821 as of 14 Oct 2026 09:10. Your available balance is 1,982.22");
     expect(next.outcomes[0].message.kind).toBe("payment");
 

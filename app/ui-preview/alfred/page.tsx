@@ -21,7 +21,6 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
 const budget = (category: string, spent: number, limit: number): LedgerBudget =>
   ({ budgetId: category, period: "2026-11", category, amount: (limit / 100).toFixed(2), currency: "GHS", spentMinor: spent, budgetMinor: limit, remainingMinor: limit - spent });
 
-/** The design's month: GHS 8,400 in, 5,120 spent, and Eating out near its limit. */
 const ledger: Ledger = {
   today: "2026-11-29", currency: "GHS",
   rows: [row("1", "2026-11-01", "income", 840000, "Salary", "Salary"), row("2", "2026-11-03", "expense", 220000, "Rent & home", "Rent"), row("3", "2026-11-10", "expense", 148000, "Groceries", "Melcom"), row("4", "2026-11-20", "expense", 41000, "Eating out", "Chop Bar Osu"), row("5", "2026-11-29", "expense", 103000, "Transport", "Bolt")],
@@ -30,18 +29,11 @@ const ledger: Ledger = {
   bank: { connected: false, lastUsedAt: null, lastEmptyAt: null, accountNames: [], needsLabel: [], balances: [] },
 };
 
-/** The Sunday letter as it lands in chat, with "start fresh" under a quiet week. */
 const letterMessages = (letter: WeeklyLetter): ThreadMessage[] => [
   message("w1", "assistant", letter.intro, "2026-12-13T19:00:00.000Z", { weekly: { card: letter.card } }),
   ...(letter.followUp ? [message("w2", "assistant", letter.followUp, "2026-12-13T19:00:01.000Z", { weekly: { fresh: true } })] : []),
 ];
 
-/** The Alfred tab with a made-up conversation, for checking it without signing in. Never in a production build.
- *  ?state=new is the first chat; ?state=problems has a question waiting and a message that didn't send;
- *  ?state=saved shows the line under each save; ?state=budget shows a budget set in chat; ?state=suggest shows Alfred suggesting a budget; ?state=confirm has a question waiting for Confirm or Cancel;
- *  ?state=something-new is Alfred telling them about balance texts, with Set it up and Not now;
- *  ?state=week is the Sunday letter after a quiet week, ?state=busy-week after a week with spends;
- *  ?state=remember is a payment question with the Always-for switch; ?state=help is the answer to "What can you do?"; ?currency=PLN shows another currency; ?from=activity (or home, budgets) is chat opened from that tab's Tell Alfred button. */
 export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -49,11 +41,8 @@ export default function AlfredStudy({ searchParams }: { searchParams: Promise<{ 
 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string; currency?: string; from?: string; say?: string }> }) {
   const { state, currency: asked, from, say } = await searchParams;
-  // "Saved just now" needs the time of the request.
   await connection();
-  // ?currency=PLN shows someone who keeps their money in another currency.
   const currency = asked && /^[A-Z]{3}$/.test(asked) ? asked : "GHS";
-  // A first chat starts with nothing logged this month.
   const month: Ledger = state === "new" ? { ...ledger, currency, rows: [], budgets: [] }
     : { ...ledger, currency, rows: ledger.rows.map((item) => ({ ...item, currency })), budgets: ledger.budgets.map((item) => ({ ...item, currency })) };
   const payChoice = (label: string, index: number): ChatChoice => ({ label, choice: `b:7a1b2c3d-4444-4444-8444-000000000001:c${index}`, remember: "Kofi Chop Bar" });
@@ -67,7 +56,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
     message("s1", "user", "yam 14", "2026-11-29T08:02:00.000Z"),
     message("s2", "assistant", "Recorded: GHS 14.00 — Food\nToday · Expense\n\nYour spending for the month is now GHS 5,134.00.", "2026-11-29T08:02:05.000Z", { receipts: [receipt("r1", "Yam", "14.00", "Food")] }),
     message("s3", "user", "okada 7", "2026-11-29T08:30:00.000Z"),
-    // Saved just now, so its line counts down with Undo; the earlier one was saved before and reads Saved.
     message("s4", "assistant", "Recorded: GHS 7.00 — Transport\nToday · Expense\n\nYour spending for the month is now GHS 5,141.00.", new Date().toISOString(), { receipts: [receipt("r2", "Okada", "7.00", "Transport")] }),
   ] : state === "budget" ? [
     message("b1", "user", "Budget 300 for food this month", "2026-11-29T08:02:00.000Z"),
@@ -75,7 +63,6 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
   ] : state === "suggest" ? [
     message("g1", "user", "lunch 45", "2026-11-29T08:02:00.000Z"),
     message("g2", "assistant", "Recorded: GHS 45.00 — Food\nToday · Expense", "2026-11-29T08:02:02.000Z"),
-    // Alfred's budget suggestion from a week of real spending, in their currency.
     message("g3", "assistant", suggestionText("Food", 350_000, currency, 85_000), "2026-11-29T08:02:05.000Z", { budgetOffer: { category: "Food", minor: 350_000, currency, open: true } }),
   ] : state === "week" || state === "busy-week" ? letterMessages(weeklyLetter({
     sunday: "2026-12-13", currency, logged: state === "week" ? 0 : 12, daysCheckedIn: 23, leftMinor: 124_000,

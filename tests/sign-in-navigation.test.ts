@@ -4,11 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthForm } from "@/app/auth-form";
 
-/**
- * Drives the real sign-in form without a browser. React's hooks are answered by
- * the screen below, and the router behaves like Next's: a push made inside a
- * transition keeps that transition pending until the next page lands.
- */
 type Hooks = {
   state<T>(initial: T | (() => T)): [T, (next: T | ((value: T) => T)) => void];
   ref<T>(initial: T): { current: T };
@@ -46,7 +41,6 @@ class Screen implements Hooks {
   private stateIndex = 0;
   private refIndex = 0;
   private inTransition = false;
-  /** A navigation started inside a transition that hasn't landed yet. */
   private loading = false;
   value!: ReactNode;
   constructor(private props: Parameters<typeof AuthForm>[0]) {}
@@ -73,7 +67,6 @@ class Screen implements Hooks {
     try { this.value = AuthForm(this.props); } finally { runtime.current = null; }
     return this;
   }
-  /** The next page is on screen. */
   land() { this.loading = false; return this.render(); }
   async submit() {
     const form = nodes(this.value).find((node) => node.type === "form")!;

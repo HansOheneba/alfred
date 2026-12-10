@@ -14,7 +14,6 @@ export type SignInStep = { ok: true } | { ok: false; text: string };
 const TRY_AGAIN = "That didn’t go through. Try again in a minute.";
 const email = z.string().trim().email().max(320);
 
-/** Sends a back-office code to a team member's email. Any email gets the same answer. */
 export async function askForTeamCode(value: unknown): Promise<SignInStep> {
   const parsed = email.safeParse(value);
   if (!parsed.success) return { ok: false, text: "Enter a real email." };
@@ -29,7 +28,6 @@ export async function askForTeamCode(value: unknown): Promise<SignInStep> {
   }
 }
 
-/** Checks the code and, when it's right, leaves a pass on this device for months. */
 export async function enterTeamCode(rawEmail: unknown, rawCode: unknown): Promise<SignInStep> {
   const parsed = z.tuple([email, z.string().regex(/^\d{6}$/)]).safeParse([rawEmail, rawCode]);
   if (!parsed.success) return { ok: false, text: "That code didn’t work." };

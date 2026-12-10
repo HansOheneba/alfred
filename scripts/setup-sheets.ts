@@ -6,7 +6,6 @@ import { createSheetsFinanceStore } from "@/lib/google/finance-store";
 try {
   loadEnvFile();
 } catch {
-  // Next.js loads env files for the app. Scripts load .env when it exists.
 }
 
 async function main(): Promise<void> {

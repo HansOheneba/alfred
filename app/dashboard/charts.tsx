@@ -152,7 +152,6 @@ export function SimpleBars({
   data: { label: string; spent: number }[];
   currency: string;
   height?: string;
-  /** Fill a stretched card while keeping the fixed-height default for compact charts. */
   fillHeight?: boolean;
   name?: string;
   color?: string;

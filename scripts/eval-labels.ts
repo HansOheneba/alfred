@@ -4,21 +4,15 @@ import { readModel } from "@/lib/env";
 import { interpretMessage, type InterpretRequest } from "@/lib/ai/model";
 import { actionsOf, type FinanceAction } from "@/lib/finance/schemas";
 
-/**
- * Replays conversations Alfred once got wrong against the real model, so a
- * prompt change can be checked before it ships. Run: npm run eval:labels
- */
 
 try {
   loadEnvFile();
 } catch {
-  // .env is loaded when the file exists.
 }
 
 type Case = {
   name: string;
   request: Omit<InterpretRequest, "timezone" | "currency" | "now" | "recent">;
-  /** Null when the action is right, otherwise what was wrong. Several actions are checked as their first relevant one. */
   check: (action: FinanceAction) => string | null;
 };
 
@@ -211,7 +205,6 @@ async function main(): Promise<void> {
         settings,
         { timezone: "Africa/Accra", currency: "GHS", now: new Date("2026-10-29T17:50:00.000Z"), recent: [], preferredName: "Hans", ...item.request },
       );
-      // With several actions, the case passes if any one of them is right.
       const problems = actionsOf(action).map((one) => item.check(one));
       const problem = problems.includes(null) ? null : problems.join(" | ");
       if (problem) failures += 1;

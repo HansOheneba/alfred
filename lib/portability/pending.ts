@@ -29,7 +29,6 @@ export function validatePendingReceiptId(id:string) {
   if(!/^[A-Za-z0-9_.:-]{1,160}$/.test(id)) throw new AccountingError("A valid saved-data receipt is required.");
   return id;
 }
-/** Revalidate stored content and its original identity before reuse. Never invent another archive ID. */
 export async function validateStoredArchive(row:Pick<PendingReceiptRow,"archive"|"archive_id">):Promise<Archive> {
   if(!object(row.archive)||!object(row.archive.manifest)||!object(row.archive.datasets)) throw new AccountingError("The saved source archive is incomplete. Its data has not been activated.","conflict");
   const stored=row.archive as unknown as Archive;
@@ -37,8 +36,6 @@ export async function validateStoredArchive(row:Pick<PendingReceiptRow,"archive"
   if(stored.archiveId!==row.archive_id||rebuilt.archiveId!==row.archive_id||canonicalStringify(stored.manifest)!==canonicalStringify(rebuilt.manifest)) throw new AccountingError("The saved source archive failed its integrity check. Its data has not been activated.","conflict");
   return rebuilt;
 }
-/** Listing reads many receipts; the full rebuild-and-hash check runs before any detail view,
- * download or activation, so the list only confirms the stored shape and recorded identity. */
 function listedArchive(row:Pick<PendingReceiptRow,"archive"|"archive_id">):Archive {
   if(!object(row.archive)||!object(row.archive.manifest)||!object(row.archive.datasets)||row.archive.archiveId!==row.archive_id) throw new AccountingError("The saved source archive is incomplete. Its data has not been activated.","conflict");
   return row.archive as unknown as Archive;
@@ -91,7 +88,6 @@ function directPendingDomains(archive:Archive,receipts:PendingReceiptRow[]):Pend
   if(object(native)&&object(native.tables)) {
     const pendingRuleMapping=coverage.some(item=>item.dataset==="alfred.native.accountRules.awaitingAccountMapping"&&item.status==="preserved");
     add("alfred.native.accountRules",["alfred.native","tables","accountRuleStates"],!supported.has("alfred.native.accountRules")||pendingRuleMapping?"review_required":"source_evidence",!supported.has("alfred.native.accountRules")||pendingRuleMapping?"Saved account rules require exact imported account identities before activation. No provider-wide or name-based account match is guessed.":"Original rule aggregate, bindings and provenance remain saved; supported rules have already been reviewed for activation.");
-    // Older receipts deliberately retained native records before native adapters were available.
     if(!receipts.some(row=>!row.undone_at&&object(row.summary.native))) for(const definition of Object.values(NATIVE_TABLES)) add(`alfred.native.${definition.source}`,["alfred.native","tables",definition.source],"review_required","These native feature records were saved by an earlier import. Review the stored archive with the current deterministic adapters; activation occurs only after a fresh preview and confirmation.");
     for(const key of ["bankMessages","transactions","accountingEvents","accountingStates","labelUndo","importReceipts","importedSources"]) add(`alfred.native.${key}`,["alfred.native","tables",key],"source_evidence","Original source or audit records remain saved with their references. Historical ingestion, notifications and old undo operations are not replayed.");
     add("alfred.native.settings",["alfred.native","settings"],"review_required","Safe default profile fields may already be applied. Original source account controls and reminder enables remain saved and are not enabled by reviewing this archive.");
@@ -99,7 +95,6 @@ function directPendingDomains(archive:Archive,receipts:PendingReceiptRow[]):Pend
   for(const [key]of Object.entries(datasets)) if(!CORE_DOMAINS.includes(key as typeof CORE_DOMAINS[number])&&key!=="alfred.native"&&key!=="moneyTracker.native"&&key!=="alfred.browserPreferences")add(key,[key],"source_evidence","Complete source records are saved with their original identities and relationships. Feature-specific activation is limited to the deterministic adapters shown in a fresh preview.");
   return [...domains.values()];
 }
-/** Inspect only the same documented retained locations used by restoration; no generic JSON crawl. */
 export function pendingDomainsForArchive(archive:Archive,receipts:PendingReceiptRow[]):PendingDomain[] {
  const result=directPendingDomains(archive,receipts);
  const queue:{datasets:Record<string,unknown>;path:string[];depth:number}[]=[{datasets:archive.datasets,path:[],depth:0}];let visited=0;

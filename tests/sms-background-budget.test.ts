@@ -29,7 +29,6 @@ afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 async function receive() {
   const response = await POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: "Bearer alf_fixture_only", "content-type": "application/json" }, body: JSON.stringify({ receivedAt: new Date(start.getTime() - 60_000).toISOString(), text: "Payment received for GHS 25.00 from Fictional Payer Current Balance: GHS 125.00. Transaction ID: 10000000001." }) }));
   expect(response.status).toBe(200);
-  // Delivery first, then telling the setup walkthrough the automation is on.
   expect(mocks.after).toHaveBeenCalledTimes(2);
   return mocks.after.mock.calls[0][0] as () => Promise<void>;
 }

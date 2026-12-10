@@ -1,8 +1,3 @@
-/**
- * Fictional texts in each provider's real wording. Names, numbers and IDs are
- * made up. `phrase` is the payment phrase that lets the text leave the phone,
- * or null when the phone must keep it.
- */
 export const SMS_FILTER_TEXTS: { label: string; text: string; phrase: string | null }[] = [
   { label: "MoMo payment made", phrase: "momo-payment-made", text: "Payment made for GHS 25.00 to AKUA SAMPLE Current Balance: GHS 100.00 Available Balance: GHS 100.00. Reference: lunch. Transaction ID: 52100000001. Fee charged: GHS0.25 TAX charged: 0." },
   { label: "MoMo payment received", phrase: "momo-payment-received", text: "Payment received for GHS 40.00 from KWAME EXAMPLE Current Balance: GHS 140.00 . Available Balance: GHS 140.00. Reference: rent share. Transaction ID: 52100000002." },

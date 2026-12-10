@@ -39,7 +39,6 @@ describe('purpose-aware private payment mentions',()=>{
  it.each([['Other',''],['Misc',''],['Other','From Sample Sender'],['Other','Payment received'],['Misc','Sample Sender']])('does not claim vague %s / %s is a known purpose', (category,description)=>{
   const notice=incomingPaymentMention(row({purpose:purpose({category,description})}))!;
   expect(notice.body).toContain("linked record doesn't explain its purpose");expect(notice.body).not.toContain("I've filed it");
-  // A settled row requires correction, not a new label operation/duplicate entry.
   expect(notice.requiresPurpose).toBe(false);expect(notice.body).toContain('What was this for?');expect(notice.body).toContain('Review before making a correction');
  });
  it('can acknowledge a specific persisted description even under Other',()=>{

@@ -9,14 +9,8 @@ import { readResendConfig, sendResendBatch, type ResendConfig } from "@/lib/emai
 import type { DataSource } from "@/lib/backoffice/source";
 import { updatesHeadline, type Update } from "@/lib/whats-new";
 
-/**
- * The team's posts, sent from the back office in app (to devices, each person reached also finding
- * it as a card from Alfred in Chat), by email, or both. An announcement is a title and a message;
- * a What's new is a title and a list of updates, goes to everyone, and stays on the What's new page.
- */
 
 export type Kind = "announcement" | "whats_new";
-/** With updates it's a What's new, and the body is the updates as text. */
 export type Draft = { title: string; body: string; channel: Channel; updates?: Update[] } & ({ audience: Exclude<Audience, "person"> } | { audience: "person"; emails: string[] });
 
 export type SentAnnouncement = { id: string; kind: Kind; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number; sentAt: string };
@@ -29,23 +23,18 @@ export const REACH = `select count(*)::int as everyone,
     count(*) filter (where s.platform = 'android')::int as android
   from public.push_subscriptions s where ${LIVE}`;
 
-/** Whether someone gets the team's news by email: on unless they turned it off. */
 const NEWS = "coalesce((select e.news from public.email_preferences e where e.owner_id = u.id), true)";
 const HAS_PLATFORM = (platform: string) => `exists (select 1 from public.push_subscriptions s where s.owner_id = u.id and ${LIVE} and s.platform = ${platform})`;
 
-/** The emails each choice reaches: accounts with news emails on, and for iPhone or Android, a live device of that kind. */
 export const EMAIL_REACH = `select count(*)::int as everyone,
     count(*) filter (where ${HAS_PLATFORM("'iphone'")})::int as iphone,
     count(*) filter (where ${HAS_PLATFORM("'android'")})::int as android
   from auth.users u join public.profiles p on p.id = u.id where u.email is not null and ${NEWS}`;
 
-/** Everyone with an account, for Choose people, with their live devices and whether they get news emails. */
 export const PEOPLE = `select lower(u.email) as email, (select count(*)::int from public.push_subscriptions s where s.owner_id = u.id and ${LIVE}) as devices, ${NEWS} as news
   from auth.users u where u.email is not null order by lower(u.email) limit 5000`;
 
-/** Who an email send could go to. $1 is the audience, $2 the people chosen for "person". */
 const EMAIL_AUDIENCE = `u.email is not null and case $1::text when 'everyone' then true when 'person' then u.id = any($2::uuid[]) else ${HAS_PLATFORM("$1::text")} end`;
-/** Each of them gets a stop link, so each needs a row; one they already have is left alone. */
 export const EMAIL_ROWS = `insert into public.email_preferences (owner_id)
   select u.id from auth.users u join public.profiles p on p.id = u.id where ${EMAIL_AUDIENCE}
   on conflict (owner_id) do nothing`;
@@ -58,7 +47,6 @@ export const PEOPLE_BY_EMAIL = "select id::text, lower(email) as email from auth
 export const SENT = `select id::text, kind, title, audience, channel, coalesce(target_emails, array_remove(array[target_email], null)) as emails, delivered, emailed, created_at
   from public.team_announcements order by created_at desc limit 50`;
 
-/** The devices a send goes to. $1 is the audience, $2 the people chosen for "person". */
 export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from public.push_subscriptions s
   where ${LIVE} and case $1::text when 'everyone' then true when 'person' then s.owner_id = any($2::uuid[]) else s.platform = $1::text end
   order by s.created_at`;
@@ -66,11 +54,6 @@ export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from 
 export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, channel, kind, updates)
   values ($1, $2, $3, $4::text[], $5::uuid, $6, $7, $8, $9::jsonb) returning id::text`;
 
-/**
- * One card from Alfred in each reached person's chat. The intent (at most 40 characters) keeps the
- * new-message push from sending a second notification; the client id, with the announcement's id,
- * makes a repeat of the same send a no-op.
- */
 export const INSERT_CHAT_CARDS = `insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
   select c.id, c.owner_id, 'web', 'assistant', $2, 'team_announce_' || $1, 'announcement:team', jsonb_build_object('teamAnnouncement', jsonb_build_object('title', $3::text) || case when jsonb_array_length($5::jsonb) > 0 then jsonb_build_object('updates', $5::jsonb) else '{}'::jsonb end)
   from public.conversations c where c.owner_id = any($4::uuid[])
@@ -97,16 +80,13 @@ export async function loadSent(settings: SupabaseSettings): Promise<SentAnnounce
   return rows.map((row) => ({ id: row.id, kind: row.kind, title: row.title, audience: row.audience, channel: row.channel, emails: row.emails, delivered: row.delivered, emailed: row.emailed, sentAt: row.created_at.toISOString() }));
 }
 
-/** Pushes go a few at a time, and stop early enough to answer before the request runs out. */
 export type SendOptions = { fetcher?: PushFetcher; config?: PushConfiguration | null; concurrency?: number; budgetMs?: number; clock?: () => number; resend?: ResendConfig | null; emailFetch?: typeof fetch };
 export const PUSH_CONCURRENCY = 10;
 export const PUSH_BUDGET_MS = 40_000;
-/** A send waits at most this long for one push (sendAnnouncementPush gives up at 15s), so it starts none after the budget less this. */
 const PUSH_TIMEOUT_MS = 15_000;
 
 type Phone = { id: string; owner_id: string; subscription: PushSubscriptionRecord };
 
-/** Sends to every phone it can within the budget; the count is the pushes the push service took. Phones that are gone are forgotten. */
 async function pushAll(settings: SupabaseSettings, phones: Phone[], send: (phone: Phone) => Promise<Response>, options: Required<Pick<SendOptions, "concurrency" | "budgetMs" | "clock">>): Promise<number> {
   const stopAt = options.clock() + options.budgetMs - PUSH_TIMEOUT_MS;
   let next = 0, delivered = 0;
@@ -126,12 +106,10 @@ async function pushAll(settings: SupabaseSettings, phones: Phone[], send: (phone
   return delivered;
 }
 
-/** Resend takes up to 100 emails in one request. */
 export const EMAIL_BATCH = 100;
 
 type Recipient = { email: string; token: string };
 
-/** Sends the email in batches, each with its own stop link; the count is the emails Resend took. */
 async function emailAll(recipients: Recipient[], draft: Draft, appUrl: string, resend: ResendConfig, fetcher?: typeof fetch): Promise<number> {
   const email = await announcementEmail({ title: draft.title, body: draft.body, updates: draft.updates, appUrl });
   let emailed = 0;
@@ -144,12 +122,6 @@ async function emailAll(recipients: Recipient[], draft: Draft, appUrl: string, r
   return emailed;
 }
 
-/**
- * Sends an announcement on the database the page shows. In app: the row first, then the chat
- * cards, then the pushes, so a tap on the notification opens a chat that already has it; chosen
- * people get the card even with no device. By email: to everyone the choice covers who hasn't
- * turned news emails off.
- */
 export const sendAnnouncement = (source: DataSource, draft: Draft, options: SendOptions = {}) =>
   teamAction<SendResult>("team_announce", source, async (memberId, { settings, appUrl }) => {
     const app = inApp(draft.channel), mail = byEmail(draft.channel);

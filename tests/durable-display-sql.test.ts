@@ -6,7 +6,6 @@ import { emptyAccountRuleState } from "@/lib/account-rules/types";
 import { actionFingerprint, applyAccountingAction } from "@/lib/finance/accounting/reducer";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 
-// Isolated PGlite protocol/permission rehearsal; real multi-session tests are separate.
 const FILE = "20261105182432_durable_accounting_display.sql";
 const OWNER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const DEFINITION = "accounting-display-v1", AT = "2026-11-05T12:00:00.000Z";
@@ -59,7 +58,6 @@ beforeEach(async () => {
     values($1,$2,'momo','manual','fictional','out','payment',1,'GHS',$3,'recorded','Fictional evidence')`, [BANK, OWNER, AT]);
   await db.query("insert into finance_import_receipts(owner_id,id,archive_id,archive,summary,before_state,after_state,source_version_after) values($1,'display-import',$2,jsonb_build_object('archiveId',$2::text),'{}',$3::jsonb,$3::jsonb,'fictional')", [OWNER, "a".repeat(64), JSON.stringify(emptyAccountingState(OWNER))]);
   await db.query("insert into imported_finance_sources(owner_id,movement_id,receipt_id,movement) values($1,'import:fictional','display-import',$2::jsonb)", [OWNER, JSON.stringify({ id: "import:fictional", ownerId: OWNER })]);
-  // No published model exists yet; isolate each test from fixture creation events.
   await db.exec("truncate alfred_display.dirty_events");
 });
 afterAll(async () => { await db?.close(); });
@@ -265,7 +263,6 @@ describe("durable display migration on fictional PGlite", () => {
     expect(await one("select alfred_write_accounting_state($1::uuid,1,$2,$3,$4,$5::jsonb) as value", [OWNER, undo.requestId, actionFingerprint(undo), source, JSON.stringify(restored)])).toMatchObject({ status: "saved" });
     const saved = await one<AccountingState>("select state as value from accounting_states where owner_id=$1::uuid", [OWNER]);
     expect(saved.accounts[0].label).toBe("Original");
-    // The record keeps empty copies; each full Undo copy is kept apart by revision.
     expect(saved.audit.every((entry) => entry.before.accounts.length === 0)).toBe(true);
     const copies = (await db.query<{ label: string }>("select before#>>'{accounts,0,label}' as label from accounting_undo where owner_id=$1::uuid order by revision", [OWNER])).rows;
     expect(copies.map((row) => row.label)).toEqual(["Original", "Updated"]);

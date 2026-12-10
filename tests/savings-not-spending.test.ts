@@ -16,15 +16,12 @@ import type { Ledger } from "@/lib/web/ledger";
 import { buildOverviewSummary } from "@/lib/web/overview-summary";
 import { profile } from "./helpers";
 
-// Saving and investing are money out, but they aren't spending. Someone who spent 10 on food and put
-// 700 aside has spent 10, on every screen and in every answer.
 const OWNER = "00000000-0000-4000-8000-000000000042", owner = { ...profile(42), profileId: OWNER }, TODAY = "2026-11-20";
 const row = (id: number, date: string, amount: string, category: string): TransactionRecord => ({
   rowNumber: id, transactionId: `7a1b2c3d-5555-4555-8555-${String(id).padStart(12, "0")}`, createdAt: `${date}T12:00:00.000Z`, transactionDate: date,
   userId: OWNER, type: "expense", amount, currency: "GHS", category, description: category, paymentMethod: "", notes: "", status: "active",
   updatedAt: `${date}T12:00:00.000Z`, sourceUpdateId: `t:${id}`,
 });
-// The same three payments this month and last month, so "Compared with" and last week's pace see them too.
 const records = [
   row(1, "2026-11-18", "10.00", "Food"), row(2, "2026-11-18", "500.00", "Savings"), row(3, "2026-11-18", "200.00", "Investment"),
   row(4, "2026-10-18", "10.00", "Food"), row(5, "2026-10-18", "500.00", "Savings"), row(6, "2026-10-18", "200.00", "Investment"),

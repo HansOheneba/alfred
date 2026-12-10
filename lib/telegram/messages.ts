@@ -14,7 +14,6 @@ export const BALANCE_DISCLAIMER =
 export const UNLINKED_TEXT = `This Telegram account isn't linked yet. Sign in at ${DASHBOARD_URL}, save this Telegram ID in Settings, then message me again.`;
 
 
-/** When the model provider has cut Alfred off (no credit, bad key): not the person's fault, and waiting a minute won't help. */
 export const AI_ACCOUNT_TEXT =
   "I can't think right now: the service I use to understand messages is switched off on my side. It's nothing you did, and it needs fixing on my end. Nothing was saved, so send this again later.";
 
@@ -53,10 +52,8 @@ export function userFacingError(error: unknown): string {
   return "Something went wrong before I could finish. If I didn't confirm a result, it wasn't saved.";
 }
 
-/** Who the copy is for: examples use their currency. */
 export type CopyFor = { currency: string; preferredName?: string };
 
-/** "What can you do?": two short sentences. The suggestion chips under it cover the rest. */
 export function helpText(person: CopyFor): string {
   return `I keep track of what you spend and earn, and tell you honestly where it's going. Just tell me something like '${exampleSpend(person.currency)}.'`;
 }
@@ -74,11 +71,9 @@ export function localGreeting(text: string): string | null {
   return null;
 }
 
-/** Said when the model's answer couldn't be read, even on a second try: never a dead end. */
 export const UNREAD_TEXT = "Sorry, I didn't catch that. Try something like 'lunch 25' or 'received 100'.";
 
 export function conversationalFallback(text: string, currency: string): string {
-  // "Spent loads on lunch": everything but the amount was clear, so say that's what to fix.
   if (isSpendWithoutAmount(text)) {
     return `I couldn't read the amount. Write it with a number, like "${exampleSpend(currency)}".`;
   }
@@ -103,7 +98,6 @@ export function formatMoneyAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
 
-/** What a saved payment was, in a word or two. Money put into Savings or Investment is never an expense. */
 function kindOf(transaction: Pick<TransactionRecord, "type" | "category">): string {
   if (transaction.type === "income") return "Income";
   return isPutAside(transaction) ? "Put aside" : "Expense";

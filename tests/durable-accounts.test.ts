@@ -79,7 +79,6 @@ async function insertRows(ownerId: string, definition: string, token: string, ro
 
 beforeAll(async () => {
   db = new PGlite();
-  // Query-consumption fixture only. The real migration's dirty/cohort protocol is tested elsewhere.
   await db.exec(`create schema alfred_display;
     create table alfred_display.rows(owner_id uuid not null,definition text not null,token bigint not null,epoch bigint not null,id text not null,kind text not null,ordinal bigint not null,
       account_id text,date text,currency text,category text,direction text,status text,amount_minor bigint,search_text text not null default '',

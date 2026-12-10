@@ -78,12 +78,6 @@ import {
   unknownCategoryMessage,
 } from "@/lib/telegram/messages";
 
-/** One payment just written, read back from the write itself, never from a reply's wording. */
-/**
- * What a save wrote, for the line under the reply. A budget's receipt carries
- * `budget` (transactionId is its budget id), with the amount it had before so
- * Undo can put it back, or null when it's new.
- */
 export type SaveReceipt = { transactionId: string; item: string; amount: string; currency: string; category: string; date: string; budget?: { period: string; previous: string | null } };
 
 function budgetReceipt(budget: BudgetRecord, previous: string | null): SaveReceipt {
@@ -96,20 +90,11 @@ export function receiptsOf(saved: TransactionRecord[]): SaveReceipt[] {
   return saved.map((row) => ({ transactionId: row.transactionId, item: row.description, amount: row.amount, currency: row.currency, category: row.category, date: row.transactionDate }));
 }
 
-/** Below this many earlier payments of a kind, "usual" isn't known yet, so only a very large amount asks. */
 const USUAL_AFTER = 3;
-/** Ten times their biggest earlier payment of that kind. */
 const BIG_FACTOR = 10;
-/** A budget a hundred times their biggest month of spending. */
 const BUDGET_BIG_FACTOR = 100;
-/** With too little history to go on: a million in their currency. */
 const BIG_WITHOUT_HISTORY_MINOR = 100_000_000;
 
-/**
- * The drafts far bigger than this person usually records: over ten times their biggest earlier payment of the
- * same kind and currency, or a million or more before there's enough history. A slip like an extra zero then
- * gets a Yes/No card instead of saving on its own.
- */
 export function unusuallyBig(drafts: TransactionDraft[], saved: TransactionRecord[]): TransactionDraft[] {
   return drafts.filter((draft) => {
     const minor = toMinor(draft.amount);
@@ -119,14 +104,8 @@ export function unusuallyBig(drafts: TransactionDraft[], saved: TransactionRecor
   });
 }
 
-/** The card's question when an amount is far above their usual: the size is the thing to check. */
 const BIG_QUESTION = "That's far more than you usually record. Is the amount right?";
 
-/**
- * A budget far above what they spend: over a hundred times their biggest month of spending in that currency
- * (a budget can sensibly be well above a quiet month), or a million or more before there's enough history.
- * Like a payment, it gets a Yes/No card instead of saving.
- */
 export function unusuallyBigBudget(amount: string, currency: string, saved: TransactionRecord[]): boolean {
   const months = new Map<string, number>();
   let count = 0;
@@ -154,60 +133,36 @@ export type ActionContext = {
   updateId: number;
   chatId: number;
   confirmTransactions: "auto" | "always";
-  /** The turn is text read from a screenshot, which could carry words someone else wrote. */
   fromScreenshot?: boolean;
-  /** The picture this turn's words were read from, for the model to look at on this turn only. */
   picture?: { mime: string; base64: string } | null;
-  /** What they wrote this turn, so a vague word asks only when it's their only clue. */
   said?: string;
-  /** The browser the message came from: automated logging is set up from an iPhone. */
   userAgent?: string | null;
   pendingTtlMs: number;
   createId: () => string;
   createActionId: () => string;
   conversation?: ConversationContext | null;
-  /** Money lent out. Loan actions say they're unavailable without it. */
   loans?: LoanStore | null;
-  /** Today's exchange rates (tests pass their own); defaults to the live rates. */
   rates?: (target: string, sources: string[]) => Promise<Record<string, number> | null>;
-  /** What the person told Alfred about people. */
   people?: PeopleStore | null;
-  /** Everyone named in the person's bank texts, so "Grace" can mean Grace Oppong. */
   payeeNames?: () => Promise<string[]>;
-  /** The person's bank texts: ignoring an account, and the balances they report. */
   bank?: BankAccess | null;
-  /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
-  /** Files confirmed labels on captured payments and says what changed. Labels need the bank texts, so this is unset without them. */
-  /** Web chat: "Always for …" was on, so an answer may remember the payee. */
   rememberPayee?: boolean;
   labelPayments?: ((items: { bankMessageId: string; label: ProposedLabel }[]) => Promise<string>) | null;
-  /** Where corrections and turn traces are kept, for learning and measuring. */
   learning?: LearningLog | null;
-  /** The Accounts page's Needs attention list, sorted in chat a merchant at a time. */
   sorting?: MovementSorter | null;
-  /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
   progress?: Progress | null;
-  /** Stamps today for Milestones (a confirmed log, or "nothing to log"); the card to show, if any. */
   checkIn?: ((source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
 export type BankAccess = {
-  /** Leaves an account's texts out from now on, noting why; returns how many waiting payments from it were skipped. */
   ignoreAccount: ((account: string, note: string) => Promise<number>) | null;
   balances(): Promise<BankBalance[]>;
-  /** Bank payments still waiting for a category; they aren't in spending totals until labelled. */
   waiting?(): Promise<{ direction: "in" | "out"; amount: string; currency: string; occurredAt: string }[]>;
 };
 
-/** What an offer runs straight through, so its own rule decides whether to ask. */
 const SAVED_BY_RULE = new Set<FinanceAction["type"]>(["create_transaction", "set_budget"]);
 
-/**
- * The action a reply is really shown as: a question offering one spend, money in or budget is
- * handled as that action, with its own card, so the reply is filed under that action too and a
- * typed yes finds the card. Any other action is shown as itself.
- */
 export function shownAs(action: FinanceAction): FinanceAction {
   if (action.type !== "clarify") return action;
   const offered = offeredActions(action.offer);
@@ -224,17 +179,12 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
       return handlePreferenceManagement(action, ctx);
     case "help":
       return { kind: "text", text: helpText(ctx.profile) };
-    // Lookups are answered inside the turn; one that reaches here found nothing more to do.
     case "look_up":
       return { kind: "text", text: "I couldn't find that in your records. Can you tell me a bit more about what you're looking for?" };
     case "clarify": {
-      // A question that offers something specific carries it, so a yes does exactly that.
       const offered = offeredActions(action.offer);
       const question = safeClarification(action.question);
-      // Yes or No can't answer "this or that?", so that kind of question stays plain text.
       if (offered.length === 0 || asksEitherOr(question)) return { kind: "text", text: question };
-      // A spend, money in or a budget follows the same rule however the model put it: a spend or money in always
-      // shows its own card, a budget asks only when it always would. A question about it never decides that.
       if (shownAs(action) !== action) return handleAction(offered[0], ctx);
       return saveConfirmation(ctx, question, { type: "offer", originUpdateId: String(ctx.updateId), actions: offered });
     }
@@ -441,32 +391,23 @@ export async function executeConfirmed(
 
 type SaveContext = Pick<ActionContext, "store" | "profile" | "now" | "rates" | "createId">;
 
-/** A save as chat makes it: their categories, and their currency at today's rate. */
 async function preparedDrafts(action: Extract<FinanceAction, { type: "create_transaction" }>, ctx: Omit<SaveContext, "createId">) {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const normalized = normalizeDrafts(action.transactions, ctx.profile, today, await readCategories(ctx.store, ctx.profile.profileId));
   if (!normalized.ok) return { ok: false as const, message: normalized.message };
-  // The currency they paid in, before it's turned into theirs at today's rate.
   const stated = normalized.drafts;
   const drafts = await inOwnCurrency(stated, ctx.profile.currency, ctx.rates ?? ((target, sources) => ratesInto(target, sources)));
   if (!drafts) return { ok: false as const, message: `I couldn’t get today’s rate into ${ctx.profile.currency}, so I didn’t save that. Try again in a moment.` };
-  // Each currency has its own ceiling, so a slip like 5 billion cedis is refused here, whichever way it came in.
   const tooMuch = drafts.find((draft) => overCap(draft.amount, draft.currency));
   if (tooMuch) return { ok: false as const, message: overLimitReply(tooMuch.currency) };
   return { ok: true as const, stated, drafts, normalized };
 }
 
-/**
- * Saves a payment someone has already said yes to by tapping it, such as
- * "Log 50 on Bolt" in Activity's search: chat's own path, without a Yes/No card.
- * `sourcePrefix` makes a retried tap save once.
- */
 export async function saveConfirmedNow(
   action: Extract<FinanceAction, { type: "create_transaction" }>,
   ctx: SaveContext,
   sourcePrefix: string,
 ): Promise<{ ok: true; saved: TransactionRecord[] } | { ok: false; message: string }> {
-  // A tap can't answer "is this from last year?", so a day still to come saves nothing.
   const dated = withSaidDays(action, zonedYmd(ctx.now, ctx.profile.timezone));
   if (dated.ahead) return { ok: false, message: AHEAD_NOT_SAVED };
   const prepared = await preparedDrafts(dated.action, ctx);
@@ -481,12 +422,8 @@ async function createTransactions(
   ctx: ActionContext,
 ): Promise<Delivery> {
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
-  // "QA r16 snack on Monday" is QA r16 snack, on Monday, however it was read.
   const { action, ahead } = withSaidDays(asked, today);
   const own = await listOwn(ctx);
-  // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
-  // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
-  // A vague word ("bar 20") asks the same way when it's the only clue.
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
   const merchants = action.transactions.map((draft) => draft.transaction_type !== "expense" ? null
     : askedMerchant(draft.description, draft.category) ?? vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
@@ -500,13 +437,9 @@ async function createTransactions(
   const prepared = await preparedDrafts(filed, ctx);
   if (!prepared.ok) return { kind: "text", text: prepared.message };
   const { stated, drafts } = prepared;
-  // A day later this year hasn't happened: its card saves it dated last year, or nothing.
   if (ahead) return logCard(ctx, aheadQuestion(ahead), { type: "create_transaction", originUpdateId: String(ctx.updateId), transactions: drafts, ahead: true });
-  // Every spend and every income gets a Confirm / Cancel card, however it was said; nothing is saved before Confirm.
-  // The card names what's worth checking: the same payment already saved today, or an amount far above their usual.
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];
   const big = unusuallyBig(drafts, own);
-  // A merchant Alfred asks about ("Bolt → Transport?") is the card's question, on its own when nothing else needs checking.
   const question = unasked === -1 ? null : merchantQuestion(merchants[unasked]!);
   const plain = !big.length && stated.every((draft) => draft.currency === ctx.profile.currency && draft.date === today);
   const text = repeats.length ? confirmRepeatText(drafts, repeats) : question && plain ? question : confirmCreateText(drafts, big.length > 0, question);
@@ -519,15 +452,12 @@ async function createTransactions(
   return question && card.kind === "confirm" && !BEFORE_LOG.test(card.text) ? { ...card, buttons: anotherCategoryButtons(card.actionId) } : card;
 }
 
-/** The question shown when a new log arrives while an earlier log's card is still open. */
 const BEFORE_LOG = /Save it or drop it\?$/;
 
-/** "Tea GH₵20.00", or "Tea GH₵20.00 and Bun GH₵30.00", for the open-card question. */
 function logNames(drafts: TransactionDraft[]): string {
   return drafts.map((draft) => `${draft.description} ${formatMoneyAmount(draft.amount, draft.currency)}`).join(" and ");
 }
 
-/** The newest log card still open in this chat from an earlier turn, or the question already asking about one. */
 async function openLogCard(ctx: ActionContext): Promise<LogCardPayload | Extract<PendingPayload, { type: "before_log" }> | null> {
   const open = (await ctx.store.listPendingActions(ctx.profile.profileId))
     .filter((card) => card.userId === ctx.profile.profileId && card.chatId === String(ctx.chatId) && card.status === "pending"
@@ -543,11 +473,6 @@ async function openLogCard(ctx: ActionContext): Promise<LogCardPayload | Extract
   return null;
 }
 
-/**
- * Shows a log's card. When an earlier log's card is still open in this chat, Alfred asks about that one first
- * ("Before I log Bun GH₵30.00: the Tea GH₵20.00 card is still open. Save it or drop it?") instead of closing it;
- * the answer settles it and then shows this card. A log sent while that question is open joins this card.
- */
 async function logCard(ctx: ActionContext, text: string, payload: LogCardPayload): Promise<Delivery> {
   const open = await openLogCard(ctx);
   if (!open) return saveConfirmation(ctx, text, payload);
@@ -560,10 +485,6 @@ async function logCard(ctx: ActionContext, text: string, payload: LogCardPayload
   });
 }
 
-/**
- * Answers "Save it or drop it?" about an open log card: Save it saves that log, Drop it saves nothing from it.
- * Either way the new log's own card follows on the same reply.
- */
 export async function settleBeforeLog(
   payload: Extract<PendingPayload, { type: "before_log" }>,
   decision: "confirm" | "cancel",
@@ -586,17 +507,14 @@ async function loggedReply(
   ctx: ActionContext,
   result: { succeeded: TransactionRecord[]; failed: { description: string; message: string }[] },
 ): Promise<string> {
-  // Nothing written: say so plainly, with the reason, and offer to try again. Never a saved line.
   if (result.succeeded.length === 0) {
     const reason = result.failed[0]?.message.replace(/\s*(?:Nothing was (?:saved|changed)\.?)\s*$/i, "").trim();
     return [`I couldn't save that${reason ? `: ${reason.replace(/\.$/, "")}` : ""}. Nothing was saved. Send it again and I'll try once more.`].join("");
   }
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const lines = [formatSaved(result.succeeded, today)];
-  // Saving and investing aren't spending, so saving only those doesn't quote the month's spending.
   const spent = result.succeeded.filter(isSpending);
   if (spent.length) {
-    // Quote the month the payments went into, which isn't this month when they were back-dated.
     const months = [...new Set(spent.map((item) => item.transactionDate.slice(0, 7)))];
     const month = await monthSpendLine(ctx, months.length === 1 ? `${months[0]}-01` : today, months.length === 1 && months[0] !== today.slice(0, 7));
     if (month) lines.push("", month);
@@ -685,10 +603,6 @@ async function spendingSummary(
   );
 }
 
-/**
- * Bank payments out in the range that still wait for a category, which the
- * total leaves out, so a low figure doesn't pass for the whole story.
- */
 async function waitingNote(ctx: ActionContext, range: DateRange): Promise<string | null> {
   if (!ctx.bank?.waiting) return null;
   let waiting: Awaited<ReturnType<NonNullable<BankAccess["waiting"]>>>;
@@ -733,7 +647,6 @@ function remember(text: string, context: ConversationContext, chart?: ChatChart)
   return chart ? { kind: "text", text, context, chart } : { kind: "text", text, context };
 }
 
-/** A chart the person asked for, drawn from their books; the reply states only figures the chart shows. */
 async function showChart(action: Extract<FinanceAction, { type: "show_chart" }>, ctx: ActionContext): Promise<Delivery> {
   const measure = action.measure ?? "spending";
   const type = measure === "income" ? "income" : "expense";
@@ -748,7 +661,6 @@ async function showChart(action: Extract<FinanceAction, { type: "show_chart" }>,
   return { kind: "text", text: chartSummary(drawn.chart), chart: drawn.chart };
 }
 
-/** Spending by category in the user's main currency, for the chart beside a reply. */
 function categoryChart(rows: TransactionRecord[], currency: string): ChatChart | undefined {
   const items = totalsByCategory(rows)
     .filter((item) => item.currency === currency)
@@ -794,7 +706,6 @@ async function spokenSpend(
     });
     const earned = totalsByCurrency(income).find((item) => item.currency === currency)?.minor ?? 0;
     if (earned > 0) {
-      // Spending past what came in is said as the gap, not as a negative "left".
       return earned >= minor
         ? `${head} That leaves ${formatMinor(earned - minor, currency)} of ${formatMinor(earned, currency)}.`
         : `${head} That's ${formatMinor(minor - earned, currency)} more than the ${formatMinor(earned, currency)} that came in ${period}.`;
@@ -918,12 +829,10 @@ async function overview(
     lines.push("", fromTexts ? "Balances from your latest bank texts:" : "Account balances:", ...balances);
     lines.push("", fromTexts ? "The totals come from recorded transactions; the balances come from your bank texts." : "The totals come from recorded transactions; the balances are the ones your accounts last showed.");
   } else lines.push("", BALANCE_DISCLAIMER);
-  // The card is the answer; the lines stay with it, unshown, so Alfred can answer what they ask next.
   const chart = monthCard({ range: resolved.range, today, currency: ctx.profile.currency, income, expenses, transactions, budgets, timeZone: ctx.profile.timezone });
   return { kind: "text", text: lines.join("\n"), chart };
 }
 
-/** "• MoMo: GH₵976.98 (Fri 30 Oct, 17:58)" for each account a bank text reported a balance for. */
 async function bankBalanceLines(ctx: ActionContext): Promise<string[]> {
   const when = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ctx.profile.timezone });
   const accounts=ctx.store.getAccountBalances ? await ctx.store.getAccountBalances(ctx.profile.profileId,ctx.profile.currency) : null;
@@ -973,7 +882,6 @@ async function history(
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
   const resolved = resolveRange(action, today);
   if (!resolved.ok) return { kind: "text", text: resolved.message };
-  // "Spending" leaves out money put aside, unless a category such as Savings is named (see inRange).
   const type = action.kind === "spending" ? "expense" as const : action.kind === "income" ? "income" as const : undefined;
   const category = action.category
     ? (type !== "income" ? await resolveCategory(ctx.store, ctx.profile.profileId, action.category, "expense") : null)
@@ -1040,7 +948,6 @@ async function loansOwed(action: Extract<FinanceAction, { type: "get_loans" }>, 
   return { kind: "text", text: parts.join("\n\n") };
 }
 
-/** The full name a person goes by in the person's notes or bank texts, for a name or nickname. */
 async function knownName(name: string, ctx: ActionContext): Promise<string> {
   const notes = ctx.people ? await ctx.people.list(ctx.profile.profileId) : [];
   const payees = ctx.payeeNames ? await ctx.payeeNames() : [];
@@ -1048,11 +955,6 @@ async function knownName(name: string, ctx: ActionContext): Promise<string> {
   return findPerson(candidates, name)?.name ?? name.trim().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
 
-/**
- * A note read from a screenshot is asked about first: the picture could carry
- * text someone else wrote, and notes shape every later reply. A Yes runs it again
- * outside the screenshot, so it saves.
- */
 function askBeforeNoting(action: Extract<FinanceAction, { type: "remember_person" | "remember_about_me" }>, ctx: ActionContext): Promise<Delivery> | null {
   if (!ctx.fromScreenshot) return null;
   const note = action.note.replace(/[.!\s]+$/, "");
@@ -1099,7 +1001,6 @@ async function forgetPerson(action: Extract<FinanceAction, { type: "forget_perso
 
 async function recordLoan(action: Extract<FinanceAction, { type: "record_loan" }>, ctx: ActionContext): Promise<Delivery> {
   if (!ctx.loans) return { kind: "text", text: "I can't track loans right now." };
-  // "Debby paid me back" should land on the Deborah Alfred already knows.
   const known = findPerson(loanBalances(await ctx.loans.list(ctx.profile.profileId)), action.person);
   const person = known?.person ?? action.person.trim().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
   const today = zonedYmd(ctx.now, ctx.profile.timezone);
@@ -1124,17 +1025,11 @@ async function recordLoan(action: Extract<FinanceAction, { type: "record_loan" }
   });
 }
 
-/** Files a Needs attention group the person said yes to, then asks about the next one. */
 async function fileGroup(ctx: ActionContext, groupId: string, outcome: SortOutcome): Promise<string> {
   if (!ctx.sorting) return "I can't reach your Accounts list right now. Nothing was changed.";
   return (await fileAndAskNext(ctx.sorting, ctx.profile.profileId, null, groupId, outcome, `chat-sort-${ctx.updateId}-${groupId}`)).text;
 }
 
-/**
- * A budget the person didn't give a currency or month for is in their own
- * currency for this month. The confirmation names both, so a wrong guess is
- * one "no, December" away instead of a question before every budget.
- */
 function budgetDefaults(currency: string | null | undefined, period: string | null | undefined, ctx: ActionContext): { currency: string; period: string } {
   return { currency: currency || ctx.profile.currency, period: period || zonedYmd(ctx.now, ctx.profile.timezone).slice(0, 7) };
 }
@@ -1191,21 +1086,15 @@ async function setBudget(
 ): Promise<Delivery> {
   const { period } = budgetDefaults(null, action.period, ctx);
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
-  // A budget for a category they don't have yet: Alfred makes the category and saves the budget, like any
-  // other budget, with Undo under it. Money in never gets one.
   const asked = budgetCategory(action.category, custom);
-  // Investing isn't spending: it has a category but never a budget.
   if (!asked.ok && normalizeCategory(action.category, "expense", custom)) return { kind: "text", text: asked.message };
   if (!asked.ok && !normalizeCategory(action.category, "income", custom)) {
     return budgetWithNewCategory(action.category, action.amount, period, ctx);
   }
-  // A budget far above what they spend asks first, naming why.
   const plain = canonicalizeAmount(action.amount);
   const named = budgetCategory(action.category, custom);
   if (plain && overCap(plain, ctx.profile.currency)) return { kind: "text", text: overLimitReply(ctx.profile.currency, true) };
-  // When saves are always asked about (a repaired amount such as "5oo" sets this), a budget is too.
   const big = plain && named.ok && unusuallyBigBudget(plain, ctx.profile.currency, await listOwn(ctx));
-  // A category that already has a budget that month is never replaced without asking.
   const existing = plain && named.ok ? (await ctx.store.listBudgets(ctx.profile.profileId))
     .find((item) => item.period === period && item.category === named.name && item.currency === ctx.profile.currency) : undefined;
   if (plain && named.ok && existing) {
@@ -1219,13 +1108,11 @@ async function setBudget(
       type: "set_budget", originUpdateId: String(ctx.updateId), category: named.name, amount: plain, currency: ctx.profile.currency, period,
     });
   }
-  // Saved straight away, the same way the Budgets sheet saves; the line under the reply has Undo.
   const saved = await saveBudgetFor(ctx.store, ctx.profile, { category: action.category, amount: action.amount, period }, ctx.now, ctx.createId);
   if (!saved.ok) return { kind: "text", text: saved.message };
   return { kind: "text", text: `${budgetLine(saved.budget)}.`, receipts: [budgetReceipt(saved.budget, saved.previous)] };
 }
 
-/** A new spending category and its budget, saved together straight away. */
 async function budgetWithNewCategory(name: string, amount: string, period: string, ctx: ActionContext): Promise<Delivery> {
   if (!ctx.store.createCategory) return { kind: "text", text: "I can't create custom categories with this storage connection." };
   const userId = ctx.profile.profileId;
@@ -1399,7 +1286,6 @@ async function correctTransaction(
   if (Object.keys(changes).length === 0) {
     return { kind: "text", text: "What should I change on that transaction?" };
   }
-  // A change to the amount alone names both amounts; nothing changes until Confirm.
   const text = Object.keys(changes).length === 1 && changes.amount
     ? `Change ${target.description} from ${formatMoneyAmount(target.amount, target.currency)} to ${formatMoneyAmount(changes.amount, target.currency)}?`
     : [
@@ -1433,7 +1319,6 @@ async function deleteTransaction(
   ctx: ActionContext,
 ): Promise<Delivery> {
   const own = await listOwn(ctx);
-  // Right after removing an entry, "undo" puts it back rather than removing another.
   if (action.undo_last) {
     const removed = justRemoved(own, ctx.now);
     if (removed) {
@@ -1460,15 +1345,12 @@ async function deleteTransaction(
   );
 }
 
-/** Whether a question asks them to pick between things, which Yes or No can't answer. */
 export function asksEitherOr(question: string): boolean {
   return /\bor\b(?!\s+not\b)/i.test(question);
 }
 
-/** How long after removing an entry "undo" still means put it back. */
 const RESTORE_WINDOW_MS = 30 * 60 * 1000;
 
-/** The entry they removed last, when removing it was the newest change in the last half hour. */
 export function justRemoved(transactions: TransactionRecord[], now: Date): TransactionRecord | null {
   const removed = transactions
     .filter((item) => item.status === "deleted")
@@ -1499,7 +1381,6 @@ function describeChanges(
   return lines.join("\n");
 }
 
-/** "(paid USD 15.00)" for a payment made in another currency, kept in the note when it was converted. */
 function paidNote(notes: string): string {
   const paid = /Paid ([A-Z]{3} [\d.]+)/.exec(notes);
   return paid ? ` (paid ${paid[1]})` : "";
@@ -1511,8 +1392,6 @@ function confirmCreateText(drafts: TransactionDraft[], big = false, question: st
   drafts.forEach((draft, index) => {
     const prefix = drafts.length > 1 ? `${index + 1}. ` : "";
     lines.push(
-      // A payment with no name of its own is named after its category: say it once, not "Misc · Misc".
-      // Which way the money went comes first, so a slip between money in and money out is seen before the yes.
       [`${prefix}${draft.transactionType === "income" ? "Money in" : isPutAside({ type: draft.transactionType, category: draft.category }) ? "Put aside" : "Spent"}: ${formatMoneyAmount(draft.amount, draft.currency)}${paidNote(draft.notes)}`, draft.category,
         ...(draft.description.trim().toLowerCase() === draft.category.trim().toLowerCase() ? [] : [draft.description]), formatDisplayDate(draft.date)].join(" · "),
     );
@@ -1520,7 +1399,6 @@ function confirmCreateText(drafts: TransactionDraft[], big = false, question: st
   return lines.join("\n");
 }
 
-/** Saved payments each draft repeats: same day, type, amount, currency and description. */
 export function alreadySaved(drafts: TransactionDraft[], saved: TransactionRecord[]): TransactionRecord[] {
   const same = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase();
   const found = new Map<string, TransactionRecord>();
@@ -1565,7 +1443,6 @@ export async function saveConfirmation(
       createdAt: ctx.now.toISOString(),
     });
   }
-  // The new card takes the place of the older ones in this chat. A retried turn reuses its card and closes them again.
   await closeReplacedCards(ctx.store, userId, String(ctx.chatId));
   return { kind: "confirm", text, actionId };
 }

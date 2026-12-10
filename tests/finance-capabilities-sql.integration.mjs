@@ -1,4 +1,3 @@
-/** Synthetic PostgreSQL only: node --import tsx tests/finance-capabilities-sql.integration.mjs */
 import assert from 'node:assert/strict';
 import { readFile,readdir } from 'node:fs/promises';
 import { ACCOUNT_RULES_READY_SQL,PORTABILITY_READY_SQL,ACCOUNT_RULE_SCHEMA_TOKEN,PORTABILITY_SCHEMA_TOKEN } from '../lib/supabase/finance-capabilities.ts';
@@ -105,7 +104,6 @@ try{
  } finally {await db.exec('rollback');}
  equal(await ready(),{rules:true,portability:true},'runtime FK fence failure leaves the reviewed schema available after rollback');
 
- // Production RPC serialization must return native-only counts, not only the accounting core.
  const owner='00000000-0000-4000-8000-000000000001',id='synthetic-native-receipt',archiveId='a'.repeat(64),at='2026-11-02T12:00:00.000Z';
  await rows('insert into auth.users(id) values($1::uuid)',[owner]);
  const before={ownerId:owner,revision:0,accounts:[],movements:[],snapshots:[],transfers:[],settlements:[],audit:[]};

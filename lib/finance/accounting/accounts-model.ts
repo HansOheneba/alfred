@@ -22,12 +22,10 @@ export type AccountsModelManifest = {
   counts: { movements: number; snapshots: number; transfers: number; settlements: number };
   attentionCounts: ReturnType<typeof attentionSummary>;
   attentionGroups: AccountsReadAttentionGroup[];
-  /** First two eligible entries in full source order, independent of activity filters. */
   nextReviewIds: string[];
   linkedLoans: AccountsModelLinkedLoan[];
   linkedLoanDates: Record<string, string>;
   settlementIssues: string[];
-  /** The selected display currency is added when assembling a response. */
   facets: { currencies: string[]; categories: string[] };
   audit: Omit<AccountingAudit, "before" | "actionFingerprint">[];
 };
@@ -39,7 +37,6 @@ export type AccountsModelSettlementPayload = { summary: Omit<AccountsReadSettlem
 export type AccountsModelReturnPayload = { movementId: string; reference: MovementReference; principalMinor: number };
 export type AccountsModelEvidencePayload = AccountsReadEvidence;
 
-/** Reconciliation is precomputed once; currency selection performs only the original cash aggregation. */
 export function balanceForCurrency(accountFacts: readonly AccountBalanceRow[], currency: string): ReturnType<typeof accountBalances> {
   if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) throw new AccountingError("Currency must be a three-letter uppercase code.");
   const included = accountFacts.filter(row => row.account.includeInCash && row.account.currency === currency);
@@ -51,7 +48,6 @@ export function balanceForCurrency(accountFacts: readonly AccountBalanceRow[], c
     knownSubtotalMinor, count: included.length, missingCount, excludedCount: accountFacts.length - included.length };
 }
 
-/** Build from one complete source-coherent result. These rows are display facts, never a replacement AccountingState. */
 export function buildAccountsModel(result: AccountingResult): { manifest: AccountsModelManifest; rows: DurableModelRow[] } {
   const { state } = result;
   const accountFacts = accountBalanceFacts(state);
@@ -132,6 +128,5 @@ export function buildAccountsModel(result: AccountingResult): { manifest: Accoun
     facets: { currencies: [...new Set([...state.accounts.map(account => account.currency), ...state.movements.map(movement => movement.currency)])].sort(),
       categories: [...new Set([...state.movements.map(movement => movement.category), ...reportRows.map(report => report.category)])].filter(Boolean).sort() },
     audit: state.audit.slice(-50).map(({ id, requestId, action, at, revision }) => ({ id, requestId, action, at, revision })) };
-  // Do not expose references through which a display consumer could mutate the authoritative input.
   return structuredClone({ manifest, rows });
 }

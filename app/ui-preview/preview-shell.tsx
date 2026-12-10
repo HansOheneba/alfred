@@ -15,7 +15,6 @@ const ALL_PREVIEW_NAV: { section: Section; href: string; label: string; icon: Re
   { section: "settings", href: "/ui-preview/settings", label: "Settings", icon: <><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></> },
 ];
 
-/** Accounts stays out of the preview nav while the area is hidden. */
 export const PREVIEW_NAV = ALL_PREVIEW_NAV.filter((item) => item.section !== "accounts" || accountsAreaOn());
 
 export function PreviewIcon({ children, className = "" }: { children: ReactNode; className?: string }) {

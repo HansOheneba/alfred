@@ -2,8 +2,6 @@ import type { LedgerRow } from "@/lib/finance/analytics";
 
 import { previewLedger } from "./fixture";
 
-/** Artificial occurrence metadata for UI review only. These values are not
- * createdAt values and must never be copied into a real account or database. */
 export const PREVIEW_TIME_ZONE = "Africa/Accra";
 
 function syntheticTime(row: LedgerRow) {
@@ -18,7 +16,6 @@ export const previewTransactionTimes: Readonly<Record<string, string>> = Object.
   previewLedger.rows.map((row) => [row.id, syntheticTime(row)]),
 );
 
-/** Unknown real/date-only rows do not acquire a fabricated occurrence time. */
 export function previewOccurrenceFor(row: LedgerRow & { occurredAt?: string | null }): string | null {
   const occurrence = row.occurredAt ?? previewTransactionTimes[row.id.replace(/^accounting(?:-fee)?:/, "")];
   return occurrence?.slice(0, 10) === row.date ? occurrence : null;

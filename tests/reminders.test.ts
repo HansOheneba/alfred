@@ -10,7 +10,6 @@ import { dueCheckin, slotClock, type CheckinOwner } from "@/lib/reminders/checki
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 
-// Synthetic people only. Accra is on UTC all year, so local times read as UTC.
 const owner = (change: Partial<CheckinOwner> = {}): CheckinOwner => ({
   ownerId: "owner",
   name: "Ama",
@@ -44,7 +43,6 @@ describe("which check-in is due", () => {
   });
 
   it("uses their own clock", () => {
-    // 13:05 UTC is 8:05 in New York in November.
     expect(dueCheckin(owner({ timezone: "America/New_York" }), at("13:05"))).toMatchObject({ slot: "morning", localDate: "2026-11-29" });
     expect(dueCheckin(owner({ timezone: "Not/AZone" }), at("08:05"))).toBeNull();
   });
@@ -112,7 +110,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     expect(push).toHaveBeenCalledOnce();
     expect(push.mock.calls[0][2]).toBe("Morning, Ama! Anything to log from last night?");
 
-    // Still unanswered later on: nothing more comes.
     for (const time of ["08:16", "08:31", "09:02", "10:00"]) expect(await deliverCheckins({ settings, now: at(time), senders: senders() })).toEqual({ sent: 0 });
     expect(await sends()).toEqual([{ channel: "push" }, { channel: "telegram" }]);
     expect(push).toHaveBeenCalledOnce();
@@ -128,7 +125,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
   it("stops once they log something after the check-in", async () => {
     await deliverCheckins({ settings, now: at("08:05"), senders: senders() });
     expect(await pendingCheckin(settings, OWNER, at("08:10"))).toEqual({ slot: "morning", name: "Morning check-in", time: "8:00 AM", text: "Morning, Ama! Anything to log from last night?",
-      // The full-screen check-in shows these; nothing logged yet today, and no usual spends.
       stats: { loggedToday: null, daysCheckedIn: 0, usual: [] } });
 
     await db.query(`insert into public.transactions(transaction_id,created_at,transaction_date,user_id,owner_id,type,amount,currency,category,description,status,updated_at,source_update_id)
@@ -141,7 +137,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     await db.query(`insert into public.transactions(transaction_id,created_at,transaction_date,user_id,owner_id,type,amount,currency,category,description,status,updated_at,source_update_id)
       values(gen_random_uuid(),'2026-11-29T07:30:00Z','2026-11-29',$1::text,$1::uuid,'expense',12,'GHS','Food','Bread','active','2026-11-29T07:30:00Z','synthetic')`, [OWNER]);
     expect(await checkinAnswered(settings, { ownerId: OWNER, localDate: "2026-11-29", slot: "morning", slotMinute: 480, timezone: "Africa/Accra" })).toBe(false);
-    // Each check-in stands alone: spending logged in the morning doesn't answer the evening.
     expect(await checkinAnswered(settings, { ownerId: OWNER, localDate: "2026-11-29", slot: "evening", slotMinute: 1140, timezone: "Africa/Accra" })).toBe(false);
   });
 
@@ -160,7 +155,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     await nothingToLog(settings, OWNER, at("08:10"));
     expect(await deliverCheckins({ settings, now: at("08:31"), senders: senders() })).toEqual({ sent: 0 });
     expect(await pendingCheckin(settings, OWNER, at("08:31"))).toBeNull();
-    // The 1 PM check-in still comes.
     expect(await deliverCheckins({ settings, now: at("13:02"), senders: senders() })).toEqual({ sent: 2 });
     expect(await pendingCheckin(settings, OWNER, at("13:05"))).toMatchObject({ slot: "commute" });
   });
@@ -173,7 +167,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     expect(await deliverCheckins({ settings, now: at("13:02"), senders: senders() })).toEqual({ sent: 0 });
     expect(await deliverCheckins({ settings, now: at("19:01"), senders: senders() })).toEqual({ sent: 0 });
     expect(await pendingCheckin(settings, OWNER, at("19:05"))).toBeNull();
-    // Tomorrow morning's comes as usual.
     const tomorrow = new Date(at("08:02").getTime() + 24 * 60 * 60 * 1000);
     expect(await deliverCheckins({ settings, now: tomorrow, senders: senders() })).toEqual({ sent: 2 });
   });
@@ -185,7 +178,6 @@ describe("delivering check-ins on an ephemeral synthetic PostgreSQL", () => {
     expect(await sends()).toEqual([]);
     expect((await db.query("select 1 from public.push_subscriptions where owner_id=$1::uuid", [OWNER])).rows).toHaveLength(0);
 
-    // Without the device, only Telegram is left, and it works this time.
     expect(await deliverCheckins({ settings, now: at("08:08"), senders: senders() })).toEqual({ sent: 1 });
     expect(await sends()).toEqual([{ channel: "telegram" }]);
   });

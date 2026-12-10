@@ -5,9 +5,7 @@ export const PRIVATE_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Op
 export function portabilityFailure(error: unknown) {
   if (error instanceof PortabilityUnavailable) return Response.json({ ok: false, text: error.message }, { status: 503, headers: PRIVATE_HEADERS });
   if (error instanceof AccountingError) return Response.json({ ok: false, text: error.message, code: error.code }, { status: error.code === "ownership" ? 403 : error.code === "not_found" ? 404 : ["stale", "conflict"].includes(error.code) ? 409 : 400, headers: PRIVATE_HEADERS });
-  // Archive failures contain no user record values, only validation context.
   if (error instanceof Error && (error.name === "PortabilityError" || error.name === "ArchiveError" || error.message.startsWith("Invalid finance archive:"))) return Response.json({ ok: false, text: error.message }, { status: 400, headers: PRIVATE_HEADERS });
-  // The database may have committed before its response was interrupted.
   return Response.json({ ok: false, text: "The result could not be confirmed. Check Previous imports before trying again. Retrying the same import will not add duplicates." }, { status: 500, headers: PRIVATE_HEADERS });
 }
 export function requireSameOrigin(request: Request): Response | null {

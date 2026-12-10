@@ -34,7 +34,6 @@ const record = (type: "expense" | "income", amount: string, category: string, de
     userId: OWNER, type, amount, currency: "GHS", category, description, paymentMethod: "", notes: "", status: "active", updatedAt: `${TODAY}T12:00:00.000Z`, sourceUpdateId: `t:${id}`,
   };
 };
-// Food 25, Savings 40, Investment 100 and a salary.
 const month = [record("expense", "25.00", "Food", "Lunch"), record("expense", "40.00", "Savings"), record("expense", "100.00", "Investment"), record("income", "2000.00", "Salary")];
 const EXPECTED: Record<Show, string[]> = { expense: ["Food"], aside: ["Investment", "Savings"], income: ["Salary"], transfer: [], all: ["Food", "Investment", "Salary", "Savings"] };
 const SHOWS = Object.keys(EXPECTED) as Show[];

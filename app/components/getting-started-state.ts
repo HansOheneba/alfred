@@ -1,6 +1,5 @@
 import type { Ledger } from "@/lib/web/ledger";
 
-/** UI readiness only. Unknown storage or a quiet period does not prove an account is new. */
 export function getGettingStartedState(ledger: Ledger, options?: { hasTransaction: boolean }) {
   const hasAccount = (ledger.accounting?.balances.accounts.length ?? 0) > 0;
   const hasTransaction = options?.hasTransaction ?? ledger.rows.length > 0;

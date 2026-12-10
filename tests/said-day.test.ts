@@ -9,7 +9,6 @@ import { simpleLog } from "@/lib/finance/simple-log";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { harness, profile, runUpdate, textUpdate } from "./helpers";
 
-// Thursday 3 Dec 2026, mid-afternoon in Accra.
 const NOW = new Date("2026-12-03T15:00:00.000Z");
 const CHAT: InterpretedAction = { type: "chat", message: "Okay." } as InterpretedAction;
 
@@ -32,7 +31,6 @@ function setup(interpreted: InterpretedAction = CHAT) {
   return { say, decide, saved, interpret };
 }
 
-/** Sends a spend and says yes to the card a day other than today shows. */
 async function logged(text: string) {
   const chat = setup();
   const asked = await chat.say(text);
@@ -104,7 +102,6 @@ describe("a day that hasn't come yet this year", () => {
   });
 
   it("shows the same two answers in Telegram", async () => {
-    // 11 Oct 2026: 5 Dec is still to come.
     const { deps, store, telegram } = harness();
     await runUpdate(textUpdate(1, 42, "spent 26 on QA r16 snack on 5 Dec"), deps);
     expect(telegram.sent[0]?.text).toBe("5 Dec hasn't come yet. Is this from last year?");

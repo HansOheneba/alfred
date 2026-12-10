@@ -3,12 +3,10 @@ import type { StudioSettings, UserProfile } from "@/lib/config";
 import { createSupabasePeopleStore } from "@/lib/people/store";
 import { query } from "@/lib/supabase/connection";
 
-/** Someone Alfred knows: what the person said about them, and how their payments get filed. */
 export type KnownPerson = {
   personKey: string;
   name: string;
   note: string;
-  /** "Food · Office snacks", or "their share of Utilities"; empty when Alfred hasn't learned one. */
   filing: string;
 };
 

@@ -137,7 +137,6 @@ describe("owner-stamped private Chat history and payment choices", () => {
     const response = await GET(new Request("https://fictional.example/api/chat?part=history"));
     expect(await response.json()).toMatchObject({ ok: true, part: "history", messages: [{ id: message.id }] });
     expect(mocks.history).toHaveBeenCalledExactlyOnceWith(ownerId, 80);
-    // The profile is read once, for a budget suggestion that may have just been earned; nothing else is repeated.
     expect(mocks.paymentEntry).not.toHaveBeenCalled(); expect(mocks.profile).toHaveBeenCalledExactlyOnceWith(ownerId); expect(mocks.choices).not.toHaveBeenCalled();
   });
 

@@ -8,7 +8,6 @@ import { TEAM_THEMES, type TeamTheme } from "@/lib/backoffice/theme";
 import type { ActionResult } from "../actions";
 import { chooseTeamTheme, useTeamTheme } from "../team-root";
 
-/** An email and Send invite: lets them in at once and sends the invite email. */
 export function InviteSomeone({ invite }: { invite: (email: string) => Promise<ActionResult> }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +39,6 @@ export function InviteSomeone({ invite }: { invite: (email: string) => Promise<A
 
 const THEME_LABEL: Record<TeamTheme, string> = { light: "Light", dark: "Dark", system: "System" };
 
-/** Light, Dark or System for the back office only. */
 export function ThemeSwitch({ saved }: { saved: TeamTheme }) {
   const theme = useTeamTheme(saved);
   return (

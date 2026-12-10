@@ -12,7 +12,6 @@ type State =
   | { kind: "error"; text: string }
   | { kind: "joined"; email: string };
 
-/** The email field with "Join the beta". Shows the error, sending and done states from the design. */
 export function WaitlistForm({ id }: { id?: string }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<State>({ kind: "empty" });
@@ -45,7 +44,6 @@ export function WaitlistForm({ id }: { id?: string }) {
     }
   }
 
-  // New or already waiting, the page says the same, so it can't be used to check who is on the list.
   if (state.kind === "joined") {
     return (
       <div id={id} className="beta-done is-joined" role="status">

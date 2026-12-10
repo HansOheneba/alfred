@@ -32,7 +32,6 @@ export function groupAttention(rows: CashMovement[]): { key: string; rows: CashM
   for (const row of rows) { const key = attentionGroupKey(row); groups.set(key, [...(groups.get(key) ?? []), row]); }
   return [...groups].map(([key, items]) => ({ key, rows: items }));
 }
-/** Group consecutive days without changing an amount-sorted or paginated order. */
 export function movementDayGroups(rows: CashMovement[]): [string, CashMovement[]][] {
   const groups: [string, CashMovement[]][] = [];
   for (const row of rows) { const previous = groups.at(-1); if (previous?.[0] === row.date) previous[1].push(row); else groups.push([row.date, [row]]); }

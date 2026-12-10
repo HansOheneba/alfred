@@ -32,7 +32,6 @@ import { timeBounds } from "@/lib/reminders/slot-range";
 
 type Screen = "profile" | "email" | "password" | "currency" | "categories" | "notifications" | "start-screen" | "appearance" | "account" | "delete" | "close-account" | "feedback" | "automated-logging" | "unlink" | "turn-off" | "whats-new";
 
-/** The currencies listed before any search; any other is a search away. */
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES", "ZAR", "CAD"];
 
 const APPEARANCES: { value: AppearanceChoice; label: string }[] = [{ value: "system", label: "Match my phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
@@ -43,19 +42,14 @@ const HOMES: { value: HomeScreen; label: string }[] = [{ value: "chat", label: "
 
 export function SettingsScreen({ initial, email: initialEmail, hasPassword: initialHasPassword, budgetAlerts: initialBudgetAlerts = true, newsEmails: initialNewsEmails = true, milestones: initialMilestones = true, home: initialHome, start, previewDevice, automatedLogging = null }: {
   initial: AccountSettings;
-  /** iPhone only: where the Send to Alfred shortcut stands. Null hides the row. */
   automatedLogging?: AutomatedLogging | null;
-  /** For the design preview: whether this device's notifications show as on, instead of asking the browser. */
   previewDevice?: boolean;
   email: string;
   hasPassword: boolean;
   budgetAlerts?: boolean;
-  /** The team's news by email; off from Settings or the email's own stop link. */
   newsEmails?: boolean;
-  /** The weekly goal and badges on Home and in chat. */
   milestones?: boolean;
   home: HomeScreen;
-  /** For the design preview: open on one of the inner screens. */
   start?: Screen;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -73,7 +67,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
   const [nameFirst, setNameFirst] = useState(false);
   const [logging, setLogging] = useState(automatedLogging);
 
-  /** Saves the whole settings row with a change, the way the server expects it. */
   const save = async (change: Partial<AccountSettings>): Promise<string> => {
     const response = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...settings, ...change }) }).catch(() => null);
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; settings?: AccountSettings } | null;
@@ -84,7 +77,6 @@ export function SettingsScreen({ initial, email: initialEmail, hasPassword: init
     return response?.status === 400 && reply?.text ? reply.text : "Couldn’t save";
   };
 
-  /** Saves a switch straight away and puts it back if the save fails. */
   const flip = async (key: "budgetAlerts" | "newsEmails" | "milestones", next: boolean, set: (on: boolean) => void) => {
     set(next);
     setAlertsError("");
@@ -211,12 +203,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A row's icon: plain, in the secondary text colour. */
 function Glyph({ children }: { children: ReactNode }) {
   return <span className="glyph" aria-hidden="true">{children}</span>;
 }
 
-/** The Notifications row's status: whether this device can get anything at all, once that's known. */
 export function notificationsStatus(device: Pick<DeviceNotifications, "on" | "checked">): string | undefined {
   return device.checked ? (device.on ? "On" : "Off") : undefined;
 }
@@ -245,7 +235,6 @@ function Row({ icon, own, label, value, onClick, href, download }: {
   );
 }
 
-/** Phones go back with the arrow on the left; on the web the page is a dialog that closes with the cross on the right. */
 function Top({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="top start">
@@ -256,7 +245,6 @@ function Top({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
-/** "28 Nov", or "28 Nov 2025" in another year. */
 const postDate = (postedAt: string, now: Date) => {
   const at = new Date(postedAt);
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
@@ -274,7 +262,6 @@ function WhatsNewUpdate({ update }: { update: Update }) {
   );
 }
 
-/** The newest post leads as a purple card: its first update is the heading, the rest sit under it. Older posts follow on a dated timeline. */
 export function WhatsNewPosts({ posts, now }: { posts: readonly WhatsNewPost[]; now: Date }) {
   const [latest, ...older] = posts;
   const [lead, ...rest] = latest.updates;
@@ -301,7 +288,6 @@ export function WhatsNewPosts({ posts, now }: { posts: readonly WhatsNewPost[]; 
   );
 }
 
-/** "What's new" (Figma "What's new · Dark/Light"). */
 export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { onBack: () => void; request?: typeof fetch; now?: Date }) {
   const [posts, setPosts] = useState<WhatsNewPost[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -325,7 +311,6 @@ export function WhatsNewPage({ onBack, request = fetch, now = new Date() }: { on
   );
 }
 
-/** Asks once before something that can't simply be taken back. `onConfirm` returns what went wrong, or "" once it's done. */
 function Confirm({ title, icon, text, action, onBack, onConfirm }: {
   title: string;
   icon: ReactNode;
@@ -359,14 +344,12 @@ function Confirm({ title, icon, text, action, onBack, onConfirm }: {
   );
 }
 
-/** One call to Alfred's API: `problem` is "" when it worked, else what to say. */
 async function callApi(url: string, method: string, failed: string): Promise<{ problem: string; body: Record<string, unknown> | null }> {
   const response = await fetch(url, { method }).catch(() => null);
   const body = (await response?.json().catch(() => null)) as ({ ok?: boolean; text?: string } & Record<string, unknown>) | null;
   return response?.ok && body?.ok ? { problem: "", body } : { problem: typeof body?.text === "string" && body.text ? body.text : failed, body: null };
 }
 
-/** "Delete my data": asks once, then clears everything they logged and starts them fresh ("Web / Settings · Delete my data · Confirm"). */
 function DeleteDataPage({ onBack }: { onBack: () => void }) {
   return (
     <Confirm
@@ -377,8 +360,6 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       onConfirm={async () => {
         const { problem } = await callApi("/api/account/data", "DELETE", "Your data could not be deleted. Nothing was changed, so try again.");
-        // A full load, so every page is fresh and nothing deleted shows from before. A soft push followed by a
-        // refresh could reload Settings instead and leave this page stuck spinning.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
         if (!problem) window.location.assign("/dashboard");
         return problem;
@@ -387,7 +368,6 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** "Account": out of the way at the end of Settings, the two things that can't be taken back. */
 function AccountPage({ onBack, onDelete, onClose }: { onBack: () => void; onDelete: () => void; onClose: () => void }) {
   return (
     <Page label="Account" onEscape={onBack}>
@@ -417,7 +397,6 @@ function CloseAccountPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** "Automated logging" (Figma "Mobile / Automated logging"): where the Send to Alfred shortcut stands, and the ways to fix or stop it. */
 export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBack, onUnlink, onTurnOff }: {
   logging: AutomatedLogging;
   timeZone: string;
@@ -428,7 +407,6 @@ export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBa
 }) {
   const [error, setError] = useState("");
   const [linking, setLinking] = useState(false);
-  // A new key and the Link to my account address that hands it to the shortcut, as in setup.
   const linkAgain = async () => {
     setError("");
     setLinking(true);
@@ -487,7 +465,6 @@ export function AutomatedLoggingPage({ logging, timeZone, now = new Date(), onBa
   );
 }
 
-/** A plain row with no icon: a link or button with a chevron, or a red action without one. */
 function Line({ own, label, href, onClick, danger = false, disabled = false }: { own?: SettingsIconName; label: string; href?: string; onClick?: () => void; danger?: boolean; disabled?: boolean }) {
   const inner = (
     <>
@@ -543,7 +520,6 @@ const FEEDBACK_FAILED = "That didn’t go through. Try again.";
 
 type Shot = { id: number; blob: Blob; url: string };
 
-/** "Help and feedback": what happened, what it's about and up to three screenshots ("Mobile / Help and feedback" frames). */
 export function FeedbackPage({ onBack, request = fetch }: { onBack: () => void; request?: typeof fetch }) {
   const [kind, setKind] = useState<FeedbackKind | null>(null);
   const [body, setBody] = useState("");
@@ -688,7 +664,6 @@ function Problem({ text }: { text: string }) {
 
 function ProfilePage({ name: savedName, focusName = false, email, hasPassword, onBack, onSave, onEmail, onPassword }: {
   name: string;
-  /** Opened from "Add your name": the cursor starts in the name field. */
   focusName?: boolean;
   email: string;
   hasPassword: boolean;
@@ -742,7 +717,6 @@ function ProfilePage({ name: savedName, focusName = false, email, hasPassword, o
 
 function EmailPage({ current, onBack, onChanged }: { current: string; onBack: () => void; onChanged: (email: string) => void }) {
   const [email, setEmail] = useState("");
-  // The new email a code was sent for, and whose inbox it went to: the current one first, then the new one.
   const [sentTo, setSentTo] = useState("");
   const [step, setStep] = useState<"current" | "new">("current");
   const [code, setCode] = useState("");
@@ -820,7 +794,6 @@ function EmailPage({ current, onBack, onChanged }: { current: string; onBack: ()
   );
 }
 
-/** One box per code digit over one input, so typing, pasting and the phone's code suggestion all just work. */
 export function CodeBoxes({ value, onChange, labelledBy }: { value: string; onChange: (value: string) => void; labelledBy: string }) {
   return (
     <div className="code">
@@ -842,7 +815,6 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [shown, setShown] = useState({ first: false, second: false });
-  // Signed in a while ago, the server first sends a code to their inbox.
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -861,7 +833,6 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
         setNeedsCode(true);
         setCode("");
       } else if (response.ok && reply?.ok) {
-        // The session still carries the old details until it refreshes.
         await createSupabaseBrowserClient().auth.refreshSession().catch(() => undefined);
         onSaved();
       } else setError(reply?.text ?? "Couldn’t save");
@@ -891,7 +862,6 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
   );
 }
 
-/** What a new password needs, shown under the field from the start and ticked off as it's met. */
 export const PASSWORD_RULES: { text: string; met: (password: string) => boolean }[] = [
   { text: "At least 8 characters", met: (password) => password.length >= 8 },
 ];
@@ -920,7 +890,6 @@ function Secret({ label, value, shown, onChange, onShow, autoFocus, rules }: { l
   );
 }
 
-/** Currency: the usual few with their flags, and a search across every currency, as in onboarding. */
 function CurrencyPage({ value, onBack, onPick }: { value: string; onBack: () => void; onPick: (value: string) => Promise<string> }) {
   const [picked, setPicked] = useState(value);
   const [search, setSearch] = useState("");
@@ -958,10 +927,6 @@ function CurrencyPage({ value, onBack, onPick }: { value: string; onBack: () => 
   );
 }
 
-/**
- * The categories someone made themselves (or Alfred made for them), each removable. Removing one
- * asks where its payments go: Misc by default, or another category, which is how two are merged.
- */
 export function CategoriesPage({ onBack, request = fetch }: { onBack: () => void; request?: typeof fetch }) {
   const custom = useCustomCategories();
   const refresh = useRefreshCategories();
@@ -1117,18 +1082,11 @@ const CHECK_INS = [
   { key: "evening", slot: "evening", label: "Evening", enabled: "eveningEnabled", time: "eveningTime", icon: "moon-stars" },
 ] as const;
 
-/** "19:00" as "7:00 PM". */
 function clock(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
 }
 
-/**
- * "Notifications": one switch for whether this device can get anything, then
- * how often check-ins come and when, and budget alerts. With the device
- * switch off nothing can reach them, so the rest is greyed out and nothing
- * below shows as on.
- */
 export function NotificationsPage({ device, settings, budgetAlerts, newsEmails = true, milestones = true, alertsError, onBack, onBudgetAlerts, onNewsEmails = () => {}, onMilestones = () => {}, onSave }: {
   device: DeviceNotifications;
   settings: AccountSettings;
@@ -1146,7 +1104,6 @@ export function NotificationsPage({ device, settings, budgetAlerts, newsEmails =
   const [error, setError] = useState("");
   const off = !device.on;
 
-  /** Each change saves straight away and goes back if the save fails. */
   const change = async (next: typeof times) => {
     const before = times;
     setTimes(next);
@@ -1163,7 +1120,6 @@ export function NotificationsPage({ device, settings, budgetAlerts, newsEmails =
     const on = flagsFor(next);
     void change({ ...times, morningEnabled: on.morning, commuteEnabled: on.commute, eveningEnabled: on.evening });
   };
-  // Once a day is whichever check-in is on, so its name and icon follow the time picked for it.
   const active = CHECK_INS.filter((item) => times[item.enabled]);
   const pickTime = (item: (typeof CHECK_INS)[number], value: string) => void change(pickCheckinTime(times, item.slot, value));
 

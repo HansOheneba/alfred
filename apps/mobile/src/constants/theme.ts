@@ -1,7 +1,3 @@
-/**
- * Alfred's colours, copied from the web app's tokens in app/theme.css.
- * Light is the default; dark follows the phone's setting.
- */
 export const Colors = {
   light: {
     bg: '#ffffff',

@@ -1,11 +1,5 @@
-/** What the chat route streams: steps while Alfred works, then the reply. */
 export const TURN_STREAM = "application/x-ndjson";
 
-/**
- * Reads a chat reply, passing each live step on as it arrives. A plain JSON
- * reply (an older server, or an error before streaming began) reads the same
- * way, so the caller handles one shape.
- */
 export async function readTurnResponse<T>(response: Response, onStep: (text: string) => void): Promise<{ ok: boolean; payload: T }> {
   if (!response.body || !response.headers.get("content-type")?.includes(TURN_STREAM)) {
     return { ok: response.ok, payload: (await response.json()) as T };
@@ -33,7 +27,6 @@ export async function readTurnResponse<T>(response: Response, onStep: (text: str
   throw new Error("The reply ended before it arrived.");
 }
 
-/** How many words of a reply to show after `elapsed` ms: quick, and never longer than about a second and a half. */
 export function revealedWords(total: number, elapsed: number): number {
   if (total <= 0) return 0;
   const perWord = Math.min(28, Math.max(9, 1400 / total));

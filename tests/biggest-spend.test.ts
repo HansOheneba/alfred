@@ -14,7 +14,6 @@ const row = (id: number, date: string, amount: string, category: string, descrip
   userId: "42", type: "expense", amount, currency: "GHS", category, description, paymentMethod: "", notes: "", status: "active", updatedAt: `${date}T12:00:00.000Z`, sourceUpdateId: `t:${id}`,
 });
 
-/** Asks the way the chat does, with a model that can't be read, so only an answer from the books gets through. */
 async function ask(text: string) {
   const store = new MemoryFinanceStore();
   for (const item of [

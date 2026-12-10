@@ -48,7 +48,6 @@ describe("sorting the Needs attention list", () => {
     const [group] = await sorter.groups(OWNER);
     expect((await sorter.file(OWNER, group, { status: "confirmed", category: "Transport" }, "request-1")).map((item) => item.description)).toEqual(["NETFLIX"]);
     expect(sorter.state.revision).toBe(1);
-    // Read before that change, so filing it again is refused rather than applied to newer books.
     await expect(sorter.file(OWNER, group, { status: "excluded" }, "request-2")).rejects.toThrow(/changed/);
     expect(sorter.state.movements.filter((row) => row.description === "Wallet withdrawal").every((row) => row.status === "confirmed" && row.category === "Transport")).toBe(true);
     expect(await sorter.groups("someone-else")).toEqual([]);

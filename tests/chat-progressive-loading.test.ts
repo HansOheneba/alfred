@@ -157,7 +157,6 @@ describe("progressive owner-bound Chat opening", () => {
     const html = renderToStaticMarkup(createElement(ChatPanel, { ownerId, name: "Sample", initialMessages: [], initialPaymentTarget: bank, initialPaymentEntry: { state: "unavailable" }, loadInitialThread: true, financialsEmpty: null, initialQuestion: "yes" }));
     expect(html).toContain("Try again"); expect(html).not.toContain("Ask something else");
     expect(html).not.toContain("Opening this payment");
-    // A payment that can't be opened leaves an ordinary conversation: what they type is sent as a new message.
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Send"/);
   });
 });

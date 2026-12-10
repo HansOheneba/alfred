@@ -1,4 +1,3 @@
-/* Milestones in chat, from "13 · Milestones" in Figma: the week card and the goal card. */
 .alfred-milestone{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 18px 20px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(180deg,var(--accent-soft) 0%,var(--surface) 55%);box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);color:var(--ink);text-align:center}
 .alfred-milestone h3{margin:4px 0 0;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 .alfred-milestone p{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
@@ -9,7 +8,6 @@
 .alfred-milestone-chip.muted{background:var(--surface-2);color:var(--muted)}
 .alfred-milestone-chip.muted .i{color:var(--faint)}
 
-/* Monday to Sunday; the days checked in are stamped, the latest one named in purple. */
 .alfred-milestone-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-self:stretch;margin:0;padding:0;list-style:none}
 .alfred-milestone-days li{display:flex;flex-direction:column;align-items:center;gap:6px}
 .alfred-milestone-days .stamp{display:grid;place-items:center;width:34px;height:34px;border-radius:999px;background:var(--surface-2);color:var(--accent-ink);font-size:16px;box-sizing:border-box}
@@ -17,7 +15,6 @@
 .alfred-milestone-days .day{min-height:16px;font-size:12px;line-height:16px;font-weight:500;color:var(--faint)}
 .alfred-milestone-days .latest .day{color:var(--accent);font-weight:600}
 
-/* The goal: a medal with a soft glow and sparks, then three ticked pips. */
 .alfred-milestone.goal{padding:24px 18px 20px}
 .alfred-milestone-medal{position:relative;display:grid;place-items:center;width:112px;height:96px;margin-bottom:4px}
 .alfred-milestone-medal .glow{position:absolute;inset:6px 14px;border-radius:999px;background:var(--accent-soft)}
@@ -28,7 +25,6 @@
 .alfred-milestone-pips{display:flex;gap:4px;margin:8px 0 0;padding:0;list-style:none}
 .alfred-milestone-pips li{display:grid;place-items:center;width:18px;height:18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:11px}
 
-/* Motion, once, as the card arrives. */
 .alfred-milestone.fresh{animation:ms-card-in .4s var(--ease-out,cubic-bezier(.2,.8,.2,1)) both}
 .alfred-milestone.week.fresh .latest .stamp{animation:ms-pop .45s cubic-bezier(.34,1.56,.64,1) .7s both}
 .alfred-milestone.week.fresh .latest .day,.alfred-milestone.week.fresh h3,.alfred-milestone.week.fresh p{animation:ms-rise .32s var(--ease-out,ease-out) both}

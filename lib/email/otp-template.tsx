@@ -7,10 +7,8 @@ export { ALFRED_EMAIL_AVATAR_URL };
 
 export const OTP_EMAIL_SUBJECT = "Your Alfred sign-in code";
 
-/** The code leads the subject, so it shows in the notification and phones offer to fill it in. */
 export const otpSubject = (code: string) => `${code} is your Alfred sign-in code`;
 
-/** "1 hour" reads as "the next hour"; "10 minutes" as "the next 10 minutes". */
 export function otpExpiryLine(expiryLabel: string): string {
   return `Works for the next ${expiryLabel.replace(/^1 /, "")}.`;
 }
@@ -25,13 +23,6 @@ export function otpPlainText(code: string, expiryLabel: string): string {
   return ["Your sign-in code", "", code, "", otpExpiryLine(expiryLabel), "", OTP_SMALL_PRINT, "", "Alfred"].join("\n");
 }
 
-/**
- * The code is one unbroken run of digits, not a box per digit, so a tap or
- * double-click selects all of it and Gmail and Apple Mail recognise it and
- * offer their own Copy code. Emails can't run a copy button of their own.
- * White on purple, like the heading: Gmail's dark mode turned purple digits on
- * a pale panel into pale on pale.
- */
 function CodePanel({ code }: { code: string }) {
   return (
     <table width="100%" border={0} cellPadding={0} cellSpacing={0} role="presentation">

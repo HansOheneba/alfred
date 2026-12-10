@@ -9,8 +9,6 @@ import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { handleSearchLog } from "@/lib/web/search-log";
 import { profile } from "./helpers";
 
-// "bar 30" was filed under Food and "bar 20" got "Nothing was saved": a word with no clear category
-// should ask once, like Bolt, and remember the answer.
 const NOW = new Date("2026-12-02T16:30:00.000Z");
 
 const item = (amount: string, category: string, description: string, currency = "GHS", date: string | null = null) =>
@@ -33,7 +31,6 @@ function setup(model: (text: string) => Promise<InterpretedAction> = async () =>
   const client = () => `6f0a3c2e-6262-4262-8262-${String(++sent).padStart(12, "0")}`;
   const say = (text: string) => handleProfileTurn(profile(42), { text, clientId: client() }, deps);
   const tap = (choice: string) => handleProfileTurn(profile(42), { choice, clientId: client() }, deps);
-  // Every log shows a Save this? card; nothing is saved until Confirm.
   const confirm = (reply: { actionId?: string }) => {
     expect(reply.actionId).toBeTruthy();
     return handleProfileTurn(profile(42), { decision: "confirm", actionId: reply.actionId!, clientId: client() }, deps);

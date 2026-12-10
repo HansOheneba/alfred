@@ -10,9 +10,7 @@ import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
 type Filter = ReturnType<typeof shortcutFilter>;
 const committed = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) as Filter;
 
-/** The Shortcut's steps, in order, on the patterns it was built with. */
 function onThePhone(filter: Filter, text: string): { send: "ping" } | { send: "text"; text: string } | { send: "nothing" } {
-  // An empty Text still "has any value" in Shortcuts, so the shortcut looks for a character.
   if (!/\S/.test(text)) return { send: "ping" };
   if (new RegExp(filter.credential, "i").test(text)) return { send: "nothing" };
   if (!new RegExp(filter.payment, "i").test(text)) return { send: "nothing" };
@@ -33,7 +31,6 @@ describe("the Shortcut's filter", () => {
   it.each(SMS_FILTER_TEXTS)("$label leaves the phone only when it is a payment", ({ text, phrase }) => {
     const sent = onThePhone(committed, text);
     if (!phrase) return expect(sent).toEqual({ send: "nothing" });
-    // What the phone sends is exactly what the server keeps.
     const kept = screenSmsText(text);
     expect(kept.kind).toBe("payment");
     expect(sent).toEqual({ send: "text", text: kept.kind === "payment" ? kept.text : "" });
@@ -44,7 +41,6 @@ describe("the Shortcut's filter", () => {
     expect(onThePhone(committed, " \n")).toEqual({ send: "ping" });
   });
 
-  // iOS Shortcuts runs these patterns with ICU (NSRegularExpression), as macOS does.
   it.runIf(process.platform === "darwin")("behaves the same in the ICU engine the phone uses", () => {
     const script = `ObjC.import("Foundation");
       function run(argv) {
@@ -111,7 +107,6 @@ describe("the built Shortcut", () => {
     expect(params.find((item) => item.WFReplaceTextFind === committed.mask.pattern)).toMatchObject({ WFReplaceTextReplace: committed.mask.replacement, WFReplaceTextRegularExpression: true });
     const [link, skippedCode, skippedOther, text, ping] = params.filter((item) => "WFURL" in item);
     for (const post of [link, skippedCode, skippedOther, text, ping]) expect(post.WFURL).toBe("https://alfred-staging.designtechie.com/api/ingest/sms");
-    // A text kept on the phone: only why goes to Alfred, never the text.
     expect(headers(skippedCode)).toMatch(/x-alfred-skipped.*"string":"credential"/);
     expect(headers(skippedOther)).toMatch(/x-alfred-skipped.*"string":"not_payment"/);
     for (const skipped of [skippedCode, skippedOther]) {

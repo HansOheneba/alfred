@@ -8,7 +8,6 @@ export const INSERT_MODEL_CALL = `insert into public.model_calls
 
 const whole = (value: number) => Math.max(0, Math.round(Number.isFinite(value) ? value : 0));
 
-/** Saves one Claude call to model_calls. */
 export function modelCallRecorder(settings: SupabaseSettings): ModelMeter["record"] {
   return async (call: ModelCall) => {
     await query(settings, INSERT_MODEL_CALL, [
@@ -19,7 +18,6 @@ export function modelCallRecorder(settings: SupabaseSettings): ModelMeter["recor
   };
 }
 
-/** A meter for one person's calls of one kind, or none when there is no database to record to. */
 export function modelMeter(settings: SupabaseSettings | null | undefined, ownerId: string | null, purpose: ModelPurpose): ModelMeter | undefined {
   return settings ? { ownerId, purpose, record: modelCallRecorder(settings) } : undefined;
 }

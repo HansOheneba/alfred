@@ -8,7 +8,6 @@ import type { FinanceStore } from "@/lib/finance/store";
 import type { NotebookStore } from "@/lib/notebook/store";
 import type { PeopleStore } from "@/lib/people/store";
 
-/** What the lookups read. Every read is scoped to the one person asking. */
 export type LookupDeps = {
   store: FinanceStore;
   bank?: BankStore | null;
@@ -17,7 +16,6 @@ export type LookupDeps = {
   people?: PeopleStore | null;
 };
 
-/** At most this many records per lookup reach the model; totals still cover every match. */
 const SHOWN = 15;
 
 const STATUS: Record<string, string> = {
@@ -29,7 +27,6 @@ const STATUS: Record<string, string> = {
 const words = (value: string | null | undefined) => (value ?? "").toLowerCase().trim();
 const inRange = (day: string, query: LookupQuery) => (!query.from || day >= query.from) && (!query.to || day <= query.to);
 
-/** Runs the model's lookups for one person and describes the results in plain lines. */
 export function createLookup(deps: LookupDeps, profile: UserProfile) {
   const owner = profile.profileId;
   return async (queries: LookupQuery[]): Promise<{ query: string; lines: string[] }[]> =>
@@ -48,7 +45,6 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
           && search.words.every((word) => `${row.description} ${row.category} ${row.notes}`.toLowerCase().includes(word)))
         .sort((left, right) => right.transactionDate.localeCompare(left.transactionDate));
       const totals = new Map<string, number>();
-      // Money put aside is money out, but it isn't spending, so it gets its own total.
       const kind = (row: (typeof rows)[number]) => row.type === "income" ? "income" : isSpending(row) ? "expense" : "set aside";
       for (const row of rows) totals.set(`${kind(row)}|${row.currency}`, (totals.get(`${kind(row)}|${row.currency}`) ?? 0) + toMinor(row.amount));
       return [
@@ -78,18 +74,12 @@ export function createLookup(deps: LookupDeps, profile: UserProfile) {
   }
 }
 
-/** Words that say which way money went, not what it was: "received" finds money in, whatever its label. */
 const MONEY_IN = /^(?:received|receive|income|incomes|earned|earnings|paid me|money in|came in|inflows?)$/;
 const MONEY_OUT = /^(?:spent|spend|spending|expenses?|paid|bought|money out|went out|outflows?)$/;
 const FILLER = new Set(["money", "the", "a", "an", "for", "from", "on", "at", "in", "to", "of", "my", "i", "me", "and"]);
-/** Names of the money itself ("the 1 cedi refund"): they say how much, never what it was. */
 const CURRENCY = /^(?:cedis?|gh|ghs|ghc|ghana|pesewas?)$/;
 const AMOUNT = /^\d+(?:\.\d{1,2})?$/;
 
-/**
- * A lookup's text as what a row must match: the words in its description, category or notes, any amount
- * as its amount, and "received" or "spent" as which way money went.
- */
 export function searchOf(text: string): { type: "income" | "expense" | null; words: string[]; amounts: number[] } {
   let type: "income" | "expense" | null = null;
   const amounts: number[] = [];

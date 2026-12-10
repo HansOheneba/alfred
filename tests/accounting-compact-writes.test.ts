@@ -22,7 +22,6 @@ const stateReads: { sql: string; bytes: number }[] = [];
 async function legacyAbi() {
   return (await db.query("select oid::regprocedure::text as signature,pg_get_functiondef(oid) as definition,proowner,proacl::text from pg_proc where oid in ('public.alfred_accounting_document_valid(jsonb,uuid)'::regprocedure,'public.alfred_accounting_source_version(uuid)'::regprocedure,'public.alfred_write_accounting_state(uuid,bigint,text,text,text,jsonb)'::regprocedure) order by oid::regprocedure::text")).rows;
 }
-/** The saved record with each Undo copy put back from public.accounting_undo. */
 async function stored(ownerId = OWNER): Promise<AccountingState> {
   return (await db.query<{ state: AccountingState }>(`select jsonb_set(state,'{audit}',coalesce((select jsonb_agg(case when u.before is null then e else jsonb_set(e,'{before}',u.before) end order by p)
     from jsonb_array_elements(state->'audit') with ordinality a(e,p) left join accounting_undo u on u.owner_id=s.owner_id and u.revision=(e->>'revision')::bigint),'[]'::jsonb)) as state
@@ -30,7 +29,6 @@ async function stored(ownerId = OWNER): Promise<AccountingState> {
 }
 async function record(ownerId = OWNER): Promise<AccountingState> { return (await db.query<{ state: AccountingState }>("select state from accounting_states where owner_id=$1::uuid", [ownerId])).rows[0].state; }
 async function undoCopy(revision: number) { return (await db.query<{ before: AccountingState["audit"][number]["before"] }>("select before from accounting_undo where owner_id=$1::uuid and revision=$2::bigint", [OWNER, revision])).rows[0]?.before; }
-/** The record keeps every entry with an empty copy; the newest full copy is in public.accounting_undo. */
 async function expectSaved(expected: AccountingState) {
   expect(await record()).toEqual(browserAccountingState(expected));
   expect(await undoCopy(expected.audit.at(-1)!.revision)).toEqual(expected.audit.at(-1)!.before);
@@ -242,7 +240,6 @@ describe("compact transport rollout and uncertain responses", () => {
     await expect(saveAccountingAction(settings, OWNER, action)).rejects.toMatchObject({ sqlState: "08006" });
     expect((await stored()).revision).toBe(before.revision + 1); expect(await events()).toBe(1);
     expect(transport.query.mock.calls.filter(([, sql]) => sql.startsWith("select public.alfred_write_accounting_state_compact("))).toHaveLength(1);
-    // A separate explicit retry can observe the permanent receipt; the failed call itself never retries.
     transport.query.mockClear(); const recovered = await saveAccountingAction(settings, OWNER, action);
     expect(recovered.state.audit.at(-1)?.requestId).toBe(action.requestId); expect(await events()).toBe(1);
     expect(transport.query.mock.calls.some(([, sql]) => sql.startsWith("select public.alfred_write_accounting_state_compact("))).toBe(false);

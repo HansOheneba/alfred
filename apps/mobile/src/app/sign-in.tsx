@@ -16,13 +16,6 @@ type Step = 'email' | 'code' | 'password';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Sign in the way the web app does: an emailed code (Alfred's own /api/auth/otp
- * sends it, Supabase checks it) or a password. New accounts start on the web,
- * where the invite list lives.
- */
-// The fields hold their own text and React only reads it (no `value` prop): writing the
-// text back on every keystroke loses characters when they arrive quickly.
 export default function SignInScreen() {
   const palette = usePalette();
   const [step, setStep] = useState<Step>('email');
@@ -31,7 +24,6 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Each code sent gets fresh, empty boxes.
   const [codeRound, setCodeRound] = useState(0);
   const [notice, setNotice] = useState('');
   const secondField = useRef<ComponentRef<typeof TextInput>>(null);

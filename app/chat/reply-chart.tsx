@@ -8,7 +8,6 @@ import { categoryColor } from "@/app/components/ui";
 import type { ChatChart } from "@/lib/accounts/messages";
 import { money as formatMoney } from "@/app/components/money-format";
 
-/** The chart beside a reply: one Alfred drew on request, or the small one attached to spending and insight replies. */
 export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?: (text: string) => void; footer?: React.ReactNode }) {
   if (chart.kind === "chart") return <DrawnChartView chart={chart} onAsk={onAsk} footer={footer} />;
   if (chart.kind === "month") return <MonthCardView card={chart} onAsk={onAsk} />;
@@ -38,7 +37,6 @@ export function ReplyChart({ chart, onAsk, footer }: { chart: ChatChart; onAsk?:
               {items.map((item, index) => (
                 <Cell key={item.label} fill={categoryColor(index)} />
               ))}
-              {/* Drawn at once with the amount at the end of each bar, so it reads without hovering (phones can't hover) and never shows an empty card. */}
               <LabelList dataKey="minor" position="right" offset={8} formatter={(minor) => formatMoney(Number(minor), chart.currency)} style={{ fill: "var(--ink)", fontSize: 12, fontWeight: 500, fontVariantNumeric: "tabular-nums" }} />
             </Bar>
           </BarChart>

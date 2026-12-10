@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import "./auth-screen.css";
 
-/** The frame around sign in: Alfred's name in the corner on the web, Alfred above the form, the form centred. */
 export function AuthScreen({ children, verify = false }: { children: ReactNode; verify?: boolean }) {
   return (
     <main className={`auth-screen${verify ? " is-verify" : ""}`}>

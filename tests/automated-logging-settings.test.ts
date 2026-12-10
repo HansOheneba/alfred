@@ -28,7 +28,6 @@ import { lastTextLabel, type AutomatedLogging } from "@/lib/bank/automated-loggi
 import { loadAutomatedLogging } from "@/lib/bank/automated-logging-store";
 import { newIngestToken } from "@/lib/bank/store";
 
-// Synthetic configuration and rows; every database call goes to an in-memory PostgreSQL.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000a1";
 
@@ -53,14 +52,12 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
   });
   afterAll(async () => { vi.unstubAllEnvs(); await db?.close(); });
 
-  /** Alfred's "set it up again" cards in Chat, oldest first. */
   const setupOffers = async () => (await db.query<{ body: string }>("select body from public.messages where owner_id = $1::uuid and meta->'setupGuide'->>'step' = 'offer' order by created_at", [OWNER])).rows.map((row) => row.body);
   const setUp = async () => {
     const { token, hash } = newIngestToken();
     await db.query("insert into public.ingest_tokens (owner_id, token_hash) values ($1::uuid, $2)", [OWNER, hash]);
     return token;
   };
-  // "Link to my account": the shortcut's first call with the key.
   const link = (token: string) => ingest(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "x-alfred-link": "1" }, body: "" }));
   const shortcutText = (createdAt: string, channel = "shortcut") => db.query(
     `insert into public.bank_messages (owner_id, source, channel, text_hash, direction, kind, amount, occurred_at, status, raw, created_at)
@@ -90,7 +87,6 @@ describe("Automated logging status, unlink and turn off on an ephemeral PostgreS
     const send = (body: string) => ingest(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "text/plain" }, body }));
     expect((await send("")).status).toBe(400);
     expect(await loadAutomatedLogging(settings, OWNER)).toMatchObject({ status: "on", lastText: null, problem: "no_text" });
-    // after() is mocked away, so the route's bookkeeping is done here as the route does it.
     await db.query("update public.ingest_tokens set last_text_at = now() + interval '1 second', last_text_kept = false where owner_id = $1::uuid", [OWNER]);
     const logging = await loadAutomatedLogging(settings, OWNER);
     expect(logging).toMatchObject({ status: "on" });
@@ -143,7 +139,6 @@ describe("Last text", () => {
     expect(lastTextLabel("2026-11-30T08:14:00Z", now, "Africa/Accra")).toBe("Monday, 08:14");
     expect(lastTextLabel("2026-11-20T08:14:00Z", now, "Africa/Accra")).toBe("20 Nov, 08:14");
     expect(lastTextLabel("2025-11-20T08:14:00Z", now, "Africa/Accra")).toBe("20 Nov 2025, 08:14");
-    // 23:30 in Accra is already tomorrow in Warsaw.
     expect(lastTextLabel("2026-12-03T23:30:00Z", now, "Europe/Warsaw")).toBe("Today, 00:30");
   });
 });

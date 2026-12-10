@@ -9,7 +9,6 @@ const accountChanges = z.object({
   include_in_cash: z.boolean().nullable().optional(),
 }).refine(changes => Object.values(changes).some(value => value != null), "Supply an account change.");
 
-/** These configure financial accounts, independently of the owner's sign-in profile. */
 export const accountActionSchemas = [
   z.object({ type: z.literal("get_accounts") }),
   z.object({

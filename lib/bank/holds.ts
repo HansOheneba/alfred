@@ -4,17 +4,8 @@ import { mightBeTransferSide, pairAutomationTransfers } from "./automation-trans
 import { logAutomatically, settleHeld, type IngestDeps, type IngestOutcome } from "./ingest";
 import type { BankMessage } from "./store";
 
-/**
- * How long a text that may be one side of a transfer waits, unseen, for its
- * other side. Both texts of a move usually arrive within a minute.
- */
 export const HOLD_MS = 3 * 60_000;
 
-/**
- * Settles an automation text nothing has paired: held when it may be one side
- * of a transfer, otherwise matched or filed by a payee the person told Alfred
- * to always file. Anything else waits for the person's reason, until midnight.
- */
 export async function holdOrWait(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<IngestOutcome> {
   if (mightBeTransferSide(message, await deps.bank.routes(profile.profileId))) {
     const heldUntil = new Date(deps.now.getTime() + HOLD_MS).toISOString();
@@ -24,11 +15,6 @@ export async function holdOrWait(deps: IngestDeps, profile: UserProfile, message
   return settleHeld(deps, profile, message, { merchants: false });
 }
 
-/**
- * Releases held texts whose wait is over: one that found its other side in the
- * meantime is already a transfer; one still alone is settled as if it had just
- * arrived, so it waits for a reason. Returns how many were released.
- */
 export async function releaseDueHolds(deps: IngestDeps, profile: UserProfile): Promise<number> {
   let released = 0;
   for (const held of await deps.bank.heldMessages(profile.profileId)) {
@@ -44,18 +30,10 @@ export async function releaseDueHolds(deps: IngestDeps, profile: UserProfile): P
   return released;
 }
 
-/** An automation text still waiting for its reason, not held for its other side. */
 export function waitingForReason(message: BankMessage): boolean {
   return message.channel === "shortcut" && message.kind === "payment" && message.status === "needs_label" && !message.transactionId && !message.heldUntil;
 }
 
-/**
- * At midnight in the person's own time zone, every automation text still
- * waiting from an earlier day is logged as Alfred's best guess: an entry they
- * told Alfred about, a payee they always file one way, a well-known merchant,
- * or else money in or money out. Running it again changes nothing. Returns
- * the texts it logged.
- */
 export async function logOvernight(deps: IngestDeps, profile: UserProfile): Promise<BankMessage[]> {
   const today = zonedYmd(deps.now, profile.timezone);
   const logged: BankMessage[] = [];

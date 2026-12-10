@@ -12,7 +12,6 @@ export function formatAccountTime(value: string | null) {
   return Number.isNaN(parsed.valueOf()) ? value : accountTime.format(parsed);
 }
 
-/** Display windows only; the complete source arrays remain available to accounting actions. */
 export function accountListPage<T>(rows: readonly T[], requestedPage: number) {
   const pageCount = Math.max(1, Math.ceil(rows.length / ACCOUNT_PAGE_SIZE));
   const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 0, pageCount - 1));

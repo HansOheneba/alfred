@@ -9,22 +9,14 @@ import {
 
 type State = { data: NotificationSettingsData | null; deviceId: string | null; checked: boolean };
 
-/** This device's notifications: whether anything can reach it, and the switch that changes that. */
 export type DeviceNotifications = {
-  /** This phone or browser is linked and can get notifications. */
   on: boolean;
-  /** Whether `on` is known yet. */
   checked: boolean;
   busy: boolean;
   error: string;
   toggle: () => Promise<void>;
 };
 
-/**
- * The "Notifications" switch in Settings: on links this phone or browser for
- * Alfred's notifications, off unlinks it. Permission is only asked on a tap,
- * which iPhones need, and only from Alfred on the Home Screen.
- */
 export function useDeviceNotifications(): DeviceNotifications {
   const [state, setState] = useState<State>({ data: null, deviceId: null, checked: false });
   const [busy, setBusy] = useState(false);
@@ -50,8 +42,6 @@ export function useDeviceNotifications(): DeviceNotifications {
             if (response.ok && result?.ok === true && typeof result.device?.id === "string") deviceId = result.device.id;
           }
         }
-        // A linked device means payment notifications are on. Linking can
-        // happen before push is ready, so catch up once it is.
         if (deviceId && !data.preferences.paymentPush && data.push.recoveryReady)
           await sendNotificationJson("/api/notifications", "PATCH", { paymentPush: true }, data.ownerId).catch(() => null);
         if (alive.current) setState({ data, deviceId, checked: true });
@@ -88,7 +78,7 @@ export function useDeviceNotifications(): DeviceNotifications {
 
   const turnOff = async (data: NotificationSettingsData, deviceId: string) => {
     await sendNotificationJson("/api/notifications/subscriptions", "DELETE", { id: deviceId }, data.ownerId);
-    try { await (await (await existingPushManager())?.getSubscription())?.unsubscribe(); } catch { /* The server has already stopped sending. */ }
+    try { await (await (await existingPushManager())?.getSubscription())?.unsubscribe(); } catch {}
   };
 
   const toggle = async () => {

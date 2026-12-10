@@ -23,34 +23,24 @@ import "./home.css";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "Where it went" names this many categories, then folds the rest into "Everything else". */
 const NAMED = 3;
 const RECENT = 4;
-/** The web table has room for a few more. */
 const RECENT_WEB = 6;
 const CHART_MONTHS = 6;
 
 export type HomeProps = {
   name: string;
   currency: string;
-  /** Today in the person's timezone, "YYYY-MM-DD". */
   today: string;
-  /** Income and spending for each of the last 12 months, oldest first. */
   monthly: { month: string; income: number; spent: number }[];
   monthCategories: MonthCategories;
   budgets: LedgerBudget[];
   recent: LedgerRow[];
-  /** Whether they've logged anything at all. */
   hasPayments: boolean;
-  /** The first-month checklist; Home shows it instead of the month's summary until every step is done. */
   steps?: SetupStep[];
-  /** Categories they keep an eye on with no limit this month. */
   tracked?: Tracked[];
-  /** An iPhone that hasn't linked the Send to Alfred shortcut, and hasn't said Not now to the offer. */
   loggingBanner?: boolean;
-  /** This week's goal days, streak and badges; null when they've switched Milestones off. */
   milestones?: MilestonesHome | null;
-  /** Spending on each day with any, "YYYY-MM-DD", for the bars under the month's figure. */
   dayTotals?: { date: string; spent: number; income: number }[];
 };
 
@@ -65,7 +55,6 @@ const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} $
 
 const BAR_HEIGHT = 26;
 
-/** One day of the month: money in rises above the line, money out drops below it. Each side is scaled to its own biggest day, so one payday doesn't flatten every day's spending. Days still to come stay flat. */
 function dayBars(month: string, today: string, totals: { date: string; spent: number; income: number }[]) {
   const [year, index] = month.split("-").map(Number);
   const count = new Date(Date.UTC(year, index, 0)).getUTCDate();
@@ -108,9 +97,7 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
   const monthBudgets = budgets.filter((budget) => budget.period === month && budget.currency === currency);
   const settingUp = steps.length > 0 && !setupDone(steps);
   const noSpendYet = steps.some((step) => step.key === "spent" && !step.done);
-  // Budgets nobody has spent against yet fit on one line instead of a column of empty bars.
   const watching = month === thisMonth ? tracked : [];
-  // Budgets and tracked categories nobody has spent on yet fit on one line instead of a column of empty rows.
   const budgetsReady = monthBudgets.length + watching.length > 0
     && monthBudgets.every((budget) => budget.spentMinor === 0)
     && watching.every((item) => item.spentMinor === 0 && !item.offerMinor);
@@ -225,7 +212,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
       </div>
 
 
-      {/* Nothing logged yet: the checklist leads into chat, so there's no Add transaction. */}
       {hasPayments ? (
         <div className="add-slot">
           <AddPayment />
@@ -239,7 +225,6 @@ export function HomeScreen({ name, currency, today, monthly, monthCategories, bu
 
 type Slice = { label: string; minor: number; tone: CategoryTone };
 
-/** Web: this month's spending by category beside the month before ("Web / Overview · Compared with October"). */
 function Compared({ month, currency, monthly, monthCategories, slices }: { month: string; currency: string; monthly: HomeProps["monthly"]; monthCategories: MonthCategories; slices: Slice[] }) {
   const before = shift(month, -1);
   const beforeName = MONTHS[Number(before.slice(5, 7)) - 1];
@@ -284,7 +269,6 @@ function Compared({ month, currency, monthly, monthCategories, slices }: { month
   );
 }
 
-/** Web: income beside spending for the six months up to the one shown ("Web / Overview · Last 6 months"). */
 function LastMonths({ month, currency, monthly }: { month: string; currency: string; monthly: HomeProps["monthly"] }) {
   const months = Array.from({ length: CHART_MONTHS }, (_, index) => shift(month, index - CHART_MONTHS + 1));
   const rows = months.map((value) => { const found = monthly.find((item) => item.month === value); return { month: value, income: found?.income ?? 0, spent: found?.spent ?? 0 }; });
@@ -321,7 +305,6 @@ function LastMonths({ month, currency, monthly }: { month: string; currency: str
   );
 }
 
-/** A Home card with too little history yet: what it will show, instead of an empty chart ("Web / Overview · Not enough history"). */
 function EmptyCard({ icon, title, text }: { icon: "coins" | "chart-line-up"; title: string; text: string }) {
   return (
     <div className="card empty">
@@ -332,7 +315,6 @@ function EmptyCard({ icon, title, text }: { icon: "coins" | "chart-line-up"; tit
   );
 }
 
-/** Web: recent payments as a table ("Web / Overview · Recent transactions"). */
 function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
   const categoryLook = useCategoryLook();
   return (
@@ -360,7 +342,6 @@ function RecentTable({ rows, today }: { rows: LedgerRow[]; today: string }) {
 
 const STEP_ICON = { earned: "hand-coins", spent: "receipt", budgeted: "chart-pie-slice" } as const;
 
-/** A new account's Home: three steps that tick themselves, and things to say to get going. */
 function SetUp({ name, steps, currency }: { name: string; steps: SetupStep[]; currency: string }) {
   const done = steps.filter((step) => step.done).length;
   return (
@@ -392,7 +373,6 @@ function SetUp({ name, steps, currency }: { name: string; steps: SetupStep[]; cu
   );
 }
 
-/** Before the first spend: a faded look at the card that will show where money goes. */
 function WentPreview() {
   return (
     <div className="went-preview" role="note">
@@ -402,7 +382,6 @@ function WentPreview() {
   );
 }
 
-/** Budgets with nothing spent yet, on one line. */
 function BudgetsReady({ names }: { names: string[] }) {
   return (
     <section className="card budgets-ready" aria-label="Budgets">

@@ -178,7 +178,6 @@ describe("native form compatibility", () => {
     const retained = nodes(screen.tree).find(node => node.type === "option" && node.props.hidden && node.props.value === baseline);
     expect(retained).toBeDefined();
     screen.native.form.dispatchEvent(new Event("reset"));
-    // Browser reset may happen after a microtask and otherwise choose its first real option.
     await Promise.resolve(); screen.native.value = "wallet";
     await new Promise(resolve => setTimeout(resolve, 0)); screen.render();
     expect(screen.native.value).toBe(baseline); expect(hooks.states[0]).toBe(baseline);

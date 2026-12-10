@@ -5,11 +5,6 @@ import type { TransactionType } from "@/lib/finance/types";
 
 export type CategoryStyle = { icon?: string | null; tone?: string | null };
 
-/**
- * The category name to store for a payment someone filled in themselves. A name
- * Alfred doesn't know yet becomes a new category of theirs, with the icon and
- * colour they picked, rather than being turned away.
- */
 export async function pickCategory(input: {
   store: FinanceStore;
   userId: string;

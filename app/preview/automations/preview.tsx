@@ -14,7 +14,6 @@ const sample: NotificationSettingsData = {
   devices: [],
 };
 
-/** Shared Settings layout and controls with fictional state and no account reads. */
 export function AutomationsSettingsPreview() {
   const [section, setSection] = useState<SettingsSectionId>("automations");
   useEffect(() => {

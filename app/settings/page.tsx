@@ -45,14 +45,12 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
       </AppShell>
     );
   }
-  // These shouldn't stop Settings opening: they fall back to on.
   const [budgetAlerts, newsEmails, milestones, cookieStore, { open }, automatedLogging] = await Promise.all([
     loadBudgetAlerts(database, account.userId).catch(() => true),
     loadNewsEmails(database, account.userId).catch(() => true),
     loadMilestonesOn(database, account.userId).catch(() => true),
     cookies(),
     searchParams,
-    // Automated logging is an iPhone Shortcut, so only an iPhone gets the row; it still opens if the check fails.
     headers().then(async (request) => {
       if (!showsBalanceTexts(request.get("user-agent"), bankTextsOn())) return null;
       return loadAutomatedLogging(database, account.userId).catch(() => ({ status: "not_set_up" as const }));
@@ -70,7 +68,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<{ open?
         milestones={milestones}
         home={readHome(cookieStore.get(HOME_COOKIE)?.value)}
         automatedLogging={automatedLogging}
-        // "Different time" on a check-in opens Reminders straight away; leaving Automated logging setup comes back to it.
         start={open === "notifications" ? "notifications" : open === "automated-logging" && automatedLogging ? "automated-logging" : undefined}
       />
     </AppShell>

@@ -217,8 +217,6 @@ export function createPaymentResolutionDeps(settings: SupabaseSettings): Payment
   };
 }
 
-/** Read-only exact-source confirmation for a notification entry; no archives,
- * model calls, accounting hydration or source initialization. */
 export async function loadPaymentResolutionNotice(settings: SupabaseSettings,ownerId:string,bankMessageId:string):Promise<string|null>{
   const rows=await query<{kind:string;bank_message_id:string;bank_evidence_fingerprint:string;resolved_source_fingerprint:string;original_movement_id:string|null;original_source_fingerprint:string|null;live_facts_fingerprint:string;accounting_revision:string;revision:string;movements:CashMovement[];settlement:SettlementLink|null}>(settings,`select r.kind,r.bank_message_id::text,r.bank_evidence_fingerprint,r.resolved_source_fingerprint,r.original_movement_id,r.original_source_fingerprint,r.live_facts_fingerprint,r.accounting_revision::text,s.revision::text,
     (select coalesce(jsonb_agg(m),'[]'::jsonb) from jsonb_array_elements(coalesce(s.state->'movements','[]'::jsonb)) m

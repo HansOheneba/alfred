@@ -8,7 +8,6 @@ import { money } from "@/app/components/money-format";
 import { Icon } from "@/app/onboarding/parts";
 import type { MonthCard } from "@/lib/finance/month-card";
 
-/** "How's my month looking?" as a card: what went out and came in, where it went, and each category against its budget. */
 export function MonthCardView({ card, onAsk }: { card: MonthCard; onAsk?: (text: string) => void }) {
   const shown = card.rows.reduce((sum, row) => sum + row.minor, 0);
   return (

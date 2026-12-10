@@ -12,18 +12,12 @@ import { teamGate } from "@/lib/waitlist/team-gate";
 import * as team from "@/lib/backoffice/team-action";
 import { HEADING_MAX, LINE_MAX, UPDATE_ICONS, UPDATES_MAX, updatesText } from "@/lib/whats-new";
 
-/**
- * The back office's buttons. Each one checks the team gate itself and logs who pressed it.
- * Pages bind the database (live or staging) as the first argument; it is checked again here
- * because a bound argument still arrives from the browser.
- */
 
 export type ActionResult = { ok: true; text?: string } | { ok: false; text: string };
 
 const source = z.enum(DATA_SOURCES);
 const email = z.string().trim().toLowerCase().min(3).max(320);
 const emails = z.array(email).min(1).max(500);
-/** Typed by a teammate in Settings, so it has to look like an address. */
 const typedEmail = z.string().trim().toLowerCase().max(320).pipe(z.email());
 const mark = z.custom<FeedbackMark>(isFeedbackMark);
 const id = z.string().uuid();
@@ -104,7 +98,6 @@ export async function setMonthlyLimit(from: unknown, usd: unknown): Promise<Acti
   return parsed.success ? done(team.setMonthlyLimit(...parsed.data)) : invalid;
 }
 
-/** What the team typed in New announcement, and how it goes out. Choose people needs at least one email. */
 const draft = z.discriminatedUnion("audience", [
   z.object({ audience: z.enum(["everyone", "iphone", "android"]) }),
   z.object({ audience: z.literal("person"), emails: z.array(typedEmail).min(1).max(PEOPLE_MAX) }),
@@ -115,7 +108,6 @@ export async function announce(from: unknown, value: unknown): Promise<ActionRes
   return parsed.success ? done(sendAnnouncement(...parsed.data)) : invalid;
 }
 
-/** A What's new: a title and its updates, each an icon, a heading and an optional line. It goes to everyone. */
 const whatsNew = z.object({
   title: z.string().trim().min(1).max(TITLE_MAX),
   updates: z.array(z.object({ icon: z.enum(UPDATE_ICONS), heading: z.string().trim().min(1).max(HEADING_MAX), line: z.string().trim().max(LINE_MAX) })).min(1).max(UPDATES_MAX),
@@ -129,17 +121,14 @@ export async function postWhatsNew(from: unknown, value: unknown): Promise<Actio
   return done(sendAnnouncement(where, { ...post, audience: "everyone", body: updatesText(post.updates) }));
 }
 
-/** A What's new's body is its updates as text, so it may run past an announcement's message. */
 const updatesBodyMax = 3000;
 
-/** What the preview's Email tab draws: what's typed so far, so anything may still be empty. */
 const emailDraft = z.object({
   title: z.string().max(TITLE_MAX),
   body: z.string().max(updatesBodyMax),
   updates: z.array(z.object({ icon: z.enum(UPDATE_ICONS), heading: z.string().max(HEADING_MAX), line: z.string().max(LINE_MAX) })).max(UPDATES_MAX).optional(),
 });
 
-/** The email a draft would send, drawn for the preview. Nothing is sent or logged. */
 export async function previewEmail(value: unknown): Promise<{ ok: true; html: string } | { ok: false }> {
   const parsed = emailDraft.safeParse(value);
   if (!parsed.success) return { ok: false };

@@ -25,7 +25,6 @@ const form = (editing?: Parameters<typeof PaymentForm>[0]["editing"]) => renderT
   currency: "PLN", today: "2026-12-01", used: [], methods: ["Revolut"], onClose: () => {}, onSaved: () => {}, editing,
 }));
 const options = (markup: string) => [...markup.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((match) => match[1]);
-/** The words on each button in the category picker, icons left out. */
 const chips = (markup: string) => [...(markup.match(/<div class="pick">(.*?)<\/div>/)?.[1] ?? "").matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((match) => match[1].replace(/<[^>]+>/g, ""));
 const labels = (markup: string) => [...markup.matchAll(/<(?:span|legend)>([^<]+)<\/(?:span|legend)>/g)].map((match) => match[1]);
 
@@ -60,9 +59,7 @@ describe("money in the profile currency", () => {
 
 describe("budgets are for spending", () => {
   it("refuses every income category and takes every spending one", () => {
-    // "Other" names both kinds, so it is left to spending.
     for (const name of INCOME_CATEGORIES.filter((item) => item !== "Other")) expect(budgetCategory(name, []).ok, name).toBe(false);
-    // Saving and investing are money out that isn't spending, so they're the built-ins that take no budget.
     for (const name of EXPENSE_CATEGORIES) expect(budgetCategory(name, []).ok, name).toBe(name !== "Investment" && name !== "Savings");
   });
 });

@@ -4,7 +4,6 @@ import { createLookup } from "@/lib/conversation/lookups";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { profile } from "./helpers";
 
-/** Staging on 5 Dec 2026: a GH₵1.00 refund confirmed in chat, beside two GH₵1.00 MoMo credits. */
 async function books() {
   const store = new MemoryFinanceStore();
   const owner = profile(42);

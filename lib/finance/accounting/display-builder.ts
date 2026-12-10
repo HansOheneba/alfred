@@ -3,7 +3,6 @@ import { buildAccountsModel } from "./accounts-model";
 import { buildDurableLedgerRows } from "@/lib/web/durable-ledger";
 import { ACCOUNTING_DISPLAY_DEFINITION, ACCOUNTING_DISPLAY_LIMITS, ACCOUNTING_DISPLAY_VERSION, type AccountingDisplayModel } from "./display-model";
 
-/** Build once from the complete canonical source result, never from a prior derived projection. */
 export function buildAccountingDisplayModel(result: AccountingResult): AccountingDisplayModel {
   const accounts = buildAccountsModel(result), ledgerRows = buildDurableLedgerRows(result), ledger = { rows: ledgerRows.filter(row => row.direction !== "transfer") };
   const rows = [...accounts.rows, ...ledgerRows];

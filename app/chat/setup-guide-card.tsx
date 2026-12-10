@@ -10,7 +10,6 @@ import { ANNOUNCEMENTS } from "@/lib/announcements/catalog";
 import { comeBackTo, SHORTCUT_EDITOR, shortcutsGuideFor, watchLinked } from "@/lib/onboarding/balance-texts";
 import { SETUP_CARDS, type SetupMove, type SetupStep } from "@/lib/onboarding/chat-setup";
 
-/** Moves the walkthrough on. A tap on a card that has moved on still counts: Chat then shows where it is. */
 export async function sendSetupStep(step: SetupMove, request: typeof fetch = fetch): Promise<boolean> {
   try {
     const response = await request("/api/onboarding/texts/chat-step", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step }) });
@@ -22,14 +21,11 @@ export async function sendSetupStep(step: SetupMove, request: typeof fetch = fet
 
 const noSubscription = () => () => undefined;
 
-/** The video that matches this iPhone's iOS, as the setup screen picks it. */
 function AutomationVideo() {
   const fit = useSyncExternalStore(noSubscription, () => shortcutsGuideFor(navigator.userAgent), () => "unsure" as const);
-  // An earlier card still plays when they scroll back to it.
   return <AutomationGuide fit={fit} shown />;
 }
 
-/** Each card's picture, the same as its setup screen's. */
 const PICTURES: Record<SetupStep, (live: boolean) => ReactNode> = {
   offer: () => <BalanceTextsPicture />,
   copy: () => <div className="bt-picture"><ShortcutTile /></div>,
@@ -41,7 +37,6 @@ const PICTURES: Record<SetupStep, (live: boolean) => ReactNode> = {
 
 type Moving = "open" | "busy" | "moved" | "failed";
 
-/** Saves a tap; the card's buttons stay off once it has moved on, until Chat shows the next card. */
 function useMove(onMoved?: () => void) {
   const [state, setState] = useState<Moving>("open");
   const move = async (step: SetupMove) => {
@@ -112,7 +107,6 @@ function AddActions({ onMoved }: ActionsProps) {
 function LinkActions({ onMoved }: ActionsProps) {
   const { state, waiting, move } = useMove(onMoved);
   const linked = useEffectEvent(() => void move("automation"));
-  // While this card is on screen, Alfred listens for the shortcut and moves on by itself once it checks in.
   useEffect(() => watchLinked(linked), []);
   return (
     <Buttons label={SETUP_CARDS.link.title} state={state}>
@@ -141,11 +135,6 @@ const ACTIONS: Record<SetupStep, ComponentType<ActionsProps> | null> = {
   done: null,
 };
 
-/**
- * One card of setting up automated logging in Chat, styled like the announcement card: the step count,
- * the title, Alfred's words, the setup screen's picture, then its buttons. Only the newest card (`live`)
- * has buttons. The offer shows Alfred's own words, which may start with a fix for where they got stuck.
- */
 export function SetupGuideCard({ step, text, live, onMoved }: { step: SetupStep; text: string; live: boolean; onMoved?: () => void }) {
   const card = step === "offer" ? null : SETUP_CARDS[step];
   const words = card ? (card.words ? [card.words] : []) : text.split(/\n{2,}/);

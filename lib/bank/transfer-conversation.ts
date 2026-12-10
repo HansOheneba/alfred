@@ -7,9 +7,7 @@ import type { TransferChatContext, TransferConversationDeps } from "./own-transf
 type AccountChoice = TransferChatContext["accounts"][number];
 type TransferWords = { kind: "yes" | "own" | "no" } | { kind: "accounts"; from: string; to: string };
 
-/** Deliberately narrow: a model never chooses the owner or an account ID. */
 export function transferWords(text: string): TransferWords | null {
-  // "Oh no, this was a transfer between my accounts": the opener carries no meaning of its own.
   const said = text.normalize("NFKC").trim().replace(/[.!]+$/g, "").trim().replace(/^(?:oh\s+no|oops|wait|actually|hmm)[,!\s]+/i, "");
   if (/^(?:no|nope|not mine|(?:that|it|this)(?:['’]s|\s+(?:is|was))\s+not\s+(?:my\s+)?(?:own\s+money|own[- ]account\s+transfer)|no[,\s]+(?:it|that|this)\s+was\s+(?:a\s+)?(?:gift|salary|refund|loan|payment))$/i.test(said)) return { kind: "no" };
   if (!said || said.length > 280 || /[\n;?]|\b(?:not|never|isn['’]t|wasn['’]t|didn['’]t|refund|loan|salary|gift|reversal|reverse|except|but|maybe|perhaps)\b/i.test(said)) return null;
@@ -25,7 +23,6 @@ function accountText(value: string): string {
   return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\b(?:my|own|the|account|wallet)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/** Label/provider aliases are useful only when they resolve to one saved account. */
 export function namedTransferAccount(text: string, accounts: AccountChoice[]): string | null {
   const wanted = accountText(text);
   if (!wanted) return null;
@@ -78,8 +75,6 @@ function validContext(context: TransferChatContext, ownerId: string, bankMessage
   } catch { return false; }
 }
 
-/** A bare yes can answer only a saved, exact current proposal, never a newly
- * discovered candidate after an earlier generic purpose question. */
 async function proposedQuestionWasShown(messages: MessageLog | null | undefined, ownerId: string, context: TransferChatContext, excludeClientId?: string, unpair = false): Promise<boolean> {
   const intent = unpair ? transferUnpairIntent(context) : transferQuestionIntent(context);
   if (!messages || !intent) return false;

@@ -2,7 +2,6 @@ import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 import { readUpdates, type Update } from "@/lib/whats-new";
 
-/** Every What's new the team has posted, newest first, for the What's new page in Settings. */
 export type WhatsNewPost = { id: string; updates: Update[]; postedAt: string };
 
 export const WHATS_NEW = `select id::text, updates, created_at from public.team_announcements

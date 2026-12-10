@@ -4,7 +4,6 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 
-// Optional isolated test tool; never loads application config, a connection URL or live records.
 const pgliteModule = process.env.ALFRED_PGLITE_MODULE ?? resolve("node_modules/@electric-sql/pglite/dist/index.js");
 if (process.env.ALFRED_PGLITE_MODULE && !existsSync(pgliteModule)) throw new Error("ALFRED_PGLITE_MODULE must point to an installed PGlite ES module.");
 interface EmbeddedDatabase {
@@ -88,7 +87,6 @@ describe.skipIf(!existsSync(pgliteModule))("accounting SQL on an ephemeral synth
 
   it("guards compare-and-swap when two callers submit the same revision", async () => {
     const version = await sourceVersion();
-    // PGlite queues one connection: this verifies CAS results, not multi-session lock scheduling.
     const results = await Promise.all([
       write(nextState(OWNER, 1, "request-a", "fingerprint-a"), 0, version),
       write(nextState(OWNER, 1, "request-b", "fingerprint-b"), 0, version),

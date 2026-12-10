@@ -8,7 +8,6 @@ import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
-/** How long the review page's "Undo" can reverse the last batch, matching "undo" in chat. */
 const UNDO_WINDOW_MS = 30 * 60_000;
 
 const reviewBody = z.discriminatedUnion("action", [
@@ -24,10 +23,6 @@ const reviewBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("undo") }),
 ]);
 
-/**
- * Labels several held bank payments at once from the review page, or undoes
- * the last batch. Labels from here and from chat share one undo.
- */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
@@ -72,7 +67,6 @@ export async function POST(request: Request): Promise<Response> {
     const changes: LabelChange[] = [];
     const problems: string[] = [];
     for (const messageId of body.messageIds) {
-      // Remembering a payee files their other waiting payments too.
       if (changes.some((change) => change.messageId === messageId)) continue;
       const result = await applyLabel(deps, owner.profile, messageId, label, { learn: body.remember });
       if (result.ok) changes.push(...result.changes);

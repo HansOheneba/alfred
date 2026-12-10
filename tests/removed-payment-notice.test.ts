@@ -1,4 +1,3 @@
-// A payment message the server took back leaves an open Chat on the next read.
 import { describe, expect, it } from "vitest";
 
 import { mergeThread, withoutRemovedNotices, type ThreadMessage } from "@/lib/accounts/thread";

@@ -10,7 +10,6 @@ import { fail, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { automationHealth, type HealthSignals } from "@/lib/bank/automation-health";
 
-/** Whether the person's current key has reached Alfred from their phone, as "Link to my account" does, and how the automation is doing. */
 export async function GET(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
@@ -18,7 +17,6 @@ export async function GET(): Promise<Response> {
   try {
     const rows = await query<{ linked: boolean; rejected_at: Date | string | null; rejected_reason: string | null; last_used_at: Date | string | null; last_empty_at: Date | string | null; last_text_at: Date | string | null }>(
       owner.settings.supabase,
-      // A turned-away attempt only counts while it's newer than the last time the phone got through.
       `select last_used_at is not null as linked,
          case when last_rejected_at > coalesce(last_used_at, '-infinity') then last_rejected_at end as rejected_at,
          case when last_rejected_at > coalesce(last_used_at, '-infinity') then last_rejected_reason end as rejected_reason,
@@ -37,10 +35,6 @@ export async function GET(): Promise<Response> {
   }
 }
 
-/**
- * Creates (or replaces) the person's forwarding key. The key is shown once and only its hash is kept.
- * `paste` is what the person pastes once when Shortcuts adds Send to Alfred; `link` runs it to confirm the link.
- */
 export async function POST(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
@@ -48,9 +42,7 @@ export async function POST(): Promise<Response> {
   try {
     const { token, hash } = newIngestToken();
     const account = shortcutAccount(owner.profile.profileId);
-    // The key it replaces keeps working, so a shortcut already on the phone isn't cut off.
     await replaceIngestKey(owner.settings.supabase, owner.profile.profileId, hash, account);
-    // What the shortcut asks for on import; the person pastes it there.
     const paste = linkPayload({ key: token, pass: stagingPass(process.env, owner.settings.supabase.projectRef), account });
     return Response.json({ ok: true, token, paste, link: shortcutLinkUrl() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
@@ -59,7 +51,6 @@ export async function POST(): Promise<Response> {
   }
 }
 
-/** Turns off message forwarding until a new key is created. */
 export async function DELETE(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
@@ -67,7 +58,6 @@ export async function DELETE(): Promise<Response> {
   try {
     const removed = await query(owner.settings.supabase, "delete from public.ingest_tokens where owner_id = $1::uuid returning owner_id", [owner.profile.profileId]);
     await forgetEarlierKeys(owner.settings.supabase, owner.profile.profileId);
-    // Alfred offers the setup again in Chat; turning off stands even if that card can't be saved.
     if (removed.length) await offerSetupAgain(createSupabaseMessageLog(owner.settings.supabase), owner.profile.profileId, "off", new Date()).catch((error) => logError("setup_offer_after_turn_off", error));
     return Response.json({ ok: true });
   } catch (error) {

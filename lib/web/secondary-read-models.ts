@@ -38,7 +38,6 @@ export async function loadChatContext(profile: UserProfile, settings: StudioSett
   return buildChatContext(ledger);
 }
 
-/** All saved months retain authoritative projected spending; transaction history stays server-side. */
 export async function loadSettingsBudgets(profile: UserProfile, settings: StudioSettings): Promise<SettingsBudgets> {
   const ownerId = profile.profileId;
   if(durableDisplayEnabled()){
@@ -51,13 +50,11 @@ export async function loadSettingsBudgets(profile: UserProfile, settings: Studio
   return { today: zonedYmd(new Date(), profile.timezone), currency: profile.currency, budgets: budgets.map(item => ({ budgetId: item.budgetId, period: item.period, category: item.category, amount: item.amount, currency: item.currency, ...budgetMath(item, transactions, profile.timezone) })).sort((a, b) => b.period.localeCompare(a.period) || a.category.localeCompare(b.category)) };
 }
 
-/** Goals do not require transactions, balances, loans, bills or accounting hydration. */
 export async function loadSettingsGoals(profile: UserProfile, settings: StudioSettings): Promise<SettingsGoals> {
   const goals = await createSupabaseFinanceStore(settings.supabase).listSavingsGoals(profile.profileId);
   return { currency: profile.currency, goals: goals.filter(item => item.status !== "deleted").map(item => ({ goalId: item.goalId, name: item.name, targetAmount: item.targetAmount, currentAmount: item.currentAmount, currency: item.currency, targetDate: item.targetDate, status: item.status === "completed" ? "completed" : "active" })) };
 }
 
-/** Preserve the existing waiting-item selection and canonical review filter without unrelated finance reads. */
 export async function loadSettingsBank(profile: UserProfile, settings: StudioSettings): Promise<SettingsBank> {
   const ownerId = profile.profileId;
   if(durableDisplayEnabled()){

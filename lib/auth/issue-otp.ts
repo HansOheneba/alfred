@@ -16,7 +16,6 @@ type IssuedOtp = {
 type OtpFailure = {
   ok: false;
   text: string;
-  /** Sign-in for an email with no account. The route answers as if a code went, so nobody can check who uses Alfred. */
   noAccount?: true;
 };
 

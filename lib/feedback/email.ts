@@ -2,12 +2,6 @@ import { sendResendEmail, type EmailAttachment, type EmailContent, type ResendCo
 import { renderFeedbackEmail } from "@/lib/email/feedback-template";
 import type { FeedbackKind } from "@/lib/feedback/send";
 
-/**
- * Each piece of feedback is also emailed to the team, with its screenshots
- * attached, so nobody has to go looking in the database. The addresses come
- * from FEEDBACK_EMAIL_TO (one, or several split by commas); with none set,
- * feedback is only saved.
- */
 
 const ADDRESS = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/;
 
@@ -70,7 +64,6 @@ export async function buildFeedbackEmail(feedback: FeedbackEmail): Promise<Email
   };
 }
 
-/** Sends the email; a failure is reported back, never thrown, because the feedback is already saved. */
 export async function emailFeedback(config: ResendConfig, to: string[], feedback: FeedbackEmail, fetchImpl: typeof fetch = fetch) {
   return sendResendEmail(config, { to, replyTo: feedback.email ?? undefined, ...(await buildFeedbackEmail(feedback)) }, fetchImpl);
 }

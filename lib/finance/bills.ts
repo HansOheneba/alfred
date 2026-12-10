@@ -12,7 +12,6 @@ export type BillRecord = {
   ownerId: string;
   name: string;
   nextDate: string;
-  /** Expected amount in canonical "123.45" format, or null when the amount varies. */
   amount: string | null;
   currency: string;
   cadence: BillCadence;
@@ -55,9 +54,7 @@ export type BillWriteResult = "applied" | "already_applied" | "stale" | "missing
 
 export interface BillStore {
   list(ownerId: string): Promise<BillRecord[]>;
-  /** Strict reads are required for chat: an unavailable store must never look like an empty list. */
   strictList?(ownerId: string): Promise<BillRecord[]>;
-  /** Owner-scoped atomic compare-and-write for reviewed conversational changes. */
   applyConfirmed?(ownerId: string, operation: ConfirmedBillOperation): Promise<BillWriteResult>;
   save(ownerId: string, bill: NewBill): Promise<BillRecord>;
   setActive(ownerId: string, id: string, active: boolean): Promise<void>;
@@ -101,7 +98,6 @@ const SELECT_BILL = `id::text, owner_id::text, name, next_date::text, amount::te
   to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
   to_char(updated_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at`;
 
-/** Normalize formatting while retaining PostgreSQL's microsecond version precision. */
 function timestampKey(value: string): string {
   const fraction = value.match(/\.(\d+)(?:Z|[+-])/i)?.[1] ?? "";
   return `${new Date(value).toISOString().slice(0,19)}.${fraction.padEnd(6,"0")}Z`;
@@ -124,7 +120,6 @@ export function createSupabaseBillStore(settings: SupabaseSettings): BillStore {
   const strictList = async (ownerId: string) => (await query<BillRow>(settings,
     `select ${SELECT_BILL} from public.bills where owner_id=$1::uuid order by active desc,next_date asc,name asc`, [ownerId])).map(fromRow);
   return {
-    // Existing screens retain their previous graceful fallback; chat explicitly uses strictList.
     async list(ownerId) { return strictList(ownerId).catch(() => []); },
     strictList,
     async applyConfirmed(ownerId, operation) {

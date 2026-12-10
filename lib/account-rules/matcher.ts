@@ -3,7 +3,6 @@ import { normalizeRuleText, transferProvider, type AccountRuleState } from "./ty
 
 export type RuleMatch = { category: string | null; ruleId: string | null; conflict: boolean };
 
-/** Priority is explicit. Equal-priority conflicting categories fail closed instead of depending on array order. */
 export function matchAccountRule(movement: CashMovement, state: AccountRuleState): RuleMatch {
   if (movement.ownerId !== state.ownerId || !movement.accountId || movement.sourceMissing || movement.direction === "internal") return { category: null, ruleId: null, conflict: false };
   const at = Date.parse(movement.occurredAt ?? `${movement.date}T00:00:00Z`);
@@ -19,13 +18,11 @@ export function matchAccountRule(movement: CashMovement, state: AccountRuleState
   return { category: chosen[0].category, ruleId: chosen[0].id, conflict: false };
 }
 
-/** Bind only using a user-confirmed provider + explicit account suffix + currency tuple. */
 export function bindMovementAccount(movement: CashMovement, accounting: AccountingState, rules: AccountRuleState): string | null {
   if (movement.ownerId !== rules.ownerId || movement.accountId || movement.sourceMissing) return movement.accountId;
   if (movement.sourceKind === "transaction") return namedAccount(movement, accounting);
   if (!movement.sourceText || !movement.sourceLabel) return movement.accountId;
   const suffixes = new Set([...movement.sourceText.matchAll(/\b(?:A\/C|Acct|Account)(?:\s*(?:No\.?|Number|ending(?: in)?))?\s*[:.#]?\s*[X*x•.\s-]*(\d{3,})\b/gi)].map((match) => match[1].slice(-4)));
-  // Texts naming multiple different accounts cannot establish a unique source identity.
   if (suffixes.size !== 1) return null;
   const suffix = [...suffixes][0];
   const accountIds = new Set(rules.bindings.filter((binding) => binding.active && binding.accountSuffix === suffix && binding.currency === movement.currency &&
@@ -33,11 +30,6 @@ export function bindMovementAccount(movement: CashMovement, accounting: Accounti
   return accountIds.size === 1 ? [...accountIds][0] : null;
 }
 
-/**
- * A chat or manual entry that says which account paid ("from my Hubtel wallet")
- * belongs to that account, when exactly one of the person's accounts in that
- * currency answers to the name. An account picked in Accounts always wins.
- */
 export function namedAccount(movement: Pick<CashMovement, "sourceLabel" | "currency">, accounting: Pick<AccountingState, "accounts">): string | null {
   const said = movement.sourceLabel?.trim() ?? "";
   if (!said || /^manual\s*\/\s*cash$/i.test(said)) return null;
@@ -47,7 +39,6 @@ export function namedAccount(movement: Pick<CashMovement, "sourceLabel" | "curre
   return matches.length === 1 ? matches[0].id : null;
 }
 
-/** Categories are derived at read time. Rules never confirm, exclude, transfer, or otherwise change status. */
 export function applyAccountRules(accounting: AccountingState, rules: AccountRuleState): AccountingState {
   if (accounting.ownerId !== rules.ownerId) return accounting;
   return { ...accounting, movements: accounting.movements.map((movement) => {

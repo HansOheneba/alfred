@@ -14,7 +14,6 @@ function sourceDescription(direction:CashMovement["direction"],...values:(string
 }
 
 
-/** Build exact source identities. Provider names and payment labels never assign a financial account. */
 export function sourceMovements(ownerId:string,transactions:TransactionRecord[],messages:BankMessage[]):CashMovement[] {
   const rows:CashMovement[] = [];
   const transactionsById = new Map(transactions.filter((row) => row.userId===ownerId).map((row) => [row.transactionId,row]));
@@ -61,7 +60,6 @@ export function sourceMovements(ownerId:string,transactions:TransactionRecord[],
   return rows;
 }
 
-/** Refresh raw evidence, retain explicit classifications only while their fingerprints are current. */
 export function hydrateAccountingSources(saved:AccountingState,fresh:CashMovement[]):AccountingState {
   const prior = new Map(saved.movements.map((row) => [row.id,row]));
   const freshIds=new Set(fresh.map((row) => row.id));
@@ -80,9 +78,7 @@ export function hydrateAccountingSources(saved:AccountingState,fresh:CashMovemen
       ...(old.appliedRuleId===undefined ? {} : {appliedRuleId:old.appliedRuleId}),
       ...(old.ruleConflict===undefined ? {} : {ruleConflict:old.ruleConflict})} : {})};
   });
-  // Removed sources remain visible as stale audit evidence, with no report or snapshot effect.
   for (const old of saved.movements) if (!freshIds.has(old.id)) movements.push({...old,status:"excluded",sourceStatus:"excluded",sourceMissing:true,sourceFingerprint:old.sourceMissing ? old.sourceFingerprint : hash({missing:old.id,previous:old.sourceFingerprint})});
-  // Preserve find()'s first-match behavior even before structural validation.
   const movementsById=new Map<string,CashMovement>();
   for (const movement of movements) if (!movementsById.has(movement.id)) movementsById.set(movement.id,movement);
   for (const transfer of saved.transfers) {
@@ -91,7 +87,6 @@ export function hydrateAccountingSources(saved:AccountingState,fresh:CashMovemen
     const current = outgoing && incoming && !outgoing.sourceMissing && !incoming.sourceMissing && outgoing.sourceFingerprint === transfer.outgoing.sourceFingerprint && incoming.sourceFingerprint === transfer.incoming.sourceFingerprint && outgoing.accountId && incoming.accountId && outgoing.accountId !== incoming.accountId && outgoing.direction === "out" && incoming.direction === "in" && outgoing.currency === incoming.currency && outgoing.amountMinor === incoming.amountMinor;
     if (current) continue;
     for (const [movement, previous] of [[outgoing, transfer.automatic.outgoing], [incoming, transfer.automatic.incoming]] as const) {
-      // A later user classification wins. Only the stale automatic exclusion is invalidated.
       if (movement?.status === "transfer" && movement.sourceStatus === "transfer" && !movement.sourceMissing) {
         movement.status = previous.movementStatus === "transfer" ? "review" : previous.movementStatus;
         movement.automaticTransferStale = true;

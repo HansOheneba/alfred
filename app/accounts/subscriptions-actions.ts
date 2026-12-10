@@ -10,7 +10,6 @@ export type SubscriptionsData = { bills: BillRecord[]; upcoming: UpcomingBill[];
 export type SubscriptionBillsData = { bills: BillRecord[]; currency: string; today: string };
 export type SubscriptionsResult = { ok: true; ownerId: string; data: SubscriptionBillsData } | { ok: false; text: string };
 
-/** Optional bill facts only. Reporting uses the hydrated accounting state already shown in Accounts. */
 export async function loadAccountSubscriptions(): Promise<SubscriptionsResult> {
   try {
     const owner = await requireOwner();
@@ -22,7 +21,6 @@ export async function loadAccountSubscriptions(): Promise<SubscriptionsResult> {
   }
 }
 
-/** Durable reads aggregate primary payment facts; the legacy fallback retains its established oracle. */
 export async function loadAccountSubscriptionsView(): Promise<{ ok: true; ownerId: string; data: SubscriptionsData } | { ok: false; text: string }> {
   try {
     const owner = await requireOwner();

@@ -11,7 +11,6 @@ import { askForTeamCode, enterTeamCode } from "./sign-in-actions";
 
 const primary = buttonClassName({ variant: "primary", size: "md", className: "w-full" });
 
-/** The back office's own sign-in: email, then the code sent to it. Separate from Alfred accounts. */
 export function TeamSignIn() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -42,7 +41,6 @@ export function TeamSignIn() {
       setBusy(false);
       return setError(result.text);
     }
-    // A full load, so every part of the page is read again with the pass.
     window.location.reload();
   }
 

@@ -4,7 +4,6 @@ import { logError } from "@/lib/log";
 import { requireOwner } from "@/lib/web/api";
 import { financeLooksEmpty } from "@/lib/web/finance-empty";
 
-/** Recheck setup guidance after a write without fetching or projecting the financial summary. */
 export async function GET(): Promise<Response> {
   await connection();
   try {

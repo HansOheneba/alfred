@@ -22,7 +22,6 @@ describe("the back office Waitlist after someone let in signs up", () => {
     `);
     await db.exec(readFileSync(MIGRATIONS[0], "utf8"));
     await db.exec("create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();");
-    // Signed up before this fix: the old trigger made the profile and left the row at invited.
     await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000001', 'Ama@example.com')`);
     await db.exec(readFileSync(MIGRATIONS[1], "utf8"));
     await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000002', 'kofi@example.com')`);

@@ -8,13 +8,11 @@ import { logError } from "@/lib/log";
 
 export type ImageText = {
   text: string;
-  /** What the image looked like: bank or mobile money texts, a receipt, or something else. */
   kind: "bank_sms" | "receipt" | "other";
   engine: "claude" | "google-vision";
 };
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-/** What Claude can look at. iPhones turn HEIC photos into JPEG when the picker doesn't offer HEIC. */
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export { screenshotBody } from "@/lib/ocr/screenshot-body";
@@ -68,11 +66,6 @@ async function withGoogleVision(settings: GoogleSettings, bytes: Buffer, fetchIm
   return { text, kind, engine: "google-vision" };
 }
 
-/**
- * Reads the text in a screenshot or photo. Claude reads images as part of
- * Alfred's normal model; Google Cloud Vision is the backup when it's set up
- * (GOOGLE_VISION_ENABLED=true and the Sheets service account has Vision access).
- */
 export async function readImageText(
   input: { bytes: Buffer; mime: string; ai: ModelSettings | null; google: GoogleSettings | null; meter?: ModelMeter },
   fetchImpl: typeof fetch = fetch,

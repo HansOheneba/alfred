@@ -1,10 +1,6 @@
 import { getDatabaseSettings } from "@/lib/env";
 import { query } from "@/lib/supabase/connection";
 
-// Staging only: the deploy workflow runs this against the staging database so
-// the notification dispatcher is called every minute, the way the live
-// scheduler calls it. Running it again replaces the job, so it always carries
-// the current secret and Vercel pass.
 const JOB = "alfred-staging-dispatch";
 
 async function main(): Promise<void> {

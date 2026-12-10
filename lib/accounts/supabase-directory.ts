@@ -78,8 +78,6 @@ export function createSupabaseAccountDirectory(settings: SupabaseSettings): Acco
       return row ? profileFromLink(linkFrom(row)) : null;
     },
     async loadOwnerWithReadiness(ownerId) {
-      // Authentication has already supplied this owner ID. Combine the profile
-      // and companion checks without caching private data between requests.
       const rows = await query<AccountRow & { telegram_ready: boolean; conversation_ready: boolean; reminders_ready: boolean }>(settings,
         `select ${accountColumns}, t.owner_id is not null as telegram_ready,
                 c.owner_id is not null as conversation_ready, r.owner_id is not null as reminders_ready

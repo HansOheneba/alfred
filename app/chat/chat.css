@@ -10,7 +10,6 @@
 .alfred-production-chat-historySkeleton,.alfred-production-chat-historyError { width:100%; max-width:800px; margin:0 auto; }
 .alfred-production-chat-thread + .alfred-production-chat-historySkeleton { margin-top:32px; }
 .alfred-production-chat-historyError { margin-bottom:24px; color:var(--muted); }
-/* The conversation sits at the bottom, by the message box, however short it is, so nothing moves once it loads. */
 .alfred-production-chat-scroll > :first-child { margin-top:auto; }
 .alfred-production-chat-skeletonMessages { display:flex; flex-direction:column; gap:32px; }
 .alfred-production-chat-skeletonMessages :is(i,span) { display:block; border-radius:6px; background:var(--surface-2); animation:alfred-chat-skeleton-pulse 1.8s ease-in-out infinite; }
@@ -34,7 +33,6 @@
 .alfred-production-chat-assistantContent > p + p, .alfred-production-chat-assistantContent > p + ul, .alfred-production-chat-assistantContent > ul + p { margin-top: 8px; }
 .alfred-production-chat-list { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 20px; list-style: disc; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
 .alfred-production-chat-list li::marker { color: var(--accent); }
-/* A question waiting for yes or no: set apart from the chat, with buttons that don't look like answer chips. */
 .alfred-production-chat-decisionCard { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 14px; background: var(--accent-soft); }
 .alfred-production-chat-decisionCard > p { font-size: 14px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .alfred-production-chat-decisionCard > p + ul, .alfred-production-chat-decisionCard > ul + p { margin-top: 2px; }
@@ -48,7 +46,6 @@
 .alfred-production-chat-userRow { display: flex; align-items: end; justify-content: end; gap: 12px; width: 100%; padding-left: 48px; }
 .alfred-production-chat-userRow > div { max-width: 88%; padding: 12px 16px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); }
 .alfred-production-chat-userRow p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 24px; }
-/* A picture they sent: the picture itself in the bubble's shape, no purple around it. */
 .alfred-production-chat-userRow > div:has(> .alfred-production-chat-picture) { padding: 0; background: none; }
 .alfred-production-chat-picture { display: block; width: auto; max-width: min(240px, 100%); height: auto; max-height: 320px; border: 1px solid var(--line); border-radius: 16px 16px 4px 16px; object-fit: cover; background: var(--surface-2); }
 .alfred-production-chat-user[data-sending="true"] .alfred-production-chat-userRow { opacity: .65; }
@@ -59,14 +56,10 @@
 .alfred-production-chat-thinking i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .alfred-production-chat-thinking i:nth-child(2) { animation-delay: .15s; }
 .alfred-production-chat-thinking i:nth-child(3) { animation-delay: .3s; }
-/* What Alfred is doing right now; each new step fades in over the last. */
 .alfred-production-chat-thinking > .alfred-production-chat-step { display: inline; gap: 0; color: var(--muted); font-size: 0.86rem; animation: alfred-step-in var(--dur-base) var(--ease-out) both; }
 @keyframes alfred-step-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-/* A chart or answers arriving after the reply's words. */
-/* Staged: the words first, then a chart, then the answer chips, each a beat after the last. */
 .alfred-production-chat-assistantContent > figure { animation: alfred-step-in var(--dur-base) var(--ease-out) 60ms both; }
 .alfred-production-chat-assistantContent > .alfred-chat-answers { animation: alfred-step-in var(--dur-base) var(--ease-out) 120ms both; }
-/* Chips cascade 30ms apart, capped so the eighth onwards arrive together. */
 .alfred-chat-answers-chips > .alfred-chat-answer-chip { animation: alfred-step-in var(--dur-base) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 30ms); }
 .alfred-chat-answers-chips > .alfred-chat-answer-chip:nth-child(2) { --i: 1; }
 .alfred-chat-answers-chips > .alfred-chat-answer-chip:nth-child(3) { --i: 2; }
@@ -77,15 +70,12 @@
 .alfred-chat-answers-chips > .alfred-chat-answer-chip:nth-child(n+8) { --i: 7; }
 @media (prefers-reduced-motion: reduce) { .alfred-production-chat-thinking > .alfred-production-chat-step, .alfred-production-chat-assistantContent > figure, .alfred-production-chat-assistantContent > .alfred-chat-answers, .alfred-chat-answers-chips > .alfred-chat-answer-chip, .alfred-production-chat-error { animation: none; } .alfred-chat-answer-chip:active, .alfred-production-chat-quickActions :is(button,a):active { transform: none; } }
 .alfred-production-chat-error { animation: alfred-shake 300ms var(--ease-out); max-width: 800px; margin: 16px auto 0; padding: 12px; border: 1px solid var(--danger); border-radius: 12px; color: var(--danger); font-size: 14px; line-height: 24px; }
-/* Follow-ups scroll sideways on narrow screens; the right edge fades so a cut-off chip reads as "more this way". */
 .alfred-production-chat-followUps { display: flex; gap: 8px; overflow-x: auto; padding: 8px 32px 12px 4px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 .alfred-production-chat-followUps::-webkit-scrollbar { display: none; }
 .alfred-production-chat-followUps button { white-space: nowrap; flex-shrink: 0; }
-/* Tap-to-answer chips inside Alfred's payment question: every option visible, so they wrap rather than scroll. */
 .alfred-chat-answers { display: grid; gap: 10px; margin-top: 16px; }
 .alfred-chat-answers-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .alfred-chat-answer-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; line-height: 20px; font-weight: 500; text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; position: relative; transition: background-color .15s, border-color .15s, color .15s, transform var(--dur-fast) var(--ease-out); }
-/* The chip looks 36px tall but takes taps across 44px. */
 .alfred-chat-answer-chip::after { content: ""; position: absolute; inset: -4px 0; }
 .alfred-chat-answer-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); color: var(--accent-strong); }
 .alfred-chat-answer-chip:active { transform: scale(0.97); }
@@ -182,7 +172,6 @@
 .alfred-production-chat-legacySnapshots > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .alfred-production-chat-legacySnapshots[open] { padding-bottom: 20px; }
 
-/* First-use guidance replaces repeated empty financial cards. */
 .alfred-production-chat-setupLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 12px; color: var(--accent); font-size: 12px; line-height: 20px; font-weight: 500; }
 .alfred-production-chat-setupLink:hover { background: var(--accent-soft); }
 .alfred-production-chat-contextCards > .alfred-production-chat-setupContext { padding: 24px; }
@@ -213,7 +202,6 @@
 }
 @media(prefers-reduced-motion:reduce) { .alfred-production-chat-skeletonMessages :is(i,span),.alfred-production-chat-contextSkeleton :is(i,strong,span) { animation:none; } }
 
-/* Alfred's welcome has its own character; the same composer serves the live thread. */
 .alfred-production-chat-conversation[data-empty="true"] { background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 64%),var(--surface); }
 .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-scroll { display:none; }
 .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { display:flex; flex-direction:column; margin-block:auto; max-height:100%; overflow-y:auto; padding-block:32px 24px; }
@@ -254,7 +242,6 @@
   .alfred-production-chat-quickActions :is(button,a) { flex-direction:row; align-items:center; gap:12px; min-height:84px; padding:16px; border-radius:16px; }
   .alfred-production-chat-composerRow > textarea { max-height:min(136px,max(44px,calc(var(--alfred-chat-viewport-height,100dvh) * .24))); }
 }
-/* Short phones keep the welcome and useful controls in the visible app canvas. */
 @media(max-width:600px) and (max-height:760px) {
   .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { padding-block:16px 12px; }
   .alfred-production-chat-welcome { display:grid; grid-template-columns:64px minmax(0,1fr); column-gap:12px; margin-bottom:16px; text-align:left; }
@@ -286,8 +273,6 @@
   .alfred-production-chat-quickActions :is(button,a) { transition:none; }
 }
 
-/* Redesign, from "Mobile / Ask Alfred": Alfred's words in a bordered bubble beside the avatar, yours in purple,
-   no header on phones, and a glass message box floating above the tab bar. */
 .alfred-app-redesign .alfred-production-chat-thread { gap:16px; }
 .alfred-app-redesign .alfred-production-chat-assistant { display:grid; grid-template-columns:28px minmax(0,1fr); column-gap:8px; align-items:start; }
 .alfred-app-redesign .alfred-production-chat-messageIdentity { grid-column:1; margin:0; padding-top:16px; }
@@ -304,15 +289,12 @@
 .alfred-app-redesign .alfred-chat-answer-chip[data-kind="suggested"] { border-color:var(--accent); background:var(--accent); color:var(--accent-ink); }
 .alfred-app-redesign .alfred-production-chat-followUps .alfred-button { min-height:40px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); font-size:12px; font-weight:500; }
 
-/* First chat: Alfred says hello with a few ways to start, and the box waits at the bottom. */
 .alfred-app-redesign .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { margin-block:0; flex:1; padding-block:16px 8px; }
 .alfred-app-redesign .alfred-production-chat-welcome { display:flex; flex-direction:column; gap:16px; margin-bottom:auto; padding-bottom:16px; text-align:left; }
 .alfred-app-redesign .alfred-production-chat-greeting { display:flex; align-items:flex-end; gap:8px; }
 .alfred-app-redesign .alfred-production-chat-greeting > p { max-width:282px; padding:12px 16px; border:1px solid var(--line); border-radius:18px 18px 18px 6px; background:var(--surface); font-size:14px; line-height:20px; letter-spacing:-.1px; }
-/* Ways to start sit just above the box, where a thumb reaches them. */
 .alfred-app-redesign .alfred-production-chat-starters { display:flex; flex-wrap:wrap; gap:8px; padding-bottom:12px; }
 
-/* The message box */
 .alfred-app-redesign .alfred-production-chat-composer { min-height:56px; padding:6px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--surface) 88%,transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 6px 14px -8px rgba(18,15,26,.2); }
 .alfred-app-redesign .alfred-production-chat-composer:focus-within { border-color:var(--accent); box-shadow:0 6px 14px -8px rgba(18,15,26,.2),0 0 0 3px var(--accent-soft); }
 .alfred-app-redesign .alfred-production-chat-composerRow { align-items:center; gap:8px; }
@@ -326,13 +308,10 @@
 }
 .alfred-app-redesign .alfred-production-chat-followUps { scrollbar-width:none; padding-inline:0; }
 .alfred-app-redesign .alfred-production-chat-followUps::-webkit-scrollbar { display:none; }
-/* The conversation, the month beside it and the message box still scroll, without a visible bar. */
 .alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea) { scrollbar-width:none; }
 .alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea)::-webkit-scrollbar { display:none; }
 .alfred-app-redesign .alfred-production-chat-conversation[data-empty="true"] { background:var(--surface); }
 
-/* Web, from "Web / Ask Alfred": the conversation with its days and times on the left, the month beside it on the right,
-   and the message box always at the bottom, with the conversation just above it. */
 .alfred-production-chat-day,.alfred-production-chat-time,.alfred-production-chat-side,.alfred-production-chat-offline,.alfred-production-chat-retryWeb { display:none; }
 @media (min-width:761px) {
   .alfred-app-redesign .alfred-production-chat { --card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05); position:relative; grid-template-columns:minmax(0,1fr) minmax(260px,340px); gap:32px; padding:8px clamp(24px,8.333vw,120px) 48px; font-family:var(--font-sans); }
@@ -342,12 +321,10 @@
   .alfred-app-redesign .alfred-production-chat-retryPhone { display:none; }
   .alfred-app-redesign .alfred-production-chat-retryWeb { display:inline; }
 
-  /* "Today" over each day's first message */
   .alfred-app-redesign .alfred-production-chat-day { display:flex; justify-content:center; }
   .alfred-app-redesign .alfred-production-chat-day > span { padding:4px 12px; border-radius:999px; background:var(--surface-2); color:var(--muted); font-size:12px; line-height:16px; font-weight:500; }
   .alfred-app-redesign .alfred-production-chat-time { display:block; color:var(--faint); font-size:12px; line-height:16px; font-weight:400; }
 
-  /* Alfred: the avatar at the foot of the bubble, the time under it, then any chart or answers, all in line with the bubble. */
   .alfred-app-redesign .alfred-production-chat-assistant { grid-template-columns:28px minmax(0,1fr); column-gap:8px; row-gap:0; padding-right:0; }
   .alfred-app-redesign .alfred-production-chat-messageIdentity { grid-row:1; align-self:end; padding-top:0; }
   .alfred-app-redesign .alfred-production-chat-assistantContent { display:contents; }
@@ -363,14 +340,12 @@
   .alfred-app-redesign .alfred-production-chat-decisionCard .alfred-production-chat-decisions > button { flex:1 1 0; min-height:44px; padding:0 16px 0 12px; border-radius:999px; font-size:14px; line-height:20px; font-weight:500; letter-spacing:-.1px; }
   .alfred-app-redesign .alfred-production-chat-decisionHint { display:none; }
 
-  /* You: your bubble on the right with its time, or a quiet "Not sent" to try again */
   .alfred-app-redesign .alfred-production-chat-user { gap:4px; }
   .alfred-app-redesign .alfred-production-chat-userRow > div { max-width:min(480px,100%); }
   .alfred-app-redesign .alfred-production-chat-user[data-failed] .alfred-production-chat-userRow > div { opacity:.6; }
   .alfred-app-redesign .alfred-production-chat-user .alfred-production-chat-retry { min-height:16px; height:auto; padding:0; border:0; background:none; color:var(--outgoing); font-size:12px; line-height:16px; font-weight:400; }
   .alfred-app-redesign .alfred-production-chat-user .alfred-production-chat-retry:hover { background:none; text-decoration:underline; }
 
-  /* Ways to answer and ways to start sit in line with Alfred's bubbles */
   .alfred-app-redesign .alfred-production-chat .alfred-production-chat-composeArea { width:auto; max-width:none; margin:0; padding:0; }
   .alfred-app-redesign .alfred-production-chat-followUps { flex-wrap:wrap; overflow:visible; gap:8px; padding:0 0 16px 36px; }
   .alfred-app-redesign .alfred-production-chat-followUps .alfred-button { height:40px; min-height:40px; padding:0 16px; border:1px solid var(--line-strong); border-radius:999px; background:var(--surface); color:var(--ink); font-size:12px; line-height:16px; font-weight:500; }
@@ -380,17 +355,14 @@
   .alfred-app-redesign .alfred-production-chat-greeting > p { max-width:min(480px,100%); margin:0; color:var(--ink); }
   .alfred-app-redesign .alfred-production-chat-starters { padding:0 0 16px 36px; }
 
-  /* The message box */
   .alfred-app-redesign .alfred-production-chat-composer { margin:4px 16px 8px; padding:6px; border:1px solid var(--line); border-radius:999px; background:var(--surface); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 10px 30px -6px rgba(18,15,26,.14); }
   .alfred-app-redesign .alfred-production-chat-composer:focus-within { border-color:var(--accent); box-shadow:0 10px 30px -6px rgba(18,15,26,.14),0 0 0 3px var(--accent-soft); }
   .alfred-app-redesign .alfred-production-chat-composerRow > textarea { font-size:14px; line-height:20px; letter-spacing:-.1px; }
 
-  /* "You're offline", floating over the top of the conversation */
   .alfred-app-redesign .alfred-production-chat-offline { position:absolute; z-index:2; top:0; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:8px 14px 8px 12px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--surface) 88%,transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 10px 30px -6px rgba(18,15,26,.14); color:var(--ink); font-size:12px; line-height:16px; font-weight:500; white-space:nowrap; }
   .alfred-app-redesign .alfred-production-chat-offline > svg { width:16px; height:16px; flex:none; color:var(--muted); }
   .alfred-app-redesign .alfred-production-chat-conversation:has(> .alfred-production-chat-offline) .alfred-production-chat-thread > .alfred-production-chat-day:first-child { visibility:hidden; }
 
-  /* The month so far, and anything worth a look */
   .alfred-app-redesign .alfred-production-chat-side { display:flex; flex-direction:column; gap:12px; min-width:0; min-height:0; overflow-y:auto; }
   .alfred-production-chat-side > h2 { display:flex; align-items:center; height:24px; color:var(--ink); font-size:20px; line-height:28px; font-weight:700; letter-spacing:-.2px; white-space:nowrap; }
   .alfred-production-chat-sideCard { flex:none; margin:0; border:1px solid var(--line); border-radius:24px; background:var(--surface); box-shadow:var(--card-shadow); }
@@ -406,10 +378,8 @@
   .alfred-production-chat-worth p:first-child { color:var(--ink); font-size:14px; line-height:20px; font-weight:500; letter-spacing:-.1px; }
   .alfred-production-chat-worth p:last-child { color:var(--muted); font-size:12px; line-height:16px; }
 
-  /* The month is beside the conversation, so there's no Context button in the top bar */
   .alfred-app.alfred-app-redesign .alfred-headerContext.alfred-button { display:none; }
 }
-/* What a reply saved: a toast-like card per payment, under the reply. */
 .alfred-production-chat-receipts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .alfred-production-chat-receipt { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; min-width: 240px; padding: 10px 10px 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 24px -12px rgba(20, 14, 48, .22), 0 1px 2px rgba(20, 14, 48, .06); box-sizing: border-box; animation: alfred-receipt-in .42s var(--ease-out) both; }
 .alfred-production-chat-receiptMark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--success); color: var(--surface); font-size: 16px; animation: alfred-receipt-mark .5s var(--ease-out) .12s both; }
@@ -418,7 +388,6 @@
 .alfred-production-chat-receiptText strong { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .alfred-production-chat-receiptText span { font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .alfred-production-chat-receiptUndo { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-/* The countdown: a thin line under the row that drains while Undo is offered, then the row settles to "Saved". */
 .alfred-production-chat-receipt { position: relative; overflow: hidden; }
 .alfred-production-chat-receiptBar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); transform-origin: left center; animation-name: alfred-receipt-drain; animation-timing-function: linear; animation-fill-mode: forwards; }
 @keyframes alfred-receipt-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -435,21 +404,17 @@
 @media (prefers-reduced-motion: reduce) { .alfred-production-chat-receipt, .alfred-production-chat-receiptMark { animation: none; } }
 .alfred-production-chat-notSaved { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--muted); }
 
-/* Filling a payment in by hand: a quiet link under the message box */
 .alfred-production-chat-myself { display: block; margin: 8px auto 0; padding: 4px 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent); text-underline-offset: 3px; cursor: pointer; }
 .alfred-production-chat-myself:is(:hover, :focus-visible) { color: var(--ink); outline: 0; }
-/* A budget set in chat is one line that may wrap, with Undo beside it */
 .alfred-production-chat-receipts { min-width: 0; max-width: 100%; }
 .alfred-production-chat-receiptBudget { min-width: 0; }
 .alfred-production-chat-receiptBudget .alfred-production-chat-receiptText strong { white-space: normal; overflow: visible; }
 .alfred-production-chat-offerSet { margin-top: 6px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--success); }
 
-/* After a save from a tab's "Tell Alfred" button: the way back to that tab. */
 .alfred-production-chat-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 36px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; }
 .alfred-production-chat-back:hover { background: var(--accent-soft); }
 .alfred-production-chat-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* The Sunday letter's card. */
 .alfred-production-chat-weekly { box-sizing: border-box; width: min(300px, 100%); margin-top: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: var(--card-shadow); }
 .alfred-production-chat-weeklyWeek { margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }
 .alfred-production-chat-weekly h3 { margin: 2px 0 8px; color: var(--ink); font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -.02em; }
@@ -459,7 +424,6 @@
 .alfred-production-chat-weekly dt { color: var(--muted); }
 .alfred-production-chat-weekly dd { margin: 0; color: var(--ink); font-weight: 600; text-align: right; }
 
-/* One payment waiting on Confirm: icon, amount, what it was, the day. */
 .alfred-production-chat-logCard { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .alfred-production-chat-logCard > p { align-self: stretch; margin-bottom: 12px; font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .alfred-production-chat-logIcon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; background: var(--bgc); color: var(--fg); font-size: 22px; }
@@ -468,7 +432,6 @@
 .alfred-production-chat-logCard > .alfred-production-chat-logDay { color: var(--muted); font-size: 13px; line-height: 18px; }
 .alfred-production-chat-decisionCard:has(.alfred-production-chat-logCard) .alfred-production-chat-decisions { justify-content: center; }
 
-/* "Always for <payee>": remembers the tapped answer for next time. */
 .alfred-chat-remember { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .alfred-chat-remember-title { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
 .alfred-chat-remember-detail { grid-row: 2; font-size: 13px; line-height: 18px; color: var(--muted); }
@@ -479,7 +442,6 @@
 .alfred-chat-remember-switch[aria-checked="true"] > span::after { left: 21px; }
 .alfred-chat-remember-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Milestones: a card across the conversation, under Alfred's answer. */
 .alfred-production-chat-milestone{min-width:0;padding-right:24px}
 @media (max-width:760px){.alfred-production-chat-milestone{padding-right:0}}
 .alfred-app-redesign .alfred-production-chat-milestone{padding-left:36px}

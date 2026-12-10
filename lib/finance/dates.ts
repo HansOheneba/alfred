@@ -67,7 +67,6 @@ export function addDays(isoDate: string, days: number): string {
   return utc.toISOString().slice(0, 10);
 }
 
-/** Monday is the first day of the week. Sunday is the last. */
 export function startOfWeek(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();

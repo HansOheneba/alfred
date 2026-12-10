@@ -398,7 +398,6 @@ export function DashboardClient({ ledger, name, timeZone = "Africa/Accra", initi
   );
 }
 
-/** Money the person lent out and hasn't had back yet, and what they borrowed and still owe. */
 function OwedCard({ owed, owe, currency, today }: { owed: Ledger["owed"]; owe: Ledger["owe"]; currency: string; today: string }) {
   const total = owed.reduce((sum, item) => sum + toMinor(item.owed), 0);
   return (

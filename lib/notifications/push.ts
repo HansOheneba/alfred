@@ -3,7 +3,6 @@ import { paymentTargetId } from './payment-target';
 import { paymentPushBody, paymentPushDetails, type PaymentPushDetails } from './payment-copy';
 import { messagePushDetails, type MessagePush } from './message-copy';
 
-/** Subscription secrets are server-only; never put endpoints or keys in logs. */
 export type PushSubscriptionRecord = {
   endpoint: string;
   expirationTime?: number | null;
@@ -45,7 +44,6 @@ function subjectAllowed(value: string): boolean {
     return url.protocol === "https:" && !!url.hostname && !url.username && !url.password && !url.search && !url.hash;
   } catch { return false; }
 }
-/** Readiness is format validation only; it never creates, returns or tests a private key. */
 export function pushConfiguration(env: PushEnvironment = process.env): {
   ready: boolean; publicKey: string | null; config: PushConfiguration | null;
 } {
@@ -60,7 +58,6 @@ export function pushConfiguration(env: PushEnvironment = process.env): {
   } catch { return { ready: false, publicKey: null, config: null }; }
 }
 
-/** Strict host allowlist prevents subscription endpoints becoming an SSRF proxy. */
 export function endpointAllowed(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048 || /[\r\n]/.test(value)) return false;
   try {
@@ -91,7 +88,6 @@ const copy: Record<PushKind, { title: string; body: string; path: string }> = {
   test: { title: "Test", body: "This is a test notification from Alfred.", path: "/settings" },
   message: { title: "New message", body: "Alfred sent you a message. Open Chat to read it.", path: "/chat" },
 };
-/** Payment numbers are explicitly requested; the locator still resolves under the signed-in owner. */
 export function notificationPayload(kind: PushKind, targetId?: string, details?: PaymentPushDetails, suppliedMessage?: MessagePush) {
   if (!Object.hasOwn(copy, kind)) throw new Error("Invalid notification kind.");
   const selected = copy[kind];
@@ -101,15 +97,12 @@ export function notificationPayload(kind: PushKind, targetId?: string, details?:
   if (details !== undefined && (kind !== 'payment' || !target || !payment)) throw new Error('Invalid payment details.');
   const message = suppliedMessage === undefined ? null : messagePushDetails(suppliedMessage);
   if (kind === "message" && !message || suppliedMessage !== undefined && (kind !== "message" || !message)) throw new Error("Invalid message notification.");
-  // A plain logged payment opens its details in Activity; anything with a question opens Chat.
   const logged = payment && !payment.activity && !payment.ask && !payment.transfer;
   const path = target ? `${logged ? "/activity" : "/chat"}?payment=${target}` : selected.path;
   return {
     web_push: 8030,
     kind,
     ...(target ? { targetId: target } : {}),
-    // Legacy workers do not understand card holds. Leave their ordinary-payment
-    // preview empty so they retain discreet copy instead of claiming money out.
     ...(payment && !payment.activity ? { payment } : {}),
     ...(payment?.activity ? { cardActivity: payment } : {}),
     ...(message ? { message } : {}),
@@ -167,7 +160,6 @@ export async function sendWebPush(
   finally { clearTimeout(timer); }
 }
 
-/** The comeback ladder's buttons, and what "Log \u2026 again" sends to Alfred. `gentle` lets the notification go when dismissed. */
 export type CheckinExtras = { actions: { action: string; title: string }[]; say?: string; gentle?: boolean; letter?: boolean };
 
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
@@ -180,8 +172,6 @@ function checkedExtras(extras: CheckinExtras): CheckinExtras {
   return { actions, ...(extras.say ? { say: extras.say.trim() } : {}), ...(extras.gentle ? { gentle: true } : {}), ...(extras.letter ? { letter: true } : {}) };
 }
 
-/** Check-in text is server-written; still, only plain short text goes in a push. */
-/** `open` makes a tap open the full-screen check-in instead of Chat; the comeback ladder and the letter leave it off. */
 export function checkinPayload(text: string, title = "Check-in", open = false, extras?: CheckinExtras) {
   const clean = text.trim();
   if (!clean || clean.length > 180 || CONTROL_CHARACTERS.test(clean)) throw new Error("Invalid check-in text.");
@@ -190,18 +180,14 @@ export function checkinPayload(text: string, title = "Check-in", open = false, e
     web_push: 8030,
     kind: "checkin" as const,
     checkin: { text: clean, title, ...(open ? { open: true } : {}), ...(extras ? checkedExtras(extras) : {}) },
-    // iPhone adds "from Alfred" under the title, so the title says what this is instead.
     notification: { title, body: clean, navigate: DASHBOARD_URL + (open ? "/chat?checkin=open" : "/chat"), silent: false, tag: extras?.letter ? "alfred-weekly" : "alfred-checkin" },
   };
 }
 
-/** Sends a check-in. Each one replaces the last on the device. */
 export async function sendCheckinPush(subscription: PushSubscriptionRecord, config: PushConfiguration, text: string, fetcher: PushFetcher = fetch, title?: string, open = false, extras?: CheckinExtras): Promise<Response> {
-  // A check-in half an hour late is no longer worth delivering.
   return sendPlainPush(subscription, config, () => checkinPayload(text, title, open, extras), { TTL: "1800", Urgency: "high", Topic: extras?.letter ? "alfred-weekly" : "alfred-checkin" }, fetcher);
 }
 
-/** A budget alert is server-written plain text, one per budget and kind. */
 export function budgetAlertPayload(text: string, budgetId: string) {
   const clean = text.trim();
   if (!clean || clean.length > 180 || /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(clean)) throw new Error("Invalid budget alert text.");
@@ -218,13 +204,8 @@ export async function sendBudgetAlertPush(subscription: PushSubscriptionRecord, 
   return sendPlainPush(subscription, config, () => budgetAlertPayload(text, budgetId), { TTL: "43200", Urgency: "normal" }, fetcher);
 }
 
-/** The team's announcement: its title and message, as the team wrote them. Tapping opens Chat, where the same card waits. */
 export type AnnouncementPush = { id: string; title: string; text: string };
 
-/**
- * Sent as a "message" so a phone still on an older worker shows it as Alfred's message and
- * opens Chat; a current worker reads `announcement` and shows the team's own title.
- */
 export function announcementPayload({ id, title, text }: AnnouncementPush) {
   const cleanTitle = title.trim(), cleanText = text.replace(/\s+/g, " ").trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error("Invalid announcement id.");
@@ -234,14 +215,12 @@ export function announcementPayload({ id, title, text }: AnnouncementPush) {
   return {
     web_push: 8030,
     kind: "message" as const,
-    // Older workers drop a message text over 180 and say "Alfred sent you a message" instead.
     message: { id, ...(cleanText.length <= 180 ? { text: cleanText } : {}) },
     announcement: { title: cleanTitle, text: cleanText },
     notification: { title: cleanTitle, body: cleanText, navigate: DASHBOARD_URL + "/chat", silent: false, tag },
   };
 }
 
-/** Kept for a day, so a phone that's off when it goes still gets it. */
 export async function sendAnnouncementPush(subscription: PushSubscriptionRecord, config: PushConfiguration, announcement: AnnouncementPush, fetcher: PushFetcher = fetch): Promise<Response> {
   return sendPlainPush(subscription, config, () => announcementPayload(announcement), { TTL: "86400", Urgency: "normal" }, fetcher);
 }

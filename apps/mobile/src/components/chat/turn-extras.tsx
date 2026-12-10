@@ -5,7 +5,6 @@ import { API_URL } from '@/lib/config';
 import type { ChatChoice } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-/** What Alfred is doing right now, from the streamed steps. */
 export function LiveStep({ step }: { step: string | null }) {
   const palette = usePalette();
   return (
@@ -16,7 +15,6 @@ export function LiveStep({ step }: { step: string | null }) {
   );
 }
 
-/** Confirm and Cancel under the message that's waiting for them. */
 export function CardAnswers({ labels, disabled, onAnswer }: { labels: { confirm: string; cancel: string }; disabled: boolean; onAnswer: (decision: 'confirm' | 'cancel') => void }) {
   const palette = usePalette();
   return (
@@ -27,7 +25,6 @@ export function CardAnswers({ labels, disabled, onAnswer }: { labels: { confirm:
   );
 }
 
-/** Alfred's answer buttons. A link opens that page of the web app until the app has it. */
 export function Choices({ choices, disabled, onChoose }: { choices: ChatChoice[][]; disabled: boolean; onChoose: (choice: string, label: string) => void }) {
   const palette = usePalette();
   const items = choices.flat();

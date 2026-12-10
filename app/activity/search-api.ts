@@ -6,10 +6,8 @@ import { announceLedgerChange } from "@/app/components/ledger-events";
 
 import type { OverviewTransactionPage } from "@/lib/web/overview-transactions";
 
-/** A payment saved from search, for its confirmation and Undo. */
 export type LoggedPayment = { transactionId: string; type: "income" | "expense"; item: string; amount: string; currency: string; category: string };
 
-/** What Activity's search talks to: payments that match, and saving or undoing one. Reading the text as a payment needs no call. */
 export type SearchApi = {
   page(params: string): Promise<OverviewTransactionPage>;
   log(text: string, requestId: string): Promise<LoggedPayment>;

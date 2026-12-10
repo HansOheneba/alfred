@@ -39,12 +39,10 @@ const FAQ = [
   { q: "Can I delete my data?", a: "Yes. You can delete everything you’ve logged from Settings at any time, and it’s gone for good." },
 ];
 
-/** Opens the app, in the top bar for someone already signed in. */
 function OpenAlfred() {
   return <a className="beta-button" href={`${APP_URL}/`}>Open Alfred</a>;
 }
 
-/** The beta website. `member`: they already have Alfred, so there's nothing to join. */
 export function BetaSite({ member }: { member: boolean }) {
   return (
     <div className="beta">

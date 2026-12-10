@@ -105,7 +105,6 @@
   .alfred-chat-dayDivider::before,.alfred-chat-dayDivider::after { width: 16px; }
 }
 
-/* Full-viewport preview; the shared shell reserves navigation and safe areas. */
 .alfred-chat-composeArea { flex-shrink:0; min-width:0; padding-bottom:8px; background:var(--surface); }
 .alfred-chat-previewUtilities { border:1px solid var(--line); border-radius:12px; padding:12px; font-size:12px; line-height:20px; }
 .alfred-chat-previewUtilities > summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; }
@@ -131,7 +130,6 @@
 .alfred-chat-viewport[data-keyboard-open="true"] .alfred-chat-handoff { display:none; }
 .alfred-ui-study .alfred-chat-previewUtilities .alfred-ui-comparison { display:inline-flex; }
 
-/* Alfred's welcome keeps its character while the same composer serves every turn. */
 .alfred-chat-composeArea { width:100%; max-width:928px; margin-inline:auto; padding:16px 24px 8px; background:transparent; }
 .alfred-chat-conversation[data-empty="true"] { background:radial-gradient(ellipse 720px 480px at 50% 36%,color-mix(in srgb,var(--accent) 4%,transparent),transparent 72%),var(--surface); }
 .alfred-chat-conversation[data-empty="true"] .alfred-chat-thread { display:none; }
@@ -184,7 +182,6 @@
   .alfred-chat-welcome { margin-bottom:16px; }
 }
 
-/* Short phones keep the welcome useful without displacing the editor. */
 @media(max-width:600px) and (max-height:760px) {
   .alfred-chat-conversation[data-empty="true"] .alfred-chat-composeArea { padding-block:12px; }
   .alfred-chat-welcome { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; column-gap:12px; margin-bottom:16px; text-align:left; }

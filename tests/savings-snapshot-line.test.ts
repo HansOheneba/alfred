@@ -13,7 +13,6 @@ const row = (id: number, amount: string, category: string): TransactionRecord =>
 async function snapshot(rows: TransactionRecord[]) {
   const store = new MemoryFinanceStore();
   for (const item of rows) await store.appendTransaction(item);
-  // No model: the reader is a stub. Only the cue the app builds for it is read.
   const result = await interpretWithContext({ text: "hello there", profile: profile(42), store, now: NOW, channel: "web" as never, interpret: async () => ({ type: "chat", message: "Hi." }) as never });
   return result.cue.snapshot;
 }

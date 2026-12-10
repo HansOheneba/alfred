@@ -29,7 +29,6 @@ function isView(value: unknown, ownerId: string): value is AccountsReadView {
     && view.page.pageSize === 25 && Number.isSafeInteger(view.page.page) && view.page.page >= 0 && Number.isSafeInteger(view.page.total) && view.page.total >= view.page.rows.length && sections.includes(view.page.section) && rowsOwned;
 }
 
-/** Read DTOs never become editable AccountingState; commands retain original revisions and source references. */
 export async function requestAccountsView({ ownerId, query = "", method = "GET", action, request = fetch, timeoutMs = ACCOUNTS_VIEW_TIMEOUT_MS }: {
   ownerId: string; query?: string | URLSearchParams; method?: "GET" | "POST"; action?: AccountingAction; request?: typeof fetch; timeoutMs?: number;
 }): Promise<AccountsReadView> {

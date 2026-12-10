@@ -1,6 +1,5 @@
 import type { StudioDeps } from "@/lib/studio/handle";
 
-/** One turn's read snapshot and confirmed writes. Never shared between requests or owners. */
 export function trackTurnData(deps: StudioDeps) {
   let changed = false;
   const reads = new Map<string, Promise<unknown>>();
@@ -17,7 +16,6 @@ export function trackTurnData(deps: StudioDeps) {
           const key = `${name}:${String(property)}:${JSON.stringify(args)}`;
           if (cached.includes(method) && reads.has(key)) return reads.get(key);
           const result = Promise.resolve().then(() => Reflect.apply(value, target, args)).then((saved: unknown) => {
-            // False/null explicitly mean no matching record or no inserted source.
             const patch = args[2];
             const emptyPatch = ["update", "updateTransaction", "updateSavingsGoal", "updateMessage"].includes(String(property)) && patch && typeof patch === "object" && !Object.values(patch).some((item) => item !== undefined);
             const emptyHoldings = property === "setHoldings" && Array.isArray(patch) && patch.length === 0;
@@ -43,7 +41,6 @@ export function trackTurnData(deps: StudioDeps) {
       preferences: deps.preferences ? observe(deps.preferences, "preferences", ["updateProfile", "updateReminders", "updateNotifications"], ["readProfile", "readReminders", "readNotifications"]) : deps.preferences,
       bank: deps.bank ? observe(deps.bank, "bank", ["insertMessage", "updateMessage", "correctDate", "saveRule", "deleteRule", "addAccountName"]) : deps.bank,
       loans: deps.loans ? observe(deps.loans, "loans", ["add", "remove"], ["list"]) : deps.loans,
-      // A note tied to an account can hide that account's balances from the ledger.
       notebook: deps.notebook ? {
         ...deps.notebook,
         list: deps.notebook.list.bind(deps.notebook),

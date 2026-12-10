@@ -203,7 +203,6 @@ describe("writes", () => {
       },
       ctx,
     );
-    // Every save shows its card first; the saved line comes back on Confirm.
     expect(card.kind).toBe("confirm");
     const reply = await decidePending({ decision: "confirm", actionId: card.kind === "confirm" ? card.actionId : "", chatId: null }, ctx);
     expect(reply.text).toBe(

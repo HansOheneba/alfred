@@ -21,7 +21,6 @@ export default function BudgetsPage({ searchParams }: { searchParams: Promise<{ 
 async function Budgets({ searchParams }: { searchParams: Promise<{ new?: string | string[]; category?: string | string[]; amount?: string | string[] }> }) {
   const params = await searchParams;
   const startNew = params.new === "1";
-  // From a limit offer's "Change" on Home: the category, and the offered amount to start from.
   const startCategory = typeof params.category === "string" ? params.category.trim().slice(0, 40) : "";
   const startUnits = typeof params.amount === "string" && /^\d{1,12}$/.test(params.amount) ? Number(params.amount) : 0;
   const start = startNew && startCategory && startUnits > 0 ? { category: startCategory, minor: startUnits * 100 } : undefined;

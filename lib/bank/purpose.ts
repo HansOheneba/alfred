@@ -1,4 +1,3 @@
-/** Saved classification, never an inferred purpose from a sender or raw SMS. */
 export type StoredPaymentPurpose={ownerId:string;transactionId:string;category:string;description:string;recordStatus:string};
 const VAGUE=new Set(['other','misc','miscellaneous']);
 function safe(value:string):string|null{

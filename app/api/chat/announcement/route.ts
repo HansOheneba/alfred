@@ -5,7 +5,6 @@ import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/h
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** Got it under a team announcement in Chat. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();

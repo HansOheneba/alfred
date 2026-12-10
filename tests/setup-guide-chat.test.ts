@@ -27,7 +27,6 @@ import { profile } from "./helpers";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
-// Synthetic people; nothing here reaches a real account.
 const AMA = "00000000-0000-4000-8000-0000000000b1";
 const settings = {} as never;
 
@@ -63,7 +62,6 @@ const tap = (step: unknown, origin = "https://alfred.example") => stepRoute(new 
   method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ step }),
 }));
 
-/** The conversation as Chat reads it back: who said what, and which card each Alfred message is. */
 async function thread() {
   const { rows } = await db.query<{ role: string; body: string; meta: { setupGuide?: { step: SetupStep } } | null }>(
     "select role, body, meta from public.messages where owner_id = $1 order by created_at, id", [AMA]);
@@ -78,7 +76,6 @@ async function offerInChat() {
 describe("after Done, waiting to hear from the automation", () => {
   const log = createSupabaseMessageLog(settings);
   const DONE = ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"];
-  // Done was tapped on 5 Dec just after 09:00.
   const DAY_LATER = new Date("2026-12-06T09:01:00Z");
   const HOURS_LATER = new Date("2026-12-05T20:00:00Z");
   async function atDone() {
@@ -92,7 +89,6 @@ describe("after Done, waiting to hear from the automation", () => {
     await confirmSetupWorking(log, AMA);
     await confirmSetupWorking(log, AMA);
     expect((await thread()).slice(-2)).toEqual([DONE, ["assistant", SETUP_WORKING, null]]);
-    // Heard from it, so a day later there's nothing to nudge about.
     expect(await loadChat(DAY_LATER)).toBe(false);
     expect((await thread()).at(-1)).toEqual(["assistant", SETUP_WORKING, null]);
   });
@@ -119,7 +115,6 @@ describe("after Done, waiting to hear from the automation", () => {
       ["assistant", SETUP_QUIET, null],
       ["assistant", "Last step: turn on the automation", "automation"],
     ]);
-    // A text that arrives now is for the card they're back on, not the old Done.
     await confirmSetupWorking(log, AMA);
     expect((await thread()).at(-1)).toEqual(["assistant", "Last step: turn on the automation", "automation"]);
   });
@@ -153,11 +148,9 @@ describe("moving through the walkthrough in Chat", () => {
       ["assistant", "Step 2 of 4: Add the shortcut", "add"],
       ["user", "I’ve added it", null],
       ["assistant", "Step 3 of 4: Link to your account", "link"],
-      // Linking moves on by itself: Alfred says so, with no tap from them.
       ["assistant", "You’re linked.", null],
       ["assistant", "Last step: turn on the automation", "automation"],
       ["user", "Done", null],
-      // Done is only their word for it: Alfred waits to hear from the automation.
       ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"],
     ]);
   });
@@ -214,7 +207,6 @@ describe("moving through the walkthrough in Chat", () => {
     expect(await sendSetupStep("link", request)).toBe(true);
     expect(request.mock.calls[0][0]).toBe("/api/onboarding/texts/chat-step");
     expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ step: "link" });
-    // A card that has moved on still counts, so Chat refreshes to the newest one; a failure doesn't.
     expect(await sendSetupStep("link", vi.fn().mockResolvedValue(new Response("{}", { status: 409 })))).toBe(true);
     expect(await sendSetupStep("link", vi.fn().mockResolvedValue(new Response("{}", { status: 500 })))).toBe(false);
   });
@@ -274,7 +266,6 @@ describe("each step's card", () => {
     const html = card("automation");
     expect(html).toContain(">Step 4 of 4<");
     expect(html).toContain("<h2>Last step: turn on the automation</h2>");
-    // Rendered before the browser is known, so it asks; on the phone the browser's version decides when it can.
     expect(html).toContain("Which iOS is your iPhone on?");
     expect(html).toContain(">Done</button>");
     expect(html).toMatch(/<a[^>]*href="shortcuts:\/\/open-shortcut\?name=Send%20to%20Alfred"[^>]*>Open Shortcuts<\/a>/);
@@ -287,7 +278,6 @@ describe("each step's card", () => {
       expect(html).toContain(`<img class="bt-${theme}" src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
     }
     expect(html).toMatch(/<video[^>]*playsInline=""/);
-    // Opening Chat downloads no video; the first Play does.
     expect(html).toMatch(/<video[^>]*preload="none"/);
     expect(html).not.toMatch(/<video[^>]*autoPlay/);
     expect(html).toMatch(/<video[^>]*muted=""/);
@@ -404,7 +394,6 @@ describe("what Alfred knows about automated logging", () => {
     expect(cached).toMatch(/Money in, Money out or Between your accounts/);
     expect(cached).toMatch(/iPhone only for now/);
     expect(perMessage).not.toMatch(/Automated logging|Send to Alfred/);
-    // Its field shape sits with every other action's, after the notebook, as before.
     expect(perMessage).toContain('{"type":"set_up_texts"}');
   });
 

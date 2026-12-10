@@ -50,7 +50,6 @@ LINKED = ("Linked to Alfred", "Go back to Alfred to finish.")
 NOT_LINKED = ("Couldn’t link", "Go back to Alfred and try again.")
 NOT_PASTED = ("Not linked yet", "Add Send to Alfred again from Alfred, and paste when it asks.")
 KEY_PATTERN = "^alf_[A-Za-z0-9_-]{20,64}$"
-# Sent on every request, so Alfred can tell this shortcut from older copies (lib/bank/ingest-keys.ts).
 VERSION = "3"
 
 
@@ -96,7 +95,6 @@ def action(identifier: str, **params) -> dict:
 
 
 def if_value(group: str, value: dict, present: bool) -> dict:
-    # 100: has any value. 101: does not have any value.
     return action("conditional", UUID=uid(), GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=100 if present else 101, WFInput=variable(value))
 
 
@@ -129,14 +127,12 @@ def post(host: str, key: dict, pass_: dict, account: dict, body: dict | None = N
     headers = [
         {"WFItemType": 0, "WFKey": text("Authorization"), "WFValue": token(key, "Bearer ")},
         {"WFItemType": 0, "WFKey": text("x-vercel-protection-bypass"), "WFValue": token(pass_)},
-        # Whose phone this is (a hash, never the id): a key Alfred turns away can still be put down to them.
         {"WFItemType": 0, "WFKey": text("x-alfred-account"), "WFValue": token(account)},
         {"WFItemType": 0, "WFKey": text("x-alfred-shortcut"), "WFValue": text(VERSION)},
     ]
     if link:
         headers.append({"WFItemType": 0, "WFKey": text("x-alfred-link"), "WFValue": text("1")})
     if skipped:
-        # The text stayed on the phone; only why goes to Alfred, so it knows the automation ran.
         headers.append({"WFItemType": 0, "WFKey": text("x-alfred-skipped"), "WFValue": text(skipped)})
     params = {
         "UUID": post_id or uid(),
@@ -183,9 +179,7 @@ def build(host: str, saved_link: str | None = None) -> dict:
     is_link = lambda match_id: match(match_id, f"^{LINK_MARKER.rstrip(':')}", message, case_sensitive=True)
 
     actions = [
-        # What Alfred copied, pasted on import. Always action 0: the import question points at it.
         action("gettext", UUID=saved_id, WFTextActionText=text(saved_link or "")),
-        # The message iOS passed in, or "alfred-link" from Link to my account, as text.
         action("gettext", UUID=input_id, WFTextActionText=token({"Type": "ExtensionInput"})),
         action(
             "text.replace",
@@ -201,7 +195,6 @@ def build(host: str, saved_link: str | None = None) -> dict:
         value_for(pass_id, dict_id, "pass"),
         value_for(account_id, dict_id, "account"),
         match(key_ok, KEY_PATTERN, key),
-        # No key: a message stops quietly; Link to my account says to add it again.
         if_value(unlinked, output(key_ok, "Matches"), False),
         is_link(link_id),
         if_value(asked_link, output(link_id, "Matches"), True),
@@ -209,15 +202,12 @@ def build(host: str, saved_link: str | None = None) -> dict:
         end_if(asked_link),
         action("exit"),
         end_if(unlinked),
-        # Link to my account: tell Alfred the key arrived, say whether it worked.
         is_link(link_id := uid()),
         if_value(linking, output(link_id, "Matches"), True),
         post(host, key, pass_, account, link=True, post_id=post_id),
         *say_if_linked(post_id),
-        # No Open URL: from Safari, x-callback-url goes back after the alert; the Home Screen app can't be opened by URL.
         action("exit"),
         end_if(linking),
-        # An empty Text still "has any value", so look for a character instead.
         match(has_text, r"\S", message),
         if_value(has_input, output(has_text, "Matches"), True),
         match(credential_id, FILTER["credential"], message),
@@ -253,10 +243,8 @@ def build(host: str, saved_link: str | None = None) -> dict:
         "WFWorkflowMinimumClientVersionString": "900",
         "WFWorkflowHasOutputFallback": False,
         "WFWorkflowHasShortcutInputVariables": True,
-        # Run as an action with no input: carry on (the empty ping), never "Ask for text".
         "WFWorkflowNoInputBehavior": {"Name": "WFWorkflowNoInputBehaviorDoNothing", "Parameters": {}},
         "WFWorkflowIcon": {"WFWorkflowIconGlyphNumber": 59412, "WFWorkflowIconStartColor": 4292093695},
-        # The one thing asked on import: what Alfred copied, which becomes action 0's text.
         "WFWorkflowImportQuestions": [] if saved_link is not None else [
             {"ActionIndex": 0, "Category": "Parameter", "DefaultValue": "", "ParameterKey": "WFTextActionText", "Text": PASTE_QUESTION},
         ],

@@ -16,7 +16,6 @@ export class OverviewReadChanged extends Error {
   constructor() { super("Your financial records changed. Refresh Overview before loading more transactions."); }
 }
 
-/** Only GETs, bounded through response decoding; late or cross-session results never publish. */
 export async function readOverviewTransactions(config: RemoteOverviewTransactions, query: OverviewTransactionQuery, cursor: string | null, signal: AbortSignal, request: typeof fetch = fetch): Promise<OverviewTransactionPage> {
   const params = overviewTransactionQueryParams(query);
   if (cursor) params.set("cursor", cursor);
@@ -65,7 +64,6 @@ export function useOverviewTransactionPage(config: RemoteOverviewTransactions | 
       if (!controller.signal.aborted) setState({ ownerId: config.ownerId, version: config.initialPage.version, queryKey: key, attempt: retry, page: empty, loading: false, error: error instanceof Error ? error.message : "Your transactions could not be loaded.", stale: error instanceof OverviewReadChanged });
     });
     return () => controller.abort();
-    // The primitive key encodes every query field; object identity is not a read-cache key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerId, version, key, retry]);
   useEffect(() => () => active.current?.abort(), []);

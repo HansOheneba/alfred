@@ -22,7 +22,6 @@ import { openOwnerProfile } from "@/lib/accounts/settings-store";
 import { getAuthUser } from "@/lib/supabase/session";
 import { proxy } from "../proxy";
 
-// Configuration, identities and rows are synthetic; every external call is intercepted above.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const user = { id: OWNER, email: "fictional@example.invalid" };
@@ -68,7 +67,6 @@ describe("signed-in reads", () => {
     expect(await getAuthUser()).toEqual({ ...user, hasPassword: false, signedInAt: 0, googleFirstName: "" });
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email, user_metadata: { has_password: true } } } });
     expect(await getAuthUser()).toEqual({ ...user, hasPassword: true, signedInAt: 0, googleFirstName: "" });
-    // A Google sign-up carries its first name, for onboarding's "What should Alfred call you?".
     mocks.getClaims.mockResolvedValue({ data: { claims: { sub: OWNER, email: user.email, app_metadata: { provider: "google" }, user_metadata: { full_name: "Mitch Ivan" } } } });
     expect(await getAuthUser()).toEqual({ ...user, hasPassword: false, signedInAt: 0, googleFirstName: "Mitch" });
     mocks.getClaims.mockResolvedValue({ data: null });

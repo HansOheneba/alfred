@@ -28,7 +28,6 @@ describe("a typed yes in web chat", () => {
     const { store, ctx } = setup();
     const messages = new MemoryMessageLog();
     const ownerId = ctx.profile.profileId;
-    // "transport 10" got a card eleven minutes ago and nobody answered it.
     await store.appendPendingAction({
       actionId: "old-transport-card", userId: ownerId, chatId: "0", actionType: "offer", status: "pending",
       createdAt: new Date(now.getTime() - 11 * 60_000).toISOString(), expiresAt: new Date(now.getTime() + 4 * 60_000).toISOString(),

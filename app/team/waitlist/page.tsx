@@ -28,7 +28,6 @@ async function Waitlist({ searchParams }: Props) {
   };
   const of = <S extends WaitlistEntry["state"]>(state: S) => entries.filter((entry): entry is Extract<WaitlistEntry, { state: S }> => entry.state === state);
   const waiting = of("waiting"), invited = of("invited"), joined = of("joined"), declined = of("declined");
-  // "Everyone" is the people shown here, so the count asked about is the count acted on.
   const everyone = waiting.map((entry) => entry.email);
   return (
     <TeamShell current="waitlist" place={place}>

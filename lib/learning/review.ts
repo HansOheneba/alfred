@@ -1,9 +1,3 @@
-/**
- * Finds conversations that went wrong, from what Alfred already records:
- * its replies, the turn traces, corrections and open confirmations. It reads
- * plain rows, so the daily review script feeds it from the database and the
- * tests feed it samples. Nothing here writes anything.
- */
 
 export type ReviewMessage = { ownerId: string; role: "user" | "assistant"; body: string; intent: string | null; createdAt: string; bankMessageId: string | null };
 export type ReviewTrace = { ownerId: string; refused: boolean; actions: string[]; createdAt: string };
@@ -15,16 +9,12 @@ export type Incident = {
   kind: IncidentKind;
   ownerId: string;
   at: string;
-  /** What went wrong, in a line. */
   what: string;
-  /** How many failures this one stands for, when several came close together. */
   count: number;
-  /** The conversation leading up to it and the reply, oldest first. */
   messages: { role: "user" | "assistant"; body: string; at: string }[];
   bankMessageIds: string[];
 };
 
-/** Replies that mean Alfred didn't manage what the person asked. */
 export const FALLBACKS: { pattern: RegExp; what: string }[] = [
   { pattern: /couldn't tell which waiting payments/i, what: "generic 'couldn't tell which payments' reply" },
   { pattern: /nothing waiting for a yes or no/i, what: "a yes found nothing to confirm" },
@@ -38,9 +28,7 @@ export const FALLBACKS: { pattern: RegExp; what: string }[] = [
   { pattern: /couldn't match that to a payment/i, what: "answer matched no payment" },
 ];
 
-/** Failures by the same person this close together are one incident. */
 const MERGE_MS = 30 * 60_000;
-/** Messages shown before the failing reply. */
 const CONTEXT = 6;
 
 export function findIncidents(input: {
@@ -78,7 +66,6 @@ export function findIncidents(input: {
   }
   for (const trace of input.traces) {
     if (!trace.refused || !inWindow(trace.createdAt)) continue;
-    // A refusal's reply is usually already a fallback; only count ones the patterns missed.
     const seen = found.some((item) => item.ownerId === trace.ownerId && Math.abs(Date.parse(item.at) - Date.parse(trace.createdAt)) < 15_000);
     if (!seen) found.push(incident("refused", trace.ownerId, trace.createdAt, `turn refused (${trace.actions.join("+") || "no action"})`));
   }
@@ -92,7 +79,6 @@ export function findIncidents(input: {
     found.push(incident("expired", pending.ownerId, pending.createdAt, `${pending.actionType === "offer" ? "an offer" : "a payment reading"} expired without an answer`));
   }
 
-  // One incident per stretch of trouble: a person stuck for 10 minutes is one problem, not five.
   const merged: Incident[] = [];
   for (const item of found.sort((left, right) => left.ownerId.localeCompare(right.ownerId) || left.at.localeCompare(right.at))) {
     const last = merged.at(-1);

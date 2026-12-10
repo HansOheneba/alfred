@@ -21,7 +21,6 @@ function shareOf(node: FlowNode, model: SankeyFlowModel) {
   return `${base > 0 ? Math.round((node.minor / base) * 1000) / 10 : 0}% of ${label}`;
 }
 
-/** A comparison of recorded flows, never a statement of account balances. */
 export function CashFlowSankey({ model, currency }: { model: SankeyFlowModel; currency: string }) {
   const [masked] = usePrivacyMask();
   const [selected, setSelected] = useState<string | null>(null);

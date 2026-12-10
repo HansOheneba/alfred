@@ -7,10 +7,6 @@ import { shortDevice, type FeedbackItem, type FeedbackNote, type FeedbackStatus 
 import { logEntry, type TeamLogEntry, type TeamLogRow } from "@/lib/backoffice/team-log";
 import { WAITLIST_ROWS, waitlistEntry, type WaitlistEntry, type WaitlistRow } from "@/lib/backoffice/waitlist";
 
-/**
- * What the Waitlist, Feedback and Log tabs read. Only the server calls these, after the team gate.
- * Waitlist and feedback come from the chosen database; the team and its log always come from live.
- */
 
 export async function loadWaitlist(settings: SupabaseSettings): Promise<WaitlistEntry[]> {
   return (await query<WaitlistRow>(settings, WAITLIST_ROWS)).map(waitlistEntry);
@@ -29,7 +25,6 @@ const FEEDBACK_COLUMNS = `f.id::text, f.kind, f.body, f.status, f.created_at, f.
 export const FEEDBACK_LIST = `select ${FEEDBACK_COLUMNS} where f.status = $1 order by f.created_at desc limit 200`;
 export const FEEDBACK_ONE = `select ${FEEDBACK_COLUMNS} where f.id = $1::uuid`;
 export const FEEDBACK_COUNTS = "select status, count(*)::int as count from public.feedback group by status";
-/** Authors are live team members, named from the live team list, so staging notes read the same. */
 export const FEEDBACK_NOTES = `select id::text, author_id::text, body, created_at
   from public.feedback_notes where feedback_id = $1::uuid order by created_at`;
 
@@ -70,7 +65,6 @@ export async function loadFeedback(
   };
 }
 
-/** Links that open each screenshot for five minutes; null where one can't be made, so a blank tile shows instead. */
 async function signedScreenshots(storage: () => FeedbackBucket | null, paths: string[]): Promise<(string | null)[]> {
   if (!paths.length) return [];
   const bucket = storage();

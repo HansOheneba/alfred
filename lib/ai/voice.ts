@@ -16,16 +16,13 @@ export type VoiceRequest = {
   intent: FinanceAction["type"];
   profile: UserProfile;
   channel: Channel;
-  /** Set for chat replies: the conversation so far and how long it has drifted. */
   cue?: ChatCue;
   topic?: "money" | "other";
-  /** What's true right now: waiting payments and what's open in the conversation. The reply must never contradict it. */
   state?: string[];
 };
 
 export type Voice = (request: VoiceRequest) => Promise<string>;
 
-/** Replies that state facts and can safely be reworded. Confirmations, errors and lists keep their exact text. */
 const VOICED: ReadonlySet<FinanceAction["type"]> = new Set([
   "create_transaction",
   "get_spending_summary",
@@ -39,7 +36,6 @@ const VOICED: ReadonlySet<FinanceAction["type"]> = new Set([
 
 const replySchema = z.object({ reply: z.string().min(1).max(1500) });
 
-/** The label stored with an assistant reply; chat is split so off-topic runs can be counted. */
 export function intentOf(action: FinanceAction): string {
   return action.type === "chat" ? `chat:${action.topic ?? "other"}` : action.type;
 }
@@ -69,7 +65,6 @@ function ladder(turn: number, topic: "money" | "other", builder: string | null):
   ].join(" ");
 }
 
-/** The person's local date and time, e.g. "Sunday 25 October 2026 at 12:57". */
 export function nowLine(timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone }).format(new Date());
 }
@@ -93,7 +88,6 @@ function chatSystem(request: VoiceRequest): string {
   ].join("\n");
 }
 
-/** With a database, each call is recorded against the person for the team's usage page. */
 export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = fetch, database?: SupabaseSettings | null): Voice {
   return async (request) => {
     const meter = modelMeter(database, request.profile.profileId, "voice");
@@ -138,11 +132,6 @@ export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = f
   };
 }
 
-/**
- * Rewords a factual reply in Alfred's voice. Falls back to the server's own
- * text when the voice is off, fails, or mentions a figure the server didn't.
- */
-/** The spending note on bank payments still waiting for a category, which rewording must not drop. */
 const KEPT_NOTE = /\n\n\d+ bank payments? \([^)]*\) (?:is|are) still waiting for a category and (?:isn't|aren't) included\.$/;
 
 export async function voiceDelivery(
@@ -153,22 +142,16 @@ export async function voiceDelivery(
 ): Promise<Delivery> {
   const chat = action.type === "chat";
   if (!voice || delivery.kind !== "text" || (!chat && !VOICED.has(action.type))) return delivery;
-  // The month card is the whole answer: its facts stay as they are, unshown, and cost no rewording.
   if (delivery.chart?.kind === "month") return delivery;
-  // A note the reply must keep word for word stays out of the rewording and is added back after it.
   const kept = delivery.text.match(KEPT_NOTE);
   const draft = kept ? delivery.text.slice(0, kept.index) : delivery.text;
   const withNote = (text: string) => (kept ? `${text}${kept[0]}` : text);
-  // Only chat needs what's open in the conversation; facts are reworded on their own, so nothing else creeps in.
   const state = chat ? request.state : undefined;
   const source = `${draft}\n${request.userText}\n${[...amountsSaid(request.userText)].join(" ")}\n${chat ? `${request.cue?.snapshot ?? ""}\n${nowLine(request.profile.timezone)}\n${(state ?? []).join("\n")}` : ""}`;
-  // A rewording that slips in a figure the server didn't give gets one more try before the plain text is used.
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       const reply = await voice({ ...request, state, draft, intent: action.type, topic: chat ? (action.topic ?? "other") : undefined });
-      // A save reply may only say something was saved when this turn wrote it.
       const unsaved = action.type === "create_transaction" && !delivery.receipts?.length && talksOfSaving(reply);
-      // Money put aside is never spending: a save reply may only call it that when the facts do.
       const spendTalk = action.type === "create_transaction" && SPEND_WORDS.test(reply) && !SPEND_WORDS.test(draft);
       if (keepsFacts(reply, source) && !inventsClaims(reply, draft, chat) && !unsaved && !spendTalk) return { ...delivery, text: withNote(reply) };
       logInfo("voice_rejected", { intent: action.type, attempt });
@@ -185,7 +168,6 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const LINK = /https?:\/\/\S+|www\.\S+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|app|me)\b/gi;
 const UNSAFE = /spreadsheet|private key|api[_ -]?key|system prompt|private guidance/i;
 
-/** True when every figure and link in the reply already appears in the source text. */
 export function keepsFacts(reply: string, source: string): boolean {
   if (UNSAFE.test(reply)) return false;
   const allowed = new Set((source.match(NUMBER) ?? []).map(normalizeNumber));
@@ -194,60 +176,39 @@ export function keepsFacts(reply: string, source: string): boolean {
   return (reply.match(LINK) ?? []).every((link) => link.replace(/^https?:\/\//, "").replace(/[/.,!?)]+$/, "") === host);
 }
 
-/** Words that say where money came from or what happened to it. */
 const CLAIMS = /\b(?:investments?|savings|risevest|loans?|lent|lend|borrow\w*|owes?|owed|transferr?\w*|refund\w*|withdr[ae]w\w*|taken out|took out|moved)\b/gi;
-/** A chat reply saying Alfred saved or changed something; chat never does. */
 const CHAT_WRITE = /\b(?:I(?:'ve| have)?|I've just) (?:saved|recorded|logged|filed|added|moved|updated|deleted|removed|taken|withdrawn|noted down)\b|\b(?:is|was|has been) (?:now )?(?:saved|recorded|logged|filed)\b/i;
-/** A chat reply promising a save, or saying something is already on record: chat can't keep either. */
 const CHAT_SAVE_TALK = [
   CHAT_WRITE,
   /\bI(?:'ll| will)(?: now| just| go ahead and)? (?:record|save|log|file|note|add|put)\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:recorded|saved|logged|noted|filed|on record|in your records)\b/i,
   /\bsay the word\b/i,
-  // "Shall I record GH₵50 for lunch?", "Want me to log it?": an offer in words has no Yes/No card to answer it.
   /\b(?:shall|should|can|may) I (?:go ahead and |just )?(?:record|save|log|file|note|(?:add|put) (?:it|that|this|them|those|both)\b(?! to (?:your |the )?budget))\b/i,
   /\b(?:want|like) me to (?:go ahead and |just )?(?:record|save|log|file|note|(?:add|put) (?:it|that|this|them|those|both)\b(?! to (?:your |the )?budget))\b/i,
-  // "Saved, Clare: PLN 50.00 came in today", "Done, logged.", "All saved!": a reply that opens by saying it saved.
   /^\W*(?:(?:done|ok(?:ay)?|great|got it|all set|perfect|all)[,.!:—–-]?\s*)?(?:saved|recorded|logged|filed|added)\b/i,
-  // "I've put down GH₵7.00", "I've put GH₵14.00 down", "got it down", "jotted that down".
   /\bI(?:'ve| have)(?: just| now| also)? (?:put|jotted|written|entered|booked|added|logged|recorded|saved|filed|listed|captured)\b/i,
-  // "I've noted the $20 spent", but not "I've noted you feel stressed".
   /\bI(?:'ve| have)(?: just| now| also)? noted\b(?:[^.!?\n]|\.(?=\d)){0,20}?(?:[$€£₵₦]|\b[A-Z]{3}\b|\d)/,
   /\b(?:put|jotted|written|noted|wrote|taken|got (?:it|that|this|them|those|these|everything))\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
-  // "Got your lunch down again", "got the GH₵11 down".
   /\bgot (?:your|the|my|both|all)\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bdown\b/i,
   /\b(?:is|are|was|were|'s|'re)(?: already| now| all)? (?:logged|added|entered|booked|captured|listed|on (?:your|the) (?:list|books|records))\b(?= (?:under|for|as|today|yesterday|on)\b)/i,
 ];
 
-/** A reply that writes out a Yes/No card in words: "Confirm or cancel.", "Reply confirm to save it". Only a real card has the buttons. */
 const CARD_IN_WORDS = /\bconfirm or cancel\b|\b(?:reply|say|type|tap|send)\s+(?:with\s+)?["“'‘]?(?:confirm|yes)\b/i;
 
-/** True when a reply asks for a yes or a confirm in words, which no button and no typed yes can answer. */
 export function asksForConfirm(text: string): boolean {
   return CARD_IN_WORDS.test(text);
 }
 
-/** True when a chat reply says money was, is or will be saved. Only an action saves anything. */
 export function talksOfSaving(text: string): boolean {
   return CHAT_SAVE_TALK.some((pattern) => pattern.test(text));
 }
 
-/** A sentence that says something wasn't saved: "Nothing was saved.", "I couldn't save that". */
 const NEGATED = /\b(?:nothing|not|never|no longer|n't|couldn['’]t|didn['’]t|wasn['’]t|haven['’]t|isn['’]t|cannot|can['’]t|unable)\b|n['’]t\b/i;
 
-/**
- * True when a reply tells the person something was saved, logged or added. Sentences that say
- * it wasn't ("Nothing was saved") don't count; a question offering to save does.
- */
 export function claimsSaved(text: string): boolean {
   return text.split(/(?<=[.!?])\s+|\n+/).some((sentence) => !NEGATED.test(sentence) && talksOfSaving(sentence));
 }
 
-/**
- * True when the reworded reply claims something the server's facts don't:
- * money from an investment, a loan, a transfer, a withdrawal. The facts are
- * the draft alone, not the person's words, which only say what they asked for.
- */
 export function inventsClaims(reply: string, draft: string, chat: boolean): boolean {
   if (chat) return talksOfSaving(reply);
   const facts = draft.toLowerCase();

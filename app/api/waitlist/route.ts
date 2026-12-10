@@ -18,12 +18,6 @@ const TRIES_PER_WINDOW = 10;
 
 const TRY_AGAIN = "That didn’t go through. Try again in a minute.";
 
-/**
- * Daily ceilings on the emails a join sends, across everyone. Someone using many
- * addresses can't make Alfred email thousands of strangers or flood the team.
- * Past a ceiling the person still joins; each team alert lists everyone waiting,
- * so the next one catches up.
- */
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CONFIRMATIONS_PER_DAY = 100;
 const TEAM_ALERTS_PER_DAY = 25;
@@ -37,13 +31,8 @@ async function underDailyCap(settings: ReturnType<typeof getDatabaseSettings>, b
   }
 }
 
-/** Where a plain form post lands: the joined page, or the same page with what went wrong. */
 export type JoinProblem = "email" | "busy" | "failed";
 
-/**
- * The form sends JSON once the page's code is running. Before that, or in a browser that
- * can't run it, the form posts itself; then the answer is a page instead of JSON.
- */
 export async function POST(request: Request): Promise<Response> {
   const fromForm = !(request.headers.get("content-type") ?? "").includes("application/json");
   const answer = (problem: JoinProblem | null, text: string, status: number) => fromForm
@@ -69,7 +58,6 @@ export async function POST(request: Request): Promise<Response> {
       return rows[0]?.invite_token ?? null;
     });
     const resend = readResendConfig();
-    // The person gets an email saying they're on the list, after the page already says so.
     if (result.status === "joined" && resend) {
       after(async () => {
         if (!(await underDailyCap(settings, "waitlist-confirmations", CONFIRMATIONS_PER_DAY))) return;
@@ -78,7 +66,6 @@ export async function POST(request: Request): Promise<Response> {
         if (!sent.ok) logError("waitlist_confirmation_email", new Error(sent.message));
       });
     }
-    // The team hears about each new person by email too.
     const to = readFeedbackRecipients();
     if (result.status === "joined" && resend && to.length) {
       const token = result.token;
@@ -91,7 +78,6 @@ export async function POST(request: Request): Promise<Response> {
         if (!sent.ok) logError("waitlist_email", new Error(sent.message));
       });
     }
-    // The same answer whether the email is new or already waiting, so nobody can check who is on the list.
     return answer(null, "", 200);
   } catch (error) {
     logError("waitlist_join", error);

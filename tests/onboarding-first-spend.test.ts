@@ -46,7 +46,6 @@ describe("onboarding's one-tap first spend", () => {
     expect(saysOnOpen({ text, currency: "PLN", ...ready })).toBe(true);
     expect(saysOnOpen({ text, currency: "PLN", ...ready, historyLoaded: false })).toBe(false);
     expect(saysOnOpen({ text, currency: "PLN", ...ready, sendingAllowed: false })).toBe(false);
-    // An account already in use never gets a payment from a link.
     expect(saysOnOpen({ text, currency: "PLN", ...ready, messageCount: 2 })).toBe(false);
     expect(saysOnOpen({ text: "", currency: "PLN", ...ready })).toBe(false);
   });

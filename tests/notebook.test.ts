@@ -66,7 +66,6 @@ describe("accounts that aren't the person's", () => {
     expect((await bank.getMessage("42", held.id))?.status).toBe("skipped");
     expect(notebook.notes.map((item) => item.account)).toEqual(["0543"]);
 
-    // Its balance never shows as the person's money.
     const later = await ingestBankText(deps, owner, MUM_BALANCE, { channel: "mac" });
     expect(later.outcomes).toEqual([]);
     expect(await bank.latestBalances("42")).toEqual([]);

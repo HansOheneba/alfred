@@ -39,13 +39,11 @@ describe("Budgets", () => {
 
   it("offers Set a budget with Alfred once, floating, with Set it manually on the list heading", () => {
     const some = renderToStaticMarkup(createElement(BudgetsScreen, { currency: "GHS", today: "2026-12-03", used: [], budgets: [budget("Food", 50_000, 0)] }));
-    // One button: the header pill on web, floating above the tab bar on phones. The list heading makes one by hand.
     expect(count(some, "Set a budget with Alfred")).toBe(1);
     expect(some).toMatch(/<h2 id="budgets-list">Your budgets<\/h2><button type="button">Set it manually<svg/);
     expect(count(some, "Set it manually")).toBe(1);
     expect(some).not.toContain("add-card");
     const none = renderToStaticMarkup(createElement(BudgetsScreen, { currency: "GHS", today: "2026-12-03", used: [], budgets: [] }));
-    // With no budgets the empty state's button is the only one, on both layouts.
     expect(count(none, "Set a budget with Alfred")).toBe(1);
     expect(none).not.toContain("new-budget");
   });
@@ -104,7 +102,6 @@ describe("a message that names its category", () => {
   it("does the same for a payment Alfred read", () => {
     const read = normalizeDrafts([{ transaction_type: "expense", amount: "30.00", currency: "GHS", category: "Fitness", description: "gym in Fitness", date: null, payment_method: null, notes: null }], profile(42), "2026-12-03", [fitness]);
     expect(read.ok && read.drafts[0]).toMatchObject({ category: "Fitness", description: "Gym" });
-    // A phrase naming another category than the one saved stays as written.
     const other = normalizeDrafts([{ transaction_type: "expense", amount: "30.00", currency: "GHS", category: "Food", description: "snacks in Fitness", date: null, payment_method: null, notes: null }], profile(42), "2026-12-03", [fitness]);
     expect(other.ok && other.drafts[0].description).toBe("snacks in Fitness");
   });

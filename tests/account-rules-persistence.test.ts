@@ -6,7 +6,6 @@ import { reduceAccountRuleCommand } from "@/lib/account-rules/store";
 import { emptyAccountRuleState, type AccountRuleState } from "@/lib/account-rules/types";
 import { emptyAccountingState, type FinancialAccount } from "@/lib/finance/accounting/types";
 
-// Optional local SQL engine. No application configuration or live database is loaded.
 const modulePath = process.env.ALFRED_PGLITE_MODULE ?? resolve("node_modules/@electric-sql/pglite/dist/index.js");
 if (process.env.ALFRED_PGLITE_MODULE && !existsSync(modulePath)) throw new Error("ALFRED_PGLITE_MODULE must point to the installed PGlite ES module.");
 interface Database { exec(sql: string): Promise<unknown>; query<T = Record<string, unknown>>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>; close(): Promise<void> }

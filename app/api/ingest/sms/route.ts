@@ -19,7 +19,6 @@ import { createSupabaseBankStore } from "@/lib/bank/store";
 import { recordTestReceipt, testReceipt } from "@/lib/bank/sms-test-mode";
 import { readSmsForward, SmsRequestError, type SmsForward, type SmsIngestResponse } from "@/lib/bank/sms-request";
 
-// Long enough to wait out a held text (see HOLD_MS) and settle it when its other side never comes.
 export const maxDuration = 300;
 
 class ForwardedBodyError extends Error {
@@ -28,8 +27,6 @@ class ForwardedBodyError extends Error {
   }
 }
 
-/** The header is only an early rejection hint. Bound the actual bytes before
- * decoding/parsing, and cancel a rejected stream without retaining its content. */
 async function readBoundedText(request: Request): Promise<string> {
   const reader = request.body?.getReader();
   if (!reader) return "";
@@ -44,7 +41,6 @@ async function readBoundedText(request: Request): Promise<string> {
       bytes += value.byteLength;
       chunks += 1;
       if (bytes > LIMITS.maxBodyBytes) throw new ForwardedBodyError("too_large", 413);
-      // Positive chunks are bounded by bytes; this also bounds empty chunks.
       if (chunks > LIMITS.maxBodyBytes + 1) throw new ForwardedBodyError("complex_body", 400);
       pieces.push(decoder.decode(value, { stream: true }));
     }
@@ -58,11 +54,6 @@ async function readBoundedText(request: Request): Promise<string> {
   }
 }
 
-/**
- * Records why a forwarded message was refused, without the message itself:
- * known content type and numeric declared length. Header values and field
- * names may themselves contain private text.
- */
 function logRejected(request: Request, reason: string, extra: Record<string, string | number | boolean> = {}): void {
   logInfo("sms_ingest_rejected", {
     reason,
@@ -76,11 +67,6 @@ function reply(body: SmsIngestResponse, status = 200): Response {
   return Response.json(body, { status });
 }
 
-/**
- * Receives one payment text from the iPhone Shortcut. Authenticated by the
- * person's own forwarding secret, not a session. The phone has already
- * filtered and cleaned the text; the same check runs again here.
- */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const startedAt = Date.now();
@@ -114,19 +100,14 @@ export async function POST(request: Request): Promise<Response> {
     const owner = await ownerForToken(settings, token);
     if (!owner) {
       logRejected(request, "invalid_key");
-      // The shortcut says whose phone it is, so the app can tell them their phone tried with an old key.
       await noteRejected(settings, request.headers.get("x-alfred-account"), "old_key").catch((error) => logError("sms_note_rejected", error));
       return reply({ ok: false, error: "invalid_key", text: "That forwarding key isn't valid. Copy a fresh one from Alfred's Settings." }, 401);
     }
     const { profile } = owner;
-    // "Link to my account" saved the key on the phone. ownerForToken has already noted it arrived.
     if (input.kind === "ping" && request.headers.get("x-alfred-link") === "1") {
-      // Linking is setting up automated logging, so Alfred says in Chat when it logs each payment.
       after(() => updateNotificationPreferences(settings, profile.profileId, { paymentMentions: true, outgoingMentions: true }).catch((error) => logError("sms_link_mentions", error)));
       return reply({ ok: true, outcome: "linked" });
     }
-    // The automation ran and the phone kept the text to itself (a code, or not a payment): it said so with no
-    // content. The automation works, so setup and Settings count it as heard, not as an empty run.
     const skipped = request.headers.get("x-alfred-skipped");
     if (input.kind === "ping" && (skipped === "credential" || skipped === "not_payment")) {
       logInfo("sms_skipped_on_phone", { reason: skipped });
@@ -135,7 +116,6 @@ export async function POST(request: Request): Promise<Response> {
       return reply({ ok: true, outcome: "skipped" });
     }
     if (input.kind === "ping") {
-      // The automation ran but iOS gave it nothing. Remember when, so Settings can say so.
       logRejected(request, "no_text", { bodyBytes: new TextEncoder().encode(raw).length, blankBody: raw.trim().length === 0 });
       await query(settings, "update public.ingest_tokens set last_empty_at = now() where owner_id = $1::uuid", [profile.profileId]);
       return reply({ ok: false, error: "empty", text: "The message arrived empty." }, 400);
@@ -146,16 +126,12 @@ export async function POST(request: Request): Promise<Response> {
     }
     const screened = screenSmsText(input.text);
     if (input.test || owner.testMode) {
-      // Read exactly as live, then keep only a receipt: no message, transaction, notice or model call.
       const receivedAt = input.receivedAt ?? new Date();
       const preview = screened.kind === "payment" ? await previewBankText({ bank: createSupabaseBankStore(settings), now: new Date() }, profile, screened.text, { receivedAt }) : null;
       const receipt = testReceipt(screened, preview, receivedAt, profile.currency);
       await recordTestReceipt(settings, profile.profileId, receipt);
       return reply({ ok: true, outcome: "test", receipt });
     }
-    // A real text came through the automation, so it's on: the walkthrough waiting at Done can say so.
-    // Setup's last screen and Settings read when a real text last came through, and whether it was kept.
-    // One job after the reply, so the text's own delivery keeps its place first.
     const heardFromAutomation = (kept: boolean) => after(() => Promise.all([
       query(settings, "update public.ingest_tokens set last_text_at = now(), last_text_kept = $2 where owner_id = $1::uuid", [profile.profileId, kept]).catch((error) => logError("sms_last_text", error)),
       confirmSetupWorking(createSupabaseMessageLog(settings), profile.profileId).catch((error) => logError("sms_setup_working", error)),
@@ -168,9 +144,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt });
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
     heardFromAutomation(true);
-    // Texts often arrive in bursts; the summary goes out once they stop.
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));
-    // A text that may be one side of a transfer waits for its other side. If none comes, settle it when the wait ends.
     const held = result.outcomes.map((item) => Date.parse(item.message.heldUntil ?? "")).filter(Number.isFinite);
     if (held.length) after(async () => {
       await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(...held) - Date.now() + 2_000, HOLD_MS + 5_000)));

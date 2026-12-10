@@ -19,7 +19,6 @@ export function inRange(
   input: {
     userId: string;
     range: DateRange;
-    /** "spending" leaves out money put aside, unless a category is named: then it's that category's money out. */
     type?: TransactionType | "spending";
     category?: string;
   },

@@ -6,7 +6,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 const clearBody = z.object({ confirm: z.literal("clear") });
 
-/** Clears the conversation on both the website and Telegram. Records are untouched. */
 export async function DELETE(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

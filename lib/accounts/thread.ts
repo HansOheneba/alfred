@@ -10,30 +10,23 @@ export type ThreadMessage = {
   clientId: string | null;
   actionId?: string | null;
   settled?: boolean;
-  /** Alfred asked Yes or No here and the card ran out unanswered, so nothing was saved. */
   cardExpired?: boolean;
   status?: "sending" | "sent" | "failed";
   chart?: ChatChart | null;
   paymentNotice?: ChatMessageRecord["paymentNotice"];
   newTopic?: boolean;
   receipts?: ChatMessageRecord["receipts"];
-  /** Their picture, shown in place of its words. */
   image?: true;
-  /** Every payment on the saved line has since been undone or removed, so the line says so. */
   receiptsGone?: boolean;
-  /** A limit Alfred offered; open while it can still be set from here. */
   budgetOffer?: ChatMessageRecord["budgetOffer"] & { open: boolean };
-  /** Alfred asking whether today's later check-ins should still come. */
   checkinAsk?: ChatMessageRecord["checkinAsk"];
   weekly?: ChatMessageRecord["weekly"];
-  /** "Something new": open until they answer it here or on Home. */
   announcement?: { id: NonNullable<ChatMessageRecord["announcement"]>; open: boolean };
   milestone?: ChatMessageRecord["milestone"];
   teamAnnouncement?: ChatMessageRecord["teamAnnouncement"];
   setupGuide?: ChatMessageRecord["setupGuide"];
   moved?: ChatMessageRecord["moved"];
   notice?: ChatMessageRecord["notice"];
-  /** A waiting automation card's own answer buttons. */
   choices?: ChatChoice[][];
 };
 
@@ -61,7 +54,6 @@ export function toThreadMessage(record: ChatMessageRecord): ThreadMessage {
   };
 }
 
-/** Keep retries tied to the question originally shown, even after a new alert. */
 export function paymentReplyContext(messages: ThreadMessage[], clientId?: string): ChatMessageRecord["paymentNotice"] {
   const original = clientId && messages.find((message) => message.role === "user" && message.clientId === clientId);
   if (original) return original.paymentNotice;
@@ -81,12 +73,6 @@ export function compareThread(left: ThreadMessage, right: ThreadMessage): number
   return left.id.localeCompare(right.id);
 }
 
-/**
- * A payment notice the server took back (the payment turned out to be one side
- * of a transfer) leaves the open thread too, so Chat never shows it as income
- * after Activity stopped counting it. Only notices inside the span the fresh
- * read covers can be judged missing.
- */
 export function withoutRemovedNotices(current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
   const oldest = incoming.reduce<string | null>((low, message) => (low === null || message.createdAt < low ? message.createdAt : low), null);
   if (oldest === null) return current;

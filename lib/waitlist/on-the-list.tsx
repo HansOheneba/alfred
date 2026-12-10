@@ -4,10 +4,6 @@ import { SITE_URL } from "@/lib/config";
 import { AlfredEmailFrame, EmailAddress, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 import { sendResendEmail, type EmailContent, type ResendConfig } from "@/lib/email/resend";
 
-/**
- * The email someone gets right after joining the waitlist, so they know it
- * worked and what happens next. The invite itself comes later ("You’re in").
- */
 
 export const ON_THE_LIST_SUBJECT = "You’re on the Alfred waitlist";
 
@@ -58,7 +54,6 @@ export async function buildOnTheListEmail(email: string): Promise<EmailContent> 
   return { subject: ON_THE_LIST_SUBJECT, text: onTheListPlainText(email), html: await renderEmail(<OnTheListEmail email={email} />) };
 }
 
-/** Sends the confirmation; a failure is reported back, never thrown, because the email is already saved. */
 export async function emailOnTheList(config: ResendConfig, to: string, fetchImpl: typeof fetch = fetch) {
   return sendResendEmail(config, { to, ...(await buildOnTheListEmail(to)) }, fetchImpl);
 }

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 
-/** Fit Chat to the visible app viewport, including keyboards that overlay Safari's layout viewport. */
 export function useChatViewport(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -24,8 +23,6 @@ export function useChatViewport(active: boolean) {
       const keyboard = mobile && editing && !zoomed &&
         (window.innerHeight - height > 120 || touch && baselineHeight - height > 120);
       node.dataset.keyboardOpen = keyboard ? "true" : "false";
-      // With no field in use the page is the whole screen, and CSS sizes it. A height read here can be
-      // stale: opened from a notification, iOS reports the size before the app has finished laying out.
       if (!editing) {
         node.style.removeProperty("--alfred-chat-viewport-height");
         node.style.removeProperty("--alfred-chat-offset-top");

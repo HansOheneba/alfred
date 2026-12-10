@@ -5,7 +5,6 @@ import { DEFAULT_BROWSER_PREFERENCES, planBrowserPreferences, type BrowserPrefer
 import { syntheticArchive } from "./finance-archive";
 import { syntheticPendingDetail } from "./pending-detail";
 
-/** In-memory UI responses only. Database transaction behavior is covered by the SQL tests. */
 type Scenario = "success" | "conflict" | "stale" | "edited" | "malformed" | "native" | "nativeConflict" | "nativeSettingsConflict" | "browser" | "browserConflict" | "browserPartial" | "browserPreserved" | "pendingReady" | "pendingBlocked";
 const incomingPreferences: BrowserPreferences = { schema: 1, appearance: "dark", privacy: "masked", home: "overview" };
 

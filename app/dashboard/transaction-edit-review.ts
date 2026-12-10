@@ -8,7 +8,6 @@ import { amountSchema, isoDateSchema } from "@/lib/finance/schemas";
 export type TransactionEditDraft = Pick<LedgerRow, "type" | "amount" | "description" | "category" | "date"> & { includedFee: string };
 export type TransactionEditReview = { changes: Record<string, string>; differences: { label: string; before: string; after: string }[]; splitsFee: boolean };
 
-/** Review the exact native record change without writing or changing report totals. */
 export function prepareTransactionEdit(row: LedgerRow, draft: TransactionEditDraft, custom: readonly CategoryRecord[] = []): { ok: true; review: TransactionEditReview } | { ok: false; error: string } {
   const amount = canonicalizeAmount(draft.amount), description = draft.description.trim();
   const category = draft.type === row.type && draft.category === row.category ? row.category : normalizeCategory(draft.category, draft.type, custom);

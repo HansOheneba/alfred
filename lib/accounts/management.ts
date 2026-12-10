@@ -36,7 +36,6 @@ export function createSupabaseAccountManagementStore(settings: SupabaseSettings)
   };
 }
 
-/** Fictional/local adapter with the same revision and durable request-id rules as the persisted store. */
 export function createMemoryAccountManagementStore(initial: AccountingState, options: { availability?: AccountManagementResult["availability"]; now?: () => string } = {}): AccountManagementStore {
   let state = structuredClone(initial);
   const availability = options.availability ?? "ready";
@@ -70,7 +69,6 @@ function failure(error: unknown): string {
   return "I couldn't verify that account change. Check Accounts before trying again.";
 }
 
-/** Deterministic account configuration; never a bank connection or a fabricated balance. */
 export async function handleAccountManagement(raw: AccountManagementAction, ctx: Context): Promise<Delivery> {
   const parsed = accountManagementActionSchema.safeParse(raw);
   if (!parsed.success) return reply("Please provide the account details you want to manage.");
@@ -118,7 +116,6 @@ function accountMatches(account: FinancialAccount | undefined, command: AccountC
   return Object.entries(fields).every(([field, value]) => account[field as keyof FinancialAccount] === value);
 }
 
-/** Use the reviewed revision and request ID unchanged; the existing writer rejects stale confirmations. */
 export async function executeAccountManagement(raw: AccountManagementPending, ctx: Context): Promise<{ text: string }> {
   const parsed = accountManagementPendingSchema.safeParse(raw);
   if (!parsed.success) return { text: "That account confirmation is invalid. Nothing was changed." };

@@ -29,7 +29,6 @@ export async function createSupabaseServerClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Server Components cannot always write cookies. The proxy refreshes the session.
         }
       },
     },

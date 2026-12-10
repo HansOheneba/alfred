@@ -16,7 +16,6 @@ function entry(id: string, over: Partial<TransactionRecord> = {}): TransactionRe
     category: "People", description: "Gift", paymentMethod: "Hubtel wallet", notes: "", status: "active", updatedAt: "2026-11-05T21:00:00.000Z", sourceUpdateId: `chat:${id}`, rowNumber: 0, ...over };
 }
 
-/** Accounts with one reported Hubtel balance, then the entries as the read path binds them. */
 function state(entries: TransactionRecord[], reportedAt = "2026-11-05T09:00:00.000Z"): AccountingState {
   const base: AccountingState = { ...emptyAccountingState(OWNER), accounts: [HUBTEL, MOMO],
     snapshots: [{ id: "snap-1", accountId: HUBTEL.id, balanceMinor: 50_000, occurredAt: reportedAt, sourceId: "manual-1", sourceMovementId: null }] };

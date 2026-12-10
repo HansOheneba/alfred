@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { AccountingAction } from "./types";
 
-/** Also bound the raw HTTP body before parsing; this guards structured callers. */
 export const MAX_ACCOUNTING_COMMAND_BYTES = 64 * 1024;
 
 const bounded = (max: number) => z.string().min(1).max(max).refine((value) => value.trim().length > 0);
@@ -14,7 +13,6 @@ const timestamp = z.iso.datetime({ offset: true });
 const reference = z.strictObject({ movementId: id, sourceFingerprint: fingerprint });
 const command = { expectedRevision: safeInteger.nonnegative(), requestId: z.string().regex(/^[\w:.-]{1,200}$/) };
 
-/** Authentication supplies the owner; clients can submit commands, never replacement state. */
 export const accountingActionSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...command,

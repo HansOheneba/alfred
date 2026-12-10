@@ -14,7 +14,6 @@ const MONTH: MonthSlice[] = [
 
 type Beat = { who: "you"; text: string } | { who: "alfred"; text: string } | { who: "card"; node: ReactNode };
 
-/** The hero animation: money in, a spend, then where the month went. Matches the Figma keyframes. */
 const BEATS: Beat[] = [
   { who: "you", text: "Got paid today, 4,200" },
   { who: "alfred", text: "Nice. Added GHS 4,200.00 to your money in for December." },
@@ -37,7 +36,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 export function HeroChat() {
   const frame = useRef<HTMLElement>(null);
-  // Starts with the whole conversation, so the page reads fully before scripts run and for reduced motion.
   const [shown, setShown] = useState(BEATS.length);
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);

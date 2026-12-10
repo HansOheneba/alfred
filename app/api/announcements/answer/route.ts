@@ -8,7 +8,6 @@ import { readBody, requireOwner } from "@/lib/web/api";
 
 const answerBody = z.object({ id: z.enum(ANNOUNCEMENT_IDS), answer: z.literal("set_up") });
 
-/** Set it up, from the pop-up or from Chat. Alfred isn't asked anything. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
   const owner = await requireOwner();

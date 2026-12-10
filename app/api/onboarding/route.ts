@@ -9,7 +9,6 @@ import { getAuthUser } from "@/lib/supabase/session";
 import { coveredByOnboarding } from "@/lib/announcements/store";
 import { bankTextsOn } from "@/lib/bank/switch";
 
-/** Whether onboarding is done; the tab bar reads this. */
 export async function GET(): Promise<Response> {
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
@@ -39,7 +38,6 @@ export async function POST(request: Request): Promise<Response> {
     if ((await openAccount(settings, user)) === "not_invited") return privateJSON({ ok: false, text: NOT_INVITED }, 403);
     const now = new Date();
     const saved = await saveOnboarding({ settings, ownerId: user.id, answers: parsed.data, now });
-    // What onboarding shows next is never announced to them again as something new.
     await coveredByOnboarding(settings, user.id, { userAgent: request.headers.get("user-agent"), bankTextsOn: bankTextsOn() }, now);
     return privateJSON({ ok: true, tracked: saved.tracked });
   } catch (error) {

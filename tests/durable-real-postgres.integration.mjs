@@ -9,8 +9,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { startLocalCluster } from '../scripts/test-durable-postgres.mjs';
 
-// Opt-in only. This runner always creates its own new /tmp cluster through the
-// helper; it never accepts a connection URL or application database settings.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const emptyState = owner => ({ ownerId: owner, revision: 0, accounts: [{ id: 'fictional-cash', label: 'Fictional cash', provider: 'Synthetic provider', currency: 'GHS', includeInCash: true, createdAt: '2026-11-05T00:00:00.000Z' }], movements: [], snapshots: [], transfers: [], settlements: [], audit: [] });
 

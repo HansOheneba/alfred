@@ -12,7 +12,6 @@ vi.mock("pg", async (importOriginal) => {
     constructor(readonly config: Record<string, unknown>) { super(); fixture.pools.push(this); }
     connect() {
       return Promise.resolve(fixture.connect(this.config, this)).then((client) => {
-        // Match the public lifecycle signals emitted by pg-pool after handshake.
         this.emit("connect", client);
         this.emit("acquire", client);
         client.release.mockImplementation((error?: boolean) => {
@@ -158,7 +157,6 @@ describe("connection acquisition recovery", () => {
     expect(fixture.connect).toHaveBeenCalledTimes(8);
     const fallbacks = fixture.connect.mock.results.slice(4).map(result => result.value);
     expect(fallbacks.every(value => value.query.mock.calls.length === 1)).toBe(true);
-    // Let the real driver's pending handshake timeouts finish and drain its pool.
     await vi.advanceTimersByTimeAsync(6_000);
   });
 
@@ -307,7 +305,6 @@ describe("connection acquisition recovery", () => {
     const pending = deferred<ReturnType<typeof client>>();
     fixture.connect.mockReturnValueOnce(pending.promise);
     const oldRequest = api.query(settings, "select old request");
-    // Wait until the old request has actually started checkout on the old pool.
     await vi.waitFor(() => expect(fixture.connect).toHaveBeenCalledTimes(2));
     const rotated = { ...settings, password: "rotated-fictional-password" };
     await api.query(rotated, "select rotated");

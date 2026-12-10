@@ -4,16 +4,12 @@ import { AUTOMATIC_CATEGORY } from "@/lib/bank/ingest";
 import { totalsByCategory, totalsByCurrency } from "@/lib/finance/summaries";
 import type { BudgetRecord, TransactionRecord } from "@/lib/finance/types";
 
-/** A category in the month card, with its budget when it has one this month. */
-export type MonthCardRow = { label: string; category: string; minor: number; /** What to ask Alfred to list this row's payments. */ ask: string; budget?: { spentMinor: number; budgetMinor: number } };
+export type MonthCardRow = { label: string; category: string; minor: number;  ask: string; budget?: { spentMinor: number; budgetMinor: number } };
 
-/** "How's my month looking?" answered as a card: what went out, what came in and where it went. */
 export type MonthCard = {
   kind: "month";
   currency: string;
-  /** "December", or "1 to 7 Dec" for a range that isn't one month. */
   title: string;
-  /** "1 – 7 Dec": the days the figures cover. */
   span: string;
   inMinor: number;
   outMinor: number;
@@ -26,7 +22,6 @@ const ROWS_SHOWN = 6;
 
 const day = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]}`;
 
-/** Payments logged from a text before they have a category read as Other, not as a category called "Money out". */
 export const cardLabel = (category: string) => (category === AUTOMATIC_CATEGORY.out ? "Other" : category);
 
 export function monthCard(input: { range: DateRange; today: string; currency: string; income: TransactionRecord[]; expenses: TransactionRecord[]; transactions: TransactionRecord[]; budgets: BudgetRecord[]; timeZone: string }): MonthCard {

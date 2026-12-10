@@ -3,21 +3,11 @@ import { render } from "@react-email/render";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 
-/**
- * The shared look of Alfred's emails to people: a white card on lavender, a
- * purple band with Alfred's picture and the heading, then the content, then a
- * small footer saying why they got it. Use it for every new email so they match.
- */
 
-/**
- * 128px transparent crop of public/alfred.png, always from the live app: mail
- * apps fetch it with no sign-in, and staging sits behind Vercel's sign-in wall.
- */
 export const ALFRED_EMAIL_AVATAR_URL = "https://app.alfred.designtechie.com/email/alfred.png";
 
 export const emailFont = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
-/** Light-theme tokens from app/theme.css, as hex because email clients ignore CSS variables. */
 export const emailColor = {
   page: "#f4f1fb",
   paper: "#ffffff",
@@ -31,19 +21,8 @@ export const emailColor = {
   onAccentSoft: "#e4dafb",
 } as const;
 
-/**
- * Gmail's dark mode flips plain colours (purple turns pale) but leaves
- * background images alone, so purple surfaces also carry it as a one-colour gradient.
- */
 export const keepColour = (colour: string) => `linear-gradient(${colour}, ${colour})`;
 
-/**
- * Keeps white text white in Gmail's dark mode. Gmail flips the text colour;
- * these two blend layers flip it back. Only Gmail matches the `u + .body` rule.
- * The layers must be exactly the same size: as plain inline spans their edges
- * drifted apart in Gmail on iPhone and showed as white lines above and below
- * the words. An inline-block with a block inside gives both the same box.
- */
 export function StayWhite({ children }: { children: ReactNode }) {
   return (
     <span className="gmail-screen" style={{ display: "inline-block", verticalAlign: "top" }}>
@@ -54,10 +33,6 @@ export function StayWhite({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * An email address shown as text. Gmail turns bare addresses into its own blue
- * links (and splits ones with a + in them), so it gets a quiet link of our own.
- */
 export function EmailAddress({ address, colour }: { address: string; colour: string }) {
   return (
     <Link href={`mailto:${address}`} style={{ color: colour, textDecoration: "none" }}>
@@ -68,7 +43,6 @@ export function EmailAddress({ address, colour }: { address: string; colour: str
 
 export const emailText = (style: CSSProperties): CSSProperties => ({ margin: 0, fontFamily: emailFont, ...style });
 
-/** A padded block inside the card. Phones get narrower side padding. */
 export function EmailSection({ children, center = false, style }: { children: ReactNode; center?: boolean; style?: CSSProperties }) {
   return (
     <Section className="alfred-inner" style={{ padding: "32px 32px 8px", textAlign: center ? "center" : "left", ...style }}>
@@ -77,7 +51,6 @@ export function EmailSection({ children, center = false, style }: { children: Re
   );
 }
 
-/** The purple pill button. */
 export function EmailButton({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Button
@@ -103,17 +76,11 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
 }
 
 export type AlfredEmailFrameProps = {
-  /** The line inbox lists show after the subject. */
   preview: string;
-  /** The document title; use the subject. */
   title: string;
-  /** Big white heading in the purple band. */
   heading: string;
-  /** One short line under the heading. */
   subheading?: ReactNode;
-  /** Small print at the bottom: why they're getting this email. */
   footnote?: ReactNode;
-  /** Small print above Alfred's sign-off, under a thin line. */
   aboveSignOff?: ReactNode;
   children: ReactNode;
 };
@@ -142,7 +109,6 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
         <Preview>{preview}</Preview>
         <Container style={{ maxWidth: "520px", width: "100%", margin: "0 auto" }}>
           <Section style={{ backgroundColor: color.paper, borderRadius: "28px", overflow: "hidden", border: `1px solid ${color.line}` }}>
-            {/* The purple band. Solid colour first, for clients that drop gradients. */}
             <Section
               className="alfred-hero"
               bgcolor={color.accent}
@@ -208,7 +174,6 @@ export function AlfredEmailFrame({ preview, title, heading, subheading, footnote
   );
 }
 
-/** Renders an email to HTML. React 19 leaves hydration comments in static markup; email clients don't need them. */
 export async function renderEmail(email: ReactElement): Promise<string> {
   return (await render(email)).replace(/<!--(?!\[if)[\s\S]*?-->/g, "");
 }

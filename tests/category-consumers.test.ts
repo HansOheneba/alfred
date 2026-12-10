@@ -27,7 +27,6 @@ describe("custom category consumers", () => {
     const income = await store.createCategory(category("42", "Royalties", "income"));
     const draft = { transaction_type: "expense" as const, amount: "25.00", currency: "GHS", category: "shopping", description: "Fictional shopping" };
     expect(normalizeDrafts([draft], profile(), "2026-10-11", [own, foreign, income])).toMatchObject({ ok: true, drafts: [{ category: "Shopping" }] });
-    // Another person's category is never reused: the same name becomes this owner's own new category when the payment is saved.
     expect(normalizeDrafts([{ ...draft, category: "Foreign category" }], profile(), "2026-10-11", [own, foreign])).toMatchObject({ ok: true, drafts: [{ category: "Foreign category" }] });
     expect(normalizeDrafts([{ ...draft, category: "Royalties" }], profile(), "2026-10-11", [income]).ok).toBe(false);
   });
@@ -48,7 +47,6 @@ describe("custom category consumers", () => {
     const row = await store.appendTransaction(expense());
     expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Shopping" } }))).status).toBe(200);
     expect((await store.listTransactions("42"))[0].category).toBe("Shopping");
-    // Another person's category is never reused: the edit makes a category of this person's own instead.
     expect((await editTransaction(request("PATCH", { transactionId: row.transactionId, changes: { category: "Private category" } }))).status).toBe(200);
     const own = (await store.listCategories("42")).find(item => item.name === "Private category");
     expect(own?.categoryId).not.toBe("99-Private category");
@@ -63,7 +61,6 @@ describe("custom category consumers", () => {
     const rows = (await store.listTransactions("42")).filter(item => item.status === "active");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ amount: "48.00", category: "Transport", description: "Bolt to work", paymentMethod: "MoMo", transactionDate: "2026-10-11", type: "expense" });
-    // A payment they filled in themselves earns today for Milestones.
     expect(mocks.checkInToday).toHaveBeenCalledWith({}, expect.objectContaining({ ownerId: "42", source: "log" }));
   });
 

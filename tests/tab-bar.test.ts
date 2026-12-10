@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AppShell, type Section } from "@/app/components/app-shell";
 
-/** The phone tab bar as someone sees it: each tab's name, whether it is the open page, and which icon it shows. */
 function phoneTabs(current: Section) {
   const markup = renderToStaticMarkup(createElement(AppShell, { current, name: "Sample", children: "Sample content" }));
   const nav = markup.match(/<nav[^>]*aria-label="Main \(mobile\)"[^>]*>([\s\S]*?)<\/nav>/)?.[1];

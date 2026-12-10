@@ -5,7 +5,6 @@ import type { BankStore } from "@/lib/bank/store";
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 
-/** Something the person told Alfred about someone they send money to or get it from. */
 export type PersonNote = { personKey: string; name: string; note: string; updatedAt: string };
 
 export interface PeopleStore {
@@ -14,7 +13,6 @@ export interface PeopleStore {
   remove(ownerId: string, personKey: string): Promise<void>;
 }
 
-/** How many notes Alfred keeps in mind on each turn. */
 export const MAX_NOTES_IN_PROMPT = 40;
 
 export function noteLine(person: PersonNote): string {
@@ -47,7 +45,6 @@ export function createSupabasePeopleStore(settings: SupabaseSettings): PeopleSto
   };
 }
 
-/** In-memory store for tests. */
 export class MemoryPeopleStore implements PeopleStore {
   people = new Map<string, PersonNote>();
 
@@ -64,7 +61,6 @@ export class MemoryPeopleStore implements PeopleStore {
   }
 }
 
-/** Everyone named in the person's bank texts, by their full name. */
 export async function payeeNamesFrom(bank: BankStore, ownerId: string): Promise<string[]> {
   const names = new Map<string, string>();
   for (const message of await bank.listMessages(ownerId)) {
@@ -74,7 +70,6 @@ export async function payeeNamesFrom(bank: BankStore, ownerId: string): Promise<
   return [...names.values()];
 }
 
-/** The notes as lines for the model, most recently changed first. */
 export async function notesForPrompt(people: PeopleStore | null | undefined, ownerId: string): Promise<string[]> {
   return people ? (await people.list(ownerId)).slice(0, MAX_NOTES_IN_PROMPT).map(noteLine) : [];
 }

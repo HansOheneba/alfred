@@ -18,7 +18,6 @@ const array = (select: string) => `coalesce((select jsonb_agg(to_jsonb(item)) fr
 const scope = (alias: string) => `${alias}.owner_id=$1::uuid and ${alias}.definition=$2::text and ${alias}.token=(fresh.publication->>'token')::bigint and ${alias}.epoch=(fresh.publication->>'epoch')::bigint`;
 const expenseFact = (alias: string) => `jsonb_build_object('description',${alias}.payload->>'description','minor',${alias}.amount_minor,'category',${alias}.category)`;
 
-/** Each resource is selected from one fresh generation. Only aggregates and bounded evidence leave SQL. */
 export const DURABLE_INSIGHT_SQL = `with ${DURABLE_FRESH_CTE},
  options as (select $5::jsonb as value),
  ledger as materialized (
@@ -93,7 +92,6 @@ const factsSchema = z.object({
   budgetSpending: z.array(budgetSpending), reviewIds: z.array(z.string()).max(20), days: z.array(z.object({ date: day, minor: money })).max(31),
 });
 
-/** null means feature off/schema absent. A dirty projection queues work and throws Updating. */
 export async function readDurableInsightFacts(settings: SupabaseSettings, profile: UserProfile, today: string, savedBills: BillRecord[], waitingMovementIds: string[] = [], starts: BudgetStartRow[] = []): Promise<DurableBundle<DurableInsightData> | null> {
   if (!isRealDate(today) || !/^[A-Z]{3}$/.test(profile.currency)) throw new Error("The financial display date or currency is invalid.");
   const ids = z.array(z.string().min(1).max(512)).max(20).parse(waitingMovementIds);

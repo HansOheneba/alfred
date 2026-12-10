@@ -18,8 +18,6 @@ import "./header-controls.css";
 
 export type Section = "chat" | "dashboard" | "activity" | "budgets" | "accounts" | "projects" | "review" | "settings" | "missing";
 
-/** Each tab's icon pair from the design file. The open tab shows the filled one: a solid shape with light cut-in details.
- *  Closed tabs show the outline one: 1.75px strokes, plus any solid dots. */
 type TabIcon = { filled: { shape: string; cut: string }; outline: { stroke: string; dots?: string } };
 
 const NAV: { section: Section; href: string; label: string; icon: TabIcon }[] = [
@@ -131,7 +129,6 @@ function subscribeAppearance(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-/** Light is the default; dark is a per-device choice kept in localStorage. */
 export function useAppearance(): [Appearance, (next: Appearance) => void] {
   const current = useSyncExternalStore(
     subscribeAppearance,
@@ -143,13 +140,12 @@ export function useAppearance(): [Appearance, (next: Appearance) => void] {
       if (next === "dark") document.documentElement.dataset.theme = "dark";
       else delete document.documentElement.dataset.theme;
       try { localStorage.setItem("alfred-appearance", next); }
-      catch { /* Private browsing can block storage; the choice still applies for this visit. */ }
-    }).catch(() => { /* A failed coordination request leaves the current choice unchanged. */ });
+      catch {}
+    }).catch(() => {});
   };
   return [current, set];
 }
 
-/** What they picked in Settings: their own choice, or "system" to match the phone (nothing stored). */
 export type AppearanceChoice = Appearance | "system";
 const APPEARANCE_EVENT = "alfred-appearance";
 const PHONE_DARK = "(prefers-color-scheme: dark)";
@@ -167,14 +163,12 @@ function subscribeChoice(onChange: () => void) {
   return () => { window.removeEventListener(APPEARANCE_EVENT, onChange); window.removeEventListener("storage", onChange); };
 }
 
-/** Puts the page in light or dark for a choice; "system" follows the phone right now. */
 function applyChoice(choice: AppearanceChoice) {
   const dark = choice === "dark" || (choice === "system" && window.matchMedia?.(PHONE_DARK).matches);
   if (dark) document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
 }
 
-/** Light, Dark or Match my phone, kept per device. */
 export function useAppearanceChoice(): [AppearanceChoice, (next: AppearanceChoice) => void] {
   const choice = useSyncExternalStore(subscribeChoice, storedChoice, () => "system" as const);
   const set = (next: AppearanceChoice) => {
@@ -182,15 +176,14 @@ export function useAppearanceChoice(): [AppearanceChoice, (next: AppearanceChoic
       try {
         if (next === "system") localStorage.removeItem("alfred-appearance");
         else localStorage.setItem("alfred-appearance", next);
-      } catch { /* Private browsing can block storage; the choice still applies for this visit. */ }
+      } catch {}
       applyChoice(next);
       window.dispatchEvent(new Event(APPEARANCE_EVENT));
-    }).catch(() => { /* A failed coordination request leaves the current choice unchanged. */ });
+    }).catch(() => {});
   };
   return [choice, set];
 }
 
-/** While they match their phone, follow it when the phone switches between light and dark. */
 function useFollowPhone() {
   useEffect(() => {
     const media = window.matchMedia?.(PHONE_DARK);
@@ -207,7 +200,6 @@ function subscribePrivacy(onChange: () => void) {
   return () => observer.disconnect();
 }
 
-/** Whether monetary amounts are masked across the UI so you can open Alfred in public. */
 export function usePrivacyMask(): [boolean, (next: boolean) => void] {
   const masked = useSyncExternalStore(
     subscribePrivacy,
@@ -221,8 +213,8 @@ export function usePrivacyMask(): [boolean, (next: boolean) => void] {
       try {
         if (next) localStorage.setItem("alfred-privacy", "masked");
         else localStorage.removeItem("alfred-privacy");
-      } catch { /* Private browsing can block storage; the choice still applies for this visit. */ }
-    }).catch(() => { /* A failed coordination request leaves the current choice unchanged. */ });
+      } catch {}
+    }).catch(() => {});
   };
   return [masked, set];
 }
@@ -278,7 +270,6 @@ function MutationRecoveryScreen() {
   </section>;
 }
 
-/** Authenticated application frame: top bar navigation on wider screens, a bottom tab bar on phones. */
 export function AppShell({ current, fill = false, headerAction, children, ownerId }: {
   current: Section;
   name: string;
@@ -288,7 +279,6 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
   ownerId?: string;
 }) {
   const chat = current === "chat";
-  /** Screens already rebuilt for the redesign: white page, and no top bar on phones (the tab bar says where you are). */
   const redesigned = current === "missing" || current === "dashboard" || current === "activity" || current === "budgets" || current === "chat" || current === "settings";
   const viewport = useChatViewport(chat);
   const recoveryRequired = useSyncExternalStore(subscribeMutationRecovery, getMutationRecoverySnapshot, getMutationRecoveryServerSnapshot);
@@ -301,7 +291,6 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
       <header className={`alfred-ui-header${chat ? " alfred-ui-chatHeader" : ""}`}>
         <div className="alfred-ui-headerInner">
           <Link href="/" className="alfred-ui-brand">{redesigned ? <AlfredAvatar sizeClass="alfred-ui-brandMark" sizes="36px" loading="eager" /> : null}<span>Alfred</span></Link>
-          {/* Wider screens navigate from the top bar; phones use the bottom tab bar below. */}
           <nav className="alfred-ui-topNav" aria-label="Main">
             {NAV.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item, true)}<span>{item.label}</span></Link>)}
           </nav>
@@ -314,7 +303,6 @@ export function AppShell({ current, fill = false, headerAction, children, ownerI
       <main id="app-content" className="alfred-ui-main" tabIndex={-1}>{recoveryRequired ? <MutationRecoveryScreen /> : <CategoryCatalogProvider ownerId={ownerId} refreshKey={current}>{children}</CategoryCatalogProvider>}</main>
       {messages.announced && !recoveryRequired ? <ChatMessageAlert count={messages.count} dismiss={messages.dismiss} /> : null}
       <CheckinTakeover ownerId={ownerId} />
-      {/* Phones: a plain tab bar along the bottom. The open tab gets the filled icon, the others the outline one. */}
       <nav className="alfred-ui-dock" aria-label="Main (mobile)">
         {NAV.map((item) => <Link key={item.section} href={item.href} aria-current={current === item.section ? "page" : undefined}>{navIcon(item, current === item.section)}<span>{item.label}</span></Link>)}
       </nav>

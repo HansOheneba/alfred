@@ -56,7 +56,6 @@ async function seed(state = fixture()) {
 }
 beforeAll(async () => {
   db = new PGlite();
-  // Consumption fixture only: the actual migration/cohort publication protocol has independent real-Postgres tests.
   await db.exec(`create schema alfred_display;
     create table alfred_display.rows(owner_id uuid,definition text,token bigint,epoch bigint,kind text,id text,ordinal bigint,payload jsonb);
     create table alfred_display.test_publications(owner_id uuid primary key,publication jsonb);

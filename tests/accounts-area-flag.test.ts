@@ -44,7 +44,6 @@ function ledger(): Ledger {
   };
 }
 
-/** Every component in the app that used to link into Accounts, rendered once. */
 function linkSurfaces(): Record<string, string> {
   const withRows = ledger();
   const empty = ledger(); empty.accounting!.balances = buildAccountingView(emptyAccountingState("synthetic-flag-reviewer"), "GHS").balances; empty.bank.needsLabel = [];
@@ -114,7 +113,6 @@ describe("with the Accounts area off", () => {
   });
 
   it("gates every link into Accounts left in the source", () => {
-    // Anything that writes an /accounts or /review address must check the flag.
     const root = path.resolve(__dirname, "..");
     const allowed = new Set(["app/review/page.tsx", "app/ui-preview/preview-screen.tsx", "app/ui-preview/[section]/page.tsx", "lib/web/hidden-accounts.ts", "lib/web/activity-handoff.ts"]);
     const address = /["'`](?:\/ui-preview)?\/(?:accounts|review)(?=[?#"'`/])|\$\{DASHBOARD_URL\}\/(?:accounts|review)\b/;

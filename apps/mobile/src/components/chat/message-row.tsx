@@ -4,7 +4,6 @@ import { Spacing } from '@/constants/theme';
 import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-/** One message: the person's on the right in purple, Alfred's on the left. A failed one can be tapped to send again. */
 export function MessageRow({ message, onRetry, notSaved }: { message: ChatMessage; onRetry: (message: ChatMessage) => void; notSaved: boolean }) {
   const palette = usePalette();
   const mine = message.role === 'user';

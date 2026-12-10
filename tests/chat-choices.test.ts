@@ -201,7 +201,6 @@ describe("Always for this payee in the web chat", () => {
 describe("Always for this payee when the answer is typed", () => {
   it.each([[false, null], [true, "Transport"]] as const)("remember %s: files the typed answer, and remembers only when switched on", async (remember, rule) => {
     const { deps, owner, bank, store } = await webSetup();
-    // The model reads "Transport" as the answer to the question just asked.
     const interpret = vi.fn(async (request: { waiting?: { current?: unknown } }) => ({ type: "label_payments", answers: [{ items: [request.waiting!.current], action: "category", category: "Transport", description: "" }] }));
     deps.interpret = interpret as unknown as StudioDeps["interpret"];
     const result = await handleProfileTurn(owner, { text: "Transport", clientId: `synthetic-typed-${remember}`, ...(remember ? { remember: true as const } : {}) }, deps);

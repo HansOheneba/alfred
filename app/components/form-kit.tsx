@@ -4,8 +4,6 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import "./form-kit.css";
 
-/** A bottom sheet on phones, a centred card on wider screens. Escape or a tap outside closes it. */
-/** Escape closes the dialog on top, and only that one: a page opened over another closes first, and a menu inside that handles Escape itself keeps it. */
 function useEscape(dialog: RefObject<HTMLElement | null>, onEscape: (() => void) | undefined) {
   useEffect(() => {
     if (!onEscape) return;
@@ -27,7 +25,6 @@ const onTop = (dialog: HTMLElement | null) => {
   return !!dialog && open[open.length - 1] === dialog;
 };
 
-/** Keys go to the dialog on top, not the page behind it: it takes focus when it opens, Tab stays inside, and focus goes back where it was when it closes. */
 function useFocusInside(dialog: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const node = dialog.current;
@@ -47,7 +44,6 @@ function useFocusInside(dialog: RefObject<HTMLElement | null>) {
         (event.shiftKey ? last : first).focus();
       }
     };
-    // Moved after the focus change settles: the browser ignores focus() called while focus is still moving.
     const focusIn = (event: FocusEvent) => { if (onTop(node) && event.target instanceof Node && !node.contains(event.target)) setTimeout(() => { if (onTop(node)) bringIn(); }); };
     document.addEventListener("keydown", key);
     document.addEventListener("focusin", focusIn);
@@ -73,8 +69,6 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   );
 }
 
-/** A full-screen page over the current tab, for payments and forms. A screen that shows it as a side panel or dialog on web passes onClose, so a click beside it closes it.
- *  Escape does what onEscape says, or onClose when there is no onEscape. */
 export function Page({ label, children, className, onClose, onEscape }: { label: string; children: ReactNode; className?: string; onClose?: () => void; onEscape?: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   useEscape(dialog, onEscape ?? onClose);

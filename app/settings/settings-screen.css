@@ -1,4 +1,3 @@
-/* Settings, from the redesign's "Mobile / Settings", "Your profile", "Change email", "Add a password" and "Reminders" frames. */
 .alfred-prefs{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 0;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
 .alfred-prefs .i{width:1em;height:1em;flex:none;display:block}
 .alfred-prefs h2,.alfred-prefs p{margin:0}
@@ -6,7 +5,6 @@
 .alfred-prefs button:disabled{cursor:default}
 .alfred-prefs form{margin:0}
 
-/* Profile card */
 .alfred-prefs .profile{display:flex;align-items:center;gap:16px;padding:16px;border-radius:24px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--card-shadow);transition:transform .15s var(--ease-out,ease-out)}
 .alfred-prefs .profile:active{transform:scale(.98)}
 .alfred-prefs .avatar{display:grid;place-items:center;width:56px;height:56px;border-radius:999px;background:var(--hero-chip);color:var(--hero-ink);font-size:20px;line-height:28px;font-weight:700;flex:none}
@@ -15,7 +13,6 @@
 .alfred-prefs .who small{font-size:12px;line-height:16px;color:var(--hero-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alfred-prefs span.go{font-size:18px}
 
-/* Groups of rows */
 .alfred-prefs .group{display:flex;flex-direction:column;gap:8px}
 .alfred-prefs .group>h2{font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
 .alfred-prefs .card{list-style:none;margin:0;padding:4px 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--card-shadow)}
@@ -38,7 +35,6 @@
 .alfred-prefs .tile-lg.danger{background:var(--danger-soft);color:var(--danger)}
 .alfred-prefs .row.danger .label{color:var(--danger)}
 
-/* "Delete my data · Confirm": a small dialog on phones and the web alike. */
 .alfred-prefs .page.page.delete-data{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.5));animation:activity-fade .2s ease-out}
 .alfred-prefs .page.delete-data .page-inner{width:440px;max-width:100%;min-height:0;margin:auto;padding:28px;gap:16px;border-radius:28px;background:var(--surface);box-shadow:0 24px 64px rgba(0,0,0,.18);animation:settings-dialog-in .2s var(--ease-out,ease-out)}
 .alfred-prefs .delete-data .tile-lg{width:48px;height:48px;border-radius:999px;font-size:24px}
@@ -49,7 +45,6 @@
 .alfred-prefs .delete-data .btn.go{background:var(--danger);color:var(--surface)}
 .alfred-prefs .delete-data .btn:disabled{opacity:.6}
 
-/* Switches and radios follow the row's state */
 .alfred-prefs .switch{position:relative;width:44px;height:26px;border-radius:999px;background:var(--line-strong);flex:none;transition:background .2s}
 .alfred-prefs .switch::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(18,15,26,.2);transition:transform .2s var(--ease-out,ease-out)}
 .alfred-prefs [aria-checked=true]>.switch{background:var(--accent)}
@@ -58,7 +53,6 @@
 .alfred-prefs .radio{width:22px;height:22px;border:1.5px solid var(--line-strong);border-radius:999px;box-sizing:border-box;flex:none;transition:border .2s}
 .alfred-prefs [aria-checked=true]>.radio{border:7px solid var(--accent)}
 
-/* Profile, email and password pages */
 .alfred-prefs .photo{display:flex;justify-content:center}
 .alfred-prefs .avatar .i{width:50%;height:50%}
 .alfred-prefs .avatar.big{width:112px;height:112px;background:var(--hero);font-size:32px;line-height:44px}
@@ -74,7 +68,6 @@
 .alfred-prefs .secret button{position:absolute;top:0;right:4px;display:grid;place-items:center;width:44px;height:48px;font-size:20px;color:var(--muted)}
 .alfred-prefs .secret button[aria-pressed=true]{color:var(--accent)}
 
-/* Check-in rows: the time under the name opens the time picker */
 .alfred-prefs .tile-lg.rent{background:var(--cat-rent-bg);color:var(--cat-rent)}
 .alfred-prefs .check-in .label{flex:1;min-width:0}
 .alfred-prefs .check-in .time{position:relative;flex:none;padding:6px 12px;border-radius:10px;background:var(--surface-2);color:var(--ink);font-size:15px;line-height:20px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer}
@@ -82,7 +75,6 @@
 .alfred-prefs .check-in .time:focus-within{box-shadow:0 0 0 2px var(--accent)}
 .alfred-prefs .options.off .check-in .time{color:var(--muted);cursor:default}
 
-/* Pieces only the web shows: the "Your profile" heading, "Edit my details", the dialog's cross, Cancel and "changes". */
 .alfred-prefs .me>h2,.alfred-prefs .profile .edit,.alfred-prefs .top .close,.alfred-prefs .foot .cancel,.alfred-prefs .web-only{display:none}
 .alfred-prefs .foot{display:flex;flex-direction:column}
 
@@ -92,7 +84,6 @@
 .alfred-prefs .search-block input::-webkit-search-cancel-button{display:none}
 .alfred-prefs .row .flag{font-size:20px;line-height:20px;flex:none}
 .alfred-prefs .empty{margin:0;padding:16px 4px;font-size:14px;line-height:20px;color:var(--muted)}
-/* Web: as wide as Activity and Budgets, and the inner screens open as dialogs. */
 @media (min-width:761px){
   .alfred-prefs{width:calc(100% - 80px);max-width:1200px;gap:32px;padding:8px 0 64px}
   .alfred-prefs>.group{gap:12px}
@@ -111,7 +102,6 @@
   .alfred-prefs .me .edit{display:inline-flex;align-items:center;height:40px;padding:0 18px;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-sizing:border-box;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;transition:background .15s}
   .alfred-prefs .me .profile:hover .edit{background:var(--surface-2)}
 
-  /* .page.page and .page-inner.page-inner outrank form-kit's full-screen rules, which a production build can load after this file. */
   .alfred-prefs .page.page{display:flex;padding:40px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.5));animation:activity-fade .2s ease-out}
   .alfred-prefs .page-inner.page-inner{width:480px;max-width:100%;min-height:0;margin:auto;padding:28px;gap:24px;border-radius:28px;background:var(--surface);box-shadow:0 24px 64px rgba(0,0,0,.18);animation:settings-dialog-in .2s var(--ease-out,ease-out)}
   .alfred-prefs .page .top .back{display:none}
@@ -136,18 +126,15 @@
 .alfred-prefs .password-rules li{display:flex;align-items:center;gap:6px}
 .alfred-prefs .password-rules li.met{color:var(--success)}
 
-/* Row icons: plain, in the secondary text colour, no coloured squares. */
 .alfred-prefs .glyph{display:grid;place-items:center;width:24px;height:36px;font-size:22px;color:var(--muted);flex:none}
 .alfred-prefs .row.danger .glyph{color:var(--danger)}
 
-/* Notifications: with this device off, the options below can't do anything, so they're greyed out. */
 .alfred-prefs .options{display:flex;flex-direction:column;gap:24px;transition:opacity .2s}
 .alfred-prefs .options.off{opacity:.45}
 .alfred-prefs .options.off :is(button,input,label){pointer-events:none}
 .alfred-prefs .note{margin-top:-12px;font-size:13px;line-height:18px;color:var(--muted)}
 @media (min-width:761px){.alfred-prefs .me .profile.unnamed .who b{color:var(--accent)}}
 
-/* Categories: the person's own, each removable. */
 .alfred-prefs .page .none{margin:8px 4px;font-size:15px;line-height:22px;color:var(--muted)}
 .alfred-prefs .page .row .go .i,.alfred-prefs .page .row .go svg{width:20px;height:20px;color:var(--muted)}
 .alfred-prefs .page .btn.add-category{align-self:stretch;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
@@ -155,7 +142,6 @@
 .alfred-prefs .page .btn.remove-category{align-self:stretch;margin-top:8px;background:var(--danger);color:var(--surface)}
 .alfred-prefs .page .btn.remove-category:disabled{opacity:.6}
 
-/* Help and feedback ("Mobile / Help and feedback" and "Web / Settings · Help and feedback" frames). */
 .alfred-prefs .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .alfred-prefs .kinds .kind{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;transition:background .15s,border-color .15s,color .15s}
 .alfred-prefs .kinds .kind[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -178,9 +164,7 @@
   .alfred-prefs .page .feedback-sent{padding:24px 0 8px}
 }
 
-/* Automated logging: On is a good state */
 .alfred-prefs .row .value.good{color:var(--success)}
-/* What's new (Figma "What's new · page"): each update an icon in a soft purple circle, its heading, the date and one line; the newest gets New. */
 .alfred-prefs{--wn-hero:#4b2a9e;--wn-hero2:#6941c6;--wn-muted:#d9ccff;--wn-chip:rgba(255,255,255,.12)}
 :root[data-theme="dark"] .alfred-prefs{--wn-hero:#3d2a7a;--wn-hero2:#55409e;--wn-muted:#cfc2f7;--wn-chip:rgba(255,255,255,.10)}
 .alfred-prefs .whats-new-latest{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:28px;color:#fff;background:linear-gradient(160deg,var(--wn-hero2) 0%,var(--wn-hero) 75%)}
@@ -208,7 +192,6 @@
 .alfred-prefs .whats-new-text b{font-size:15px;line-height:20px;font-weight:590;color:var(--ink);overflow-wrap:anywhere}
 .alfred-prefs .whats-new-text small{font-size:13px;line-height:18px;color:var(--muted);overflow-wrap:anywhere}
 .alfred-prefs .whats-new-empty{margin:0;font-size:14px;line-height:20px;color:var(--muted);text-align:center}
-/* Automated logging: what went wrong with the iPhone automation, and the fix. */
 .alfred-prefs .card.note{display:flex;flex-direction:column;gap:4px;padding:14px 16px}
 .alfred-prefs .note-title{margin:0;font-size:15px;font-weight:600;line-height:20px;color:var(--danger)}
 .alfred-prefs .note-body{margin:0;font-size:14px;line-height:20px;color:var(--muted)}

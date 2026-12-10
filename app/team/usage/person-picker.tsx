@@ -5,7 +5,6 @@ import { useTransition } from "react";
 
 type Option = { value: string; label: string; href: string };
 
-/** Everyone, then each person by name. Picking one opens Usage for just them. */
 export function PersonPicker({ chosen, options }: { chosen: string; options: Option[] }) {
   const router = useRouter();
   const [busy, start] = useTransition();

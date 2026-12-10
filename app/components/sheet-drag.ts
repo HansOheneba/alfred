@@ -2,12 +2,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 
 import "./sheet-drag.css";
 
-/** How far down, in pixels, a sheet must be pulled to close it. */
 export const SHEET_CLOSE_DISTANCE = 96;
-/** A flick this fast (pixels per millisecond) closes it from a shorter pull. */
 export const SHEET_CLOSE_SPEED = 0.5;
 
-/** Whether a pull of `distance` px, last moving at `speed` px/ms, should close the sheet. */
 export function sheetShouldClose(distance: number, speed: number): boolean {
   return distance >= SHEET_CLOSE_DISTANCE || (distance > 16 && speed >= SHEET_CLOSE_SPEED);
 }
@@ -15,12 +12,6 @@ export function sheetShouldClose(distance: number, speed: number): boolean {
 const INTERACTIVE = "button,input,select,textarea,a,[role=combobox],[contenteditable]";
 const SETTLE_MS = 180;
 
-/**
- * Props for the grey handle and the header beside it, so a phone sheet can be
- * pulled down to close, as the handle suggests. It only acts while the
- * handle is showing (phone layouts); on desktop the sheet is a centred modal
- * and the handle is hidden.
- */
 export function sheetDragProps(onClose: () => void, enabled = true) {
   return {
     "data-sheet-drag": "",
@@ -37,7 +28,7 @@ export function sheetDragProps(onClose: () => void, enabled = true) {
       let distance = 0;
       let speed = 0;
       let last = { y: start, at: event.timeStamp };
-      try { area.setPointerCapture(pointer); } catch { /* the pointer already went away */ }
+      try { area.setPointerCapture(pointer); } catch {}
       sheet.style.transition = "none";
 
       const move = (next: PointerEvent) => {
@@ -59,7 +50,6 @@ export function sheetDragProps(onClose: () => void, enabled = true) {
         sheet.style.transform = closing ? "translateY(100%)" : "";
         window.setTimeout(() => {
           if (closing) onClose();
-          // A sheet that stays mounted after closing must open in place next time.
           sheet.style.transition = "";
           sheet.style.transform = "";
         }, still ? 0 : SETTLE_MS);

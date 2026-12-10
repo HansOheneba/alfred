@@ -4,11 +4,6 @@ import { APP_URL, SITE_URL } from "@/lib/config";
 import { AlfredEmailFrame, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 import type { EmailContent } from "@/lib/email/resend";
 
-/**
- * What the team sends people from the back office: their report was seen, their
- * report was fixed, or there's no room in the beta for them yet. Copy is from the
- * Figma frames "Email · Feedback seen", "Email · Feedback fixed" and "Email · Waitlist declined".
- */
 
 const SITE_NAME = SITE_URL.replace("https://", "");
 const FEEDBACK_FOOTNOTE = "You’re getting this because you sent feedback in Alfred.";

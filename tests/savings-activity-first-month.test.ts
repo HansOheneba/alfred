@@ -21,7 +21,6 @@ const ledger = (rows: TransactionRecord[]): Ledger => ({ today: TODAY, currency:
   bank: { connected: false, lastUsedAt: null, lastEmptyAt: null, accountNames: [], needsLabel: [], balances: [] } });
 const text = (html: string) => html.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-/** The web month switch and table as the real page draws them from the real summary. */
 function web(records: TransactionRecord[]) {
   const books = ledger(records), summary = buildOverviewSummary(books);
   const month = summary.monthly.find(item => item.month === "2026-11") ?? { income: 0, spent: 0 };

@@ -4,14 +4,11 @@ import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { isAutomationPreviewPath } from "@/lib/preview/access";
 
-/** Chrome's install event, which isn't in the DOM typings yet. */
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-// The browser fires `beforeinstallprompt` once, often before Settings is open,
-// so it's kept here for the install card to use later.
 let deferredPrompt: InstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -28,9 +25,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** Registers the service worker once, in production builds only. */
 export function PwaRegister() {
-  // Cache Components can suspend pathname reads on fallback dynamic routes.
   return <Suspense fallback={null}><RegisterForPath /></Suspense>;
 }
 
@@ -40,7 +35,6 @@ function RegisterForPath() {
   useEffect(() => {
     if (skipRegistration || process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {
-      // Without a service worker Alfred still works; it just loses offline support.
     });
   }, [skipRegistration]);
   return null;

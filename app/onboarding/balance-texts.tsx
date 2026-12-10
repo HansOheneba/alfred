@@ -13,10 +13,6 @@ import { NoticeCard } from "@/app/chat/notice-card";
 
 export type { GuideFit, GuideVersion, TextsPhase };
 
-/**
- * A new key, as the text the shortcut asks for on import ("Paste your Alfred key").
- * A plain request, not sendJson: a failure here must not block every other save on the page.
- */
 async function createPaste(): Promise<string> {
   const response = await fetch("/api/bank/token", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: "{}" });
   const body = (await response.json().catch(() => null)) as { ok?: boolean; paste?: unknown; error?: unknown; text?: unknown } | null;
@@ -25,7 +21,6 @@ async function createPaste(): Promise<string> {
   throw new Error(said || "Alfred couldn't make your key. Try again.");
 }
 
-/** Puts text on the clipboard while the tap still counts: Safari takes a ClipboardItem whose text arrives later. */
 async function copyWhenReady(text: Promise<string>): Promise<void> {
   if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
     await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((value) => new Blob([value], { type: "text/plain" })) })]);
@@ -34,50 +29,37 @@ async function copyWhenReady(text: Promise<string>): Promise<void> {
   }
 }
 
-/**
- * Copy my key: a new key on the clipboard, for the shortcut's one question when it is added ("Paste your Alfred key").
- * Call it straight from the tap, so the copy still counts as part of it.
- */
 export async function copyKey(make: () => Promise<string> = createPaste): Promise<void> {
   const paste = make();
   await Promise.all([paste, copyWhenReady(paste)]);
 }
 
-/** Link to my account: runs the shortcut once, which sends Alfred the key it was given. Makes no new key. */
 export function linkShortcut(back: string): void {
   window.location.href = comeBackTo(shortcutLinkUrl(), back, onHomeScreen());
 }
 
-/** Alfred is running as the app added to the Home Screen, not in a browser tab. */
 export function onHomeScreen(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
 
-/** Add the shortcut: Shortcuts' Add Shortcut sheet, from the iCloud link. */
 export function openAddShortcut(): void {
   window.location.assign(SHORTCUT_ICLOUD.url);
 }
 
-/** Said on Link when Alfred turned the phone away: its shortcut has a key from before the last Copy my key, or it's an old shortcut. */
 export const OLD_KEY_TEXT = "Your phone reached Alfred with an old key. Tap Add it again, copy your key, and paste it when Shortcuts asks. If Shortcuts offers Keep Both, choose Replace.";
 
-/** The four things the setup needs, as the checklist names them before and after each is done. */
 const TASKS = [
   { todo: "Copy your key", done: "Key copied" },
   { todo: "Add the shortcut", done: "Shortcut added" },
   { todo: "Link to your account", done: "Linked to your account" },
   { todo: "Turn on the automation", done: "Automation on" },
 ] as const;
-/** `todo` on the intro, `now` for the step on screen, `next` for those after it. */
 type TaskState = "todo" | "now" | "next" | "done";
 type Checklist = readonly [TaskState, TaskState, TaskState, TaskState];
 
-/** "Connect balance texts", iPhone only: add the Send to Alfred shortcut, link it to the account, then turn on one Message automation. */
 export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDone }: {
   active: boolean;
-  /** The video that matches this iPhone's iOS. */
   guide: GuideFit;
-  /** Where to open: `linking` when the shortcut has just come back with ?linked=1, a later screen in the design preview. */
   start?: TextsPhase;
   onDone: () => void;
 }) {
@@ -108,19 +90,14 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   const linkAccount = () => {
     setError("");
     dispatch("link");
-    // The same place the shortcut used to open itself: the setup screen, on Step 2, checking.
     linkShortcut(`${window.location.origin}/onboarding/texts?linked=1`);
   };
 
-  // Linking: the shortcut opens Alfred again once it has the key, so check until Alfred has heard from it, then go straight on.
   useEffect(() => {
     if (!active || phase !== "linking") return;
-    // A minute's grace before now: the shortcut may have run just before this screen started checking.
     return watchLinked(() => dispatch("linked"), () => setError(OLD_KEY_TEXT), Date.now() - 60_000);
   }, [active, phase]);
 
-  // The check: from the moment it shows, wait for a real text to come through the automation, saying what's wrong if
-  // the phone tries and fails. A minute's grace, as in linking: the payment may have landed just before.
   useEffect(() => {
     if (!active || phase !== "check") return;
     return watchHealth((now) => {
@@ -261,7 +238,6 @@ export function BalanceTextsScreens({ active, guide: fit, start = "intro", onDon
   );
 }
 
-/** The settings people most often miss in the video, said once more under it. */
 const MISSED = [
   { title: `Texts containing “${TRIGGER_WORD}”`, detail: "Type it exactly. Every bank and MoMo payment text has it." },
   { title: "Runs without asking", detail: "Choose Run Immediately, or turn off Confirm Before Run. Otherwise nothing happens unless you tap a banner." },
@@ -281,7 +257,6 @@ function MissedSteps() {
   );
 }
 
-/** The shortcut as the Shortcuts app shows it: Alfred's tile and its name. */
 export function ShortcutTile() {
   return (
     <div className="bt-sheet" aria-hidden="true">
@@ -291,7 +266,6 @@ export function ShortcutTile() {
   );
 }
 
-/** The four tasks, each in its state. `off` says the automation isn't on yet beside the last one. */
 function TaskList({ tasks, off = false }: { tasks: Checklist; off?: boolean }) {
   return (
     <ol className="bt-list">
@@ -313,11 +287,6 @@ const THEMES: readonly Theme[] = ["light", "dark"];
 const moveTo = (video: HTMLVideoElement, at: number) => { video.currentTime = at; };
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-/**
- * Turning on the automation, in a phone. The video in the theme's version starts on Play and loops; tapping it
- * pauses, and the bar under the phone shows and moves its place. With no video yet, only its still shows.
- */
-/** A play triangle whose centre of mass sits on the circle's centre, so it looks centred. */
 function PlayMark() {
   return <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.2v11.6a.8.8 0 0 0 1.2.7l8.9-5.8a.8.8 0 0 0 0-1.4l-8.9-5.8a.8.8 0 0 0-1.2.7z" fill="currentColor" /></svg>;
 }
@@ -326,10 +295,6 @@ const noSubscription = () => () => {};
 
 const PICKS: { version: GuideVersion; label: string }[] = [{ version: "ios27", label: "iOS 27" }, { version: "automation-tab", label: "iOS 26 or earlier" }];
 
-/**
- * The video for this iPhone's iOS. When its browser hides the version, they pick it once (kept on this device)
- * and can switch, since iOS 27 turns the automation on in a different place.
- */
 export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean }) {
   const kept = useSyncExternalStore(noSubscription, () => window.localStorage.getItem(GUIDE_PICK_KEY), () => null);
   const [chosen, setPicked] = useState<GuideVersion | null>(null);
@@ -354,24 +319,15 @@ export function AutomationGuide({ fit, shown }: { fit: GuideFit; shown: boolean 
   );
 }
 
-/** Where the player is: nothing yet, fetching the file, playing, paused, or the file wouldn't load. */
 type VideoState = "idle" | "loading" | "playing" | "paused" | "failed";
 
-/**
- * Plays from memory: the visible theme's file is fetched whole as soon as the screen shows (see loadVideo), so a
- * tap plays at once. A tap before it's ready waits for it; if iOS then won't start without a fresh tap (Low Power
- * Mode), Play shows again. If the file can't load, the still stays with Try again, and nothing else on the screen waits on it.
- */
 export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boolean }) {
   const videos = useRef(new Set<HTMLVideoElement>());
   const [state, setState] = useState<VideoState>("idle");
-  // Until it first plays, the still underneath shows; iOS draws nothing for a video it hasn't loaded.
   const [started, setStarted] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
-  // Both versions are on the page; the other theme's is hidden.
   const visible = () => [...videos.current].find((video) => video.offsetParent) ?? null;
 
-  /** The visible video with its file in memory, fetched now if it isn't yet. */
   const ready = async (video: HTMLVideoElement) => {
     if (video.getAttribute("src")) return video;
     const blob = await loadVideo(video.dataset.file ?? "");
@@ -384,14 +340,12 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
       for (const video of videos.current) video.pause();
       return;
     }
-    // Fetch it while they read the screen, so Play doesn't wait. A failure here waits for their tap to say so.
     const video = visible();
     if (video) void ready(video).catch(() => undefined);
   }, [shown]);
 
   const play = (video: HTMLVideoElement) =>
     video.play().catch((error: unknown) => {
-      // iOS wants a tap of its own (Low Power Mode): Play shows again, and that tap starts it.
       setState(error instanceof DOMException && error.name === "NotAllowedError" ? "paused" : "failed");
     });
 
@@ -402,7 +356,6 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
       video.pause();
       return;
     }
-    // Already in memory: play inside the tap, which iOS always allows.
     if (video.getAttribute("src")) {
       void play(video);
       return;
@@ -426,7 +379,6 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
     setTime((now) => ({ ...now, at }));
   };
   const timed = useCallback((video: HTMLVideoElement) => setTime({ at: video.currentTime, length: video.duration || 0 }), []);
-  // Its length may have loaded before the page could listen for it. Its memory copy goes with it.
   const keep = useCallback((video: HTMLVideoElement) => {
     videos.current.add(video);
     if (video.readyState > 0) timed(video);
@@ -477,7 +429,6 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
           : <button type="button" className="bt-play" aria-label={state === "loading" ? "Loading the video" : "Play"} aria-busy={state === "loading"} disabled={state === "loading"} onClick={toggle}>{state === "loading" ? <span className="bt-spin" aria-hidden="true" /> : <PlayMark />}</button>}
       </div>
       {guide.video ? (
-        // Kept in place but unseen until the video has said how long it is.
         <div className="bt-scrub" style={time.length ? undefined : { visibility: "hidden" }}>
           <span>{clock(time.at)}</span>
           <input
@@ -497,7 +448,6 @@ export function GuideVideo({ guide, shown }: { guide: ShortcutsGuide; shown: boo
   );
 }
 
-/** A fictional MoMo payment, as Chat shows it once Alfred has logged it. */
 const EXAMPLE: Parameters<typeof NoticeCard>[0]["message"] = {
   text: "",
   createdAt: "2026-12-07T13:14:00.000Z",
@@ -505,7 +455,6 @@ const EXAMPLE: Parameters<typeof NoticeCard>[0]["message"] = {
   receipts: [{ item: "Chop Bar", category: "Eating out", amount: "45.00", currency: "GHS", date: "2026-12-07", transactionId: "00000000-0000-4000-8000-000000000045" }],
 };
 
-/** A MoMo text turning into the card Chat shows for it: logged straight away, nothing to confirm. */
 export function BalanceTextsPicture() {
   return (
     <div className="bt-picture">
@@ -518,13 +467,8 @@ export function BalanceTextsPicture() {
   );
 }
 
-/**
- * The step outside onboarding: leaving it goes back to Settings. Next keeps the page alive after leaving it,
- * so each new visit starts over (keyed on bfcacheId), while Back still returns to the same screen.
- */
 export function BalanceTextsOnly({ guide, start = "intro" }: {
   guide: GuideFit;
-  /** `add` from Set it up on Home; `linking` when the shortcut opened Alfred with ?linked=1 after saving the key. */
   start?: TextsPhase;
 }) {
   const router = useRouter();

@@ -8,7 +8,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 const id = z.string().uuid();
 const ref = z.union([z.object({ bankMessageId: id }), z.object({ transactionId: id })]);
 
-/** What a payment logged from a text was filed as, for its "What was this?" choices. `reason` is null when it can't be changed here. */
 export async function GET(request: Request): Promise<Response> {
   if (!bankTextsOn()) return Response.json({ ok: true, reason: null });
   const owner = await requireOwner();
@@ -25,7 +24,6 @@ export async function GET(request: Request): Promise<Response> {
   }
 }
 
-/** Changes what a payment logged from a text was, once. Choosing what it already is changes nothing. */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();

@@ -8,7 +8,6 @@ import { query } from "@/lib/supabase/connection";
 try {
   loadEnvFile();
 } catch {
-  // .env is loaded when the file exists.
 }
 
 const PEOPLE = [
@@ -27,7 +26,6 @@ async function main(): Promise<void> {
   const db = getStudioSettings().supabase;
 
   for (const person of PEOPLE) {
-    // The database only lets invited emails get a sign-in user.
     await query(
       db,
       `insert into public.waitlist (email, invited_at) values ($1, now())

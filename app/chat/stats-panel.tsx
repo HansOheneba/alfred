@@ -12,17 +12,14 @@ import { toMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 
-/** The at-a-glance month beside the chat. */
 export function StatsPanel(props: { context: ChatContext; ledger?: never } | { ledger: Ledger; context?: never }) {
   const context = props.context ?? buildChatContext(props.ledger!);
-  // The panel can render twice (side column and phone sheet), so gradient ids must be unique.
   const fillId = `alfred-panel-fill-${useId().replace(/:/g, "")}`;
   const range = context.month;
   const { spentMinor, incomeMinor: income, categories } = context.month;
   const days = context.month.days.map(day => ({ ...day, value: day.cumulative / 100 }));
   const budgets = context.budgets;
   const money = (minor: number) => formatMoney(minor, context.currency);
-  // The most telling server-computed finding: a repeated spend, then a budget warning, then the biggest shift.
   const highlight = context.highlight;
   const month = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(new Date(`${range.start}T00:00:00Z`));
 

@@ -22,7 +22,6 @@ function rejectionMessage(body: unknown): string {
   return "That change could not be saved. Check the details and try again.";
 }
 
-/** Each page keeps only a recovery flag; financial data and request bodies are never cached here. */
 export function createMutationTransport({ request, timeoutMs = MUTATION_REQUEST_TIMEOUT_MS }: { request?: typeof fetch; timeoutMs?: number } = {}) {
   let recoveryRequired = false;
   const listeners = new Set<() => void>();
@@ -40,7 +39,6 @@ export function createMutationTransport({ request, timeoutMs = MUTATION_REQUEST_
     if (recoveryRequired) throw new MutationUnconfirmedError();
   }
 
-  /** One attempt, bounded through JSON parsing. A late response never clears recovery. */
   async function requestMutationJson<T>(url: string, method: string, body: unknown): Promise<T> {
     assertMutationsAvailable();
     const payload = JSON.stringify(body);
@@ -58,7 +56,6 @@ export function createMutationTransport({ request, timeoutMs = MUTATION_REQUEST_
           method, credentials: "same-origin", cache: "no-store", signal: controller.signal,
           headers: { "content-type": "application/json" }, body: payload,
         });
-        // A server error may follow a committed write; never invite a blind replay.
         if (response.status >= 500) throw new MutationUnconfirmedError();
         let json: unknown;
         try { json = await response.json(); }

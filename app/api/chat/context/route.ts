@@ -4,7 +4,6 @@ import { requireOwner } from "@/lib/web/api";
 import { loadChatContext } from "@/lib/web/secondary-read-models";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 
-/** Optional conversation context. A failed summary must never hide the composer. */
 export async function GET(): Promise<Response> {
   await connection();
   try {

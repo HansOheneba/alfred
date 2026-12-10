@@ -18,7 +18,6 @@ import { dismissLoggingBanner, LOGGING_SETUP_FROM_HOME } from "@/app/dashboard/l
 import { homeLoggingBanner, showsLoggingBanner } from "@/lib/bank/automated-logging-store";
 import { newIngestToken } from "@/lib/bank/store";
 
-// Synthetic configuration and rows; every database call goes to an in-memory PostgreSQL.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000b1";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1";

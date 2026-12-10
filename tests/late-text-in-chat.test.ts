@@ -1,4 +1,3 @@
-// Telling Alfred an automation alert wasn't a real payment, and answering its question with an amount.
 import { describe, expect, it, vi } from "vitest";
 
 import { chatChoiceSchema } from "@/lib/accounts/chat-request";
@@ -36,7 +35,6 @@ function setup() {
   return { owner, bank, store, messages, interpret, deps };
 }
 
-/** An alert the automation logged as money out, and the notice Chat showed for it. */
 async function loggedAlert(state: ReturnType<typeof setup>) {
   const message = (await state.bank.insertMessage({
     ownerId: state.owner.profileId, source: "other", channel: "shortcut", externalId: null, direction: "out", kind: "payment",
@@ -128,7 +126,6 @@ describe("a text that may repeat an earlier one", () => {
     expect(question.text).toMatch(/^Is this the same payment as the GH₵25\.00 to AKUA SAMPLE at \d{1,2}:\d{2} [ap]m\?$/);
     const choices = await openChoices(state.owner, state.deps, notice);
     expect(choices.flat().map((item) => item.label)).toEqual(["Same one", "Separate payment"]);
-    // The web app sends what it is offered: every button must pass its check.
     for (const item of choices.flat()) expect(chatChoiceSchema.safeParse({ choice: item.choice, clientId: "6f1b2c3d-4444-4444-8444-000000000009" }).success).toBe(true);
     const reply = await handleProfileTurn(state.owner, { choice: choices[0][0].choice!, clientId: "same" }, state.deps);
     expect(reply.text).toBe("Got it. The GH₵25.00 is only counted once.");
@@ -174,13 +171,11 @@ describe("a text that may repeat an earlier one", () => {
   it("never asks whether a late bank debit is the same payment as money out of another account", async () => {
     const state = setup();
     const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString();
-    // Hubtel to MoMo in the afternoon, already joined as the person's own money.
     await state.bank.insertMessage({
       ownerId: state.owner.profileId, source: "hubtel", channel: "shortcut", externalId: null, direction: "out", kind: "transfer_own",
       amount: "10.00", fee: "0.00", currency: "GHS", counterparty: "Hubtel wallet", balance: null,
       occurredAt: at(7), status: "transfer", raw: "Fictional Hubtel withdrawal", textHash: "hubtel-out",
     });
-    // Absa's debit for an evening purchase, arriving the next morning with its own date.
     const absa = (await state.bank.insertMessage({
       ownerId: state.owner.profileId, source: "absa", channel: "shortcut", externalId: null, direction: "out", kind: "payment",
       amount: "10.00", fee: "0.00", currency: "GHS", counterparty: "", balance: "411.16",

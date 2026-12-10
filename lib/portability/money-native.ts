@@ -14,7 +14,6 @@ const instant = (value: unknown, fallback: string) => typeof value === "string" 
 const day = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const uuid = (namespace: string, sourceId: string) => { const hash = createHash("sha256").update(`${namespace}\0${sourceId}`).digest("hex"); return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`; };
 
-/** Fixed mappings into existing Alfred features. Source-specific meanings remain explicit notes/evidence. */
 export function moneyNativeSupplement(archive: ImportArchive): NativeRestoreSource | null {
   if (archive.manifest.sourceApp !== "money-tracker") return null;
   const source = archive.datasets["moneyTracker.native"];
@@ -30,7 +29,6 @@ export function moneyNativeSupplement(archive: ImportArchive): NativeRestoreSour
   const accountRules: { revision: number; rules: (AccountRule & { importProvenance: { namespace: string; sourceId: string } })[]; bindings: unknown[] } = { revision: 0, rules: [], bindings: [] };
   function note(id: string, label: string, value: unknown) {
     const body = `${label}\n${typeof value === "string" ? value : JSON.stringify(value)}`;
-    // Notebook is limited to 300 characters per note. Split deterministically without truncation.
     const characters = Array.from(body);
     for (let offset = 0, part = 0; offset < characters.length; offset += 300, part++) {
       const sourceId = `${id}:${part}`;
@@ -43,8 +41,6 @@ export function moneyNativeSupplement(archive: ImportArchive): NativeRestoreSour
     if (!object(raw)) continue;
     note(`plan:${month}`, `Money Tracker plan ${month}`, raw);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !object(raw.categoryLimits)) continue;
-    // Explicit category limits have identical month/category/currency semantics.
-    // Overall limits, income intentions and repeat behavior have no Alfred equivalent.
     for (const [category, amount] of Object.entries(raw.categoryLimits)) {
       if (!text(category, 40) || !minor(amount, LIMITS.maxMinor)) { unsupportedBudgets++; continue; }
       tables.budgets.push({ budget_id: `money-plan:${month}:${category}`, period: month, category, amount: money(amount), currency: "GHS", created_at: at, updated_at: at });
@@ -100,8 +96,6 @@ export function moneyNativeSupplement(archive: ImportArchive): NativeRestoreSour
   let unknownPositions = 0;
   for (const raw of portfolios) {
     if (!object(raw)) continue;
-    // The complete snapshot includes allocation weights, unreconciled differences and trade evidence.
-    // Preserve all of it in Notebook + archive, even when only some facts have a native equivalent.
     note(`portfolio-evidence:${String(raw.id)}`, "Money Tracker portfolio evidence", raw);
     if (!text(raw.id, 200) || !text(raw.name, 80) || !["GHS", "USD"].includes(String(raw.currency))) { unsupportedPortfolios++; continue; }
     const sourceId = `portfolio:${raw.id}`, investmentId = uuid(archive.manifest.namespace, sourceId);

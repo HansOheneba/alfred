@@ -10,11 +10,6 @@ import { notInvitedResponse } from "@/lib/web/invited";
 const WINDOW_MS = 15 * 60 * 1000;
 const WRONG_CODE = "That code didn’t work. Check it or send a new one.";
 
-/**
- * Sets the signed-in person's password. Signed in within the last 10 minutes,
- * `password` alone saves it. Otherwise a code goes to their inbox first
- * (answer `step: "code"`), and `password` with that `code` saves it.
- */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Set your password from the Alfred page." }, 403);
   const user = await getAuthUser();
@@ -37,8 +32,6 @@ export async function POST(request: Request): Promise<Response> {
   const settings = getDatabaseSettings();
   const recent = signedInRecently(user.signedInAt);
 
-  // Only code emails and code checks count, so an old session left open
-  // somewhere can't use up the limit of someone who has just signed in.
   if (code || !recent) {
     try {
       if (!(await new DbRateLimiter(settings, 10, WINDOW_MS).allow(`password:${user.id}`, Date.now()))) {

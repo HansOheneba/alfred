@@ -27,26 +27,18 @@ import "./activity.css";
 
 type Query = { type: ActivityShow; categories: string[]; paid: string[]; search: string };
 type List = { rows: ActivityRow[]; total: number; nextCursor: string | null };
-/** One month's money in and out, in minor units, keyed "YYYY-MM". */
 export type ActivityMonth = { month: string; income: number; spent: number; aside?: number };
-/** Spending by category for each month, biggest first, keyed "YYYY-MM". */
 export type ActivityWhere = Record<string, { category: string; minor: number }[]>;
 
 const EMPTY: Query = { type: "all", categories: [], paid: [], search: "" };
-/** The kinds of payment the Show chips narrow to, after All. */
 const SHOWN = [["expense", "Spending"], ["aside", "Savings & investments"], ["income", "Income"], ["transfer", "Between your accounts"]] as const satisfies readonly (readonly [ActivityShow, string])[];
-/** Payments logged here have a transaction id; bank and accounting rows are edited elsewhere. */
 const editable = (row: ActivityRow): row is LedgerRow => row.type !== "transfer" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id);
 const method = (row: ActivityRow) => row.paymentMethod.trim() || "Manual / cash";
-/** Money moved between the person's own accounts: the purple tile with Chat's "Money moved" transfer icon. */
 const TRANSFER_LOOK: CategoryLook = { tone: "invest", icon: "transfer" };
 const BETWEEN_ACCOUNTS = "Between accounts transfer";
 const lookOf = (categoryLook: ReturnType<typeof useCategoryLook>, row: ActivityRow) => row.type === "transfer" ? TRANSFER_LOOK : categoryLook(row.category, row.type);
-/** Income is green; a transfer is grey, as it's neither money in nor out. */
-/** Money in is green, money out red, a move between their own accounts blue; money put aside stays plain. */
 const amountClass = (base: string, row: ActivityRow) => `${base}${row.type === "income" ? " in" : row.type === "transfer" ? " moved" : isPutAside(row) ? "" : " out"}`;
 
-/** A payment row as it reads after a saved edit, so the list changes before it reloads. */
 export function editedRow(row: LedgerRow, changes: { transactionType?: string; amount: string; description?: string; category?: string; date?: string; paymentMethod?: string }): LedgerRow {
   const minor = Math.round(Number(changes.amount.replace(/,/g, "")) * 100);
   return {
@@ -60,7 +52,6 @@ export function editedRow(row: LedgerRow, changes: { transactionType?: string; a
     paymentMethod: changes.paymentMethod ?? row.paymentMethod,
   };
 }
-/** Money put aside or moved between their own accounts carries no sign, as on Home: it isn't money spent. */
 const signedRow = (row: ActivityRow) => isPutAside(row) || row.type === "transfer" ? money(row.minor, row.currency) : signed(row.type === "income" ? "+" : "−", money(row.minor, row.currency));
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -70,7 +61,6 @@ const shiftMonth = (month: string, by: number) => {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 
-/** Wider screens get the web layout's popovers, side panel and dialog; phones keep their sheets and pages. */
 const WEB = "(min-width: 761px)";
 function useWeb(): boolean {
   return useSyncExternalStore(
@@ -80,7 +70,6 @@ function useWeb(): boolean {
   );
 }
 
-/** Closes a popover when someone presses Escape or clicks anywhere outside it (and outside the button that opens it). */
 function useDismiss(open: boolean, inside: RefObject<HTMLElement | null>[], onClose: () => void) {
   useEffect(() => {
     if (!open) return;
@@ -100,15 +89,12 @@ function params(query: Query, cursor: string | null): string {
   return out.toString();
 }
 
-/** Payments for a query, from whatever search talks to (the live API, or the design preview's). */
 function usePages() {
   const api = useSearchApi();
   return useCallback((query: Query, cursor: string | null): Promise<OverviewTransactionPage> => api.page(params(query, cursor)), [api]);
 }
 
-/** How long "Saved" stays on screen. */
 const SAVED_NOTE_MS = 6_000;
-/** "Saved · Lunch · GHS 15.00". */
 export const savedLine = (saved: Pick<JustSaved, "item" | "amount" | "currency">) => `Saved · ${saved.item} · ${money(Math.round(Number(saved.amount) * 100), saved.currency)}`;
 
 export function ActivityScreen({ currency, today, month, months = [], where = {}, firstPage, openId = null }: { currency: string; today: string; month: { income: number; spent: number }; months?: ActivityMonth[]; where?: ActivityWhere; firstPage: OverviewTransactionPage; openId?: string | null }) {
@@ -124,7 +110,6 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const [searching, setSearching] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [open, setOpen] = useState<ActivityRow | null>(() => firstPage.rows.find((row) => row.id === openId) ?? null);
-  // The page stays alive between visits, so a later notification tap opens its own payment.
   const [openedFor, setOpenedFor] = useState(openId);
   if (openId !== openedFor) {
     setOpenedFor(openId);
@@ -151,15 +136,12 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     }
   }, [fetchPage]);
 
-  // Filters apply at once; typing waits a moment so each key isn't a request.
   useEffect(() => {
     if (query === shown.current) return;
     const timer = window.setTimeout(() => { shown.current = query; void reload(query); }, query.search ? 250 : 0);
     return () => window.clearTimeout(timer);
   }, [query, reload]);
 
-  // Next keeps this page alive while another tab is open, so coming back brings newer records as a new
-  // firstPage while the list above stays as it was. The plain list takes firstPage; any other is fetched again.
   const listed = useRef(firstPage.version);
   useEffect(() => {
     if (listed.current === firstPage.version) return;
@@ -179,7 +161,6 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
       const page = await fetchPage(query, list.nextCursor);
       if (id === request.current) setList((current) => ({ rows: [...current.rows, ...page.rows], total: page.total, nextCursor: page.nextCursor }));
     } catch {
-      // Records changed under us: start again from the top.
       if (id === request.current) void reload(query);
     } finally {
       if (id === request.current) setBusy(false);
@@ -195,7 +176,6 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     return () => watcher.disconnect();
   }, [list.nextCursor, more]);
 
-  // Looking back at an older month on the web pages through until that month is fully loaded.
   const lastLoaded = list.rows.at(-1)?.date ?? "";
   useEffect(() => {
     if (shownMonth === thisMonth || !list.nextCursor || busy || lastLoaded < `${shownMonth}-01`) return;
@@ -206,10 +186,8 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
   const filterButton = useRef<HTMLButtonElement>(null);
   const closeFilters = useCallback(() => setFiltering(false), []);
 
-  // A save or change made by hand is said once, here, where the payment now shows.
   const [savedNote, setSavedNote] = useState("");
   useEffect(() => {
-    // Read once the page is showing: the browser's storage isn't there while the server draws it.
     const timer = window.setTimeout(() => {
       const saved = takeSaved(window.sessionStorage);
       if (saved) setSavedNote(savedLine(saved));
@@ -226,13 +204,11 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
     setOpen(null);
     setEditing(null);
     if (edited) setSavedNote("Changes saved");
-    // An edit shows at once; the reload below then brings totals and order up to date.
     if (edited) setList((current) => ({ ...current, rows: current.rows.map((row) => (row.id === edited.id ? edited : row)) }));
     void reload(query);
     router.refresh();
   }, [query, reload, router]);
 
-  // A payment saved or undone from search: bring the list and the month's totals up to date.
   const refresh = useCallback(() => { void reload(shown.current); router.refresh(); }, [reload, router]);
   const phoneLog = useSearchLog(searching ? query.search : "", refresh, currency);
   const toast = phoneLog.logged ? <LoggedToast logged={phoneLog.logged} onUndo={() => void phoneLog.undo()} /> : savedNote ? <SavedToast text={savedNote} /> : null;
@@ -252,7 +228,6 @@ export function ActivityScreen({ currency, today, month, months = [], where = {}
           onCancel={() => { setSearching(false); setQuery((current) => ({ ...current, search: "" })); }}
           onOpen={setOpen}
           log={phoneLog.payment ? <LogOption payment={phoneLog.payment} saving={phoneLog.saving} onLog={async () => {
-            // Saved: back to the list, where the new payment now shows.
             if (await phoneLog.log()) { setSearching(false); setQuery((current) => ({ ...current, search: "" })); }
           }} /> : null}
           problem={phoneLog.problem}
@@ -381,7 +356,6 @@ function groupDays(rows: ActivityRow[]) {
   return days.map((day) => ({ ...day, net: dayNet(day.rows) }));
 }
 
-/** The web table: one card, a header row, then each day's payments under its date. */
 function Table({ rows, today, currency, onOpen }: { rows: ActivityRow[]; today: string; currency: string; onOpen: (row: ActivityRow) => void }) {
   const categoryLook = useCategoryLook();
   return (
@@ -414,7 +388,6 @@ function Table({ rows, today, currency, onOpen }: { rows: ActivityRow[]; today: 
   );
 }
 
-/** The web side panel: the month's money in and out, and where the spending went. */
 function Side({ month, current, totals, where, currency }: { month: string; current: boolean; totals: { income: number; spent: number }; where: { category: string; minor: number }[]; currency: string }) {
   const categoryLook = useCategoryLook();
   const top = where.slice(0, 5).map((item) => ({ ...item, tone: categoryLook(item.category).tone }));
@@ -531,7 +504,6 @@ function SearchView({ query, list, busy, today, onSearch, onCancel, onOpen, log,
   );
 }
 
-/** The web search: type in the bar and matches drop down under it, leaving the list behind as it was. */
 function WebSearch({ query, today, currency, onOpen, onChanged }: { query: Query; today: string; currency: string; onOpen: (row: ActivityRow) => void; onChanged: () => void }) {
   const categoryLook = useCategoryLook();
   const [text, setText] = useState("");
@@ -645,17 +617,14 @@ function Filters({ query, categories, methods, popover, anchor, onClose, onApply
       <button type="button" className="btn" onClick={() => onApply(draft)}>{count === null ? "Show payments" : count === 1 ? "Show 1 payment" : `Show ${count} payments`}</button>
     </>
   );
-  // On the web the filters drop down from their button; phones keep the bottom sheet.
   if (popover) return <div ref={box} className="popover filters" role="dialog" aria-label="Filters">{content}</div>;
   return <Sheet label="Filters" onClose={onClose}>{content}</Sheet>;
 }
 
-/** Where the match count goes, while the search runs: a spinner, said in words to screen readers. */
 function Searching() {
   return <><Spinner /><span className="sr-only">Searching…</span></>;
 }
 
-/** Asking before a payment is removed, in the same words chat uses. */
 export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; busy: boolean; onRemove: () => void; onKeep: () => void }) {
   return (
     <div className="confirm" role="group" aria-label={removeQuestion(name)}>
@@ -666,7 +635,6 @@ export function RemoveChoice({ name, busy, onRemove, onKeep }: { name: string; b
   );
 }
 
-/** Logged payments open to edit; bank, accounting and transfer rows open read-only. */
 export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: ActivityRow; today: string; web: boolean; onClose: () => void; onEdit: (row: LedgerRow) => void; onDeleted: () => void }) {
   const categoryLook = useCategoryLook();
   const look = lookOf(categoryLook, row);
@@ -703,7 +671,6 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
     ["Name", row.description || row.category],
   ];
   return (
-    // On the web a click beside the panel closes it; on a phone it fills the screen, so only Back and Escape do.
     <Page label={row.description || row.category} className="drawer" onClose={web ? onClose : undefined} onEscape={onClose}>
       <div className="top">
         <h2 className="w-only">{row.type === "transfer" ? "Transfer" : "Payment"}</h2>
@@ -737,7 +704,6 @@ export function Detail({ row, today, web, onClose, onEdit, onDeleted }: { row: A
   );
 }
 
-/** Editing uses the same form as adding a payment, filled in with this one. */
 function Edit({ row, today, categories, methods, onClose, onSaved }: { row: LedgerRow; today: string; categories: string[]; methods: string[]; onClose: () => void; onSaved: (edited: LedgerRow) => void }) {
   const start: PaymentStart = { transactionId: row.id, type: row.type === "income" ? "income" : "expense", amount: (row.minor / 100).toFixed(2), description: row.description, category: row.category, date: row.date, paid: method(row) };
   return (

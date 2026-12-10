@@ -18,14 +18,6 @@ type ResultRef = {
   context?: ConversationContext;
 };
 
-/**
- * Google Sheets cannot enforce a unique update id or wrap the check and
- * append in a transaction. This claim writes a processing row, reads the
- * rows back, and lets the earliest row continue. A retry of a finished
- * update replays the stored reply instead of writing again.
- * Overlapping requests can still both pass the first read; the second read
- * picks a winner. Move this state to a database if strict uniqueness is required.
- */
 export async function claimUpdate(
   store: FinanceStore,
   input: {
@@ -39,9 +31,6 @@ export async function claimUpdate(
   await store.ensureReady();
   const updateId = String(input.updateId);
   const token = input.newToken?.() ?? randomUUID();
-  // Web turns are keyed by a short hash of the message id, so two people can
-  // share an update id. Only this person's rows count; anyone else's reply
-  // must never be replayed to them.
   const ownRows = async () => (await store.findProcessedUpdates(updateId)).filter((row) => row.userId === input.userId);
   const rows = await ownRows();
 

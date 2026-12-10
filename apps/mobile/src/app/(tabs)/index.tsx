@@ -15,7 +15,6 @@ import { usePalette } from '@/lib/use-palette';
 
 const MAX_CHARS = 2000;
 
-/** Chat with Alfred: the home tab. Replies stream their steps in while Alfred works. */
 export default function ChatScreen() {
   const palette = usePalette();
   const markOverviewStale = useMarkOverviewStale();
@@ -29,10 +28,8 @@ export default function ChatScreen() {
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState('');
   const sending = useRef(false);
-  // The box holds its own text and React only reads it: writing it back on every keystroke drops fast typing.
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
-  /** Shows the conversation once it's read; state changes only when the read settles. */
   const load = useCallback(
     () =>
       loadHistory()
@@ -100,7 +97,6 @@ export default function ChatScreen() {
 
   const retry = (message: ChatMessage) => void send({ text: message.text, clientId: message.clientId ?? newClientId() }, { text: message.text });
 
-  // The newest card still waiting for an answer. An older one Alfred moved past reads "Not saved".
   const lastCard = useMemo(() => [...messages].reverse().find((message) => message.role === 'assistant' && message.actionId), [messages]);
   const liveCard = lastCard && !lastCard.settled && !lastCard.cardExpired ? lastCard : undefined;
   const reversed = useMemo(() => [...messages].reverse(), [messages]);

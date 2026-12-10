@@ -3,7 +3,6 @@ import { logError } from "@/lib/log";
 import { sameOrigin } from "@/lib/notifications/http";
 import { fail, requireOwner } from "@/lib/web/api";
 
-/** "Delete my data" in Settings. The page asks first; this only runs on that yes. */
 export async function DELETE(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return fail("Delete your data from the Alfred page.", 403);
   const owner = await requireOwner();

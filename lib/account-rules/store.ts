@@ -62,7 +62,6 @@ export function reduceAccountRuleCommand(state: AccountRuleState, command: Accou
   return next;
 }
 
-/** Never creates tables or changes existing finance settings when the migration is unavailable. */
 export async function loadAccountRules(settings: SupabaseSettings, ownerId: string): Promise<AccountRuleResult> {
   if (!await schemaReady(settings, ACCOUNT_RULES_READY_SQL)) return { state: emptyAccountRuleState(ownerId), availability: "migration-required" };
   const rows = await query<{ state: AccountRuleState }>(settings, "select state from public.account_rule_states where owner_id=$1::uuid", [ownerId]);

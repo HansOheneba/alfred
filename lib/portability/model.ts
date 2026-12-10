@@ -20,7 +20,6 @@ const identity = (domain: Domain, namespace: string, row: PortableRow, destinati
   return { id: origin.namespace === destinationNamespace ? origin.sourceId : `import:${domain}:${digest(`${origin.namespace}\u0000${origin.sourceId}`).slice(0, 40)}`, origin };
 };
 
-/** Pure, deterministic append plan. Existing records are compared, never overwritten. */
 export function planImport(current: AccountingState, archive: ImportArchive, previewId: string, now: string, destinationNamespace?: string) {
   const namespace = archive.manifest.namespace;
   const input = Object.fromEntries(CORE_DOMAINS.map((domain) => [domain, (archive.datasets[domain] ?? []) as PortableRow[]])) as Record<Domain, PortableRow[]>;

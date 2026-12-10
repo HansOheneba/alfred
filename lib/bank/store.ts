@@ -6,10 +6,6 @@ import type { BankSource } from "@/lib/bank/parse";
 import type { MemoryNotebookStore } from "@/lib/notebook/store";
 
 export type BankStatus = "needs_label" | "recorded" | "matched" | "transfer" | "loan" | "skipped" | "lent" | "repaid" | "borrowed" | "paid_back" | "invested" | "not_completed" | "returned";
-/**
- * `card_hold` is a card payment the bank put on hold; it counts as spent.
- * `hold_settle` is a later debit that may be that payment going through, asked about before it counts.
- */
 export type BankKind = "payment" | "transfer_own" | "loan_in" | "unknown" | "loan_out" | "loan_repay" | "card_hold" | "hold_settle";
 
 export type BankMessage = {
@@ -31,85 +27,55 @@ export type BankMessage = {
   feeTransactionId: string | null;
   askedAt: string | null;
   raw: string;
-  /** Whether Alfred's own rules read the text, or the model did because no rule fit. */
   readBy: "rules" | "model";
-  /** While set, the text may be one side of a transfer and waits, unseen, for its other side. */
   heldUntil?: string | null;
-  /** When the text reached Alfred. */
   createdAt?: string;
 };
 
-/** A route money moves along between the person's own accounts, like Hubtel → MoMo. */
 export type TransferRoute = { from: string; to: string; known: boolean; declines: number };
-/** Learned from a "Yes, I moved it" or a proven pair; a "No" counts against it; a correction forgets it. */
 export type RouteChange = "known" | "declined" | "forget";
 
 export type NewBankMessage = Omit<BankMessage, "id" | "transactionId" | "feeTransactionId" | "askedAt" | "readBy" | "heldUntil" | "createdAt"> & { textHash: string; readBy?: BankMessage["readBy"] };
 
 export type BankBalance = { source: BankSource; balance: string; at: string };
 
-/** What a payee means: a category, or someone chipping in toward bills in that category. */
-/** For an `investment` rule, `description` is the investment's name. */
-/** A `transfer` rule files the payee's texts as money between the person's own accounts. */
 export type PayeeRule = { payeeKey: string; category: string; description: string; kind?: "category" | "chip_in" | "investment" | "transfer" };
 
-/** One thing a label changed, recorded so "undo" can put it back. */
 export type LabelChange = {
   messageId: string;
   previous: { status: BankStatus; kind: BankKind };
   transactionIds: string[];
   loanId?: string;
-  /** A card hold this payment was confirmed to be, so undo can put the hold back. */
   heldId?: string;
-  /** Money this payment put into (or took out of) an investment, so undo can take it off. */
   contributionId?: string;
-  /** What the payment was filed as, like "Transport" or "paying you back", so a correction can refer to it. */
   filedAs?: string;
   rule?: { payeeKey: string; previous: PayeeRule | null };
-  /** The entry an already-logged payment stopped counting under, so undo can count it again. */
   released?: string;
 };
 
 export interface BankStore {
-  /** Inserts a message, or returns null when the same message was already stored. */
   insertMessage(row: NewBankMessage): Promise<BankMessage | null>;
-  /** Durable evidence for an insertion rejected by the existing dedupe indexes. */
   findMessageByIdentity(ownerId: string, identity: Pick<NewBankMessage, "source" | "externalId" | "textHash">): Promise<BankMessage | null>;
-  /** The newest stored copy of a text with no ID, by its wording, and when it arrived. */
   latestCopy(ownerId: string, textHash: string): Promise<{ id: string; createdAt: string } | null>;
   updateMessage(ownerId: string, id: string, patch: Partial<Pick<BankMessage, "status" | "transactionId" | "feeTransactionId" | "askedAt" | "kind" | "balance" | "counterparty" | "heldUntil">>): Promise<void>;
-  /** Texts waiting for the other side of a transfer, soonest due first. */
   heldMessages(ownerId: string): Promise<BankMessage[]>;
   routes(ownerId: string): Promise<TransferRoute[]>;
   rememberRoute(ownerId: string, from: string, to: string, change: RouteChange): Promise<void>;
   getMessage(ownerId: string, id: string): Promise<BankMessage | null>;
-  /** Corrects the date of a stored message that still needs a label, when a later copy shows when it really happened. */
   correctDate(ownerId: string, textHash: string, occurredAt: string): Promise<void>;
   listMessages(ownerId: string, status?: BankStatus): Promise<BankMessage[]>;
-  /** Messages that happened between two instants (inclusive), oldest first. */
   listBetween(ownerId: string, from: string, to: string): Promise<BankMessage[]>;
-  /** Ledger transaction ids already linked to a bank message, so one manual entry isn't matched twice. */
   linkedTransactionIds(ownerId: string): Promise<Set<string>>;
   getRule(ownerId: string, payeeKey: string): Promise<PayeeRule | null>;
   saveRule(ownerId: string, rule: PayeeRule): Promise<void>;
   accountNames(ownerId: string): Promise<string[]>;
-  /** Remembers another name on the person's own accounts. */
   addAccountName(ownerId: string, name: string): Promise<void>;
-  /** Last digits of accounts whose texts aren't the person's money, from their notebook. */
   ignoredAccounts(ownerId: string): Promise<string[]>;
-  /** The newest balance each source reported, leaving out ignored accounts. */
   latestBalances(ownerId: string): Promise<BankBalance[]>;
   deleteRule(ownerId: string, payeeKey: string): Promise<void>;
-  /** Keeps the latest batch of label changes, replacing the one before. */
   saveUndo(ownerId: string, changes: LabelChange[]): Promise<void>;
-  /** Hands back the latest batch, if it's recent, and forgets it. */
   takeUndo(ownerId: string, since: Date): Promise<LabelChange[] | null>;
-  /** The last batch of labels, if applied since `since`, without clearing it. */
   peekUndo(ownerId: string, since: Date): Promise<LabelChange[] | null>;
-  /**
-   * Marks forwarded messages as announced and returns them, but only once
-   * none has arrived for `quietMs`, so a burst of texts gets one summary.
-   */
   claimUnannounced(ownerId: string, quietMs: number): Promise<BankMessage[]>;
 }
 
@@ -162,21 +128,17 @@ function fromRow(row: MessageRow): BankMessage {
     raw: row.raw,
     readBy: row.read_by ?? "rules",
     ...(row.created_at ? { createdAt: new Date(row.created_at).toISOString() } : {}),
-    // Read only where holds are asked about, so older schemas without the column still load.
     ...(row.held_until !== undefined ? { heldUntil: row.held_until ? new Date(row.held_until).toISOString() : null } : {}),
   };
 }
 
-/** Complete accounting source collection. Review/inbox listMessages intentionally retains its UI limit. */
 export async function listAccountingBankMessages(settings: SupabaseSettings, ownerId: string): Promise<BankMessage[]> {
   const rows = await query<MessageRow>(settings, `select ${columns} from public.bank_messages
     where owner_id=$1::uuid order by occurred_at desc,id`, [ownerId]);
   return rows.map(fromRow);
 }
 
-/** Bounded automatic-transfer preflight. Never fetches an owner's full message history per arriving SMS. */
 export type BankTransferWindow = { messages: BankMessage[]; complete: boolean };
-/** SQL: two texts of opposite directions carry the same transfer, the debit possibly including a fee that didn't arrive. */
 export const sentAmount = (x: string, y: string) =>
   `(${x}.amount=${y}.amount or (${x}.direction='out' and ${x}.fee>0 and ${x}.amount-${x}.fee=${y}.amount) or (${y}.direction='out' and ${y}.fee>0 and ${y}.amount-${y}.fee=${x}.amount))`;
 
@@ -194,7 +156,6 @@ export async function listBankTransferWindow(settings: SupabaseSettings, ownerId
               and peer.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes'
               and b.occurred_at between peer.occurred_at-interval '10 minutes' and peer.occurred_at+interval '10 minutes'))))))
     order by b.occurred_at,b.id limit 401`, [ownerId, newBankIds]);
-  // An unusual burst is ambiguous. Never turn truncation into a unique pairing.
   return rows.length > 400 ? { messages: [], complete: false } : { messages: rows.map(fromRow), complete: true };
 }
 
@@ -403,12 +364,10 @@ export function splitNames(value: string): string[] {
     .slice(0, 8);
 }
 
-/** In-memory store for tests. */
 export class MemoryBankStore implements BankStore {
   messages: (BankMessage & { textHash: string })[] = [];
   rules = new Map<string, PayeeRule>();
   names: string[] = [];
-  /** The person's notebook, whose account notes say which accounts to ignore. */
   notebook: MemoryNotebookStore | null = null;
   undo: { changes: LabelChange[]; at: Date } | null = null;
   announced = new Set<string>();
@@ -447,7 +406,6 @@ export class MemoryBankStore implements BankStore {
     route.known = change === "known";
     route.declines = change === "known" ? 0 : route.declines + 1;
   }
-  /** When rows arrive, for the repeat check; tests move it forward. */
   now: () => Date = () => new Date();
   async latestCopy(ownerId: string, textHash: string) {
     const copies = this.messages.filter((item) => item.ownerId === ownerId && (item.textHash === textHash || item.textHash.startsWith(`${textHash}:`)));
@@ -526,7 +484,6 @@ export class MemoryBankStore implements BankStore {
   }
 }
 
-/** Creates a fresh forwarding secret. Only its hash is stored. */
 export function newIngestToken(): { token: string; hash: string } {
   const token = `alf_${randomBytes(24).toString("base64url")}`;
   return { token, hash: hashIngestToken(token) };

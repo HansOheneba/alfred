@@ -13,7 +13,6 @@ import { HomeScreenScreen } from "./home-screen";
 import { BalanceTextsScreens, type GuideFit, type TextsPhase } from "./balance-texts";
 import { afterSave, afterTexts } from "@/lib/onboarding/balance-texts";
 
-/** Five screens, then the first spend: Welcome, name, currency (asked in turn on "chat"), check-in times, reminders. On an iPhone, connecting balance texts comes next; on a phone, adding Alfred to the home screen comes before the first spend. */
 export type Screen = "welcome" | "chat" | "checkins" | "reminders" | "texts" | "home" | "first";
 type Seg = string | { strong: string };
 type Widget = "name" | "currency";
@@ -30,7 +29,6 @@ const START_SLOTS: Slot[] = [
   { key: "afternoon", name: "Afternoon", time: "13:00" },
   { key: "evening", name: "Evening", time: "19:00" },
 ];
-/** Thrown into the chat script when the screen goes away, so it stops quietly. */
 class Stopped extends Error {}
 
 const noSubscription = () => () => {};
@@ -39,22 +37,16 @@ const readPhoneBrowser = (): PhoneBrowser | null => phoneBrowser({
   standalone: matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true,
 });
 
-/** Questions in the chat, for its progress dots. */
 const QUESTIONS = 2;
 
 export function OnboardingFlow({ name: startName, currency, nearby, start = "welcome", browser, textsGuide, textsStart }: {
   ownerId: string;
   name: string;
   currency: string;
-  /** The currencies to offer first, from where the person is. */
   nearby?: readonly string[];
-  /** For the design preview: open on a later screen. */
   start?: Screen;
-  /** For the design preview: show the home screen steps for this browser instead of the one in use. */
   browser?: PhoneBrowser;
-  /** An iPhone with bank texts on: offer to connect balance texts once the answers are saved, with the video for its iOS. */
   textsGuide?: GuideFit;
-  /** For the design preview: open balance texts on a later screen. */
   textsStart?: TextsPhase;
 }) {
   const [name, setName] = useState(startName);
@@ -71,7 +63,6 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   const [frequency, setFrequency] = useState<CheckinFrequency>("three");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  // Only a phone that isn't already running Alfred from its home screen gets the steps.
   const found = useSyncExternalStore(noSubscription, readPhoneBrowser, () => null);
   const guide = useMemo<HomeScreenGuide | null>(() => {
     const shown = browser ?? found;
@@ -97,7 +88,6 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   const screenClass = (id: Screen) => (screen === id ? " on" : seen.includes(id) ? " off" : "");
   const shown = (id: Screen) => ({ "aria-hidden": screen !== id, inert: screen !== id });
 
-  /* ---------- Chat script ---------- */
   const pause = async (ms: number) => { await wait(ms); if (!live.current) throw new Stopped(); };
   const add = (line: NewLine) => { const id = ++nextId.current; setLines((list) => [...list, { ...line, id } as Line]); return id; };
   const drop = (id: number) => setLines((list) => list.filter((line) => line.id !== id));
@@ -139,7 +129,6 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
     }
   };
 
-  /* ---------- Save ---------- */
   const finish = async () => {
     if (!answers || saving) return;
     setSaving(true);
@@ -169,7 +158,6 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   }, []);
   const fromTexts = () => go(afterTexts({ homeScreen: guide !== null }));
 
-  // One tap logs a first spend sized for their currency, in chat, where its saved line and Undo show.
   const firstSpend = setupExamples(money)[0];
 
   return (
@@ -227,7 +215,6 @@ export function OnboardingFlow({ name: startName, currency, nearby, start = "wel
   );
 }
 
-/** "0 Welcome": Alfred in rings, Meet Alfred. and Get started. */
 function Welcome({ active, className, onStart }: { active: boolean; className: string; onStart: () => void }) {
   const [look, setLook] = useState<{ x: number; y: number } | null>(null);
   return (
@@ -257,14 +244,12 @@ function Welcome({ active, className, onStart }: { active: boolean; className: s
   );
 }
 
-/** Alfred, happy for a moment when a screen opens. */
 function Cheer({ size, float, shadow }: { size: number; float?: boolean; shadow?: boolean }) {
   const [mood, setMood] = useState<BotMood>("happy");
   useEffect(() => { const timer = window.setTimeout(() => setMood(null), 2000); return () => window.clearTimeout(timer); }, []);
   return <Bot size={size} float={float} shadow={shadow} mood={mood} />;
 }
 
-/** Alfred's words appear one at a time. */
 function Words({ segs }: { segs: Seg[] }) {
   let index = 0;
   const words = (text: string) => text.split(/(\s+)/).filter(Boolean).map((part, i) => (/^\s+$/.test(part) ? " " : <span key={i} className="w" style={{ animationDelay: `${index++ * 28}ms` }}>{part}</span>));

@@ -57,7 +57,6 @@ export function normalizePrivateKey(value: string): string {
 
 const MODEL_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** Claude settings. ANTHROPIC_API_KEY is required; the two model names have defaults. */
 export function readModel(): ModelSettings | null {
   const apiKey = optional("ANTHROPIC_API_KEY");
   if (!apiKey) return null;

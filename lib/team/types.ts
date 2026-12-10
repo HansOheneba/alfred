@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** What the team's projects look like, shared by the server and the page. No database code here. */
 
 export const PROJECT_STATUSES = ["idea", "planned", "building", "shipped", "parked"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -12,7 +11,6 @@ export type ProjectLink = { url: string; label: string };
 export type ProjectNote = { id: string; authorId: string; body: string; createdAt: string; editedAt: string | null };
 export type TeamProject = {
   id: string; title: string; summary: string; status: ProjectStatus; priority: ProjectPriority;
-  /** One member taking it, or null for both. */
   leadId: string | null;
   links: ProjectLink[];
   createdBy: string; createdAt: string; updatedAt: string; shippedAt: string | null;

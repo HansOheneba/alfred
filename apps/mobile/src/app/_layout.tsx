@@ -8,7 +8,6 @@ import { OverviewProvider } from '@/lib/overview';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Signed in: the tabs. Signed out: the sign-in screen. The splash stays up until the Keychain has been read. */
 function Routes() {
   const { session, loading } = useAuth();
 

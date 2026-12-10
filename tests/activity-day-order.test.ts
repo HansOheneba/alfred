@@ -4,15 +4,11 @@ import { toLedgerRows } from "@/lib/finance/analytics";
 import type { TransactionRecord } from "@/lib/finance/types";
 import { filterOverviewTransactions } from "@/lib/web/overview-transactions";
 
-// Found by running the real app: eight payments saved one after another came out on Activity in no
-// order at all. Saved payments have random ids, and within a day the rows were being ordered by id,
-// so "newest first" only held when the ids happened to fall that way.
 const saved = (transactionId: string, description: string, minute: number, transactionDate = "2026-12-02"): TransactionRecord => ({
   rowNumber: minute, transactionId, createdAt: new Date(Date.UTC(2026, 11, 2, 8, minute)).toISOString(), transactionDate, userId: "owner", type: "expense",
   amount: "40.00", currency: "PLN", category: "Food", description, paymentMethod: "", notes: "", status: "active",
   updatedAt: new Date(Date.UTC(2026, 11, 2, 8, minute)).toISOString(), sourceUpdateId: `t:${minute}`,
 });
-// The ids run against the order the payments were recorded in, the way random ids may.
 const records = [
   saved("c0000000-0000-4000-8000-000000000000", "Lunch", 1),
   saved("f0000000-0000-4000-8000-000000000000", "Guitar strings", 2),

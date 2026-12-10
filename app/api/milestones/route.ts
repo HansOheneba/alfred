@@ -6,7 +6,6 @@ import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-director
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** "Looks right" on today's automatic payments, from the Today sheet on Home: it earns today. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();

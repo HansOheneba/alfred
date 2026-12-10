@@ -17,7 +17,6 @@ import { importedTransferCandidates,type ImportedTransferProviders } from "./imp
 import { loadStoredOwnTransferNotice } from "./stored-transfer-notice";
 
 const WINDOW_MS = 600_000;
-/** How one side's text names the other side's provider, like "from ABSA BANK" or "to MTN MOBILE MONEY". */
 const PROVIDER_WORDS: Partial<Record<BankMessage["source"], RegExp>> = {
   momo: /\b(?:momo|mtn|mobile money)\b/i, absa: /\babsa\b/i, gcb: /\bgcb\b/i, hubtel: /\bhubtel\b/i,
 };
@@ -27,13 +26,9 @@ class PairingDeferred extends Error {
 
 function fatalPairFailure(error: unknown): boolean {
   if (!(error instanceof DatabaseError)) return false;
-  // Unknown driver/connection failures and cancellation/transaction shutdown remain fatal.
-  // A successful savepoint rollback is not permission to conceal an uncertain outer transaction.
   return !error.sqlState || /^(?:08|25|57)/.test(error.sqlState);
 }
 
-/** Complete bounded evidence must be present in the ordinary accounting source
- * snapshot. A 201st unseen competitor vetoes pairing; it is never ignored. */
 function coveredTransferMessages(loaded: AccountingResult): BankMessage[] | null {
   if (!loaded.transferWindow?.complete) return null;
   const recent = new Map((loaded.bankMessages ?? []).map((row) => [row.id, row]));
@@ -43,7 +38,6 @@ function coveredTransferMessages(loaded: AccountingResult): BankMessage[] | null
   }
   return loaded.transferWindow.messages;
 }
-/** Only established provider names are aliases; arbitrary account labels never establish a source identity. */
 export { transferProvider };
 
 type AccountLabel = { id: string; label: string };
@@ -68,10 +62,8 @@ export type TransferConversationDeps = {
 
 type Bound = { message: BankMessage; movement: CashMovement; account: FinancialAccount };
 export const sameMoney = (a: BankMessage, b: BankMessage) => a.currency === b.currency && toMinor(a.amount) > 0 && toMinor(a.amount) === toMinor(b.amount);
-/** The credit is what the debit sent: the same amount, or the debit less a fee the sender's text says it took out of it. */
 const sentAmount = (outgoing: BankMessage, incoming: BankMessage) => sameMoney(outgoing, incoming) ||
   outgoing.currency === incoming.currency && toMinor(incoming.amount) > 0 && toMinor(outgoing.fee) > 0 && toMinor(outgoing.amount) - toMinor(outgoing.fee) === toMinor(incoming.amount);
-/** Two texts that could be the two sides of one transfer, in either order. */
 export const pairable = (a: BankMessage, b: BankMessage) => a.direction !== b.direction && (a.direction === "out" ? sentAmount(a, b) : sentAmount(b, a));
 export const withinWindow = (a: BankMessage, b: BankMessage) => Number.isFinite(Date.parse(a.occurredAt)) && Number.isFinite(Date.parse(b.occurredAt)) && Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= WINDOW_MS;
 
@@ -83,8 +75,6 @@ function protectedMovement(state: AccountingState, movement: CashMovement, messa
     state.settlements.some((row) => row.original.movementId === movement.id || row.returns.some((item) => item.movementId === movement.id));
 }
 
-/** Exact saved assignment wins. Otherwise use explicit bindings, or the only configured cash account for a known provider.
- * A suffix-bearing source never falls back to provider-only matching. Multiple accounts always require a chat choice. */
 export function resolveTransferAccount(state: AccountingState, message: BankMessage, rules?: AccountRuleState, explicitId?: string, importedProviders?:ImportedTransferProviders): FinancialAccount | null {
   if (message.ownerId !== state.ownerId) return null;
   const movement = state.movements.find((row) => row.id === `bank:${message.id}` && row.ownerId === state.ownerId && row.sourceId === message.id && !row.sourceMissing);
@@ -110,7 +100,6 @@ function boundMessage(state: AccountingState, message: BankMessage, rules?: Acco
   return { message, movement, account };
 }
 
-/** A time/amount coincidence is only a question. Automatic pairing also needs ownership/reference or a known provider bridge. */
 export function positiveOwnTransferEvidence(outgoing: BankMessage, incoming: BankMessage, ownNames: string[]): boolean {
   if (outgoing.kind === "transfer_own" || incoming.kind === "transfer_own") return true;
   const namesOwn = (message: BankMessage) => {
@@ -119,18 +108,14 @@ export function positiveOwnTransferEvidence(outgoing: BankMessage, incoming: Ban
   };
   if (namesOwn(outgoing) || namesOwn(incoming)) return true;
   if (outgoing.externalId && outgoing.externalId.length >= 6 && outgoing.externalId === incoming.externalId) return true;
-  // Each side's text points at the other: it names the other side's bank or wallet, or the other account's last four digits.
   const namesProvider = (message: BankMessage, other: BankMessage) => PROVIDER_WORDS[other.source]?.test(message.counterparty) ?? false;
   const namesAccount = (message: BankMessage, other: BankMessage) => { const account = accountOf(other.raw); return account !== null && namedAccountSuffixes(message).includes(account.slice(-4)); };
   if (namesProvider(outgoing, incoming) || namesProvider(incoming, outgoing) || namesAccount(outgoing, incoming) || namesAccount(incoming, outgoing)) return true;
-  // Both texts show the same masked account, like "to ****1110" and "withdrawal to … ****1110".
   const outEndings = new Set(maskedEndings(outgoing.raw));
   if (maskedEndings(incoming.raw).some((ending) => outEndings.has(ending))) return true;
   const references = (message: BankMessage) => new Set([...message.raw.matchAll(/\b(?:reference|ref)\s*[:#]\s*([a-z0-9-]{6,})/gi)].map((match) => match[1].toLowerCase()).filter((value) => /\d/.test(value)));
   const outReferences = references(outgoing), inReferences = references(incoming);
   if ([...outReferences].some((reference) => inReferences.has(reference))) return true;
-  // Hubtel wallet cash-out reaches MTN under the payment rail's Credit.Inv name.
-  // This narrow bridge still requires two distinct saved owner accounts and a unique exact pair.
   if (outgoing.source === "hubtel" && incoming.source === "momo" && /was withdrawn from your Hubtel wallet/i.test(outgoing.raw) && /^credit[.\s_-]*inv\.?$/i.test(incoming.counterparty.trim())) return true;
   return outgoing.source === "momo" && incoming.source === "hubtel" && /\bhubtel\b/i.test(outgoing.counterparty) && /was deposited into your Hubtel wallet/i.test(incoming.raw);
 }
@@ -153,14 +138,12 @@ function conversationEvidence(state: AccountingState, messages: BankMessage[], t
   return createHash("sha256").update(stableJson({ target: target.id, relevant, accounts,...(importedProviders?.size ? {importedProviders:[...importedProviders].sort(([a],[b])=>a.localeCompare(b))}: {}) })).digest("hex");
 }
 
-/** Read-only exact matching, with uniqueness checked in both directions rather than choosing the nearest amount. */
 export function ownTransferCandidates(state: AccountingState, messages: BankMessage[], rules?: AccountRuleState, importedProviders?:ImportedTransferProviders): OwnTransferNotice[] {
   const bound = messages.filter((row) => row.ownerId === state.ownerId).map((row) => boundMessage(state, row, rules,undefined,importedProviders)).filter((row): row is Bound => row !== null);
   const possible = bound.filter((row) => row.message.direction === "out").flatMap((outgoing) => bound.filter((row) => row.message.direction === "in" && row.account.id !== outgoing.account.id && sentAmount(outgoing.message, row.message) && withinWindow(outgoing.message, row.message)).map((incoming) => ({ outgoing, incoming })));
   return possible.filter((pair) => possible.filter((row) => row.outgoing.message.id === pair.outgoing.message.id).length === 1 && possible.filter((row) => row.incoming.message.id === pair.incoming.message.id).length === 1).map(({ outgoing, incoming }) => notice(outgoing, incoming, state.ownerId, false));
 }
 
-/** A saved link is usable only while both source fingerprints and owned account identities are current. */
 export function savedOwnTransferNotices(state: AccountingState, messages: BankMessage[]): Map<string, OwnTransferNotice> {
   const result = new Map<string, OwnTransferNotice>();
   for (const link of state.transfers) {
@@ -192,7 +175,6 @@ export async function loadOwnTransferNotice(settings: SupabaseSettings, ownerId:
   return (await loadOwnTransferNotices(settings, ownerId, [bankId])).get(bankId) ?? null;
 }
 
-/** Construct one auditable metadata-only revision after the raw bank classification was committed in this transaction. */
 export function pairOwnTransferState(state: AccountingState, pair: OwnTransferNotice, requestId: string, at: string, automatic?: TransferLink["automatic"]): AccountingState {
   if (pair.ownerId !== state.ownerId || pair.fromAccount.id === pair.toAccount.id) throw new Error("Transfer ownership changed.");
   const out = state.movements.find((row) => row.id === `bank:${pair.outgoingBankMessageId}`), incoming = state.movements.find((row) => row.id === `bank:${pair.incomingBankMessageId}`);
@@ -216,8 +198,6 @@ async function persistPair(settings: SupabaseSettings, ownerId: string, pair: Ow
   if (!messages) throw new PairingDeferred("unavailable");
   const outgoing = messages.find((row) => row.id === pair.outgoingBankMessageId), incoming = messages.find((row) => row.id === pair.incomingBankMessageId);
   if (before.availability !== "ready" || !outgoing || !incoming || !sentAmount(outgoing, incoming) || !withinWindow(outgoing, incoming) || !boundMessage(before.state, outgoing, undefined, pair.fromAccount.id,before.transferProviders) || !boundMessage(before.state, incoming, undefined, pair.toAccount.id,before.transferProviders)) throw new PairingDeferred("stale");
-  // Discovery is not consent to override a later provider/account edit. Only an
-  // explicit, freshly guarded chat choice may bypass automatic source resolution.
   if (explicitAccounts?.fromAccountId && explicitAccounts.fromAccountId !== pair.fromAccount.id || explicitAccounts?.toAccountId && explicitAccounts.toAccountId !== pair.toAccount.id) throw new PairingDeferred("stale");
   if (resolveTransferAccount(before.state,outgoing,undefined,explicitAccounts?.fromAccountId,before.transferProviders)?.id !== pair.fromAccount.id || resolveTransferAccount(before.state,incoming,undefined,explicitAccounts?.toAccountId,before.transferProviders)?.id !== pair.toAccount.id) throw new PairingDeferred("stale");
   const selected = { ...before.state, movements: before.state.movements.map((row) => row.id === `bank:${outgoing.id}` ? { ...row, accountId: pair.fromAccount.id } : row.id === `bank:${incoming.id}` ? { ...row, accountId: pair.toAccount.id } : row) };
@@ -227,7 +207,6 @@ async function persistPair(settings: SupabaseSettings, ownerId: string, pair: Ow
     outgoing: { movementStatus: before.state.movements.find((row) => row.id === `bank:${outgoing.id}`)!.status, bankStatus: outgoing.status as "needs_label" | "transfer", bankKind: outgoing.kind as "payment" | "transfer_own" },
     incoming: { movementStatus: before.state.movements.find((row) => row.id === `bank:${incoming.id}`)!.status, bankStatus: incoming.status as "needs_label" | "transfer", bankKind: incoming.kind as "payment" | "transfer_own" } };
   for (const id of [pair.outgoingBankMessageId, pair.incomingBankMessageId]) await bank.updateMessage(ownerId, id, { kind: "transfer_own", status: "transfer" });
-  // A debit that includes its fee moved only what arrived; the fee is already counted as spending on its own.
   if (!sameMoney(outgoing, incoming)) await query(settings, "update public.bank_messages set amount = $3::numeric where owner_id = $1::uuid and id = $2::uuid", [ownerId, outgoing.id, incoming.amount]);
   const fresh = await loadAccountingState(settings, ownerId, undefined, pivots);
   if (fresh.availability !== "ready") throw new PairingDeferred("unavailable");
@@ -245,7 +224,6 @@ async function persistPair(settings: SupabaseSettings, ownerId: string, pair: Ow
   return savedOwnTransferNotices(next, confirmedMessages).get(pair.outgoingBankMessageId)!;
 }
 
-/** Called only inside the existing owner-serialized ingest transaction, after all new evidence is stored. */
 export async function reconcileNewOwnTransfers(settings: SupabaseSettings, profile: UserProfile, newBankIds: string[]): Promise<Set<string>> {
   const pairedIds = new Set<string>();
   if (!newBankIds.length) return pairedIds;
@@ -258,8 +236,6 @@ export async function reconcileNewOwnTransfers(settings: SupabaseSettings, profi
   let loaded: AccountingResult; let names: string[];
   try { [loaded, names] = await Promise.all([loadAccountingState(settings, profile.profileId, undefined, newBankIds), bank.accountNames(profile.profileId)]); }
   catch (error) {
-    // A source-version mismatch is a read-only optimistic conflict, not a failed
-    // SQL statement. No pairing write has run, so the valid new SMS can commit.
     if (!(error instanceof AccountingError) || error.code !== "stale") throw error;
     logInfo("own_transfer_pair_deferred", { reason: "stale" }); return pairedIds;
   }
@@ -278,9 +254,6 @@ export async function reconcileNewOwnTransfers(settings: SupabaseSettings, profi
       await query(settings, "release savepoint alfred_automatic_transfer_pair");
       pairedIds.add(pair.outgoingBankMessageId); pairedIds.add(pair.incomingBankMessageId);
     } catch (error) {
-      // Roll back EVERY pairing effect, including bank classification, snapshots,
-      // accounting state and its event, without discarding the newly ingested SMS.
-      // Any rollback/release failure escapes and aborts the outer transaction.
       await query(settings, "rollback to savepoint alfred_automatic_transfer_pair");
       await query(settings, "release savepoint alfred_automatic_transfer_pair");
       if (fatalPairFailure(error)) throw error;
@@ -324,7 +297,6 @@ export function createTransferConversationDeps(settings: SupabaseSettings): Tran
         const saved = savedOwnTransferNotices(loaded.state, messages).get(bankMessageId);
         if (saved) return { status: "paired", transfer: saved, changed: false };
         if (!input.evidenceFingerprint || input.evidenceFingerprint !== conversationEvidence(loaded.state, messages, target,loaded.transferProviders)) return { status: "stale", changed: false };
-        // Explicit account choices only bind these two observed source legs, never all provider activity.
         const explicit = { ...loaded.state, movements: loaded.state.movements.map((row) => {
           const message = messages.find((item) => item.id === row.sourceId && item.ownerId === ownerId);
           if (!message || !(sameMoney(message, target) || pairable(message, target)) || !withinWindow(message, target)) return row;
@@ -357,12 +329,9 @@ export function createTransferConversationDeps(settings: SupabaseSettings): Tran
         const movementIds = [link.outgoing.movementId, link.incoming.movementId];
         const later = await query<{ action: string; action_fingerprint: string }>(settings, "select action,action_fingerprint from public.accounting_events where owner_id=$1::uuid and revision>$2::bigint order by revision", [ownerId, link.automatic.pairedRevision]);
         for (const event of later) {
-          // Never remove a later user edit or cross an import/undo boundary. Unrelated account edits stay intact.
           if (["undo", "import", "undo_import"].includes(event.action) || movementIds.some((id) => event.action_fingerprint.includes(JSON.stringify(id)))) return { status: "stale", changed: false };
         }
-        // The user's explicit correction outranks an earlier automatic own-name heuristic as well as this pair.
         await bank.updateMessage(ownerId, pair.outgoingBankMessageId, { status: "needs_label", kind: "payment" });
-        // Pairing may have trimmed a fee-inclusive debit to what arrived: unpaired, it spent its full amount again.
         const outgoing = messages.find((row) => row.id === pair.outgoingBankMessageId);
         const debited = outgoing ? parseBankText(outgoing.raw, { now: new Date(outgoing.occurredAt), timeZone: "UTC", sender: outgoing.source, loose: false }).find((row) => row.direction === "out")?.amount : undefined;
         if (outgoing && debited && toMinor(debited) !== toMinor(outgoing.amount)) await query(settings, "update public.bank_messages set amount = $3::numeric where owner_id = $1::uuid and id = $2::uuid", [ownerId, outgoing.id, debited]);
@@ -375,13 +344,10 @@ export function createTransferConversationDeps(settings: SupabaseSettings): Tran
         const next: AccountingState = { ...fresh.state, revision, transfers: fresh.state.transfers.filter((row) => row.id !== pair.pairId),
           transferRejections: [...new Set([...(fresh.state.transferRejections ?? []), pair.pairId])],
           movements: fresh.state.movements.map((row) => movementIds.includes(row.id) ? { ...row, status: "review", automaticTransferStale: false } : row),
-          // The logical before-image is the validated paired state, not the
-          // intermediate source-reset projection. Both reads share its locked revision.
           audit: [...fresh.state.audit, { id: `revision:${revision}`, requestId, action: "reject_automatic_transfer", actionFingerprint: fingerprint, at, revision, before: accountingData(loaded.state) }].slice(-50) };
         validateAccountData(next);
         const rows = await query<{ result: { status: string } }>(settings, "select public.alfred_write_accounting_state($1::uuid,$2::bigint,$3,$4,$5,$6::jsonb) as result", [ownerId, fresh.state.revision, requestId, fingerprint, fresh.sourceVersion, JSON.stringify(next)]);
         if (!["saved", "duplicate"].includes(rows[0]?.result.status)) throw new Error("Transfer changed before the correction was saved.");
-        // The person said these weren't their own money moving: Alfred stops treating that route as known.
         const incoming = messages.find((row) => row.id === pair.incomingBankMessageId);
         if (outgoing && incoming && outgoing.source !== "other" && incoming.source !== "other") await bank.rememberRoute(ownerId, outgoing.source, incoming.source, "forget");
         return { status: "unpaired", changed: true };

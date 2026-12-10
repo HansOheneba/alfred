@@ -60,10 +60,8 @@ export type StudioResult = {
   context?: ConversationContext;
   messages?: ChatMessageRecord[];
   pending?: boolean;
-  /** Answer buttons for the payment Alfred just asked about. */
   choices?: ChatChoice[][];
   ledgerChanged?: boolean;
-  /** The Yes/No card a typed yes or no answered in this turn. */
   settledActionId?: string;
 };
 
@@ -83,23 +81,15 @@ export type StudioDeps = {
   bank?: BankStore | null;
   loans?: LoanStore | null;
   people?: PeopleStore | null;
-  /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
-  /** Corrections and turn traces, for learning and measuring. */
   learning?: LearningLog | null;
   accountRuleCommands?: AccountRuleBotDeps | null;
-  /** Deterministic, owner-scoped pairing of the two captured bank alerts. */
   transferConversations?: TransferConversationDeps | null;
   paymentResolutions?: PaymentResolutionDeps | null;
-  /** Draws these texts' cards in Chat again, after an answer changed how they stand. */
   redrawNotices?: ((ownerId: string, bankIds: string[]) => Promise<unknown>) | null;
-  /** Runs work as one database change under the person's bank-text lock, the one incoming texts take. */
   bankLock?: (<T>(ownerId: string, work: () => Promise<T>) => Promise<T>) | null;
-  /** The Accounts page's Needs attention list, for sorting it in chat. */
   sorting?: MovementSorter | null;
-  /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
   progress?: Progress | null;
-  /** Stamps today for Milestones; the card to show when it's the first check-in of the day. */
   checkIn?: ((ownerId: string, timezone: string, now: Date, source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
@@ -137,7 +127,6 @@ export async function handleProfileTurn(
     now,
     staleMs: LIMITS.processingStaleMs,
   });
-  // A recovered failed/stale turn may have committed a write before its reply was lost.
   const ledgerChanged = () => tracked.changed() || (claim.kind === "claimed" && claim.recovered === true);
   const saved = async () =>
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(profile.profileId, clientId)) : [];
@@ -192,7 +181,6 @@ export async function handleProfileTurn(
     progress: stepper(deps.progress),
     checkIn: deps.checkIn ? (source) => deps.checkIn!(profile.profileId, profile.timezone, now, source) : null,
   };
-  // Chat answers file once unless "Always for …" was switched on.
   ctx.rememberPayee = "remember" in input && input.remember === true;
   const labelling = ingestFor(deps, now, ctx.rememberPayee);
   ctx.labelPayments = labelling ? proposedLabelApplier(labelling, profile) : null;
@@ -316,7 +304,6 @@ function ingestFor(deps: StudioDeps, now: Date, remember = false): IngestDeps | 
     : null;
 }
 
-/** A tapped answer button: files the payment without a model call, then asks the next one. */
 async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null, remember = false): Promise<StudioResult> {
   const merchant = parseMerchantChoice(choice);
   if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
@@ -324,7 +311,6 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   if (lookalike) return answerSameAs(lookalike, ctx, deps, clientId);
   ctx.progress?.("Filing that payment");
   const ingest = ingestFor(deps, ctx.now, remember);
-  // The card the tap came from: Chat sends each card's own binding, so a tap on an older card answers that card.
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
@@ -335,15 +321,12 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const chosen = !ingest || focus !== undefined && !focus?.requiresPurpose
     ? null
     : await chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
-  // The exact question stays bound after rejection or settlement, so a later
-  // bare reply cannot switch to an older question or confirmation.
   const focused = focus ? await deps.bank?.getMessage(ctx.profile.profileId, focus.bankMessageId) : null;
   const paymentNotice = focus?.requiresPurpose
     ? { ...focus, requiresPurpose: Boolean(focused?.ownerId === ctx.profile.profileId && focused.status === "needs_label") }
     : undefined;
   const said = chosen?.said ?? "Label";
   const text = chosen?.reply.text ?? "That button is no longer valid.";
-  // The answered card is drawn again as it now stands, so it closes while other waiting cards keep their buttons.
   const filed = focus?.requiresPurpose && !paymentNotice?.requiresPurpose && text.startsWith("✓") ? focus.bankMessageId : null;
   if (filed) await deps.redrawNotices?.(ctx.profile.profileId, [filed])?.catch((error) => logError("bank_notice_redraw", error));
   if (deps.messages) {
@@ -356,14 +339,11 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
 }
 
-/** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
 async function answerSameAs(picked: { lateId: string; earlierId: string | null }, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<StudioResult> {
   const question = deps.bank ? await transferQuestionFor(deps.bank, ctx.profile.profileId, picked.lateId, ctx.profile.timezone) : null;
-  // What the person tapped, said back in their words.
   const said = question?.buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId) || picked.earlierId === ALONE && button.callbackData?.endsWith(`:${ALONE}`))?.text
     ?? (picked.earlierId ? "Same one" : "Separate payment");
   const bank = deps.bank, ownerId = ctx.profile.profileId;
-  // One change under the same lock as incoming texts: a new text never lands halfway through, and a failure leaves nothing half done.
   const settle = () => bank ? answerLookalike(bank, ctx.store, ownerId, picked.lateId, picked.earlierId) : Promise.resolve({ text: "That question is closed. Nothing was changed.", changed: false });
   const answer = deps.bankLock ? await deps.bankLock(ownerId, settle) : await settle();
   if (deps.messages) {
@@ -374,16 +354,11 @@ async function answerSameAs(picked: { lateId: string; earlierId: string | null }
   return { text: answer.text, messages, choices: [], ...(answer.changed ? { ledgerChanged: true } : {}) };
 }
 
-/**
- * A tap on "Bolt → Transport?": saves the payment under that category, which Bolt then keeps. "Another
- * category" lists their spending categories to pick from, each saving the same way.
- */
 async function answerMerchant(picked: { actionId: string; category: string }, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false): Promise<StudioResult> {
   const pending = await ctx.store.getPendingAction(picked.actionId, ctx.profile.profileId);
   const payload = pending?.userId === ctx.profile.profileId && pending.actionType === "create_transaction" && pending.status === "pending"
     ? pendingPayloadSchema.safeParse((() => { try { return JSON.parse(pending.payloadJson) as unknown; } catch { return null; } })()) : null;
   const drafts = payload?.success && payload.data.type === "create_transaction" ? payload.data.transactions : null;
-  // The answer is for the payment the card asked about; a card from before that was noted files every spend.
   const asked = payload?.success && payload.data.type === "create_transaction" ? payload.data.asked : undefined;
   const answers = (draft: NonNullable<typeof drafts>[number], index: number) => asked === undefined ? draft.transactionType === "expense" : index === asked;
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
@@ -417,16 +392,13 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
   return { text: result.text, messages, choices: result.choices ?? [] };
 }
 
-/** A failed submission keeps the target stored with its first user message. */
 async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: string | undefined, requested: ChatMessageRecord["paymentNotice"] | null | undefined): Promise<ChatMessageRecord["paymentNotice"] | null> {
   const saved = clientId && deps.messages ? (await deps.messages.listByClientId(ownerId, clientId)).find((item) => item.role === "user") : undefined;
   const replyToPayment = saved ? saved.paymentNotice ?? null : requested;
   return (await paymentNoticeFocus(deps.messages, ownerId, { channel: "web", excludeClientId: clientId, replyToPayment })) ?? null;
 }
 
-/** Answer buttons for the payment still being asked about, when the chat ends on that question. */
 export async function openChoices(profile: UserProfile, deps: StudioDeps, last: ChatMessageRecord | undefined): Promise<ChatChoice[][]> {
-  // "Bolt → Transport?" keeps its Another category tap while its card is open.
   if (last?.role === "assistant" && asksMerchant(last.body)) {
     const open = await openConfirmationFor(deps.store, profile.profileId, last, deps.now());
     return open ? chatChoices(anotherCategoryButtons(open)) : [];
@@ -445,13 +417,8 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   return chatChoices((await currentQuestion(ingest, profile))?.buttons);
 }
 
-/** How many waiting automation cards in the loaded conversation get their own buttons. */
 const WAITING_CARDS = 20;
 
-/**
- * Each automation card still waiting for a reason gets its own buttons, keyed
- * by its text's id, so several texts can be answered in any order.
- */
 export async function waitingNoticeChoices(profile: UserProfile, deps: StudioDeps, history: readonly ChatMessageRecord[]): Promise<Map<string, ChatChoice[][]>> {
   const waiting = [...new Set(history.flatMap((message) =>
     message.role === "assistant" && message.notice && !message.notice.pending && message.paymentNotice?.requiresPurpose ? [message.paymentNotice.bankMessageId] : []))].slice(-WAITING_CARDS);
@@ -463,13 +430,11 @@ export async function waitingNoticeChoices(profile: UserProfile, deps: StudioDep
 
 const STALE_CARD = "That question was replaced by a newer one, so nothing was saved from it.";
 
-/** True when a newer card was shown after this one. Ordinary replies in between leave it open. */
 async function replacedCard(actionId: string, ctx: ActionContext): Promise<boolean> {
   const pending = await ctx.store.getPendingAction(actionId, ctx.profile.profileId);
   return pending ? replacedByNewerCard(pending, await ctx.store.listPendingActions(ctx.profile.profileId)) : false;
 }
 
-/** The Milestones card under Alfred's answer, after a confirmed log earns today. */
 async function milestoneCard(deps: StudioDeps, ctx: ActionContext, note: MilestoneNote | undefined): Promise<ChatMessageRecord[]> {
   if (!note || !deps.messages) return [];
   return [await postMilestone(deps.messages, ctx.profile.profileId, zonedYmd(ctx.now, ctx.profile.timezone), note)];
@@ -483,10 +448,7 @@ async function answerDecision(
   ledgerChanged: () => boolean = () => false,
 ): Promise<StudioResult> {
   ctx.progress?.(input.decision === "confirm" ? "Saving that" : "Cancelling that");
-  // A card stays open while the conversation goes on, until a newer card takes its place. A tap on a
-  // replaced one, even if the screen still shows its buttons, is cancelled instead.
   const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx);
-  // Their answer reads as the button they tapped: "No, it's coming up" on a card about a day still to come.
   const card = await ctx.store.getPendingAction(input.actionId, ctx.profile.profileId);
   const answers = card?.actionType === "before_log" ? OPEN_CARD_ANSWERS : card?.payloadJson.includes(`"ahead":true`) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
   const result = stale
@@ -506,7 +468,6 @@ async function answerDecision(
       body: result.text,
       channel: "web",
       clientId,
-      // The answer to "Save it or drop it?" shows the new log's card, which a typed yes can answer too.
       intent: result.actionId ? "create_transaction" : undefined,
       ledgerChanged: ledgerChanged(),
       receipts: result.receipts,

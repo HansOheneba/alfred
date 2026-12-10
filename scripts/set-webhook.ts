@@ -6,7 +6,6 @@ import { setTelegramWebhook } from "@/lib/telegram/client";
 try {
   loadEnvFile();
 } catch {
-  // The webhook URL is passed as an argument. Secrets stay in the environment.
 }
 
 async function main(): Promise<void> {

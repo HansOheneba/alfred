@@ -1,4 +1,3 @@
-/** Fictional pages only. This never enables a real account or delivery path. */
 export const AUTOMATION_PREVIEW_PATHS = [
   "/preview/automations",
   "/preview/automations/transfer",
@@ -8,8 +7,6 @@ export const AUTOMATION_PREVIEW_PATHS = [
 type PreviewEnvironment = Record<string, string | undefined>;
 
 export function automationPreviewAllowed(environment: PreviewEnvironment): boolean {
-  // Vercel reserves this value; a production deployment stays closed even if
-  // the local-development flag was accidentally copied into its environment.
   if (environment.VERCEL_ENV === "production") return false;
   if (environment.VERCEL_ENV === "preview") return true;
   if (environment.VERCEL_ENV !== undefined && environment.VERCEL_ENV !== "development") return false;

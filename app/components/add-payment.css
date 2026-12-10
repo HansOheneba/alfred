@@ -1,6 +1,4 @@
-/* Adding a payment, from the redesign's "Mobile / Add transaction" and "New category" frames. */
 
-/* Tell Alfred or fill it in */
 .alfred-add .choose-title{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 .alfred-add .choose{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-bottom:16px}
 .alfred-add .option{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:20px 16px;border-radius:24px;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px;text-align:left;text-decoration:none;transition:transform .15s var(--ease-out,ease-out)}
@@ -9,16 +7,13 @@
 .alfred-add .option.myself{background:var(--surface-2);color:var(--ink)}
 .alfred-add .icon-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--surface);font-size:24px}
 
-/* The amount reads first */
 .alfred-add .amount-input input::placeholder{color:var(--faint)}
 
-/* Couldn't save */
 .alfred-add .not-saved{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 14px;border-radius:999px;background:var(--outgoing-soft);color:var(--outgoing);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px}
 .alfred-add .not-saved .i{font-size:18px}
 .alfred-add .not-saved span{flex:1;min-width:0}
 .alfred-add .not-saved button{color:var(--accent);font-weight:500}
 
-/* New category */
 .alfred-add .name-input{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px 0 10px;border:2px solid var(--accent);border-radius:16px;background:var(--surface);box-sizing:border-box}
 .alfred-add .name-input .tile{width:32px;height:32px;border-radius:10px;font-size:18px}
 .alfred-add .field-block .name-input input{flex:1;height:100%;padding:0;border:0;border-radius:0;outline:0}
@@ -32,11 +27,9 @@
 .alfred-add .swatches button:active{transform:scale(.94)}
 .alfred-add .swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--surface),0 0 0 2px var(--fg)}
 
-/* Web-only pieces (close buttons, the Amount label, Cancel) stay out of the phone layout. */
 .alfred-add .dialog-head,.alfred-add .amount-field,.alfred-add .actions{display:contents}
 .alfred-add .dialog-head .close,.alfred-add .sheet-title .close,.alfred-add .amount-label,.alfred-add .actions .cancel{display:none}
 
-/* Web: centred dialogs, from "Web / Add transaction · Choose / · Myself / · Not saved" and "Web / New category". */
 @media (min-width:761px){
   .alfred-add .scrim .sheet{width:520px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);gap:24px;padding:24px;border:1px solid var(--line);border-radius:28px;box-shadow:var(--card-shadow)}
   .alfred-add .scrim .grab{display:none}
@@ -47,8 +40,6 @@
   .alfred-add .choose{padding-bottom:0}
   .alfred-add .option{padding:20px}
 
-  /* The form: a 520px card over the scrim instead of a full page */
-  /* .page.page and .page-inner.page-inner outrank form-kit's full-screen rules, which a production build can load after this file. */
   .alfred-add .page.page{display:flex;padding:24px 16px;box-sizing:border-box;background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
   .alfred-add .page-inner.page-inner{width:520px;max-width:100%;min-height:0;margin:auto;padding:24px;border:1px solid var(--line);border-radius:28px;background:var(--surface);box-shadow:var(--card-shadow);animation:activity-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
   .alfred-add .page .top h2{flex:1;min-width:0}
@@ -70,7 +61,6 @@
   .alfred-add .actions .btn{padding:0 16px 0 12px}
   .alfred-add .actions .btn.cancel{display:grid;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)}
 
-  /* New category opens in place of the form, over the same scrim */
   .alfred-add .page-inner:has(>.scrim){visibility:hidden}
   .alfred-add .page-inner>.scrim{visibility:visible;background:none;animation:none}
   .alfred-add .scrim .sheet:has(.icon-grid){width:480px;border:0;box-shadow:0 10px 32px -6px rgba(20,59,41,.14)}

@@ -9,17 +9,12 @@ import type { BudgetRecord, TransactionRecord } from "./types";
 export type DisplayExpenseFact = { description: string; minor: number; category: string };
 export type DisplayCategoryFact = { category: string; minor: number; count: number; biggest: DisplayExpenseFact | null };
 export type DisplayRepeatFact = { description: string; count: number; minor: number };
-/** SQL aggregates over a complete canonical generation; no historical detail collection is required. */
 export type DisplayInsightFacts = {
   ownerId: string; currency: string; range: DateRange; today: string;
   expenseCount: number; spentMinor: number; incomeMinor: number;
-  /** Put into Savings this period: money out, but not spending. */
   savedMinor: number;
-  /** Put into Investment this period: money out, but not spending. */
   investedMinor?: number;
-  /** Money-in payments in the range; absent from facts built before it was added. */
   incomeCount?: number;
-  /** Payments put aside (Savings, Investment) in the range; absent from facts built before it was added. */
   putAsideCount?: number;
   categories: DisplayCategoryFact[]; repeats: DisplayRepeatFact[];
   fees: { count: number; minor: number }; biggest: DisplayExpenseFact | null;
@@ -28,7 +23,6 @@ export type DisplayInsightFacts = {
   budgetSpending: { ownerId: string; period: string; currency: string; category: string; spentMinor: number }[];
 };
 
-/** Same comparison window as buildInsights, including elapsed calendar-month comparisons. */
 export function comparableInsightRange(range: DateRange, today: string): DateRange {
   const fullMonth = range.start.endsWith("-01") && range.end === endOfMonth(range.start);
   if (!fullMonth) return shiftRangeBack(range);
@@ -58,7 +52,6 @@ function isWeekend(date: string): boolean {
   return weekday === 0 || weekday === 6;
 }
 
-/** Full-input oracle/helper for tests and workers; enabled page reads aggregate these facts in SQL. */
 export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): DisplayInsightFacts {
   const { userId: ownerId, currency, range, today } = input;
   const own = input.transactions.filter(row => row.userId === ownerId && row.status === "active" && row.currency === currency);
@@ -90,7 +83,6 @@ export function buildDisplayInsightFacts(input: Omit<InsightInput, "budgets">): 
   };
 }
 
-/** Money put aside is never spending, but it's still worth saying. */
 function putAsideLines(facts: Pick<DisplayInsightFacts, "savedMinor" | "investedMinor">, money: (minor: number) => string): string[] {
   const savings = facts.savedMinor ?? 0, invested = facts.investedMinor ?? 0;
   return [...(savings > 0 ? [`Put into savings: ${money(savings)}.`] : []), ...(invested > 0 ? [`Invested: ${money(invested)}.`] : [])];
@@ -98,7 +90,6 @@ function putAsideLines(facts: Pick<DisplayInsightFacts, "savedMinor" | "invested
 
 const percent = (part: number, whole: number) => whole <= 0 ? "0%" : `${Math.round(part / whole * 100)}%`;
 
-/** Preserve the existing server-authored wording while combining fresh budget definitions at read time. */
 export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: BudgetRecord[]): string[] {
   const { currency, range, today, spentMinor: spent, incomeMinor: earned } = facts;
   const money = (minor: number) => formatMinor(minor, currency), lines: string[] = [];
@@ -157,19 +148,16 @@ export function formatDisplayInsights(facts: DisplayInsightFacts, budgets: Budge
 }
 
 export type DisplayRenewalPaymentFact = { date: string; ordinal: number; minor: number; amount: string };
-/** Service identity persisted with each canonical row; saved-name filtering happens before grouping. */
 export function displayRenewalGroup(row: Pick<TransactionRecord, "description" | "category">): { id: string; name: string; nameKey: string } | null {
   const identity = renewalGroupForTransaction(row);
   return identity ? { ...identity, nameKey: identity.name.trim().toLowerCase() } : null;
 }
 
-/** One id group after per-row fresh saved-bill exclusion, with bounded ordered evidence. */
 export type DisplayRenewalFacts = {
   id: string; name: string; currency: string; firstOrdinal: number; paymentCount: number;
   recentDates: string[]; recentPayments: DisplayRenewalPaymentFact[];
 };
 
-/** Full-input oracle; SQL can return <=4 dates/payments per service/name variant. */
 export function buildDisplayRenewalFacts(transactions: TransactionRecord[], savedBills: BillRecord[], today: string, currency: string): DisplayRenewalFacts[] {
   const savedNames = new Set(savedBills.map(row => row.name.trim().toLowerCase()));
   const groups = new Map<string, DisplayRenewalFacts>();
@@ -188,7 +176,6 @@ export function buildDisplayRenewalFacts(transactions: TransactionRecord[], save
   }));
 }
 
-/** Facts must already exclude each source row whose normalized name matches a fresh saved bill. */
 export function formatDisplayRenewals(facts: DisplayRenewalFacts[], today: string, currency: string): RenewalSuggestion[] {
   const suggestions: RenewalSuggestion[] = [];
   for (const group of [...facts].sort((left, right) => left.firstOrdinal - right.firstOrdinal)) {

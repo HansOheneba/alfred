@@ -1,4 +1,3 @@
-/* Onboarding, ported from design/onboarding-prototype. Everything is scoped to .alfred-onboarding. */
 .alfred-onboarding{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);--aurora-o:.07;--aurora-blend:normal;position:fixed;inset:0;background:var(--surface);color:var(--ink);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
 :root[data-theme="dark"] .alfred-onboarding{--aurora-o:.10}
 .alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
@@ -13,7 +12,6 @@
 .alfred-onboarding .screen.off{transform:scale(.96)}
 .alfred-onboarding .pad-top{height:calc(env(safe-area-inset-top,0px) + 12px);flex:none}
 
-/* ---------- Alfred ---------- */
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred{--look:0;--lookY:0;--open:1;width:var(--s);height:var(--s);position:relative;flex:none}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred .head{position:absolute;inset:0;transform:translate(calc(var(--look)*2.6%),calc(var(--lookY)*1.4%)) rotate(calc(var(--look)*5deg));transition:transform .9s var(--spring)}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .alfred img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
@@ -31,18 +29,15 @@
 @keyframes ob-bob{50%{translate:0 -4.5%}}
 @keyframes ob-shadow{50%{transform:scale(.82);opacity:.7}}
 
-/* ---------- Welcome ---------- */
 .alfred-onboarding .aurora{position:absolute;inset:-20%;filter:blur(64px);opacity:var(--aurora-o);pointer-events:none}
 .alfred-onboarding .aurora b{position:absolute;border-radius:50%;mix-blend-mode:var(--aurora-blend)}
 .alfred-onboarding .aurora b:nth-child(1){width:70%;height:55%;left:-5%;top:8%;background:var(--accent);animation:ob-drift1 14s ease-in-out infinite}
 .alfred-onboarding .aurora b:nth-child(2){width:65%;height:55%;right:-8%;top:20%;background:var(--accent);animation:ob-drift2 17s ease-in-out infinite}
 .alfred-onboarding .aurora b:nth-child(3){display:none}
-/* Welcome: the V1 splash. */
 @keyframes ob-pop-in{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes ob-drift1{50%{transform:translate(18%,10%) scale(1.15)}}
 @keyframes ob-drift2{50%{transform:translate(-20%,8%) scale(.9)}}
 @keyframes ob-drift3{50%{transform:translate(-10%,-18%) scale(1.2)}}
-/* ---------- "0 Welcome" ---------- */
 .alfred-onboarding .welcome{background:radial-gradient(90% 55% at 50% 30%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--surface);overflow-y:auto;scrollbar-width:none}
 .alfred-onboarding .welcome .hero{position:relative;flex:1;min-height:300px;display:grid;place-items:center}
 .alfred-onboarding .welcome .rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
@@ -64,7 +59,6 @@
 .alfred-onboarding .btn.ghost{height:48px;color:var(--muted);font-weight:500;font-size:14px;line-height:20px}
 .alfred-onboarding .btn[disabled]{opacity:.35;pointer-events:none}
 
-/* ---------- Chat ---------- */
 .alfred-onboarding .chat-head{display:flex;align-items:center;gap:12px;padding:6px 16px 10px 16px;flex:none}
 .alfred-onboarding .chat-head .who{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
 .alfred-onboarding .chat-head .name{font-family:var(--font-sans);font-weight:700;font-size:16px;line-height:24px}
@@ -79,9 +73,7 @@
 
 .alfred-onboarding .thread{flex:1;min-height:0;overflow-y:auto;padding:8px 20px 24px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth;scrollbar-width:none}
 .alfred-onboarding .thread::-webkit-scrollbar{display:none}
-/* The conversation sits at the bottom and grows upwards */
 .alfred-onboarding .thread > :first-child{margin-top:auto}
-/* Lines and option boxes keep their full height and the thread scrolls; squeezed, an option box clipped its Continue button off on short phones. */
 .alfred-onboarding .thread > *{flex-shrink:0}
 .alfred-onboarding .msg-a{font-size:16px;line-height:24px;letter-spacing:-.01em;max-width:320px}
 .alfred-onboarding .msg-a .w{display:inline-block;opacity:0;filter:blur(6px);transform:translateY(4px);animation:ob-word .45s var(--out) forwards;white-space:pre}
@@ -96,7 +88,6 @@
 @keyframes ob-dot{40%{transform:translateY(-5px);background:var(--accent)}}
 @keyframes ob-fade{from{opacity:0}}
 
-/* options, docked right under the question */
 .alfred-onboarding .choices{background:var(--surface);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);transition:opacity .35s,transform .35s var(--out),max-height .45s var(--out)}
 .alfred-onboarding .choice{width:100%;display:flex;align-items:center;gap:14px;padding:13px 16px;text-align:left;border-top:1px solid var(--line);
   opacity:0;transform:translateY(10px);animation:ob-rise .5s var(--out) forwards;transition:background .2s,opacity .3s,transform .3s}
@@ -121,7 +112,6 @@
 .alfred-onboarding .choices.gone{opacity:0;transform:scale(.96) translateY(8px)}
 .alfred-onboarding .choices .foot{padding:10px 12px 12px;border-top:1px solid var(--line)}
 .alfred-onboarding .choices .foot .btn{height:48px;width:100%;font-size:16px;line-height:24px}
-/* "0b Currency": each money its own rounded row; the chosen one is tinted with a purple edge. */
 .alfred-onboarding .choices.currency{display:flex;flex-direction:column;gap:8px;padding:12px}
 .alfred-onboarding .choices.currency .choice{border:1px solid var(--line);border-radius:18px;padding:8px 16px 8px 14px;gap:12px}
 .alfred-onboarding .choices.currency .choice.sel{border:2px solid var(--accent);padding:7px 15px 7px 13px;background:var(--accent-soft)}
@@ -134,9 +124,7 @@
 .alfred-onboarding .choices.currency .find input{flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:16px;line-height:24px;color:var(--ink)}
 .alfred-onboarding .choices.currency .foot{padding:4px 0 0;border-top:0}
 
-/* income orb */
 .alfred-onboarding .income{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:20px 18px 16px;display:grid;gap:14px;animation:ob-rise .6s var(--out) both;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}
-/* open wallet: notes ob-rise and fan out with each income bracket */
 .alfred-onboarding .wal{position:relative;height:220px;margin:-8px 0;transform-origin:50% 90%}
 .alfred-onboarding .wal img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:translateY(6px) scale(.98);transition:opacity .35s var(--out),transform .6s var(--spring);user-select:none}
 .alfred-onboarding .wal img.on{opacity:1;transform:none}
@@ -170,7 +158,6 @@
 .alfred-onboarding .exact input{flex:1;min-width:0;border:0;background:transparent;font:600 24px var(--font-sans);color:var(--ink);outline:none;line-height:32px}
 .alfred-onboarding .exact button{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:20px;line-height:28px}
 
-/* budget bubbles */
 .alfred-onboarding .bubbles{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:18px 14px 14px;animation:ob-rise .6s var(--out) both;box-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05)}
 .alfred-onboarding .bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 6px}
 .alfred-onboarding .bub{display:grid;justify-items:center;gap:8px;font-size:12px;font-weight:500;opacity:0;animation:ob-pop .6s var(--spring) forwards;line-height:16px}
@@ -185,9 +172,7 @@
 .alfred-onboarding .bubbles .foot{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:18px}
 .alfred-onboarding .bubbles .foot .btn{height:48px;font-size:16px;line-height:24px}
 
-/* balances mini form */
 
-/* ---------- Ready (summary) ---------- */
 .alfred-onboarding .ready{background:var(--surface);overflow:hidden}
 .alfred-onboarding .ready .glow{position:absolute;inset:0 0 auto;height:300px;pointer-events:none;opacity:.16}
 .alfred-onboarding .ready .glow b{position:absolute;border-radius:50%;background:var(--accent);filter:blur(90px)}
@@ -222,7 +207,6 @@
 .alfred-onboarding .ready .actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:48px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
 .alfred-onboarding .ready .actions .btn{width:100%}
 
-/* ---------- Check-ins ---------- */
 .alfred-onboarding .checkins .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
 .alfred-onboarding .checkins h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px}
 .alfred-onboarding .sky{position:relative;height:300px;border-radius:30px;overflow:hidden;isolation:isolate}
@@ -256,7 +240,6 @@
 .alfred-onboarding .checkins .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
 .alfred-onboarding .checkins .actions .btn{width:100%}
 
-/* ---------- Reminders ---------- */
 .alfred-onboarding .reminders .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
 .alfred-onboarding .reminders h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px;text-wrap:balance}
 :is(.alfred-onboarding,.reminder-preview) .lockprev{position:relative;height:250px;border-radius:24px;background:var(--hero);color:#fff;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-top:18px}
@@ -283,7 +266,6 @@
 .alfred-onboarding .reminders .actions{padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
 .alfred-onboarding .reminders .actions .btn{width:100%}
 
-/* ---------- Home screen (phones only) ---------- */
 .alfred-onboarding .homescreen .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
 .alfred-onboarding .homescreen h2{font-family:var(--font-sans);font-weight:700;font-size:20px;letter-spacing:-.02em;line-height:28px;margin:6px 4px 16px;text-wrap:balance}
 .alfred-onboarding .homescreen .actions{display:grid;gap:4px;padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 12px)}
@@ -308,7 +290,6 @@
 .alfred-onboarding .bar-top .hs-menu{top:44px;right:8px;width:158px;border-radius:16px;transform:scale(.6);transform-origin:top right}
 .alfred-onboarding .ph1 .hs-menu{opacity:1;transform:none}
 .alfred-onboarding .hs-list{display:grid;gap:4px}
-/* iPhone's share sheet: rises from the bottom whatever browser opened it, then scrolls down to Add to Home Screen. */
 .alfred-onboarding .sheet-share .hs-menu{top:auto;left:0;right:0;bottom:0;width:auto;height:132px;overflow:hidden;border-radius:20px 20px 0 0;padding:14px 10px 0;transform:translateY(100%);transform-origin:center}
 .alfred-onboarding .sheet-share .hs-menu::before{content:"";position:absolute;top:5px;left:50%;width:28px;height:4px;margin-left:-14px;border-radius:9px;background:var(--line-strong)}
 .alfred-onboarding .sheet-share.ph1 .hs-menu{transform:none}
@@ -347,7 +328,6 @@
 .alfred-onboarding .hs-steps li.on .hs-i{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.alfred-onboarding .hsprev *{animation:none !important;transition:none !important}.alfred-onboarding .ph3 .hs-app{transform:none}}
 
-/* ---------- Done ---------- */
 .alfred-onboarding .done{background:var(--surface);color:var(--ink);align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
 .alfred-onboarding .done h2{font-family:var(--font-sans);font-weight:700;font-size:24px;margin:18px 0 4px;letter-spacing:-.02em;line-height:32px}
 .alfred-onboarding .done p{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:280px;line-height:24px}
@@ -374,7 +354,6 @@
 .alfred-onboarding.alfred-takeover .btn{width:min(320px,100%)}
 .alfred-onboarding.alfred-takeover .btn.go{background:#fff;color:var(--hero)}
 .alfred-onboarding.alfred-takeover .btn.quiet{height:48px;background:rgba(255,255,255,.14);color:#fff}
-/* "What should Alfred call you?" */
 .alfred-onboarding .choices.name-field{display:flex;flex-direction:column}
 .alfred-onboarding .name-input{display:block;padding:12px 12px 0}
 .alfred-onboarding .name-input input{width:100%;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:17px;line-height:24px;outline:none;transition:border-color .2s,box-shadow .2s}
@@ -382,7 +361,6 @@
 .alfred-onboarding .choices.name-field .foot{display:flex;align-items:center;gap:12px;border-top:0}
 .alfred-onboarding .choices.name-field .foot .btn{flex:1}
 
-/* Web: the whole window, Alfred in the corner, the chat in a 640px column and the other screens in a 390px one. */
 .alfred-onboarding .brand{display:none}
 @media (min-width:640px){
   .alfred-onboarding .stage{max-width:none}
@@ -395,7 +373,6 @@
   .alfred-onboarding .welcome{background:none}
 }
 
-/* Wide web: two columns. The picture sits in a panel on the left; the question, its answers and the button on the right. */
 .alfred-onboarding .talk-art{display:none}
 @media (min-width:1024px){
   .alfred-onboarding .stage.in-chat .brand{opacity:1}
@@ -406,7 +383,6 @@
   .alfred-onboarding .screen .scroll{display:contents}
   .alfred-onboarding .screen .art{grid-column:1;grid-row:1/-1;align-self:center;justify-self:center;z-index:1}
 
-  /* Welcome and the chat: Alfred in rings, larger */
   .alfred-onboarding .welcome .hero.art,.alfred-onboarding .screen .talk-art{display:grid;place-items:center;align-self:stretch;justify-self:stretch;position:relative;min-height:0}
   .alfred-onboarding .talk-art .rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
   .alfred-onboarding .talk-art .rings i{grid-area:1/1;border-radius:50%}
@@ -419,13 +395,11 @@
   .alfred-onboarding .welcome .copy p{font-size:20px;line-height:28px}
   .alfred-onboarding .welcome .actions{padding:32px 0 0}
 
-  /* The chat fills the right column; its progress moves to the top corner */
   .alfred-onboarding .talk .thread{grid-row:1/-1;align-self:center;max-height:100%;flex:none;padding:8px 0 8px}
   .alfred-onboarding .talk .chat-head{position:absolute;top:-62px;right:0;padding:0}
   .alfred-onboarding .talk .chat-head .who{display:none}
   .alfred-onboarding .msg-a{max-width:420px}
 
-  /* Check-ins and reminders: the preview large on the left */
   .alfred-onboarding .checkins h2,.alfred-onboarding .reminders h2,.alfred-onboarding .done h2{font-size:40px;line-height:48px;letter-spacing:-.02em;margin:0 0 24px}
   .alfred-onboarding .sky.art{width:min(560px,calc(100% - 64px));height:min(460px,calc(100% - 64px))}
   .alfred-onboarding .sky .notif{left:20px;right:20px;top:20px;padding:14px 16px}
@@ -435,15 +409,12 @@
   .alfred-onboarding .times,.alfred-onboarding .levels{margin-top:0}
   .alfred-onboarding .checkins .actions,.alfred-onboarding .reminders .actions{padding:24px 0 0}
 
-  /* First spend: Alfred on the left, the one-tap spend on the right */
   .alfred-onboarding .done{justify-content:initial;align-items:start;row-gap:0}
   .alfred-onboarding .done .art .alfred{--s:260px !important}
   .alfred-onboarding .done .btn{width:100%}
   .alfred-onboarding .done .btn.quiet-light{margin-top:4px}
 }
 
-/* ---------- Connect balance texts (iPhone only) ---------- */
-/* The picture (.bt-picture) is reused outside onboarding: in Chat and the Something new pop-up. */
 .alfred-onboarding .bt .scroll{flex:1;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:16px;padding:4px 20px 16px}
 .alfred-onboarding .bt h2{margin:0;font-family:var(--font-sans);font-weight:700;font-size:28px;line-height:34px;color:var(--ink)}
 .alfred-onboarding .bt .bt-step{margin:0;font-size:13px;font-weight:600;line-height:16px;color:var(--accent)}
@@ -490,14 +461,11 @@
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-card strong{flex:none;font-size:17px;font-weight:700;line-height:20px;color:var(--ink);white-space:nowrap}
 .alfred-onboarding .bt-card-buttons{display:flex;gap:10px}
 .alfred-onboarding .bt-card-buttons .btn{flex:1;min-width:0}
-/* Make it automatic: the video, then one Shortcuts action per screen. Drawings come in a light and a dark version. */
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-dark,:root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-light{display:none}
 :root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-dark{display:block}
-/* The video under "Turn on the automation": a phone in a card with Play on it, and the place in the video under it. */
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-player{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding:17px 16px 18px;border-radius:28px;background:var(--surface);border:1px solid var(--line)}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone{height:min(472px,56dvh);aspect-ratio:224/472;position:relative;box-sizing:border-box;border:6px solid #1c1c1f;border-radius:38px;overflow:hidden;background:#f2f2f7}
 :root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone{background:#000}
-/* The video is a 700×1240 recording with its own caption on white, or #1c1c1e in dark; the phone takes its shape. */
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone.video{aspect-ratio:700/1240;background:#fff}
 :root[data-theme="dark"] :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone.video{background:#1c1c1e}
 :is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone img,:is(.alfred-onboarding,.bt-picture,.reminder-preview) .bt-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
@@ -522,8 +490,6 @@
 .bt-pick-options button{height:36px;padding:0 16px;border-radius:999px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;cursor:pointer;transition:background .2s,color .2s}
 .bt-pick-options button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink)}
 
-/* The check-in preview, shared by onboarding and Settings › Notifications. It plays what happens:
-   one notification, then Alfred takes the whole screen. */
 .reminder-preview{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);font-family:var(--font-sans)}
 :is(.alfred-onboarding,.reminder-preview) .lockprev .lp-stack{animation:rp-stack 6s var(--out) infinite}
 :is(.alfred-onboarding,.reminder-preview) .lockprev .lp-full{animation:rp-full 6s var(--out) infinite}

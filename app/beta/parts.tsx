@@ -4,7 +4,6 @@ import { AlfredAvatar } from "@/app/components/alfred-avatar";
 import { categoryLook, toneStyle, type CategoryTone } from "@/app/components/category-look";
 import { ICONS, type IconName } from "@/app/onboarding/icons";
 
-/** Icons drawn for the website from the Figma file, on a 24px grid. */
 const SITE_ICONS = {
   lock: '<path d="M17 10H7a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5a3 3 0 0 0-3-3Z"/><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10h-2.2V7.5a2.3 2.3 0 0 0-4.6 0V10H7.5Z"/>',
   bank: '<path opacity=".2" d="M21.75 9H2.25L12 3l9.75 6Z"/><path d="M2.25 9.75H4.5v6H3a.75.75 0 0 0 0 1.5h18a.75.75 0 0 0 0-1.5h-1.5v-6h2.25a.75.75 0 0 0 .39-1.39l-9.75-6a.75.75 0 0 0-.78 0l-9.75 6a.75.75 0 0 0 .39 1.39ZM6 9.75h3v6H6v-6Zm7.5 0v6h-3v-6h3Zm4.5 6h-3v-6h3v6ZM12 3.88l7.1 4.37H4.9L12 3.88ZM23.25 19.5a.75.75 0 0 1-.75.75h-21a.75.75 0 0 1 0-1.5h21a.75.75 0 0 1 .75.75Z"/>',
@@ -16,13 +15,11 @@ const SITE_ICONS = {
 } as const;
 export type SiteIconName = keyof typeof SITE_ICONS;
 
-/** A static icon. The markup is our own, never anything people typed. */
 export function SiteIcon({ name, size = 24, className }: { name: SiteIconName; size?: number; className?: string }) {
   const box = name === "send" || name === "plus" || name === "mic" ? 22 : 24;
   return <svg className={className} width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill="currentColor" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SITE_ICONS[name] }} />;
 }
 
-/** One of the app's category icons (Phosphor duotone, 256 grid). */
 export function AppIcon({ name, className }: { name: IconName; className?: string }) {
   return <svg className={className} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
@@ -36,7 +33,6 @@ export function Logo() {
   );
 }
 
-/** The round coloured tile a category gets in the app. */
 export function CategoryBadge({ category, type = "expense", size = 40 }: { category: string; type?: "income" | "expense"; size?: number }) {
   const look = categoryLook(category, type);
   return (
@@ -63,7 +59,6 @@ export function AlfredBubble({ children, className = "" }: { children: ReactNode
   );
 }
 
-/** A logged payment, as the app's transaction row shows it. */
 export function PaymentRow({ name, category, meta, amount, type = "expense" }: { name: string; category: string; meta: string; amount: string; type?: "income" | "expense" }) {
   return (
     <div className="beta-row">
@@ -79,7 +74,6 @@ export function PaymentRow({ name, category, meta, amount, type = "expense" }: {
 
 export type MonthSlice = { label: string; amount: string; share: number; tone: CategoryTone };
 
-/** "Where it went": the month's spending split by category. */
 export function WhereItWent({ slices, className = "" }: { slices: MonthSlice[]; className?: string }) {
   return (
     <div className={`beta-month ${className}`}>

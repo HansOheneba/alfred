@@ -10,7 +10,6 @@ vi.mock('@/lib/finance/accounting/persisted-store',()=>({loadAccountingReadModel
 vi.mock('@/app/components/app-shell',()=>({AppShell:({children}:{children:ReactNode})=>createElement('main',null,children),usePrivacyMask:()=>[false]}));
 import AccountsPage from '@/app/accounts/page';
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 

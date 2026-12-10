@@ -1,4 +1,3 @@
-/* Approved application UI, shared by authenticated production routes. */
 .alfred-app, .alfred-ui-pageShell, .alfred-ui-main { min-inline-size: 0; }
 .alfred-app {
   --ui-space: 4px;
@@ -16,7 +15,6 @@
   background: var(--bg);
 }
 html[data-theme="dark"] .alfred-app {
-  /* Dark mode inherits the shared palette instead of the light app overrides. */
   --bg: inherit;
   --surface-2: inherit;
   --line: inherit;
@@ -203,7 +201,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 
 .alfred-ui-summary .alfred-weekly-comparison { grid-column: 1 / -1; align-self: start; }
 
-/* Shared application typography and 44px controls. Chart geometry and hairline borders stay independent. */
 .alfred-app :is(button,input,select,textarea) { font-family: inherit; }
 .alfred-ui-dashboard section > div:first-child > h2, .alfred-ui-trends section > div:first-child > h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 .alfred-ui-insightsHeader h2 { font-size: 16px; line-height: 24px; }
@@ -245,7 +242,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 
 @media (max-width: 360px) { .alfred-ui-metric { padding: 12px; } }
 
-/* Chat owns the app viewport; only its message thread scrolls. */
 .alfred-chat-viewport { position:fixed; top:var(--alfred-chat-offset-top,0px); left:0; width:100%; height:var(--alfred-chat-viewport-height,100dvh); min-height:0; overflow:hidden; background:var(--surface); }
 .alfred-app-chat .alfred-ui-fill { height:100%; min-height:0; }
 .alfred-app-chat .alfred-ui-fill > .alfred-ui-main { padding-top:0; padding-bottom:104px; }
@@ -254,21 +250,18 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-chat-viewport[data-keyboard-open="true"] .alfred-ui-dock { visibility:hidden; pointer-events:none; }
   .alfred-app-chat[data-keyboard-open="true"] .alfred-ui-fill > .alfred-ui-main { padding-bottom:0; }
 }
-/* The development Chat preview uses the same viewport frame directly. */
 .alfred-ui-pageShell.alfred-chat-viewport { display:flex; flex-direction:column; min-height:0; height:var(--alfred-chat-viewport-height,100dvh); padding-bottom:0; }
 .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { display:flex; flex:1; flex-direction:column; min-height:0; overflow:hidden; padding-top:0; padding-bottom:104px; }
 @media(max-width:760px) {
   .alfred-ui-pageShell.alfred-chat-viewport[data-keyboard-open="true"] > .alfred-ui-main { padding-bottom:0; }
 }
 
-/* Chat shares the app header; its welcome owns the single bot emblem. */
 .alfred-ui-chatHeader { flex-shrink:0; }
 .alfred-ui-chatHeader .alfred-ui-brand { line-height:28px; }
 @media(max-width:760px) {
   .alfred-chat-viewport[data-keyboard-open="true"] .alfred-ui-chatHeader { display:none; }
 }
 
-/* Wider screens navigate from the top bar, as desktop apps do; the bottom tab bar is for phones only. */
 .alfred-ui-topNav { display:flex; align-items:center; gap:4px; min-width:0; }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border-radius:10px; color:var(--muted); font-size:14px; line-height:20px; font-weight:500; white-space:nowrap; transition:color 150ms,background 150ms,transform var(--dur-fast) var(--ease-out); }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger):active { transform:scale(.97); }
@@ -295,13 +288,10 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-app-redesign .alfred-ui-header { display:none; }
   .alfred-app-redesign .alfred-ui-main { padding-top:calc(12px + env(safe-area-inset-top)); }
 }
-/* Redesigned screens use the theme's own colours, not the older app's grey-green overrides above. */
 .alfred-app.alfred-app-redesign { --bg: inherit; --surface-2: inherit; --line: inherit; --line-strong: inherit; --muted: inherit; --faint: inherit; }
 
-/* Redesign tabs: filled two-tone icons; the current tab turns purple with no background. */
 .alfred-navIcon { width: 20px; height: 20px; flex-shrink: 0; }
 .alfred-navIcon-cut { fill: var(--surface); }
-/* A tapped tab whose page is still loading: a spinner in the icon's place, in the accent. */
 .alfred-navSpinner { color: var(--accent); }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] { color: var(--accent); background: transparent; }
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger) { color: var(--faint); }
@@ -309,9 +299,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 .alfred-ui-topNav :is(a,.alfred-chatNav-trigger)[aria-current="page"] > span:last-child { color: var(--accent); }
 .alfred-ui-header { border-bottom-color: var(--line); }
 
-/* Phones: a plain tab bar along the bottom, edge to edge, from "Tab Bar" in the design file. Five equal tabs,
-   names under the icons, the open one purple with no background. --alfred-tab-bar is its height, for anything
-   that has to sit above it or scroll clear of it. */
 :root { --alfred-tab-bar: 0px; }
 @media (max-width: 760px) {
   :root { --alfred-tab-bar: calc(49.5px + env(safe-area-inset-bottom)); }
@@ -324,7 +311,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
   .alfred-app-chat .alfred-ui-fill > .alfred-ui-main, .alfred-ui-pageShell.alfred-chat-viewport > .alfred-ui-main { padding-bottom: var(--alfred-tab-bar); }
 }
 
-/* Web top bar, from "Web / Overview · Top nav": mascot and name on the left, the tabs in a centred pill. */
 @media (min-width: 761px) {
   .alfred-app-redesign .alfred-ui-header { border-bottom: 0; background: var(--bg); }
   .alfred-app-redesign .alfred-ui-headerInner { display: grid; grid-template-columns: minmax(0,260px) minmax(0,1fr) minmax(0,260px); max-width: none; min-height: 82px; padding: 16px 40px; gap: 0; }

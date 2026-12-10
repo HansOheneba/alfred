@@ -1,5 +1,3 @@
-// The iPhone SMS pilot end to end: the phone's filter, the real route and the
-// real ingest, on an in-memory PostgreSQL with every migration applied.
 import { readFileSync, readdirSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,7 +9,6 @@ vi.mock("node:dns/promises", () => ({ resolve4: async () => ["127.0.0.1"] }));
 vi.mock("pg", () => ({ types: { setTypeParser: vi.fn() }, Pool: class { on() {} connect = hooks.connect; query = hooks.outside; async end() {} } }));
 vi.mock("next/server", () => ({ after: hooks.after }));
 vi.mock("@/lib/env", async (load) => ({ ...await load<typeof import("@/lib/env")>(), getDatabaseSettings: () => settings, getStudioSettings: () => ({ ai: { provider: "fixture" } }) }));
-// The only model call in ingest. Live ingest may use it; test mode never may.
 vi.mock("@/lib/web/api", async (load) => ({ ...await load<typeof import("@/lib/web/api")>(), requireOwner: hooks.requireOwner }));
 vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof import("@/lib/bank/read-unknown")>(), createUnknownTextReader: () => hooks.readUnknown }));
 
@@ -46,7 +43,6 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
-  // One session at a time, as the owner-serialized ingest transaction expects.
   hooks.connect.mockImplementation(async () => {
     const previous = available; let release!: () => void;
     available = new Promise<void>((resolve) => { release = resolve; }); await previous;
@@ -68,12 +64,10 @@ beforeEach(async () => {
   await db.query("insert into ingest_tokens(owner_id, token_hash) values($1, $2)", [OWNER, token.hash]);
 });
 
-/** Posts what the phone would send, the way the Shortcut sends it. */
 function forward(body: Record<string, unknown>): Promise<Response> {
   return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
 }
 
-/** The Shortcut's own steps on its generated patterns: null when the phone keeps the text. */
 function phoneSends(text: string): string | null {
   const filter = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) as { credential: string; payment: string; mask: { pattern: string; replacement: string } };
   if (new RegExp(filter.credential, "i").test(text) || !new RegExp(filter.payment, "i").test(text)) return null;
@@ -173,7 +167,6 @@ describe("the app's view of test mode", () => {
 describe("Link to my account", () => {
   beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { profileId: OWNER } }));
   const linked = async () => ((await (await readLinked()).json()) as { linked: boolean }).linked;
-  /** The shortcut's link ping: no body, the saved key, and the link header. */
   const linkPing = (token: string) => POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "x-alfred-link": "1" } }));
 
   it("shows linked once the shortcut's link ping arrives with the new key, without counting it as an empty run", async () => {
@@ -202,7 +195,6 @@ describe("Link to my account", () => {
     expect(await linked()).toBe(true);
     await makeKey();
     expect(await linked()).toBe(false);
-    // Copying a key again doesn't cut off the shortcut already on the phone.
     expect((await linkPing(key)).status).toBe(200);
     expect(await linked()).toBe(true);
     await forgetEarlierKeys(settings, OWNER);
@@ -215,14 +207,11 @@ describe("Link to my account", () => {
   });
 });
 
-/** Sends a text the way the phone does, at a given time. */
-/** Time passes: a text held for the other side of a transfer, and still alone, is settled. */
 async function waitOut(): Promise<void> {
   await db.query("update bank_messages set held_until = now() - interval '1 second' where held_until is not null");
   await releaseHeldTexts(settings, profile());
 }
 
-/** Midnight passes: texts still waiting for a reason from an earlier day are logged as Alfred's best guess. */
 async function midnight(): Promise<number> {
   await waitOut();
   await db.query("update bank_messages set created_at = created_at - interval '1 day' where owner_id = $1", [OWNER]);
@@ -242,7 +231,6 @@ async function messages() {
     "select source, direction, amount::text, kind, status, counterparty from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows;
 }
 
-/** What counts as spending or income: active transactions, as type, category and amount. */
 async function counted() {
   return (await db.query<{ type: string; category: string; amount: string }>(
     "select type, category, amount::text from transactions where owner_id = $1 and status = 'active' order by type, category, amount", [OWNER])).rows;
@@ -266,7 +254,6 @@ describe("the same text twice", () => {
   it("logs two unrelated payments of the same amount, to different people or at different times", async () => {
     await live("Payment made for GHS 10.00 to AKUA SAMPLE Current Balance: GHS 90.00 Available Balance: GHS 90.00. Transaction ID: 52100000011.", "2026-12-04T09:00:00Z");
     await live("Payment made for GHS 10.00 to KWAME EXAMPLE Current Balance: GHS 80.00 Available Balance: GHS 80.00. Transaction ID: 52100000012.", "2026-12-04T09:01:00Z");
-    // No transaction ID and no balance: only the time in the text tells these apart.
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
     expect(await messages()).toHaveLength(4);
@@ -274,7 +261,6 @@ describe("the same text twice", () => {
 });
 
 const MOMO = "mtn-wallet", ABSA = "absa-current", HUBTEL = "hubtel-wallet", GCB = "gcb-card";
-/** The person's own accounts, with the last four digits each one's texts use. */
 async function ownAccounts() {
   const at = "2026-11-01T00:00:00.000Z";
   const accounts = [
@@ -298,7 +284,6 @@ const absaToMomo = {
   in: "Payment received for GHS 100.00 from ABSA BANK Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: from bank. Transaction ID: 52100000022.",
 };
 const hubtelToMomo = {
-  // Hubtel's total includes its fee; MoMo receives the rest.
   out: "GHS 101.00 was withdrawn from your Hubtel wallet. Available balance: GHS 99.00. Fee charged: GHS 1.00. Transaction ID: 88100000031.",
   in: "Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 600.00 . Available Balance: GHS 600.00. Reference: wallet. Transaction ID: 52100000031.",
 };
@@ -327,7 +312,6 @@ describe("money moving between the person's own accounts", () => {
     }
   });
 
-  // A stranger's number can end in the same four digits as the person's own, so the match alone never decides.
   for (const [name, text] of [
     ["the person's own MoMo number", absaToMomo.out],
     ["someone else's number", "Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051"],
@@ -425,7 +409,6 @@ describe("money moving between the person's own money, with no saved accounts", 
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
     await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
-    // The first side waits for its other side: a Pending card, and only the fee, which is spending either way, is counted.
     const first = (await db.query<{ body: string; meta: { notice: { pending?: true }; paymentNotice: { requiresPurpose: boolean } } }>("select body, meta from messages where owner_id = $1", [OWNER])).rows;
     expect(first.map((row) => [row.body, row.meta.notice.pending, row.meta.paymentNotice.requiresPurpose])).toEqual([["GH₵101.00 to Hubtel wallet · Pending.", true, false]]);
     expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }]);
@@ -440,7 +423,6 @@ describe("money moving between the person's own money, with no saved accounts", 
 });
 
 describe("texts that arrive late", () => {
-  // A prepaid meter balance withdrawn to MoMo: MoMo texts at once, the provider hours later.
   const meter = {
     in: "Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS 170.12 . Available Balance: GHS 170.12. Reference: PowerApp Balance withdrawal to FICTIONAL PERSON ****1110. Transaction ID: 52100000091.",
     out: "A withdrawal of GHs 1.00 from your ECG PowerApp balance to ****1110 (MTN) has been successfully processed",
@@ -510,7 +492,6 @@ describe("texts that arrive late", () => {
       .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Transfer between your accounts."]);
   });
 
-  /** Writes Chat's messages for what arrived, and returns the newest one's text. */
   async function chatSays(now: Date): Promise<string[]> {
     await recoverPaymentActivityMentions(settings, OWNER, now);
     return (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
@@ -522,7 +503,6 @@ describe("texts that arrive late", () => {
   const ago = (now: Date, hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
   const pad = (value: number) => String(value).padStart(2, "0");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /** An Absa debit, and the same payment texted again in other words, each dated when it arrived (Accra is UTC). */
   const debit = (iso: string) => { const d = new Date(iso); return `GHS 100.00 has been debited to your account ending 1234 as of ${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}. Your available balance is 1,900.00`; };
   const sameDebit = (iso: string) => { const d = new Date(iso); return `Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} was successful.`; };
 
@@ -534,7 +514,6 @@ describe("texts that arrive late", () => {
     await chatSays(now);
     await live(sameDebit(ago(now, 0.1)), ago(now, 0.1));
     await waitOut();
-    // Both wait for a reason until midnight; once both are logged, the later card asks.
     expect((await chatSays(now)).every((body) => body.includes("What was this for?"))).toBe(true);
     await midnight();
     const chat = (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
@@ -588,7 +567,6 @@ describe("payments that don't or don't yet count", () => {
   it("never logs a declined card payment, and never asks the model about it", async () => {
     const declined = "Your card transaction of GHS 75.56 at SAMPLESTREAM has been declined due to insufficient funds. Available balance is GHS 20.00.";
     expect(phoneSends(declined)).toBeNull();
-    // Even if a changed Shortcut sent it, ingest keeps nothing.
     const result = await ingestBankMessages(settings, profile(), declined, { channel: "shortcut" });
     expect(result.found).toBe(0);
     expect(await messages()).toEqual([]);
@@ -651,7 +629,6 @@ describe("a text that may be one side of a transfer waits for its other side", (
     await mentionsOn(now);
     await live(first, minutesAgo(now, 2));
     expect(await notices(now)).toEqual([expect.stringMatching(/^GH₵10[01]\.00 (?:from|to) .* · Pending\.$/)]);
-    // Ready for its notification straight away.
     expect((await db.query<{ state: string }>("select r.state from bank_messages b, alfred_bank_notice_readiness(b.owner_id, b.id, now()) r where b.owner_id = $1", [OWNER])).rows).toEqual([{ state: "ready" }]);
     await live(second, minutesAgo(now, 1));
     expect(await notices(now)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Transfer between your accounts. The GH₵1.00 fee counts as spending."]);
@@ -668,7 +645,6 @@ describe("a text that may be one side of a transfer waits for its other side", (
     const [pending] = await card();
     await waitOut();
     expect(await notices(now)).toEqual([expect.stringContaining("What was this for?")]);
-    // The same card settled, no longer Pending, now waiting for a reason, and nothing counted yet.
     const [waiting] = await card();
     expect(waiting.id).toBe(pending.id);
     expect(waiting.meta.notice.pending).toBeUndefined();
@@ -676,7 +652,6 @@ describe("a text that may be one side of a transfer waits for its other side", (
     expect(waiting.meta.receipts).toBeUndefined();
     expect(await counted()).toEqual([]);
     expect(await midnight()).toBe(1);
-    // At midnight the same card is logged as money in. It asks nothing: tapping it changes it.
     const [settled] = await card();
     expect(settled.id).toBe(pending.id);
     expect(settled.meta.paymentNotice.requiresPurpose).toBe(false);
@@ -776,7 +751,6 @@ describe("a second move along the same route the same day", () => {
 
 describe("a payee's own confirmation, and the bank's text for the same payment", () => {
   const mtn = (id = "17900000000099") => `MTN payment accepted. Cust Ref 233240000999 Amt GHS 10.0 Trans ID ${id} Reference 17500000000088 7125`;
-  /** Absa's debit, which says when the money moved. */
   const absa = (stated: string) => `GHS 10.00 has been debited to your account ending 1234 as of ${stated}. Your available balance is 1,990.00`;
   const entries = async () => (await db.query<{ type: string; category: string; amount: string; description: string; payment_method: string }>(
     "select type, category, amount::text, description, payment_method from transactions where owner_id = $1 and status = 'active' order by created_at", [OWNER])).rows;

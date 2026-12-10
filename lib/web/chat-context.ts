@@ -10,7 +10,6 @@ const budget = z.object({ budgetId: z.string(), period: z.string(), category: z.
 const bankBalance = z.object({ source: z.string(), label: z.string(), balance: z.string(), at: z.string() });
 const label = z.object({ id: z.string(), direction: z.enum(["in", "out"]), amount: z.string(), currency, counterparty: z.string(), occurredAt: z.string(), question: z.string() });
 
-/** Display-only month aggregates. No report rows, receipts, raw alerts or historical snapshots. */
 export const chatContextSchema = z.object({
   today: day, currency,
   setup: z.object({ hasAccount: z.boolean(), hasTransaction: z.boolean(), hasBudget: z.boolean(), canShowSetup: z.boolean(), showBlockedSetup: z.boolean(), isEmpty: z.boolean(), completedCount: z.number().int().min(0).max(3) }),
@@ -21,7 +20,6 @@ export const chatContextSchema = z.object({
 });
 export type ChatContext = Omit<z.infer<typeof chatContextSchema>, "budgets" | "bank"> & { budgets: LedgerBudget[]; bank: { balances: LedgerBalance[]; needsLabel: LedgerBankItem[]; needsLabelCount: number } };
 
-/** Aggregate the complete coherent report snapshot before removing history from the response. */
 export function buildChatContext(ledger: Ledger): ChatContext {
   const range = presetRange("this_month", ledger.today);
   const elapsed = { start: range.start, end: ledger.today < range.end ? ledger.today : range.end };

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import type { ExpenseCategory } from "@/lib/finance/categories";
 
-/** Monthly income brackets on the onboarding slider, lowest first. Amounts are in the person's own currency. */
 export const INCOME_BRACKETS = ["under_2k", "2k_5k", "5k_10k", "10k_20k", "over_20k"] as const;
 export type IncomeBracket = (typeof INCOME_BRACKETS)[number];
 
@@ -11,11 +10,6 @@ export type MoneyPlace = (typeof MONEY_PLACES)[number];
 
 export const INVEST_CHOICES = ["yes", "planning", "no"] as const;
 
-/**
- * What people can pick to keep an eye on, and the built-in category each one
- * lands in. Groceries and eating out share Food, and data shares Utilities,
- * until the redesign's own category list replaces the built-in one.
- */
 export const BUDGET_PICKS = {
   groceries: { label: "Groceries", category: "Food" },
   transport: { label: "Transport", category: "Transport" },
@@ -31,24 +25,17 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const checkIn = z.strictObject({ enabled: z.boolean(), time });
 
 export const onboardingAnswersSchema = z.strictObject({
-  /** What Alfred calls them, the first question. Required: there's no skipping it. */
   preferredName: z.string().trim().min(1).max(80),
-  /** The money they use day to day, the first question. Older clients leave it out. */
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
-  // Income, where they keep money and budget picks were asked in an earlier onboarding. They are no longer
-  // asked, so a finish without them is complete; an older open tab may still send them.
   incomeBracket: z.enum(INCOME_BRACKETS).nullish(),
-  /** Set when they typed an exact amount instead of using the slider. */
   incomeAmount: z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/).refine((value) => Number(value) > 0).nullish(),
   moneyPlaces: z.array(z.enum(MONEY_PLACES)).min(1).max(3).refine((list) => new Set(list).size === list.length).nullish(),
-  /** Asked before investments became a category; still accepted from an older open tab, and ignored. */
   investChoice: z.enum(INVEST_CHOICES).nullish(),
   budgets: z.array(z.enum(BUDGET_PICK_KEYS)).max(BUDGET_PICK_KEYS.length).refine((list) => new Set(list).size === list.length).nullish(),
   checkIns: z.strictObject({ morning: checkIn, afternoon: checkIn, evening: checkIn }),
 });
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
 
-/** The bracket an exact monthly amount falls in. */
 export function bracketFor(amount: number): IncomeBracket {
   if (amount < 2000) return "under_2k";
   if (amount < 5000) return "2k_5k";
@@ -57,15 +44,10 @@ export function bracketFor(amount: number): IncomeBracket {
   return "over_20k";
 }
 
-/**
- * The categories to keep track of from what they picked, with no limit: a limit
- * only ever comes from them. Picks that share a category count once.
- */
 export function trackedCategories(picks: readonly BudgetPick[]): ExpenseCategory[] {
   return [...new Set(picks.map((pick) => BUDGET_PICKS[pick].category))];
 }
 
-/** What someone told Alfred when they joined, as kept on their profile. */
 export type SetupFacts = {
   onboarded: boolean;
   incomeBracket: IncomeBracket | null;
@@ -82,7 +64,6 @@ const BRACKET_WORDS: Record<IncomeBracket, string> = {
 };
 const PLACE_WORDS: Record<MoneyPlace, string> = { bank: "a bank account", mobile_wallet: "a mobile wallet", cash: "cash" };
 
-/** The onboarding answers as lines for Alfred's instructions. Empty when they told Alfred nothing. */
 export function setupLines(facts: SetupFacts | undefined, currency: string): string[] {
   if (!facts) return [];
   const lines: string[] = [];

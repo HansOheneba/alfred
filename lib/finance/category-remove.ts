@@ -3,10 +3,8 @@ import { categoryList, countsAsSpending, readCategories, validateCategoryName } 
 import type { FinanceStore } from "@/lib/finance/store";
 import type { CategoryRecord } from "@/lib/finance/types";
 
-/** Where a removed category's payments go when nothing else is picked. */
 export const fallbackCategory = (type: CategoryRecord["type"]) => (type === "expense" ? "Misc" : "Other");
 
-/** The categories a removed one can be merged into: every other one of the same kind, the fallback first. Spending never moves into Savings or Investment, which aren't spending. */
 export function mergeTargets(category: CategoryRecord, custom: readonly CategoryRecord[]): string[] {
   const fallback = fallbackCategory(category.type);
   const rest = categoryList(category.type, custom).filter((name) => name !== category.name && name !== fallback && countsAsSpending(name));
@@ -17,11 +15,6 @@ export type CategoryRemoved =
   | { ok: true; name: string; movedTo: string; moved: number }
   | { ok: false; status: 400 | 404 | 500; message: string };
 
-/**
- * Removes one of the person's own categories, such as one made by mistake. Its payments are never
- * lost: they move to the category picked, or to Misc (Other for money in). Picking a category is
- * how two are merged. Built-in categories can't be removed.
- */
 export async function removeCategoryFor(
   store: FinanceStore,
   profile: Pick<UserProfile, "profileId">,
@@ -43,7 +36,6 @@ export async function removeCategoryFor(
 
 export type CategoryAdded = { ok: true; category: CategoryRecord } | { ok: false; status: 400 | 500; message: string };
 
-/** Adds a category of the person's own from Settings, the same check chat uses. One they already have is returned as it is. */
 export async function addCategoryFor(
   store: FinanceStore,
   profile: Pick<UserProfile, "profileId">,

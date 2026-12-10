@@ -4,7 +4,6 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
-/** Closing keeps the item until Modal's onDismiss, after iOS has slid the sheet away, so it doesn't go blank on the way down. */
 export function useSheet<T>() {
   const [sheet, setSheet] = useState<{ item: T; open: boolean } | null>(null);
   return {

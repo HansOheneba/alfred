@@ -14,7 +14,6 @@ vi.mock("@/lib/supabase/finance-store", () => ({ createSupabaseFinanceStore: () 
 import { GET, POST } from "@/app/api/checkins/route";
 import { MemoryMessageLog } from "@/lib/accounts/messages";
 
-// A synthetic person; nothing reaches a real account.
 const user = { id: "00000000-0000-4000-8000-0000000000e5" };
 const post = (body: unknown, origin = "https://alfred.example") =>
   new Request("https://alfred.example/api/checkins", { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });

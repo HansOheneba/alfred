@@ -17,7 +17,6 @@ export type ConversationContext = {
   pendingActionId: string | null;
 };
 
-/** Completed updates scanned for the last saved context, newest first. */
 const CONTEXT_LOOKBACK = 20;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -76,10 +75,6 @@ const NEW_AMOUNT = [
   /^(?:(?:no|sorry|oops),?\s+)?actually,?\s+(?:it\s+was\s+|it'?s\s+|make\s+it\s+)?(\d[\d,]*(?:\.\d{1,2})?)$/i,
 ];
 
-/**
- * A new amount for what was just saved or changed: "make that 22", "change that to 22", "actually 22".
- * Read without the model, as a change to that entry's amount only.
- */
 export function amountFix(text: string, context: ConversationContext | null): Extract<FinanceAction, { type: "correct_transaction" }> | null {
   if (!context?.transactionId || (context.summaryKind !== "record" && context.summaryKind !== "correction")) return null;
   const said = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "").replace(/[’]/g, "'");

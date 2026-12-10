@@ -1,4 +1,3 @@
-/* One action-button system: 4px spacing, 44px targets, shared across routes. */
 .alfred-button {
   box-sizing: border-box;
   display: inline-flex;
@@ -22,7 +21,6 @@
   cursor: pointer;
   transition: background-color 150ms, border-color 150ms, color 150ms, transform var(--dur-fast) var(--ease-out);
 }
-/* Pressing gives way slightly, so a tap feels received. */
 .alfred-button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.97); }
 .alfred-button--sm { padding-inline: 12px; }
 .alfred-button--icon { width: 44px; height: 44px; padding: 0; flex-shrink: 0; }
@@ -40,7 +38,6 @@
 .alfred-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .alfred-button:disabled,.alfred-button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 @media (max-width:720px) {
-  /* Only standalone actions and explicitly stacked footers fill a phone row. */
   .alfred-button.alfred-button--mobileFull { inline-size:100%; flex:none; }
   .alfred-buttonGroup--mobileStack { display:flex; flex-direction:column; align-items:stretch; inline-size:100%; }
   .alfred-buttonGroup--mobileStack > .alfred-button:not(.alfred-button--icon) { inline-size:100%; flex:none; }

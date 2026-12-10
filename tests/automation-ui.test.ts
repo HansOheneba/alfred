@@ -8,7 +8,7 @@ import { EMPTY_SAMPLE_REPLY, sampleReplyReducer, SmsAutomationPreview } from "@/
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const device = "00000000-0000-4000-8000-000000000002";
-const publicKey = "A".repeat(87); // Invalid fixture bytes, never used by a real push provider.
+const publicKey = "A".repeat(87);
 function payload() {
   return { ok: true, ownerId: owner, preferences: { ...EMPTY_NOTIFICATION_PREFERENCES }, push: { configured: false, publicKey: null, deliveryEnabled: false, schedulesEnabled: false }, devices: [] as { id: string; createdAt: string; endpoint?: string }[] };
 }

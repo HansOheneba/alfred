@@ -15,7 +15,6 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
 const budget = (category: string, spent: number, limit: number): LedgerBudget =>
   ({ budgetId: category, period: "2026-11", category, amount: (limit / 100).toFixed(2), currency: "GHS", spentMinor: spent, budgetMinor: limit, remainingMinor: limit - spent });
 
-/** Home with the design's made-up numbers, for checking it without signing in. ?new=balance-texts opens the Something new pop-up over it; ?banner=1 adds the automated logging banner. Never in a production build. */
 export default function HomeStudy({ searchParams }: { searchParams: Promise<{ state?: string; new?: string; banner?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;
@@ -23,9 +22,7 @@ export default function HomeStudy({ searchParams }: { searchParams: Promise<{ st
 
 async function Study({ searchParams }: { searchParams: Promise<{ state?: string; new?: string; banner?: string }> }) {
   const { state, new: announced, banner } = await searchParams;
-  // "tracking": categories picked at onboarding, a few weeks of spending, one limit offered.
   if (state === "tracking") return <AppShell current="dashboard" name="Ama"><Tracking /></AppShell>;
-  // "new": nothing at all. "starting": budgets from onboarding, nothing logged yet. "started": earned and budgeted, no spend yet.
   const fresh = state === "new" || state === "starting" || state === "started";
   const setUp = state === "starting" || state === "started";
   if (state === "loading") return <AppShell current="dashboard" name="Ama"><HomeSkeleton /></AppShell>;
@@ -59,7 +56,6 @@ const tracked: TrackedCard[] = [
   { category: "Transport", spentMinor: 62000, offerMinor: null, offerShown: false },
 ];
 
-/** Picked at onboarding, no limits yet: each category shows what went on it, and Food has enough spending for an offer. */
 function Tracking() {
   const months = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
   return (

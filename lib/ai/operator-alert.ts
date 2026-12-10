@@ -1,13 +1,6 @@
 import { logError, logInfo } from "@/lib/log";
 import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
-/**
- * Tells whoever runs Alfred that the model provider has cut it off, on
- * Telegram, so an empty account doesn't go unnoticed for hours. Optional:
- * without ALFRED_OPERATOR_TELEGRAM_ID it only logs. Never throws, and sends
- * each kind of alert at most once an hour per server instance, since every
- * failed chat turn would otherwise send one.
- */
 export async function alertOperator(
   event: string,
   text: string,
@@ -39,12 +32,10 @@ export async function alertOperator(
   }
 }
 
-/** Forgets which alerts were sent, for tests. */
 export function resetOperatorAlerts(): void {
   lastSent.clear();
 }
 
 const lastSent = new Map<string, number>();
 const ALERT_EVERY_MS = 60 * 60_000;
-/** Short, because a chat turn is waiting on it. */
 const ALERT_TIMEOUT_MS = 3000;

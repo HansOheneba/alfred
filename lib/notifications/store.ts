@@ -36,7 +36,6 @@ export type QueuedDelivery = {
 };
 type DeliveryRow = {id:string;owner_id:string;subscription_id:string;kind:QueuedPushKind;event_key:string;resource_id:string|null;target_date:string|null;attempts:number;subscription:PushSubscriptionRecord};
 const fromDelivery=(r:DeliveryRow):QueuedDelivery=>({id:r.id,ownerId:r.owner_id,subscriptionId:r.subscription_id,kind:r.kind,eventKey:r.event_key,resourceId:r.resource_id,targetDate:r.target_date,attempts:r.attempts,subscription:r.subscription});
-/** The other side of a transfer already sent its notification: one notification per move. */
 export const PARTNER_NOTIFIED=`not (b.kind='transfer_own' and exists(select 1 from public.bank_messages p join public.notification_deliveries pd on pd.owner_id=p.owner_id and pd.event_key='payment:'||p.id::text
   where p.owner_id=b.owner_id and p.id<>b.id and p.kind='transfer_own' and p.status='transfer' and p.direction<>b.direction and p.currency=b.currency
     and p.occurred_at between b.occurred_at-interval '1 hour' and b.occurred_at+interval '1 hour'))`;
@@ -49,8 +48,6 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
       return preferences(rows[0]);
     },
     async update(ownerId:string,patch:PreferencePatch):Promise<NotificationPreferences> {
-      // Null means preserve. A false->true transition establishes a new opt-in
-      // window; changing epochs prevents old queued work reviving after re-enable.
       const values=[ownerId,patch.paymentMentions??null,patch.paymentPush??null,patch.billReminders??null,patch.weeklyOverview??null,patch.outgoingMentions??null,patch.paymentPreview??null];
       const rows=await execute<PreferenceRow>(settings,`insert into public.notification_preferences as p
         (owner_id,payment_mentions,payment_push,bill_reminders,weekly_overview,outgoing_mentions,payment_preview,payment_mentions_since,payment_push_since,bill_reminders_since,weekly_overview_since,outgoing_mentions_since,payment_epoch,bill_epoch,weekly_epoch)
@@ -80,7 +77,6 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
       const source=rows[0];
       const activity=source&&['card_hold','hold_settle'].includes(source.kind)?source.kind:undefined;
       const details=paymentPushDetails(source?{...source,...(activity?{activity}:{})}:null);if(!details)return null;
-      // A Pending card that settled with a question asks again, by name of the account the text came from.
       if(eventKey?.startsWith("payment-ask:")){
         if(source.kind!=="payment")return null;
         const where=await execute<{source:string}>(settings,"select source from public.bank_messages where owner_id=$1::uuid and id=$2::uuid",[ownerId,messageId]);
@@ -99,8 +95,6 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
       }
       return {targetId,details};
     },
-    /** Final read after potentially slow source/pair loading. A claimed job cannot
-     * outlive opt-out, a new activation epoch, device removal or a source change. */
     async paymentConsent(ownerId:string,deliveryId:string,details:PaymentPushContext["details"],now:Date):Promise<boolean> {
       const rows=await execute<{ok:number}>(settings,`select 1 as ok from public.notification_deliveries d
         join public.notification_preferences p on p.owner_id=d.owner_id
@@ -157,7 +151,6 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
         on conflict(owner_id,subscription_id,event_key) do nothing returning id::text`,[ownerId,messageId]);
       return rows.length;
     },
-    /** A second notification for a payment whose card now asks whether the person moved it. */
     async enqueuePaymentAsk(ownerId:string,messageId:string):Promise<number> {
       const rows=await execute<{id:string}>(settings,`insert into public.notification_deliveries(owner_id,subscription_id,kind,event_key,resource_id,preference_epoch)
         select p.owner_id,s.id,'payment','payment-ask:'||b.id::text,b.id,p.payment_epoch

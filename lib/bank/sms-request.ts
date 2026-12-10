@@ -1,22 +1,16 @@
 import type { DropReason } from "@/lib/bank/sms-filter";
 import type { SmsTestReceipt } from "@/lib/bank/sms-test-mode";
 
-/** What the iPhone Shortcut posts: one cleaned payment text, as JSON. */
 export type SmsForwardRequest = {
-  /** The payment text after the phone's filter and masking. */
   text: string;
-  /** When the text reached the phone, ISO 8601. */
   receivedAt?: string;
-  /** Read the text the same way but log nothing, as when test mode is on. */
   test?: boolean;
 };
 
-/** A request after the boundary check. An empty body is the automation's ping. */
 export type SmsForward =
   | { kind: "ping" }
   | { kind: "text"; text: string; receivedAt: Date | undefined; test: boolean };
 
-/** What the route answers. */
 export type SmsIngestResponse =
   | { ok: true; outcome: "logged"; found: number; duplicates: number; needsLabel: number }
   | { ok: true; outcome: "linked" }
@@ -36,11 +30,9 @@ export class SmsRequestError extends Error {
 
 function receivedAt(value: string, now: number): Date | undefined {
   const time = Date.parse(value);
-  // Never in the future, and never older than a delayed Shortcut retry could be.
   return Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 45 * 86_400_000 ? new Date(time) : undefined;
 }
 
-/** Parses the Shortcut's JSON. Anything else, including extra fields, is refused. */
 export function readSmsForward(raw: string, now: number): SmsForward {
   if (!raw.trim()) return { kind: "ping" };
   let body: unknown;

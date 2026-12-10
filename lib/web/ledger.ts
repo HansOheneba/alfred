@@ -54,41 +54,29 @@ export type LedgerBankItem = {
 export type LedgerBalance = { source: BankSource; label: string; balance: string; at: string };
 
 export type LedgerBank = {
-  /** Whether a forwarding key exists, and when it was last used. */
   connected: boolean;
   lastUsedAt: string | null;
-  /** When the iPhone last forwarded a message with no text in it. */
   lastEmptyAt: string | null;
   accountNames: string[];
   needsLabel: LedgerBankItem[];
   balances: LedgerBalance[];
 };
 
-/** Everything the dashboard, settings and chat side panel need for one person. */
 export type Ledger = {
   today: string;
   currency: string;
   rows: LedgerRow[];
   budgets: LedgerBudget[];
-  /** Categories they keep an eye on with no limit this month: what went on each, and a limit to offer when there's enough to go on. */
   tracked?: TrackedCard[];
   goals: LedgerGoal[];
-  /** Server-computed findings for this month, the same ones Alfred narrates in chat. */
   insights: string[];
   bank: LedgerBank;
-  /** People who still owe the person money they lent, largest first. */
   owed: LoanBalance[];
-  /** People the person borrowed from and still owes, largest first. */
   owe: LoanBalance[];
-  /** Confirmed recurring bills and subscriptions. */
   bills?: BillRecord[];
-  /** Bills due in the next 30 days. */
   upcomingBills?: UpcomingBill[];
-  /** Recurring charges spotted in the ledger that aren't saved as bills yet. */
   renewalSuggestions?: RenewalSuggestion[];
-  /** Charts kept on the Overview from chat, worked out from these same books. */
   pinned?: { id: string; chart: DrawnChart }[];
-  /** Stable financial accounts and source-based reconciliation; never sum provider-level legacy balances. */
   accounting?: { availability:"ready"|"migration-required";revision:number;balances:ReturnType<typeof buildAccountingView>["balances"];loans:ReturnType<typeof buildAccountingView>["loans"];issues:string[] };
 };
 
@@ -96,7 +84,6 @@ export async function loadLedger(profile: UserProfile, settings: StudioSettings)
   return (await loadLedgerSnapshot(profile, settings)).ledger;
 }
 
-/** Server-only snapshot for summary/list projections; never send the accounting state to Overview. */
 export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioSettings, options: { receipts?: boolean } = {}): Promise<{ ledger: Ledger; accounting: AccountingResult }> {
   const store = createSupabaseFinanceStore(settings.supabase);
   const userId = profile.profileId;
@@ -107,7 +94,6 @@ export async function loadLedgerSnapshot(profile: UserProfile, settings: StudioS
     loadBank(settings, profile),
     createSupabaseLoanStore(settings.supabase).list(userId),
     createSupabaseBillStore(settings.supabase).list(userId),
-    // A kept chart is extra: if they can't load, the rest of the Overview still does.
     createSupabasePinStore(settings.supabase).list(userId).catch((error: unknown) => (logError("pins_list", error), [])),
     createSupabaseTrackedStore(settings.supabase).list(userId).catch((error: unknown) => (logError("tracked_list", error), [])),
   ]);

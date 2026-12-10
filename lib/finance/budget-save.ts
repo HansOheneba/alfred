@@ -14,11 +14,9 @@ export type BudgetSaved = { ok: true; budget: BudgetRecord; previous: string | n
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const monthWord = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1];
 
-/** "Food budget set to 300 zł for December". */
 export const budgetLine = (budget: Pick<BudgetRecord, "category" | "amount" | "currency" | "period">) =>
   `${budget.category} budget set to ${spokenMoney(budget.amount, budget.currency)} for ${monthWord(budget.period)}`;
 
-/** A budget's category: one of their spending categories, never money in. */
 export function budgetCategory(raw: string, custom: readonly CategoryRecord[]): { ok: true; name: string } | { ok: false; message: string } {
   const name = normalizeCategory(raw, "expense", custom);
   if (name && !countsAsSpending(name)) return { ok: false, message: `${name} isn't spending, so it doesn't get a budget. Pick a spending category.` };
@@ -28,11 +26,6 @@ export function budgetCategory(raw: string, custom: readonly CategoryRecord[]): 
   return { ok: false, message: "Pick one of your spending categories." };
 }
 
-/**
- * The one way a budget is saved, from chat or the Budgets sheet: a spending
- * category, a positive amount, a month, in the profile's own currency. Saving
- * the same category and month again changes that budget rather than adding one.
- */
 export async function saveBudgetFor(
   store: FinanceStore,
   profile: Pick<UserProfile, "profileId" | "currency">,
@@ -62,18 +55,14 @@ export async function saveBudgetFor(
   return { ok: true, budget, previous: existing?.amount ?? null };
 }
 
-/** A budget typed into chat, read by rules: what it's for, how much and which month. */
 export type BudgetCommand = { category: string; amount: string; period: string };
 
 const AMOUNT = String.raw`(?:[$€£₵]|gh₵|zł)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:zł|[a-z]{3})?`;
 const CATEGORY = String.raw`([a-z][a-z &'-]{1,30}?)`;
 const WHEN = String.raw`(?:\s+(?:for\s+)?(this month|next month|january|february|march|april|may|june|july|august|september|october|november|december))?`;
 const SHAPES: { pattern: RegExp; category: number; amount: number; when: number }[] = [
-  // "Budget 300 for food this month", "set a budget of 300 for food"
   { pattern: new RegExp(String.raw`^(?:set\s+)?(?:a\s+|my\s+)?budget\s+(?:of\s+)?${AMOUNT}\s+(?:for|on)\s+${CATEGORY}${WHEN}$`, "iu"), amount: 1, category: 2, when: 3 },
-  // "Set transport to 150", "set my food budget to 300 for december"
   { pattern: new RegExp(String.raw`^set\s+(?:my\s+|the\s+)?${CATEGORY}(?:\s+budget)?\s+(?:to|at)\s+${AMOUNT}${WHEN}$`, "iu"), category: 1, amount: 2, when: 3 },
-  // "Food budget 300", "food budget of 300 next month"
   { pattern: new RegExp(String.raw`^(?:my\s+)?${CATEGORY}\s+budget\s+(?:of\s+|to\s+|is\s+)?${AMOUNT}${WHEN}$`, "iu"), category: 1, amount: 2, when: 3 },
 ];
 
@@ -84,15 +73,9 @@ function periodFor(word: string | undefined, today: string): string {
   if (key === "this month") return today.slice(0, 7);
   if (key === "next month") return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`;
   const named = MONTHS.findIndex((name) => name.toLowerCase() === key) + 1;
-  // A month already past this year means next year's.
   return `${named < month ? year + 1 : year}-${String(named).padStart(2, "0")}`;
 }
 
-/**
- * "Budget 300 for food this month" or "Set transport to 150", read without the
- * model. Only a known category (spending or money in) counts; anything else is
- * left for the model to read.
- */
 export function budgetCommand(text: string, now: Date, timezone: string, custom: readonly CategoryRecord[] = []): BudgetCommand | null {
   const clean = text.trim().replace(/[.!]+$/, "").replace(/\s+/g, " ");
   if (clean.length > 80) return null;

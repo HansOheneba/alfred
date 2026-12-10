@@ -1,4 +1,3 @@
-// Settings' Send invite says what happened, not only when something went wrong.
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ invite: vi.fn(), refresh: vi.fn() }));

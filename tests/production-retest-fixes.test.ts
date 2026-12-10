@@ -21,7 +21,6 @@ import { handleProfileTurn, openChoices, type StudioDeps } from "@/lib/studio/ha
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { profile } from "./helpers";
 
-// The production retest of 2 Dec 2026 (955bba5): eight fixes, each checked here without a real model.
 const NOW = new Date("2026-12-02T16:30:00.000Z");
 
 function setup() {
@@ -44,7 +43,6 @@ function setup() {
   };
   const active = async () => (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active");
   let saved = 0;
-  // Every log shows a Save this? card first; a typed yes is what saves it.
   const log = async (text: string, interpret?: (request: InterpretRequest) => Promise<InterpretedAction>) => {
     const card = await say(text, interpret);
     expect(card.kind, text).toBe("confirm");
@@ -233,17 +231,14 @@ describe("5. categories and full names", () => {
     };
     const client = (n: number) => `6f0a3c2e-6161-4161-8161-${String(n).padStart(12, "0")}`;
     const asked = await handleProfileTurn(profile(42), { text: "spent 20 on bolt", clientId: client(1) }, deps);
-    // A card whose Confirm saves under Transport, with one more tap for any other category.
     expect(asked.text).toBe("Bolt → Transport?");
     expect(asked.actionId).toBe("boltCard1");
     expect(asked.choices?.flat().map((choice) => choice.label)).toEqual(["Another category"]);
     expect(await store.listTransactions("42")).toHaveLength(0);
-    // After a reload the chat ends on that question, so the tap comes back while the card is open.
     const history = await deps.messages!.listRecent("42", 10);
     expect((await openChoices(profile(42), deps, history.at(-1))).flat().map((choice) => choice.label)).toEqual(["Another category"]);
     expect(await store.listCategories?.("42")).toEqual([]);
 
-    // "Another category" lists their spending categories; picking Food saves it there.
     const another = asked.choices!.flat().find((choice) => choice.label === "Another category")!.choice!;
     expect(chatChoiceSchema.safeParse({ choice: another, clientId: client(2) }).success).toBe(true);
     const list = await handleProfileTurn(profile(42), { choice: another, clientId: client(2) }, deps);
@@ -256,7 +251,6 @@ describe("5. categories and full names", () => {
     await handleProfileTurn(profile(42), { choice: food, clientId: client(3) }, deps);
     expect((await store.listTransactions("42")).map((row) => [row.description, row.category])).toEqual([["Bolt", "Food"]]);
 
-    // Asked once: the next Bolt's card is already under Food, with no question.
     const next = await handleProfileTurn(profile(42), { text: "spent 15 on bolt", clientId: client(4) }, deps);
     expect(next.choices ?? []).toEqual([]);
     expect(next.text).toMatch(/^Save this\?\nSpent: GH₵15\.00 · Food · Bolt/);
@@ -284,7 +278,6 @@ describe("5. categories and full names", () => {
 
   it("saves QA r12 maybe sanity under that full name", async () => {
     const { log, active } = setup();
-    // Even when the model shortens it, the name they typed is kept.
     await log("spent 30 on QA r12 maybe sanity", async () => spend("30.00", "Misc", "QA maybe sanity"));
     expect((await active())[0]?.description).toBe("QA r12 maybe sanity");
   });
@@ -313,7 +306,6 @@ describe("7. the chat panel hears about a payment removed in Activity", () => {
     announceLedgerChange();
     expect(heard).toHaveBeenCalledTimes(1);
     expect(storage.has(LEDGER_CHANGED_EVENT)).toBe(true);
-    // Another tab's change arrives as a storage event.
     fake.dispatchEvent(Object.assign(new Event("storage"), { key: LEDGER_CHANGED_EVENT }));
     expect(heard).toHaveBeenCalledTimes(2);
     stop();

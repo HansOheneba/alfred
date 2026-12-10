@@ -10,37 +10,27 @@ import { Icon } from "@/app/onboarding/parts";
 import { offerText, type TrackedCard as Tracked } from "@/lib/finance/budget-offer";
 import "./tracked-card.css";
 
-/** Makes the offered amount this month's budget for the category. */
 export async function setOfferedBudget(category: string, minor: number, month: string): Promise<boolean> {
   const response = await fetch("/api/budgets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ category, amount: (minor / 100).toFixed(2), period: month }) }).catch(() => null);
   const body = (await response?.json().catch(() => null)) as { ok?: boolean } | null;
   return Boolean(response?.ok && body?.ok);
 }
 
-/** "Not now": the offer stays away for 30 days. */
 export async function dismissOffer(category: string): Promise<boolean> {
   const response = await fetch("/api/budgets/tracked", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ category }) }).catch(() => null);
   return Boolean(response?.ok);
 }
 
-/**
- * A category they keep an eye on, with no limit: what went on it this month,
- * and nothing else. Once there's enough spending to go on, one line offers a
- * limit from it: "Set it" makes that the budget, "Change" picks another amount.
- */
 export function TrackedCard({ item, currency, month, onChange, onSaved, compact = false }: {
   item: Tracked;
   currency: string;
-  /** The month a budget set from here is for, "YYYY-MM". */
   month: string;
   onChange: (category: string, minor: number) => void;
   onSaved: () => void;
-  /** A row in a list rather than a card of its own. */
   compact?: boolean;
 }) {
   const look = useCategoryLook()(item.category);
   const [state, setState] = useState<"idle" | "busy" | "gone" | "failed">("idle");
-  // Both hand over to the page (a refresh, or the budget form); each button spins until that is on screen.
   const [refreshing, startRefresh] = useTransition();
   const [changing, startChange] = useTransition();
   const offer = state === "gone" ? null : item.offerMinor;

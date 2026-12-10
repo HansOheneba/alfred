@@ -9,7 +9,6 @@ import { iosTooOld, shortcutsGuideFor, showsBalanceTexts, SHORTCUTS_GUIDES, them
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-/** The one screen a person sees when the step opens on `start`. */
 function screenAt(start: TextsPhase, guide: GuideFit = "ios27", Screens = BalanceTextsScreens) {
   const markup = renderToStaticMarkup(createElement(Screens, { active: true, guide, start, onDone: () => undefined }));
   const shown = markup.split("<section class=\"screen").filter((section) => / bt on"/.test(section));
@@ -20,7 +19,6 @@ const text = (markup: string) => markup.replace(/<[^>]+>/g, "").replace(/&#x27;/
 const buttons = (markup: string) => [...markup.matchAll(/<(?:button|a) [^>]*class="btn [^"]*"[^>]*>([^<]*)</g)].map((match) => match[1].replace(/&#x27;/g, "'"));
 const title = (markup: string) => text(markup.match(/<h2>.*<\/h2>/)?.[0] ?? "");
 
-// Safari on iOS 26 and later says iPhone OS 18_6 whatever the real version; its Version/NN is the real one.
 const UA = {
   safari27: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
   safari26: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
@@ -41,8 +39,6 @@ describe("which video an iPhone gets", () => {
 
   it("outside Safari, trusts only an iOS number below the frozen 18_6 as old", () => {
     for (const old of [UA.chrome17, UA.homeScreen17]) expect(shortcutsGuideFor(old)).toBe("automation-tab");
-    // Edge's Version/18.0 is Edge's own, not the iOS version.
-    // The frozen 18_6 could be iOS 18, 26 or 27, so they pick.
     for (const frozen of [UA.chromeFrozen, UA.edgeFrozen, UA.homeScreenFrozen]) expect(shortcutsGuideFor(frozen)).toBe("unsure");
   });
 

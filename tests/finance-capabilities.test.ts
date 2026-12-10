@@ -35,7 +35,6 @@ describe("finance capability barriers",()=>{
   });
 });
 
-// Published migration filenames are ledger identities. Review fixes belong in a forward file.
 it("keeps the already-published migrations byte-for-byte unchanged", async () => {
   const expected = {
     "20261102170000_account_rules.sql": "ae0b81c1a81e4b25f288853a8de6ced148f9b46912261b8455d481bf6c57ef26",

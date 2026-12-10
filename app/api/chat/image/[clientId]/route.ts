@@ -3,7 +3,6 @@ import { isClientMessageId } from "@/lib/accounts/messages";
 import { logError } from "@/lib/log";
 import { fail, requireOwner } from "@/lib/web/api";
 
-/** A picture they sent in Chat, for their own bubble. Never shared or cached anywhere but their browser. */
 export async function GET(_request: Request, context: { params: Promise<{ clientId: string }> }): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

@@ -7,7 +7,6 @@ export const metadata: Metadata = {
   description: "Text Alfred what you spent and see where your money went, in your own currency.",
 };
 
-/** The website for someone already signed in: Open Alfred instead of the waitlist. */
 export default function MemberPage() {
   return <BetaSite member />;
 }

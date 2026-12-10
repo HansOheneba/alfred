@@ -15,10 +15,6 @@ const TOOLTIP = {
 };
 const AXIS = { fill: "var(--muted)", fontSize: 11 };
 
-/**
- * A chart Alfred drew from the books. Bars and slices ask Alfred for the
- * payments behind them, so every figure can be checked in one tap.
- */
 export function DrawnChartView({ chart, onAsk, footer }: { chart: DrawnChart; onAsk?: (text: string) => void; footer?: React.ReactNode }) {
   const money = (minor: number) => formatMoney(minor, chart.currency);
   const comparing = chart.previousTotalMinor !== undefined;
@@ -155,7 +151,6 @@ export function DrawnChartView({ chart, onAsk, footer }: { chart: DrawnChart; on
   );
 }
 
-/** 1200 as 1.2k on an axis, where space is short. */
 function compact(value: number): string {
   const size = Math.abs(value);
   if (size >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;

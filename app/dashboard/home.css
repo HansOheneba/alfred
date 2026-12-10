@@ -1,9 +1,7 @@
-/* Home, from the redesign's "Mobile / Home" frames. Text tops out at 24px on phones. */
 .alfred-home{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 0;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
 .alfred-home .i{width:1em;height:1em;flex:none;display:block}
 .alfred-home h2{margin:0}
 
-/* Month */
 .alfred-home .home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .alfred-home .switcher{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .alfred-home .switcher button{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;font-size:16px;color:var(--ink);transition:background .2s,transform .15s var(--ease-out,ease-out)}
@@ -12,7 +10,6 @@
 .alfred-home .switcher button:disabled{opacity:.35;cursor:default}
 .alfred-home .switcher .current{width:auto;min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500}
 
-/* The month card: a Glow card (app/components/glow-card.css) with a bar for each day. */
 .alfred-home .hero.glow{padding:16px 16px 12px;gap:8px}
 .alfred-home .hero .hero-main{gap:8px}
 .alfred-home .hero .in-out{display:grid;grid-template-columns:1fr 1fr;width:100%}
@@ -35,7 +32,6 @@
 .alfred-home .bottom-row{display:flex;flex-direction:column;gap:24px}
 @media (max-width:760px){.alfred-home .web-only.web-only{display:none}}
 
-/* Cards */
 .alfred-home .card{border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
 .alfred-home .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .alfred-home .section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
@@ -78,7 +74,6 @@
 .alfred-home .recent .amt.saved{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .alfred-home .recent .amt.saved small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
 
-/* Investments */
 .alfred-home .investments .card{display:flex;flex-direction:column;gap:16px;padding:16px 16px 4px;border-radius:24px}
 .alfred-home .investments .summary{display:flex;flex-direction:column;gap:16px;min-width:0}
 .alfred-home .investments .worth{display:flex;flex-direction:column;gap:4px}
@@ -111,7 +106,6 @@
 .alfred-home .investments li .now small{font-size:12px;color:var(--income)}
 .alfred-home .investments li .now small.down{color:var(--outgoing)}
 
-/* First payment */
 .alfred-home .first{display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 20px 20px}
 .alfred-home .first h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px;text-align:center}
 .alfred-home .first-actions{display:flex;gap:8px;width:100%}
@@ -121,7 +115,6 @@
 .alfred-home .add-slot{display:contents}
 
 
-/* Month picker sheet */
 .alfred-home .picker{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim,rgba(0,0,0,.4));animation:home-fade .2s ease-out}
 .alfred-home .sheet{width:100%;max-width:560px;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0;background:var(--surface);animation:home-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
 .alfred-home .sheet .grab{display:block;width:36px;height:5px;margin:0 auto 16px;border-radius:3px;background:var(--line-strong)}
@@ -134,7 +127,6 @@
 .alfred-home .sheet .months button:active:not(:disabled){transform:scale(.96)}
 .alfred-home .sheet .months button[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .alfred-home .sheet .months button:disabled{color:var(--faint);cursor:default}
-/* Web: a small panel dropping from the month switcher, no dimming ("Web / Month picker"). */
 @media (min-width:761px){
   .alfred-home .picker{position:absolute;inset:0;z-index:50;display:block;background:none;animation:none}
   .alfred-home .sheet{position:absolute;top:60px;left:40px;display:flex;flex-direction:column;gap:16px;width:320px;max-width:none;padding:16px;border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 32px -6px rgba(20,59,41,.14);box-sizing:border-box;animation:home-drop .18s var(--ease-out,ease-out)}
@@ -152,8 +144,6 @@
 @keyframes home-up{from{transform:translateY(32px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.alfred-home .picker,.alfred-home .sheet{animation:none}}
 
-/* Web, from "Web / Overview": a 1200px column, the money card with "Where it went" inside it, two charts side by side,
-   then budgets beside a table of recent payments. */
 @media (min-width:761px){
   .alfred-home{position:relative;gap:32px;max-width:1280px;padding:8px 40px 64px}
   .alfred-home .phone-only.phone-only{display:none}
@@ -237,7 +227,6 @@
   .alfred-home .recent-table .not-spending{display:inline-block;margin-right:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);vertical-align:1px}
 }
 
-/* Loading ("Home · Loading") */
 .alfred-home-loading>div{display:flex;flex-direction:column;gap:24px}
 .alfred-home-loading .switcher .arrow{display:grid;place-items:center;width:32px;height:32px;font-size:16px}
 .alfred-home-loading .switcher .arrow.off{opacity:.35}
@@ -265,7 +254,6 @@
   .alfred-home-loading .blocks .block:nth-child(n+3){height:452px}
 }
 
-/* New account on the web, from "Web / Overview · New": the art, the heading and both buttons on one row. */
 @media (min-width:761px){
   .alfred-home .first{flex-direction:row;gap:24px;padding:24px 24px 24px 32px}
   .alfred-home .first .no-payments-art{flex:none}
@@ -274,7 +262,6 @@
   .alfred-home .first .btn{flex:none}
 }
 
-/* A new account: the setup checklist in place of the month's summary, things to say, and quiet previews. */
 .alfred-home .setup{display:flex;flex-direction:column;gap:12px}
 .alfred-home .setup-card{display:flex;flex-direction:column;gap:16px;padding:20px 16px 8px}
 .alfred-home .setup-head{display:flex;flex-direction:column;gap:4px;padding:0 4px}
@@ -316,7 +303,6 @@
   .alfred-home .budgets-ready{padding:14px 20px}
 }
 @media (prefers-reduced-motion:reduce){.alfred-home .setup-track b,.alfred-home .step .mark{transition:none}}
-/* "Log your payments automatically": the light violet card in both themes, with Alfred on a glow at the right. */
 .alfred-home .logging-banner{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:22px 20px;border-radius:28px;background:#6941c6;color:#fff;box-shadow:var(--card-shadow)}
 .alfred-home .logging-banner::before{content:"";position:absolute;left:min(180px,calc(100% - 178px));top:-30px;width:190px;height:190px;border-radius:50%;background:rgba(217,204,255,.32);filter:blur(24px);pointer-events:none}
 .alfred-home .logging-banner h2{position:relative;width:190px;margin:0;font-size:20px;font-weight:700;line-height:28px;letter-spacing:-.2px}

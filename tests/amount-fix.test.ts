@@ -12,7 +12,6 @@ const SAVE: FinanceAction = {
   transactions: [{ transaction_type: "expense", amount: "18.00", currency: "GHS", category: "Transport", description: "QA r16 taxi", date: null }],
 };
 
-/** A studio turn on an in-memory store; the model saves the taxi first, then only offers help. */
 function setup() {
   const store = new MemoryFinanceStore();
   const base = settings();
@@ -61,7 +60,6 @@ describe("fixing the amount of what Alfred just saved", () => {
       expect(active[0].description).toMatch(/^QA r16 taxi/);
       expect(reply.text).toContain("22.00");
       expect(reply.text).not.toMatch(/anything else/i);
-      // Read by rule: the model is only asked about the first message.
       expect(said).toEqual(["QA r16 taxi 18"]);
     });
   }

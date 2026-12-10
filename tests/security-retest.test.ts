@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
 
-/** A code as long as the ones Supabase sends. */
 const SAMPLE_CODE = "4819205736".slice(0, EMAIL_OTP_LENGTH);
 
 import { signedInRecently } from "@/lib/accounts/password-change";
@@ -83,7 +82,6 @@ describe("invite-only health check", () => {
     expect(await ready()).toBe(false);
     await db.exec(await readFile("supabase/migrations/20261202160000_invite_only_at_the_database.sql", "utf8").then((sql) => sql.split("-- The browser reads its own profile")[0]).catch(() => ""));
     expect(await ready()).toBe(true);
-    // A trigger set to fire only for replication never fires for a sign-up.
     await db.exec("alter table auth.users enable replica trigger require_invite_for_new_user");
     expect(await ready()).toBe(false);
     await db.exec("alter table auth.users enable always trigger require_invite_for_new_user");
@@ -179,7 +177,6 @@ describe("asking for a sign-in code", () => {
       const response = await ask(known ? "member@example.invalid" : "stranger@example.invalid");
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ ok: true });
-      // Nothing about the email has been read yet when the answer goes back.
       expect(mocks.query).not.toHaveBeenCalled();
       expect(mocks.generateLink).not.toHaveBeenCalled();
     }
@@ -219,7 +216,6 @@ describe("asking for a sign-in code", () => {
     for (let host = 1; host <= 31; host++) answers.push((await ask(`person${host}@example.invalid`, `2001:db8:aa:bb::${host.toString(16)}`)).status);
     expect(answers.slice(0, 30).every((status) => status === 200)).toBe(true);
     expect(answers[30]).toBe(429);
-    // Someone on another network is unaffected.
     expect((await ask("member@example.invalid", "2001:db8:cc:dd::1")).status).toBe(200);
   });
 
@@ -244,7 +240,6 @@ describe("someone filling the hourly cap", () => {
     mocks.query.mockResolvedValue([{ "?column?": 1 }]);
     const ask = (email: string, ip: string) =>
       requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode: "sign-in" }) }));
-    // The attacker has already used the shared cap up on member emails from their own networks.
     used.set("otp-all", 200);
     for (let member = 0; member < 10; member++) {
       for (let net = 0; net < 4; net++) await ask(`member${member}@example.invalid`, `2001:db8:${net}:${member}::1`);
@@ -266,7 +261,6 @@ describe("setting a password", () => {
   const signedIn = (minutesAgo: number) => { mocks.user = { id: OWNER, email: "member@example.invalid", hasPassword: false, signedInAt: Math.floor(Date.now() / 1000) - minutesAgo * 60, googleFirstName: null }; };
   const stored = async () => (await db.query<{ encrypted_password: string | null; has_password: string | null }>("select encrypted_password, raw_user_meta_data->>'has_password' as has_password from auth.users")).rows[0];
   const matches = async (password: string) => (await db.query<{ ok: boolean }>("select encrypted_password = extensions.crypt($1, encrypted_password) as ok from auth.users", [password])).rows[0].ok;
-  // Supabase's own auth login, as a browser calling Supabase directly would reach the database.
   const asSupabaseAuth = async (sql: string) => {
     await db.exec("set session authorization supabase_auth_admin");
     try { await db.exec(sql); return "saved"; } catch (error) { return (error as Error).message; } finally { await db.exec("set session authorization postgres"); }
@@ -311,7 +305,6 @@ describe("setting a password", () => {
     expect((await stored()).encrypted_password).toBe("old-hash");
     expect(await (await save({ password: "correct horse", code })).json()).toEqual({ ok: true, step: "saved" });
     expect(await matches("correct horse")).toBe(true);
-    // Used once, the code is gone.
     expect((await save({ password: "another horse", code })).status).toBe(400);
     expect(await matches("correct horse")).toBe(true);
   });
@@ -345,7 +338,6 @@ describe("setting a password", () => {
 
   it("the database refuses every password change made through Supabase, even straight after a save", async () => {
     expect(await asSupabaseAuth(`update auth.users set encrypted_password = 'attacker-hash' where id = '${OWNER}'`)).toMatch(/needs a recent sign-in/);
-    // Signing in touches the row without changing the password, and still works.
     expect(await asSupabaseAuth(`update auth.users set last_sign_in_at = now() where id = '${OWNER}'`)).toBe("saved");
     signedIn(0);
     await save({ password: "correct horse" });

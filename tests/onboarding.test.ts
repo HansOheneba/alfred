@@ -13,7 +13,6 @@ import { checkInText, clock } from "@/app/onboarding/screens";
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 
-// Every row here is synthetic; database calls go to an in-memory PostgreSQL.
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000a1";
 
@@ -38,7 +37,6 @@ describe("onboarding answers", () => {
   });
 
   it("keeps track of the picked categories once each, with no amounts", () => {
-    // Groceries and eating out both land in Food.
     expect(trackedCategories(answers().budgets ?? [])).toEqual(["Food", "Rent & home"]);
     expect(trackedCategories(["data", "utilities"])).toEqual(["Utilities"]);
     expect(trackedCategories([])).toEqual([]);
@@ -64,14 +62,12 @@ describe("onboarding answers", () => {
 
   it("is complete with a name, a currency and check-ins alone", () => {
     expect(onboardingAnswersSchema.safeParse(FIVE_SCREENS).success).toBe(true);
-    // Check-ins are still required, and reminder strength is no longer a choice.
     expect(onboardingAnswersSchema.safeParse({ preferredName: "Kasia", currency: "PLN" }).success).toBe(false);
     expect(onboardingAnswersSchema.safeParse({ ...FIVE_SCREENS, reminderStrength: "wont_let_go" }).success).toBe(false);
   });
 
 });
 
-/** What the five screens send: no income, no places, no investments, no budget picks. */
 const FIVE_SCREENS: OnboardingAnswers = {
   preferredName: "Kasia",
   currency: "PLN",
@@ -136,7 +132,6 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
       create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());`);
-    // An account made before onboarding existed: the migration counts it as onboarded.
     const directory = new URL("../supabase/migrations/", import.meta.url);
     const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
     for (const name of names) {
@@ -161,20 +156,16 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
   it("saves the profile, check-ins and tracked categories in one statement, with no budget amounts", async () => {
     const now = new Date("2026-11-30T23:30:00Z");
     const saved = await saveOnboarding({ settings, ownerId: OWNER, answers: answers({ incomeAmount: "12000.00", incomeBracket: "5k_10k" }), now });
-    // The read of currency, then the single write.
     expect(mocks.query).toHaveBeenCalledTimes(2);
     expect(saved).toEqual({ tracked: ["Food", "Rent & home"] });
 
     const profile = (await db.query<Record<string, unknown>>("select income_bracket, income_amount::text, money_places, invest_choice, onboarded_at from public.profiles where id=$1::uuid", [OWNER])).rows[0];
-    // An exact amount decides the bracket, whatever the slider said.
     expect(profile).toMatchObject({ income_bracket: "10k_20k", income_amount: "12000.00", money_places: ["mobile_wallet", "cash"] });
     expect(profile.onboarded_at).toBeInstanceOf(Date);
 
     const reminders = (await db.query<Record<string, unknown>>("select morning_enabled, morning_minute, commute_enabled, commute_minute, evening_enabled, evening_minute from public.reminder_preferences where owner_id=$1::uuid", [OWNER])).rows[0];
-    // Check-ins come once a day or three times: a morning-and-evening mix from an older tab is once a day, in the evening.
     expect(reminders).toEqual({ morning_enabled: false, morning_minute: 480, commute_enabled: false, commute_minute: 810, evening_enabled: true, evening_minute: 1140 });
 
-    // Tracked with no limit: no budget, and so no amount, is made.
     expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
     const tracked = (await db.query<{ category: string }>("select category from public.tracked_categories where owner_id=$1::uuid order by category", [OWNER])).rows;
     expect(tracked).toEqual([{ category: "Food" }, { category: "Rent & home" }]);
@@ -230,7 +221,6 @@ describe("saving onboarding on an ephemeral synthetic PostgreSQL", () => {
     expect(reminders).toEqual({ morning_enabled: true, commute_enabled: true, evening_enabled: true });
     expect((await db.query("select 1 from public.tracked_categories where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
     expect((await db.query("select 1 from public.budgets where owner_id=$1::uuid", [OWNER])).rows).toEqual([]);
-    // Alfred's instructions get nothing about income or where they keep money.
     const loaded = await createSupabaseAccountDirectory(settings).loadOwner(OWNER);
     expect(setupLines(loaded?.setup, "PLN")).toEqual([]);
   });

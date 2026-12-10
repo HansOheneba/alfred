@@ -21,7 +21,6 @@ export async function GET(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET?.trim();
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from(`Bearer ${secret ?? ""}`);
-  // Constant-time, like the other scheduled routes, so timing gives nothing away.
   if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return Response.json({ ok: false }, { status: 401 });
   }
@@ -38,7 +37,6 @@ export async function GET(request: Request): Promise<Response> {
       logError("bank_questions", error);
       return 0;
     });
-    // A backstop for the every-minute dispatcher: texts still waiting from before midnight are logged.
     const overnight = !bankTextsOn() ? 0 : await logAllOvernightTexts(settings.supabase).catch((error) => {
       logError("bank_overnight", error);
       return 0;
@@ -50,7 +48,6 @@ export async function GET(request: Request): Promise<Response> {
   }
 }
 
-/** Asks about bank payments that arrived during quiet hours or were never asked about. */
 async function askHeldBankQuestions(settings: SupabaseSettings, telegram: TelegramSender): Promise<number> {
   const owners = await query<{ owner_id: string }>(
     settings,

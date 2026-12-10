@@ -6,7 +6,6 @@ import { buttonClassName } from "@/app/components/button-styles";
 import { BusyLabel } from "@/app/components/status";
 import { stopEmails, type StopResult } from "./actions";
 
-/** Asks once, so a mail app opening the link to check it never turns anything off. */
 export function StopForm({ token }: { token: string }) {
   const [result, setResult] = useState<StopResult | null>(null);
   const [busy, start] = useTransition();

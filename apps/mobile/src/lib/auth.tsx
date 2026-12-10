@@ -7,7 +7,6 @@ type AuthState = { session: Session | null; loading: boolean };
 
 const AuthContext = createContext<AuthState>({ session: null, loading: true });
 
-/** Who is signed in, read from the Keychain on launch and kept current as Supabase refreshes or ends the session. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ session: null, loading: true });
 

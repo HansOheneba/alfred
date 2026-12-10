@@ -25,7 +25,6 @@ describe("helplines in Alfred's caring replies", () => {
   it("puts the matched line only in the per-message part, so the cached part is the same everywhere", () => {
     const [accra, accraMessage] = parts("Africa/Accra");
     const [london, londonMessage] = parts("Europe/London");
-    // The time zone line was already in the cached part; everything else must match byte for byte.
     expect(accra.replaceAll("Africa/Accra", "Europe/London")).toBe(london);
     expect(accra).not.toMatch(/0800 678 678|116 123/);
     expect(accraMessage).toMatch(/0800 678 678/);

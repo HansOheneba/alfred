@@ -2,7 +2,6 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { usePalette } from '@/lib/use-palette';
 
-/** The five tabs of the live web app, on the system tab bar. */
 export default function TabsLayout() {
   const palette = usePalette();
   return (

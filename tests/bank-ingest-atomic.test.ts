@@ -32,10 +32,6 @@ beforeAll(async () => {
   for (const name of readdirSync("supabase/migrations").filter(name => name.endsWith(".sql")).sort()) {
     await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
   }
-  // PGlite has one session. This fixture models a checked-out client and keeps
-  // concurrent requests from interleaving their transactions on that session.
-  // Separate mock-client tests cover ALS routing/isolation; this is SQL rollback
-  // and retry integration, not simultaneous-session PostgreSQL lock proof.
   transport.connect.mockImplementation(async () => {
     const previous = available;
     let release!: () => void;

@@ -10,8 +10,6 @@ import type { ReviewItem } from "@/lib/web/review";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import "./preview-review.css";
 
-// Mirrors OUT_CHOICES and IN_CHOICES in lib/bank/ingest.ts. That module uses
-// node:crypto, so it can't be imported into browser code.
 const OUT_CHOICES: readonly string[] = EXPENSE_CATEGORIES;
 const IN_CHOICES: readonly string[] = INCOME_CATEGORIES;
 
@@ -20,7 +18,6 @@ type Group = { key: string; who: string; items: ReviewItem[] };
 
 const cents = (value: string) => Math.round(Number(value) * 100);
 
-/** Payments to the same person sit together, so one tick covers all of them. */
 function groupByPayee(items: ReviewItem[]): Group[] {
   const groups = new Map<string, Group>();
   for (const item of items) {
@@ -55,7 +52,7 @@ function readCategories(value: string): LocalCategoryStore {
 function writeCategories(value: LocalCategoryStore) {
   const encoded = JSON.stringify(value);
   fallbackCategories = encoded;
-  try { localStorage.setItem(CATEGORY_KEY, encoded); } catch { /* The demo still works for this browser session. */ }
+  try { localStorage.setItem(CATEGORY_KEY, encoded); } catch {}
   window.dispatchEvent(new Event(CATEGORY_EVENT));
 }
 const ACTION_LABELS: Record<Action, string> = { category: "Category", chip_in: "Their share of a bill", refund: "Refund", pass_through: "For someone else", transfer: "Between my accounts", skip: "Skipped", lent: "I lent it", repaid: "Paying me back", borrowed: "Lent to me", paid_back: "Paying them back" };
@@ -74,7 +71,6 @@ export function PreviewReviewClient({ items: initialItems, timeZone }: { items: 
   const [person, setPerson] = useState("");
   const [includedFee, setIncludedFee] = useState("");
   const [remember, setRemember] = useState(true);
-  // Money in that's someone's share of a bill or a refund is filed against the original spending category.
   const [share, setShare] = useState(false);
   const [refunding, setRefunding] = useState(false);
   const [busy] = useState<string | null>(null);

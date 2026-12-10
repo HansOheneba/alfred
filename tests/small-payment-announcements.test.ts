@@ -105,7 +105,6 @@ describe('small payment ingestion through accounting review and durable chat ann
     const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
     const deps = { bank, ledger, now, createId: () => '22222222-2222-4222-8222-222222222222' };
     const first = await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now });
-    // Represent a durable record excluded before this application update.
     await bank.updateMessage(owner.profileId, first.outcomes[0].message.id, { status: 'skipped' });
     await persistSource(bank.messages[0]);
     expect(await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now })).toMatchObject({ duplicates: 1, outcomes: [] });

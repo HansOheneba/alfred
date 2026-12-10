@@ -27,7 +27,6 @@ export type PreferenceManagementStore = {
   readReminders(ownerId: string): Promise<ReminderPreferenceSnapshot>;
   readNotifications(ownerId: string): Promise<NotificationPreferenceSnapshot>;
   updateProfile(ownerId: string, expected: ProfilePreferenceSnapshot, changes: Partial<ProfilePreferences>): Promise<boolean>;
-  /** Moves everything saved into a currency at today's rates and makes it the person's currency. */
   convertCurrency?(ownerId: string, currency: string): Promise<{ ok: true } | { ok: false; text: string }>;
   updateReminders(ownerId: string, expected: ReminderPreferenceSnapshot, changes: Partial<ReminderPreferences>): Promise<boolean>;
   updateNotifications(ownerId: string, expected: NotificationPreferenceSnapshot, changes: Partial<ManagedNotificationPreferences>): Promise<boolean>;
@@ -45,7 +44,6 @@ const reminderJSON = (alias: string) => `jsonb_build_object(${Object.entries(REM
 const notificationJSON = (alias: string) => `jsonb_build_object(${Object.entries(NOTIFICATION_COLUMNS).map(([key, column]) => `'${key}',${alias}.${column}`).join(",")})`;
 const initialNotifications: ManagedNotificationPreferences = { paymentMentions: false, outgoingMentions: false, paymentPush: false, paymentPreview: false, billReminders: false, weeklyOverview: false };
 
-/** Partial, compare-and-set writes never call the all-settings save path or touch Telegram bindings. */
 export function createSupabasePreferenceManagementStore(settings: SupabaseSettings, options: { execute?: PreferenceExecute; pushReady?: () => Promise<boolean> } = {}): PreferenceManagementStore {
   const execute = options.execute ?? query;
   const pushReady = options.pushReady ?? (async () => {
@@ -65,8 +63,6 @@ export function createSupabasePreferenceManagementStore(settings: SupabaseSettin
       const rows = await execute(settings, `select ${notificationJSON("p")} as values,p.updated_at::text as revision,p.owner_id is not null as present
         from public.profiles owner_profile left join public.notification_preferences p on p.owner_id=owner_profile.id where owner_profile.id=$1::uuid`, [ownerId]);
       if (!rows[0]) throw new Error("The settings profile is unavailable.");
-      // A successful read of a known profile with no opt-in row means the
-      // existing all-off defaults. Failed reads never fall back to defaults.
       return notificationPreferenceSnapshotSchema.parse(rows[0].present === false ? { values: { ...initialNotifications }, revision: "absent" } : { values: rows[0].values, revision: rows[0].revision });
     },
     async convertCurrency(ownerId, currency) {
@@ -89,7 +85,6 @@ export function createSupabasePreferenceManagementStore(settings: SupabaseSettin
         const next = key.endsWith("Time") ? Number(String(value).slice(0, 2)) * 60 + Number(String(value).slice(3)) : value;
         values.push(next); return `${REMINDER_COLUMNS[key as keyof ReminderPreferences]}=$${values.length}`;
       });
-      // Lock the timezone and preference rows together before comparing the review.
       const rows = await execute(settings, `with current_snapshot as materialized (
         select r.owner_id,r.updated_at::text as revision,${reminderJSON("r")} as values,p.timezone
         from public.reminder_preferences r join public.profiles p on p.id=r.owner_id where r.owner_id=$1::uuid for update of r,p
@@ -145,7 +140,6 @@ const stale = "Those settings changed since I asked. Please ask again so you can
 const reminderNote = "Check-ins come as notifications on devices where notifications are on.";
 const notificationNote = "This saves your preferences. Push delivery also needs browser permission, a connected device and the configured delivery services; it does not register a device or guarantee delivery.";
 
-/** Bare 12-hour wording is kept ambiguous instead of being treated as morning. */
 export function normaliseReminderTime(raw: string): string | null {
   const value = raw.trim().toLowerCase();
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
@@ -193,8 +187,6 @@ export async function handlePreferenceManagement(input: PreferenceAction, ctx: P
         changes[key] = time;
       }
       const expected = await store.readReminders(ownerId);
-      // Check-ins come never, once a day or three times: turning the morning or afternoon one on means all three,
-      // turning one of three off leaves the evening one alone, and turning the only one off means none.
       if (changes.morningEnabled !== undefined || changes.commuteEnabled !== undefined || changes.eveningEnabled !== undefined) {
         const now = expected.values;
         const after = { morning: changes.morningEnabled ?? now.morningEnabled, commute: changes.commuteEnabled ?? now.commuteEnabled, evening: changes.eveningEnabled ?? now.eveningEnabled };
@@ -230,7 +222,6 @@ export async function executePreferenceManagement(input: PreferencePending, ctx:
     if (payload.type === "update_profile_settings") {
       const { currency, ...others } = payload.changes;
       if (currency && currency !== payload.expected.values.currency && store.convertCurrency) {
-        // Check the review is still current before converting anything.
         const now = await store.readProfile(ownerId);
         if (now.revision !== payload.expected.revision) return { text: stale };
         const rest = Object.keys(others).length ? others : null;

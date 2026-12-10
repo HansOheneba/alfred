@@ -62,9 +62,9 @@ describe("owned message alerts", () => {
     const shown = vi.fn();
     const thread = createOwnedChatThreadRefresh(owner, shown, request);
     const gate = createVisibleChatGate(owner, () => { pending.push(thread.refresh()); }, () => now);
-    expect(gate.read(oldView, true).active).toBe(false); // Metadata hasn't loaded yet.
+    expect(gate.read(oldView, true).active).toBe(false);
     gate.observe(id); expect(gate.read(oldView, true).active).toBe(true);
-    gate.observe(nextId); // Polling discovered an insert that realtime missed.
+    gate.observe(nextId);
     expect(gate.read(oldView, true)).toEqual({ ownerId: owner, messageId: null, active: false });
     await pending[0]; expect(shown).not.toHaveBeenCalled();
     now = 14000; expect(gate.read(oldView, true).active).toBe(false); expect(request).toHaveBeenCalledTimes(1);

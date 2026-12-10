@@ -6,17 +6,10 @@ import { buildOtpMessage } from "@/lib/email/otp-template";
 import { sendResendEmail, type ResendConfig } from "@/lib/email/resend";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * The back office's own sign-in, apart from Alfred accounts. A team member asks for a
- * code by email, types it in, and that device gets a pass that lasts months. Only the
- * team's own emails get a code, and only hashes of codes and passes are stored.
- */
 
 export const TEAM_PASS_COOKIE = "alfred_team_pass";
 export const TEAM_PASS_DAYS = 180;
-/** Wrong codes allowed before that code stops working. */
 export const CODE_TRIES = 5;
-/** A new code isn't sent sooner than this after the last one. */
 export const CODE_GAP_SECONDS = 30;
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -26,10 +19,6 @@ const MEMBER_BY_EMAIL = `select m.profile_id::text as id from public.team_member
 
 export const cleanEmail = (email: string) => email.trim().toLowerCase();
 
-/**
- * Emails a code when the email belongs to a team member. Says nothing either way, so the
- * screen can't be used to find out who is on the team.
- */
 export async function sendTeamCode(settings: SupabaseSettings, resend: ResendConfig, rawEmail: string, fetchImpl: typeof fetch = fetch): Promise<void> {
   const email = cleanEmail(rawEmail);
   const member = (await query<{ id: string }>(settings, MEMBER_BY_EMAIL, [email]))[0];
@@ -46,7 +35,6 @@ export async function sendTeamCode(settings: SupabaseSettings, resend: ResendCon
   if (!sent.ok) throw new Error(sent.message);
 }
 
-/** Checks a code; when it's right, the code is used up and a new pass comes back (shown once, never stored). */
 export async function redeemTeamCode(settings: SupabaseSettings, rawEmail: string, rawCode: string): Promise<{ pass: string } | null> {
   const email = cleanEmail(rawEmail);
   const code = rawCode.replace(/\D/g, "");
@@ -59,7 +47,6 @@ export async function redeemTeamCode(settings: SupabaseSettings, rawEmail: strin
     await query(settings, "update public.team_sign_in_codes set attempts = attempts + 1 where profile_id = $1::uuid", [row.id]);
     return null;
   }
-  // Used once: deleting it is what makes it count, so two tries at once can't both win.
   const used = await query<{ id: string }>(settings, "delete from public.team_sign_in_codes where profile_id = $1::uuid and code_hash = $2 returning profile_id::text as id", [row.id, row.code_hash]);
   if (!used[0]) return null;
   const pass = randomBytes(32).toString("base64url");
@@ -67,7 +54,6 @@ export async function redeemTeamCode(settings: SupabaseSettings, rawEmail: strin
   return { pass };
 }
 
-/** The team member a pass belongs to, while it's unexpired, not cut off, and they're still on the team. */
 export async function passHolder(settings: SupabaseSettings, pass: string | undefined): Promise<string | null> {
   if (!pass || pass.length > 100) return null;
   const row = (await query<{ id: string }>(settings, `

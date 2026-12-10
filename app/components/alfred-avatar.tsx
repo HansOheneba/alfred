@@ -3,7 +3,6 @@ import Image from "next/image";
 export type AlfredAvatarPresentation = "plain" | "glow";
 
 type AlfredAvatarProps = {
-  /** Tailwind size classes, for example `size-14` or `size-48`. */
   sizeClass?: string;
   presentation?: AlfredAvatarPresentation;
   className?: string;
@@ -12,10 +11,6 @@ type AlfredAvatarProps = {
   loading?: "eager" | "lazy";
 };
 
-/**
- * Alfred's assistant mark. The source image is a cutout on a transparent background,
- * so it can sit on the app's own surfaces.
- */
 export function AlfredAvatar({
   sizeClass = "size-10",
   presentation = "plain",

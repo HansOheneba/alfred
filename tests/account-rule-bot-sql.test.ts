@@ -22,7 +22,6 @@ const RULE = "00000000-0000-4000-8000-000000000010", BINDING = "00000000-0000-40
 const NOW = "2026-11-02T12:00:00.000Z", ACCOUNT = "synthetic-owned-bank", CHAT = "100";
 const dbSettings = {} as SupabaseSettings;
 
-/** All runtime store calls are redirected to an in-memory, credential-free PostgreSQL. */
 describe.skipIf(!existsSync(modulePath))("bot commands, UI rules and bot reports on the same synthetic PostgreSQL", () => {
   let db: Database;
   beforeAll(async () => {
@@ -43,7 +42,6 @@ describe.skipIf(!existsSync(modulePath))("bot commands, UI rules and bot reports
   afterEach(() => vi.useRealTimers());
   afterAll(async () => { await db?.close(); });
   async function message(id: string, merchant: string, at = "2026-11-02T12:01:00.000Z") {
-    // A recorded native bank message has the original ledger row created by ingestion.
     await db.query("insert into public.transactions(transaction_id,owner_id,user_id,created_at,transaction_date,type,amount,currency,category,description,payment_method,notes,status,updated_at,source_update_id) values($1::uuid,$2::uuid,$2::text,$4::timestamptz,($4::timestamptz)::date,'expense',10,'GHS','Uncategorized',$3,'GCB','Synthetic','active',$4::timestamptz,$5)", [id, OWNER, merchant, at, `bank:${id}`]);
     await db.query("insert into public.bank_messages(id,owner_id,source,channel,external_id,text_hash,direction,kind,amount,fee,currency,counterparty,occurred_at,status,raw,transaction_id) values($1::uuid,$2,'gcb','manual',null,$1::text,'out','payment',10,0,'GHS',$3,$4,'recorded','Synthetic debit. Your A/C No:XXXX0543',$1::uuid)", [id, OWNER, merchant, at]);
   }

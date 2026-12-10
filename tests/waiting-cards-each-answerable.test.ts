@@ -1,5 +1,3 @@
-// Several automation texts can wait at once: each card in Chat offers its own
-// buttons, and a tap on any of them files only that card's text.
 import { describe, expect, it, vi } from "vitest";
 
 import { MemoryMessageLog, type ChatMessageRecord } from "@/lib/accounts/messages";
@@ -35,7 +33,6 @@ function setup() {
   };
   const ingest: IngestDeps = { bank, ledger: store, now: new Date("2026-10-25T10:00:00.000Z"), createId: deps.createId };
   bank.now = () => ingest.now;
-  /** A text from the automation, and its waiting card in Chat. */
   const arrive = async (text: string, at: string): Promise<{ message: BankMessage; card: ChatMessageRecord }> => {
     ingest.now = new Date(at);
     const message = (await ingestBankText(ingest, owner, text, { channel: "shortcut", receivedAt: ingest.now })).outcomes[0].message;
@@ -61,27 +58,22 @@ describe("two automation texts waiting at once", () => {
     expect(codes(both.get(older.message.id)).length).toBeGreaterThan(0);
     expect(codes(both.get(older.message.id)).every((code) => code.startsWith(`b:${older.message.id}:`))).toBe(true);
     expect(codes(both.get(newer.message.id)).every((code) => code.startsWith(`b:${newer.message.id}:`))).toBe(true);
-    // Each card's own "Always for" payee.
     expect(both.get(older.message.id)!.flat().find((item) => item.remember)?.remember).toBe("Rukaya Issifu");
     expect(both.get(newer.message.id)!.flat().find((item) => item.remember)?.remember).toBe("Kofi Mensah");
 
-    // A tap is bound to the card it was on: the older card's button never files under the newer card's binding.
     const tap = codes(both.get(older.message.id))[0];
     const crossed = await handleProfileTurn(owner, { choice: tap, clientId: "crossed", replyToPayment: newer.card.paymentNotice }, deps);
     expect(crossed.ledgerChanged).toBe(false);
     expect((await bank.getMessage(owner.profileId, older.message.id))?.status).toBe("needs_label");
 
-    // The older card's first category, tapped from that card while the newer card is the one the conversation ends on.
     const reply = await handleProfileTurn(owner, { choice: tap, clientId: "answer-older", replyToPayment: older.card.paymentNotice }, deps);
     expect(reply.text.startsWith("✓")).toBe(true);
     expect((await bank.getMessage(owner.profileId, older.message.id))?.status).toBe("recorded");
     expect((await bank.getMessage(owner.profileId, newer.message.id))?.status).toBe("needs_label");
     expect((await store.listTransactions(owner.profileId)).filter((row) => row.status === "active").map((row) => row.amount).sort()).toEqual(["0.38", "18.50"]);
-    // The answered card comes back to be drawn again, closed.
     expect(redrawNotices).toHaveBeenCalledWith(owner.profileId, [older.message.id]);
     expect(reply.messages?.map((message) => message.clientId)).toEqual([noticeKey(owner.profileId, older.message.id), "answer-older", "answer-older"]);
 
-    // The newer card keeps its buttons; the older one has none left.
     const after = await waitingNoticeChoices(owner, deps, [older.card, newer.card]);
     expect([...after.keys()]).toEqual([newer.message.id]);
   });

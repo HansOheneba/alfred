@@ -14,7 +14,6 @@ import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** The check-in they haven't answered yet today, if any. The app shows it when it opens. */
 export async function GET(): Promise<Response> {
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
@@ -36,14 +35,6 @@ function readAnswer(body: unknown): Answer | null {
   return null;
 }
 
-/**
- * - "nothing": "Nothing to log", from the app or straight from the notification. Answers the latest
- *   check-in only. From the full-screen check-in it also goes into the chat, with Alfred's reply.
- * - "keep" / "skip": their answer when Alfred asks whether today's later check-ins should still come.
- * - "fewer": "Fewer check-ins" on the day-6 notification. Alfred says in chat what changed.
- * - "resume": "Keep checking in" on the day-14 note. The ladder starts over.
- * - "fresh": "Yes, start Monday" under the Sunday letter: one check-in, in the evening.
- */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();
@@ -61,7 +52,6 @@ export async function POST(request: Request): Promise<Response> {
       const answered = await nothingToLog(settings.supabase, user.id, now);
       const profile = await createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id);
       if (profile) {
-        // From the full-screen check-in, Alfred's reply goes into the chat, with the Milestones card under it.
         const log = answer.chat ? createSupabaseMessageLog(settings.supabase) : undefined;
         if (log) {
           const transactions = await readReportingTransactions(createSupabaseFinanceStore(settings.supabase), user.id);
@@ -83,7 +73,6 @@ export async function POST(request: Request): Promise<Response> {
       const log = createSupabaseMessageLog(settings.supabase);
       if (answer.answer === "fresh") {
         await saveCheckinPlan(settings.supabase, user.id, freshStart(plan));
-        // It starts tomorrow: nothing more tonight.
         await skipRestOfToday(settings.supabase, user.id, now);
         await postFreshStart(log, user.id, today);
       } else {

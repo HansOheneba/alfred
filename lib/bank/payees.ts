@@ -1,10 +1,3 @@
-/**
- * What Alfred knows about who a payment went to before anyone tells him.
- *
- * Some "payees" are really channels: a MoMo payment to TELECEL PUSH is money
- * sent to a Telecel Cash number on another network, so the text never names
- * the person. Others are well-known merchants that can be filed straight away.
- */
 
 export type PayeeKind =
   | { kind: "channel"; channel: string }

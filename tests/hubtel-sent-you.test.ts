@@ -6,7 +6,6 @@ import { MemoryBankStore } from "@/lib/bank/store";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { profile } from "./helpers";
 
-// Fictional sender, number and amounts.
 const HUBTEL = "AMA KOFI MENSAH 233200000001 has sent you GHS 80.00 via https://hbtl.co/app with a Note: other";
 const HUBTEL_NOTE = "AMA KOFI MENSAH 233200000001 has sent you GHS 45.00 via https://hbtl.co/app with a Note: Internet share";
 const MOMO_CREDIT_INV = "Payment received for GHS 80.00 from Credit.Inv      Current Balance: GHS 1180.10 . Available Balance: GHS 1180.10. Reference: other. Transaction ID: 90000000001. TRANSACTION FEE: 0.00";

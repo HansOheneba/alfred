@@ -9,7 +9,6 @@ import { BusyLabel } from "@/app/components/status";
 import type { DrawnChart } from "@/lib/finance/charts";
 import "./pinned-charts.css";
 
-/** Charts kept from chat. Each recalculates from the books on every visit; removing one leaves the books alone. */
 export function PinnedCharts({ pinned }: { pinned: { id: string; chart: DrawnChart }[] }) {
   const [shown, setShown] = useState(pinned);
   const [error, setError] = useState<string | null>(null);

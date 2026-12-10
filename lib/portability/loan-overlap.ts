@@ -3,7 +3,6 @@ import type { NativeRestoreSource } from "./native-restoration";
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
-/** Exact source claims only: amounts, dates and people names never deduplicate separate loans. */
 export function nativeLoanOverlapConflicts(archive: ImportArchive, nativeSources?: NativeRestoreSource[]): string[] {
   const native = archive.datasets["alfred.native"];
   const sources = nativeSources ?? (object(native) && object(native.tables) ? [{ namespace: archive.manifest.namespace, native: { schema: 1 as const, tables: native.tables as Record<string, Record<string, unknown>[]> } }] : []);

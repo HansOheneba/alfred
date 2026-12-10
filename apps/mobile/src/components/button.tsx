@@ -4,7 +4,6 @@ import { usePalette } from '@/lib/use-palette';
 
 type Props = { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; kind?: 'primary' | 'plain' | 'danger' };
 
-/** Alfred's button: a purple fill for the main action, plain text for the rest. */
 export function Button({ title, onPress, busy = false, disabled = false, kind = 'primary' }: Props) {
   const palette = usePalette();
   const primary = kind === 'primary';

@@ -30,14 +30,12 @@ const text = (node: ReactNode): string => {
   return isValidElement<Record<string, unknown>>(node) ? text(node.props.children as ReactNode) : "";
 };
 
-// A synthetic person with all three check-ins on.
 const settings = {
   preferredName: "Ama", currency: "GHS", timezone: "Africa/Accra", communicationPreference: "concise", financialGoals: "",
   telegramUserId: "", telegramLocked: false, morningEnabled: true, commuteEnabled: true, eveningEnabled: true,
   morningTime: "08:00", commuteTime: "13:00", eveningTime: "19:00",
 } as AccountSettings;
 
-/** Notifications, with React state kept here so a pick can be followed by what the page shows next. */
 class Page implements HookState {
   private values: unknown[] = [];
   private index = 0;

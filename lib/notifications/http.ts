@@ -1,8 +1,6 @@
 export function sameOrigin(request:Request):boolean {
   try{return request.headers.get("origin")===new URL(request.url).origin;}catch{return false;}
 }
-/** Binds a click to the account displayed when consent was given. Authentication
- * still determines ownership; a caller cannot select another owner here. */
 export function displayedOwnerMatches(request:Request,ownerId:string):boolean {
   return request.headers.get("x-alfred-owner")===ownerId;
 }

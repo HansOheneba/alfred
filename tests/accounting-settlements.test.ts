@@ -75,7 +75,7 @@ describe("linked refunds and loan repayments", () => {
     expect(state).toEqual(original);
     expect(saved.movements[0].feeMinor).toBe(150);
     expect(saved.movements[1].feeMinor).toBe(20);
-    expect(saved.revision).toBe(0); // Parent reducer alone controls revision/audit.
+    expect(saved.revision).toBe(0);
   });
 
   it("excludes the full loan principal from spending and only allocated repayments from income", () => {

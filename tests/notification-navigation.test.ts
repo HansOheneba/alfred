@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-// This installed Next release still exports the test helper under its former name.
 import { unstable_doesMiddlewareMatch as doesProxyMatch } from "next/experimental/testing/server";
 import { config } from "@/proxy";
 

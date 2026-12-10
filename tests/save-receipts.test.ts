@@ -28,7 +28,6 @@ function setup(currency = "GHS") {
     createActionId: () => `action${++sequence}`,
     rates: async () => ({ USD: 15.5, GHS: 1 / 15.5 }),
   };
-  // Every message is its own turn, a minute after the one before.
   const next = (): ActionContext => {
     turn += 1;
     return { ...base, updateId: turn, now: new Date(START.getTime() + turn * 60_000) };
@@ -36,7 +35,6 @@ function setup(currency = "GHS") {
   const chatOnly = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Nice one.", topic: "money" }));
   const say = (text: string, interpret = chatOnly) => converse(text, next(), { store, messages, interpret, createId: base.createId }, { channel: "web" });
   const active = async () => (await store.listTransactions("42")).filter((row) => row.status === "active");
-  // Tapping Confirm on a card, as its own turn.
   const confirm = (card: object) => decidePending({ decision: "confirm", actionId: (card as { actionId: string }).actionId, chatId: null }, next());
   return { store, messages, say, next, active, chatOnly, confirm };
 }
@@ -92,7 +90,6 @@ describe("short spends are read by rules", () => {
     const card = await handleProfileTurn(profile(), { text: "okada 7", clientId: "synthetic-receipt-turn" }, deps);
     const result = await handleProfileTurn(profile(), { decision: "confirm", actionId: card.actionId!, clientId: "synthetic-receipt-confirm" }, deps);
     const [row] = await store.listTransactions("42");
-    // The newest Alfred message is the reply to Confirm, which carries the receipt.
     const stored = (await messages.listRecent("42", 5)).findLast((message) => message.role === "assistant");
     expect(stored?.receipts).toEqual([{ transactionId: row.transactionId, item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: TODAY }]);
     expect(result.messages?.find((message) => message.role === "assistant")?.receipts).toEqual(stored?.receipts);
@@ -162,7 +159,6 @@ describe("the log card", () => {
     const repeat = await save(next());
     expect(repeat.kind).toBe("confirm");
     expect(repeat.text).toMatch(/^You already have this saved:/);
-    // A second okada is never lost to the question: Confirm saves it.
     await confirm(repeat);
     expect(await active()).toHaveLength(2);
   });
@@ -219,7 +215,6 @@ describe("asking to save in words", () => {
       : { type: "create_transaction", explicit: false, transactions: [{ transaction_type: "expense", amount: "50.00", currency: "GHS", category: "Food", description: "Lunch", date: null, payment_method: null, notes: null }] } as FinanceAction);
     const reply = await say("lunch was about 50 i think", interpret);
     expect(interpret).toHaveBeenCalledTimes(2);
-    // The offer in words never reaches them: it's a real card, and Confirm saves it.
     expect(reply.text).not.toMatch(/Shall I/);
     expect(reply.kind).toBe("confirm");
     expect(await active()).toEqual([]);

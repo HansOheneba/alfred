@@ -12,7 +12,6 @@ function nodeText(node: ReactNode): string {
   return Children.toArray(node).map(child => typeof child === "string" || typeof child === "number" ? String(child) : isValidElement<{ children?: ReactNode }>(child) ? nodeText(child.props.children) : "").join("");
 }
 
-/** Keep native option values and disabled groups; labels are text, never HTML. */
 export function collectSelectOptions(children: ReactNode, group?: string, groupDisabled = false): SelectOption[] {
   return Children.toArray(children).flatMap(child => {
     if (!isValidElement<{ children?: ReactNode; value?: string | number; label?: string; disabled?: boolean; hidden?: boolean }>(child)) return [];
@@ -42,7 +41,6 @@ export function findSelectTypeahead(options: SelectOption[], current: number, qu
   return -1;
 }
 
-/** React receives an actual native change event, with its original select target. */
 export function changeNativeSelect(select: HTMLSelectElement, value: string): boolean {
   if (select.disabled || select.value === value) return false;
   const option = Array.from(select.options).find(item => item.value === value);
@@ -56,13 +54,11 @@ function scalar(value: SelectProps["value"]): string | undefined { return value 
 function lockSelectScroll() {
   const body = document.body;
   const overflow = body.style.overflow;
-  // An enclosing editor owns its lock. Do not restore a stale nested lock if it unmounts first.
   if (overflow === "hidden") return () => {};
   body.style.overflow = "hidden";
   return () => { body.style.overflow = overflow; };
 }
 
-/** A custom picker backed by a native select for forms, without the OS option menu. */
 export function Select({ children, value, defaultValue, onChange, onInvalid, onFocus, className = "", style, label, ref: forwardedRef, id: suppliedId, disabled, "aria-label": ariaLabel, "aria-labelledby": labelledBy, "aria-describedby": describedBy, "aria-invalid": ariaInvalid, ...nativeProps }: SelectProps) {
   const generatedId = useId();
   const id = suppliedId ?? `alfred-select-${generatedId}`;
@@ -82,7 +78,6 @@ export function Select({ children, value, defaultValue, onChange, onInvalid, onF
   const [position, setPosition] = useState<CSSProperties>({});
   const [initialResetValue] = useState(() => scalar(defaultValue) ?? uncontrolledValue);
   const resetDefaultValue = scalar(defaultValue) ?? initialResetValue;
-  // Keep missing defaults available to the browser's native form reset after a valid choice.
   const retainedValues = [...new Set([...(unavailable ? [selectedValue] : []), ...(!options.some(option => option.value === resetDefaultValue) ? [resetDefaultValue] : [])])];
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -165,7 +160,6 @@ export function Select({ children, value, defaultValue, onChange, onInvalid, onF
     let resetTimer: ReturnType<typeof setTimeout> | undefined;
     const reset = (event: Event) => {
       if (resetTimer !== undefined) clearTimeout(resetTimer);
-      // A microtask may run before the browser's reset default action. Restore only after it.
       resetTimer = setTimeout(() => {
         if (event.defaultPrevented) return;
         const restored = currentValue.current ?? currentDefaultValue.current;
@@ -182,7 +176,6 @@ export function Select({ children, value, defaultValue, onChange, onInvalid, onF
   useEffect(() => {
     const node = native.current;
     if (!node) return;
-    // A blank or unavailable saved value must never become the first real option.
     node.value = selectedValue;
     if (unknown) { node.setCustomValidity("Choose an available option."); ownedValidity.current = true; }
     else if (ownedValidity.current) { node.setCustomValidity(""); ownedValidity.current = false; }
@@ -198,7 +191,6 @@ export function Select({ children, value, defaultValue, onChange, onInvalid, onF
     node.showModal();
     (searchable && !window.matchMedia("(max-width:720px)").matches ? search.current : list.current)?.focus({ preventScroll: true });
     const initialWidth = window.innerWidth;
-    // Opening a phone keyboard changes only height. Keep the active picker open.
     const dismissOnViewport = () => { if (window.innerWidth !== initialWidth) close(); };
     window.addEventListener("resize", dismissOnViewport);
     return () => {

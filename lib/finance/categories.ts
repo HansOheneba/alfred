@@ -22,27 +22,19 @@ export const EXPENSE_CATEGORIES = [
 
 export const INCOME_CATEGORIES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
 
-/**
- * Money out that isn't spending: putting money aside or investing it. Both show in Activity and in
- * money out like any payment, but they're left out of "Where it went" on Activity and Home, and can't
- * have a budget, so a month of saving doesn't read as a month of overspending.
- */
 const NOT_SPENDING = new Set<string>(["Savings", "Investment"]);
 export function countsAsSpending(category: string): boolean {
   return !NOT_SPENDING.has(category);
 }
 
-/** Spending is money out that isn't put aside. Every "spent" and money-out total counts only these. */
 export function isSpending(entry: { type: string; category: string }): boolean {
   return entry.type === "expense" && countsAsSpending(entry.category);
 }
 
-/** Money out into Savings or Investment: shown as "Not spending" and confirmed as put aside, never as an expense. */
 export function isPutAside(entry: { type: string; category: string }): boolean {
   return entry.type === "expense" && !countsAsSpending(entry.category);
 }
 
-/** The same rule for display rows in the database, which say "out" for money out. `row` names the table, as in "r.". */
 export function spendingSql(row = ""): string {
   return `(${row}direction='out' and ${row}category not in (${[...NOT_SPENDING].map((name) => `'${name}'`).join(",")}))`;
 }
@@ -210,10 +202,6 @@ export function normalizeCategory(raw: string, type: TransactionType, custom: re
   return canonicalMatch(key, INCOME_CATEGORIES) ?? INCOME_ALIASES[key] ?? null;
 }
 
-/**
- * The one category a longer name's words point to: "MTN shares" is Investment. Null when no word
- * names one, or they name different ones, so a made-up name never turns into a category by accident.
- */
 export function categoryInWords(raw: string, type: TransactionType, custom: readonly CategoryRecord[] = []): string | null {
   const found = new Set((raw.toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) ?? []).map((word) => normalizeCategory(word, type, custom)).filter((name): name is string => Boolean(name) && name !== "Misc" && name !== "Other"));
   return found.size === 1 ? [...found][0] : null;
@@ -224,16 +212,10 @@ export function categoryList(type: TransactionType, custom: readonly CategoryRec
   return [...defaults, ...custom.filter((category) => category.type === type).map((category) => category.name)];
 }
 
-/** Only exact saved names expand the category set; arbitrary model text never does. */
 export async function readCategories(store: FinanceStore, userId: string): Promise<CategoryRecord[]> {
   return store.listCategories ? (await store.listCategories(userId)).filter((category) => category.userId === userId) : [];
 }
 
-/**
- * "gym in Fitness", "taxi under transport category": a name followed by one of their categories.
- * The category is what's named, and the name is kept without it. Null when the words after "in"
- * aren't a category ("lunch in town"), so a place is never taken for one.
- */
 export function categoryPhrase(text: string, type: TransactionType, custom: readonly CategoryRecord[] = []): { item: string; category: string } | null {
   const match = /^(.+?)\s+(?:in|under|as|into)\s+(?:the\s+|my\s+)?(.+?)(?:\s+category)?$/iu.exec(text.trim());
   const category = match ? normalizeCategory(match[2], type, custom) : null;
@@ -257,7 +239,6 @@ export function validateCategoryName(raw: string, type: TransactionType, custom:
   return { ok: true, name: existing?.name ?? name };
 }
 
-/** Shared storage guard: a combined write cannot create another owner's or another category's budget. */
 export function validCategoryBudget(row: NewCategory, name: string, budget: NewBudget): boolean {
   return row.type === "expense" && row.userId === budget.userId && budget.category.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase()
     && /^(?:0|[1-9]\d{0,11})\.\d{2}$/.test(budget.amount) && Number(budget.amount) > 0 && Number(budget.amount) <= LIMITS.maxMinor / 100

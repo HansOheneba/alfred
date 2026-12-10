@@ -9,8 +9,6 @@ import { Button, inputClass, sendJson } from "@/app/components/ui";
 import type { LedgerBankItem } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 
-// Mirrors OUT_CHOICES and IN_CHOICES in lib/bank/ingest.ts. That module uses
-// node:crypto, so it can't be imported into browser code.
 const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"];
 const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"];
 
@@ -105,7 +103,6 @@ function Item({ item, compact }: { item: LedgerBankItem; compact: boolean }) {
   );
 }
 
-/** Payments read from bank messages that Alfred couldn't place yet. Renders nothing when empty. */
 export function NeedsLabel({ items, compact = false, limit, totalCount = items.length }: { items: LedgerBankItem[]; compact?: boolean; limit?: number; totalCount?: number }) {
   if (items.length === 0) return null;
   const shown = limit ? items.slice(0, limit) : items;

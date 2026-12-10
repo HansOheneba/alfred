@@ -24,7 +24,6 @@ function CompleteAccountsClient({ defaultCurrency, initialPayload, initialError 
   const [loading,setLoading] = useState(false);
   const [recoveryRequired,setRecoveryRequired] = useState(false);
   const ownerId = payload?.state.ownerId ?? "";
-  // One owner-scoped resource outlives tab panels, without a cross-user cache.
   const subscriptions = useMemo(() => createSubscriptionsResource(ownerId, loadAccountSubscriptions, (action) => sendJson("/api/bills", "POST", action)), [ownerId]);
   async function retry() {
     setLoading(true); setError("");

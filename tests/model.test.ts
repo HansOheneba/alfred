@@ -68,7 +68,6 @@ describe("Claude client", () => {
     expect(system[0].cache_control).toEqual({ type: "ephemeral" });
     expect(system[1].cache_control).toBeUndefined();
     expect(system[2].cache_control).toEqual({ type: "ephemeral" });
-    // What changes from message to message stays out of the first, cached block.
     expect(system[0].text).toContain("Today is 2026-10-11");
     expect(system[0].text).not.toContain("Lunch");
     expect(system[1].text).toContain("Lunch");
@@ -215,7 +214,6 @@ describe("Claude client", () => {
     expect(retry.messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
     expect(retry.messages[1].content).toBe(words);
     expect(retry.messages[2].content).toContain("plain words");
-    // The fix-up comes from the app; the person never saw the first reply, so there's nothing to apologise for.
     expect(retry.messages[2].content).toContain("not the person");
     expect(retry.messages[2].content).toContain("don't apologise");
   });

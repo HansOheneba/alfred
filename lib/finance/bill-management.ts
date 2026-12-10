@@ -25,7 +25,6 @@ async function confirmation(ctx: BillContext, text: string, payload: BillManagem
   return saveConfirmation(ctx, text, payload);
 }
 
-/** Only reads that distinguish an unavailable database from an empty list may drive conversational changes. */
 export async function handleBillManagement(input: BillManagementAction, ctx: BillContext): Promise<Delivery> {
   const parsed = billManagementActionSchema.safeParse(input);
   if (!parsed.success) return { kind: "text", text: "Those bill details aren't valid. Check the name, amount, date, currency and repeat schedule." };
@@ -79,7 +78,6 @@ export async function handleBillManagement(input: BillManagementAction, ctx: Bil
   });
 }
 
-/** Applies the exact reviewed bill snapshot; the store rejects changes made after it was shown. */
 export async function executeBillManagement(input: BillManagementPending, ctx: BillContext): Promise<{ text: string }> {
   const parsed = billManagementPendingSchema.safeParse(input);
   if (!parsed.success || !ctx.bills?.applyConfirmed) return { text: "That bill confirmation is unavailable. Nothing was changed." };

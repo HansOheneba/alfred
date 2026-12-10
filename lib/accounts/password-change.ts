@@ -3,11 +3,6 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * Setting a password needs a recent sign-in: within the last 10 minutes, or a
- * fresh code from the person's own inbox. A borrowed or left-open session
- * alone can't set a password and so take over the account.
- */
 export const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CODE_TRIES = 5;
@@ -18,7 +13,6 @@ export function signedInRecently(signedInAtSeconds: number, now = Date.now()): b
 
 const hashCode = (ownerId: string, code: string) => createHash("sha256").update(`password:${ownerId}:${code}`).digest("hex");
 
-/** Saves a fresh code for the person's inbox, replacing any earlier one; returns the code to email. */
 export async function startPasswordCode(settings: SupabaseSettings, ownerId: string, now = Date.now()): Promise<string> {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await query(
@@ -34,11 +28,6 @@ export async function startPasswordCode(settings: SupabaseSettings, ownerId: str
 
 export type PasswordCodeCheck = "ok" | "wrong" | "expired";
 
-/**
- * Checks the inbox code. Every check counts as a try in the same statement that
- * reads the code, so guesses sent at once can't share one count. The code
- * stays until the password is saved; too many tries or too late ends it.
- */
 export async function checkPasswordCode(settings: SupabaseSettings, ownerId: string, code: string, now = Date.now()): Promise<PasswordCodeCheck> {
   const rows = await query<{ code_hash: string; attempts: number; expired: boolean }>(
     settings,
@@ -58,11 +47,6 @@ export async function checkPasswordCode(settings: SupabaseSettings, ownerId: str
   return expected.length === given.length && timingSafeEqual(expected, given) ? "ok" : "wrong";
 }
 
-/**
- * Writes the new password as the database owner, which the database lets
- * through, and uses up any inbox code in the same statement. Supabase checks
- * the stored bcrypt hash when the person signs in with it.
- */
 export const SAVE_PASSWORD_SQL = `with used as (delete from public.password_changes where owner_id = $1::uuid)
 update auth.users
 set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)),

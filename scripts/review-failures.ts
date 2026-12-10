@@ -6,19 +6,10 @@ import { getDatabaseSettings } from "@/lib/env";
 import { findIncidents, type Incident, type ReviewCorrection, type ReviewMessage, type ReviewPending, type ReviewTrace } from "@/lib/learning/review";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * Finds conversations from the last day that went wrong and writes a report
- * plus a draft eval case for each to evals/drafts/, which git ignores: the
- * drafts hold real messages and amounts, so they never go in the public repo.
- * A committed case is rewritten with fictional names and figures first.
- * Read-only: it only runs selects. Run: npm run review:failures
- *   REVIEW_HOURS=24  how far back to look
- */
 
 try {
   loadEnvFile();
 } catch {
-  // The scheduled session has .env; nothing else needs it.
 }
 
 const HOURS = Math.max(1, Number(process.env.REVIEW_HOURS ?? 24));
@@ -27,7 +18,6 @@ async function main(): Promise<void> {
   const settings = getDatabaseSettings();
   const now = new Date();
   const since = new Date(now.getTime() - HOURS * 3_600_000);
-  // A little earlier than the window, so each incident has the conversation that led up to it.
   const from = new Date(since.getTime() - 6 * 3_600_000).toISOString();
   const [messages, traces, corrections, pending, people] = await Promise.all([
     query<{ owner_id: string; role: "user" | "assistant"; body: string; intent: string | null; created_at: Date; bank: string | null }>(settings,
@@ -65,11 +55,6 @@ async function main(): Promise<void> {
   console.log(`Report and drafts: ${path.relative(process.cwd(), directory)}/`);
 }
 
-/**
- * The incident as an eval case to finish by hand: the books and conversation
- * as they were, with `final` left for whoever decides what Alfred should have
- * done. Real values: keep it in drafts until it's rewritten with fictional ones.
- */
 async function draftCase(settings: ReturnType<typeof getDatabaseSettings>, incident: Incident, number: number, person: string) {
   const at = incident.at;
   const payments = await query<{ id: string; direction: "in" | "out"; amount: string; counterparty: string; occurred_at: Date; source: string; status: string }>(settings,
@@ -97,7 +82,6 @@ async function draftCase(settings: ReturnType<typeof getDatabaseSettings>, incid
   };
 }
 
-/** Amounts said in the conversation, like "GH₵1,300.00" or "the 350", so the payments it's about come along. */
 function mentionedAmounts(incident: Incident): string[] {
   const found = incident.messages.flatMap((message) => message.body.match(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{2}|\b\d{3,6}\b/g) ?? []);
   return [...new Set(found.map((value) => Number(value.replace(/,/g, "")).toFixed(2)))].filter((value) => Number(value) > 0).slice(0, 12);

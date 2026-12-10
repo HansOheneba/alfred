@@ -40,7 +40,6 @@ async function Feedback({ searchParams }: Props) {
   const now = new Date();
   const selected = page.selected;
   const href = (next: { status?: FeedbackStatus; id?: string }) => tabHref(place, "feedback", { status: next.status ?? status, id: next.id });
-  // On a phone, an item asked for by id opens on its own screen; the list is its own screen too.
   const open = Boolean(params.id && selected);
   return (
     <TeamShell current="feedback" place={place} alone={open} lead={open ? <BackLink href={href({})} /> : undefined}>
@@ -81,7 +80,6 @@ async function Feedback({ searchParams }: Props) {
             {selected.screenshotUrls.length ? (
               <div className="team-shots">
                 {selected.screenshotUrls.map((url, index) => url
-                  // Signed links last five minutes and come from storage, so Next's image optimiser isn't used.
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <a key={index} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`Screenshot ${index + 1}`} width={120} height={240} /></a>
                   : <span key={index} role="img" aria-label={`Screenshot ${index + 1}`} />)}
@@ -90,7 +88,6 @@ async function Feedback({ searchParams }: Props) {
             <MarkButtons
               key={`${selected.id}:${selected.status}`} marks={marksFrom(selected.status)}
               mark={markFeedback.bind(null, place.source, selected.id)}
-              // After a mark the item moves to its new list; keep it open there.
               hrefs={{ seen: href({ status: "seen", id: selected.id }), done: href({ status: "done", id: selected.id }) }}
             />
             <div className="team-divider" />

@@ -168,7 +168,6 @@ function Notes({ title, items, danger = false }: { title: string; items: string[
   );
 }
 
-/** The optional transport is used only by the development-only synthetic preview. */
 export function PortabilitySection({ transport = browserTransport, sampleFile, showTitle = true, onViewData }: { transport?: PortabilityTransport; sampleFile?: File; showTitle?: boolean; onViewData?: () => void }) {
   const [busy, setBusy] = useState<"export" | "preview" | "confirm" | "undo" | "resume" | "pending" | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -251,7 +250,6 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
       setPreview(null);
       setNotice("");
     } catch (cause) {
-      // A failed confirmation may be a stale preview. Require another review before retrying.
       setPreview(null);
       setError(cause instanceof Error ? plainImportMessage(cause.message) : "The import could not be completed. Review the file again before retrying.");
     } finally {
@@ -298,7 +296,6 @@ export function PortabilitySection({ transport = browserTransport, sampleFile, s
 
   const stage = preview ? "review" : receipt ? "success" : "choose";
   const startAgain = () => { setPreview(null); setReceipt(null); setFile(null); setError(""); setNotice(""); };
-  // The button that started the work spins; what it is doing is said to screen readers only.
   const working = busy === "preview" ? "Checking your file…" : busy === "confirm" ? "Importing your data…" : busy === "undo" ? "Checking and undoing this import…" : busy === "export" ? "Preparing your download…" : busy === "resume" ? "Resuming investment reminders…" : "";
   const progress = working || notice;
 

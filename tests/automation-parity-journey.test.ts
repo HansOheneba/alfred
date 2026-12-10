@@ -24,8 +24,6 @@ import { drainOwnerNotifications, recoverPaymentNotifications } from "@/lib/noti
 import { createNotificationStore } from "@/lib/notifications/store";
 import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 
-// The database and push provider are the only substituted transports. No test
-// can contact a real project or deliver a real browser notification.
 const settings = { projectRef: "synthetic", host: "synthetic.invalid", user: "synthetic", database: "postgres", password: "" } as unknown as SupabaseSettings;
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const otherOwnerId = "00000000-0000-4000-8000-000000000002";
@@ -80,7 +78,6 @@ async function enableOwner(owner: string) {
   const store = createNotificationStore(settings);
   await store.update(owner, { paymentMentions: true, outgoingMentions: true, paymentPush: true });
   const id = await store.subscribe(owner, { ...subscription, endpoint: subscription.endpoint + "/" + owner });
-  // Model a connection and consent established before these fictional alerts.
   await db.query(`update notification_preferences set payment_mentions_since=$2,outgoing_mentions_since=$2,payment_push_since=$2 where owner_id=$1`,
     [owner, new Date(Date.now() - 60 * 60_000)]);
   await db.query("update push_subscriptions set created_at=$2 where id=$1", [id, new Date(Date.now() - 60 * 60_000)]);

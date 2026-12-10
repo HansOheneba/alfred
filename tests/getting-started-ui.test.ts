@@ -7,7 +7,6 @@ import { buildAccountingView } from "@/lib/finance/accounting/view";
 import { emptyAccountingState } from "@/lib/finance/accounting/types";
 import type { Ledger } from "@/lib/web/ledger";
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 

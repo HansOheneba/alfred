@@ -11,13 +11,11 @@ import { MemoryLearningLog } from "@/lib/learning/log";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
 
-// "spent 1o on lunch" was saved as 10.00 without a word: a guessed amount must be shown before it's saved.
 const NOW = new Date("2026-12-02T14:00:00.000Z");
 
 async function say(text: string, ...more: string[]) {
   const store = new MemoryFinanceStore();
   const owner = profile(42);
-  // The model isn't needed for a plain spend; when it is reached here, it can't read the message.
   const interpret = vi.fn(async () => { throw new AiError("invalid", "unreadable"); });
   const deps: StudioDeps = {
     settings: { ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,

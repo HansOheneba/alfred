@@ -87,7 +87,6 @@ export type SystemPromptInput = {
   preferredName?: string;
   communicationPreference?: "concise" | "detailed";
   toneNote?: string;
-  /** What they told Alfred during onboarding, as prompt lines. */
   setup?: string[];
   telegramUserId?: number | null;
   channel?: Channel;
@@ -95,27 +94,18 @@ export type SystemPromptInput = {
   categories?: CategoryRecord[];
   goals?: { name: string; currentAmount: string; targetAmount: string; currency: string }[];
   history?: { role: "user" | "assistant"; body: string }[];
-  /** Bank payments waiting for a label, numbered, and the one just asked about (0 for none). */
   waiting?: { lines: string[]; current: number } | null;
-  /** What the user has told Alfred about people, one "Name: note" per line. */
   people?: string[];
   about?: string[];
-  /** What's open in the conversation: what Alfred just asked, offered, or promised. */
   open?: string[];
   lookups?: { query: string; lines: string[] }[];
   lookupsLeft?: number;
 };
 
-/** The system prompt as one string, as the model reads it. */
 export function buildSystemPrompt(input: SystemPromptInput): string {
   return buildSystemPromptParts(input).join("\n");
 }
 
-/**
- * The system prompt in two parts. The first holds the instructions and what
- * changes at most daily for one person, so Claude can cache it across turns;
- * the second holds what changes from message to message.
- */
 export function buildSystemPromptParts(input: SystemPromptInput): [string, string] {
   const yesterday = addDays(input.today, -1);
   const recent =
@@ -264,7 +254,6 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
   return [lines.slice(0, split).join("\n"), lines.slice(split).join("\n")];
 }
 
-/** What Alfred knows about automated logging, and when it walks them through setting it up. Same for everyone, so it stays in the cached part. */
 const AUTOMATED_LOGGING = [
   "Automated logging: on iPhone, Alfred logs payment texts by itself. An iPhone Shortcut called Send to Alfred is linked to their account, and a Message automation on the word \"GHS\" runs it for each payment text, which Alfred logs as Money in, Money out or Between your accounts. It's iPhone only for now.",
   "set_up_texts walks them through setting it up right here in Chat, a step at a time with buttons: Add the shortcut, Link to my account, then turn on the automation. Use it when they ask how to set it up or turn it on, ask \"how do I do that?\" after Alfred told them about it, or say a payment or transfer didn't log or it's not logging. Never say you can't help with the setup.",
@@ -276,7 +265,6 @@ const NOTEBOOK_HEADING = "Your notebook on the user: what you've learnt about th
 const LABEL_SHAPE =
   '{"type":"label_payments","answers":[{"items":[1,2],"action":"category","category":"Food","description":"Office snacks","person":null},{"items":[3],"action":"lent","category":null,"description":null,"person":"Debby"}]}';
 
-/** The payments from bank texts that wait for the user to say what they were. */
 function waitingLines(waiting: { lines: string[]; current: number } | null | undefined): string[] {
   if (!waiting?.lines.length) return [];
   return [

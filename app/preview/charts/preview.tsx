@@ -6,7 +6,6 @@ import { buttonClassName } from "@/app/components/button-styles";
 import "@/app/dashboard/pinned-charts.css";
 import { chartSummary, type DrawnChart } from "@/lib/finance/charts";
 
-/** Each sample as it would sit in chat: the question, Alfred's line, and the chart. Taps are shown, never sent. */
 export function ChartsPreview({ samples }: { samples: { ask: string; chart: DrawnChart }[] }) {
   const [tapped, setTapped] = useState<string | null>(null);
   return (

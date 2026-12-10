@@ -11,10 +11,6 @@ import { Confirm } from "../confirm";
 type EmailAction = (email: string) => Promise<ActionResult>;
 export type WaitlistActionSet = { letIn: EmailAction; sendAgain: EmailAction; remind: EmailAction; takeBack: EmailAction; decline: EmailAction };
 
-/**
- * Decline and Let in for someone waiting. For someone invited without an account: Remind, with
- * Send again, Take back and Decline in the overflow menu. The actions come bound to the database the page shows.
- */
 export function WaitlistActions({ email, state, actions }: { email: string; state: "waiting" | "invited"; actions: WaitlistActionSet }) {
   const { letIn, sendAgain, remind, takeBack, decline } = actions;
   const [busy, start] = useTransition();
@@ -55,7 +51,6 @@ export function WaitlistActions({ email, state, actions }: { email: string; stat
   );
 }
 
-/** A joined person's menu: Delete account, asked once first. */
 export function JoinedActions({ email, deleteAccount }: { email: string; deleteAccount: EmailAction }) {
   const [asking, setAsking] = useState(false);
   const [busy, start] = useTransition();
@@ -78,7 +73,6 @@ export function JoinedActions({ email, deleteAccount }: { email: string; deleteA
   );
 }
 
-/** The "⋯" button and its short menu; closes on a pick, a click outside, or Escape. */
 function MoreMenu({ busy, items }: { busy: boolean; items: { label: string; onSelect: () => void }[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -108,7 +102,6 @@ function MoreMenu({ busy, items }: { busy: boolean; items: { label: string; onSe
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count} people`);
 
-/** "Decline everyone" and "Let everyone in" above the waiting list, each asking once with the count. */
 export function EveryoneActions({ count, letInMany, declineMany }: {
   count: number;
   letInMany: () => Promise<ActionResult>;

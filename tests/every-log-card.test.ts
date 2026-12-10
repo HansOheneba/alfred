@@ -14,8 +14,6 @@ import { MemoryLearningLog } from "@/lib/learning/log";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
 
-// Production QA: "sometimes I get the card, sometimes I don't". Every spend and every income gets a
-// Confirm / Cancel card, the same way every time, and nothing is saved until Confirm.
 const START = Date.parse("2026-12-03T14:00:00.000Z");
 const SORRY = "Sorry, I didn't catch that. Try something like 'lunch 25' or 'received 100'.";
 
@@ -24,7 +22,6 @@ const spend = (description: string, amount: string, category: string): Interpret
   transactions: [{ transaction_type: "expense", amount, currency: "GHS", category, description, date: null, payment_method: null, notes: null }],
 } as InterpretedAction);
 
-/** The model reads what the rules leave to it the way production QA saw: an amount in words, a name with digits in it. */
 async function readsAs(request: InterpretRequest): Promise<InterpretedAction> {
   if (/^tea twenty$/i.test(request.text)) return spend("Tea", "20.00", "Food");
   if (/^QA r16 taxi 18$/i.test(request.text)) return spend("QA r16 taxi", "18.00", "Transport");
@@ -143,7 +140,6 @@ describe("a new log while a card is open asks about the open one first", () => {
     expect(ask.text).toMatch(/^Before I log Bun GH₵30\.00: the Tea GH₵20\.00 card is still open\. Save it or drop it\?$/);
     expect(cardAnswers(ask.text)).toEqual({ confirm: "Save it", cancel: "Drop it" });
     expect(await saved()).toEqual([]);
-    // After a reload only the question has live buttons; the tea card reads as closed.
     const open = await reload();
     expect(open.get("turn-0001")).toBeNull();
     expect(open.get("turn-0002")).toBe(ask.actionId);

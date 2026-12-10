@@ -6,24 +6,17 @@ import type { StudioSettings, UserProfile } from "@/lib/config";
 import { createSupabaseLoanStore, findPerson, loanBalances } from "@/lib/finance/loans";
 import { bankTextsOn } from "@/lib/bank/switch";
 
-/** One payment waiting for a label, as the review page shows it. */
 export type ReviewItem = {
   id: string;
   direction: "in" | "out";
   amount: string;
   currency: string;
   occurredAt: string;
-  /** Who it was to or from, as a person would say it. */
   who: string;
-  /** Groups payments to the same payee; empty when the text names no one. */
   payeeKey: string;
-  /** A named person can be lent to; a network transfer doesn't say who received it. */
   payee: "person" | "channel" | "card";
-  /** The sender's note from the text's reference, like "WiFi". */
   purpose: string;
-  /** What the sender still owes, when money comes in from someone who borrowed. */
   owed: string | null;
-  /** What the person still owes the recipient, when money goes to someone they borrowed from. */
   owe: string | null;
 };
 

@@ -11,15 +11,9 @@ export type InsightInput = {
   today: string;
   transactions: TransactionRecord[];
   budgets: BudgetRecord[];
-  /** Their timezone, for the day each budget was made. */
   timeZone?: string;
 };
 
-/**
- * Plain-language findings for one period, worked out from stored records.
- * Every figure here is computed by the server, so the voice layer may reword
- * these lines but never needs to do arithmetic.
- */
 export function buildInsights(input: InsightInput): string[] {
   const { userId, currency, range, today } = input;
   const own = input.transactions.filter((item) => item.currency === currency);
@@ -27,7 +21,6 @@ export function buildInsights(input: InsightInput): string[] {
   const income = inRange(own, { userId, range, type: "income" });
   const money = (minor: number) => formatMinor(minor, currency);
   const lines: string[] = [];
-  // Money put aside is never spending, but it's still worth saying, even in a month with no spending.
   const saved = sum(inRange(own, { userId, range, type: "spending", category: "Savings" }));
   const invested = sum(inRange(own, { userId, range, type: "spending", category: "Investment" }));
   const putAside = [...(saved > 0 ? [`Put into savings: ${money(saved)}.`] : []), ...(invested > 0 ? [`Invested: ${money(invested)}.`] : [])];
@@ -53,7 +46,6 @@ export function buildInsights(input: InsightInput): string[] {
   const top = categories.slice(0, 3).map((item) => `${item.category} ${money(item.minor)} (${percent(item.minor, spent)})`);
   if (top.length > 0) lines.push(`Where the money went: ${top.join(", ")}.`);
 
-  // Fees are counted once as a total; listing each kind of fee as a "repeat" is noise.
   const repeats = repeatedSpends(expenses.filter((item) => item.category !== "Fees")).slice(0, 2);
   repeats.forEach((item) => lines.push(`Repeated spend: ${item.description} ${item.count} times, ${money(item.minor)} in total.`));
   const fees = expenses.filter((item) => item.category === "Fees");
@@ -65,7 +57,6 @@ export function buildInsights(input: InsightInput): string[] {
   const elapsedEnd = today < range.end ? today : range.end;
   if (elapsedEnd >= range.start) {
     const days = inclusiveDays({ start: range.start, end: elapsedEnd });
-    // Estimates are rounded to whole units so they don't read as exact figures.
     const daily = Math.round(spent / days / 100) * 100;
     lines.push(`Average spend per day so far: ${money(daily)}.`);
     const remaining = inclusiveDays(range) - days;
@@ -115,10 +106,6 @@ export function buildInsights(input: InsightInput): string[] {
   return lines;
 }
 
-/**
- * One or two practical ideas from the period's own figures, worked out here so
- * a reply always has advice in it, even when it isn't reworded.
- */
 function ideas(input: {
   expenses: TransactionRecord[];
   categories: { category: string; minor: number }[];
@@ -187,10 +174,6 @@ function biggestCategoryShift(current: TransactionRecord[], previous: Transactio
   return best && best.now !== best.before ? best : null;
 }
 
-/**
- * The earlier stretch to compare against. A calendar month is compared with
- * the month before; one still in progress only with the same days of it.
- */
 function comparableRange(range: DateRange, today: string): DateRange {
   const fullMonth = range.start.endsWith("-01") && range.end === endOfMonth(range.start);
   if (!fullMonth) return shiftRangeBack(range);

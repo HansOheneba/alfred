@@ -10,8 +10,6 @@ type PreferencesRow = { message_push: boolean; message_preview: boolean; message
 const preferences = (row?: PreferencesRow): MessageNotificationPreferences => ({ messagePush: row?.message_push === true, messagePreview: row?.message_preview === true, messagePushSince: row?.message_push_since ? new Date(row.message_push_since).toISOString() : null });
 const zeroId = "00000000-0000-0000-0000-000000000000";
 
-/** Existing payment work owns matching bank alerts. Never send two notifications
- * for the same source merely because it also produced a durable Chat message. */
 const coveredByPayment = `exists(select 1 from public.bank_notice_receipts br
   join public.bank_messages b on b.owner_id=br.owner_id and b.id=br.bank_message_id
   left join public.notification_preferences pp on pp.owner_id=b.owner_id
@@ -39,7 +37,6 @@ const sourceReady = `((coalesce(m.intent,'') not in ('automation:incoming-paymen
       bank_source.created_at>=coalesce(card_policy.card_activity_push_since,p.message_push_since)
       and bank_source.occurred_at>=coalesce(card_policy.card_activity_push_since,p.message_push_since)))
     and exists(select 1 from public.alfred_bank_notice_readiness(m.owner_id,bank_source.id,$2::timestamptz) n where n.state='ready')))`;
-// The Sunday letter brings its own one push, so it never gets a second as a new message.
 const eligible = `p.message_push and p.message_push_since is not null and d.preference_epoch=p.preference_epoch
   and m.role='assistant' and length(btrim(m.body))>0 and coalesce(m.intent,'') not like 'weekly:%' and coalesce(m.intent,'') not like 'announcement:%' and m.created_at>=p.message_push_since and m.created_at>=s.created_at
   and m.created_at<=$2::timestamptz+interval '5 minutes' and (s.expires_at is null or s.expires_at>$2::timestamptz)
@@ -186,8 +183,6 @@ export type MessageSender = (subscription: PushSubscriptionRecord, config: PushC
 export type MessageDeliveryOptions = { store?: MessageNotificationStore; send?: MessageSender; now?: Date; configuration?: PushConfiguration | null; deliveryEnabled?: boolean; recoveryReady?: boolean; clock?: () => number; timeBudgetMs?: number };
 export type MessageDeliverySummary = { available: boolean; enabled: boolean; recoveryReady: boolean; queued: number; attempted: number; accepted: number; deferred: number; canceled: number; unconfirmed: number; rejected: number };
 
-/** No arbitrary message body enters the queue. Source, read state and latest
- * preview consent are reloaded immediately before the provider call. */
 export async function recoverOwnerMessageNotifications(settings: SupabaseSettings, ownerId: string, now = new Date(), options: MessageDeliveryOptions = {}): Promise<MessageDeliverySummary> {
   const store = options.store ?? createMessageNotificationStore(settings), clock = options.clock ?? Date.now;
   const deadline = clock() + Math.min(20_000, Math.max(0, options.timeBudgetMs ?? 20_000));
@@ -204,7 +199,6 @@ export async function recoverOwnerMessageNotifications(settings: SupabaseSetting
     let consent: Awaited<ReturnType<MessageNotificationStore["consent"]>>;
     try { consent = await store.consent(ownerId, claim.id, now); }
     catch {
-      // No provider call has begun. A failed preparation read can be retried safely.
       await store.finish(ownerId, claim.id, { status: claim.attempts < 3 ? "queued" : "rejected", reason: "message-preparation-unavailable", ...(claim.attempts < 3 ? { nextAttempt: new Date(now.getTime() + 60_000 * claim.attempts) } : {}) });
       if (claim.attempts < 3) result.deferred++; else result.rejected++;
       continue;
@@ -234,7 +228,6 @@ export async function recoverOwnerMessageNotifications(settings: SupabaseSetting
   return result;
 }
 
-/** Called by the existing authenticated scheduler, not by a browser poll. */
 export async function dispatchMessageNotifications(settings: SupabaseSettings, now = new Date(), options: MessageDeliveryOptions = {}): Promise<{ available: boolean; owners: number; queued: number; attempted: number }> {
   const store = options.store ?? createMessageNotificationStore(settings);
   if (!await store.available()) return { available: false, owners: 0, queued: 0, attempted: 0 };
@@ -250,7 +243,6 @@ export async function dispatchMessageNotifications(settings: SupabaseSettings, n
   return { available: true, owners, queued, attempted };
 }
 
-/** Eager best-effort delivery after a durable reply; the scheduler repairs gaps. */
 export function deliverOwnerMessageNotifications(settings: SupabaseSettings, ownerId: string, options: MessageDeliveryOptions = {}): Promise<MessageDeliverySummary> {
   return recoverOwnerMessageNotifications(settings, ownerId, options.now ?? new Date(), options);
 }

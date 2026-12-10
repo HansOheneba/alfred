@@ -12,7 +12,6 @@ export type Cat = "groceries" | "transport" | "eating" | "rent" | "utilities" | 
 export const tile = (c: Cat) => ({ "--fg": `var(--cat-${c})`, "--bgc": `var(--cat-${c}-bg)` }) as CSSProperties;
 
 export function Icon({ name, className = "i" }: { name: IconName; className?: string }) {
-  // The markup is our own static icon set, never anything people typed.
   return <svg className={className} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
 
@@ -20,9 +19,8 @@ export const iconMarkup = (name: IconName) => `<svg class="i" viewBox="0 0 256 2
 
 export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, reducedMotion() ? Math.min(ms, 60) : ms));
-const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not every browser allows it */ } };
+const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch {} };
 
-/** Fades a widget out, then hands its answer back. */
 function useLeave<T>(onDone: (value: T) => void) {
   const [phase, setPhase] = useState<"" | "picked" | "gone">("");
   const leave = async (value: T, pause = 0) => {
@@ -47,7 +45,6 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
       setPicked((list) => (list.includes(item.value) ? list.filter((v) => v !== item.value) : [...list, item.value]));
       return;
     }
-    // One answer: tapping it is the answer, as in the design.
     setPicked([item.value]);
     void leave([item], 380);
   };
@@ -74,10 +71,6 @@ export function Choices<V extends string>({ items, multi = false, onDone }: { it
 
 export type CurrencyAnswer = { code: string; label: string };
 
-/**
- * "First, which money do you use day to day?" ("Onboarding v2 / 0b Currency"). Offers the
- * currencies used where the person is first, their own picked; any other is a search away.
- */
 export function CurrencyPicker({ nearby = DEFAULT_CURRENCIES, onDone }: { nearby?: readonly string[]; onDone: (answer: CurrencyAnswer) => void }) {
   const [picked, setPicked] = useState(nearby[0]);
   const [searching, setSearching] = useState(false);
@@ -85,7 +78,6 @@ export function CurrencyPicker({ nearby = DEFAULT_CURRENCIES, onDone }: { nearby
   const { phase, leave } = useLeave(onDone);
   const locked = phase !== "";
   const foot = useRef<HTMLDivElement>(null);
-  // A pick from search swaps the list back, so bring Continue into view.
   const choose = (code: string) => {
     const fromSearch = searching;
     setPicked(code); setSearching(false); setFind("");
@@ -148,7 +140,6 @@ export function IncomePicker({ currency, onLook, onDone }: { currency: string; o
   const input = useRef<HTMLInputElement>(null);
   const wallet = useRef<HTMLDivElement>(null);
 
-  // Restarts the bump each time the wallet gets fuller.
   useEffect(() => {
     const el = wallet.current;
     if (!el || !bump) return;
@@ -157,7 +148,6 @@ export function IncomePicker({ currency, onLook, onDone }: { currency: string; o
     el.classList.add("bump");
   }, [bump]);
 
-  // Starts empty and fills to the middle, so the wallet visibly grows on arrival.
   useEffect(() => {
     const timer = window.setTimeout(() => { setValue(2); setBump((n) => n + 1); }, 250);
     return () => window.clearTimeout(timer);
@@ -258,7 +248,6 @@ export function BudgetPicker({ onDone }: { onDone: (picks: BudgetPick[]) => void
   );
 }
 
-/** "What should Alfred call you?": one field, filled in from Google when they signed up with it, and a way to skip. */
 export function NamePicker({ initial, onDone }: { initial: string; onDone: (name: string) => void }) {
   const [name, setName] = useState(initial);
   const [gone, setGone] = useState(false);

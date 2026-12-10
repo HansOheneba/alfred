@@ -1,5 +1,3 @@
-// Every text the iPhone automation picks up waits for the person's reason;
-// what's still waiting at their midnight is logged as Alfred's best guess.
 import { describe, expect, it } from "vitest";
 
 import { logOvernight } from "@/lib/bank/holds";
@@ -22,7 +20,6 @@ function setup(timezone = "Africa/Accra") {
   const deps: IngestDeps = { bank, ledger, now: new Date("2026-10-25T10:00:00.000Z"), createId: () => `7a1b2c3d-1111-4111-8111-${String(++sequence).padStart(12, "0")}` };
   bank.now = () => deps.now;
   const owner = profile(42, { timezone });
-  /** A text arriving from the automation at a given time. */
   const arrive = async (text: string, at: string) => {
     deps.now = new Date(at);
     return (await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: deps.now })).outcomes[0];
@@ -60,7 +57,6 @@ describe("Between my accounts", () => {
     const next = await arrive(TO_RUKAYA("90806991211", "12.00"), "2026-10-25T11:00:00.000Z");
     expect(next).toMatchObject({ outcome: "transfer", message: { status: "transfer", kind: "transfer_own" } });
     expect(await active()).toEqual([["Fees", "0.38"], ["Fees", "0.38"]]);
-    // Undo forgets the payee again.
     if (!done.ok) throw new Error("label failed");
     await undoLabels(deps, owner, done.changes);
     expect(bank.rules.size).toBe(0);
@@ -114,7 +110,6 @@ describe("at midnight in the person's own time zone", () => {
   });
 
   it("waits for the person's midnight, not the server's", async () => {
-    // Auckland is 13 hours ahead in October: 10:30 UTC on the 25th is 23:30 there, and 11:30 UTC is past its midnight.
     const { deps, owner, arrive, active } = setup("Pacific/Auckland");
     await arrive(FROM_KOFI("92300000041"), "2026-10-25T10:30:00.000Z");
     deps.now = new Date("2026-10-25T10:59:00.000Z");

@@ -12,7 +12,6 @@ import { MemoryLearningLog } from "@/lib/learning/log";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
 
-// "spent twenty on lunch" used to get "I couldn't read that reliably": the amount was in words.
 const NOW = new Date("2026-12-02T14:00:00.000Z");
 
 const unreadable = (): InterpretedAction => { throw new AiError("invalid", "unreadable"); };
@@ -25,7 +24,6 @@ const spend = (amount: string, currency = "GHS"): () => InterpretedAction => () 
 async function say(text: string, model: () => InterpretedAction = unreadable) {
   const store = new MemoryFinanceStore();
   const owner = profile(42);
-  // The model isn't needed for a plain spend; unless a test says otherwise, it can't read the message.
   const interpret = vi.fn(async () => model());
   const deps: StudioDeps = {
     settings: { ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
@@ -87,7 +85,6 @@ describe("amounts written in words", () => {
     expect(result.text).toMatch(/Spent GH₵\d+ on lunch/);
   });
 
-  // "Two cedis fifty" is 2.50: the words are left for the model rather than saved as 2.00 by rule.
   it.each([
     ["spent two cedis fifty on water", "2.50"],
     ["paid five cedis fifty for transport", "5.50"],

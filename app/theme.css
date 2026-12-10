@@ -1,59 +1,42 @@
-/*
- * Alfred's design tokens: the one file to edit to change how Alfred looks.
- *
- * Light is the default. [data-theme="dark"] on <html> switches to dark.
- * The team's back office has its own choice, set on its root (.team) only.
- * Every colour in the app comes from these variables through the Tailwind
- * names in the @theme block below (bg-surface, text-accent, text-income…),
- * so a change here reaches every screen.
- */
 
 :root, .team[data-theme="light"] {
-  /* Motion: ease-out for entrances and responses, ease-in-out for things already on screen moving. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 150ms; /* press, hover */
-  --dur-base: 200ms; /* popovers, dialogs, content arriving */
-  --dur-slow: 280ms; /* sheets */
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
 
-  /* Surfaces */
-  --bg: #ffffff; /* page: same white as panels, which are outlined instead */
-  --surface: #ffffff; /* cards, dock, dialogs */
-  --surface-2: #f4f3f8; /* hovers, inputs, quiet fills */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f3f8;
   --line: #e8e4ef;
   --line-strong: #d6d0e0;
 
-  /* Text */
   --ink: #1d1c27;
   --muted: #736d7d;
   --faint: #9a94a4;
 
-  /* Action colour: buttons, links, the active tab */
-  --accent: #6941c6; /* purple, 6.6:1 on white */
+  --accent: #6941c6;
   --accent-strong: #5b35b5;
-  --accent-ink: #ffffff; /* text on an accent fill */
+  --accent-ink: #ffffff;
   --accent-soft: #f3effd;
 
-  /* Brand colour: the same purple as the accent */
   --brand: #6941c6;
   --brand-soft: #f3effd;
 
-  /* Money: green for money in and good states, red for money out, blue for moves between their own accounts */
-  --income: #286d59; /* money in */
+  --income: #286d59;
   --income-soft: #e9f3ef;
-  --outgoing: #b3261e; /* money out */
+  --outgoing: #b3261e;
   --outgoing-soft: #f9ecea;
-  --transfer: #2b5fb8; /* between their own accounts */
-  --income-tint: #d9ede3; --outgoing-tint: #f7dcd8; /* icon circles behind In and Out */
+  --transfer: #2b5fb8;
+  --income-tint: #d9ede3; --outgoing-tint: #f7dcd8;
 
-  /* Feedback: over budget is a true red */
-  --danger: #c8231a; /* 5.7:1 on white */
+  --danger: #c8231a;
   --danger-soft: #fdecea;
-  --pending: #b54708; /* orange: not settled yet, 5.6:1 on its soft fill */
+  --pending: #b54708;
   --pending-soft: #fff1e3;
   --success: #286d59;
 
-  /* Category tiles: a strong colour on a soft fill */
   --cat-groceries: #d2621b; --cat-groceries-bg: #fff0e3;
   --cat-transport: #2f6bcb; --cat-transport-bg: #e7f0fd;
   --cat-eating: #c2416f; --cat-eating-bg: #fdebf1;
@@ -64,7 +47,6 @@
   --cat-invest: #7254ca; --cat-invest-bg: #efeafc;
   --cat-other: #6e6878; --cat-other-bg: #f1f0f4;
 
-  /* Deep purple panels (Home's money card, lock-screen previews) */
   --hero: #4b2a9e;
   --hero-ink: #ffffff;
   --hero-muted: #d9ccff;
@@ -75,7 +57,6 @@
 }
 
 :root[data-theme="dark"], .team[data-theme="dark"] {
-  /* Warm neutral layers; colour stays in actions and money. */
   --bg: #30302e;
   --surface: #30302e;
   --surface-2: #3a3a37;
@@ -87,7 +68,7 @@
   --muted: #b5b3ab;
   --faint: #878580;
 
-  --accent: #b9a6f5; /* 6.2:1 on the dark surface */
+  --accent: #b9a6f5;
   --accent-strong: #d0c3fa;
   --accent-ink: #1a1530;
   --accent-soft: #251d3d;
@@ -150,7 +131,6 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
-  /* The phone's own typeface: San Francisco on Apple devices, Segoe on Windows, Roboto on Android. */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-display: var(--font-sans);
 }

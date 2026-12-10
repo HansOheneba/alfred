@@ -13,8 +13,6 @@ import { readAccountingDisplayCached } from "./display-cache";
 
 export type AccountingResult={state:AccountingState;availability:"ready"|"migration-required";sourceVersion:string|null;rawTransactions:TransactionRecord[];bankMessages?:BankMessage[];transferWindow?:BankTransferWindow;transferProviders?:ImportedTransferProviders};
 const FULL_STATE_SQL="select state from public.accounting_states where owner_id=$1::uuid";
-// Match browserAccountingState before the JSON crosses the database connection.
-// jsonb_set preserves current data and unknown top-level fields; ordinality keeps Undo metadata ordered.
 const READ_MODEL_SQL=`select jsonb_set(state, '{audit}', coalesce((
   select jsonb_agg(entry || jsonb_build_object('before',
     '{"accounts":[],"movements":[],"snapshots":[],"transfers":[],"settlements":[]}'::jsonb) order by position)
@@ -25,17 +23,14 @@ async function sourceVersion(settings:SupabaseSettings,ownerId:string) {
   return rows[0].version;
 }
 
-/** Does not initialize or migrate tables. Legacy ledgers remain usable before the additive migration. */
 export async function loadAccountingState(settings:SupabaseSettings,ownerId:string,providedRaw?:TransactionRecord[],transferPivotIds?:string[],includeImportedProviderFacts=true):Promise<AccountingResult> {
   return loadAccounting(settings,ownerId,providedRaw,transferPivotIds,includeImportedProviderFacts,FULL_STATE_SQL);
 }
 
-/** Cached display/reporting reads only. Commands read uncached sources; exports retain complete audit history. */
 export async function loadAccountingReadModel(settings:SupabaseSettings,ownerId:string):Promise<AccountingResult> {
   return readAccountingDisplayCached(settings,ownerId,() => loadAccountingProjectionSource(settings,ownerId));
 }
 
-/** Worker input only: capture publication baseline BEFORE this complete uncached source read. */
 export async function loadAccountingProjectionSource(settings:SupabaseSettings,ownerId:string):Promise<AccountingResult> {
   return loadAccounting(settings,ownerId,undefined,undefined,true,READ_MODEL_SQL);
 }
@@ -46,7 +41,6 @@ async function loadAccounting(settings:SupabaseSettings,ownerId:string,providedR
   const versionBefore=availability==="ready" ? await sourceVersion(settings,ownerId) : null;
   const [saved,raw,messages,imported,rules,transferWindow]=await Promise.all([
     availability==="ready" ? query<{state:AccountingState}>(settings,stateSql,[ownerId]) : Promise.resolve([]),
-    // For a source-coherent accounting read, fetch fresh rows inside the two version observations.
     availability==="ready" || !providedRaw ? listRawTransactions(settings,ownerId) : Promise.resolve(providedRaw),
     listAccountingBankMessages(settings,ownerId),
     ready[0]?.portability_ready ? query<{movement:CashMovement}>(settings,"select movement from public.imported_finance_sources where owner_id=$1::uuid order by movement_id",[ownerId]) : Promise.resolve([]),
@@ -59,8 +53,6 @@ async function loadAccounting(settings:SupabaseSettings,ownerId:string,providedR
   const versionAfter=availability==="ready" ? await sourceVersion(settings,ownerId) : null;
   if (versionBefore!==versionAfter) throw new AccountingError("Source records changed while loading. Refresh and try again.","stale");
   const fresh=[...sourceMovements(ownerId,raw,messages),...imported.map((row) => row.movement)];
-  // Bind explicit account identities before hydration so authoritative balance snapshots
-  // are generated normally. Reapply categories after hydration so manual overrides win.
   const bound=applyAccountRules({...base,movements:fresh},rules.state);
   const hydrated=hydrateAccountingSources(base,bound.movements);
   return {state:applyAccountRules(hydrated,rules.state),availability,sourceVersion:versionAfter,rawTransactions:raw,bankMessages:messages,...(transferWindow ? {transferWindow} : {}),...(transferProviders ? {transferProviders} : {})};
@@ -69,10 +61,8 @@ async function loadAccounting(settings:SupabaseSettings,ownerId:string,providedR
 export async function saveAccountingAction(settings:SupabaseSettings,ownerId:string,action:AccountingAction):Promise<AccountingResult> {
   const compact = (await query<{ready:boolean}>(settings,
     "select to_regprocedure('public.alfred_write_accounting_state_compact(uuid,bigint,text,text,text,jsonb)') is not null and to_regprocedure('public.alfred_compact_accounting_schema_20261105_v1()') is not null as ready"))[0]?.ready === true;
-  // This is an uncached authoritative source read. A display generation is never a mutation base.
   const current=compact ? await loadAccounting(settings,ownerId,undefined,undefined,true,READ_MODEL_SQL) : await loadAccountingState(settings,ownerId);
   if (current.availability!=="ready") return current;
-  // A durable event log, beyond the bounded in-memory undo history, enforces permanent request IDs.
   const prior=await query<{action_fingerprint:string}>(settings,"select action_fingerprint from public.accounting_events where owner_id=$1::uuid and request_id=$2",[ownerId,action.requestId]);
   const fingerprint=actionFingerprint(action);
   if (prior[0]) {
@@ -84,10 +74,6 @@ export async function saveAccountingAction(settings:SupabaseSettings,ownerId:str
     const target = accountingUndoTarget(current.state), index = current.state.audit.indexOf(target);
     const { before: _omitted, ...metadata } = target;
     void _omitted;
-    // Undo copies live in public.accounting_undo once that migration is in; before
-    // it, they are still inside the saved record. The record only keeps an empty
-    // copy in place of a kept one when the accounting really was empty then, as
-    // before the very first change, so that empty copy is the one to restore.
     const apart = (await query<{ready:boolean}>(settings,"select to_regclass('public.accounting_undo') is not null as ready"))[0]?.ready === true;
     const [history] = await query<{before:import("./types").AccountingData|null}>(settings,
       apart
