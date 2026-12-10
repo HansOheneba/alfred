@@ -32,6 +32,7 @@ type OverviewStore = {
   ensure: () => void;
   refresh: () => Promise<void>;
   markStale: () => void;
+  changed: () => Promise<void>;
 };
 
 const OverviewContext = createContext<OverviewStore | null>(null);
@@ -65,7 +66,12 @@ export function OverviewProvider({ children }: { children: ReactNode }) {
   const markStale = useCallback(() => {
     stale.current = true;
   }, []);
-  const store = useMemo<OverviewStore>(() => ({ load, ensure, refresh, markStale }), [load, ensure, refresh, markStale]);
+  // A read already running may have started before the change, so the fresh read waits for it.
+  const changed = useCallback(async () => {
+    await running.current;
+    await read(false);
+  }, [read]);
+  const store = useMemo<OverviewStore>(() => ({ load, ensure, refresh, markStale, changed }), [load, ensure, refresh, markStale, changed]);
 
   return <OverviewContext.Provider value={store}>{children}</OverviewContext.Provider>;
 }
@@ -76,7 +82,7 @@ function useOverviewStore(): OverviewStore {
   return store;
 }
 
-export function useOverview(): Omit<OverviewStore, 'ensure' | 'markStale'> {
+export function useOverview(): Pick<OverviewStore, 'load' | 'refresh'> {
   const { load, ensure, refresh } = useOverviewStore();
   useFocusEffect(
     useCallback(() => {
@@ -88,4 +94,9 @@ export function useOverview(): Omit<OverviewStore, 'ensure' | 'markStale'> {
 
 export function useMarkOverviewStale(): () => void {
   return useOverviewStore().markStale;
+}
+
+/** After the app saves a change: reads the overview again, so every tab shows it. */
+export function useOverviewChanged(): () => Promise<void> {
+  return useOverviewStore().changed;
 }
