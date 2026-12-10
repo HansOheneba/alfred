@@ -29,15 +29,30 @@ export async function createSupabaseServerClient() {
   });
 }
 
+/**
+ * The access token the iPhone app sends as `Authorization: Bearer <token>`.
+ * The app keeps its Supabase session on the phone and has no cookies.
+ */
+export function bearerToken(header: string | null): string | null {
+  const match = header?.match(/^Bearer\s+(\S+)\s*$/i);
+  return match ? match[1] : null;
+}
+
 export async function getAuthUser() {
   // Supabase compares the session expiry to Date.now(). Cache Components blocks
   // that read outside the dynamic stage, including during the runtime prerender.
   await io();
   const supabase = await createSupabaseServerClient();
   if (!supabase) return null;
+  // A request with an Authorization header is judged by that token alone, never
+  // by a cookie that happens to come with it. An expired token is refused here
+  // and the app refreshes its session.
+  const authorization = (await headers()).get("authorization");
+  const token = authorization === null ? null : bearerToken(authorization);
+  if (authorization !== null && !token) return null;
   // The project signs sessions with an asymmetric key, so getClaims verifies the
   // JWT locally instead of asking Supabase Auth on every render (an extra round trip).
-  const { data } = await supabase.auth.getClaims();
+  const { data } = token ? await supabase.auth.getClaims(token) : await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
   const metadata = claims.user_metadata as { has_password?: unknown } | undefined;
