@@ -1,10 +1,12 @@
 import { cacheLife } from "next/cache";
+import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
 /**
  * The bot's @username for "Open on Telegram" links, or null when unknown.
  * The token stays on the server; only the username is returned.
  */
 export async function telegramBotUsername(): Promise<string | null> {
+  if (telegramDisconnected()) return null;
   const configured = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
   if (configured) return configured;
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();

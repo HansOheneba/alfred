@@ -1,4 +1,5 @@
 import { MAX_IMAGE_BYTES } from "@/lib/ocr/read-image";
+import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
 export type TelegramPhoto = { file_id: string; file_size?: number; width?: number };
 
@@ -11,6 +12,7 @@ export function pickPhoto(sizes: TelegramPhoto[] | undefined): TelegramPhoto | n
 
 /** Downloads a file a user sent the bot. The token stays on the server. */
 export async function downloadTelegramFile(token: string, fileId: string, fetchImpl: typeof fetch = fetch): Promise<Buffer> {
+  if (telegramDisconnected()) throw new Error("Alfred is disconnected from Telegram.");
   const meta = await fetchImpl(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`, {
     signal: AbortSignal.timeout(15_000),
   });
