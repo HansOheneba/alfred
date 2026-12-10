@@ -61,6 +61,14 @@ export function brief(minor: number, currency: string): string {
 /** Whole units in a tight spot: "9,800" below a million, "25.8M" from there. */
 export const wholeBrief = (minor: number) => (Math.abs(minor) < 100_000_000 ? whole(minor) : compact(minor));
 
+/** A big figure with its pennies apart, "1,480" and ".00"; whole from a million, "1.2B" from a billion, as the web's HalfFigure. */
+export function figure(minor: number): { number: string; cents: string } {
+  if (Math.abs(minor) >= 100_000_000_000) return { number: compact(minor), cents: '' };
+  if (Math.abs(minor) >= 100_000_000) return { number: whole(minor), cents: '' };
+  const shown = plain(minor);
+  return { number: shown.slice(0, -3), cents: shown.slice(-3) };
+}
+
 /** How much of a budget is used, "45%", topping out at "999%+" so a card can always hold it. */
 export function usedShare(spentMinor: number, budgetMinor: number): string {
   const share = budgetMinor > 0 ? Math.round((spentMinor / budgetMinor) * 100) : 100;

@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { HalfFigure } from "@/app/components/glow-card";
 import * as web from "@/app/components/money-format";
 
 import * as app from "../apps/mobile/src/lib/money";
@@ -20,6 +23,12 @@ describe("the app's money formats", () => {
     expect(app.brief(minor, "GHS")).toBe(web.brief(minor, "GHS"));
     expect(app.wholeBrief(minor)).toBe(web.wholeBrief(minor));
     expect(app.signed("+", app.money(minor, "GHS"))).toBe(web.signed("+", web.money(minor, "GHS")));
+  });
+
+  it.each(AMOUNTS)("sets %i as a big figure the way the web's Came in and Went out do", (minor) => {
+    const shown = app.figure(minor);
+    const webText = renderToStaticMarkup(createElement(HalfFigure, { minor, currency: "GHS" })).replace(/<[^>]+>/g, "");
+    expect(`GHS${shown.number}${shown.cents}`).toBe(webText);
   });
 
   it("matches the web across a long run of amounts", () => {
