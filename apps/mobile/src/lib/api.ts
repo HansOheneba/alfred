@@ -1,12 +1,15 @@
+import { fetch } from 'expo/fetch';
+
 import { API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
 
 /**
  * Calls Alfred's API as the signed-in person: their access token goes in the
  * Authorization header (the web app uses a cookie instead). getSession refreshes
- * an expired token first.
+ * an expired token first. Expo's fetch, unlike React Native's, can read a
+ * response as it streams, which chat needs for its live steps.
  */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
   const { data } = await supabase.auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set('authorization', `Bearer ${data.session.access_token}`);
