@@ -14,7 +14,7 @@ import { accountsAreaOn } from "@/lib/web/accounts-area";
 
 export function StatsPanel(props: { context: ChatContext; ledger?: never } | { ledger: Ledger; context?: never }) {
   const context = props.context ?? buildChatContext(props.ledger!);
-  const fillId = `alfred-panel-fill-${useId().replace(/:/g, "")}`;
+  const fillId = `alfred-panel-fill-${useId()}`;
   const range = context.month;
   const { spentMinor, incomeMinor: income, categories } = context.month;
   const days = context.month.days.map(day => ({ ...day, value: day.cumulative / 100 }));
