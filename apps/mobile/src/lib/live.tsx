@@ -49,7 +49,7 @@ export function LiveProvider({ ownerId, children }: { ownerId: string; children:
   useEffect(() => {
     if (!onScreen) return;
     const tell = (event: LiveEvent) => listeners.forEach((listener) => listener(event));
-    let joined = false;
+    let first = true;
     void unread.load();
     const channel = supabase
       // A name of its own each time: closing the last one takes a moment, and two can't share a name.
@@ -61,12 +61,12 @@ export function LiveProvider({ ownerId, children }: { ownerId: string; children:
         if (row.role === 'assistant' && !unread.present()) void unread.load();
       })
       .subscribe((status) => {
-        if (status !== 'SUBSCRIBED') return;
-        if (joined) {
-          tell({ type: 'rejoined' });
-          if (!unread.present()) void unread.load();
-        }
-        joined = true;
+        // Any word from the connection before this one means it struggled or dropped, so rows may have been missed.
+        const missed = !first;
+        first = false;
+        if (status !== 'SUBSCRIBED' || !missed) return;
+        tell({ type: 'rejoined' });
+        if (!unread.present()) void unread.load();
       });
     return () => void supabase.removeChannel(channel);
   }, [onScreen, ownerId, unread, listeners]);
