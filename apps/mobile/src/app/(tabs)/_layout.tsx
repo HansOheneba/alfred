@@ -24,7 +24,7 @@ function Tabs() {
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Alfred</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
-        <NativeTabs.Trigger.Badge hidden={count === 0}>{badgeText(count)}</NativeTabs.Trigger.Badge>
+        {count ? <NativeTabs.Trigger.Badge>{badgeText(count)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="dashboard">
         <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>

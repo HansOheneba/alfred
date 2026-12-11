@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   weekly: { alignSelf: 'stretch', maxWidth: 360, padding: 16, borderRadius: 24 },
   week: { fontSize: 13, lineHeight: 18 },
   weekTitle: { marginTop: 2, marginBottom: 8, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
   rowText: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
   value: { fontWeight: '600', textAlign: 'right' },
   announcement: { alignSelf: 'stretch', maxWidth: 360 },

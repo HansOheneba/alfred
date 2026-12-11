@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -34,6 +35,14 @@ export default function ChatScreen() {
   useEffect(() => {
     if (busy) list.current?.scrollToOffset({ offset: 0, animated: true });
   }, [busy]);
+
+  // iOS doesn't follow the newest message while another tab is showing.
+  const end = useRef(atEnd);
+  useFocusEffect(
+    useCallback(() => {
+      if (end.current) list.current?.scrollToOffset({ offset: 0, animated: false });
+    }, []),
+  );
 
   const pick = (suggestion: Suggestion) => (suggestion.fill ? draft.fill(suggestion.text) : void chat.say(suggestion.text));
   const refresh = () => {
@@ -71,7 +80,10 @@ export default function ChatScreen() {
             }
             contentContainerStyle={styles.thread}
             maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_END }}
-            onScroll={({ nativeEvent }) => setAtEnd(nativeEvent.contentOffset.y < NEAR_END)}
+            onScroll={({ nativeEvent }) => {
+              end.current = nativeEvent.contentOffset.y < NEAR_END;
+              setAtEnd(end.current);
+            }}
             scrollEventThrottle={100}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"

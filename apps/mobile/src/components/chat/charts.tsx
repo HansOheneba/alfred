@@ -289,8 +289,9 @@ const styles = StyleSheet.create({
   before: { height: 8, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
   now: { height: 18, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
   barAmount: { fontSize: 12, fontWeight: '500', textAlign: 'right', fontVariant: ['tabular-nums'] },
-  donut: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, rowGap: 12 },
-  legend: { flexGrow: 1, flexShrink: 1, flexBasis: 180 },
+  donut: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 18, rowGap: 12 },
+  // Under the ring when there isn't room for names and amounts beside it.
+  legend: { flexGrow: 1, minWidth: 200 },
   legendRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 8 },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   legendLabel: { flex: 1, fontSize: 14 },
