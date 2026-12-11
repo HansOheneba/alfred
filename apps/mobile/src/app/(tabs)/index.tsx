@@ -84,7 +84,7 @@ export default function ChatScreen() {
         )}
         {/* With the keyboard up there's no room for things to ask next, so only what's being asked stays. */}
         {prompt && !(writing && prompt.kind === 'followUps') ? <PromptRow key={prompt.kind} prompt={prompt} chat={chat} onPick={pick} /> : null}
-        <Composer draft={draft} locked={locked} onSend={(text) => void chat.say(text)} onFocus={setWriting} />
+        <Composer draft={draft} locked={locked} onSend={(text) => void chat.say(text)} onPhoto={(uri) => void chat.sendPhoto(uri)} onFocus={setWriting} />
       </KeyboardAvoidingView>
     </Screen>
   );
