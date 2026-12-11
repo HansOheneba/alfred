@@ -75,7 +75,7 @@ describe.skipIf(!hasPglite)("posting a What's new from the back office", () => {
 
   it("puts a card with its updates in chat, emails them, and logs and lists it as a What's new", async () => {
     const result = await post("both");
-    expect(result).toMatchObject({ ok: true, value: { people: 1, phones: 1, delivered: 1, emailed: 3 } });
+    expect(result).toMatchObject({ ok: true, value: { people: 3, phones: 1, delivered: 1, emailed: 3 } });
     const [card] = await createSupabaseMessageLog({} as never).listRecent(AMA, 5);
     expect(card.teamAnnouncement).toEqual({ title: WHATS_NEW_TITLE, updates: UPDATES });
     expect(card.body).toBe("Automated logging: Payment texts log themselves on iPhone.\nBudget alerts: A nudge at 80% and when you go over.\nFaster chat");

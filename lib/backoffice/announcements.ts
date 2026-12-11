@@ -51,6 +51,8 @@ export const PHONES = `select s.id::text, s.owner_id::text, s.subscription from 
   where ${LIVE} and case $1::text when 'everyone' then true when 'person' then s.owner_id = any($2::uuid[]) else s.platform = $1::text end
   order by s.created_at`;
 
+export const CHAT_OWNERS = "select distinct owner_id::text as id from public.conversations";
+
 export const INSERT_ANNOUNCEMENT = `insert into public.team_announcements (title, body, audience, target_emails, sent_by, phones, channel, kind, updates)
   values ($1, $2, $3, $4::text[], $5::uuid, $6, $7, $8, $9::jsonb) returning id::text`;
 
@@ -141,9 +143,9 @@ export const sendAnnouncement = (source: DataSource, draft: Draft, options: Send
     const phones = app ? await query<Phone>(settings, PHONES, [draft.audience, chosen]) : [];
     if (mail) await query(settings, EMAIL_ROWS, [draft.audience, chosen]);
     const recipients = mail ? await query<Recipient>(settings, EMAIL_TO, [draft.audience, chosen]) : [];
-    if (!phones.length && !(app && chosen) && !recipients.length) return { refused: mail && !app ? "No one to email yet." : "No devices to send to yet." };
+    const owners = !app ? [] : chosen ?? (draft.audience === "everyone" ? (await query<{ id: string }>(settings, CHAT_OWNERS)).map((owner) => owner.id) : [...new Set(phones.map((phone) => phone.owner_id))]);
+    if (!phones.length && !owners.length && !recipients.length) return { refused: mail && !app ? "No one to email yet." : "No devices to send to yet." };
     const id = (await query<{ id: string }>(settings, INSERT_ANNOUNCEMENT, [draft.title, draft.body, draft.audience, emails, memberId, phones.length, draft.channel, kind, JSON.stringify(draft.updates ?? [])]))[0].id;
-    const owners = app ? chosen ?? [...new Set(phones.map((phone) => phone.owner_id))] : [];
     const people = owners.length ? (await query(settings, INSERT_CHAT_CARDS, [id, draft.body, draft.title, owners, JSON.stringify(draft.updates ?? [])])).length : 0;
     const push = { id, title: draft.title, text: draft.updates?.length ? updatesHeadline(draft.updates) : draft.body };
     const [delivered, emailed] = await Promise.all([

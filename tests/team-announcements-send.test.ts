@@ -173,15 +173,21 @@ describe.skipIf(!hasPglite)("sending an announcement from the back office", () =
     expect(await loadSent(settings)).toEqual([]);
   });
 
-  it("sends to everyone: every live phone, and one card per person however many phones they have", async () => {
+  it("sends to everyone: every live phone, and one card in every chat, phone or not", async () => {
     await addPhone(db, AMA, "iphone");
     await addPhone(db, AMA, "other");
     await addPhone(db, KOFI, "android");
     const result = await sendAnnouncement("live", { channel: "app", title: "Weekly check-ins are back", body: "Hi.", audience: "everyone" }, { config, fetcher: accept });
-    expect(result).toEqual({ ok: true, value: { people: 2, phones: 3, delivered: 3, emailed: 0 } });
+    expect(result).toEqual({ ok: true, value: { people: 4, phones: 3, delivered: 3, emailed: 0 } });
     expect(await chat(AMA)).toHaveLength(1);
     expect(await chat(KOFI)).toHaveLength(1);
-    expect(await chat(ESI)).toEqual([]);
+    expect(await chat(ESI)).toHaveLength(1);
+  });
+
+  it("sends to everyone's chat when nobody has a phone yet", async () => {
+    const result = await sendAnnouncement("live", { channel: "app", title: "Hello", body: "Hi.", audience: "everyone" }, { config, fetcher: accept });
+    expect(result).toEqual({ ok: true, value: { people: 4, phones: 0, delivered: 0, emailed: 0 } });
+    expect(await chat(ESI)).toHaveLength(1);
   });
 
   it("sends to the people chosen: their devices, and their chat even with no device", async () => {
