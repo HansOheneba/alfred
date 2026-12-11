@@ -11,6 +11,7 @@ function fromServer(message: ServerMessage): ChatMessage {
     id: message.id,
     role: message.role,
     text: message.text,
+    channel: message.channel,
     createdAt: message.createdAt,
     clientId: message.clientId,
     actionId: message.actionId ?? null,

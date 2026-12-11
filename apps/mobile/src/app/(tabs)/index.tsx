@@ -62,7 +62,7 @@ export default function ChatScreen() {
     const shownChoices = choices;
     setChoices([]);
     if (shown) {
-      const pending: ChatMessage = { id: body.clientId, role: 'user', text: shown.text, createdAt: new Date().toISOString(), clientId: body.clientId, status: 'sending' };
+      const pending: ChatMessage = { id: body.clientId, role: 'user', text: shown.text, channel: 'web', createdAt: new Date().toISOString(), clientId: body.clientId, status: 'sending' };
       setMessages((current) => mergeThread(current, [pending]));
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
