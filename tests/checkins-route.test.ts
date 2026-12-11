@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), pending: vi.fn(), quiet: vi.fn(), skip: vi.fn(), later: vi.fn(), plan: vi.fn(), savePlan: vi.fn(), resume: vi.fn(), refused: vi.fn(async (): Promise<Response | null> => null), log: null as unknown as import("@/lib/accounts/messages").MemoryMessageLog }));
 vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: mocks.refused }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/reminders/checkin-delivery", () => ({ pendingCheckin: mocks.pending, nothingToLog: mocks.quiet, skipRestOfToday: mocks.skip, checkinsLaterToday: mocks.later }));

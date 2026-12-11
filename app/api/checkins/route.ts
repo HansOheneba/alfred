@@ -1,6 +1,6 @@
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { zonedYmd } from "@/lib/finance/dates";
@@ -45,7 +45,7 @@ function readAnswer(body: unknown): Answer | null {
  * - "fresh": "Yes, start Monday" under the Sunday letter: one check-in, in the evening.
  */
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false, text: "Sign in to answer Alfred." }, 401);
   const refused = await notInvitedResponse(user);
