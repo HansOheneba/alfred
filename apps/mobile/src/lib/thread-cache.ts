@@ -31,14 +31,16 @@ export function keepThreadCopy(ownerId: string, messages: ChatMessage[]): void {
   }
 }
 
+export function deleteQuietly(kept: File | Directory): void {
+  try {
+    if (kept.exists) kept.delete();
+  } catch {
+    // Already gone, or iOS will clear it with the rest of the Caches folder.
+  }
+}
+
 /** On signing out: the copy, and any photo still waiting to be sent. */
 export function forgetThread(): void {
   openFor = null;
-  for (const kept of [file(), new Directory(Paths.cache, 'ImagePicker'), new Directory(Paths.cache, 'ImageManipulator')]) {
-    try {
-      if (kept.exists) kept.delete();
-    } catch {
-      // Already gone.
-    }
-  }
+  [file(), new Directory(Paths.cache, 'ImagePicker'), new Directory(Paths.cache, 'ImageManipulator')].forEach(deleteQuietly);
 }

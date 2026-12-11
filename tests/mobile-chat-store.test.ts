@@ -28,6 +28,7 @@ function setup(copy: ChatMessage[] = []) {
     ledgerChanged: vi.fn(),
     feel: vi.fn(),
     revealsWords: vi.fn(() => false),
+    announce: vi.fn(),
   } satisfies ChatIO;
   const chat = createChat(io, copy);
   const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -151,6 +152,22 @@ describe("sending", () => {
   });
 });
 
+describe("VoiceOver", () => {
+  it("reads each new reply out once, whole, whichever way it arrives", async () => {
+    const { chat, io, landed, answered } = await open();
+    expect(io.announce).not.toHaveBeenCalled();
+    io.revealsWords.mockReturnValue(true);
+    void chat.say("hi");
+    const reply = message({ id: "r1", text: "Hello there", createdAt: at(31) });
+    await answered(0, { messages: [reply] });
+    void chat.refresh();
+    await landed(1, [message({}), reply]);
+    void chat.refresh();
+    await landed(2, [message({}), reply, message({ id: "r2", text: "How was lunch?", createdAt: at(32) })]);
+    expect(io.announce.mock.calls).toEqual([["Hello there"], ["How was lunch?"]]);
+  });
+});
+
 describe("keeping up to date", () => {
   it("never lets a read started before a turn cover it, and reads again after", async () => {
     const { chat, io, landed, answered, texts } = await open();
@@ -223,6 +240,20 @@ describe("keeping up to date", () => {
     expect(io.ledgerChanged).toHaveBeenCalledOnce();
   });
 
+  it("clears the error when the reply turns out to have arrived while the app was away", async () => {
+    const { chat, turns, landed, failed } = await open();
+    void chat.say("lunch 50");
+    void chat.refresh();
+    const { clientId } = turns[0].body;
+    await failed(0);
+    expect(chat.getState().error).not.toBe("");
+    await landed(1, [message({}), message({ id: "u", role: "user", text: "lunch 50", clientId, createdAt: at(30) })]);
+    expect(chat.getState().error).not.toBe("");
+    void chat.refresh();
+    await landed(2, [message({}), message({ id: "u", role: "user", text: "lunch 50", clientId, createdAt: at(30) }), message({ id: "r", clientId, createdAt: at(31) })]);
+    expect(chat.getState()).toMatchObject({ error: "", messages: [{}, { id: "u", status: "sent" }, { id: "r" }] });
+  });
+
   it("takes the buttons off a card that was answered somewhere else", async () => {
     const { chat, landed } = await open([message({ id: "c1", actionId: "a1" })]);
     void chat.refresh();
@@ -251,11 +282,11 @@ describe("keeping up to date", () => {
     expect(chat.getState()).toMatchObject({ choices: [], choicesFailed: true });
   });
 
-  it("does nothing more once it's disposed", async () => {
+  it("does nothing more once it's stopped", async () => {
     const { chat, io, landed } = await open();
     io.keep.mockClear();
     void chat.refresh();
-    chat.dispose();
+    chat.start()();
     await landed(1, [message({ id: "late" })]);
     chat.inserted("later");
     await vi.advanceTimersByTimeAsync(1000);

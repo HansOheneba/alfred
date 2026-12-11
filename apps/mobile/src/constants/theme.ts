@@ -49,6 +49,9 @@ export const Colors = {
 
 export type Palette = (typeof Colors)['light' | 'dark'];
 
+/** Chart colours, in order, the same in light and dark as on the web (app/components/ui.tsx). */
+export const ChartColors = ['#6941c6', '#0f8584', '#c77493', '#c9a15f', '#6194dd', '#b94e5b', '#67a69b', '#9b91b3', '#e08a5c', '#8d8994'] as const;
+
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;
 
 export const Tones = {

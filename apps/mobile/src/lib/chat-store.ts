@@ -25,6 +25,8 @@ export type ChatIO = {
   feel: (moment: 'sent' | 'saved' | 'failed') => void;
   /** False when Reduce Motion is on: replies then appear whole. */
   revealsWords: () => boolean;
+  /** Reads words out when VoiceOver is on: a new reply once, whole, while its words may still be appearing. */
+  announce: (text: string) => void;
 };
 
 export type ChatState = ThreadState & {
@@ -50,7 +52,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     fresh: false, step: null, error: '', readError: '', choicesFailed: false,
   };
   const listeners = new Set<() => void>();
-  let disposed = false;
+  let stopped = false;
   let version = 0;
   let reading: Promise<void> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,7 +61,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
   const unseen = new Set<string>();
 
   function set(patch: Partial<ChatState>) {
-    if (disposed) return;
+    if (stopped) return;
     const changed = patch.messages !== undefined;
     state = { ...state, ...patch, ...(changed ? { now: Date.now() } : {}) };
     if (changed && state.fresh) io.keep(state.messages);
@@ -81,18 +83,22 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     const [was, is] = [before.at(-1), messages.at(-1)];
     const kept = was && is && was.id === is.id && (was.actionId ?? null) === (is.actionId ?? null) ? state.choices : [];
     const choices = Array.isArray(history.choices) ? history.choices : kept;
-    set({ fresh: true, messages, choices, choicesFailed: history.choices === 'failed' && !kept.length, readError: '' });
+    // Back from the background, a turn that failed may turn out to have been answered.
+    const error = messages.some((message) => message.status === 'failed') ? state.error : '';
+    set({ fresh: true, messages, choices, choicesFailed: history.choices === 'failed' && !kept.length, readError: '', error });
 
     const reply = lastReply(messages);
-    if (before.length && reply && reply.id !== lastReply(before)?.id && reply.ledgerChanged !== false) io.ledgerChanged();
+    if (!before.length || !reply || reply.id === lastReply(before)?.id) return;
+    io.announce(reply.text);
+    if (reply.ledgerChanged !== false) io.ledgerChanged();
   }
 
   function read(): Promise<void> {
     clearTimeout(timer);
-    if (disposed) return Promise.resolve();
+    if (stopped) return Promise.resolve();
     const mine = ++version;
     reading = io.history().then((history) => {
-      if (mine !== version || disposed) return;
+      if (mine !== version || stopped) return;
       reading = null;
       landed(history);
     });
@@ -123,7 +129,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
   }
 
   async function run(body: TurnBody, said?: string) {
-    if (state.busy || !state.fresh || disposed) return;
+    if (state.busy || !state.fresh || stopped) return;
     readAfterTurn = reading !== null;
     version += 1;
     reading = null;
@@ -135,7 +141,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     io.feel('sent');
 
     const turn = await io.turn(body, (step) => set({ step }));
-    if (disposed) return;
+    if (stopped) return;
     if (turn.ok) {
       const pressed = 'actionId' in body ? body.actionId : undefined;
       const isAnswered = (id: string | null | undefined) => Boolean(id) && (id === pressed || id === turn.settledActionId);
@@ -147,12 +153,14 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
         lines: { ...state.lines, ...Object.fromEntries(saves.map((message) => [message.id, 'counting' as const])) },
         revealing: reply && reply.chart?.kind !== 'month' && io.revealsWords() ? reply.id : null,
       });
+      if (reply) io.announce(reply.text);
       if (turn.ledgerChanged) io.ledgerChanged();
       if (saves.length) io.feel('saved');
     } else {
       set({ busy: false, step: null, error: turn.text, messages: mark('failed') });
       // It may have been saved before the answer was lost.
       io.ledgerChanged();
+      io.announce(turn.text);
       io.feel('failed');
     }
     if (missing() || readAfterTurn) void read();
@@ -221,11 +229,15 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     },
     gotIt: (messageId: string) => answer('/api/chat/announcement', { messageId }),
     answerCheckin: (said: 'keep' | 'skip' | 'fresh') => answer('/api/checkins', { answer: said }),
-    dispose() {
-      disposed = true;
-      version += 1;
-      clearTimeout(timer);
-      listeners.clear();
+    /** Keeps the store going until the returned function stops it. Nothing lands, is kept or is read after that. */
+    start() {
+      stopped = false;
+      return () => {
+        stopped = true;
+        version += 1;
+        reading = null;
+        clearTimeout(timer);
+      };
     },
   };
 }
