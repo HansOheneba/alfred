@@ -9,11 +9,12 @@ import { supabase } from '@/lib/supabase';
  * an expired token first. Expo's fetch, unlike React Native's, can read a
  * response as it streams, which chat needs for its live steps.
  */
-export async function apiFetch(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
+export async function apiFetch(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | FormData; signal?: AbortSignal } = {}) {
   const { data } = await supabase.auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set('authorization', `Bearer ${data.session.access_token}`);
-  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  // A form's content type carries the boundary between its parts, so fetch writes that one itself.
+  if (typeof init.body === 'string' && !headers.has('content-type')) headers.set('content-type', 'application/json');
   return fetch(`${API_URL}${path}`, { ...init, headers });
 }
 
