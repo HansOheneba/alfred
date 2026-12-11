@@ -1,26 +1,23 @@
 import { readLogCard, type LogCard } from './log-card';
 import { cardAnswers, PHOTO_TEXT, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
 
-/** Where a saved line stands. Only a save that arrived in this visit counts down, and only until its bar runs out. */
 export type LinePhase = 'counting' | 'undoing' | 'undone' | 'saved';
 
 export type ThreadState = {
   messages: ChatMessage[];
   /** Answer buttons for the newest message. */
   choices: ChatChoice[][];
-  /** A turn is on its way to Alfred or being worked out. */
   busy: boolean;
-  /** The reply whose words are still appearing. */
+  /** Id of the reply whose words are still appearing. */
   revealing: string | null;
-  /** Saved lines from this visit, by message id; any other line is simply saved. */
+  /** Saves from this visit, by message id; any other line is 'saved'. */
   lines: Readonly<Record<string, LinePhase>>;
-  /** When the thread last changed, for what "just arrived" means. */
+  /** When the thread last changed; justArrived measures from it. */
   now: number;
 };
 
 type TapChoice = Extract<ChatChoice, { choice: string }>;
 
-/** What hangs under Alfred's words, whichever view they get. */
 export type Extras = { receipts?: { items: SaveReceipt[]; phase: LinePhase }; weekly?: Extract<WeeklyNote, { card: unknown }>['card']; chart?: CategoryChart | DrawnChart; choices?: ChatChoice[] };
 
 export type MessageView =
@@ -36,10 +33,10 @@ export type MessageView =
 
 const newest = <T>(items: T[]): T | undefined => items[items.length - 1];
 
-/** A card from the last two minutes plays its motion; an older one sits still. */
+/** Only a card this new plays its motion, as on the web. */
 const justArrived = (message: ChatMessage, now: number) => now - Date.parse(message.createdAt) < 120_000;
 
-/** The newest card keeps its buttons while the conversation goes on; answering it never hands them back to an older one. */
+/** Only the newest card has buttons; answering it never hands them back to an older one. */
 function liveActionId(messages: ChatMessage[]): string | null {
   const card = newest(messages.filter((message) => message.role === 'assistant' && message.actionId));
   return card?.actionId && !card.settled ? card.actionId : null;
@@ -52,7 +49,7 @@ export const isSuggested = (item: ChatChoice) => item.choice !== undefined && (/
 
 function canRetry(message: ChatMessage, thread: ThreadState): boolean {
   if (thread.busy || !message.clientId || message.status === 'sending') return false;
-  // Sending the words "📷 Screenshot" instead of the photo would only confuse Alfred.
+  // Without the photo, a retry would send the words "📷 Screenshot".
   if (message.text === PHOTO_TEXT && !message.photo) return false;
   return message.status === 'failed' || message === newest(thread.messages);
 }
@@ -67,7 +64,7 @@ function extrasOf(message: ChatMessage, thread: ThreadState): Extras {
   };
 }
 
-/** Which view a message gets, in the web's order of precedence (app/chat/chat-panel.tsx). Null while a milestone waits for the words before it. */
+/** In the web's order of precedence (app/chat/chat-panel.tsx). Null while a milestone waits for the words before it. */
 export function viewOf(message: ChatMessage, thread: ThreadState): MessageView | null {
   if (message.milestone) {
     const fresh = justArrived(message, thread.now);

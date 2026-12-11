@@ -13,12 +13,11 @@ import { useMarkOverviewStale } from '@/lib/overview';
 import { keepThreadCopy, openThreadCopy } from '@/lib/thread-cache';
 import { failed, succeeded } from '@/lib/write';
 
-/** Coming back to the tab reads again only after this long; new messages arrive by themselves. */
+/** Returning to the tab reads again only after this long; the live connection covers the rest. */
 const STALE_MS = 30_000;
 
 const MOMENTS = { sent: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), saved: succeeded, failed };
 
-/** The conversation, kept up to date while the app is on screen, and marked read while it's being looked at. */
 export function useChat(atBottom: boolean): { chat: Chat; state: ChatState } {
   const ownerId = useAuth().session?.user.id ?? '';
   const ledgerChanged = useMarkOverviewStale();

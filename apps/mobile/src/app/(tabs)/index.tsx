@@ -17,7 +17,6 @@ import { usePalette } from '@/lib/use-palette';
 /** This close to the newest message counts as looking at it. */
 const NEAR_END = 60;
 
-/** Chat with Alfred: the home tab. What happens in it is decided in lib/chat-store.ts; this draws it. */
 export default function ChatScreen() {
   const palette = usePalette();
   const list = useRef<FlatList<Row>>(null);
@@ -31,7 +30,6 @@ export default function ChatScreen() {
   const prompt = promptFor(state, !draft.text.trim());
   const rows = rowsOf(state).reverse();
 
-  // Whatever was just sent, from wherever in the thread, shows at the end.
   useEffect(() => {
     if (busy) list.current?.scrollToOffset({ offset: 0, animated: true });
   }, [busy]);
@@ -94,7 +92,7 @@ export default function ChatScreen() {
         ) : (
           <View style={styles.center}>{readError ? <Problem text={readError} onRetry={tryAgain} /> : <ActivityIndicator color={palette.accent} accessibilityLabel="Loading" />}</View>
         )}
-        {/* With the keyboard up there's no room for things to ask next, so only what's being asked stays. */}
+        {/* With the keyboard up there's no room for follow-ups. */}
         {prompt && !(writing && prompt.kind === 'followUps') ? <PromptRow key={prompt.kind} prompt={prompt} chat={chat} onPick={pick} /> : null}
         <Composer draft={draft} locked={locked} onSend={(text) => void chat.say(text)} onPhoto={(uri) => void chat.sendPhoto(uri)} onFocus={setWriting} />
       </KeyboardAvoidingView>
@@ -117,7 +115,7 @@ function Problem({ text, onRetry }: { text: string; onRetry: () => void }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', padding: 16 },
-  // Upside down, so the top padding is the space under the newest message.
+  // Inverted, so the top padding sits under the newest message.
   thread: { paddingHorizontal: 16, paddingTop: 16 },
   row: { paddingTop: 16 },
   error: { marginTop: 16, padding: 12, borderWidth: 1, borderRadius: 12, fontSize: 15, lineHeight: 22 },

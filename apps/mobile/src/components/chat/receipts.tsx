@@ -14,9 +14,8 @@ import type { SaveReceipt } from '@/lib/thread';
 import { UNDO_MS } from '@/lib/undo';
 import { usePalette } from '@/lib/use-palette';
 
-/** What a reply saved, one line each. A save from this visit offers Undo while its bar runs out, then reads Saved. */
 export function Receipts({ id, items, phase, chat, locked }: { id: string; items: SaveReceipt[]; phase: LinePhase; chat: Chat; locked: boolean }) {
-  // A finger on the line holds the countdown, and so does leaving the app.
+  // A finger on the lines pauses the countdown.
   const [held, setHeld] = useState(false);
   const hold = () => setHeld(true);
   const release = () => setHeld(false);
@@ -69,7 +68,7 @@ function Line({ id, item, phase, last, held, chat, locked }: { id: string; item:
   );
 }
 
-/** The time left to undo. It's a clock, not decoration, so it runs with Reduce Motion on too; with VoiceOver on it waits. */
+/** A clock, not decoration, so it runs with Reduce Motion on; with VoiceOver on it waits. */
 function UndoBar({ running, onEnd }: { running: boolean; onEnd: () => void }) {
   const palette = usePalette();
   const left = useSharedValue(1);

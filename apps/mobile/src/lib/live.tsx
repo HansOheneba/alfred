@@ -6,11 +6,11 @@ import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { createUnread, type Unread } from '@/lib/unread';
 
-/** A new row in the conversation, or the connection coming back after rows may have been missed. */
+/** 'rejoined': the connection came back, and rows may have been missed. */
 export type LiveEvent = { type: 'inserted'; id: string } | { type: 'rejoined' };
 
 type Live = {
-  /** Replies not read yet, for the tab's badge. */
+  /** Unread replies. */
   count: number;
   /** False only in the background: Control Centre or a notification over the app doesn't count. */
   onScreen: boolean;
@@ -29,7 +29,7 @@ function useOnScreen(): boolean {
   return onScreen;
 }
 
-/** Alfred's one live connection while someone is signed in and the app is on screen. It only says something is new; reading it goes through the API. */
+/** The live connection only says something is new; reading it goes through the API. */
 export function LiveProvider({ ownerId, children }: { ownerId: string; children: ReactNode }) {
   const onScreen = useOnScreen();
   const [count, setCount] = useState(0);
@@ -52,7 +52,7 @@ export function LiveProvider({ ownerId, children }: { ownerId: string; children:
     let first = true;
     void unread.load();
     const channel = supabase
-      // A name of its own each time: closing the last one takes a moment, and two can't share a name.
+      // A new name each time: the last channel takes a moment to close, and two can't share a name.
       .channel(`alfred-app-${uuid.v4()}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `owner_id=eq.${ownerId}` }, (change) => {
         const row = change.new as { id?: string; owner_id?: string; role?: string };
@@ -61,7 +61,7 @@ export function LiveProvider({ ownerId, children }: { ownerId: string; children:
         if (row.role === 'assistant' && !unread.present()) void unread.load();
       })
       .subscribe((status) => {
-        // Any word from the connection before this one means it struggled or dropped, so rows may have been missed.
+        // Any status before SUBSCRIBED means the connection struggled or dropped, so rows may have been missed.
         const missed = !first;
         first = false;
         if (status !== 'SUBSCRIBED' || !missed) return;

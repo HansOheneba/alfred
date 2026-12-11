@@ -5,14 +5,13 @@ import type { ChatMessage } from '@/lib/thread';
 import { packCopy, unpackCopy } from '@/lib/thread-copy';
 
 /**
- * Where the thread's copy lives. Expo has no way to keep a file out of iCloud backup, but iOS never backs up
- * the Caches folder, and only this app can read it. iOS may empty it when space runs out, which costs one slower open.
+ * In Caches because iOS never backs it up to iCloud, and Expo can't exclude a single file. iOS may empty it when
+ * space runs out, which costs one slower open.
  */
 const file = () => new File(Paths.cache, 'alfred-thread.json');
 /** Set while someone is signed in, so a save that finishes after they leave can't bring the copy back. */
 let openFor: string | null = null;
 
-/** These never throw: without the copy the conversation just loads the slower way. */
 export function openThreadCopy(ownerId: string): ChatMessage[] {
   openFor = ownerId;
   try {
@@ -27,7 +26,7 @@ export function keepThreadCopy(ownerId: string, messages: ChatMessage[]): void {
   try {
     file().writeSync(packCopy(ownerId, API_URL, messages));
   } catch {
-    // Nothing kept this time.
+    // Without a copy, the next open just reads from the server.
   }
 }
 
@@ -35,11 +34,11 @@ export function deleteQuietly(kept: File | Directory): void {
   try {
     if (kept.exists) kept.delete();
   } catch {
-    // Already gone, or iOS will clear it with the rest of the Caches folder.
+    // iOS clears Caches in the end.
   }
 }
 
-/** On signing out: the copy, and any photo still waiting to be sent. */
+/** On signing out. The two folders are where the photo picker and shrinking leave their files. */
 export function forgetThread(): void {
   openFor = null;
   [file(), new Directory(Paths.cache, 'ImagePicker'), new Directory(Paths.cache, 'ImageManipulator')].forEach(deleteQuietly);

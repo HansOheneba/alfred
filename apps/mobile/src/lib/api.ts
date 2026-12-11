@@ -13,7 +13,7 @@ export async function apiFetch(path: string, init: { method?: string; headers?: 
   const { data } = await supabase.auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set('authorization', `Bearer ${data.session.access_token}`);
-  // A form's content type carries the boundary between its parts, so fetch writes that one itself.
+  // fetch sets a form's content type itself, with the boundary between its parts.
   if (typeof init.body === 'string' && !headers.has('content-type')) headers.set('content-type', 'application/json');
   return fetch(`${API_URL}${path}`, { ...init, headers });
 }

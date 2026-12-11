@@ -12,7 +12,6 @@ export function Avatar({ size = 28 }: { size?: number }) {
   return <Image source={require('@/assets/images/alfred.png')} style={{ width: size, height: size }} accessible={false} accessibilityIgnoresInvertColors />;
 }
 
-/** Alfred's side of the thread: his avatar, then whatever he said or sent beside it. */
 export function AlfredRow({ telegram = false, children }: { telegram?: boolean; children: ReactNode }) {
   return (
     <View style={styles.row}>
@@ -25,7 +24,6 @@ export function AlfredRow({ telegram = false, children }: { telegram?: boolean; 
   );
 }
 
-/** Marks a message from when this conversation also ran on Telegram. */
 export function TelegramLabel() {
   const palette = usePalette();
   return (
@@ -36,7 +34,7 @@ export function TelegramLabel() {
   );
 }
 
-/** VoiceOver reads a bubble as one thing: who said it, then the words. */
+/** One VoiceOver element: who said it, then the words. */
 export function Bubble({ said, children }: { said: string; children: ReactNode }) {
   const palette = usePalette();
   return (
@@ -46,7 +44,6 @@ export function Bubble({ said, children }: { said: string; children: ReactNode }
   );
 }
 
-/** Alfred's words, with lines that start "• " as a list. */
 export function Words({ text }: { text: string }) {
   const palette = usePalette();
   return (
@@ -73,7 +70,6 @@ export function Words({ text }: { text: string }) {
   );
 }
 
-/** A new reply's words, appearing a few at a time. Its chart and buttons follow once they're all showing. */
 export function ArrivingWords({ message: { id, text }, chat }: { message: ChatMessage; chat: Chat }) {
   const [count, setCount] = useState(1);
   useEffect(() => {
@@ -87,7 +83,7 @@ export function ArrivingWords({ message: { id, text }, chat }: { message: ChatMe
     });
     return () => {
       cancelAnimationFrame(frame);
-      // Scrolled away before the end: what follows mustn't wait for words no one is watching.
+      // Scrolled away early: the chart and buttons mustn't wait for words no one is watching.
       chat.revealed(id);
     };
   }, [id, text, chat]);

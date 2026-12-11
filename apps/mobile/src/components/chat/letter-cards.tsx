@@ -9,7 +9,6 @@ import type { Extras } from '@/lib/message-view';
 import type { ChatMessage, TeamAnnouncement, UpdateIcon } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-/** The Sunday letter's card: the week at a glance. */
 export function WeeklyCard({ card }: { card: NonNullable<Extras['weekly']> }) {
   const palette = usePalette();
   return (
@@ -33,7 +32,6 @@ const ICONS: Record<UpdateIcon, SFSymbol> = {
   coins: 'centsign.circle.fill', 'piggy-bank': 'banknote.fill', 'chart-up': 'chart.line.uptrend.xyaxis', lock: 'lock.fill', phone: 'iphone', sliders: 'slider.horizontal.3',
 };
 
-/** A post from the team, or a What's new with its updates. After Got it the button goes and Alfred asks if there's anything to log. */
 export function AnnouncementCard({ message: { id, text }, note, chat, locked }: { message: ChatMessage; note: TeamAnnouncement; chat: Chat; locked: boolean }) {
   const palette = usePalette();
   const [state, setState] = useState<'open' | 'busy' | 'failed'>('open');

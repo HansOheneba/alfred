@@ -1,4 +1,4 @@
-/** Unread replies: how many, told to the tab bar, and what's been read, told to Alfred. No React, so the root vitest suite can test it. */
+/** No React, so the root vitest suite can test it. */
 
 type Snapshot = { initialized: boolean; unreadCount: number };
 
@@ -14,9 +14,9 @@ export const badgeText = (count: number) => (count > 99 ? '99+' : String(count))
 
 export function createUnread({ ownerId, presenceId, request, show }: {
   ownerId: string;
-  /** This visit's id, so closing the app here doesn't say the web has closed too. */
+  /** One per visit, so closing the app doesn't mark the web closed too. */
   presenceId: string;
-  /** The reply's body from /api/chat/notifications, whatever it was. */
+  /** Gives the unchecked body from /api/chat/notifications. */
   request: (method: 'GET' | 'POST', body?: object) => Promise<unknown>;
   show: (count: number) => void;
 }) {
@@ -25,7 +25,7 @@ export function createUnread({ ownerId, presenceId, request, show }: {
   let present = false;
   let readId: string | null = null;
 
-  /** A failed or late answer changes nothing: the known count stays. */
+  /** A failed answer, or one older than what's shown, leaves the count alone. */
   async function ask(method: 'GET' | 'POST', body?: object): Promise<Snapshot | null> {
     const mine = ++asked;
     const snapshot = readSnapshot(await request(method, body).catch(() => null), ownerId);
@@ -41,16 +41,14 @@ export function createUnread({ ownerId, presenceId, request, show }: {
       const snapshot = await ask('GET');
       if (snapshot && !snapshot.initialized) await ask('POST', { op: 'initialize' });
     },
-    /** Alfred's newest message is on screen. */
     async seen(messageId: string) {
       if (!UUID.test(messageId) || (present && readId === messageId)) return;
       present = true;
       readId = messageId;
       const snapshot = await ask('POST', { op: 'read', messageId, presenceId, active: true });
-      // Not through: the next look at the conversation tries again.
+      // Didn't get through, so the next call tries again.
       if (!snapshot && readId === messageId) readId = null;
     },
-    /** The conversation is no longer on screen, so new messages count again. */
     left() {
       if (!present) return;
       present = false;

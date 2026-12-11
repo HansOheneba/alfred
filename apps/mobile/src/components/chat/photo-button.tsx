@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import { takePhoto } from '@/lib/photo';
 import { usePalette } from '@/lib/use-palette';
 
-/** The + in the message box: a receipt or screenshot for Alfred to read, from the camera or the library. */
 export function PhotoButton({ locked, onPhoto }: { locked: boolean; onPhoto: (uri: string) => void }) {
   const palette = usePalette();
   const pick = async (from: string) => {

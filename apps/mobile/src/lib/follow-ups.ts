@@ -1,7 +1,7 @@
 import type { ThreadState } from './message-view';
 import type { ChatMessage } from './thread';
 
-/** A chip above the message box. One that fills puts its words in the box to finish; the rest send. */
+/** `fill` puts the words in the message box to finish; the rest send at once. */
 export type Suggestion = { label: string; text: string; fill?: boolean };
 
 const ADD_EXPENSE: Suggestion = { label: 'Add expense', text: 'Spent ', fill: true };
@@ -19,12 +19,11 @@ const AFTER_ANYTHING_ELSE: Suggestion[] = [
   { label: "Where's my money going?", text: 'Where is my money going this month?' },
 ];
 
-/** A reply with a chart is a summary worth digging into; anything else leads with recording. */
 export function followUpsFor(last: Pick<ChatMessage, 'chart'> | undefined): Suggestion[] {
   return last?.chart ? [...AFTER_SUMMARY, ADD_EXPENSE, ADD_INCOME] : [ADD_EXPENSE, ADD_INCOME, ...AFTER_ANYTHING_ELSE];
 }
 
-/** What lunch costs, written the way each place writes it, as lib/finance/example-money.ts works it out on the web. */
+/** What lib/finance/example-money.ts gives for each currency on the web. */
 const LUNCH: Record<string, string> = {
   USD: '$12', EUR: '€12', GBP: '£10', CHF: 'CHF 20', CAD: '$15', AUD: '$18', NZD: '$18', SGD: '$10', HKD: '$60', JPY: '￥1,000', KRW: '₩10,000',
   CNY: '¥40', INR: '₹300', PKR: 'Rs 800', BDT: '৳300', LKR: 'Rs 1,500', IDR: 'Rp 50,000', PHP: '₱250', VND: '₫60,000', THB: '฿150', MYR: 'RM 20',
@@ -34,7 +33,6 @@ const LUNCH: Record<string, string> = {
   XAF: 'FCFA 2,500', AED: 'AED 40', SAR: 'SAR 40', QAR: 'QAR 40', ILS: '₪50',
 };
 
-/** Ways to start a first chat. The example is in their own currency; until that's known it goes without one. */
 export function startersFor(currency: string | undefined): Suggestion[] {
   const spend = currency ? `Spent ${LUNCH[currency] ?? `${currency} 20`} on lunch` : null;
   return [
@@ -44,7 +42,6 @@ export function startersFor(currency: string | undefined): Suggestion[] {
   ];
 }
 
-/** What sits above the message box: ways to start, an answer Alfred is waiting for, or things to ask next. */
 export type Prompt = { kind: 'welcome' } | { kind: 'checkin' } | { kind: 'freshStart' } | { kind: 'followUps'; suggestions: Suggestion[] };
 
 export function promptFor(thread: ThreadState & { fresh: boolean }, draftEmpty: boolean): Prompt | null {

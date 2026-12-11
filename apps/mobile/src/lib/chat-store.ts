@@ -2,7 +2,7 @@ import type { LinePhase, ThreadState } from './message-view';
 import { mergeThread, newClientId, PHOTO_TEXT, withoutRemovedNotices, type ChatChoice, type ChatMessage, type ServerMessage } from './thread';
 import { undoSave, type Send } from './undo';
 
-/** The conversation as last read. Its choices are 'none' when the newest message has no answers to look up, 'failed' when they couldn't be read. */
+/** `choices` is 'none' when the newest message has no answers to look up, 'failed' when they couldn't be read. */
 export type History = { ok: true; messages: ServerMessage[]; choices: ChatChoice[][] | 'none' | 'failed' } | { ok: false; text: string };
 
 export type TurnBody =
@@ -13,24 +13,22 @@ export type TurnBody =
 
 export type Turn = { ok: true; messages: ServerMessage[]; choices: ChatChoice[][]; settledActionId?: string; ledgerChanged: boolean } | { ok: false; text: string };
 
-/** What the store needs from the phone and the server, so tests can stand in for both. */
 export type ChatIO = {
   history: () => Promise<History>;
   turn: (body: TurnBody, onStep: (step: string) => void) => Promise<Turn>;
   send: Send;
   /** Keeps the copy that's shown while the next launch reads the conversation. */
   keep: (messages: ChatMessage[]) => void;
-  /** Payments or budgets may have changed, so the other tabs are out of date. */
   ledgerChanged: () => void;
   feel: (moment: 'sent' | 'saved' | 'failed') => void;
   /** False when Reduce Motion is on: replies then appear whole. */
   revealsWords: () => boolean;
-  /** Reads words out when VoiceOver is on: a new reply once, whole, while its words may still be appearing. */
+  /** Reads words out when VoiceOver is on. */
   announce: (text: string) => void;
 };
 
 export type ChatState = ThreadState & {
-  /** False until this visit's first read lands. Until then the thread is last visit's copy: to read, not to tap. */
+  /** False until this visit's first read lands: the thread is last visit's copy, to read but not to tap. */
   fresh: boolean;
   step: string | null;
   error: string;
@@ -43,8 +41,8 @@ const DEBOUNCE_MS = 400;
 const lastReply = (messages: ServerMessage[]) => messages.findLast((message) => message.role === 'assistant');
 
 /**
- * The conversation on this phone: what's shown, what's being sent, and when to read it again. One read counts
- * at a time, the newest; none starts or lands while a turn is being sent, so an older read never covers a newer turn.
+ * Only the newest read counts, and none starts or lands while a turn is being sent, so an older read never
+ * covers a newer turn.
  */
 export function createChat(io: ChatIO, copy: ChatMessage[]) {
   let state: ChatState = {
@@ -75,15 +73,15 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     readAt = Date.now();
     const incoming: ChatMessage[] = history.messages;
     const before = state.fresh ? state.messages : [];
-    // A card answered on Telegram or the web comes back without its buttons' id, and loses them here too.
+    // A card answered on Telegram or the web comes back without its actionId, and mergeThread would keep the old one.
     const open = new Map(incoming.map((message) => [message.id, Boolean(message.actionId)]));
     const current = before.map((message) => (message.actionId && open.get(message.id) === false ? { ...message, actionId: null } : message));
     const messages = mergeThread(withoutRemovedNotices(current, incoming), incoming);
-    // A turn's own answer buttons aren't looked up again, so they stay while the question is still the newest.
+    // A read may not bring a turn's answer buttons again, so they stay while the question is still the newest.
     const [was, is] = [before.at(-1), messages.at(-1)];
     const kept = was && is && was.id === is.id && (was.actionId ?? null) === (is.actionId ?? null) ? state.choices : [];
     const choices = Array.isArray(history.choices) ? history.choices : kept;
-    // Back from the background, a turn that failed may turn out to have been answered.
+    // A turn that failed here may have been answered after all.
     const error = messages.some((message) => message.status === 'failed') ? state.error : '';
     set({ fresh: true, messages, choices, choicesFailed: history.choices === 'failed' && !kept.length, readError: '', error });
 
@@ -105,7 +103,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     return reading;
   }
 
-  /** Reads the conversation again: now, with the read already running, or after the turn being sent. */
+  /** Joins a read already running, and waits for a turn being sent. */
   function refresh(): Promise<void> {
     if (!state.busy) return reading ?? read();
     readAfterTurn = true;
@@ -118,7 +116,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     return missed;
   };
 
-  /** A new row in the messages table. Alfred's reply to a turn sent from here is usually in the thread already. */
+  /** The live connection also reports rows from turns sent here, which are usually in the thread already. */
   function inserted(id: string) {
     unseen.add(id);
     if (state.busy) return;
@@ -172,7 +170,6 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     return result.ok;
   }
 
-  /** An answer Alfred replies to in the conversation, so it's read again. */
   async function answer(path: string, body: object): Promise<boolean> {
     if (!(await save(path, 'POST', body))) return false;
     await (state.busy ? refresh() : read());
@@ -186,7 +183,6 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
       return () => void listeners.delete(listener);
     },
     refresh,
-    /** Reads again only when the last read is older than `ms`. */
     refreshIfOlderThan: (ms: number) => (Date.now() - readAt > ms ? refresh() : undefined),
     inserted,
     say: (text: string) => run({ text, clientId: newClientId() }, text),
@@ -194,11 +190,9 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     decide: (decision: 'confirm' | 'cancel', actionId: string) => run({ decision, actionId, clientId: `${decision}-${actionId}` }),
     choose: (choice: string, label: string) => run({ choice, clientId: newClientId() }, label),
     retry: ({ text, clientId, photo }: ChatMessage) => run(photo ? { photo, clientId: clientId ?? newClientId() } : { text, clientId: clientId ?? newClientId() }, text),
-    /** The words are all showing, so what comes with them can follow. */
     revealed: (id: string) => {
       if (state.revealing === id) set({ revealing: null });
     },
-    /** The Undo bar ran out. */
     settleLine: (id: string) => {
       if (state.lines[id] === 'counting') setLine(id, 'saved');
     },
@@ -215,7 +209,6 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
       }
       io.ledgerChanged();
     },
-    /** Set it or Not now on a budget Alfred suggested. False when it couldn't be saved. */
     async answerOffer(id: string, accept: boolean, period: string): Promise<boolean> {
       const offer = state.messages.find((message) => message.id === id)?.budgetOffer;
       if (!offer) return false;
@@ -229,7 +222,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     },
     gotIt: (messageId: string) => answer('/api/chat/announcement', { messageId }),
     answerCheckin: (said: 'keep' | 'skip' | 'fresh') => answer('/api/checkins', { answer: said }),
-    /** Keeps the store going until the returned function stops it. Nothing lands, is kept or is read after that. */
+    /** Returns a stop: nothing lands, is kept or is read after it. */
     start() {
       stopped = false;
       return () => {

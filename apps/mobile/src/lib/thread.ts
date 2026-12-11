@@ -47,7 +47,7 @@ export type MilestoneNote =
 export type UpdateIcon = 'sparkle' | 'chat' | 'budgets' | 'bell' | 'bolt' | 'wallet' | 'coins' | 'piggy-bank' | 'chart-up' | 'lock' | 'phone' | 'sliders';
 export type TeamAnnouncement = { title: string; gotIt?: true; updates?: { icon: UpdateIcon; heading: string; line: string }[] };
 
-/** A message as /api/chat sends it. */
+/** As /api/chat sends it. */
 export type ServerMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -71,14 +71,13 @@ export type ServerMessage = {
   cardExpired?: boolean;
 };
 
-/** A message in the thread, with what only this phone knows about it. */
+/** With what only this phone knows about it. */
 export type ChatMessage = ServerMessage & {
   status?: 'sending' | 'sent' | 'failed';
   /** The card was answered from here. */
   settled?: boolean;
-  /** "Set it" was tapped on this budget offer. */
   budgetSet?: boolean;
-  /** The photo behind a "📷 Screenshot" that hasn't got through, so a retry sends it again. */
+  /** Uri of a photo that hasn't got through, so a retry can send it again. */
   photo?: string;
 };
 
@@ -101,7 +100,7 @@ function compareThread(left: ChatMessage, right: ChatMessage): number {
   return left.id.localeCompare(right.id);
 }
 
-/** A bank notice the server took back leaves the open thread too. Only the span a fresh read covers can be judged. */
+/** Drops bank notices the server took back, judging only the span the fresh read covers. */
 export function withoutRemovedNotices(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const oldest = incoming.reduce<string | null>((low, message) => (low === null || message.createdAt < low ? message.createdAt : low), null);
   if (oldest === null) return current;
@@ -109,7 +108,7 @@ export function withoutRemovedNotices(current: ChatMessage[], incoming: ChatMess
   return current.filter((message) => !(message.role === 'assistant' && message.clientId?.startsWith('bank_notice_') && message.createdAt >= oldest && !present.has(threadKey(message))));
 }
 
-/** Adds new messages and refreshes known ones, as lib/accounts/thread.ts does on the web: what only this phone knows stays. */
+/** Mirrors lib/accounts/thread.ts: what only this phone knows stays. */
 export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const merged = new Map(current.map((message) => [threadKey(message), message]));
   for (const message of incoming) {
@@ -133,7 +132,7 @@ export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): Ch
     );
   }
   const rows = [...merged.values()].sort(compareThread);
-  // A failed message Alfred did answer got through after all.
+  // Alfred answered it, so it got through after all.
   const answered = new Set(rows.flatMap((message) => (message.role === 'assistant' && message.clientId ? [message.clientId] : [])));
   return rows.map((message) => (message.role === 'user' && message.status === 'failed' && message.clientId && answered.has(message.clientId) ? { ...message, status: 'sent' } : message));
 }

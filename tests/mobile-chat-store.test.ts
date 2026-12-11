@@ -10,7 +10,6 @@ const message = (over: Partial<ServerMessage>): ServerMessage => ({ id: "m1", ro
 const at = (minute: number) => `2026-12-11T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const receipt: SaveReceipt = { transactionId: "t1", item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: "2026-12-11" };
 
-/** A promise a test settles when it chooses. */
 function pending<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => { resolve = done; });
@@ -39,7 +38,6 @@ function setup(copy: ChatMessage[] = []) {
   return { chat, io, reads, turns, landed, answered, failed, texts, settle };
 }
 
-/** A chat whose first read has landed. */
 async function open(messages: ServerMessage[] = [message({})]) {
   const it = setup();
   void it.chat.refresh();

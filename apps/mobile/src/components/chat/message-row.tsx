@@ -15,7 +15,6 @@ import { usePalette } from '@/lib/use-palette';
 
 type Props = { message: ChatMessage; chat: Chat; /** Nothing can be sent right now: Alfred is busy, or the thread is last visit's copy. */ locked: boolean };
 
-/** One message, in whichever view lib/message-view.ts gives it. */
 export function MessageRow({ row: { message, view }, chat, locked }: { row: Row } & Omit<Props, 'message'>) {
   if (view.kind === 'user') return <Mine message={message} canRetry={view.canRetry} chat={chat} locked={locked} />;
   if (view.kind === 'milestone') return <MilestoneCard note={view.note} justArrived={view.justArrived} />;
@@ -59,7 +58,6 @@ function Said({ message, view, chat, locked }: Props & { view: Spoken }) {
   }
 }
 
-/** What comes with Alfred's words: saved lines, the weekly card, a chart, then answers to tap. */
 function WithIt({ message, extras: { receipts, weekly, chart, choices }, chat, locked }: Props & { extras: Extract<Spoken, { extras: object }>['extras'] }) {
   return (
     <>

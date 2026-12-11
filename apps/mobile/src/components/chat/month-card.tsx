@@ -7,7 +7,6 @@ import { money } from '@/lib/money';
 import type { MonthCard, MonthCardRow } from '@/lib/thread';
 import { usePalette, useTones } from '@/lib/use-palette';
 
-/** "How's my month looking?" as a card: what went out and came in, then each category against its budget. A row asks Alfred about itself. */
 export function MonthCardView({ card, onAsk, disabled }: { card: MonthCard; onAsk: (text: string) => void; disabled: boolean }) {
   const palette = usePalette();
   const tones = useTones();

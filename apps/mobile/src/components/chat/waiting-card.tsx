@@ -15,13 +15,12 @@ import { usePalette } from '@/lib/use-palette';
 
 type Answer = { title: string; onPress: () => void };
 
-/** The day on this phone, YYYY-MM-DD. */
+/** In the phone's own timezone, YYYY-MM-DD. */
 function today(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-/** Something Alfred needs a yes or no to, with its two answers inside it. */
 function WaitingCard({ yes, no, disabled, children, more }: { yes: Answer; no: Answer; disabled: boolean; children: ReactNode; more?: ReactNode }) {
   const palette = usePalette();
   return (
@@ -40,7 +39,6 @@ function WaitingCard({ yes, no, disabled, children, more }: { yes: Answer; no: A
   );
 }
 
-/** A card Alfred asks about before saving: one payment drawn out, or any other question in its own words. */
 export function DecisionCard({ text, view, chat, locked }: { text: string; view: Extract<MessageView, { kind: 'decision' }>; chat: Chat; locked: boolean }) {
   return (
     <WaitingCard
@@ -74,7 +72,6 @@ function Payment({ card }: { card: LogCard }) {
   );
 }
 
-/** Alfred's budget suggestion: Set it saves that budget in one tap; Not now puts the offer away. */
 export function BudgetOfferCard({ message, chat, locked }: { message: ChatMessage; chat: Chat; locked: boolean }) {
   const palette = usePalette();
   const [state, setState] = useState<'open' | 'busy' | 'failed'>('open');

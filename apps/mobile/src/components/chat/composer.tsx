@@ -5,12 +5,12 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PhotoButton } from '@/components/chat/photo-button';
 import { usePalette } from '@/lib/use-palette';
 
-/** As many characters as the server takes. */
+/** The server's limit. */
 const MAX_CHARS = 2000;
 
 /**
- * The words being written. The box holds its own text and React only reads it: writing it back on every keystroke
- * drops fast typing. Words are put in by changing what it starts with, which iOS takes as new text with the cursor at the end.
+ * The box holds its own text: writing it back on every keystroke drops fast typing. Changing `defaultValue`
+ * puts words in, which iOS takes as new text with the cursor at the end.
  */
 export function useDraft() {
   const box = useRef<ComponentRef<typeof TextInput>>(null);
@@ -22,7 +22,7 @@ export function useDraft() {
     box,
     typed(words: string) {
       setText(words);
-      // Emptied by hand: the same words can be put in again.
+      // Reset, so filling in the same words again still changes defaultValue.
       if (!words) setStart('');
     },
     fill(words: string) {
@@ -40,7 +40,6 @@ export function useDraft() {
 
 type Props = { draft: ReturnType<typeof useDraft>; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void; onFocus: (focused: boolean) => void };
 
-/** The message box: a rounded field with a photo button and Send inside it. Return sends too, as on the web. */
 export function Composer({ draft, locked, onSend, onPhoto, onFocus }: Props) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);

@@ -12,10 +12,9 @@ export const Colors = {
     muted: '#736d7d',
     faint: '#9a94a4',
     accent: '#6941c6',
-    /** Text on an accent fill. */
     accentInk: '#ffffff',
     accentSoft: '#f3effd',
-    /** The outline of something waiting for an answer: 35% accent over the line colour. */
+    /** 35% accent over the line colour. */
     accentLine: '#bcabe1',
     income: '#286d59',
     incomeTint: '#d9ede3',
@@ -49,7 +48,7 @@ export const Colors = {
 
 export type Palette = (typeof Colors)['light' | 'dark'];
 
-/** Chart colours, in order, the same in light and dark as on the web (app/components/ui.tsx). */
+/** CATEGORY_COLORS in app/components/ui.tsx: the same in light and dark. */
 export const ChartColors = ['#6941c6', '#0f8584', '#c77493', '#c9a15f', '#6194dd', '#b94e5b', '#67a69b', '#9b91b3', '#e08a5c', '#8d8994'] as const;
 
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;

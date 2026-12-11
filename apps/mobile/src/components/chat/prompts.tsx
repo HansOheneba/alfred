@@ -8,7 +8,6 @@ import type { Chat } from '@/lib/chat-store';
 import { CATCH_UP, startersFor, type Prompt, type Suggestion } from '@/lib/follow-ups';
 import { usePalette } from '@/lib/use-palette';
 
-/** What sits above the message box: ways to start, an answer Alfred is waiting for, or things to ask next. */
 export function PromptRow({ prompt, chat, onPick }: { prompt: Prompt; chat: Chat; onPick: (suggestion: Suggestion) => void }) {
   const suggest = (suggestion: Suggestion) => ({ label: suggestion.label, onPress: () => onPick(suggestion) });
   if (prompt.kind === 'welcome') return <Welcome onPick={onPick} />;
@@ -19,7 +18,6 @@ export function PromptRow({ prompt, chat, onPick }: { prompt: Prompt; chat: Chat
   return <ChipRow label="Suggested follow-up questions" chips={prompt.suggestions.map(suggest)} />;
 }
 
-/** Chips in one line that scrolls sideways. One that saves something says so when it can't. */
 function ChipRow({ label, chips }: { label: string; chips: { label: string; onPress: () => void | Promise<boolean> }[] }) {
   const palette = usePalette();
   const [state, setState] = useState<'open' | 'busy' | 'failed'>('open');
@@ -53,7 +51,6 @@ async function readPerson(): Promise<Person> {
   return (body?.ok && body.settings) || { name: '' };
 }
 
-/** A first conversation: Alfred says hello by name, with an example in their own currency. */
 function Welcome({ onPick }: { onPick: (suggestion: Suggestion) => void }) {
   const [person, setPerson] = useState<Person | null>(null);
   useEffect(() => {

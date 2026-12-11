@@ -6,20 +6,18 @@ import { Card } from '@/components/money/parts';
 import type { MilestoneNote } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-/** Check-ins in a week that reach the goal (lib/milestones/progress.ts). */
+/** Matches lib/milestones/progress.ts. */
 const WEEKLY_GOAL = 3;
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayOf = (date: string) => DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
 
 const BADGES: Record<NonNullable<Extract<MilestoneNote, { kind: 'goal' }>['badge']>, SFSymbol> = { first_week: 'calendar.badge.checkmark', checkins_7: 'star.fill', streak_4: 'flame.fill' };
 
-/** Where the sparks around the medal sit, as on the web card. */
 const SPARKS = [
   { top: 8, left: 12, size: 6, opacity: 0.7 }, { top: 4, right: 20, size: 4, opacity: 0.7 }, { bottom: 18, left: 4, size: 4, opacity: 0.7 },
   { bottom: 10, right: 8, size: 6, opacity: 0.7 }, { top: 40, right: 0, size: 4, opacity: 0.4 }, { top: 30, left: 0, size: 3, opacity: 0.4 },
 ] as const;
 
-/** A week's check-ins, or a goal reached. The stamp lands once, as the card arrives; Reduce Motion skips it. */
 export function MilestoneCard({ note, justArrived }: { note: MilestoneNote; justArrived: boolean }) {
   const palette = usePalette();
   return (
@@ -99,7 +97,7 @@ function Medal({ badge, justArrived }: { badge: Extract<MilestoneNote, { kind: '
 }
 
 const STAMP = 44;
-/** From the middle of one stamp to the middle of the next. */
+/** Centre to centre. */
 const GAP = 92;
 
 const styles = StyleSheet.create({

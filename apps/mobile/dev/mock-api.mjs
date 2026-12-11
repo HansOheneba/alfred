@@ -31,7 +31,7 @@ const days = (extra) => Array.from({ length: 14 }, (_, index) => {
   return { label: spoken(13 - index).split(' ').slice(0, 2).join(' '), minor, count: minor ? 2 : 0, ask: `What did I spend on ${spoken(13 - index)}?`, ...extra?.(index) };
 });
 
-/** Every kind of message the app can draw. `choices` are the answer buttons that come with it. */
+/** `choices` are the answer buttons that come with a message. */
 const KINDS = {
   words: () => ({ text: 'Nothing spent yet today.' }),
   list: () => ({ text: 'Here’s today so far:\n• Lunch at Auntie Muni, GHS 45.00\n• Okada to Osu, GHS 12.00\n• Airtime, GHS 20.00\nAnything else?' }),
@@ -98,7 +98,6 @@ if (!process.argv.includes('--empty')) {
   add('assistant', KINDS.choices(), new Date(Date.now() - DAY).toISOString());
 }
 
-/** What Alfred says back. A decision settles its card; anything else is looked up by name. */
 function reply({ text = '', decision, actionId, choice, photoSize }) {
   if (decision) {
     const card = thread.find((message) => message.actionId === actionId);
@@ -162,7 +161,6 @@ async function chat(request, response) {
   response.end(`${JSON.stringify({ type: 'result', status: 200, body: { ...turn(body, said), settledActionId: body.actionId } })}\n`);
 }
 
-/** Alfred's answer to something tapped rather than said. */
 const answered = (response, text) => {
   add('assistant', { text });
   send(response, 200, { ok: true });

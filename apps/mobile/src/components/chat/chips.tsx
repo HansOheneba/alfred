@@ -27,7 +27,6 @@ export function Chip({ label, onPress, disabled = false, filled = false }: { lab
   );
 }
 
-/** The answers Alfred offers. One that names a page opens its tab here, or the web when the app doesn't have it. */
 export function Answers({ choices, chat, locked }: { choices: ChatChoice[]; chat: Chat; locked: boolean }) {
   return (
     <View style={styles.answers}>

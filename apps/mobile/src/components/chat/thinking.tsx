@@ -5,7 +5,6 @@ import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withDelay, withRepe
 import { Avatar } from '@/components/chat/bubble';
 import { usePalette } from '@/lib/use-palette';
 
-/** Alfred working on a reply, with what he's doing once he says. */
 export function Thinking({ step }: { step: string | null }) {
   const palette = usePalette();
   return (

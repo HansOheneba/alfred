@@ -15,7 +15,6 @@ type Ask = ((text: string) => void) | null;
 const colorAt = (index: number) => ChartColors[index % ChartColors.length];
 const payments = (count: number) => `${count} ${count === 1 ? 'payment' : 'payments'}`;
 
-/** The chart beside a reply: one Alfred drew on request, or the small one attached to spending answers. */
 export function ReplyChart({ chart, onAsk }: { chart: CategoryChart | DrawnChart; onAsk: Ask }) {
   return chart.kind === 'chart' ? <Drawn chart={chart} onAsk={onAsk} /> : <TopCategories chart={chart} />;
 }
@@ -74,7 +73,7 @@ function Body({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
   return <Bars rows={chart.rows.map((row) => ({ ...row, previous: comparing ? (row.previous ?? 0) : undefined, said: saidOf(row, chart) }))} currency={chart.currency} onAsk={onAsk} />;
 }
 
-/** One figure in words, for VoiceOver. */
+/** Read out by VoiceOver. */
 const saidOf = (row: ChartRow, chart: DrawnChart) =>
   [row.label, money(row.minor, chart.currency), payments(row.count), ...(chart.previousTotalMinor !== undefined ? [`${chart.previousLabel ?? 'Before'} ${money(row.previous ?? 0, chart.currency)}`] : [])].join(', ');
 
@@ -88,7 +87,6 @@ function Key({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** A figure that asks Alfred about itself when it can, and is only read out when it can't. */
 function Figure({ ask, onAsk, said, style, children }: { ask?: string; onAsk: Ask; said: string; style: object; children?: ReactNode }) {
   if (!ask) return <View accessible accessibilityLabel={said} style={style}>{children}</View>;
   return (
@@ -106,7 +104,6 @@ function Figure({ ask, onAsk, said, style, children }: { ask?: string; onAsk: As
 
 type Bar = { label: string; minor: number; previous?: number; ask?: string; said: string };
 
-/** A bar for each category or shop. The amounts are written out, since a finger can't hover for them. */
 function Bars({ rows, currency, onAsk }: { rows: Bar[]; currency: string; onAsk: Ask }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
@@ -204,7 +201,6 @@ function Table({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
 
 const PLOT = { height: 180, left: 44, right: 8, top: 8, bottom: 22 };
 
-/** Days, weeks or months along the bottom: a line, or a bar for each. */
 function OverTime({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
   const palette = usePalette();
   const [width, setWidth] = useState(0);
@@ -218,7 +214,7 @@ function OverTime({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
   const x = (index: number) => PLOT.left + band * (index + 0.5);
   const y = (value: number) => PLOT.top + ((high - value) / (high - low)) * (PLOT.height - PLOT.top - PLOT.bottom);
   const points = (values: number[]) => values.map((value, index) => `${x(index)},${y(value)}`).join(' ');
-  // Labels thin out to fit, counted back from the end so the latest one always shows.
+  // Counted back from the end, so the latest label always shows.
   const every = Math.max(1, Math.ceil(44 / Math.max(band, 1)));
   const barWidth = Math.min(comparing ? 14 : 28, band * (comparing ? 0.4 : 0.7));
   const bar = (value: number, left: number, color: string, key: string) => (
@@ -259,7 +255,7 @@ function OverTime({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
           )}
         </Svg>
       ) : null}
-      {/* The whole column answers to a finger: a short bar or a dot is too small to hit. */}
+      {/* Full-height targets: a short bar or a dot is too small to tap. */}
       <View style={styles.columns}>
         {rows.map((row) => (
           <Figure key={row.label} ask={row.ask} onAsk={onAsk} said={saidOf(row, chart)} style={styles.column} />
@@ -290,7 +286,7 @@ const styles = StyleSheet.create({
   now: { height: 18, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
   barAmount: { fontSize: 12, fontWeight: '500', textAlign: 'right', fontVariant: ['tabular-nums'] },
   donut: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 18, rowGap: 12 },
-  // Under the ring when there isn't room for names and amounts beside it.
+  // Wraps under the ring when there's no room beside it.
   legend: { flexGrow: 1, minWidth: 200 },
   legendRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 8 },
   swatch: { width: 10, height: 10, borderRadius: 3 },

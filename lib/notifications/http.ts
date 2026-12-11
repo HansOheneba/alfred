@@ -3,8 +3,8 @@ import { bearerToken } from "@/lib/supabase/session";
 export function sameOrigin(request:Request):boolean {
   try{return request.headers.get("origin")===new URL(request.url).origin;}catch{return false;}
 }
-/** The request came from Alfred: his iPhone app, or a page on this origin. getAuthUser judges a Bearer request by
- * its token alone, never a cookie, and no other site can attach someone's token, so only cookies need the origin check. */
+/** getAuthUser judges a Bearer request by its token alone, never a cookie, and no other site can attach
+ * someone's token, so only cookie requests need the origin check. */
 export function fromAlfred(request:Request):boolean {
   return bearerToken(request.headers.get("authorization"))!==null||sameOrigin(request);
 }

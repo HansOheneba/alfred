@@ -1,4 +1,3 @@
-/** Alfred's words as blocks: lines starting "• " become a list, the rest are paragraphs. */
 export type TextBlock = { list: boolean; lines: string[] };
 
 export function textBlocks(text: string): TextBlock[] {
@@ -19,14 +18,13 @@ export function textBlocks(text: string): TextBlock[] {
 
 export const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
-/** How many words of a reply to show after `elapsed` ms: quick, and never longer than about a second and a half. */
+/** `elapsed` in ms. Paced as on the web (app/chat/turn-stream.ts). */
 export function revealedWords(total: number, elapsed: number): number {
   if (total <= 0) return 0;
   const perWord = Math.min(28, Math.max(9, 1400 / total));
   return Math.min(total, Math.floor(elapsed / perWord) + 1);
 }
 
-/** The first `count` words, with the spaces and line breaks between them. */
 export function firstWords(text: string, count: number): string {
   let seen = 0;
   return text

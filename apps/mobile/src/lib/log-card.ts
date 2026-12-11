@@ -1,6 +1,6 @@
 import { SHORT_MONTHS } from './money';
 
-/** One payment waiting on Confirm, read back from the card Alfred wrote for it, as lib/web/log-card.ts does on the web. */
+/** One payment waiting on Confirm, read back from Alfred's words, as lib/web/log-card.ts does. */
 export type LogCard = {
   question: string;
   kind: 'spent' | 'in' | 'aside';
@@ -21,9 +21,9 @@ function isoDate(said: string): string | null {
   return match && month >= 0 ? `${match[3]}-${String(month + 1).padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
 }
 
-/** Null for any card that isn't a single payment: it keeps showing its words. */
+/** Null for any card that isn't a single payment. */
 export function readLogCard(text: string): LogCard | null {
-  // Cards written before the buttons spoke for themselves end in "Confirm or cancel.".
+  // Older cards in the thread end in "Confirm or cancel.".
   const lines = text.replace(/\n\nConfirm or cancel\.$/, '').trim().split('\n');
   const question = lines.slice(0, -1);
   const match = LINE.exec(lines[lines.length - 1]);

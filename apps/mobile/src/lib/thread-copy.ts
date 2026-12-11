@@ -1,6 +1,5 @@
 import type { ChatMessage } from './thread';
 
-/** How the last messages are kept on the phone, so the conversation opens at once. Only for the person and server they came from. */
 const KEEP = 40;
 
 export function packCopy(ownerId: string, api: string, messages: ChatMessage[]): string {

@@ -8,11 +8,9 @@ type Props = {
   busy?: boolean;
   disabled?: boolean;
   kind?: 'primary' | 'secondary' | 'plain' | 'danger';
-  /** The smaller size for a card's own buttons. */
   compact?: boolean;
 };
 
-/** Alfred's button: a purple fill for the main action, an outline beside it, plain text for the rest. */
 export function Button({ title, onPress, busy = false, disabled = false, kind = 'primary', compact = false }: Props) {
   const palette = usePalette();
   const color = { primary: palette.accentInk, secondary: palette.ink, plain: palette.accent, danger: '#d92d20' }[kind];
