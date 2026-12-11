@@ -9,6 +9,7 @@
  * connection here, so the app sees that one on its next read: leave the app and come back.
  * Signing in still goes to Supabase; only its user id is read from the token, and nothing checks it.
  */
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
