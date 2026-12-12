@@ -3,15 +3,6 @@ import { normalizeCategory } from "@/lib/finance/categories";
 import type { CategoryRecord, PendingActionRecord, TransactionRecord } from "@/lib/finance/types";
 
 /**
- * Merchants that sell more than one kind of thing, so a payment to them could go under more than one
- * category: Bolt is rides and food delivery. Alfred asks once which it was, with the likely category
- * first, and files that merchant the same way from then on. Never made into a category of their own.
- */
-const ASK_MERCHANTS: Record<string, { name: string; likely: string }> = {
-  bolt: { name: "Bolt", likely: "Transport" },
-};
-
-/**
  * Words that say a payment happened but not what it was for ("bar 20", "stuff 50"). When one is the
  * only clue, Alfred asks once the same way, with a likely category first, and remembers the answer
  * for that word alone. Beside a clear word ("lunch at the bar", "chocolate bar") they ask nothing.
@@ -22,17 +13,6 @@ const VAGUE_WORDS: Record<string, string> = {
 };
 
 export type AskedMerchant = { key: string; name: string; likely: string };
-
-/** The merchant a payment's name mentions that Alfred asks about, if any. */
-export function askedMerchant(...names: (string | null | undefined)[]): AskedMerchant | null {
-  for (const name of names) {
-    for (const word of (name ?? "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
-      const merchant = ASK_MERCHANTS[word];
-      if (merchant) return { key: word, ...merchant };
-    }
-  }
-  return null;
-}
 
 const FILLER = new Set(["a", "an", "the", "some", "at", "to", "from", "in", "on", "for", "my"]);
 
@@ -55,19 +35,12 @@ export function vagueWord(description: string, custom: readonly CategoryRecord[]
  * word only their answer counts: the payment a card asked about, saved from that card.
  */
 export function rememberedCategory(merchant: AskedMerchant, rows: TransactionRecord[], pending: PendingActionRecord[] = []): string | null {
-  if (merchant.key in VAGUE_WORDS) {
-    const answered = new Set(pending.filter((action) => action.status === "completed" && action.actionType === "create_transaction").flatMap((action) => {
-      const payload = (() => { try { return JSON.parse(action.payloadJson) as { originUpdateId?: string; asked?: number }; } catch { return null; } })();
-      return typeof payload?.asked === "number" ? [`update:${payload.originUpdateId}:${payload.asked}`] : [];
-    }));
-    const latest = rows
-      .filter((row) => row.status === "active" && answered.has(row.sourceUpdateId) && vagueWord(row.description)?.key === merchant.key)
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-    return latest?.category ?? null;
-  }
-  const mentions = (row: TransactionRecord) => askedMerchant(row.description)?.key === merchant.key;
+  const answered = new Set(pending.filter((action) => action.status === "completed" && action.actionType === "create_transaction").flatMap((action) => {
+    const payload = (() => { try { return JSON.parse(action.payloadJson) as { originUpdateId?: string; asked?: number }; } catch { return null; } })();
+    return typeof payload?.asked === "number" ? [`update:${payload.originUpdateId}:${payload.asked}`] : [];
+  }));
   const latest = rows
-    .filter((row) => row.status === "active" && row.type === "expense" && row.category !== "Misc" && mentions(row))
+    .filter((row) => row.status === "active" && answered.has(row.sourceUpdateId) && vagueWord(row.description)?.key === merchant.key)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
   return latest?.category ?? null;
 }
@@ -86,7 +59,7 @@ export function parseMerchantChoice(choice: string): { actionId: string; categor
   return match ? { actionId: match[1], category: match[2] } : null;
 }
 
-/** "Bolt → Transport?": the card's question, whose Confirm saves it under the likely category. */
+/** "Bar → Social?": the card's question, whose Confirm saves it under the likely category. */
 export function merchantQuestion(merchant: AskedMerchant): string {
   return `${merchant.name} → ${merchant.likely}?`;
 }
@@ -99,5 +72,5 @@ export function anotherCategoryButtons(actionId: string): InlineButton[][] {
 /** True when a message is Alfred asking which category a merchant goes under, on its first line. */
 export function asksMerchant(body: string): boolean {
   const match = /^(.+) → (.+)\?$/.exec(body.trim().split("\n")[0]);
-  return Boolean(match && (askedMerchant(match[1]) || vagueWord(match[1])));
+  return Boolean(match && vagueWord(match[1]));
 }

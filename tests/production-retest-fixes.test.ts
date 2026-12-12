@@ -220,59 +220,11 @@ describe("5. categories and full names", () => {
     expect((await active())[0]?.category).toBe("Investment");
   });
 
-  it("asks once about Bolt with quick taps, then reuses the answer", async () => {
-    const store = new MemoryFinanceStore();
-    let id = 0, cards = 0;
-    const deps: StudioDeps = {
-      settings: { ai: { apiKey: "synthetic-only", model: "unused", strongModel: "unused" }, google: null,
-        supabase: { projectRef: ALFRED_SUPABASE_PROJECT_REF, host: ALFRED_SUPABASE_HOST, user: ALFRED_SUPABASE_USER, database: "postgres", password: "synthetic-only" },
-        authorizedUserIds: [42], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "auto" },
-      store, messages: new MemoryMessageLog(), now: () => NOW, interpret: vi.fn(async () => { throw new Error("no model"); }),
-      createId: () => `7a1b2c3d-9191-4191-8191-${String(++id).padStart(12, "0")}`,
-      createActionId: () => `boltCard${++cards}`,
-    };
-    const client = (n: number) => `6f0a3c2e-6161-4161-8161-${String(n).padStart(12, "0")}`;
-    const asked = await handleProfileTurn(profile(42), { text: "spent 20 on bolt", clientId: client(1) }, deps);
-    // A card whose Confirm saves under Transport, with one more tap for any other category.
-    expect(asked.text).toBe("Bolt → Transport?");
-    expect(asked.actionId).toBe("boltCard1");
-    expect(asked.choices?.flat().map((choice) => choice.label)).toEqual(["Another category"]);
-    expect(await store.listTransactions("42")).toHaveLength(0);
-    // After a reload the chat ends on that question, so the tap comes back while the card is open.
-    const history = await deps.messages!.listRecent("42", 10);
-    expect((await openChoices(profile(42), deps, history.at(-1))).flat().map((choice) => choice.label)).toEqual(["Another category"]);
-    expect(await store.listCategories?.("42")).toEqual([]);
-
-    // "Another category" lists their spending categories; picking Food saves it there.
-    const another = asked.choices!.flat().find((choice) => choice.label === "Another category")!.choice!;
-    expect(chatChoiceSchema.safeParse({ choice: another, clientId: client(2) }).success).toBe(true);
-    const list = await handleProfileTurn(profile(42), { choice: another, clientId: client(2) }, deps);
-    expect(list.text).toBe("Which category does Bolt go under?");
-    const labels = list.choices!.flat().map((choice) => choice.label);
-    expect(labels).toContain("Food");
-    expect(labels).not.toContain("Savings");
-    const food = list.choices!.flat().find((choice) => choice.label === "Food")!.choice!;
-    expect(chatChoiceSchema.safeParse({ choice: food, clientId: client(3) }).success).toBe(true);
-    await handleProfileTurn(profile(42), { choice: food, clientId: client(3) }, deps);
-    expect((await store.listTransactions("42")).map((row) => [row.description, row.category])).toEqual([["Bolt", "Food"]]);
-
-    // Asked once: the next Bolt's card is already under Food, with no question.
-    const next = await handleProfileTurn(profile(42), { text: "spent 15 on bolt", clientId: client(4) }, deps);
-    expect(next.choices ?? []).toEqual([]);
-    expect(next.text).toMatch(/^Save this\?\nSpent: GH₵15\.00 · Food · Bolt/);
-    await handleProfileTurn(profile(42), { decision: "confirm", actionId: next.actionId!, clientId: client(5) }, deps);
-    expect((await store.listTransactions("42")).map((row) => row.category)).toEqual(["Food", "Food"]);
-    expect(await store.listCategories?.("42")).toEqual([]);
-  });
-
-  it("a typed yes to Bolt → Transport? saves it under Transport", async () => {
-    const { say, active } = setup();
-    const asked = await say("spent 20 on bolt");
-    expect(asked.text).toBe("Bolt → Transport?");
-    expect(asked.kind).toBe("confirm");
-    expect(chatChoices(asked.buttons).flat().map((choice) => choice.label)).toEqual(["Another category"]);
-    await say("yes");
-    expect((await active()).map((row) => row.category)).toEqual(["Transport"]);
+  it("files Bolt by what was bought, never as Transport by default", async () => {
+    const { log, active } = setup();
+    await log("bolt food 40", async () => spend("40.00", "Food", "Bolt Food"));
+    await log("bolt ride home 25", async () => spend("25.00", "Transport", "Bolt ride"));
+    expect((await active()).map((row) => row.category).sort()).toEqual(["Food", "Transport"]);
   });
 
   it("never makes a merchant a category, even when the model names one", async () => {

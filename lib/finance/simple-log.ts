@@ -1,5 +1,5 @@
 import { categoryPhrase, normalizeCategory } from "@/lib/finance/categories";
-import { askedMerchant, vagueWord } from "@/lib/finance/merchants";
+import { vagueWord } from "@/lib/finance/merchants";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { dateOf, splitSaidDay, type SaidDay } from "@/lib/finance/said-day";
 import { parseModelOutput, type FinanceAction } from "@/lib/finance/schemas";
@@ -70,8 +70,8 @@ function currencyOf(prefix: string | undefined, suffix: string | undefined, own:
 
 /** The single category a short item names, from their own categories first, then Alfred's words for each. */
 function categoryFor(item: string, custom: readonly CategoryRecord[]): string | null {
-  // A merchant or vague word Alfred asks about ("bolt", "bar") gets its likely category here; the save asks before it's kept.
-  const merchant = askedMerchant(item) ?? vagueWord(item, custom);
+  // A vague word Alfred asks about ("bar") gets its likely category here; the save asks before it's kept.
+  const merchant = vagueWord(item, custom);
   if (merchant) return merchant.likely;
   const whole = normalizeCategory(item, "expense", custom);
   if (whole) return whole;

@@ -82,17 +82,18 @@ describe("texts about the same payment", () => {
 });
 
 describe("card payments on hold", () => {
-  it("counts a hold at a known merchant straight away", async () => {
+  it("asks what a hold at a known shop was for instead of guessing", async () => {
     const { ledger, send } = setup();
     const hold = await send(SPOTIFY_HOLD);
-    expect(hold.outcomes[0]).toMatchObject({ outcome: "recorded", category: "Subscriptions" });
+    expect(hold.outcomes[0]).toMatchObject({ outcome: "needs_label" });
     expect(hold.outcomes[0].message.kind).toBe("card_hold");
-    expect((await ledger.listTransactions("42")).map((item) => [item.description, item.amount, item.transactionDate])).toEqual([["Spotify", "33.00", "2026-10-11"]]);
+    expect(await ledger.listTransactions("42")).toEqual([]);
   });
 
   it("asks whether a later debit of the same amount is the held payment, and counts it once on yes", async () => {
     const { deps, owner, bank, ledger, send } = setup();
-    await send(SPOTIFY_HOLD);
+    const held = await send(SPOTIFY_HOLD);
+    await applyLabel(deps, owner, held.outcomes[0].message.id, { kind: "category", category: "Subscriptions" });
     const later = await send("GHS 33.00 has been debited to your account ending 4821 as of 13 Oct 2026 09:10. Your available balance is 2,015.22");
     const message = later.outcomes[0].message;
     expect(later.outcomes[0].outcome).toBe("needs_label");
