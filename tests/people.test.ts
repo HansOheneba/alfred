@@ -40,13 +40,13 @@ function setup() {
 }
 
 describe("reading more MoMo texts", () => {
-  it("reads bundle and bill payments, and files broadband as home internet", async () => {
+  it("reads bundle and bill payments, and asks what broadband was for instead of guessing", async () => {
     const { deps, ledger, owner } = setup();
     const [parsed] = parseBankText(FIBRE, { now: NOW, timeZone: "Africa/Accra" });
     expect([parsed.direction, parsed.amount, parsed.counterparty]).toEqual(["out", "444.00", "Broadband Bundle OVA"]);
     const result = await ingestBankText(deps, owner, FIBRE, { channel: "mac" });
-    expect(result.outcomes[0].outcome).toBe("recorded");
-    expect((await ledger.listTransactions("42"))[0]).toMatchObject({ category: "Utilities", description: "Home internet", amount: "444.00" });
+    expect(result.outcomes[0].outcome).toBe("needs_label");
+    expect(await ledger.listTransactions("42")).toEqual([]);
   });
 
   it("doesn't mistake money sent to you for your own transfer, and keeps the sender's note", async () => {
@@ -63,7 +63,8 @@ describe("reading more MoMo texts", () => {
 describe("chipping in toward a bill", () => {
   it("lowers the bill's category instead of counting as income, and learns the sender", async () => {
     const { deps, bank, ledger, owner } = setup();
-    await ingestBankText(deps, owner, FIBRE, { channel: "mac" });
+    const fibre = (await ingestBankText(deps, owner, FIBRE, { channel: "mac" })).outcomes[0].message;
+    await applyLabel(deps, owner, fibre.id, { kind: "category", category: "Utilities", description: "Home internet" });
     const grace = (await ingestBankText(deps, owner, GRACE, { channel: "mac" })).outcomes[0].message;
     const done = await applyLabel(deps, owner, grace.id, { kind: "chip_in", category: "Utilities", description: "Fibre" });
     expect(done.text).toBe(
