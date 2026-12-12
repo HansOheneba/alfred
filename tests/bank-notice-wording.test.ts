@@ -51,11 +51,11 @@ describe("payment notices", () => {
     expect(result.outcomes.map((item) => item.outcome)).toEqual(["transfer"]);
   });
 
-  it("knows pizza places, AI subscriptions and parking", () => {
-    expect(classifyPayee("HIGH STREET PIZZA KING")).toMatchObject({ kind: "merchant", category: "Food" });
-    expect(classifyPayee("DeepSeek HONG KONG HK")).toMatchObject({ kind: "merchant", category: "Subscriptions" });
-    expect(classifyPayee("GOOGLE *Google One g.co/helppay#US")).toMatchObject({ kind: "merchant", category: "Subscriptions" });
-    expect(classifyPayee("PRO-PARK GHANA LIMITED T2 - C3")).toMatchObject({ kind: "merchant", category: "Transport", label: "Parking" });
+  it("knows pizza places, AI subscriptions and parking are shops, without guessing what was bought", () => {
+    expect(classifyPayee("HIGH STREET PIZZA KING")).toEqual({ kind: "merchant", label: "" });
+    expect(classifyPayee("DeepSeek HONG KONG HK")).toEqual({ kind: "merchant", label: "" });
+    expect(classifyPayee("GOOGLE *Google One g.co/helppay#US")).toEqual({ kind: "merchant", label: "" });
+    expect(classifyPayee("PRO-PARK GHANA LIMITED T2 - C3")).toEqual({ kind: "merchant", label: "Parking" });
   });
 
   it("greets by name in the morning and keeps the backlog note short", () => {
@@ -85,12 +85,12 @@ describe("bill-pay purchases texted by MoMo and the shop", () => {
     return { deps, owner };
   }
 
-  it.each(["momo-first", "shop-first"] as const)("waits for a reason under the shop's name, then at midnight counts it once under what the shop sells (%s)", async (order) => {
+  it.each(["momo-first", "shop-first"] as const)("waits for a reason under the shop's name, then at midnight counts it once (%s)", async (order) => {
     const { deps, owner } = await both(order);
     expect((await deps.bank.listMessages(owner.profileId, "needs_label")).map((item) => [item.amount, item.counterparty])).toEqual([["257.00", "Oraimo"]]);
     expect(await deps.ledger.listTransactions(owner.profileId)).toEqual([]);
     await logOvernight({ ...deps, now: new Date("2026-11-25T00:01:00.000Z") }, owner);
     expect((await deps.bank.listMessages(owner.profileId)).filter((item) => item.status === "needs_label")).toEqual([]);
-    expect((await deps.ledger.listTransactions(owner.profileId)).filter((item) => item.status === "active")).toEqual([expect.objectContaining({ amount: "257.00", category: "Personal", description: "Phone accessories" })]);
+    expect((await deps.ledger.listTransactions(owner.profileId)).filter((item) => item.status === "active")).toEqual([expect.objectContaining({ amount: "257.00", category: "Money out", description: "Phone accessories" })]);
   });
 });

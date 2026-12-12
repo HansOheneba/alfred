@@ -2,26 +2,12 @@ import type { InlineButton } from "@/lib/telegram/client";
 import { normalizeCategory } from "@/lib/finance/categories";
 import type { CategoryRecord, PendingActionRecord, TransactionRecord } from "@/lib/finance/types";
 
-const ASK_MERCHANTS: Record<string, { name: string; likely: string }> = {
-  bolt: { name: "Bolt", likely: "Transport" },
-};
-
 const VAGUE_WORDS: Record<string, string> = {
   bar: "Social", drinks: "Social", party: "Social", outing: "Social", hangout: "Social", event: "Social",
   shop: "Personal", shopping: "Personal", store: "Personal", stuff: "Personal", things: "Personal",
 };
 
 export type AskedMerchant = { key: string; name: string; likely: string };
-
-export function askedMerchant(...names: (string | null | undefined)[]): AskedMerchant | null {
-  for (const name of names) {
-    for (const word of (name ?? "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
-      const merchant = ASK_MERCHANTS[word];
-      if (merchant) return { key: word, ...merchant };
-    }
-  }
-  return null;
-}
 
 const FILLER = new Set(["a", "an", "the", "some", "at", "to", "from", "in", "on", "for", "my"]);
 
@@ -35,19 +21,12 @@ export function vagueWord(description: string, custom: readonly CategoryRecord[]
 }
 
 export function rememberedCategory(merchant: AskedMerchant, rows: TransactionRecord[], pending: PendingActionRecord[] = []): string | null {
-  if (merchant.key in VAGUE_WORDS) {
-    const answered = new Set(pending.filter((action) => action.status === "completed" && action.actionType === "create_transaction").flatMap((action) => {
+  const answered = new Set(pending.filter((action) => action.status === "completed" && action.actionType === "create_transaction").flatMap((action) => {
       const payload = (() => { try { return JSON.parse(action.payloadJson) as { originUpdateId?: string; asked?: number }; } catch { return null; } })();
       return typeof payload?.asked === "number" ? [`update:${payload.originUpdateId}:${payload.asked}`] : [];
-    }));
-    const latest = rows
-      .filter((row) => row.status === "active" && answered.has(row.sourceUpdateId) && vagueWord(row.description)?.key === merchant.key)
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-    return latest?.category ?? null;
-  }
-  const mentions = (row: TransactionRecord) => askedMerchant(row.description)?.key === merchant.key;
+  }));
   const latest = rows
-    .filter((row) => row.status === "active" && row.type === "expense" && row.category !== "Misc" && mentions(row))
+    .filter((row) => row.status === "active" && answered.has(row.sourceUpdateId) && vagueWord(row.description)?.key === merchant.key)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
   return latest?.category ?? null;
 }
@@ -75,5 +54,5 @@ export function anotherCategoryButtons(actionId: string): InlineButton[][] {
 
 export function asksMerchant(body: string): boolean {
   const match = /^(.+) → (.+)\?$/.exec(body.trim().split("\n")[0]);
-  return Boolean(match && (askedMerchant(match[1]) || vagueWord(match[1])));
+  return Boolean(match && vagueWord(match[1]));
 }

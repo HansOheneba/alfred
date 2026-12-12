@@ -106,7 +106,7 @@ describe("Activity with very large amounts", () => {
 
 describe("Activity search", () => {
   it("reads the text as a payment in the browser: typing never calls the server", () => {
-    expect(readSearchPayment("50 on bolt", "GHS")).toMatchObject({ type: "expense", item: "Bolt", amount: "50.00", category: "Transport" });
+    expect(readSearchPayment("50 on lunch", "GHS")).toMatchObject({ type: "expense", item: "Lunch", amount: "50.00", category: "Food" });
     expect(readSearchPayment("bolt", "GHS")).toBeNull();
     expect(readSearchPayment("", "GHS")).toBeNull();
     expect(readSearchPayment(`50 on ${"x".repeat(60)}`, "GHS")).toBeNull();

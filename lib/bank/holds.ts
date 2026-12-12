@@ -12,7 +12,7 @@ export async function holdOrWait(deps: IngestDeps, profile: UserProfile, message
     await deps.bank.updateMessage(profile.profileId, message.id, { heldUntil });
     return { message: { ...message, heldUntil }, outcome: "needs_label", feeRecorded: Boolean(message.feeTransactionId) };
   }
-  return settleHeld(deps, profile, message, { merchants: false });
+  return settleHeld(deps, profile, message);
 }
 
 export async function releaseDueHolds(deps: IngestDeps, profile: UserProfile): Promise<number> {
@@ -25,7 +25,7 @@ export async function releaseDueHolds(deps: IngestDeps, profile: UserProfile): P
       continue;
     }
     const { paired } = await pairAutomationTransfers(deps.bank, profile.profileId, [held.id]);
-    if (!paired.has(held.id)) await settleHeld(deps, profile, held, { merchants: false });
+    if (!paired.has(held.id)) await settleHeld(deps, profile, held);
   }
   return released;
 }
@@ -40,7 +40,7 @@ export async function logOvernight(deps: IngestDeps, profile: UserProfile): Prom
   for (const message of await deps.bank.listMessages(profile.profileId, "needs_label")) {
     const arrived = message.createdAt ?? message.occurredAt;
     if (!waitingForReason(message) || zonedYmd(new Date(arrived), profile.timezone) >= today) continue;
-    const settled = await settleHeld(deps, profile, message, { merchants: true });
+    const settled = await settleHeld(deps, profile, message);
     logged.push(settled.outcome === "needs_label" ? (await logAutomatically(deps, profile, settled.message)).message : settled.message);
   }
   return logged;

@@ -165,12 +165,12 @@ describe("payees Alfred already understands", () => {
     expect(bank.rules.size).toBe(0);
   });
 
-  it("files well-known merchants from a screenshot without asking", async () => {
+  it("asks what a payment to a well-known shop was for instead of guessing", async () => {
     const { deps, ledger, owner } = setup();
     const ecg = "Your payment of GHS 100.00 to ECG PREPAID has been completed at 2026-10-24 09:00:00. Your new balance: GHS 243.94. Fee was GHS 0.00. Financial Transaction Id: 92282961299.";
     const result = await ingestBankText(deps, owner, ecg, { channel: "screenshot" });
-    expect(result.outcomes[0]).toMatchObject({ outcome: "recorded", category: "Utilities" });
-    expect((await ledger.listTransactions("42"))[0]).toMatchObject({ category: "Utilities", description: "Electricity" });
+    expect(result.outcomes[0]).toMatchObject({ outcome: "needs_label" });
+    expect(await ledger.listTransactions("42")).toEqual([]);
   });
 });
 

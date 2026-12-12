@@ -198,8 +198,7 @@ export async function previewBankText(
   if (kind === "transfer_own") return { read: true, movement, type: "own_transfer", status: "would_log" };
   if (kind !== "payment") return { read: true, movement, type: "payment", status: "would_log" };
   const rule = learnable(movement.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(movement.counterparty)) : null;
-  const merchant = movement.direction === "out" && classifyPayee(movement.counterparty).kind === "merchant";
-  return { read: true, movement, type: "payment", status: rule || merchant ? "would_log" : "would_ask" };
+  return { read: true, movement, type: "payment", status: rule ? "would_log" : "would_ask" };
 }
 
 export async function ingestBankText(
@@ -210,7 +209,7 @@ export async function ingestBankText(
 
 async function settle(
   deps: IngestDeps, profile: UserProfile, stored: BankMessage,
-  { refund, categories, feeRecorded, merchants }: { refund: boolean; categories: Awaited<ReturnType<typeof readCategories>>; feeRecorded: boolean; merchants: boolean },
+  { refund, categories, feeRecorded }: { refund: boolean; categories: Awaited<ReturnType<typeof readCategories>>; feeRecorded: boolean },
 ): Promise<IngestOutcome> {
   const manual = await findManualMatch(deps, profile, stored);
   if (manual) {
@@ -249,14 +248,6 @@ async function settle(
     return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded };
   }
 
-  const payee = merchants && stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
-  if (payee?.kind === "merchant") {
-    const description = payee.label || titleCase(stored.counterparty);
-    const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: payee.category, description });
-    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
-    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: payee.category, feeRecorded };
-  }
-
   return { message: stored, outcome: "needs_label", feeRecorded };
 }
 
@@ -267,10 +258,10 @@ async function mayBeTransfer(deps: IngestDeps, profile: UserProfile, stored: Ban
   return automationTransferPairs([stored], nearby, await deps.bank.accountNames(profile.profileId), new Set(), knownRoutes(routes)).length > 0;
 }
 
-export async function settleHeld(deps: IngestDeps, profile: UserProfile, held: BankMessage, { merchants }: { merchants: boolean }): Promise<IngestOutcome> {
+export async function settleHeld(deps: IngestDeps, profile: UserProfile, held: BankMessage): Promise<IngestOutcome> {
   await deps.bank.updateMessage(profile.profileId, held.id, { heldUntil: null });
   const categories = await readCategories(deps.ledger, profile.profileId);
-  return settle(deps, profile, { ...held, heldUntil: null }, { refund: false, categories, feeRecorded: Boolean(held.feeTransactionId), merchants });
+  return settle(deps, profile, { ...held, heldUntil: null }, { refund: false, categories, feeRecorded: Boolean(held.feeTransactionId) });
 }
 
 export async function ingestPreparedBankText(
@@ -364,7 +355,7 @@ export async function ingestPreparedBankText(
       continue;
     }
 
-    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded, merchants: options.channel !== "shortcut" || stored.kind === "card_hold" }));
+    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded }));
   }
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
@@ -434,11 +425,6 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await deps.bank.updateMessage(profile.profileId, payment.id, { counterparty: shop });
       payment.counterparty = shop;
     }
-    const known = stored === receipt && payment.status === "needs_label" && payment.channel !== "shortcut" ? classifyPayee(shop) : null;
-    if (known?.kind === "merchant") {
-      await applyLabel(deps, profile, payment.id, { kind: "category", category: known.category, description: known.label || shop }, { learn: false });
-      payment.transactionId = (await deps.bank.getMessage(profile.profileId, payment.id))?.transactionId ?? null;
-    }
     if (receipt.transactionId && receipt.transactionId !== payment.transactionId) await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { status: "deleted" });
     await deps.bank.updateMessage(profile.profileId, receipt.id, { status: "matched", transactionId: payment.transactionId });
     if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
@@ -504,7 +490,7 @@ async function joinPayeeConfirmation(deps: IngestDeps, profile: UserProfile, sto
   let debit: BankMessage = { ...other, counterparty: stored.counterparty };
   if (debit.transactionId) await deps.ledger.updateTransaction(profile.profileId, debit.transactionId, { description: describe(debit) });
   else {
-    debit = (await settleHeld(deps, profile, debit, { merchants: debit.channel !== "shortcut" })).message;
+    debit = (await settleHeld(deps, profile, debit)).message;
   }
   await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: debit.transactionId });
   return { message: { ...stored, status: "matched", transactionId: debit.transactionId }, outcome: "matched" };

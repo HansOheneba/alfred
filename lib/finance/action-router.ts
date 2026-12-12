@@ -8,7 +8,7 @@ import { handleAccountManagement, executeAccountManagement, type AccountManageme
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
-import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
+import { anotherCategoryButtons, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
 import { AHEAD_NOT_SAVED, aheadQuestion, withSaidDays } from "@/lib/finance/said-day";
 import { LIMITS, type UserProfile } from "@/lib/config";
 import { categoryList, isPutAside, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
@@ -426,7 +426,7 @@ async function createTransactions(
   const own = await listOwn(ctx);
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
   const merchants = action.transactions.map((draft) => draft.transaction_type !== "expense" ? null
-    : askedMerchant(draft.description, draft.category) ?? vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
+    : vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
   const pending = merchants.some(Boolean) ? await ctx.store.listPendingActions(ctx.profile.profileId) : [];
   const remembered = merchants.map((merchant) => merchant ? rememberedCategory(merchant, own, pending) : null);
   const filed = { ...action, transactions: action.transactions.map((draft, index) => {
