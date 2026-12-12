@@ -38,7 +38,7 @@ export async function changeReason(deps: IngestDeps, profile: UserProfile, messa
   if (!message || !now) return { ok: false, text: NOT_CHANGEABLE };
   if (!reasonChoices(now.direction).includes(choice)) return { ok: false, text: "That isn't one of the choices." };
   if (now.current === choice) return { ok: false, text: `It's already ${choice}.` };
-  if (waiting(message) && message.heldUntil) await deps.bank.updateMessage(ownerId, message.id, { heldUntil: null });
+  if (waiting(message)) await deps.bank.updateMessage(ownerId, message.id, { heldUntil: null });
 
   if (choice === BETWEEN_ACCOUNTS) {
     const moved = await applyLabel(deps, profile, message.id, { kind: "transfer" }, { learn: false });

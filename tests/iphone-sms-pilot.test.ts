@@ -889,6 +889,15 @@ describe("What was this? on a payment logged from a text", () => {
     expect((await ask({ bankMessageId: text.id })).reason).toEqual({ direction: "out", current: "Food" });
   });
 
+  it("files a held bank text from its card and stops holding it", async () => {
+    await live("GHS 1,000.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 2,000.00", "2026-12-04T09:00:00Z");
+    const text = (await db.query<{ id: string; held: boolean }>("select id::text, held_until is not null as held from bank_messages where owner_id = $1", [OWNER])).rows[0];
+    expect(text.held).toBe(true);
+    expect((await change({ bankMessageId: text.id }, "Salary")).status).toBe(200);
+    expect((await db.query<{ held: boolean; status: string }>("select held_until is not null as held, status from bank_messages where id = $1::uuid", [text.id])).rows[0]).toEqual({ held: false, status: "recorded" });
+    expect(await counted()).toEqual([{ type: "income", category: "Salary", amount: "1000.00" }]);
+  });
+
   it("marks a text still waiting as Between my accounts from its card", async () => {
     await live(TO_AKUA, "2026-12-04T09:00:00Z");
     const text = await logged();
