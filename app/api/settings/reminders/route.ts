@@ -1,18 +1,15 @@
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { saveBudgetAlerts } from "@/lib/reminders/budget-alerts";
 import { saveNewsEmails } from "@/lib/email/news";
 import { saveMilestonesOn } from "@/lib/milestones/store";
-import { bearerToken, getAuthUser } from "@/lib/supabase/session";
+import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
 /** Turns budget alerts, news emails or Milestones on or off. */
 export async function POST(request: Request): Promise<Response> {
-  // getAuthUser judges a Bearer request by its token alone, never a cookie, and no
-  // other site can attach someone's token, so only cookie requests need the origin check.
-  const fromApp = bearerToken(request.headers.get("authorization")) !== null;
-  if (!fromApp && !sameOrigin(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false, text: "Change reminders from the Alfred page." }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false, text: "Sign in to change reminders." }, 401);
   const refused = await notInvitedResponse(user);

@@ -30,10 +30,10 @@ export function SectionHead({ title, note, action }: { title: string; note?: str
   );
 }
 
-export function CategoryTile({ look, size = 40 }: { look: CategoryLook; size?: number }) {
+export function CategoryTile({ look, size = 40, round = false }: { look: CategoryLook; size?: number; round?: boolean }) {
   const tone = useTones()[look.tone];
   return (
-    <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: tone.bg }]}>
+    <View style={[styles.tile, { width: size, height: size, borderRadius: size * (round ? 0.5 : 0.3), backgroundColor: tone.bg }]}>
       <SymbolView name={look.icon} size={size * 0.48} tintColor={tone.fg} />
     </View>
   );

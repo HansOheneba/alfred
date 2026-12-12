@@ -1,13 +1,13 @@
 import { gotIt, isMessageId } from "@/lib/accounts/team-announcement-reply";
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
 
 /** Got it under a team announcement in Chat. */
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
   const refused = await notInvitedResponse(user);

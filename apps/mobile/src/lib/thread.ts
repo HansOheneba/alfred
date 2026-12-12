@@ -3,19 +3,85 @@
 /** An answer button under Alfred's message: a choice to send back, or a page of the web app to open. */
 export type ChatChoice = { label: string; choice: string; href?: undefined } | { label: string; href: string; choice?: undefined };
 
-export type ChatMessage = {
+/** One payment a reply saved, or a budget, read back from the save. */
+export type SaveReceipt = {
+  transactionId: string;
+  item: string;
+  amount: string;
+  currency: string;
+  category: string;
+  date: string;
+  budget?: { period: string; previous: string | null };
+};
+
+export type CategoryChart = { kind: 'categories' | 'daily'; currency: string; items: { label: string; minor: number }[] };
+
+export type ChartRow = { label: string; minor: number; count: number; previous?: number; ask?: string };
+
+export type DrawnChart = {
+  kind: 'chart';
+  title: string;
+  subtitle: string;
+  style: 'bar' | 'line' | 'donut' | 'table';
+  by: 'category' | 'merchant' | 'day' | 'week' | 'month';
+  measure: 'spending' | 'income' | 'net';
+  currency: string;
+  rows: ChartRow[];
+  totalMinor: number;
+  previousTotalMinor?: number;
+  previousLabel?: string;
+  otherCurrencies?: string[];
+};
+
+export type MonthCardRow = { label: string; category: string; minor: number; ask: string; budget?: { spentMinor: number; budgetMinor: number } };
+export type MonthCard = { kind: 'month'; currency: string; title: string; span: string; inMinor: number; outMinor: number; rows: MonthCardRow[] };
+
+export type BudgetOffer = { category: string; minor: number; currency: string; open: boolean };
+
+export type WeeklyNote = { card: { weekOf: string; title: string; rows: { label: string; value: string }[] } } | { fresh: true };
+
+export type MilestoneNote =
+  | { kind: 'week'; done: string[]; title: string; sub: string; chip: { text: string; tone: 'accent' | 'muted' } | null }
+  | { kind: 'goal'; badge: 'first_week' | 'checkins_7' | 'streak_4' | null; title: string; sub: string; streak: number };
+
+export type UpdateIcon = 'sparkle' | 'chat' | 'budgets' | 'bell' | 'bolt' | 'wallet' | 'coins' | 'piggy-bank' | 'chart-up' | 'lock' | 'phone' | 'sliders';
+export type TeamAnnouncement = { title: string; gotIt?: true; updates?: { icon: UpdateIcon; heading: string; line: string }[] };
+
+/** As /api/chat sends it. */
+export type ServerMessage = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  channel: 'web' | 'telegram';
   createdAt: string;
   clientId: string | null;
+  chart?: CategoryChart | DrawnChart | MonthCard | null;
+  ledgerChanged?: boolean;
+  receipts?: SaveReceipt[];
+  /** Every payment on the saved line has since been undone or removed. */
+  receiptsGone?: boolean;
+  budgetOffer?: BudgetOffer;
+  checkinAsk?: { date: string; slots: ('morning' | 'commute' | 'evening')[] };
+  weekly?: WeeklyNote;
+  milestone?: MilestoneNote;
+  teamAnnouncement?: TeamAnnouncement;
   /** Alfred is waiting for Confirm or Cancel on this message. */
   actionId?: string | null;
+  /** The card ran out unanswered, so nothing was saved. */
   cardExpired?: boolean;
-  settled?: boolean;
-  /** Only on the person's own message while it's on its way, or when it didn't get through. */
-  status?: 'sending' | 'failed';
 };
+
+/** With what only this phone knows about it. */
+export type ChatMessage = ServerMessage & {
+  status?: 'sending' | 'sent' | 'failed';
+  /** The card was answered from here. */
+  settled?: boolean;
+  budgetSet?: boolean;
+  /** Uri of a photo that hasn't got through, so a retry can send it again. */
+  photo?: string;
+};
+
+export const PHOTO_TEXT = '📷 Screenshot';
 
 /** Same shape the server checks: 8 to 80 letters, digits, - or _. */
 export function newClientId(): string {
@@ -23,15 +89,52 @@ export function newClientId(): string {
   return `ios_${Date.now().toString(36)}_${random()}${random()}`;
 }
 
-/** Merges new messages into the thread by id, so a reply never shows twice. Matches the person's own pending message by clientId. */
+export function threadKey(message: Pick<ChatMessage, 'id' | 'role' | 'clientId'>): string {
+  return message.clientId ? `${message.role}:${message.clientId}` : message.id;
+}
+
+function compareThread(left: ChatMessage, right: ChatMessage): number {
+  const byTime = left.createdAt.localeCompare(right.createdAt);
+  if (byTime !== 0) return byTime;
+  if (left.clientId && left.clientId === right.clientId && left.role !== right.role) return left.role === 'user' ? -1 : 1;
+  return left.id.localeCompare(right.id);
+}
+
+/** Drops bank notices the server took back, judging only the span the fresh read covers. */
+export function withoutRemovedNotices(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const oldest = incoming.reduce<string | null>((low, message) => (low === null || message.createdAt < low ? message.createdAt : low), null);
+  if (oldest === null) return current;
+  const present = new Set(incoming.map(threadKey));
+  return current.filter((message) => !(message.role === 'assistant' && message.clientId?.startsWith('bank_notice_') && message.createdAt >= oldest && !present.has(threadKey(message))));
+}
+
+/** Mirrors lib/accounts/thread.ts: what only this phone knows stays. */
 export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
-  const next = [...current];
+  const merged = new Map(current.map((message) => [threadKey(message), message]));
   for (const message of incoming) {
-    const at = next.findIndex((item) => item.id === message.id || (message.clientId !== null && item.role === message.role && item.clientId === message.clientId));
-    if (at === -1) next.push(message);
-    else next[at] = message;
+    const key = threadKey(message);
+    const previous = merged.get(key);
+    const status = message.status ?? 'sent';
+    merged.set(
+      key,
+      previous
+        ? {
+            ...previous,
+            ...message,
+            text: message.text || previous.text,
+            actionId: message.cardExpired ? null : (message.actionId ?? previous.actionId ?? null),
+            chart: message.chart ?? previous.chart ?? null,
+            settled: message.settled ?? previous.settled,
+            status: previous.status === 'failed' && status === 'sent' && message.role === 'user' ? 'failed' : status,
+            createdAt: message.createdAt || previous.createdAt,
+          }
+        : { ...message, status },
+    );
   }
-  return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const rows = [...merged.values()].sort(compareThread);
+  // Alfred answered it, so it got through after all.
+  const answered = new Set(rows.flatMap((message) => (message.role === 'assistant' && message.clientId ? [message.clientId] : [])));
+  return rows.map((message) => (message.role === 'user' && message.status === 'failed' && message.clientId && answered.has(message.clientId) ? { ...message, status: 'sent' } : message));
 }
 
 /** A card's two answers, as on the web (lib/finance/said-day.ts cardAnswers). */

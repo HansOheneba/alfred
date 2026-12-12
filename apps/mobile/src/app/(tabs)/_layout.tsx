@@ -1,15 +1,30 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { useAuth } from '@/lib/auth';
+import { LiveProvider, useLive } from '@/lib/live';
+import { badgeText } from '@/lib/unread';
 import { usePalette } from '@/lib/use-palette';
 
-/** The five tabs of the live web app, on the system tab bar. */
 export default function TabsLayout() {
+  const ownerId = useAuth().session?.user.id;
+  if (!ownerId) return null;
+  return (
+    <LiveProvider key={ownerId} ownerId={ownerId}>
+      <Tabs />
+    </LiveProvider>
+  );
+}
+
+/** The five tabs of the live web app, on the system tab bar. */
+function Tabs() {
   const palette = usePalette();
+  const { count } = useLive();
   return (
     <NativeTabs tintColor={palette.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Alfred</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
+        {count ? <NativeTabs.Trigger.Badge>{badgeText(count)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="dashboard">
         <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>
