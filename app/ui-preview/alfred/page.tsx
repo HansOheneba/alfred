@@ -88,6 +88,11 @@ async function Study({ searchParams }: { searchParams: Promise<{ state?: string;
       { label: "Fitness", category: "Fitness", minor: 2000, ask: "Show my Fitness payments from 1 Dec to 7 Dec" },
       { label: "Fees", category: "Fees", minor: 300, ask: "Show my Fees payments from 1 Dec to 7 Dec" },
     ] } }),
+  ] : state === "texts" ? [
+    message("t1", "assistant", "GH₵51.00 out of Hubtel.", "2026-11-29T19:27:00.000Z", { clientId: "bank_notice_t1", paymentNotice: { bankMessageId: "11111111-1111-4111-8111-000000000001", requiresPurpose: false }, notice: { source: "hubtel", direction: "out", amount: "51.00", currency: "GHS", party: "Hubtel", at: "2026-11-29T19:27:00.000Z" }, receipts: [{ transactionId: "t1", item: "Out of Hubtel", amount: "51.00", currency: "GHS", category: "Transport", date: "2026-11-29" }] }),
+    message("t2", "assistant", "GH₵329.58 to Bolt DI.", "2026-11-30T08:07:00.000Z", { clientId: "bank_notice_t2", paymentNotice: { bankMessageId: "11111111-1111-4111-8111-000000000002", requiresPurpose: false }, notice: { source: "absa", direction: "out", amount: "329.58", currency: "GHS", party: "Bolt DI", at: "2026-11-30T08:07:00.000Z", pending: true } }),
+    message("t3", "assistant", "GH₵1,000.00 came in.", "2026-11-30T10:35:00.000Z", { clientId: "bank_notice_t3", paymentNotice: { bankMessageId: "11111111-1111-4111-8111-000000000003", requiresPurpose: false }, notice: { source: "absa", direction: "in", amount: "1000.00", currency: "GHS", party: null, at: "2026-11-30T10:35:00.000Z", pending: true } }),
+    message("t4", "assistant", "Moved GH₵200.00 from MoMo to Absa · Transfer between your accounts.", "2026-11-30T11:00:00.000Z", { clientId: "bank_notice_t4", paymentNotice: { bankMessageId: "11111111-1111-4111-8111-000000000004", requiresPurpose: false }, notice: { source: "momo", direction: "out", amount: "200.00", currency: "GHS", party: null, at: "2026-11-30T11:00:00.000Z", between: true }, moved: { amount: "200.00", currency: "GHS", from: { name: "MoMo", source: "momo" }, to: { name: "Absa", source: "absa" }, fee: "1.00" } }),
   ] : state === "problems" ? [
     message("p1", "user", "kenkey 300", "2026-11-29T18:40:00.000Z"),
     message("p2", "assistant", "Was that GHS 300 or GHS 30?", "2026-11-29T18:40:20.000Z"),

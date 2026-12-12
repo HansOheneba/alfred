@@ -11,8 +11,9 @@ import { ChatContextSkeleton, ChatHistorySkeleton } from "@/app/chat/chat-loadin
 import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 import { TeamAnnouncementCard } from "@/app/chat/team-announcement-card";
 import { MilestoneCard } from "@/app/chat/milestone-card";
-import { changeableNotice, NoticeCard, type ChangeableNotice } from "@/app/chat/notice-card";
-import { ReasonSheet } from "@/app/components/reason-choices";
+import { NoticeCard, noticeReason, type NoticeReason } from "@/app/chat/notice-card";
+import { announceLedgerChange } from "@/app/components/ledger-events";
+import { shownChoices } from "@/lib/bank/reason-choices";
 import { teamAnnouncementNote } from "@/lib/accounts/messages";
 import { exampleHint, exampleSpend } from "@/lib/finance/example-money";
 import { rememberSaved } from "@/lib/web/just-saved";
@@ -260,7 +261,6 @@ export function ChatPanel({
   const [choices, setChoices] = useState<ChatChoice[][]>(initialChoices);
   const [alwaysFor, setAlwaysFor] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [changing, setChanging] = useState<ChangeableNotice | null>(null);
   const [error, setError] = useState("");
   const [paymentEntry, setPaymentEntry] = useState(initialPaymentEntry);
   const paymentEntryCurrent = useRef(initialPaymentEntry);
@@ -817,7 +817,7 @@ export function ChatPanel({
                   revealing && justArrived(message.createdAt) ? null : <article key={threadKey(message)} className="alfred-production-chat-milestone"><MilestoneCard note={message.milestone} fresh={justArrived(message.createdAt)} /></article>
                 ) : message.role === "assistant" && (message.notice || message.moved) ? (
                   <article key={threadKey(message)} ref={isSelectedPaymentMessage(message, paymentEntry) ? selectedPaymentArticle : undefined} tabIndex={isSelectedPaymentMessage(message, paymentEntry) ? -1 : undefined} data-payment-selected={isSelectedPaymentMessage(message, paymentEntry) || undefined} className="alfred-production-chat-notice">
-                    <NoticeCard message={message} onChange={!busy && !cardOptions(message).length && changeableNotice(message) ? () => setChanging(changeableNotice(message)) : undefined}>{!newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : null}</NoticeCard>
+                    <NoticeCard message={message}>{!(message.paymentNotice?.requiresPurpose && cardOptions(message).length) && noticeReason(message) ? <NoticeReasons reason={noticeReason(message)!} onChanged={refreshThread} /> : !newTopic && !busy && cardOptions(message).length ? <AnswerChoices id={threadKey(message)} choices={cardOptions(message)} always={alwaysFor.has(threadKey(message))} onAlways={(on) => switchAlways(message, on)} onChoose={(item) => void send({ choice: item.choice }, item.label, undefined, message)} /> : null}</NoticeCard>
                   </article>
                 ) : message.role === "assistant" && message.chart?.kind === "month" ? (
                   <article key={threadKey(message)} className="alfred-production-chat-notice"><MonthCardView card={message.chart} onAsk={busy ? undefined : (value) => submitText(value)} /></article>
@@ -897,7 +897,6 @@ export function ChatPanel({
       <ContextSheet open={statsOpen} onClose={() => setStatsOpen(false)}>
         {contextLedger ? <StatsPanel context={contextLedger} /> : contextError ? <div role="alert"><p>{contextError}</p><button type="button" className={buttonClassName({ variant: "secondary", size: "sm" })} onClick={() => void loadContext()}>Try again</button></div> : <ChatContextSkeleton />}
       </ContextSheet>
-      {changing ? <ReasonSheet target={{ bankMessageId: changing.bankMessageId }} direction={changing.direction} current={changing.current} onClose={() => setChanging(null)} onChanged={() => { setChanging(null); refreshThread(); }} /> : null}
     </div>
   );
 }
@@ -956,6 +955,31 @@ function MessageText({ text }: { text: string }) {
 
 function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatChoice, { choice: string }>[] {
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
+}
+
+function NoticeReasons({ reason, onChanged }: { reason: NoticeReason; onChanged: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const choose = async (choice: string) => {
+    if (busy || choice === reason.current) return;
+    setBusy(choice);
+    setError("");
+    const response = await fetch("/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankMessageId: reason.bankMessageId, choice }) }).catch(() => null);
+    const body = await response?.json().catch(() => null) as { ok?: boolean; text?: string } | null;
+    setBusy(null);
+    if (response?.ok && body?.ok) { announceLedgerChange(); onChanged(); }
+    else setError(body?.text || "That payment couldn’t be changed.");
+  };
+  return (
+    <div className="alfred-chat-answers" role="group" aria-label="What was this?">
+      <div className="alfred-chat-answers-chips">
+        {shownChoices(reason.direction, reason.current).map((choice) => (
+          <button key={choice} className="alfred-chat-answer-chip" type="button" aria-pressed={choice === reason.current} aria-busy={busy === choice} disabled={Boolean(busy)} onClick={() => void choose(choice)}>{choice}</button>
+        ))}
+      </div>
+      {error ? <p className="alfred-chat-answers-problem" role="alert">{error}</p> : null}
+    </div>
+  );
 }
 
 function AnswerChoices({ id, choices, always, onAlways, onChoose }: { id: string; choices: ChatChoice[][]; always: boolean; onAlways: (on: boolean) => void; onChoose: (item: Extract<ChatChoice, { choice: string }>) => void }) {

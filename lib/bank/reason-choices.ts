@@ -8,3 +8,7 @@ export const BETWEEN_ACCOUNTS = "Between my accounts";
 export function reasonChoices(direction: "in" | "out"): readonly string[] {
   return direction === "out" ? [...OUT_CHOICES, BETWEEN_ACCOUNTS] : [...IN_BUTTONS.slice(0, -1), BETWEEN_ACCOUNTS, ...IN_BUTTONS.slice(-1)];
 }
+
+export function shownChoices(direction: "in" | "out", current: string | null): readonly string[] {
+  return current === BETWEEN_ACCOUNTS ? reasonChoices(direction).filter((choice) => choice !== BETWEEN_ACCOUNTS) : reasonChoices(direction);
+}

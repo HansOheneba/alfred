@@ -38,13 +38,14 @@ export function noticeSource(message: Notice): string {
   return `${sourceName(message.notice?.source ?? "other")} text`;
 }
 
-export type ChangeableNotice = { bankMessageId: string; direction: "in" | "out"; current: string };
+export type NoticeReason = { bankMessageId: string; direction: "in" | "out"; current: string | null };
 
-export function changeableNotice(message: Notice): ChangeableNotice | null {
+export function noticeReason(message: Notice): NoticeReason | null {
   const id = message.paymentNotice?.bankMessageId, notice = message.notice;
-  if (!id || !notice || noticeStatus(message) !== "logged") return null;
-  const current = notice.between ? BETWEEN_ACCOUNTS : message.receipts?.[0]?.category;
-  return current ? { bankMessageId: id, direction: notice.direction, current } : null;
+  const status = noticeStatus(message);
+  if (!id || !notice || status === "removed" || status === "needs-reason") return null;
+  const current = notice.between || message.moved ? BETWEEN_ACCOUNTS : status === "logged" ? message.receipts?.[0]?.category ?? null : null;
+  return { bankMessageId: id, direction: notice.direction, current };
 }
 
 export function noticeQuestion(message: Notice): string | null {
@@ -72,7 +73,7 @@ function Fee({ fee, currency }: { fee?: string; currency: string }) {
   return fee && toMinor(fee) > 0 ? <div className="alfred-notice-fee"><span>Fee · counts as spending</span><span>−{formatAmount(fee, currency)}</span></div> : null;
 }
 
-export function NoticeCard({ message, children, onChange }: { message: Notice; children?: ReactNode; onChange?: () => void }) {
+export function NoticeCard({ message, children }: { message: Notice; children?: ReactNode }) {
   const status = noticeStatus(message);
   const source = noticeSource(message);
   const at = message.notice?.at ?? message.createdAt;
@@ -80,7 +81,7 @@ export function NoticeCard({ message, children, onChange }: { message: Notice; c
   const { moved, notice } = message;
   const receipt = message.receipts?.[0];
   return (
-    <section className="alfred-notice" data-changeable={onChange ? true : undefined} aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
+    <section className="alfred-notice" aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
       <header className="alfred-notice-head">
         <span className="alfred-notice-from">
           <span className="alfred-notice-sourceIcon"><Icon name={moved ? sourceIcon(moved.from.source) : sourceIcon(notice?.source ?? "other")} /></span>
@@ -118,7 +119,6 @@ export function NoticeCard({ message, children, onChange }: { message: Notice; c
       ) : null}
       {question && (children || status === "needs-reason") ? <p className="alfred-notice-question">{question}</p> : null}
       {children}
-      {onChange ? <button type="button" className="alfred-notice-change" aria-label="What was this?" onClick={onChange} /> : null}
     </section>
   );
 }

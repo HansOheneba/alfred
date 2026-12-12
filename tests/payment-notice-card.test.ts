@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { changeableNotice, NoticeCard, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
+import { shownChoices } from "@/lib/bank/reason-choices";
+import { NoticeCard, noticeReason, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
 import { noticeOf } from "@/lib/bank/notices";
 
 const AT = "2026-12-06T14:14:00.000Z";
@@ -65,20 +66,24 @@ describe("what the server keeps for a notice", () => {
       .toEqual({ source: "other", direction: "in", amount: "5.00", currency: "GHS", party: null, at: AT });
   });
 
-  it("has no buttons once logged: the whole card is one tap that asks what it was", () => {
+  it("shows what every text card could be, with no tap needed, and the one it is now marked", () => {
     const logged = { ...base, notice: out, receipts: [receipt], paymentNotice: { bankMessageId: "b1", requiresPurpose: false } };
-    expect(changeableNotice(logged)).toEqual({ bankMessageId: "b1", direction: "out", current: "Transport" });
-    const html = renderToStaticMarkup(createElement(NoticeCard, { message: logged, onChange: () => undefined }));
-    expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="What was this?"');
-    expect(html).not.toContain("alfred-chat-answer-chip");
+    expect(noticeReason(logged)).toEqual({ bankMessageId: "b1", direction: "out", current: "Transport" });
+    expect(noticeReason({ ...base, notice: { ...out, pending: true }, paymentNotice: { bankMessageId: "b4", requiresPurpose: false } }))
+      .toEqual({ bankMessageId: "b4", direction: "out", current: null });
+    expect(noticeReason({ ...base, notice: { ...out, direction: "in" as const, pending: true }, paymentNotice: { bankMessageId: "b6", requiresPurpose: false } }))
+      .toEqual({ bankMessageId: "b6", direction: "in", current: null });
+    const html = renderToStaticMarkup(createElement(NoticeCard, { message: logged }));
+    expect(html).not.toContain("<button");
   });
 
-  it("offers a transfer from a text its choices too, but never a card still waiting, pending or removed", () => {
-    expect(changeableNotice({ ...base, notice: { ...out, between: true }, paymentNotice: { bankMessageId: "b2", requiresPurpose: false } }))
-      .toEqual({ bankMessageId: "b2", direction: "out", current: "Between my accounts" });
-    expect(changeableNotice({ ...base, notice: out, paymentNotice: { bankMessageId: "b3", requiresPurpose: true } })).toBeNull();
-    expect(changeableNotice({ ...base, notice: { ...out, pending: true }, paymentNotice: { bankMessageId: "b4", requiresPurpose: false } })).toBeNull();
-    expect(changeableNotice({ ...base, notice: out, receipts: [receipt], receiptsGone: true, paymentNotice: { bankMessageId: "b5", requiresPurpose: false } })).toBeNull();
+  it("leaves Between my accounts out once Alfred already knows it was, and shows nothing for a removed card or one asking its own question", () => {
+    const between = noticeReason({ ...base, notice: { ...out, between: true }, paymentNotice: { bankMessageId: "b2", requiresPurpose: false } });
+    expect(between).toEqual({ bankMessageId: "b2", direction: "out", current: "Between my accounts" });
+    expect(shownChoices("out", between!.current)).not.toContain("Between my accounts");
+    expect(shownChoices("out", null)).toContain("Between my accounts");
+    expect(shownChoices("in", null)).toContain("Between my accounts");
+    expect(noticeReason({ ...base, notice: out, paymentNotice: { bankMessageId: "b3", requiresPurpose: true } })).toBeNull();
+    expect(noticeReason({ ...base, notice: out, receipts: [receipt], receiptsGone: true, paymentNotice: { bankMessageId: "b5", requiresPurpose: false } })).toBeNull();
   });
 });

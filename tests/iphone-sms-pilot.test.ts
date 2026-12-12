@@ -878,6 +878,25 @@ describe("What was this? on a payment logged from a text", () => {
     return (await db.query<{ id: string; transaction_id: string | null }>("select id::text, transaction_id::text from bank_messages where owner_id = $1", [OWNER])).rows[0];
   }
 
+  it("files a text still waiting for a reason straight from its card, once", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const text = await logged();
+    expect(text.transaction_id).toBeNull();
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: null } });
+    expect((await change({ bankMessageId: text.id }, "Food")).status).toBe(200);
+    expect((await counted()).map((row) => [row.category, row.amount]).sort()).toEqual([["Fees", "0.30"], ["Food", "30.00"]]);
+    expect(await midnight()).toBe(0);
+    expect((await ask({ bankMessageId: text.id })).reason).toEqual({ direction: "out", current: "Food" });
+  });
+
+  it("marks a text still waiting as Between my accounts from its card", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const text = await logged();
+    expect((await change({ bankMessageId: text.id }, "Between my accounts")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
+  });
+
   it("turns a logged text into Between my accounts and back into spending, keeping the fee and remembering nothing", async () => {
     await live(TO_AKUA, "2026-12-04T09:00:00Z");
     expect(await midnight()).toBe(1);

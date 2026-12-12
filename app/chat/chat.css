@@ -446,3 +446,6 @@
 @media (max-width:760px){.alfred-production-chat-milestone{padding-right:0}}
 .alfred-app-redesign .alfred-production-chat-milestone{padding-left:36px}
 @media (max-width:760px){.alfred-app-redesign .alfred-production-chat-milestone{padding-left:0}}
+.alfred-chat-answer-chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.alfred-chat-answer-chip:disabled { cursor: default; }
+.alfred-chat-answers-problem { margin: 0; font-size: 13px; line-height: 18px; color: var(--danger); }

@@ -12,6 +12,8 @@ export type ReasonChange = { ok: true; text: string; redraw: string[] } | { ok: 
 
 export const NOT_CHANGEABLE = "Only a payment logged from a text can be changed here.";
 
+const fromText = (message: BankMessage) => message.channel === "shortcut" || message.channel === "mac";
+const waiting = (message: BankMessage) => fromText(message) && ["payment", "card_hold"].includes(message.kind) && message.status === "needs_label" && !message.transactionId;
 const movedFromText = (message: BankMessage) => (message.channel === "shortcut" || message.channel === "mac") && message.kind === "transfer_own" && message.status === "transfer";
 
 async function loggedEntry(ledger: FinanceStore, ownerId: string, message: BankMessage) {
@@ -22,6 +24,7 @@ async function loggedEntry(ledger: FinanceStore, ownerId: string, message: BankM
 export async function reasonNow(ledger: FinanceStore, ownerId: string, message: BankMessage): Promise<ReasonNow | null> {
   const direction = message.direction === "out" ? "out" : "in";
   if (movedFromText(message)) return { direction, current: BETWEEN_ACCOUNTS };
+  if (waiting(message)) return { direction, current: null };
   if (!loggedAutomatically(message)) return null;
   const entry = await loggedEntry(ledger, ownerId, message);
   if (!entry) return null;
@@ -35,6 +38,7 @@ export async function changeReason(deps: IngestDeps, profile: UserProfile, messa
   if (!message || !now) return { ok: false, text: NOT_CHANGEABLE };
   if (!reasonChoices(now.direction).includes(choice)) return { ok: false, text: "That isn't one of the choices." };
   if (now.current === choice) return { ok: false, text: `It's already ${choice}.` };
+  if (waiting(message) && message.heldUntil) await deps.bank.updateMessage(ownerId, message.id, { heldUntil: null });
 
   if (choice === BETWEEN_ACCOUNTS) {
     const moved = await applyLabel(deps, profile, message.id, { kind: "transfer" }, { learn: false });
@@ -51,6 +55,8 @@ export async function changeReason(deps: IngestDeps, profile: UserProfile, messa
     await deps.bank.updateMessage(ownerId, message.id, { kind: "payment", status: "needs_label", transactionId: null });
     return refile(deps, profile, message.id, choice, partner ? [message.id, partner.id] : [message.id]);
   }
+
+  if (waiting(message)) return refile(deps, profile, message.id, choice, [message.id]);
 
   const type = message.direction === "out" ? "expense" : "income";
   const category = normalizeCategory(choice, type, await readCategories(deps.ledger, ownerId));

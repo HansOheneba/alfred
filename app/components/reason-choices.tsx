@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 
-import { Sheet } from "@/app/components/form-kit";
 import { announceLedgerChange } from "@/app/components/ledger-events";
 import { BusyLabel } from "@/app/components/status";
-import { reasonChoices } from "@/lib/bank/reason-choices";
+import { shownChoices } from "@/lib/bank/reason-choices";
 
 export type ReasonTarget = { bankMessageId: string } | { transactionId: string };
 export type ReasonChoicesProps = { target: ReasonTarget; direction: "in" | "out"; current: string | null; onChanged: () => void };
@@ -26,24 +25,13 @@ export function ReasonChoices({ target, direction, current, onChanged }: ReasonC
   return (
     <div className="alfred-reason-choices">
       <div className="pick" role="group" aria-label="What was this?">
-        {reasonChoices(direction).map((choice) => (
+        {shownChoices(direction, current).map((choice) => (
           <button key={choice} type="button" aria-pressed={choice === current} disabled={Boolean(busy)} aria-busy={busy === choice} onClick={() => void choose(choice)}>
             <BusyLabel busy={busy === choice}>{choice}</BusyLabel>
           </button>
         ))}
       </div>
       {error ? <p className="problem" role="alert">{error}</p> : null}
-    </div>
-  );
-}
-
-export function ReasonSheet({ onClose, ...props }: Omit<ReasonChoicesProps, "onChanged"> & { onClose: () => void; onChanged: () => void }) {
-  return (
-    <div className="alfred-reason">
-      <Sheet label="What was this?" onClose={onClose}>
-        <div className="sheet-title"><h2>What was this?</h2></div>
-        <ReasonChoices {...props} />
-      </Sheet>
     </div>
   );
 }

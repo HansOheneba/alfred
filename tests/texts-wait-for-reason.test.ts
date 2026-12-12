@@ -96,14 +96,14 @@ describe("Between my accounts", () => {
 });
 
 describe("at midnight in the person's own time zone", () => {
-  it("logs only texts from before that midnight, as a known merchant or money in or out, and changes nothing the second time", async () => {
+  it("logs only texts from before that midnight, as money in or out, and changes nothing the second time", async () => {
     const { deps, owner, arrive, active, bank } = setup();
     await arrive(ECG, "2026-10-25T09:00:00.000Z");
     await arrive(FROM_KOFI("92300000041"), "2026-10-25T23:30:00.000Z");
     const after = await arrive(TO_RUKAYA("90806991210"), "2026-10-26T00:10:00.000Z");
     deps.now = new Date("2026-10-26T00:20:00.000Z");
     expect((await logOvernight(deps, owner)).map((message) => message.status)).toEqual(["recorded", "recorded"]);
-    expect(await active()).toEqual([["Fees", "0.38"], ["Money in", "40.00"], ["Utilities", "100.00"]]);
+    expect(await active()).toEqual([["Fees", "0.38"], ["Money in", "40.00"], ["Money out", "100.00"]]);
     expect((await bank.getMessage(owner.profileId, after.message.id))?.status).toBe("needs_label");
     expect(await logOvernight(deps, owner)).toEqual([]);
     expect(await active()).toHaveLength(3);
