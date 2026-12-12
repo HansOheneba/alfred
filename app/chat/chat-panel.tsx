@@ -897,7 +897,7 @@ export function ChatPanel({
                           <button type="button" disabled={busy} className={buttonClassName({ variant: "primary", size: "sm", className: "is-primary" })} onClick={() => void send({ decision: "confirm", actionId: message.actionId, clientId: `confirm-${message.actionId}` })}>{cardAnswers(message.text).confirm}</button>
                           <button className={buttonClassName({ variant: "secondary", size: "sm" })} type="button" disabled={busy} onClick={() => void send({ decision: "cancel", actionId: message.actionId, clientId: `cancel-${message.actionId}` })}>{cardAnswers(message.text).cancel}</button>
                         </div>
-                        {/* "Bolt → Transport?": any other category is one more tap on the same card. */}
+                        {/* "Bar → Social?": any other category is one more tap on the same card. */}
                         {cardChoices(choices, message.actionId).map((item) => <button key={item.choice} type="button" disabled={busy} className="alfred-chat-answer-chip mt-2" onClick={() => void send({ choice: item.choice }, item.label)}>{item.label}</button>)}
                       </section>
                     ) : message.budgetOffer?.open ? (
@@ -1013,7 +1013,7 @@ function MessageText({ text }: { text: string }) {
 }
 
 /** Tap-to-answer chips under Alfred's question about a bank payment. */
-/** The taps that belong to one open card, such as "Another category" beside "Bolt → Transport?". */
+/** The taps that belong to one open card, such as "Another category" beside "Bar → Social?". */
 function cardChoices(choices: ChatChoice[][], actionId: string): Extract<ChatChoice, { choice: string }>[] {
   return choices.flat().filter((item): item is Extract<ChatChoice, { choice: string }> => item.choice !== undefined && item.choice.startsWith(`m:${actionId}:`));
 }

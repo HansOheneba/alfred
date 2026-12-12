@@ -21,8 +21,8 @@ describe("logging a payment from Activity search", () => {
   beforeEach(() => { owner.store = new MemoryFinanceStore(); });
 
   it("previews without saving", async () => {
-    const reply = await (await handleSearchLog(owner, { text: "50 on bolt", preview: true }, NOW)).json();
-    expect(reply.payment).toMatchObject({ type: "expense", item: "Bolt", amount: "50.00", currency: "PLN", category: "Transport" });
+    const reply = await (await handleSearchLog(owner, { text: "50 on lunch", preview: true }, NOW)).json();
+    expect(reply.payment).toMatchObject({ type: "expense", item: "Lunch", amount: "50.00", currency: "PLN", category: "Food" });
     expect(await active()).toHaveLength(0);
     expect((await (await handleSearchLog(owner, { text: "bolt", preview: true }, NOW)).json()).payment).toBeNull();
   });
@@ -30,14 +30,14 @@ describe("logging a payment from Activity search", () => {
   it("saves exactly one row, once per tap, and Undo removes it", async () => {
     const requestId = "6f1c1a52-7d0e-4c55-9d7a-1f6c2f0b9a11";
     const createId = ids();
-    const first = await (await handleSearchLog(owner, { text: "50 on bolt", requestId }, NOW, createId)).json();
+    const first = await (await handleSearchLog(owner, { text: "50 on lunch", requestId }, NOW, createId)).json();
     // The same tap arriving twice (a retry) still saves once.
-    await handleSearchLog(owner, { text: "50 on bolt", requestId }, NOW, createId);
+    await handleSearchLog(owner, { text: "50 on lunch", requestId }, NOW, createId);
 
     const rows = await active();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ type: "expense", amount: "50.00", currency: "PLN", category: "Transport", description: "Bolt", transactionDate: "2026-11-30" });
-    expect(first.payment).toEqual({ transactionId: rows[0].transactionId, type: "expense", item: "Bolt", amount: "50.00", currency: "PLN", category: "Transport" });
+    expect(rows[0]).toMatchObject({ type: "expense", amount: "50.00", currency: "PLN", category: "Food", description: "Lunch", transactionDate: "2026-11-30" });
+    expect(first.payment).toEqual({ transactionId: rows[0].transactionId, type: "expense", item: "Lunch", amount: "50.00", currency: "PLN", category: "Food" });
 
     const undone = await DELETE(new Request("http://localhost/api/transactions", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId: first.payment.transactionId }) }));
     expect(undone.status).toBe(200);

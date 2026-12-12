@@ -230,8 +230,7 @@ export async function previewBankText(
   if (kind === "transfer_own") return { read: true, movement, type: "own_transfer", status: "would_log" };
   if (kind !== "payment") return { read: true, movement, type: "payment", status: "would_log" };
   const rule = learnable(movement.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(movement.counterparty)) : null;
-  const merchant = movement.direction === "out" && classifyPayee(movement.counterparty).kind === "merchant";
-  return { read: true, movement, type: "payment", status: rule || merchant ? "would_log" : "would_ask" };
+  return { read: true, movement, type: "payment", status: rule ? "would_log" : "would_ask" };
 }
 
 /** Stores and classifies each parsed movement; used directly by in-memory callers. */
@@ -287,14 +286,6 @@ async function settle(
     return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded };
   }
 
-  // Well-known merchants (ECG, Bolt, DSTV…) don't need asking about.
-  const payee = stored.direction === "out" ? classifyPayee(stored.counterparty) : null;
-  if (payee?.kind === "merchant") {
-    const description = payee.label || titleCase(stored.counterparty);
-    const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: payee.category, description });
-    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "recorded", transactionId: id });
-    return { message: { ...stored, status: "recorded", transactionId: id }, outcome: "recorded", category: payee.category, feeRecorded };
-  }
 
   return { message: stored, outcome: "needs_label", feeRecorded };
 }
@@ -501,12 +492,6 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
     if (payment.status === "needs_label") {
       await deps.bank.updateMessage(profile.profileId, payment.id, { counterparty: shop });
       payment.counterparty = shop;
-    }
-    // The receipt came second: a shop Alfred knows files the waiting payment now, with no question.
-    const known = stored === receipt && payment.status === "needs_label" ? classifyPayee(shop) : null;
-    if (known?.kind === "merchant") {
-      await applyLabel(deps, profile, payment.id, { kind: "category", category: known.category, description: known.label || shop }, { learn: false });
-      payment.transactionId = (await deps.bank.getMessage(profile.profileId, payment.id))?.transactionId ?? null;
     }
     // A receipt that texted first and was logged on its own gives way to the payment, which is the one that counts.
     if (receipt.transactionId && receipt.transactionId !== payment.transactionId) await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { status: "deleted" });

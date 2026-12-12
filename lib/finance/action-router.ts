@@ -8,7 +8,7 @@ import { handleAccountManagement, executeAccountManagement, type AccountManageme
 import { handlePreferenceManagement, executePreferenceManagement, type PreferenceManagementStore } from "@/lib/accounts/preference-management";
 import type { ChatChart } from "@/lib/accounts/messages";
 import type { InlineButton } from "@/lib/telegram/client";
-import { anotherCategoryButtons, askedMerchant, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
+import { anotherCategoryButtons, merchantQuestion, rememberedCategory, vagueWord } from "@/lib/finance/merchants";
 import { AHEAD_NOT_SAVED, aheadQuestion, withSaidDays } from "@/lib/finance/said-day";
 import { LIMITS, type UserProfile } from "@/lib/config";
 import { categoryList, isPutAside, isSpending, normalizeCategory, readCategories, resolveCategory, validateCategoryName } from "@/lib/finance/categories";
@@ -456,7 +456,7 @@ async function preparedDrafts(action: Extract<FinanceAction, { type: "create_tra
 
 /**
  * Saves a payment someone has already said yes to by tapping it, such as
- * "Log 50 on Bolt" in Activity's search: chat's own path, without a Yes/No card.
+ * "Log 50 on lunch" in Activity's search: chat's own path, without a Yes/No card.
  * `sourcePrefix` makes a retried tap save once.
  */
 export async function saveConfirmedNow(
@@ -482,12 +482,10 @@ async function createTransactions(
   // "QA r16 snack on Monday" is QA r16 snack, on Monday, however it was read.
   const { action, ahead } = withSaidDays(asked, today);
   const own = await listOwn(ctx);
-  // A merchant that sells more than one kind of thing (Bolt: rides and food) goes under the category
-  // they chose for it last time. The first time, Alfred asks, and never makes the merchant a category.
-  // A vague word ("bar 20") asks the same way when it's the only clue.
+  // A vague word ("bar 20") with no other clue goes under the category they chose for it last time; the first time, Alfred asks.
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
   const merchants = action.transactions.map((draft) => draft.transaction_type !== "expense" ? null
-    : askedMerchant(draft.description, draft.category) ?? vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
+    : vagueWord(draft.description, custom, ctx.said, action.transactions.length === 1));
   const pending = merchants.some(Boolean) ? await ctx.store.listPendingActions(ctx.profile.profileId) : [];
   const remembered = merchants.map((merchant) => merchant ? rememberedCategory(merchant, own, pending) : null);
   const filed = { ...action, transactions: action.transactions.map((draft, index) => {
@@ -504,7 +502,7 @@ async function createTransactions(
   // The card names what's worth checking: the same payment already saved today, or an amount far above their usual.
   const repeats = action.explicit ? alreadySaved(drafts, own) : [];
   const big = unusuallyBig(drafts, own);
-  // A merchant Alfred asks about ("Bolt → Transport?") is the card's question, on its own when nothing else needs checking.
+  // A vague word Alfred asks about ("Bar → Social?") is the card's question, on its own when nothing else needs checking.
   const question = unasked === -1 ? null : merchantQuestion(merchants[unasked]!);
   const plain = !big.length && stated.every((draft) => draft.currency === ctx.profile.currency && draft.date === today);
   const text = repeats.length ? confirmRepeatText(drafts, repeats) : question && plain ? question : confirmCreateText(drafts, big.length > 0, question);

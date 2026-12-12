@@ -365,7 +365,7 @@ async function answerSameAs(picked: { lateId: string; earlierId: string | null }
 }
 
 /**
- * A tap on "Bolt → Transport?": saves the payment under that category, which Bolt then keeps. "Another
+ * A tap on "Bar → Social?": saves the payment under that category, which "bar" then keeps. "Another
  * category" lists their spending categories to pick from, each saving the same way.
  */
 async function answerMerchant(picked: { actionId: string; category: string }, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false): Promise<StudioResult> {
@@ -416,7 +416,7 @@ async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: str
 
 /** Answer buttons for the payment still being asked about, when the chat ends on that question. */
 export async function openChoices(profile: UserProfile, deps: StudioDeps, last: ChatMessageRecord | undefined): Promise<ChatChoice[][]> {
-  // "Bolt → Transport?" keeps its Another category tap while its card is open.
+  // "Bar → Social?" keeps its Another category tap while its card is open.
   if (last?.role === "assistant" && asksMerchant(last.body)) {
     const open = await openConfirmationFor(deps.store, profile.profileId, last, deps.now());
     return open ? chatChoices(anotherCategoryButtons(open)) : [];
