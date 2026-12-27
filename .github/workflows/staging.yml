@@ -131,14 +131,14 @@ jobs:
             "SUPABASE_SERVICE_ROLE_KEY=$STAGING_SERVICE_ROLE_KEY"
             "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
           )
-          # Staging's own notification dispatcher, called every minute by
+          # Staging's own notification dispatcher, called every 5 minutes by
           # the job the last step schedules, so push works here as it does live.
           if [ -n "$STAGING_NOTIFICATION_CRON_SECRET" ]; then
             private+=(
               "ALFRED_NOTIFICATION_CRON_SECRET=$STAGING_NOTIFICATION_CRON_SECRET"
               "ALFRED_NOTIFICATION_SCHEDULES_ENABLED=true"
               "ALFRED_NOTIFICATION_RECOVERY_SCHEDULE_ID=staging-pg-cron-dispatch"
-              "ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS=60"
+              "ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS=300"
               "ALFRED_PUSH_DELIVERY_ENABLED=true"
             )
           fi
@@ -191,8 +191,11 @@ jobs:
           fi
           echo "Staging is up on $STAGING_SITE_URL and $STAGING_APP_URL."
 
-      # pg_cron in the staging database calls staging's dispatcher every minute
+      # pg_cron in the staging database calls staging's dispatcher every 5 minutes
       # with the staging secret and the Vercel pass.
+      # Live calls it every minute, but staging starts from cold on every call,
+      # about 10 times the CPU. The schedule is in scripts/staging-dispatch-job.ts;
+      # keep ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS above in step with it.
       - name: Schedule the staging notification dispatcher
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
