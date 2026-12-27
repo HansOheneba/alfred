@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   await query(settings, "create extension if not exists pg_net with schema extensions");
   await query(
     settings,
-    `select cron.schedule($1, '* * * * *', format(
+    `select cron.schedule($1, '*/5 * * * *', format(
       $cmd$select net.http_post(url := %L, body := '{}'::jsonb, headers := jsonb_build_object('Authorization', %L, 'x-vercel-protection-bypass', %L, 'Content-Type', 'application/json'), timeout_milliseconds := 60000)$cmd$,
       $2::text, 'Bearer ' || $3::text, $4::text))`,
     [JOB, url, secret, pass],
