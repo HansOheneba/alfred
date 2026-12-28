@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "bash scripts/iphone-only.sh",
   "regions": [
     "dub1"
   ],
