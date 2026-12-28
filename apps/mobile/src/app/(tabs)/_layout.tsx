@@ -1,5 +1,6 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { TAB_ICONS } from '@/constants/tab-icons';
 import { useAuth } from '@/lib/auth';
 import { LiveProvider, useLive } from '@/lib/live';
 import { badgeText } from '@/lib/unread';
@@ -23,24 +24,24 @@ function Tabs() {
     <NativeTabs tintColor={palette.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Alfred</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.chat} renderingMode="template" />
         {count ? <NativeTabs.Trigger.Badge>{badgeText(count)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="dashboard">
         <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.dashboard} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="activity">
         <NativeTabs.Trigger.Label>Activity</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'list.bullet.rectangle', selected: 'list.bullet.rectangle.fill' }} />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.activity} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="budgets">
         <NativeTabs.Trigger.Label>Budgets</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'chart.pie', selected: 'chart.pie.fill' }} />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.budgets} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.settings} renderingMode="template" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
