@@ -38,3 +38,7 @@ Alfred's Claude key (`ANTHROPIC_API_KEY`) is paid from the owner's own Anthropic
 - CI evals run only when a PR has the `run-evals` label, weekly, or by hand. Add the label once, when a PR that changes how Alfred understands people (`lib/ai`, `lib/conversation`, `lib/finance`, `lib/bank/reply.ts`, `lib/studio`, `evals/`) is ready for review. New pushes don't re-run it.
 - Everyday turns use `claude-haiku-5-5` ($0.10/$0.50 per million input/output tokens); turns that need care use `claude-sonnet-5-5` ($2/$10), 20x the price. Don't send more turns to the strong model, add model calls per turn, or grow the system prompt without saying so in the PR. The system prompt is cached in two parts (`buildSystemPromptParts`); keep anything that changes per message out of the first part, or every turn pays full price for it.
 - If a model call fails with "credit balance is too low" (HTTP 400) or 402, the account is out of credit: stop and tell the owner rather than retrying.
+
+## Pushes cost money too
+
+Every push to a pull request builds the site on Vercel, paid by the project's owner. Test locally, commit as you go, and push when a piece is ready, not after every commit. If the "Usage heads-up" comment appears on a pull request, tell the person you're working with and hold further pushes until they say to go on.

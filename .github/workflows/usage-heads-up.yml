@@ -1,0 +1,66 @@
+name: Usage heads-up
+
+# Tells people when they're using a lot. Every push to a pull request builds the
+# site on Vercel, and every `run-evals` label spends Claude credit; both are paid
+# by the project's owner. Past the limits below in 24 hours, this comments on the
+# pull request and mentions the person, at most once a day on each one. It blocks
+# nothing, and costs nothing while the repo is public.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: usage-heads-up-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Tell people when usage is high
+    # A fork's run can't comment.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.sender.type == 'User' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'run-evals')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      WHO: ${{ github.actor }}
+      # Usual days are under 15 pushes; the busiest so far had 51.
+      PUSH_LIMIT: "25"
+      EVAL_LIMIT: "3"
+    steps:
+      - name: Count the last 24 hours and comment if it's a lot
+        run: |
+          set -euo pipefail
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          # The web checks run once for each push to a pull request.
+          count() {
+            gh api --method GET "repos/$REPO/actions/workflows/$1/runs" -f actor="$WHO" -f event=pull_request \
+              -f created=">=$since" -F per_page=100 --jq '[.workflow_runs[] | select(.conclusion != "skipped")] | length'
+          }
+          pushes=$(count sms-automation-checks.yml)
+          evals=$(count alfred-evals.yml)
+          echo "$WHO: $pushes pushes, $evals paid test runs since $since"
+          if [ "$pushes" -lt "$PUSH_LIMIT" ] && [ "$evals" -lt "$EVAL_LIMIT" ]; then exit 0; fi
+
+          marker="<!-- usage-heads-up $WHO $(date -u +%F) -->"
+          already=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '.[].body')
+          if grep -qF -- "$marker" <<< "$already"; then exit 0; fi
+
+          {
+            echo "$marker"
+            echo "@$WHO heads-up: you're using a lot today. In the last 24 hours:"
+            echo
+            echo "- **$pushes pushes to pull requests** (a lot is $PUSH_LIMIT). Each one builds the site on Vercel, which the project pays for."
+            echo "- **$evals paid test runs** (a lot is $EVAL_LIMIT). Each one spends the project's Claude credit."
+            echo
+            echo "Nothing is blocked. To use less, test on your own computer, push several commits together, and add \`run-evals\` once, when the pull request is ready."
+          } > comment.md
+          gh pr comment "$PR" --repo "$REPO" --body-file comment.md
