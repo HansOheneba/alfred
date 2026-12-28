@@ -14,6 +14,10 @@ name: Deploy staging
 # Staging's addresses sit outside alfred.designtechie.com on purpose: the live
 # sign-in cookie covers every address under that name.
 #
+# When only the iPhone app changed since staging was last deployed, the merge
+# still happens but nothing is built. The last deployed commit is kept in
+# refs/deployed/staging; running this by hand always deploys.
+#
 # Vercel's own Git build of the `staging` branch is switched off in vercel.json:
 # it would use the preview settings, which point at the live database, and
 # Vercel would hand it the staging addresses.
@@ -80,24 +84,41 @@ jobs:
           fi
           git push origin HEAD:staging
 
+      - name: See whether the website changed
+        id: website
+        run: |
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] \
+            && git fetch origin refs/deployed/staging \
+            && bash scripts/iphone-only.sh FETCH_HEAD HEAD; then
+            echo "Staging keeps the website it has." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v7
+        if: steps.website.outputs.changed == 'true'
         with:
           node-version: "24"
           cache: npm
 
       - run: npm ci
+        if: steps.website.outputs.changed == 'true'
 
       # Only ever the staging database: the URL is fixed above, not read from Vercel.
       - name: Bring the staging database up to date
+        if: steps.website.outputs.changed == 'true'
         env:
           SUPABASE_URL: ${{ env.STAGING_SUPABASE_URL }}
           SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
         run: npm run db:migrate
 
       - name: Install the Vercel CLI
+        if: steps.website.outputs.changed == 'true'
         run: npm install --global vercel@68.0.0
 
       - name: Link the project
+        if: steps.website.outputs.changed == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
@@ -107,6 +128,7 @@ jobs:
       # reads the commit author from .git, which would bring back the Hobby
       # author check, so .git goes first.
       - name: Deploy
+        if: steps.website.outputs.changed == 'true'
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -155,6 +177,7 @@ jobs:
           echo "Deployed the staging branch (after a push to ${GITHUB_REF_NAME}): $url"
 
       - name: Point the staging addresses at it
+        if: steps.website.outputs.changed == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           URL: ${{ steps.deploy.outputs.url }}
@@ -169,6 +192,7 @@ jobs:
       # when the database is reachable and up to date and sign-up is invite-only
       # (the invite trigger is on auth.users and Supabase's own sign-up is off).
       - name: Check staging
+        if: steps.website.outputs.changed == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -191,12 +215,24 @@ jobs:
           fi
           echo "Staging is up on $STAGING_SITE_URL and $STAGING_APP_URL."
 
+      # .git is gone by now, so this goes through GitHub's API.
+      - name: Remember what staging is running
+        if: steps.website.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.website.outputs.commit }}
+        run: |
+          gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/deployed/staging" -f sha="$COMMIT" -F force=true \
+            || gh api --silent -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/deployed/staging -f sha="$COMMIT" \
+            || echo "::warning::Couldn't save which commit staging is running, so the next merge to main will build it again."
+
       # pg_cron in the staging database calls staging's dispatcher every 5 minutes
       # with the staging secret and the Vercel pass.
       # Live calls it every minute, but staging starts from cold on every call,
       # about 10 times the CPU. The schedule is in scripts/staging-dispatch-job.ts;
       # keep ALFRED_NOTIFICATION_RECOVERY_INTERVAL_SECONDS above in step with it.
       - name: Schedule the staging notification dispatcher
+        if: steps.website.outputs.changed == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           SUPABASE_URL: ${{ env.STAGING_SUPABASE_URL }}
