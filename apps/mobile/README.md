@@ -27,6 +27,8 @@ EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_X_lwApjQR95fRNkSLVGebw_sX96taRM \
 npx expo run:ios
 ```
 
+To try chat with made-up data and no cost, run `node dev/mock-api.mjs` and start the app with `EXPO_PUBLIC_API_URL=http://localhost:3011`; the file's first lines say what you can ask it for.
+
 The EAS `development` and `preview` builds use staging; `production` uses the live app.
 
 ## How signing in works
@@ -61,9 +63,9 @@ npx eas-cli@latest submit --platform ios
 
 ## Plan
 
-1. Setup: this app, the tab bar, EAS config. *(done)*
-2. Sign-in: emailed code or password, session in the Keychain, `Authorization: Bearer` on the API. *(done)*
-3. Chat with Alfred, with the streamed steps.
-4. Dashboard, Activity, Budgets, Settings.
-5. TestFlight.
-6. Push notifications (APNs), if push is on in production.
+1. Setup, sign-in, the tab bar, and all five tabs reading and editing real data. *(done)*
+2. Chat parity: every message, card and chart the live web app shows on a phone, live updates, unread count, photos. *(done)*
+3. Dashboard, Activity and Budgets parity.
+4. Account and first run.
+5. Check-ins and notifications (APNs).
+6. TestFlight.

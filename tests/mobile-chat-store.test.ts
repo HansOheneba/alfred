@@ -1,0 +1,378 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { undoBudgetSave, undoPaymentSave } from "@/app/chat/chat-panel";
+
+import { createChat, type ChatIO, type History, type Turn, type TurnBody } from "../apps/mobile/src/lib/chat-store";
+import type { ChatMessage, SaveReceipt, ServerMessage } from "../apps/mobile/src/lib/thread";
+import { undoSave } from "../apps/mobile/src/lib/undo";
+
+const message = (over: Partial<ServerMessage>): ServerMessage => ({ id: "m1", role: "assistant", text: "Hi", channel: "web", createdAt: "2026-12-10T10:00:00.000Z", clientId: null, ...over });
+const at = (minute: number) => `2026-12-11T10:${String(minute).padStart(2, "0")}:00.000Z`;
+const receipt: SaveReceipt = { transactionId: "t1", item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: "2026-12-11" };
+
+function pending<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function setup(copy: ChatMessage[] = []) {
+  const reads: ReturnType<typeof pending<History>>[] = [];
+  const turns: (ReturnType<typeof pending<Turn>> & { body: TurnBody; onStep: (step: string) => void })[] = [];
+  const io = {
+    history: vi.fn(() => { const read = pending<History>(); reads.push(read); return read.promise; }),
+    turn: vi.fn((body: TurnBody, onStep: (step: string) => void) => { const turn = { ...pending<Turn>(), body, onStep }; turns.push(turn); return turn.promise; }),
+    send: vi.fn<ChatIO["send"]>(async () => ({ ok: true, status: 200 })),
+    keep: vi.fn(),
+    ledgerChanged: vi.fn(),
+    feel: vi.fn(),
+    revealsWords: vi.fn(() => false),
+    announce: vi.fn(),
+  } satisfies ChatIO;
+  const chat = createChat(io, copy);
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const landed = async (read: number, messages: ServerMessage[], choices: Extract<History, { ok: true }>["choices"] = "none") => { reads[read].resolve({ ok: true, messages, choices }); await settle(); };
+  const answered = async (turn: number, over: Partial<Extract<Turn, { ok: true }>>) => { turns[turn].resolve({ ok: true, messages: [], choices: [], ledgerChanged: false, ...over }); await settle(); };
+  const failed = async (turn: number) => { turns[turn].resolve({ ok: false, text: "Alfred could not reach the server." }); await settle(); };
+  const texts = () => chat.getState().messages.map((item) => item.text);
+  return { chat, io, reads, turns, landed, answered, failed, texts, settle };
+}
+
+async function open(messages: ServerMessage[] = [message({})]) {
+  const it = setup();
+  void it.chat.refresh();
+  await it.landed(0, messages);
+  return it;
+}
+
+beforeEach(() => { vi.useFakeTimers({ now: new Date(at(30)) }); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe("opening the conversation", () => {
+  it("shows the kept copy at once but sends nothing until the first read lands", async () => {
+    const { chat, io, landed, texts } = setup([message({ text: "From last time" })]);
+    expect(chat.getState()).toMatchObject({ fresh: false, messages: [{ text: "From last time" }] });
+    void chat.refresh();
+    void chat.say("lunch 50");
+    void chat.decide("confirm", "a1");
+    expect(io.turn).not.toHaveBeenCalled();
+    expect(io.keep).not.toHaveBeenCalled();
+    await landed(0, [message({ id: "m9", text: "The truth" })]);
+    expect(texts()).toEqual(["The truth"]);
+    expect(chat.getState().fresh).toBe(true);
+    expect(io.keep).toHaveBeenLastCalledWith([expect.objectContaining({ id: "m9" })]);
+  });
+
+  it("keeps the copy on screen and says so when the first read fails", async () => {
+    const { chat, reads, texts, settle } = setup([message({ text: "From last time" })]);
+    void chat.refresh();
+    reads[0].resolve({ ok: false, text: "Your conversation couldn't load." });
+    await settle();
+    expect(texts()).toEqual(["From last time"]);
+    expect(chat.getState()).toMatchObject({ fresh: false, readError: "Your conversation couldn't load." });
+  });
+});
+
+describe("sending", () => {
+  it("shows the message at once, the steps, then the reply in its place", async () => {
+    const { chat, turns, answered, io } = await open();
+    void chat.say("lunch 50");
+    expect(chat.getState()).toMatchObject({ busy: true, messages: [{ id: "m1" }, { text: "lunch 50", status: "sending" }] });
+    turns[0].onStep("Saving it");
+    expect(chat.getState().step).toBe("Saving it");
+    const { clientId } = turns[0].body;
+    await answered(0, { ledgerChanged: true, messages: [message({ id: "u", role: "user", text: "lunch 50", clientId, createdAt: at(30) }), message({ id: "r", text: "Saved.", clientId, createdAt: at(31), receipts: [receipt] })] });
+    expect(chat.getState()).toMatchObject({ busy: false, step: null, lines: { r: "counting" }, messages: [{ id: "m1" }, { id: "u", status: "sent" }, { id: "r" }] });
+    expect(io.ledgerChanged).toHaveBeenCalledOnce();
+    expect(io.feel.mock.calls).toEqual([["sent"], ["saved"]]);
+  });
+
+  it("marks a message that failed, keeps the buttons, and sends the same one again", async () => {
+    const it = await open();
+    const choices = [[{ label: "Food", choice: "d:1" }]];
+    void it.chat.say("okada 7");
+    await it.answered(0, { messages: [message({ id: "q", text: "Which one?", createdAt: at(30) })], choices });
+    vi.setSystemTime(new Date(at(31)));
+    void it.chat.choose("d:1", "Food");
+    const { clientId } = it.turns[1].body;
+    await it.failed(1);
+    const own = it.chat.getState().messages.at(-1)!;
+    expect(own).toMatchObject({ text: "Food", status: "failed", clientId });
+    expect(it.chat.getState()).toMatchObject({ choices, error: "Alfred could not reach the server." });
+    // The save may have gone through before the answer was lost.
+    expect(it.io.ledgerChanged).toHaveBeenCalledOnce();
+    void it.chat.retry(own);
+    expect(it.turns[2].body).toEqual({ text: "Food", clientId });
+    expect(it.chat.getState().messages.filter((item) => item.text === "Food")).toHaveLength(1);
+    expect(it.chat.getState().error).toBe("");
+  });
+
+  it("sends a failed photo again as the photo, with the same client id", async () => {
+    const { chat, turns, failed } = await open();
+    void chat.sendPhoto("file:///photo.jpg");
+    const first = turns[0].body;
+    expect(chat.getState().messages.at(-1)).toMatchObject({ text: "📷 Screenshot", status: "sending" });
+    await failed(0);
+    void chat.retry(chat.getState().messages.at(-1)!);
+    expect(first).toEqual({ photo: "file:///photo.jpg", clientId: expect.any(String) });
+    expect(turns[1].body).toEqual(first);
+  });
+
+  it("settles a card by its button or by a typed yes, so it never reads Not saved", async () => {
+    const { chat, turns, answered } = await open([message({ id: "c1", actionId: "a1" })]);
+    void chat.decide("confirm", "a1");
+    expect(turns[0].body).toEqual({ decision: "confirm", actionId: "a1", clientId: "confirm-a1" });
+    await answered(0, { messages: [message({ id: "c2", actionId: "a2", createdAt: at(31) })] });
+    expect(chat.getState().messages[0].settled).toBe(true);
+    void chat.say("yes");
+    await answered(1, { settledActionId: "a2" });
+    expect(chat.getState().messages.find((item) => item.id === "c2")?.settled).toBe(true);
+  });
+
+  it("lets only one turn go at a time", async () => {
+    const { chat, io } = await open();
+    void chat.say("lunch 50");
+    void chat.say("okada 7");
+    expect(io.turn).toHaveBeenCalledOnce();
+  });
+
+  it("holds the words back only when motion is allowed, and never for a month card", async () => {
+    const { chat, io, answered } = await open();
+    io.revealsWords.mockReturnValue(true);
+    void chat.say("hi");
+    await answered(0, { messages: [message({ id: "r1", createdAt: at(31) }), message({ id: "w1", createdAt: at(32), milestone: { kind: "goal", badge: null, title: "", sub: "", streak: 1 } })] });
+    expect(chat.getState().revealing).toBe("r1");
+    chat.revealed("r1");
+    expect(chat.getState().revealing).toBeNull();
+    void chat.say("how's my month");
+    await answered(1, { messages: [message({ id: "r2", createdAt: at(33), chart: { kind: "month", currency: "GHS", title: "", span: "", inMinor: 0, outMinor: 0, rows: [] } })] });
+    expect(chat.getState().revealing).toBeNull();
+  });
+});
+
+describe("VoiceOver", () => {
+  it("reads each new reply out once, whole, whichever way it arrives", async () => {
+    const { chat, io, landed, answered } = await open();
+    expect(io.announce).not.toHaveBeenCalled();
+    io.revealsWords.mockReturnValue(true);
+    void chat.say("hi");
+    const reply = message({ id: "r1", text: "Hello there", createdAt: at(31) });
+    await answered(0, { messages: [reply] });
+    void chat.refresh();
+    await landed(1, [message({}), reply]);
+    void chat.refresh();
+    await landed(2, [message({}), reply, message({ id: "r2", text: "How was lunch?", createdAt: at(32) })]);
+    expect(io.announce.mock.calls).toEqual([["Hello there"], ["How was lunch?"]]);
+  });
+});
+
+describe("keeping up to date", () => {
+  it("never lets a read started before a turn cover it, and reads again after", async () => {
+    const { chat, io, landed, answered, texts } = await open();
+    void chat.refresh();
+    void chat.say("lunch 50");
+    await landed(1, [message({ text: "A stale copy" })]);
+    expect(texts()).toEqual(["Hi", "lunch 50"]);
+    await answered(0, { messages: [message({ id: "r", text: "Saved.", createdAt: at(40) })] });
+    expect(texts()).toEqual(["Hi", "lunch 50", "Saved."]);
+    expect(io.history).toHaveBeenCalledTimes(3);
+  });
+
+  it("lets only the newest of two reads land", async () => {
+    const { chat, landed, texts } = await open();
+    chat.inserted("new-1");
+    await vi.advanceTimersByTimeAsync(400);
+    chat.inserted("new-2");
+    await vi.advanceTimersByTimeAsync(400);
+    await landed(2, [message({}), message({ id: "new-1", text: "One", createdAt: at(1) }), message({ id: "new-2", text: "Two", createdAt: at(2) })]);
+    await landed(1, [message({ text: "An older read" })]);
+    expect(texts()).toEqual(["Hi", "One", "Two"]);
+  });
+
+  it("reads once for a burst of new rows, and not at all for one it already shows", async () => {
+    const { chat, io } = await open();
+    chat.inserted("m1");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(io.history).toHaveBeenCalledTimes(1);
+    chat.inserted("a");
+    chat.inserted("b");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(io.history).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for the turn being sent before reading a new row, and skips it if the turn brought it", async () => {
+    const { chat, io, answered } = await open();
+    void chat.say("lunch 50");
+    chat.inserted("r");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(io.history).toHaveBeenCalledTimes(1);
+    await answered(0, { messages: [message({ id: "r", createdAt: at(31) })] });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(io.history).toHaveBeenCalledTimes(1);
+
+    void chat.say("okada 7");
+    chat.inserted("from-telegram");
+    await answered(1, {});
+    expect(io.history).toHaveBeenCalledTimes(2);
+  });
+
+  it("joins a read already running, and skips one when the last is recent", async () => {
+    const { chat, io, landed } = await open();
+    void chat.refreshIfOlderThan(30_000);
+    expect(io.history).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(31_000);
+    void chat.refreshIfOlderThan(30_000);
+    void chat.refresh();
+    expect(io.history).toHaveBeenCalledTimes(2);
+    await landed(1, [message({})]);
+  });
+
+  it("marks the other tabs stale when the new message says the books changed", async () => {
+    const { chat, io, landed } = await open();
+    expect(io.ledgerChanged).not.toHaveBeenCalled();
+    void chat.refresh();
+    await landed(1, [message({}), message({ id: "t", ledgerChanged: false, createdAt: at(1) })]);
+    expect(io.ledgerChanged).not.toHaveBeenCalled();
+    void chat.refresh();
+    await landed(2, [message({}), message({ id: "t2", ledgerChanged: true, createdAt: at(2) })]);
+    expect(io.ledgerChanged).toHaveBeenCalledOnce();
+  });
+
+  it("clears the error when the reply turns out to have arrived while the app was away", async () => {
+    const { chat, turns, landed, failed } = await open();
+    void chat.say("lunch 50");
+    void chat.refresh();
+    const { clientId } = turns[0].body;
+    await failed(0);
+    expect(chat.getState().error).not.toBe("");
+    await landed(1, [message({}), message({ id: "u", role: "user", text: "lunch 50", clientId, createdAt: at(30) })]);
+    expect(chat.getState().error).not.toBe("");
+    void chat.refresh();
+    await landed(2, [message({}), message({ id: "u", role: "user", text: "lunch 50", clientId, createdAt: at(30) }), message({ id: "r", clientId, createdAt: at(31) })]);
+    expect(chat.getState()).toMatchObject({ error: "", messages: [{}, { id: "u", status: "sent" }, { id: "r" }] });
+  });
+
+  it("takes the buttons off a card that was answered somewhere else", async () => {
+    const { chat, landed } = await open([message({ id: "c1", actionId: "a1" })]);
+    void chat.refresh();
+    await landed(1, [message({ id: "c1" })]);
+    expect(chat.getState().messages[0].actionId).toBeNull();
+  });
+
+  it("keeps a turn's own buttons through a read, until the question changes", async () => {
+    const { chat, landed, answered } = await open();
+    const card = message({ id: "c1", actionId: "a1", createdAt: at(31) });
+    const choices = [[{ label: "Another category", choice: "m:a1:other" }]];
+    void chat.say("bolt 20");
+    await answered(0, { messages: [card], choices });
+    void chat.refresh();
+    await landed(1, [message({}), card]);
+    expect(chat.getState().choices).toEqual(choices);
+    void chat.refresh();
+    await landed(2, [message({}), { ...card, actionId: undefined, cardExpired: true }]);
+    expect(chat.getState().choices).toEqual([]);
+  });
+
+  it("says when the answer buttons couldn't be read", async () => {
+    const { chat, landed } = setup();
+    void chat.refresh();
+    await landed(0, [message({ text: "What was this for?" })], "failed");
+    expect(chat.getState()).toMatchObject({ choices: [], choicesFailed: true });
+  });
+
+  it("does nothing more once it's stopped", async () => {
+    const { chat, io, landed } = await open();
+    io.keep.mockClear();
+    void chat.refresh();
+    chat.start()();
+    await landed(1, [message({ id: "late" })]);
+    chat.inserted("later");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(io.keep).not.toHaveBeenCalled();
+    expect(io.history).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("taking a save back", () => {
+  const request = () => {
+    const calls: unknown[] = [];
+    const status = { current: 200 };
+    const web = vi.fn(async (path: string, init: RequestInit) => { calls.push([path, init.method, JSON.parse(String(init.body))]); return { ok: status.current === 200, status: status.current } as Response; });
+    const app: ChatIO["send"] = async (path, method, body) => { calls.push([path, method, body]); return { ok: status.current === 200, status: status.current }; };
+    return { calls, status, web: web as unknown as typeof fetch, app };
+  };
+
+  it.each([
+    { name: "payments", receipts: [receipt, { ...receipt, transactionId: "t2" }] },
+    { name: "a new budget", receipts: [{ ...receipt, budget: { period: "2026-12", previous: null } }] },
+    { name: "a changed budget", receipts: [{ ...receipt, budget: { period: "2026-12", previous: "250.00" } }] },
+  ])("asks for $name the way the web does", async ({ receipts }) => {
+    for (const status of [200, 404, 500]) {
+      const [web, app] = [request(), request()];
+      web.status.current = app.status.current = status;
+      const expected = "budget" in receipts[0] ? await undoBudgetSave(receipts[0], web.web) : await undoPaymentSave(receipts, web.web);
+      expect(await undoSave(receipts, app.app)).toBe(expected);
+      expect(app.calls).toEqual(web.calls);
+    }
+  });
+
+  async function withSave() {
+    const it = await open();
+    void it.chat.say("okada 7");
+    await it.answered(0, { messages: [message({ id: "r", receipts: [receipt], createdAt: at(31) })] });
+    return it;
+  }
+
+  it("settles to Saved when the bar runs out, and can't be undone after", async () => {
+    const { chat, io } = await withSave();
+    chat.settleLine("r");
+    expect(chat.getState().lines.r).toBe("saved");
+    await chat.undo("r");
+    expect(io.send).not.toHaveBeenCalled();
+  });
+
+  it("undoes once, and the bar running out meanwhile changes nothing", async () => {
+    const { chat, io } = await withSave();
+    const first = chat.undo("r");
+    expect(chat.getState().lines.r).toBe("undoing");
+    void chat.undo("r");
+    chat.settleLine("r");
+    await first;
+    expect(chat.getState().lines.r).toBe("undone");
+    expect(io.send).toHaveBeenCalledOnce();
+    expect(io.ledgerChanged).toHaveBeenCalledOnce();
+  });
+
+  it("offers Undo again and says so when it didn't go through", async () => {
+    const { chat, io } = await withSave();
+    io.send.mockRejectedValue(new Error("offline"));
+    await chat.undo("r");
+    expect(chat.getState()).toMatchObject({ lines: { r: "counting" }, error: "That couldn’t be undone. Try again." });
+  });
+});
+
+describe("answers that don't need the model", () => {
+  it("sets an offered budget for this month, or puts the offer away", async () => {
+    const offer = message({ budgetOffer: { category: "Food", minor: 30050, currency: "GHS", open: true } });
+    const { chat, io } = await open([offer, { ...offer, id: "m2", createdAt: at(1) }]);
+    expect(await chat.answerOffer("m1", true, "2026-12")).toBe(true);
+    expect(await chat.answerOffer("m2", false, "2026-12")).toBe(true);
+    expect(io.send.mock.calls).toEqual([["/api/budgets", "POST", { category: "Food", amount: "300.50", period: "2026-12" }], ["/api/budgets/tracked", "PATCH", { category: "Food" }]]);
+    expect(chat.getState().messages).toMatchObject([{ budgetSet: true, budgetOffer: { open: false } }, { budgetSet: false, budgetOffer: { open: false } }]);
+    io.send.mockResolvedValue({ ok: false, status: 500 });
+    expect(await chat.answerOffer("m1", true, "2026-12")).toBe(false);
+  });
+
+  it("reads Alfred's answer after Got it and a check-in, and only if they were saved", async () => {
+    const { chat, io, landed } = await open();
+    const first = chat.gotIt("m1");
+    await vi.advanceTimersByTimeAsync(0);
+    await landed(1, [message({})]);
+    expect(await first).toBe(true);
+    io.send.mockResolvedValue({ ok: false, status: 403 });
+    expect(await chat.answerCheckin("skip")).toBe(false);
+    expect(io.send.mock.calls).toEqual([["/api/chat/announcement", "POST", { messageId: "m1" }], ["/api/checkins", "POST", { answer: "skip" }]]);
+    expect(io.history).toHaveBeenCalledTimes(2);
+    expect(io.turn).not.toHaveBeenCalled();
+  });
+});

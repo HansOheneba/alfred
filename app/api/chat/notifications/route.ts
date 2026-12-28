@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireOwner } from "@/lib/web/api";
 import { createMessageNotificationStore } from "@/lib/notifications/messages";
-import { displayedOwnerMatches, notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { displayedOwnerMatches, fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { loadRecoveryStatus } from "@/lib/notifications/recovery";
 import { pushConfiguration } from "@/lib/notifications/push";
 
@@ -22,7 +22,7 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   try {
     const owner = await requireOwner(); if (owner instanceof Response) return owner;
     if (!displayedOwnerMatches(request, owner.profile.profileId)) return privateJSON({ ok: false, text: "Your account changed. Reload Alfred." }, 409);
@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 export async function PATCH(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   try {
     const owner = await requireOwner(); if (owner instanceof Response) return owner;
     if (!displayedOwnerMatches(request, owner.profile.profileId)) return privateJSON({ ok: false, text: "Your account changed. Reload Alfred." }, 409);
