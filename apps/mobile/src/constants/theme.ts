@@ -7,10 +7,15 @@ export const Colors = {
     bg: '#ffffff',
     surface2: '#f4f3f8',
     line: '#e8e4ef',
+    lineStrong: '#d6d0e0',
     ink: '#1d1c27',
     muted: '#736d7d',
+    faint: '#9a94a4',
     accent: '#6941c6',
+    accentInk: '#ffffff',
     accentSoft: '#f3effd',
+    /** 35% accent over the line colour. */
+    accentLine: '#bcabe1',
     income: '#286d59',
     incomeTint: '#d9ede3',
     outgoing: '#b3261e',
@@ -23,10 +28,14 @@ export const Colors = {
     bg: '#30302e',
     surface2: '#3a3a37',
     line: '#41413d',
+    lineStrong: '#55554f',
     ink: '#f2f1ec',
     muted: '#b5b3ab',
+    faint: '#878580',
     accent: '#b9a6f5',
+    accentInk: '#1a1530',
     accentSoft: '#251d3d',
+    accentLine: '#6b647d',
     income: '#9ac9a8',
     incomeTint: '#24452f',
     outgoing: '#f28b82',
@@ -38,6 +47,9 @@ export const Colors = {
 } as const;
 
 export type Palette = (typeof Colors)['light' | 'dark'];
+
+/** CATEGORY_COLORS in app/components/ui.tsx: the same in light and dark. */
+export const ChartColors = ['#6941c6', '#0f8584', '#c77493', '#c9a15f', '#6194dd', '#b94e5b', '#67a69b', '#9b91b3', '#e08a5c', '#8d8994'] as const;
 
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;
 

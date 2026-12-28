@@ -1,50 +1,98 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { AlfredRow, ArrivingWords, Bubble, TelegramLabel, Words } from '@/components/chat/bubble';
+import { ReplyChart } from '@/components/chat/charts';
+import { Answers } from '@/components/chat/chips';
+import { AnnouncementCard, WeeklyCard } from '@/components/chat/letter-cards';
+import { MilestoneCard } from '@/components/chat/milestone-card';
+import { MonthCardView } from '@/components/chat/month-card';
+import { Receipts } from '@/components/chat/receipts';
+import { BudgetOfferCard, DecisionCard } from '@/components/chat/waiting-card';
+import type { Chat } from '@/lib/chat-store';
+import type { MessageView, Row } from '@/lib/message-view';
 import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-/** One message: the person's on the right in purple, Alfred's on the left. A failed one can be tapped to send again. */
-export function MessageRow({ message, onRetry, notSaved }: { message: ChatMessage; onRetry: (message: ChatMessage) => void; notSaved: boolean }) {
-  const palette = usePalette();
-  const mine = message.role === 'user';
-  const failed = message.status === 'failed';
-  const bubble = (
-    <View
-      style={[
-        styles.bubble,
-        mine ? [styles.mine, { backgroundColor: palette.accent }] : [styles.theirs, { backgroundColor: palette.surface2 }],
-        message.status === 'sending' && styles.sending,
-      ]}>
-      <Text selectable style={[styles.text, { color: mine ? '#ffffff' : palette.ink }]}>
-        {message.text}
-      </Text>
-      {notSaved ? <Text style={[styles.meta, { color: palette.muted }]}>Not saved</Text> : null}
-    </View>
-  );
+type Props = { message: ChatMessage; chat: Chat; /** Nothing can be sent right now: Alfred is busy, or the thread is last visit's copy. */ locked: boolean };
+
+export function MessageRow({ row: { message, view }, chat, locked }: { row: Row } & Omit<Props, 'message'>) {
+  if (view.kind === 'user') return <Mine message={message} canRetry={view.canRetry} chat={chat} locked={locked} />;
+  if (view.kind === 'milestone') return <MilestoneCard note={view.note} justArrived={view.justArrived} />;
+  if (view.kind === 'month') return <MonthCardView card={view.card} disabled={locked} onAsk={(text) => void chat.say(text)} />;
   return (
-    <View style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]}>
-      {failed ? (
-        <Pressable accessibilityRole="button" accessibilityHint="Sends this message again" onPress={() => onRetry(message)}>
-          {bubble}
-          <Text style={styles.failed}>Didn’t send. Tap to try again.</Text>
+    <AlfredRow telegram={message.channel === 'telegram'}>
+      <Said message={message} view={view} chat={chat} locked={locked} />
+      {'extras' in view ? <WithIt message={message} extras={view.extras} chat={chat} locked={locked} /> : null}
+    </AlfredRow>
+  );
+}
+
+type Spoken = Exclude<MessageView, { kind: 'user' | 'milestone' | 'month' }>;
+
+function Said({ message, view, chat, locked }: Props & { view: Spoken }) {
+  const palette = usePalette();
+  switch (view.kind) {
+    case 'arriving':
+      return (
+        <Bubble said={message.text}>
+          <ArrivingWords message={message} chat={chat} />
+        </Bubble>
+      );
+    case 'teamAnnouncement':
+      return <AnnouncementCard message={message} note={view.note} chat={chat} locked={locked} />;
+    case 'decision':
+      return <DecisionCard text={message.text} view={view} chat={chat} locked={locked} />;
+    case 'budgetOffer':
+      return <BudgetOfferCard message={message} chat={chat} locked={locked} />;
+    case 'receiptOnly':
+      return null;
+    case 'text': {
+      const note = view.note && { notSaved: { words: 'Not saved', color: palette.muted }, budgetSet: { words: 'Budget set', color: palette.income } }[view.note];
+      return (
+        <Bubble said={note ? `${message.text} ${note.words}` : message.text}>
+          <Words text={message.text} />
+          {note ? <Text style={[styles.note, { color: note.color }]}>{note.words}</Text> : null}
+        </Bubble>
+      );
+    }
+  }
+}
+
+function WithIt({ message, extras: { receipts, weekly, chart, choices }, chat, locked }: Props & { extras: Extract<Spoken, { extras: object }>['extras'] }) {
+  return (
+    <>
+      {receipts ? <Receipts id={message.id} items={receipts.items} phase={receipts.phase} chat={chat} locked={locked} /> : null}
+      {weekly ? <WeeklyCard card={weekly} /> : null}
+      {chart ? <ReplyChart chart={chart} onAsk={locked ? null : (text) => void chat.say(text)} /> : null}
+      {choices ? <Answers choices={choices} chat={chat} locked={locked} /> : null}
+    </>
+  );
+}
+
+function Mine({ message, canRetry, chat, locked }: Props & { canRetry: boolean }) {
+  const palette = usePalette();
+  return (
+    <View style={styles.mine}>
+      {message.channel === 'telegram' ? <TelegramLabel /> : null}
+      <View accessible accessibilityLabel={`You: ${message.text}`} style={[styles.bubble, { backgroundColor: palette.accent }, message.status === 'sending' && styles.sending]}>
+        <Text selectable style={[styles.text, { color: palette.accentInk }]}>
+          {message.text}
+        </Text>
+      </View>
+      {canRetry ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Not sent. Retry" disabled={locked} hitSlop={{ top: 4, bottom: 12, left: 16, right: 16 }} onPress={() => void chat.retry(message)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <Text style={[styles.retry, { color: palette.danger }]}>Not sent · Retry</Text>
         </Pressable>
-      ) : (
-        bubble
-      )}
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: Spacing.three, paddingVertical: 3 },
-  rowMine: { alignItems: 'flex-end' },
-  rowTheirs: { alignItems: 'flex-start' },
-  bubble: { maxWidth: '82%', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10 },
-  mine: { borderBottomRightRadius: 6 },
-  theirs: { borderBottomLeftRadius: 6 },
-  sending: { opacity: 0.6 },
-  text: { fontSize: 17, lineHeight: 23 },
-  meta: { fontSize: 13, marginTop: 4 },
-  failed: { color: '#d92d20', fontSize: 13, marginTop: 4, textAlign: 'right' },
+  note: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  mine: { alignItems: 'flex-end', gap: 8, paddingLeft: 56 },
+  bubble: { maxWidth: '100%', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, borderBottomRightRadius: 6 },
+  sending: { opacity: 0.65 },
+  text: { fontSize: 16, lineHeight: 22 },
+  retry: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
 });
