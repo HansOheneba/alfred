@@ -29,7 +29,9 @@ jobs:
   upload:
     name: Build and upload
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    # Intel, because GitHub's Apple-chip Macs (macos-26) were too busy to start this.
+    # Never a -large or -xlarge Mac: those are billed even for a public repo.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     defaults:
       run:
