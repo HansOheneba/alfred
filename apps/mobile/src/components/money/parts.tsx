@@ -10,7 +10,7 @@ import { usePalette, useTones } from '@/lib/use-palette';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const palette = usePalette();
-  return <View style={[styles.card, { backgroundColor: palette.bg, borderColor: palette.line }, style]}>{children}</View>;
+  return <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.line }, style]}>{children}</View>;
 }
 
 export function SectionHead({ title, note, action }: { title: string; note?: string; action?: { title: string; onPress: () => void } }) {

@@ -23,7 +23,7 @@ html[data-theme="dark"] .alfred-app {
   --faint: inherit;
 }
 .alfred-ui-pageShell { min-height: 100dvh; padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-.alfred-ui-header { padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--surface); }
+.alfred-ui-header { padding-top: env(safe-area-inset-top); position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--page); }
 .alfred-ui-headerInner { max-width: 1488px; min-height: 68px; margin: 0 auto; padding: 8px 32px; display: flex; align-items: center; gap: 24px; }
 .alfred-ui-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 600; letter-spacing: -.04em; }
 .alfred-ui-pageTitle { border-left: 1px solid var(--line); padding-left: 24px; font-size: 14px; color: var(--muted); }
@@ -242,7 +242,8 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: va
 
 @media (max-width: 360px) { .alfred-ui-metric { padding: 12px; } }
 
-.alfred-chat-viewport { position:fixed; top:var(--alfred-chat-offset-top,0px); left:0; width:100%; height:var(--alfred-chat-viewport-height,100dvh); min-height:0; overflow:hidden; background:var(--surface); }
+/* Chat owns the app viewport; only its message thread scrolls. */
+.alfred-chat-viewport { position:fixed; top:var(--alfred-chat-offset-top,0px); left:0; width:100%; height:var(--alfred-chat-viewport-height,100dvh); min-height:0; overflow:hidden; background:var(--page); }
 .alfred-app-chat .alfred-ui-fill { height:100%; min-height:0; }
 .alfred-app-chat .alfred-ui-fill > .alfred-ui-main { padding-top:0; padding-bottom:104px; }
 .alfred-app-chat .alfred-ui-main > :not(.alfred-production-chat) { min-height:0; overflow-y:auto; }

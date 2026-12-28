@@ -24,7 +24,7 @@ export function Button({ title, onPress, busy = false, disabled = false, kind = 
       style={({ pressed }) => [
         styles.base,
         kind === 'primary' && { backgroundColor: palette.accent },
-        kind === 'secondary' && [styles.outlined, { backgroundColor: palette.bg, borderColor: palette.lineStrong }],
+        kind === 'secondary' && [styles.outlined, { backgroundColor: palette.surface, borderColor: palette.lineStrong }],
         compact && styles.compact,
         { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}>

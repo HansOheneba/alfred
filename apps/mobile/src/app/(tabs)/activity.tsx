@@ -148,7 +148,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
           <View
             style={[
               styles.cell,
-              { backgroundColor: palette.bg, borderColor: palette.line },
+              { backgroundColor: palette.surface, borderColor: palette.line },
               index === 0 && styles.cellFirst,
               index === section.data.length - 1 && styles.cellLast,
             ]}>

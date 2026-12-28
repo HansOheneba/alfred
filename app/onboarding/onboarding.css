@@ -1,4 +1,5 @@
-.alfred-onboarding{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);--aurora-o:.07;--aurora-blend:normal;position:fixed;inset:0;background:var(--surface);color:var(--ink);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+/* Onboarding, ported from design/onboarding-prototype. Everything is scoped to .alfred-onboarding. */
+.alfred-onboarding{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.23,1,.32,1);--aurora-o:.07;--aurora-blend:normal;position:fixed;inset:0;background:var(--page);color:var(--ink);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
 :root[data-theme="dark"] .alfred-onboarding{--aurora-o:.10}
 .alfred-onboarding .stage{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;overflow:hidden;overflow:clip}
 .alfred-onboarding button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -38,7 +39,8 @@
 @keyframes ob-drift1{50%{transform:translate(18%,10%) scale(1.15)}}
 @keyframes ob-drift2{50%{transform:translate(-20%,8%) scale(.9)}}
 @keyframes ob-drift3{50%{transform:translate(-10%,-18%) scale(1.2)}}
-.alfred-onboarding .welcome{background:radial-gradient(90% 55% at 50% 30%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--surface);overflow-y:auto;scrollbar-width:none}
+/* ---------- "0 Welcome" ---------- */
+.alfred-onboarding .welcome{background:radial-gradient(90% 55% at 50% 30%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--page);overflow-y:auto;scrollbar-width:none}
 .alfred-onboarding .welcome .hero{position:relative;flex:1;min-height:300px;display:grid;place-items:center}
 .alfred-onboarding .welcome .rings{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
 .alfred-onboarding .welcome .rings i{grid-area:1/1;border-radius:50%;border:1px solid var(--line)}
@@ -173,7 +175,8 @@
 .alfred-onboarding .bubbles .foot .btn{height:48px;font-size:16px;line-height:24px}
 
 
-.alfred-onboarding .ready{background:var(--surface);overflow:hidden}
+/* ---------- Ready (summary) ---------- */
+.alfred-onboarding .ready{background:var(--page);overflow:hidden}
 .alfred-onboarding .ready .glow{position:absolute;inset:0 0 auto;height:300px;pointer-events:none;opacity:.16}
 .alfred-onboarding .ready .glow b{position:absolute;border-radius:50%;background:var(--accent);filter:blur(90px)}
 .alfred-onboarding .ready .glow b:nth-child(1){left:-40px;top:-40px;width:300px;height:260px}
@@ -204,7 +207,7 @@
 .alfred-onboarding .bars i.hi{background:var(--accent)}
 @keyframes ob-grow{to{transform:none}}
 .alfred-onboarding .ready .actions{position:relative;padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
-.alfred-onboarding .ready .actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:48px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.alfred-onboarding .ready .actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:48px;background:linear-gradient(transparent,var(--page));pointer-events:none}
 .alfred-onboarding .ready .actions .btn{width:100%}
 
 .alfred-onboarding .checkins .scroll{flex:1;overflow-y:auto;padding:0 20px 16px;scrollbar-width:none}
@@ -328,7 +331,8 @@
 .alfred-onboarding .hs-steps li.on .hs-i{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.alfred-onboarding .hsprev *{animation:none !important;transition:none !important}.alfred-onboarding .ph3 .hs-app{transform:none}}
 
-.alfred-onboarding .done{background:var(--surface);color:var(--ink);align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
+/* ---------- Done ---------- */
+.alfred-onboarding .done{background:var(--page);color:var(--ink);align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
 .alfred-onboarding .done h2{font-family:var(--font-sans);font-weight:700;font-size:24px;margin:18px 0 4px;letter-spacing:-.02em;line-height:32px}
 .alfred-onboarding .done p{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:280px;line-height:24px}
 .alfred-onboarding .done .btn{width:240px}
