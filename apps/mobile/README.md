@@ -53,13 +53,12 @@ Add packages with `npx expo install <package>` so the versions match the SDK.
 
 ## Builds and TestFlight
 
-EAS builds and submits (`eas.json`). It needs an Expo account linked to the
-Apple developer team, then:
-
-```bash
-npx eas-cli@latest build --platform ios --profile production
-npx eas-cli@latest submit --platform ios
-```
+Merging a change to `apps/mobile` into `main` sends it to TestFlight: GitHub
+builds it on one of its Macs and uploads it
+(`.github/workflows/testflight.yml`), so nobody needs Xcode or a Mac. For a
+build without a change, open **Actions → Send the iPhone app to TestFlight →
+Run workflow**. The workflow sets the build number itself, so leave
+`ios.buildNumber` alone. The top of the file says which Apple key it needs.
 
 ## Plan
 
@@ -68,4 +67,4 @@ npx eas-cli@latest submit --platform ios
 3. Dashboard, Activity and Budgets parity.
 4. Account and first run.
 5. Check-ins and notifications (APNs).
-6. TestFlight.
+6. TestFlight. *(done)*
