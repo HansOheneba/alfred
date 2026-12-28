@@ -41,4 +41,4 @@ Alfred's Claude key (`ANTHROPIC_API_KEY`) is paid from the owner's own Anthropic
 
 ## Pushes cost money too
 
-Every push to a pull request builds the site on Vercel, paid by the project's owner. Test locally, commit as you go, and push when a piece is ready, not after every commit. If the "Usage heads-up" comment appears on a pull request, tell the person you're working with and hold further pushes until they say to go on.
+Every push to a pull request builds the site on Vercel, paid by the project's owner, unless it only changes the iPhone app (`scripts/iphone-only.sh` decides). Test locally, commit as you go, and push when a piece is ready, not after every commit. If the "Usage heads-up" comment appears on a pull request, tell the person you're working with and hold further pushes until they say to go on.

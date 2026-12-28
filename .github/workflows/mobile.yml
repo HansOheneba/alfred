@@ -1,6 +1,7 @@
 name: Mobile app checks
 
 # Typecheck and lint the Expo app when it changes. No builds, no model calls.
+# A change to the iPhone app alone doesn't build the website: see scripts/iphone-only.sh.
 on:
   pull_request:
     paths: ["apps/mobile/**", ".github/workflows/mobile.yml"]
