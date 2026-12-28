@@ -58,7 +58,8 @@ builds it on one of its Macs and uploads it
 (`.github/workflows/testflight.yml`), so nobody needs Xcode or a Mac. For a
 build without a change, open **Actions → Send the iPhone app to TestFlight →
 Run workflow**. The workflow sets the build number itself, so leave
-`ios.buildNumber` alone. The top of the file says which Apple key it needs.
+`ios.buildNumber` alone. A build takes about an hour, and a failed one is tried
+again by itself (`.github/workflows/testflight-retry.yml`). The top of the file says which Apple key it needs.
 
 ## Plan
 
