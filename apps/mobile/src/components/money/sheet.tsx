@@ -33,7 +33,7 @@ export function Sheet({ open, title, onClose, onDismissed, leading, trailing, ch
   const palette = usePalette();
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismissed}>
-      <View style={[styles.sheet, { backgroundColor: palette.bg }]}>
+      <View style={[styles.sheet, { backgroundColor: palette.surface }]}>
         <View style={styles.header}>
           {leading ? <HeaderButton action={leading} /> : null}
           <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, leading && styles.centered, { color: palette.ink }]}>

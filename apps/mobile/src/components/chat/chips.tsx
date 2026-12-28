@@ -19,7 +19,7 @@ export function Chip({ label, onPress, disabled = false, filled = false }: { lab
       hitSlop={{ top: 2, bottom: 2 }}
       style={({ pressed }) => [
         styles.chip,
-        filled ? { backgroundColor: palette.accent, borderColor: palette.accent } : { backgroundColor: palette.bg, borderColor: palette.lineStrong },
+        filled ? { backgroundColor: palette.accent, borderColor: palette.accent } : { backgroundColor: palette.surface, borderColor: palette.lineStrong },
         { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}>
       <Text style={[styles.label, { color: filled ? palette.accentInk : palette.ink }]}>{label}</Text>

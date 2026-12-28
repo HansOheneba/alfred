@@ -38,7 +38,7 @@ export function TelegramLabel() {
 export function Bubble({ said, children }: { said: string; children: ReactNode }) {
   const palette = usePalette();
   return (
-    <View accessible accessibilityLabel={`Alfred: ${said}`} style={[styles.bubble, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+    <View accessible accessibilityLabel={`Alfred: ${said}`} style={[styles.bubble, { backgroundColor: palette.surface, borderColor: palette.line }]}>
       {children}
     </View>
   );

@@ -55,7 +55,7 @@ export function Composer({ draft, locked, onSend, onPhoto, onFocus }: Props) {
     onSend(text.trim());
   };
   return (
-    <View style={[styles.box, { backgroundColor: palette.bg, borderColor: focused ? palette.accent : palette.line, boxShadow: `0 6px 14px -8px rgba(18, 15, 26, 0.2)${focused ? `, 0 0 0 3px ${palette.accentSoft}` : ''}` }]}>
+    <View style={[styles.box, { backgroundColor: palette.surface, borderColor: focused ? palette.accent : palette.line, boxShadow: `0 6px 14px -8px rgba(18, 15, 26, 0.2)${focused ? `, 0 0 0 3px ${palette.accentSoft}` : ''}` }]}>
       <PhotoButton locked={locked} onPhoto={onPhoto} />
       <TextInput
         ref={box}
