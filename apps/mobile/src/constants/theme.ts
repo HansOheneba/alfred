@@ -5,6 +5,8 @@
 export const Colors = {
   light: {
     bg: '#ffffff',
+    /** Cards, bubbles and sheets: white like the page in light, lifted grey on black in dark. */
+    surface: '#ffffff',
     surface2: '#f4f3f8',
     line: '#e8e4ef',
     lineStrong: '#d6d0e0',
@@ -25,13 +27,14 @@ export const Colors = {
     dangerSoft: '#fdecea',
   },
   dark: {
-    bg: '#30302e',
-    surface2: '#3a3a37',
-    line: '#41413d',
-    lineStrong: '#55554f',
-    ink: '#f2f1ec',
-    muted: '#b5b3ab',
-    faint: '#878580',
+    bg: '#000000',
+    surface: '#1c1c1e',
+    surface2: '#2c2c2e',
+    line: '#38383a',
+    lineStrong: '#48484a',
+    ink: '#f5f5f7',
+    muted: '#aeaeb2',
+    faint: '#8e8e93',
     accent: '#b9a6f5',
     accentInk: '#1a1530',
     accentSoft: '#251d3d',
@@ -74,6 +77,6 @@ export const Tones = {
     data: { fg: '#6fd3cf', bg: '#10292a' },
     income: { fg: '#8fd1a8', bg: '#14261b' },
     invest: { fg: '#b3a3ec', bg: '#221d33' },
-    other: { fg: '#a9a3b3', bg: '#1e1e22' },
+    other: { fg: '#a9a3b3', bg: '#2c2c2e' },
   },
 } as const;

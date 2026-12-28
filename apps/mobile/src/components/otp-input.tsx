@@ -51,7 +51,7 @@ export function OtpInput({ ref, onChange, onComplete, editable, invalid = false 
               style={[
                 styles.box,
                 { backgroundColor: palette.surface2, borderColor: palette.line },
-                isActive && { borderColor: palette.accent, borderWidth: 2, backgroundColor: palette.bg },
+                isActive && { borderColor: palette.accent, borderWidth: 2, backgroundColor: palette.surface },
                 invalid && { borderColor: '#d92d20' },
               ]}>
               {digit ? (

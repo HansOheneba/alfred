@@ -22,7 +22,7 @@ export function MilestoneCard({ note, justArrived }: { note: MilestoneNote; just
   const palette = usePalette();
   return (
     <Animated.View entering={justArrived ? FadeInDown.duration(400) : undefined}>
-      <Card style={[styles.card, { backgroundImage: `linear-gradient(180deg, ${palette.accentSoft} 0%, ${palette.bg} 55%)` }]}>
+      <Card style={[styles.card, { backgroundImage: `linear-gradient(180deg, ${palette.accentSoft} 0%, ${palette.surface} 55%)` }]}>
         {note.kind === 'week' ? <Week note={note} justArrived={justArrived} /> : <Medal badge={note.badge} justArrived={justArrived} />}
         <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>
           {note.title}
@@ -52,7 +52,7 @@ function Week({ note, justArrived }: { note: Extract<MilestoneNote, { kind: 'wee
       <View style={styles.top}>
         <Text style={[styles.small, { color: palette.muted }]}>This week</Text>
         {note.chip ? (
-          <Animated.View entering={justArrived ? FadeInRight.duration(350).delay(1150) : undefined} style={[styles.chip, { backgroundColor: note.chip.tone === 'accent' ? palette.bg : palette.surface2 }]}>
+          <Animated.View entering={justArrived ? FadeInRight.duration(350).delay(1150) : undefined} style={[styles.chip, { backgroundColor: note.chip.tone === 'accent' ? palette.surface : palette.surface2 }]}>
             <SymbolView name="flame.fill" size={12} tintColor={tint} />
             <Text style={[styles.small, { color: tint }]}>{note.chip.text}</Text>
           </Animated.View>
@@ -69,7 +69,7 @@ function Week({ note, justArrived }: { note: Extract<MilestoneNote, { kind: 'wee
             <View key={index} style={styles.day}>
               <Animated.View
                 entering={justArrived && latest ? ZoomIn.springify().delay(700) : undefined}
-                style={[styles.stamp, { backgroundColor: done ? palette.accent : palette.surface2 }, index === count && [styles.next, { backgroundColor: palette.bg, borderColor: palette.accent }]]}>
+                style={[styles.stamp, { backgroundColor: done ? palette.accent : palette.surface2 }, index === count && [styles.next, { backgroundColor: palette.surface, borderColor: palette.accent }]]}>
                 {done ? <SymbolView name="checkmark" size={18} weight="bold" tintColor={palette.accentInk} /> : null}
               </Animated.View>
               <Text style={[styles.small, { color: latest ? palette.accent : palette.faint }, latest && styles.latest]}>{done ? dayOf(note.done[index]) : ' '}</Text>

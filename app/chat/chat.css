@@ -1,5 +1,5 @@
 .alfred-production-chat { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; min-height: 0; min-width: 0; width: 100%; max-width: none; flex: 1; margin: 0; padding: 0; overflow: hidden; color: var(--ink); font-size: 14px; line-height: 24px; }
-.alfred-production-chat-conversation { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--surface); }
+.alfred-production-chat-conversation { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--page); }
 .alfred-production-chat-composeArea { flex-shrink:0; min-width:0; width:calc(100% - 64px); max-width:880px; margin:0 auto; padding:0 0 12px; }
 .alfred-production-chat-contextSheet > header svg { width: 20px; height: 20px; flex-shrink: 0; }
 .alfred-production-chat button:focus-visible,.alfred-production-chat a:focus-visible,.alfred-production-chat-contextSheet :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
@@ -211,7 +211,7 @@
 @media(prefers-reduced-motion:reduce) { .alfred-production-chat-skeletonMessages :is(i,span),.alfred-production-chat-contextSkeleton :is(i,strong,span) { animation:none; } }
 
 /* Alfred's welcome has its own character; the same composer serves the live thread. */
-.alfred-production-chat-conversation[data-empty="true"] { background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 64%),var(--surface); }
+.alfred-production-chat-conversation[data-empty="true"] { background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 64%),var(--page); }
 .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-scroll { display:none; }
 .alfred-production-chat-conversation[data-empty="true"] .alfred-production-chat-composeArea { display:flex; flex-direction:column; margin-block:auto; max-height:100%; overflow-y:auto; padding-block:32px 24px; }
 .alfred-production-chat-welcome { text-align:center; margin-bottom:28px; }
@@ -326,7 +326,7 @@
 /* The conversation, the month beside it and the message box still scroll, without a visible bar. */
 .alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea) { scrollbar-width:none; }
 .alfred-app-redesign :is(.alfred-production-chat-scroll, .alfred-production-chat-side, .alfred-production-chat-composerRow > textarea, .alfred-production-chat-composeArea)::-webkit-scrollbar { display:none; }
-.alfred-app-redesign .alfred-production-chat-conversation[data-empty="true"] { background:var(--surface); }
+.alfred-app-redesign .alfred-production-chat-conversation[data-empty="true"] { background:var(--page); }
 
 /* Web, from "Web / Ask Alfred": the conversation with its days and times on the left, the month beside it on the right,
    and the message box always at the bottom, with the conversation just above it. */

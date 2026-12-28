@@ -148,7 +148,7 @@ function Donut({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
               key={row.label}
               d={slicePath(startOf(index), startOf(index + 1), RING)}
               fill={colorAt(index)}
-              stroke={palette.bg}
+              stroke={palette.surface}
               strokeWidth={1.5}
               onPress={row.ask && onAsk ? () => onAsk(row.ask!) : undefined}
             />
@@ -244,7 +244,7 @@ function OverTime({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
               {comparing ? <Polyline points={points(before)} fill="none" stroke={palette.muted} strokeWidth={1.5} strokeDasharray="4 4" /> : null}
               <Polyline points={points(now)} fill="none" stroke={palette.accent} strokeWidth={2.25} strokeLinejoin="round" />
               {now.map((value, index) => (
-                <Circle key={rows[index].label} cx={x(index)} cy={y(value)} r={2.5} fill={palette.bg} stroke={palette.accent} strokeWidth={1.5} />
+                <Circle key={rows[index].label} cx={x(index)} cy={y(value)} r={2.5} fill={palette.surface} stroke={palette.accent} strokeWidth={1.5} />
               ))}
             </>
           ) : (

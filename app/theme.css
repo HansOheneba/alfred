@@ -19,6 +19,7 @@
   /* Surfaces */
   --bg: #ffffff; /* page: same white as panels, which are outlined instead */
   --surface: #ffffff; /* cards, dock, dialogs */
+  --page: var(--surface); /* full screens that sit where the page does: chat, forms, onboarding */
   --surface-2: #f4f3f8; /* hovers, inputs, quiet fills */
   --line: #e8e4ef;
   --line-strong: #d6d0e0;
@@ -75,17 +76,18 @@
 }
 
 :root[data-theme="dark"], .team[data-theme="dark"] {
-  /* Warm neutral layers; colour stays in actions and money. */
-  --bg: #30302e;
-  --surface: #30302e;
-  --surface-2: #3a3a37;
-  --line: #41413d;
-  --line-strong: #55554f;
+  /* Black pages with lifted grey cards, like iOS; colour stays in actions and money. */
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --page: var(--bg);
+  --surface-2: #2c2c2e;
+  --line: #38383a;
+  --line-strong: #48484a;
   --scrim: rgb(0 0 0 / .56);
 
-  --ink: #f2f1ec;
-  --muted: #b5b3ab;
-  --faint: #878580;
+  --ink: #f5f5f7;
+  --muted: #aeaeb2;
+  --faint: #8e8e93;
 
   --accent: #b9a6f5; /* 6.2:1 on the dark surface */
   --accent-strong: #d0c3fa;
@@ -116,7 +118,7 @@
   --cat-data: #6fd3cf; --cat-data-bg: #10292a;
   --cat-income: #8fd1a8; --cat-income-bg: #14261b;
   --cat-invest: #b3a3ec; --cat-invest-bg: #221d33;
-  --cat-other: #a9a3b3; --cat-other-bg: #1e1e22;
+  --cat-other: #a9a3b3; --cat-other-bg: #2c2c2e;
 
   --hero: #3d2a7a;
   --hero-ink: #ffffff;
