@@ -1,0 +1,119 @@
+name: Send the iPhone app to TestFlight
+
+# When a change to apps/mobile reaches main, builds the app on one of GitHub's
+# Macs and uploads it to TestFlight, where the "Team" group gets it by itself.
+# Nobody needs Xcode or a Mac. Run it by hand from the Actions tab for a fresh
+# build without a change. Standard runners are free while this repo is public;
+# if it goes private, Mac minutes cost about ten times Linux ones.
+#
+# Needs one App Store Connect team key with the Admin role (Apple only lets
+# Admin keys use its cloud signing), saved as three Actions secrets:
+#   ASC_KEY_ID       the Key ID
+#   ASC_ISSUER_ID    the Issuer ID, above the list of keys
+#   ASC_PRIVATE_KEY  everything in the downloaded .p8 file
+on:
+  push:
+    branches: [main]
+    paths: ["apps/mobile/**", ".github/workflows/testflight.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One upload at a time. A running build finishes; of those waiting, only the newest runs.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Build and upload
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      APPLE_TEAM_ID: P56P43HH4P
+      EXPO_NO_TELEMETRY: "1"
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      # Above the builds uploaded by hand, and new for every run and re-run.
+      BUILD_NUMBER: ${{ format('1{0}.{1}', github.run_number, github.run_attempt) }}
+    steps:
+      - name: Check the App Store Connect key
+        working-directory: .
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set. The top of .github/workflows/testflight.yml says what it needs."
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+
+      # The live site's addresses, from the same place a build on a Mac reads them.
+      - name: Generate the Xcode project
+        run: |
+          node -e '
+            const env = require("./eas.json").build.production.env;
+            for (const key in env) console.log(`${key}=${env[key]}`);
+          ' >> "$GITHUB_ENV"
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.ios.buildNumber = process.env.BUILD_NUMBER;
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+          '
+          npx expo prebuild --platform ios --clean
+
+      # Not signed here: signing an archive would register a new development
+      # certificate with Apple on every run. The export below signs it for the
+      # App Store with the certificate Apple keeps.
+      - name: Build
+        env:
+          NODE_ENV: production
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Alfred.xcworkspace -scheme Alfred -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Alfred.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E 'error:|\*\* ' "$RUNNER_TEMP/build.log" | sort -u | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: Sign and upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/asc-key.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_PRIVATE_KEY" > "$key")
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Alfred.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build $BUILD_NUMBER. Apple takes a few minutes to process it, then TestFlight offers it." >> "$GITHUB_STEP_SUMMARY"
