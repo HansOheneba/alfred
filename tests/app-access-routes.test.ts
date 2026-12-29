@@ -158,12 +158,15 @@ describe("what the app can read", () => {
   });
 
   it("gives automated logging's status, its problem and the last payment it logged", async () => {
-    mocks.query.mockResolvedValue([{ transaction_id: "t1", description: "Chop Bar", category: "Food", type: "expense", amount: "45.00", currency: "GHS", created_at: new Date("2026-12-29T09:00:00Z") }]);
+    const row = { transaction_id: "t1", description: "Chop Bar", category: "Food", payment_method: "MoMo", type: "expense", amount: "45.00", currency: "GHS", created_at: new Date("2026-12-29T09:00:00Z") };
+    mocks.query.mockResolvedValue([row]);
     expect(await (await send(readLogging, "GET", null, app)).json()).toEqual({
       ok: true, ownerId: APP_PERSON, banner: false,
       logging: { status: "on", lastText: "2026-12-29T09:00:00.000Z", problem: "no_text" },
-      lastPayment: { id: "t1", description: "Chop Bar", category: "Food", type: "expense", amount: "45.00", currency: "GHS", loggedAt: "2026-12-29T09:00:00.000Z" },
+      lastPayment: { id: "t1", description: "Chop Bar", category: "Food", paymentMethod: "MoMo", type: "expense", amount: "45.00", currency: "GHS", loggedAt: "2026-12-29T09:00:00.000Z" },
     });
+    mocks.query.mockResolvedValue([{ ...row, payment_method: "Account not known yet" }]);
+    expect(await (await send(readLogging, "GET", null, app)).json()).toMatchObject({ lastPayment: { paymentMethod: null } });
     mocks.query.mockResolvedValue([]);
     expect(await (await send(readLogging, "GET", null, app)).json()).toMatchObject({ lastPayment: null });
     vi.stubEnv("ALFRED_BANK_TEXTS", "off");

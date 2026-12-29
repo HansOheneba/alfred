@@ -101,10 +101,10 @@ The web's Today sheet offers "Looks right" (`POST /api/milestones`) when `logged
 type Logging =
   | { status: 'not_set_up' } // off
   | { status: 'on' | 'not_linked'; lastText: string | null; problem?: 'old_key' | 'no_text' | null };
-type LastPayment = { id: string; description: string; category: string; type: 'income' | 'expense'; amount: string; currency: string; loggedAt: string } | null;
+type LastPayment = { id: string; description: string; category: string; paymentMethod: string | null; type: 'income' | 'expense'; amount: string; currency: string; loggedAt: string } | null;
 ```
 
-`lastText` is when a payment text last arrived. `lastPayment` is the newest payment Alfred logged from a text. `banner` says whether Home should offer setup.
+`lastText` is when a payment text last arrived. `lastPayment` is the newest payment Alfred logged from a text; its `paymentMethod` is `null` when the account is not known. `banner` says whether Home should offer setup.
 
 ### The forwarding key
 
