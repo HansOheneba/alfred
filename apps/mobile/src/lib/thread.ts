@@ -47,6 +47,12 @@ export type MilestoneNote =
 export type UpdateIcon = 'sparkle' | 'chat' | 'budgets' | 'bell' | 'bolt' | 'wallet' | 'coins' | 'piggy-bank' | 'chart-up' | 'lock' | 'phone' | 'sliders';
 export type TeamAnnouncement = { title: string; gotIt?: true; updates?: { icon: UpdateIcon; heading: string; line: string }[] };
 
+/** A payment Alfred picked up from a text. */
+export type PaymentNotice = { source: string; direction: 'in' | 'out'; amount: string; currency: string; party: string | null; at: string; fee?: string; hold?: true; pending?: true; between?: true };
+
+/** Money that went from one of their accounts to another. */
+export type MovedCard = { amount: string; currency: string; from: { name: string; source: string }; to: { name: string; source: string }; fee?: string };
+
 /** As /api/chat sends it. */
 export type ServerMessage = {
   id: string;
@@ -65,6 +71,13 @@ export type ServerMessage = {
   weekly?: WeeklyNote;
   milestone?: MilestoneNote;
   teamAnnouncement?: TeamAnnouncement;
+  paymentNotice?: { bankMessageId: string; requiresPurpose: boolean };
+  notice?: PaymentNotice;
+  moved?: MovedCard;
+  /** Whether the next payment to this payee takes the same category without asking. */
+  always?: { payee: string; on: boolean };
+  /** A removed payment that can go back into the records. */
+  canPutBack?: boolean;
   /** Alfred is waiting for Confirm or Cancel on this message. */
   actionId?: string | null;
   /** The card ran out unanswered, so nothing was saved. */
@@ -108,6 +121,9 @@ export function withoutRemovedNotices(current: ChatMessage[], incoming: ChatMess
   return current.filter((message) => !(message.role === 'assistant' && message.clientId?.startsWith('bank_notice_') && message.createdAt >= oldest && !present.has(threadKey(message))));
 }
 
+/** A payment's card can change after it's sent, and the server leaves out what no longer holds. */
+const redrawn = (message: ChatMessage) => (message.notice || message.moved ? { receipts: undefined, receiptsGone: undefined, moved: undefined, always: undefined, canPutBack: undefined } : {});
+
 /** Mirrors lib/accounts/thread.ts: what only this phone knows stays. */
 export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const merged = new Map(current.map((message) => [threadKey(message), message]));
@@ -120,6 +136,7 @@ export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): Ch
       previous
         ? {
             ...previous,
+            ...redrawn(message),
             ...message,
             text: message.text || previous.text,
             actionId: message.cardExpired ? null : (message.actionId ?? previous.actionId ?? null),

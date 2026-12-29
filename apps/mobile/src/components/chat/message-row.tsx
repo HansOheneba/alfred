@@ -6,6 +6,7 @@ import { Answers } from '@/components/chat/chips';
 import { AnnouncementCard, WeeklyCard } from '@/components/chat/letter-cards';
 import { MilestoneCard } from '@/components/chat/milestone-card';
 import { MonthCardView } from '@/components/chat/month-card';
+import { PaymentRow, type PaymentTarget } from '@/components/chat/payment-card';
 import { Receipts } from '@/components/chat/receipts';
 import { BudgetOfferCard, DecisionCard } from '@/components/chat/waiting-card';
 import type { Chat } from '@/lib/chat-store';
@@ -15,8 +16,9 @@ import { usePalette } from '@/lib/use-palette';
 
 type Props = { message: ChatMessage; chat: Chat; /** Nothing can be sent right now: Alfred is busy, or the thread is last visit's copy. */ locked: boolean };
 
-export function MessageRow({ row: { message, view }, chat, locked }: { row: Row } & Omit<Props, 'message'>) {
+export function MessageRow({ row: { message, view }, chat, locked, onOpen }: { row: Row; onOpen: (target: PaymentTarget) => void } & Omit<Props, 'message'>) {
   if (view.kind === 'user') return <Mine message={message} canRetry={view.canRetry} chat={chat} locked={locked} />;
+  if (view.kind === 'payment') return <PaymentRow view={view} chat={chat} locked={locked} onOpen={onOpen} />;
   if (view.kind === 'milestone') return <MilestoneCard note={view.note} justArrived={view.justArrived} />;
   if (view.kind === 'month') return <MonthCardView card={view.card} disabled={locked} onAsk={(text) => void chat.say(text)} />;
   return (
@@ -27,7 +29,7 @@ export function MessageRow({ row: { message, view }, chat, locked }: { row: Row 
   );
 }
 
-type Spoken = Exclude<MessageView, { kind: 'user' | 'milestone' | 'month' }>;
+type Spoken = Exclude<MessageView, { kind: 'user' | 'milestone' | 'month' | 'payment' }>;
 
 function Said({ message, view, chat, locked }: Props & { view: Spoken }) {
   const palette = usePalette();
@@ -90,8 +92,8 @@ function Mine({ message, canRetry, chat, locked }: Props & { canRetry: boolean }
 
 const styles = StyleSheet.create({
   note: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  mine: { alignItems: 'flex-end', gap: 8, paddingLeft: 56 },
-  bubble: { maxWidth: '100%', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, borderBottomRightRadius: 6 },
+  mine: { alignItems: 'flex-end', gap: 8 },
+  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 20, borderBottomRightRadius: 6 },
   sending: { opacity: 0.65 },
   text: { fontSize: 16, lineHeight: 22 },
   retry: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
