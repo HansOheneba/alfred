@@ -1104,7 +1104,7 @@ describe("captured payment notices cannot be skipped", () => {
       const before = await state.bank.getMessage(state.owner.profileId, source.id);
       const input = { text, clientId: `no-skip-${direction}-${text.replaceAll(" ", "-")}`, replyToPayment: notice.paymentNotice };
       const first = await handleProfileTurn(state.owner, input, state.deps);
-      expect(first.text).toContain("keep this payment pending");
+      expect(first.text).toContain("still needs a category");
       expect(first.text).not.toContain("Ask something else");
       expect(first.choices?.flat().map(choice => choice.label)).toContain(direction === "in" ? "Gift" : "Food");
       expect(first.choices?.flat().map(choice => choice.label)).not.toContain("Skip");
@@ -1123,7 +1123,7 @@ describe("captured payment notices cannot be skipped", () => {
     const before = await state.bank.getMessage(state.owner.profileId, source.id);
     const input = { choice: `b:${source.id}:s`, clientId: `stale-skip-${channel}`, replyToPayment: notice.paymentNotice };
     const reply = await handleProfileTurn(state.owner, input, state.deps);
-    expect(reply.text).toContain("keep this payment pending");
+    expect(reply.text).toContain("still needs a category");
     expect(reply.messages?.find(message => message.role === "assistant")?.paymentNotice).toEqual({ bankMessageId: source.id, requiresPurpose: true });
     expect((await handleProfileTurn(state.owner, input, state.deps)).text).toBe(reply.text);
     expect(await state.bank.getMessage(state.owner.profileId, source.id)).toEqual(before);
@@ -1136,7 +1136,7 @@ describe("captured payment notices cannot be skipped", () => {
     const notice = await state.notice(source);
     const before = await state.bank.getMessage(state.owner.profileId, source.id);
     const reply = await handleProfileTurn(state.owner, { text: "it was a small test transfer, leave it out", clientId: "model-must-not-skip", replyToPayment: notice.paymentNotice }, state.deps);
-    expect(reply.text).toContain("keep this payment pending");
+    expect(reply.text).toContain("still needs a category");
     expect(state.interpret).toHaveBeenCalledOnce();
     expect(await state.bank.getMessage(state.owner.profileId, source.id)).toEqual(before);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
@@ -1225,7 +1225,7 @@ describe("captured payment notices cannot be skipped", () => {
     const notice = await state.notice(source);
     const before = await state.bank.getMessage(state.owner.profileId, source.id);
     const reply = await handleProfileTurn(state.owner, { choice: `b:${source.id}:s`, clientId: "no-skip-unmatched-hold", replyToPayment: notice.paymentNotice }, state.deps);
-    expect(reply.text).toContain("keep this payment pending");
+    expect(reply.text).toContain("still needs a category");
     expect(await state.bank.getMessage(state.owner.profileId, source.id)).toEqual(before);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
   });

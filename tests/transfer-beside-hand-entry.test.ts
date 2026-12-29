@@ -20,7 +20,8 @@ async function run(order: string[]) {
   for (const text of order) {
     const result = await ingestBankText(deps, owner, text, { channel: "shortcut" });
     ids.push(...result.outcomes.map((item) => item.message.id));
-    await pairAutomationTransfers(bank, "42", ids);
+    const { released } = await pairAutomationTransfers(bank, "42", ids);
+    for (const id of released) await ledger.updateTransaction("42", id, { status: "deleted" });
   }
   return { bank, ledger };
 }

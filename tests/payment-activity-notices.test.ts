@@ -9,8 +9,9 @@ const row=(patch:Partial<MentionCandidate>={}):MentionCandidate=>({id,ownerId:ow
 const purpose={ownerId:owner,transactionId:txn,category:'Food',description:'Lunch',recordStatus:'active'};
 describe('deterministic money-in and money-out announcements',()=>{
  it('announces an outgoing alert and its fee without recording or claiming settlement',()=>{
-  const notice=paymentActivityMention(row())!;expect(notice.intent).toBe('automation:outgoing-payment');expect(notice.body).toContain('outgoing payment alert for GH₵30.00 to Synthetic shop');expect(notice.body).toContain('What was this for?');expect(notice.body).toContain('in fees');expect(notice.requiresPurpose).toBe(true);expect(notice.ledgerChanged).toBe(false);expect(notice.body).not.toMatch(/bank confirmed|settled|payment complete/i);
+  const notice=paymentActivityMention(row())!;expect(notice.intent).toBe('automation:outgoing-payment');expect(notice.body).toContain('outgoing payment alert for GH₵30.00 to Synthetic shop');expect(notice.body).toContain('What was it for?');expect(notice.body).toContain('in fees');expect(notice.requiresPurpose).toBe(true);expect(notice.ledgerChanged).toBe(false);expect(notice.body).not.toMatch(/bank confirmed|settled|payment complete/i);
   expect(incomingPaymentMention(row())).toBeNull();
+  expect(paymentActivityMention(row({transactionId:txn,fee:'0.00',purpose:{...purpose,category:'Money out',description:'Payment to Synthetic shop'}}))).toMatchObject({body:'Logged GH₵30.00 to Synthetic shop. What was it for?',requiresPurpose:true});
  });
  it.each([['out','Money out','to'],['in','Money in','from']] as const)('says an automation payment filed under %s was logged, with nothing to answer',(direction,category,word)=>{
   const notice=paymentActivityMention(row({channel:'shortcut',direction,fee:'0.00',status:'recorded',transactionId:txn,purpose:{...purpose,category,description:'Payment to Synthetic shop'}}))!;

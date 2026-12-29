@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import { changeReason } from "@/lib/bank/change-reason";
 import { logOvernight } from "@/lib/bank/holds";
 import { applyLabel, ingestBankText, undoLabels, type IngestDeps } from "@/lib/bank/ingest";
 import { labelButtons } from "@/lib/bank/notify";
 import { MemoryBankStore } from "@/lib/bank/store";
+import { toLedgerRows } from "@/lib/finance/analytics";
+import { budgetCategory } from "@/lib/finance/budget-save";
+import { validateCategoryName } from "@/lib/finance/categories";
+import { MemoryLoanStore } from "@/lib/finance/loans";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
-import { profile } from "./helpers";
+import { expense, profile } from "./helpers";
 
 const TO_RUKAYA = (id: string, amount = "18.50") =>
   `Payment made for GHS ${amount} to RUKAYA ISSIFU Current Balance: GHS 610.40 . Available Balance: GHS 610.40. Reference: G. Transaction ID: ${id}. Fee charged: GHS0.38 Tax charged: 0.`;
@@ -29,22 +34,23 @@ function setup(timezone = "Africa/Accra") {
 }
 
 describe("an automation text nothing explains", () => {
-  it("waits for a reason with nothing counted but the fee, and offers Between my accounts either way", async () => {
+  it("is logged at once with no category, and offers Between my accounts either way", async () => {
     const { arrive, active } = setup();
     const out = await arrive(TO_RUKAYA("90806991210"), "2026-10-25T10:00:00.000Z");
-    expect(out).toMatchObject({ outcome: "needs_label", message: { status: "needs_label", transactionId: null } });
-    expect(await active()).toEqual([["Fees", "0.38"]]);
+    expect(out).toMatchObject({ outcome: "needs_label", message: { status: "needs_label", transactionId: expect.any(String) } });
+    expect(await active()).toEqual([["Fees", "0.38"], ["Money out", "18.50"]]);
     const into = await arrive(FROM_KOFI("92300000041"), "2026-10-25T10:05:00.000Z");
     expect(into.outcome).toBe("needs_label");
+    expect(await active()).toContainEqual(["Money in", "40.00"]);
     for (const message of [out.message, into.message]) {
       expect(labelButtons(message).flat()).toContainEqual({ text: "Between my accounts", callbackData: `b:${message.id}:t`, remember: message.direction === "out" ? "Rukaya Issifu" : "Kofi Mensah" });
     }
   });
 
-  it("waits even for a well-known merchant, which a screenshot still files at once", async () => {
+  it("logs a well-known merchant without guessing its category", async () => {
     const { arrive, active } = setup();
     expect((await arrive(ECG, "2026-10-25T10:00:00.000Z")).outcome).toBe("needs_label");
-    expect(await active()).toEqual([]);
+    expect(await active()).toEqual([["Money out", "100.00"]]);
   });
 });
 
@@ -96,17 +102,18 @@ describe("Between my accounts", () => {
 });
 
 describe("at midnight in the person's own time zone", () => {
-  it("logs only texts from before that midnight, as money in or out, and changes nothing the second time", async () => {
+  it("stops asking about texts from before that midnight, leaves the same entries, and changes nothing the second time", async () => {
     const { deps, owner, arrive, active, bank } = setup();
     await arrive(ECG, "2026-10-25T09:00:00.000Z");
     await arrive(FROM_KOFI("92300000041"), "2026-10-25T23:30:00.000Z");
     const after = await arrive(TO_RUKAYA("90806991210"), "2026-10-26T00:10:00.000Z");
     deps.now = new Date("2026-10-26T00:20:00.000Z");
     expect((await logOvernight(deps, owner)).map((message) => message.status)).toEqual(["recorded", "recorded"]);
-    expect(await active()).toEqual([["Fees", "0.38"], ["Money in", "40.00"], ["Money out", "100.00"]]);
+    const entries = [["Money out", "100.00"], ["Money in", "40.00"], ["Fees", "0.38"], ["Money out", "18.50"]];
+    expect(await active()).toEqual(entries);
     expect((await bank.getMessage(owner.profileId, after.message.id))?.status).toBe("needs_label");
     expect(await logOvernight(deps, owner)).toEqual([]);
-    expect(await active()).toHaveLength(3);
+    expect(await active()).toEqual(entries);
   });
 
   it("waits for the person's midnight, not the server's", async () => {
@@ -126,5 +133,91 @@ describe("at midnight in the person's own time zone", () => {
     deps.now = new Date("2026-10-26T00:01:00.000Z");
     expect(await logOvernight(deps, owner)).toEqual([expect.objectContaining({ id: waiting.message.id, status: "recorded" })]);
     expect(await active()).toEqual([["Fees", "0.38"], ["Food", "18.50"]]);
+  });
+});
+
+describe("the one entry a text is logged as", () => {
+  const rows = async (ledger: MemoryFinanceStore) => (await ledger.listTransactions("42")).filter((row) => !row.sourceUpdateId.endsWith(":fee"));
+
+  it("takes the answer in place, and a second answer never adds another", async () => {
+    const { deps, owner, arrive, ledger } = setup();
+    const { message } = await arrive(TO_RUKAYA("90806991210"), "2026-10-25T10:00:00.000Z");
+    expect(await applyLabel(deps, owner, message.id, { kind: "category", category: "Food" }, { learn: false })).toMatchObject({ ok: true });
+    expect(await rows(ledger)).toEqual([expect.objectContaining({ transactionId: message.transactionId, status: "active", category: "Food", amount: "18.50", description: "Payment to Rukaya Issifu" })]);
+    expect(await applyLabel(deps, owner, message.id, { kind: "category", category: "Transport" })).toEqual({ ok: false, text: "That one is already sorted." });
+    expect(await changeReason(deps, owner, message.id, "Transport")).toMatchObject({ ok: true });
+    expect(await rows(ledger)).toEqual([expect.objectContaining({ transactionId: message.transactionId, category: "Transport" })]);
+  });
+
+  it("keeps an amount and name the person already corrected", async () => {
+    const { deps, owner, arrive, ledger } = setup();
+    const { message } = await arrive(TO_RUKAYA("90806991210"), "2026-10-25T10:00:00.000Z");
+    await ledger.updateTransaction(owner.profileId, message.transactionId!, { amount: "17.00", description: "Waakye" });
+    await applyLabel(deps, owner, message.id, { kind: "category", category: "Food" }, { learn: false });
+    expect(await rows(ledger)).toEqual([expect.objectContaining({ category: "Food", amount: "17.00", description: "Waakye" })]);
+  });
+
+  it("leaves the totals when it was the person's own money, and comes back as the same entry", async () => {
+    const { deps, owner, arrive, ledger } = setup();
+    const { message } = await arrive(FROM_KOFI("92300000041"), "2026-10-25T10:00:00.000Z");
+    expect(await changeReason(deps, owner, message.id, "Between my accounts")).toMatchObject({ ok: true });
+    expect(await rows(ledger)).toEqual([expect.objectContaining({ status: "deleted" })]);
+    expect(await changeReason(deps, owner, message.id, "Gift")).toMatchObject({ ok: true });
+    expect(await rows(ledger)).toEqual([expect.objectContaining({ transactionId: message.transactionId, status: "active", type: "income", category: "Gift", amount: "40.00" })]);
+  });
+
+  it.each([
+    ["money handled for someone else", { kind: "pass_through" as const }],
+    ["money lent", { kind: "lent" as const, person: "Ama Mensah" }],
+  ])("stops counting when it was %s, and undo counts it again", async (_label, label) => {
+    const { deps, owner, arrive, active } = setup();
+    const loans = new MemoryLoanStore();
+    const { message } = await arrive(TO_RUKAYA("90806991210"), "2026-10-25T10:00:00.000Z");
+    const done = await applyLabel({ ...deps, loans }, owner, message.id, label);
+    if (!done.ok) throw new Error(done.text);
+    expect(await active()).toEqual([["Fees", "0.38"]]);
+    await undoLabels({ ...deps, loans }, owner, done.changes);
+    expect(await active()).toEqual([["Fees", "0.38"], ["Money out", "18.50"]]);
+    expect(await deps.bank.getMessage(owner.profileId, message.id)).toMatchObject({ status: "needs_label", transactionId: message.transactionId });
+  });
+
+  it("isn't logged again when the same text arrives twice", async () => {
+    const { deps, owner, arrive, active } = setup();
+    await arrive(TO_RUKAYA("90806991210"), "2026-10-25T10:00:00.000Z");
+    expect(await ingestBankText(deps, owner, TO_RUKAYA("90806991210"), { channel: "shortcut", receivedAt: deps.now })).toMatchObject({ duplicates: 1, outcomes: [] });
+    expect(await active()).toEqual([["Fees", "0.38"], ["Money out", "18.50"]]);
+  });
+
+  it("gives way to the entry the person types in by hand, the same day", async () => {
+    const { deps, owner, arrive, active, ledger, bank } = setup();
+    const { message } = await arrive(FROM_KOFI("92300000041"), "2026-10-25T10:00:00.000Z");
+    const typed = await ledger.appendTransaction({ ...expense({ amount: "40.00", category: "Gift", description: "Kofi", transactionDate: "2026-10-25", createdAt: "2026-10-25T10:05:00.000Z", sourceUpdateId: "web-add:1" }), type: "income", transactionId: "3f2a1c4e-9999-4999-8999-999999999999" });
+    await logOvernight(deps, owner);
+    expect(await active()).toEqual([["Gift", "40.00"]]);
+    expect(await bank.getMessage(owner.profileId, message.id)).toMatchObject({ status: "matched", transactionId: typed.transactionId });
+  });
+
+  it("still answers a text from before texts were logged at once", async () => {
+    const { deps, owner, active, bank } = setup();
+    const old = await bank.insertMessage({ ownerId: owner.profileId, source: "momo", channel: "shortcut", externalId: "90806991210", textHash: "old", direction: "out", kind: "payment", amount: "18.50", fee: "0.00", currency: "GHS", counterparty: "RUKAYA ISSIFU", balance: null, occurredAt: "2026-10-25T09:00:00.000Z", status: "needs_label", raw: TO_RUKAYA("90806991210") });
+    expect(await active()).toEqual([]);
+    expect(await changeReason(deps, owner, old!.id, "Food")).toMatchObject({ ok: true });
+    expect(await active()).toEqual([["Food", "18.50"]]);
+  });
+});
+
+describe("no category yet", () => {
+  it("is marked on the row, apart from the category Other", async () => {
+    const { arrive, ledger } = setup();
+    await arrive(FROM_KOFI("92300000041"), "2026-10-25T10:00:00.000Z");
+    await ledger.appendTransaction({ ...expense({ amount: "5.00", category: "Other", transactionDate: "2026-10-25" }), type: "income" });
+    const rows = toLedgerRows(await ledger.listTransactions("42"));
+    expect(rows.find((row) => row.category === "Money in")?.uncategorized).toBe(true);
+    expect(rows.find((row) => row.category === "Other")).not.toHaveProperty("uncategorized");
+  });
+
+  it("can't be taken as the name of a category, so no budget counts it", () => {
+    expect(validateCategoryName("money out", "expense")).toMatchObject({ ok: false });
+    expect(budgetCategory("Money out", [])).toMatchObject({ ok: false });
   });
 });

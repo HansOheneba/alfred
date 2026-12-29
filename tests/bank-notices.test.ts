@@ -29,12 +29,13 @@ describe('purpose-aware private payment mentions',()=>{
  });
  it('asks about an unlabelled incoming payment even from a recognized provider',()=>{
   const notice=incomingPaymentMention(row({status:'needs_label',transactionId:null,counterparty:'MobileMoney',readBy:'rules'}))!;
-  expect(notice.body).toContain('incoming payment alert for GH₵250.00 from MobileMoney');expect(notice.body).toContain('What was this for?');expect(notice.body).toContain("leave it unlabelled");
+  expect(notice.body).toContain('incoming payment alert for GH₵250.00 from MobileMoney');expect(notice.body).toContain('What was it for?');expect(notice.body).not.toContain("unlabelled");
+  expect(incomingPaymentMention(row({status:'needs_label',counterparty:'MobileMoney'}))!.body).toBe('Logged GH₵250.00 from MobileMoney. What was it for?');
   expect(notice).toMatchObject({requiresPurpose:true,ledgerChanged:false});
  });
  it('preserves fee refresh metadata while leaving principal purpose unknown',()=>{
   const notice=incomingPaymentMention(row({status:'needs_label',transactionId:null,feeTransactionId:'33333333-3333-4333-8333-333333333333'}))!;
-  expect(notice).toMatchObject({requiresPurpose:true,ledgerChanged:true});expect(notice.body).toContain('What was this for?');
+  expect(notice).toMatchObject({requiresPurpose:true,ledgerChanged:true});expect(notice.body).toContain('What was it for?');
  });
  it.each([['Other',''],['Misc',''],['Other','From Sample Sender'],['Other','Payment received'],['Misc','Sample Sender']])('does not claim vague %s / %s is a known purpose', (category,description)=>{
   const notice=incomingPaymentMention(row({purpose:purpose({category,description})}))!;
@@ -47,7 +48,7 @@ describe('purpose-aware private payment mentions',()=>{
  });
  it.each([{readBy:'model'},{kind:'unknown'}] as Partial<MentionCandidate>[])('does not overstate uncertain classification %j',patch=>{
   const held=incomingPaymentMention(row({...patch,status:'needs_label',transactionId:null}))!;
-  expect(held.body).toContain('possible incoming payment alert');expect(held.body).toContain('check that it looks right');expect(held.body).toContain('what it was for');expect(held.requiresPurpose).toBe(true);
+  expect(held.body).toContain('possible incoming payment alert');expect(held.body).toContain('check that it looks right');expect(held.body).toContain('What was it for?');expect(held.requiresPurpose).toBe(true);
   const settled=incomingPaymentMention(row({...patch,purpose:purpose()}))!;
   expect(settled.body).toContain('Please check the linked record');expect(settled.body).not.toContain('filed it under');expect(settled.requiresPurpose).toBe(false);
  });
