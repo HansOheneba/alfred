@@ -20,6 +20,7 @@ export type ModelMeter = {
   ownerId: string | null;
   purpose: ModelPurpose;
   record: (call: ModelCall) => Promise<void>;
+  allow?: () => Promise<void>;
 };
 
 export type ModelFamily = "everyday" | "careful";

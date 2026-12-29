@@ -1,3 +1,4 @@
+import { turnPass, type TurnPass } from "@/lib/ai/daily-turns";
 import type { SupabaseSettings } from "@/lib/config";
 import type { ModelCall, ModelMeter, ModelPurpose } from "@/lib/backoffice/model-use";
 import { query } from "@/lib/supabase/connection";
@@ -18,6 +19,8 @@ export function modelCallRecorder(settings: SupabaseSettings): ModelMeter["recor
   };
 }
 
-export function modelMeter(settings: SupabaseSettings | null | undefined, ownerId: string | null, purpose: ModelPurpose): ModelMeter | undefined {
-  return settings ? { ownerId, purpose, record: modelCallRecorder(settings) } : undefined;
+export function modelMeter(settings: SupabaseSettings | null | undefined, ownerId: string | null, purpose: ModelPurpose, pass?: TurnPass): ModelMeter | undefined {
+  if (!settings) return undefined;
+  const taken = pass ?? turnPass(settings);
+  return { ownerId, purpose, record: modelCallRecorder(settings), allow: () => taken(ownerId) };
 }

@@ -41,6 +41,9 @@ export type ModelSettings = {
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 export const DEFAULT_STRONG_MODEL = "claude-sonnet-5-5";
 
+export const DEFAULT_DAILY_TURNS = 100;
+export const DEFAULT_NEW_ACCOUNTS_DAILY_TURNS = 300;
+
 export const ALFRED_SUPABASE_PROJECT_REF = "jcenaxceqynywmottkxu";
 export const ALFRED_STAGING_PROJECT_REF = "ernvtfhwxttnrqfgxsnc";
 export const ALFRED_SUPABASE_PROJECT_REFS = [ALFRED_SUPABASE_PROJECT_REF, ALFRED_STAGING_PROJECT_REF] as const;

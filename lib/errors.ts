@@ -36,6 +36,13 @@ export class AiError extends Error {
   }
 }
 
+export class DailyLimitError extends Error {
+  constructor(readonly reached: "person" | "new-accounts") {
+    super("The daily limit on model turns was reached.");
+    this.name = "DailyLimitError";
+  }
+}
+
 export class AuthError extends Error {
   constructor(message = "That record isn't available in this chat.") {
     super(message);

@@ -270,6 +270,7 @@ export async function chatCompletion(
   options: CompletionOptions,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
+  await options.meter?.allow?.();
   const started = Date.now();
   let tokens = NO_TOKENS;
   try {
