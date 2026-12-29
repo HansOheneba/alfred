@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DayBars } from '@/components/money/charts';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { monthMarks } from '@/lib/chart-shape';
 import { figure, money, SHORT_MONTHS } from '@/lib/money';

@@ -98,7 +98,7 @@ export default function SettingsScreen() {
               <SettingsRow icon="tag" label="Categories" onPress={show('categories')} />
             </>
           ) : null}
-          {logging.value ? <SettingsRow icon="text.bubble" label="Automated logging" value={logging.value} onPress={show('logging')} /> : null}
+          {logging.value !== null ? <SettingsRow icon="text.bubble" label="Automated logging" value={logging.value} onPress={show('logging')} /> : null}
           {settings ? <SettingsRow icon="bell" label="Alerts" value={alertsValue(settings, phone?.state ?? null)} onPress={show('alerts')} /> : null}
           <SettingsRow icon="moon" label="Appearance" value={labelOf(APPEARANCES, appearance)} onPress={show('appearance')} />
           <SettingsRow icon="house" label="Start screen" value={labelOf(START_SCREENS, start)} onPress={show('start')} />

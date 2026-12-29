@@ -1,4 +1,4 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { StepCards } from '@/components/automation/step-cards';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { ConfirmSheet, Sheet } from '@/components/money/sheet';
+import { SymbolView } from '@/components/symbol';
 import { useAuth } from '@/lib/auth';
 import { iosVersion, openShortcuts } from '@/lib/automation';
 import { automationStatus, fixCards, statusWords, type Status } from '@/lib/automation-view';

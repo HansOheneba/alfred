@@ -1,9 +1,9 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 
 import { CategoryTile } from '@/components/money/payment-row';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { usePalette } from '@/lib/use-palette';

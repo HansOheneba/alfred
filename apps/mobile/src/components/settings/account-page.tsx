@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { leave, shareExport } from '@/components/settings/leaving';
 import { usePasswordPage } from '@/components/settings/password-page';
 import { Disc, PlainGroup, PlainRow } from '@/components/settings/rows';
 import type { SheetPage } from '@/components/settings/sheet-page';
+import { SymbolView } from '@/components/symbol';
 import { LEAVING, type AccountPage as Page, type Leaving } from '@/lib/account-view';
 import type { AppSettings } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';

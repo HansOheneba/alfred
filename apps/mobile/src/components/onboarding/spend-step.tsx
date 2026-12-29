@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Alfred } from '@/components/art/alfred';
@@ -6,6 +5,7 @@ import { Button } from '@/components/button';
 import { Composer, useDraft } from '@/components/chat/composer';
 import { Thinking } from '@/components/chat/thinking';
 import { AlfredSays, Arrive, StepScroll, Strong, useFoot, YouSaid } from '@/components/onboarding/parts';
+import { SymbolView } from '@/components/symbol';
 import type { FirstSpend } from '@/lib/onboarding';
 import { firstSpend } from '@/lib/onboarding-view';
 import { usePalette } from '@/lib/use-palette';

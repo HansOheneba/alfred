@@ -1,7 +1,8 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
 import { Glass } from '@/components/glass';
+import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
 
 type Props = { icon: SFSymbol; label: string; onPress: () => void; shape?: 'round' | 'square'; on?: boolean; color?: string; disabled?: boolean; busy?: boolean };

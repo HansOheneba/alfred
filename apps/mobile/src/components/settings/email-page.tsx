@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { CodeStep } from '@/components/settings/code-step';
 import { Done } from '@/components/settings/done';
 import { Field } from '@/components/settings/fields';
 import type { SheetPage } from '@/components/settings/sheet-page';
+import { SymbolView } from '@/components/symbol';
 import { newEmailReady } from '@/lib/account-view';
 import { cleanEmail, CODE_LENGTH } from '@/lib/auth-view';
 import { supabase } from '@/lib/supabase';

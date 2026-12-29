@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +6,7 @@ import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
 import { Sheet } from '@/components/money/sheet';
 import { Segments } from '@/components/settings/segments';
+import { SymbolView } from '@/components/symbol';
 import { builtInCategories, fallbackCategory, KIND_LABEL, mergeTargets, type CustomCategory, type Kind } from '@/lib/categories';
 import { categoryLook } from '@/lib/category-look';
 import { useCustomCategories } from '@/lib/custom-categories';

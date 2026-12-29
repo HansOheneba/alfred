@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -77,7 +78,7 @@ export function BottomSheet({ open, title, onClose, onDismissed, trailing, child
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismissed}>
       <View style={styles.over}>
         <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} onPress={onClose} />
-        <View accessibilityViewIsModal style={[styles.panel, { backgroundColor: palette.sheet }]}>
+        <Animated.View entering={SlideInDown.duration(280)} accessibilityViewIsModal style={[styles.panel, { backgroundColor: palette.sheet }]}>
           <View style={styles.panelHead}>
             <Text accessibilityRole="header" style={[styles.panelTitle, { color: palette.ink }]}>
               {title}
@@ -85,7 +86,7 @@ export function BottomSheet({ open, title, onClose, onDismissed, trailing, child
             {action ? <TextAction action={action} /> : null}
           </View>
           {children}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

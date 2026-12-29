@@ -1,4 +1,3 @@
-import { SymbolView } from 'expo-symbols';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, Text, View } from 'react-native';
@@ -12,6 +11,7 @@ import { FullPage, Stage, StageTitle } from '@/components/automation/stage';
 import { StepCards, TwoTaps } from '@/components/automation/step-cards';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { howToSetUp, iosVersion, linkKey, openShortcuts } from '@/lib/automation';

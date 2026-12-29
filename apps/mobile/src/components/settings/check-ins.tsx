@@ -1,9 +1,10 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/money/parts';
 import { Disc } from '@/components/settings/rows';
 import { Segments } from '@/components/settings/segments';
+import { SymbolView } from '@/components/symbol';
 import { checkinTimes, clockText, flagsFor, frequencyOf, SETTINGS_FREQUENCIES, zoneName, type AppSettings, type CheckinFrequency, type SettingsPatch, type SlotKey } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';
 

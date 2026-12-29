@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput } from 'react-native';
 
 import { PhotoButton } from '@/components/chat/photo-button';
 import { Glass } from '@/components/glass';
+import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
 
 /** The server's limit. */

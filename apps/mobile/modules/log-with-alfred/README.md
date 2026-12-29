@@ -22,12 +22,14 @@ You need a second phone to send them.
 
 1. Install the build, open Alfred, sign in and turn on payment texts.
 2. In Shortcuts, search the actions for "Log with Alfred". It should be there.
-3. Make the automation. On iOS 27: new shortcut, Automation, Message, contains
-   GHS, add Log with Alfred, then Info, Privacy, Allow Running When Locked.
+3. Make the automation. On iOS 27: new shortcut, Automation, Message, change
+   Sender to Message, type GHS, add Log with Alfred, tap its Message, Select
+   Variable, then the blue Message. Allow Running When Locked is already on.
    Before iOS 27: Automation, +, Message, contains GHS, Run Immediately, New
    Blank Automation, add Log with Alfred.
-4. Look at the action. Its Message should already say Shortcut Input. If it is
-   empty, note that down and set it by hand.
+4. Before iOS 27, look at the action. Its Message should already say Shortcut
+   Input. If it is empty, note that down and set it by hand. On iOS 27.3 it
+   starts empty.
 5. Lock the phone. From the other one, send: `Payment made for GHS 1.00 to CHOP
    BAR Current Balance: GHS 9.00. Reference: test. Transaction ID: 52100000101.`
    Alfred should log it once, without the phone being unlocked or Alfred opening.

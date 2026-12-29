@@ -1,6 +1,5 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { Button } from '@/components/button';
 import { BottomSheet } from '@/components/money/sheet';
 import { Asked, type StepProps } from '@/components/onboarding/asked';
 import { Arrive, Card, Notice, StepPage } from '@/components/onboarding/parts';
+import { SymbolView } from '@/components/symbol';
 import { checkInText, clock, rangeOf, setTime, SLOTS, slotName, type Slot } from '@/lib/onboarding-view';
 import { minuteOf } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';

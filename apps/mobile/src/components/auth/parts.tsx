@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import type { Provider, Words } from '@/lib/auth-view';
 import { API_URL } from '@/lib/config';

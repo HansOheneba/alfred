@@ -1,5 +1,4 @@
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -7,6 +6,7 @@ import { Button } from '@/components/button';
 import { Sheet } from '@/components/money/sheet';
 import { Asked, type StepProps } from '@/components/onboarding/asked';
 import { Card, Disc, Row, StepPage, Strong } from '@/components/onboarding/parts';
+import { SymbolView } from '@/components/symbol';
 import { flagFor } from '@/lib/currency';
 import { findCurrencies, nameOf } from '@/lib/onboarding-currencies';
 import { currencyRows } from '@/lib/onboarding-view';

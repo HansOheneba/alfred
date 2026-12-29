@@ -1,5 +1,4 @@
 import { useFocusEffect } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -15,6 +14,7 @@ import { MoneyScroll, Screen } from '@/components/money/screen';
 import { useSheet } from '@/components/money/sheet';
 import { PageHeader, usePageSpace } from '@/components/page';
 import { RoundButton } from '@/components/round-button';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { activityQuery, activitySubtitle, filterChips, needsCategory, NO_FILTERS, nothingText, shownDays, withCategory } from '@/lib/activity-view';
 import { useCustomCategories } from '@/lib/custom-categories';

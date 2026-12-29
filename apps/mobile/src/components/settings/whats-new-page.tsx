@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Sheet } from '@/components/money/sheet';
+import { SymbolView } from '@/components/symbol';
 import { apiFetch } from '@/lib/api';
 import { usePalette } from '@/lib/use-palette';
 import { postDate, readPosts, updateSymbol, type Post, type Update } from '@/lib/whats-new';

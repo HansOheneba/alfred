@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Alfred } from '@/components/art/alfred';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import type { FirstStep } from '@/lib/dashboard-view';
 import { usePalette } from '@/lib/use-palette';

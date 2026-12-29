@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/round-button';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 

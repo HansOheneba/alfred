@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { openSetup } from '@/components/automation/progress';
 import { readLogging, readPhone } from '@/components/automation/server';
 import { apiFetch } from '@/lib/api';
-import { automationStatus } from '@/lib/automation-view';
+import { automationFits, automationStatus } from '@/lib/automation-view';
 import { useOverviewChanged } from '@/lib/overview';
 import { applyChange, loggingValue, type AppSettings, type Change } from '@/lib/settings-view';
 import { failed, write, type WriteResult } from '@/lib/write';
@@ -77,9 +77,9 @@ export function useSettings() {
   return { load, settings, saving: waiting.length > 0, refreshing, refresh, problem, clearProblem: () => setProblem(null), save, reread: read };
 }
 
-/** null until it's known, and on a server that doesn't have it. */
+/** null hides the row. It's empty until it's known, so the rows under it don't move. */
 export function useLoggingValue(ownerId: string, currency: string | undefined): { value: string | null; reread: () => void } {
-  const [value, setValue] = useState<string | null>(null);
+  const [value, setValue] = useState<string | null | undefined>();
   const reread = useCallback(() => {
     if (!currency) return;
     void Promise.all([readLogging(), readPhone()]).then(([logging, phone]) => {
@@ -88,5 +88,5 @@ export function useLoggingValue(ownerId: string, currency: string | undefined): 
     });
   }, [ownerId, currency]);
   useEffect(() => reread(), [reread]);
-  return { value, reread };
+  return { value: value === undefined ? (currency && automationFits(currency) ? '' : null) : value, reread };
 }

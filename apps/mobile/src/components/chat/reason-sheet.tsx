@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { AlwaysRow, Disc, lookOf, type PaymentTarget } from '@/components/chat/payment-card';
 import { BottomSheet, type SheetHandle } from '@/components/money/sheet';
+import { SymbolView } from '@/components/symbol';
 import type { Chat, ChatState } from '@/lib/chat-store';
 import { BETWEEN_ACCOUNTS, choiceLook, currentChoice, paymentCard, reasonChoices, type PaymentCard } from '@/lib/payment-card';
 import { usePalette } from '@/lib/use-palette';

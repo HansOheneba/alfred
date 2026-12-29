@@ -1,7 +1,7 @@
 import { MenuView } from '@expo/ui/community/menu';
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { takePhoto } from '@/lib/photo';
 import { usePalette } from '@/lib/use-palette';
 

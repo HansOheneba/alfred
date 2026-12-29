@@ -1,8 +1,9 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import type { MilestoneNote } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 

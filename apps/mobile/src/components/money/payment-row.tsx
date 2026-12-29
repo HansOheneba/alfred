@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { activityTitle, ADD_CATEGORY, isPending } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK, type CategoryLook } from '@/lib/category-look';

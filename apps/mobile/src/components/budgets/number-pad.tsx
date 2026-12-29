@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { pressKey, shownAmount, type PadKey } from '@/lib/budget-edit';
 import { usePalette } from '@/lib/use-palette';
 

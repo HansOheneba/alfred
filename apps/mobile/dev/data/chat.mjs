@@ -267,7 +267,21 @@ function file(world, card, choice) {
   return { ok: true, text: between ? 'Moved between your accounts.' : `Filed under ${choice}.` };
 }
 
+/** The phone's own action sends texts here. A payment is logged at once and its card asks what it was for. */
+function text({ world, body, request }) {
+  world.logging = { ...world.logging, status: 'on', problem: null };
+  if (request.headers['x-alfred-link']) return { ok: true, outcome: 'linked' };
+  if (request.headers['x-alfred-skipped']) return { ok: true, outcome: 'skipped' };
+  const [, amount, name] = /GHS\s*([\d.]+) to ([A-Z ]+?)(?: Current|\.|$)/.exec(body.text ?? '') ?? [];
+  if (!amount) return [422, { ok: false, error: 'dropped' }];
+  const party = name.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  world.logging.lastText = new Date(now()).toISOString();
+  world.chat.add('assistant', notice({ text: `Logged GHS ${amount} to ${party}. What was it for?`, amount, party, asks: `text ${randomUUID()}`, choices: OUT }));
+  return { ok: true, outcome: 'logged' };
+}
+
 export const routes = {
+  'POST /api/ingest/sms': text,
   'POST /api/bank/reason': (given) => {
     const { world, body } = given;
     if (!body.bankMessageId) return logging['POST /api/bank/reason'](given);

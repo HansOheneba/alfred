@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import type { Chat } from '@/lib/chat-store';
 import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';

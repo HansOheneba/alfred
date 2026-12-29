@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Flame } from '@/components/art/flame';
 import { WeekDays } from '@/components/art/week-days';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { openDay, streakWords, type Milestones } from '@/lib/milestones-view';
 import { usePalette } from '@/lib/use-palette';

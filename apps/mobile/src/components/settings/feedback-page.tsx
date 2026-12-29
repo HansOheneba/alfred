@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,6 +8,7 @@ import { Sheet } from '@/components/money/sheet';
 import { AboveKeyboard } from '@/components/settings/above-keyboard';
 import { Done } from '@/components/settings/done';
 import { pickShots, sendFeedback } from '@/components/settings/shots';
+import { SymbolView } from '@/components/symbol';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_CHARS, MAX_SHOTS, type FeedbackKind } from '@/lib/account-view';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';

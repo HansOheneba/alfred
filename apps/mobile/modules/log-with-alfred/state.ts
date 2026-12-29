@@ -23,9 +23,8 @@ export type SetupRoute = { kind: 'link'; url: string } | { kind: 'steps'; steps:
 export function setupSteps(iosVersion: number, currency: string): string[] {
   return iosVersion >= ONE_TAP_IOS
     ? [
-        `In a new shortcut, tap Automation, then Message. Message contains ${currency}.`,
-        'Add the action Log with Alfred.',
-        'Tap Info, then Privacy. Turn on Allow Running When Locked.',
+        `In a new shortcut, tap Automation, then Message. Change Sender to Message, and type ${currency}.`,
+        'Add the action Log with Alfred. Tap its Message, Select Variable, then the blue Message.',
       ]
     : [
         'In Automation, tap +, then Message.',

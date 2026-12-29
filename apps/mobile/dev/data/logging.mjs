@@ -8,7 +8,7 @@ export function seed(scenario) {
 
 function automation(world) {
   const { logging } = world;
-  const last = logging.status === 'on' ? world.payments.find((row) => row.type !== 'transfer' && row.paymentMethod && !row.uncategorized && !row.receipt) : null;
+  const last = logging.status === 'on' ? world.payments.find((row) => row.type !== 'transfer' && row.paymentMethod && (row.uncategorized || !row.receipt)) : null;
   return {
     ok: true,
     ownerId: world.ownerId,
@@ -34,7 +34,8 @@ export function token({ status, lastText = null, problem = null }) {
 
 const link = (world) => {
   world.logging = { status: 'not_linked', lastText: null };
-  return { ok: true, token: 'made-up-key', paste: 'made-up-key', link: 'https://example.com/shortcut' };
+  const key = `alf_${'made-up-'.repeat(4)}`;
+  return { ok: true, token: key, account: '0123456789abcdef', paste: JSON.stringify({ key, account: '0123456789abcdef' }), link: 'https://example.com/shortcut' };
 };
 const unlink = ({ world }) => {
   world.logging = { status: 'not_set_up' };

@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Glass } from '@/components/glass';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { monthName, shortMonthName } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';

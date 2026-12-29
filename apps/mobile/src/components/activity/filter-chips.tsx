@@ -1,6 +1,6 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { filterChips, NO_FILTERS, type ActivityFilters } from '@/lib/activity-view';
 import { usePalette } from '@/lib/use-palette';

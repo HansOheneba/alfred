@@ -1,10 +1,11 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { saveAlways, type TextStory } from '@/components/activity/use-reason';
 import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { activityTitle, ADD_CATEGORY, BETWEEN_ACCOUNTS, isNamed, isPending, paidLabel, payIcon, whenText } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK } from '@/lib/category-look';

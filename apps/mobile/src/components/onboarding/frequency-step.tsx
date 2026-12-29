@@ -1,11 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { Asked, type StepProps } from '@/components/onboarding/asked';
 import { Arrive, Notice, StepPage } from '@/components/onboarding/parts';
+import { SymbolView } from '@/components/symbol';
 import { checkInText, clock, FREQUENCIES, slotsOn, timesSaid, type Frequency } from '@/lib/onboarding-view';
 import { usePalette } from '@/lib/use-palette';
 

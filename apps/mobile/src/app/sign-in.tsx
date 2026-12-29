@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { useNavigation } from 'expo-router';
 import { useEffect, useReducer, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -15,6 +16,10 @@ export default function SignInScreen() {
   const { hold } = useAuth();
   const [flow, dispatch] = useReducer(nextFlow, START);
   const [welcomed, setWelcomed] = useState(false);
+  const navigation = useNavigation();
+
+  useEffect(() => navigation.setOptions({ statusBarStyle: welcomed ? 'auto' : 'light' }), [navigation, welcomed]);
+
   const { step, sending, problem } = flow;
   const email = cleanEmail(flow.email);
   const resent = step.at === 'code' && step.resend === 'waiting' ? step.round : 0;

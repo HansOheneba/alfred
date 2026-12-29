@@ -137,7 +137,7 @@ export function paymentWords(payment: LoggedPayment, timeZone?: string) {
     category: payment.category,
     amount,
     signedAmount: signed(payment.type === 'income' ? '+' : '−', amount),
-    detail: [payment.category, place, time].filter(Boolean).join(' · '),
+    detail: [/^Money (?:in|out)$/.test(payment.category) ? null : payment.category, place, time].filter(Boolean).join(' · '),
     from: `${place ? `${place} text` : 'Payment text'} · ${time}`,
   };
 }
@@ -158,19 +158,19 @@ export function passIn(paste: string | undefined): string | undefined {
 
 export type StepCard = { picture: 'messages' | 'alfred' | 'switch' | { typed: string }; title: string; line?: string };
 
-const LOCKED: StepCard = { picture: 'switch', title: 'Allow Running When Locked', line: 'In Info, then Privacy' };
-const INPUT = 'Set its text to Shortcut Input';
+/** Seen on iOS 27.3: the text is picked from the trigger, and running while locked is already on. */
+const inputLine = (ios: number) => (ios >= ONE_TAP_IOS ? 'Tap Message, Select Variable, then the blue Message' : 'Set its text to Shortcut Input');
 
 export function setupCards(ios: number, currency: string): StepCard[] {
-  const alfred: StepCard = { picture: 'alfred', title: 'Add Log with Alfred', line: INPUT };
+  const alfred: StepCard = { picture: 'alfred', title: 'Add Log with Alfred', line: inputLine(ios) };
   const typed = { picture: { typed: currency }, title: `Type ${currency}` };
   return ios >= ONE_TAP_IOS
-    ? [{ picture: 'messages', title: 'Choose Message', line: 'In a new shortcut, tap Automation' }, { ...typed, line: 'Next to Message Contains' }, alfred, LOCKED]
+    ? [{ picture: 'messages', title: 'Choose Message', line: 'Tap +, then Automation' }, { ...typed, line: 'Tap Sender and change it to Message first' }, alfred]
     : [{ picture: 'messages', title: 'Choose Message', line: 'In Automation, tap +' }, { ...typed, line: 'Then choose Run Immediately' }, alfred];
 }
 
 export const fixCards = (ios: number): StepCard[] => [
-  { picture: 'messages', title: 'Open your automation' },
-  { picture: 'alfred', title: 'Tap Log with Alfred', line: INPUT },
-  ios >= ONE_TAP_IOS ? LOCKED : { picture: 'switch', title: 'Choose Run Immediately' },
+  { picture: 'messages', title: ios >= ONE_TAP_IOS ? 'Open your shortcut' : 'Open your automation' },
+  { picture: 'alfred', title: 'Find Log with Alfred', line: inputLine(ios) },
+  ios >= ONE_TAP_IOS ? { picture: 'switch', title: 'Allow Running When Locked', line: 'In Info, then Privacy' } : { picture: 'switch', title: 'Choose Run Immediately' },
 ];

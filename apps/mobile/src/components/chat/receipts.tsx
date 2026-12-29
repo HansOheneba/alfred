@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { voiceOverOn } from '@/lib/accessibility';
 import type { Chat } from '@/lib/chat-store';
 import { useLive } from '@/lib/live';

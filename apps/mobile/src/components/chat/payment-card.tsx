@@ -1,4 +1,4 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
@@ -6,6 +6,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSha
 import { AlfredRow, Bubble, Words } from '@/components/chat/bubble';
 import { Answers } from '@/components/chat/chips';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { motionReduced } from '@/lib/accessibility';
 import { categoryLook, type CategoryTone } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';

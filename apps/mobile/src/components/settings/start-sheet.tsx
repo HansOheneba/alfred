@@ -1,11 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RowLine } from '@/components/money/parts';
 import { BottomSheet } from '@/components/money/sheet';
 import { Disc } from '@/components/settings/rows';
+import { SymbolView } from '@/components/symbol';
 import { START_SCREENS } from '@/lib/settings-view';
 import { startScreen, useStartScreen } from '@/lib/start-screen';
 import { usePalette } from '@/lib/use-palette';

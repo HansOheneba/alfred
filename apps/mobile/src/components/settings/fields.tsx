@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
 
 type Note = { text: string; tone: 'good' | 'bad' | 'plain' };

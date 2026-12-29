@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Problem } from '@/components/money/form';
 import { Sheet } from '@/components/money/sheet';
 import { Flag } from '@/components/settings/flag';
+import { SymbolView } from '@/components/symbol';
 import { capitalised, currencyChoices, currencyName, CURRENCY_CHANGE_NOTE } from '@/lib/currency';
 import { usePalette } from '@/lib/use-palette';
 

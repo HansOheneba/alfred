@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { CategoryTile } from '@/components/money/payment-row';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { categoryLook } from '@/lib/category-look';
 import { paymentWords, type LoggedPayment } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';

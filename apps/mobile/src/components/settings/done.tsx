@@ -1,7 +1,7 @@
-import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
 
 export function Done({ title, children }: { title: string; children?: ReactNode }) {

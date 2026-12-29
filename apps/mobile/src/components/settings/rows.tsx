@@ -1,8 +1,9 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { Children, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RowLine } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
 
 export function Chevron() {

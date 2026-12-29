@@ -1,8 +1,8 @@
-import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/money/parts';
 import { CategoryTile } from '@/components/money/payment-row';
+import { SymbolView } from '@/components/symbol';
 import { categoryLook } from '@/lib/category-look';
 import { money } from '@/lib/money';
 import type { MonthCard, MonthCardRow } from '@/lib/thread';

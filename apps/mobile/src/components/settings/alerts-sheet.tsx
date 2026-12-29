@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { RowLine } from '@/components/money/parts';
 import { BottomSheet } from '@/components/money/sheet';
+import { SymbolView } from '@/components/symbol';
 import { alertRows, type AppSettings, type PhoneAlerts, type Switch as SwitchKey } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';
 
