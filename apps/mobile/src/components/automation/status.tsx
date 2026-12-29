@@ -7,17 +7,20 @@ import { LastPayment } from '@/components/automation/logged-cards';
 import { forgetSetup, openSetup } from '@/components/automation/progress';
 import { connect, readCurrency, readLogging, readPhone, turnOff } from '@/components/automation/server';
 import { AutomationSetup } from '@/components/automation/setup';
-import { StageTitle } from '@/components/automation/stage';
+import { FullPage, StageTitle } from '@/components/automation/stage';
 import { StepCards } from '@/components/automation/step-cards';
+import { Walkthrough } from '@/components/automation/walkthrough';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { ConfirmSheet, Sheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
 import { useAuth } from '@/lib/auth';
-import { iosVersion, openShortcuts } from '@/lib/automation';
-import { automationStatus, fixCards, statusWords, type Status } from '@/lib/automation-view';
+import { hasPictures, openShortcuts } from '@/lib/automation';
+import { automationStatus, FIX_TAPS, fixCards, statusWords, YOUR_SHORTCUT, type Status } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';
+
+const STUCK = 'Shortcuts didn’t open. Open it from your Home Screen.';
 
 type Load = { status: 'loading' } | { status: 'ready'; shows: Status } | { status: 'error'; text: string };
 
@@ -31,31 +34,46 @@ async function readStatus(ownerId: string): Promise<Load> {
 export function AutomationStatus({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ownerId = useAuth().session?.user.id;
   const [fixing, setFixing] = useState(false);
+  const cards = fixing && !hasPictures;
+  const stop = () => setFixing(false);
   return (
     <Sheet
       open={open && !!ownerId}
       title="Automated logging"
       onClose={onClose}
-      onDismissed={() => setFixing(false)}
-      leading={fixing ? { title: 'Back', onPress: () => setFixing(false) } : undefined}
-      footer={fixing ? <OpenShortcuts /> : undefined}>
-      {fixing ? (
+      onDismissed={stop}
+      leading={cards ? { title: 'Back', onPress: stop } : undefined}
+      footer={cards ? <OpenShortcuts /> : undefined}>
+      {cards ? (
         <View style={styles.fix}>
           <StageTitle title="Fix it in Shortcuts" text="The automation ran, but sent no text." />
-          <StepCards cards={fixCards(iosVersion)} />
+          <StepCards cards={fixCards} />
         </View>
       ) : ownerId ? (
         <Overview key={ownerId} ownerId={ownerId} onFix={() => setFixing(true)} />
       ) : null}
+      <FullPage open={fixing && hasPictures} onClose={stop}>
+        <FixInPictures onClose={stop} />
+      </FullPage>
     </Sheet>
   );
+}
+
+function FixInPictures({ onClose }: { onClose: () => void }) {
+  const [stuck, setStuck] = useState(false);
+  async function open(first: boolean) {
+    const opened = await openShortcuts(first ? YOUR_SHORTCUT : undefined);
+    setStuck(!opened);
+    return opened;
+  }
+  return <Walkthrough taps={FIX_TAPS} problem={stuck ? <Problem text={STUCK} /> : null} onOpen={open} onMatches={onClose} onBack={onClose} onClose={onClose} />;
 }
 
 function OpenShortcuts() {
   const [stuck, setStuck] = useState(false);
   return (
     <>
-      {stuck ? <Problem text="Shortcuts didn’t open. Open it from your Home Screen." /> : null}
+      {stuck ? <Problem text={STUCK} /> : null}
       <Button title="Open Shortcuts" onPress={() => void openShortcuts().then((opened) => setStuck(!opened))} />
     </>
   );

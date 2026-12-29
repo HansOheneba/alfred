@@ -9,13 +9,14 @@ import { forgetSetup, keepSetup, openSetup } from '@/components/automation/progr
 import { connect, readCurrency, readLogging, readPhone } from '@/components/automation/server';
 import { FullPage, Stage, StageTitle } from '@/components/automation/stage';
 import { StepCards, TwoTaps } from '@/components/automation/step-cards';
+import { Walkthrough } from '@/components/automation/walkthrough';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { howToSetUp, iosVersion, linkKey, openShortcuts } from '@/lib/automation';
-import { automationFits, cameEmpty, fixCards, nextSetup, oneUnit, setupCards, UNFIT, videoLink, whatArrived, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
+import { hasPictures, howToSetUp, linkKey, openShortcuts } from '@/lib/automation';
+import { automationFits, cameEmpty, FIX_TAPS, fixCards, NEW_SHORTCUT, nextSetup, oneUnit, SETUP_TAPS, setupCards, UNFIT, videoLink, whatArrived, YOUR_SHORTCUT, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 import { failed, succeeded } from '@/lib/write';
 
@@ -80,9 +81,21 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
     return () => clearTimeout(timer);
   }, []);
 
+  async function openAt(url?: string): Promise<boolean> {
+    const opened = await openShortcuts(url);
+    setProblem(opened ? null : NOT_OPENED);
+    return opened;
+  }
+
   async function leave(url?: string) {
-    if (await openShortcuts(url)) send({ type: 'left', at: Date.now() });
-    else setProblem(NOT_OPENED);
+    if (await openAt(url)) send({ type: 'left', at: Date.now() });
+  }
+
+  async function openPictured(first: boolean): Promise<boolean> {
+    if (setup.step === 'fix') return openAt(first ? YOUR_SHORTCUT : undefined);
+    const opened = await openAt(first ? NEW_SHORTCUT : undefined);
+    if (opened && first) send({ type: 'opened' });
+    return opened;
   }
 
   const problemNote = problem ? <Problem text={problem} /> : null;
@@ -94,6 +107,22 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
         <StageTitle title={UNFIT.title} text={UNFIT.line} />
         <TextsToAlfred state="off" />
       </Stage>
+    );
+  }
+
+  if (hasPictures && (setup.step === 'steps' || setup.step === 'fix')) {
+    const fixing = setup.step === 'fix';
+    return (
+      <Walkthrough
+        key={setup.step}
+        taps={fixing ? FIX_TAPS : SETUP_TAPS}
+        problem={problemNote}
+        started={setup.step === 'steps' && setup.opened}
+        onOpen={openPictured}
+        onMatches={() => send({ type: 'left', at: Date.now() })}
+        onBack={() => send({ type: 'back' })}
+        onClose={onClose}
+      />
     );
   }
 
@@ -144,7 +173,7 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
             </>
           }>
           <StageTitle title="Turn it on in Shortcuts" text="You only do this once." />
-          <StepCards cards={setupCards(iosVersion, shown)} />
+          <StepCards cards={setupCards(shown)} />
         </Stage>
       );
     case 'fix':
@@ -159,7 +188,7 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
             </>
           }>
           <StageTitle title="Fix it in Shortcuts" text="The automation ran, but sent no text." />
-          <StepCards cards={fixCards(iosVersion)} />
+          <StepCards cards={fixCards} />
         </Stage>
       );
     case 'try':

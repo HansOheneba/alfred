@@ -3,6 +3,7 @@ import { Linking, Platform } from 'react-native';
 import { API_URL } from '@/lib/config';
 
 import LogWithAlfred, { automationState, NOT_SET_UP, setupRoute, type AutomationState, type AutomationStatus, type LastRun, type SetupRoute } from '../../modules/log-with-alfred';
+import { ONE_TAP_IOS } from '../../modules/log-with-alfred/state';
 
 export type { AutomationState, AutomationStatus, LastRun, SetupRoute };
 export type AutomationKey = { key: string; account: string; pass?: string };
@@ -11,6 +12,9 @@ export type AutomationKey = { key: string; account: string; pass?: string };
 export const automationSupported = LogWithAlfred !== null;
 
 export const iosVersion = Platform.OS === 'ios' ? parseInt(String(Platform.Version), 10) || 0 : 0;
+
+/** The pictures of Shortcuts are of iOS 27. Older ones look different and get the written cards. */
+export const hasPictures = iosVersion >= ONE_TAP_IOS;
 
 /** An iCloud link to a shortcut that carries its own automation. Not yet proven to work for messages. */
 const ONE_TAP_LINK = process.env.EXPO_PUBLIC_SHORTCUT_LINK;

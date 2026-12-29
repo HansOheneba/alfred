@@ -1,4 +1,4 @@
-import { ONE_TAP_IOS, type AutomationStatus } from '../../modules/log-with-alfred/state';
+import type { AutomationStatus } from '../../modules/log-with-alfred/state';
 
 import { dayName, money, signed, typedMinor } from './money';
 
@@ -17,13 +17,15 @@ type Begun = { currency: string; offered: Path; before: string | null };
 type Trying = Begun & { via: Path; since: number };
 export type Setup =
   | { step: 'intro' }
-  | ({ step: Path } & Begun)
+  /** `opened` once a new shortcut was started, so coming back never starts a second one. */
+  | ({ step: Path; opened?: true } & Begun)
   | ({ step: 'try' | 'fix' } & Trying)
   | { step: 'done'; payment: LoggedPayment | null };
 
 export type SetupEvent =
   | { type: 'begun'; currency: string; path: Path; before: string | null }
   | { type: 'by_hand' }
+  | { type: 'opened' }
   | { type: 'left'; at: number }
   | { type: 'steps_again' }
   | { type: 'fix' }
@@ -42,13 +44,14 @@ export function nextSetup(setup: Setup, event: SetupEvent): Setup {
     case 'one_tap':
     case 'steps':
       if (event.type === 'left') return { step: 'try', ...begun(setup), via: setup.step, since: event.at };
+      if (event.type === 'opened') return { ...setup, opened: true };
       if (event.type === 'by_hand') return { step: 'steps', ...begun(setup) };
       if (event.type === 'back') return setup.step === setup.offered ? { step: 'intro' } : { step: setup.offered, ...begun(setup) };
       return setup;
     case 'try':
       if (event.type === 'heard') return { step: 'done', payment: event.payment };
       if (event.type === 'fix') return { step: 'fix', ...trying(setup) };
-      if (event.type === 'back' || event.type === 'steps_again') return { step: setup.via, ...begun(setup) };
+      if (event.type === 'back' || event.type === 'steps_again') return { step: setup.via, opened: true, ...begun(setup) };
       return setup;
     case 'fix':
       if (event.type === 'heard') return { step: 'done', payment: event.payment };
@@ -156,30 +159,53 @@ export function passIn(paste: string | undefined): string | undefined {
   return pass || undefined;
 }
 
+/** The size the places to tap are measured in. */
+export const SCREEN = { width: 721, height: 1568 };
+
+export type Screen = 'new' | 'automation' | 'sender' | 'menu' | 'text' | 'ghs' | 'search' | 'list' | 'action' | 'message' | 'variable' | 'pick' | 'done';
+
+/** One picture of Shortcuts on iOS 27, and where to tap on it: x, y, width and height. */
+export type Tap = { screen: Screen; title: string; note?: string; spot?: readonly [number, number, number, number] };
+
+const PICK: Tap[] = [
+  { screen: 'message', title: 'Tap Message', spot: [186, 616, 176, 60] },
+  { screen: 'variable', title: 'Tap Select Variable', spot: [38, 872, 250, 72] },
+  { screen: 'pick', title: 'Tap the blue Message', spot: [260, 652, 202, 56] },
+  { screen: 'done', title: 'Yours should look like this', note: 'It saves by itself.' },
+];
+
+export const SETUP_TAPS: readonly Tap[] = [
+  { screen: 'new', title: 'Tap Automation', spot: [43, 904, 254, 84] },
+  { screen: 'automation', title: 'Tap Message', spot: [32, 1276, 657, 117] },
+  { screen: 'sender', title: 'Tap the first Sender', spot: [46, 481, 151, 61] },
+  { screen: 'menu', title: 'Choose Message', spot: [60, 644, 425, 68] },
+  { screen: 'text', title: 'Tap Text', spot: [380, 481, 101, 61] },
+  { screen: 'ghs', title: 'Type GHS, then tap the tick', spot: [539, 1360, 175, 84] },
+  { screen: 'search', title: 'Tap Search', spot: [68, 1336, 585, 87] },
+  { screen: 'list', title: 'Tap Alfred', note: 'Not in the list? Type Alfred.', spot: [32, 716, 657, 108] },
+  { screen: 'action', title: 'Tap Log with Alfred', note: 'If it asks for your contacts, tap Don’t Allow.', spot: [32, 247, 657, 102] },
+  ...PICK,
+];
+
+/** For when Log with Alfred runs without its text. */
+export const FIX_TAPS: readonly Tap[] = PICK.map((tap) => (tap.screen === 'message' ? { ...tap, title: 'Tap the word after Log' } : tap));
+
+export const NEW_SHORTCUT = 'shortcuts://create-shortcut';
+export const YOUR_SHORTCUT = 'shortcuts://open-shortcut?name=Log%20with%20Alfred';
+
 export type StepCard = { picture: 'messages' | 'alfred' | 'switch' | { typed: string }; title: string; line?: string };
 
-/** The words Shortcuts itself shows, read off iOS 27.3. Keep them the same wherever setup is explained. */
-const NEW = {
-  message: 'Tap Message, choose Select Variable, then Message',
-  trigger: 'Tap +, then Automation',
-  contains: 'Tap Sender and choose Message, then type',
-};
-const OLD = { message: 'Set its Message to Shortcut Input', trigger: 'In Automation, tap +' };
+const MESSAGE_LINE = 'Set its Message to Shortcut Input';
 
-export function setupCards(ios: number, currency: string): StepCard[] {
-  const now = ios >= ONE_TAP_IOS;
-  return [
-    { picture: 'messages', title: 'Choose Message', line: now ? NEW.trigger : OLD.trigger },
-    { picture: { typed: currency }, title: `Message contains ${currency}`, line: now ? `${NEW.contains} ${currency}` : 'Then choose Run Immediately' },
-    { picture: 'alfred', title: 'Add Log with Alfred', line: now ? NEW.message : OLD.message },
-  ];
-}
+/** For iPhones before iOS 27, which there are no pictures of. */
+export const setupCards = (currency: string): StepCard[] => [
+  { picture: 'messages', title: 'Choose Message', line: 'In Automation, tap +' },
+  { picture: { typed: currency }, title: `Message contains ${currency}`, line: 'Then choose Run Immediately' },
+  { picture: 'alfred', title: 'Add Log with Alfred', line: MESSAGE_LINE },
+];
 
-export function fixCards(ios: number): StepCard[] {
-  const now = ios >= ONE_TAP_IOS;
-  const cards: StepCard[] = [
-    { picture: 'messages', title: now ? 'Open your shortcut' : 'Open your automation' },
-    { picture: 'alfred', title: 'Find Log with Alfred', line: now ? NEW.message : OLD.message },
-  ];
-  return now ? cards : [...cards, { picture: 'switch', title: 'Choose Run Immediately' }];
-}
+export const fixCards: StepCard[] = [
+  { picture: 'messages', title: 'Open your automation' },
+  { picture: 'alfred', title: 'Find Log with Alfred', line: MESSAGE_LINE },
+  { picture: 'switch', title: 'Choose Run Immediately' },
+];

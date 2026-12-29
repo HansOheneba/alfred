@@ -28,6 +28,19 @@ export function Stage({ onBack, onClose, footer, children }: { onBack?: () => vo
   );
 }
 
+/** A stage whose content fills the room between the top and the buttons. */
+export function FilledStage({ onBack, onClose, footer, children }: { onBack?: () => void; onClose: () => void; footer: ReactNode; children: ReactNode }) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.page, { backgroundColor: palette.bg, paddingTop: insets.top + Spacing.one, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
+      <View style={styles.head}>{onBack ? <BackButton onPress={onBack} /> : <CloseButton onPress={onClose} />}</View>
+      <View style={styles.filled}>{children}</View>
+      <View style={styles.footer}>{footer}</View>
+    </View>
+  );
+}
+
 export function StageTitle({ title, text }: { title: string; text?: string }) {
   const palette = usePalette();
   return (
@@ -45,6 +58,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', paddingHorizontal: Spacing.three },
   scroll: { flex: 1 },
   content: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, gap: 20 },
+  filled: { flex: 1, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three, gap: 14 },
   footer: { paddingHorizontal: Spacing.three, gap: Spacing.two },
   words: { gap: 6 },
   title: { fontSize: 26, lineHeight: 32, fontWeight: '700' },

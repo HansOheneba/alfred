@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  automationFits, automationStatus, cameEmpty, fixCards, nextSetup, oneUnit, packSetup, passIn, paymentWords, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
+  automationFits, automationStatus, cameEmpty, FIX_TAPS, fixCards, nextSetup, oneUnit, packSetup, passIn, paymentWords, SCREEN, SETUP_TAPS, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
   type LoggedPayment, type ServerSide, type Setup, type SetupEvent,
 } from "../apps/mobile/src/lib/automation-view";
 import { screenSmsText } from "@/lib/bank/sms-filter";
@@ -133,18 +133,37 @@ it("offers logging only for the currencies the text filter reads", () => {
 });
 
 describe("the words", () => {
+  it("never starts a second shortcut after the first was opened", () => {
+    const opened = go([begun("steps"), { type: "opened" }]);
+    expect(opened).toMatchObject({ step: "steps", opened: true });
+    expect(unpackSetup(packSetup(OWNER, opened), OWNER)).toEqual(opened);
+    expect(go([{ type: "steps_again" }], trying())).toMatchObject({ step: "steps", opened: true });
+  });
+
   it("types the person's own currency", () => {
-    expect(setupCards(26, "NGN")[1]).toMatchObject({ picture: { typed: "NGN" }, title: "Message contains NGN" });
-    expect(JSON.stringify([...setupCards(26, "NGN"), ...setupCards(27, "NGN")])).not.toContain("GHS");
+    expect(setupCards("NGN")[1]).toMatchObject({ picture: { typed: "NGN" }, title: "Message contains NGN" });
+    expect(JSON.stringify(setupCards("NGN"))).not.toContain("GHS");
     expect(oneUnit("GHS")).toBe("GH₵1");
     expect(oneUnit("NGN")).toBe("NGN 1");
   });
 
   it("asks for Run Immediately only where the iPhone has it", () => {
-    const words = (cards: ReturnType<typeof setupCards>) => cards.map((card) => `${card.title} ${card.line ?? ""}`).join();
-    expect(words(setupCards(26, "GHS"))).toContain("Run Immediately");
-    expect(words(fixCards(26))).toContain("Run Immediately");
-    expect(words([...setupCards(27, "GHS"), ...fixCards(27)])).not.toContain("Run Immediately");
+    expect(JSON.stringify(setupCards("GHS"))).toContain("Run Immediately");
+    expect(JSON.stringify(fixCards)).toContain("Run Immediately");
+    expect(JSON.stringify([...SETUP_TAPS, ...FIX_TAPS])).not.toContain("Run Immediately");
+  });
+
+  it("lights a place to tap on every picture but the finished one", () => {
+    for (const taps of [SETUP_TAPS, FIX_TAPS]) {
+      expect(taps.filter((tap) => !tap.spot).map((tap) => tap.screen)).toEqual(["done"]);
+      expect(taps.at(-1)?.screen).toBe("done");
+      for (const { spot } of taps) {
+        if (!spot) continue;
+        const [x, y, width, height] = spot;
+        expect(x + width).toBeLessThanOrEqual(SCREEN.width);
+        expect(y + height).toBeLessThanOrEqual(SCREEN.height);
+      }
+    }
   });
 
   it("shows a payment with and without the account it came from", () => {
