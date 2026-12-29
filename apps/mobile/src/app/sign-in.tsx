@@ -1,190 +1,104 @@
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
-import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useReducer } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
-import { Button } from '@/components/button';
-import { OTP_LENGTH, OtpInput } from '@/components/otp-input';
-import { Spacing } from '@/constants/theme';
-import { requestSignInCode } from '@/lib/api';
-import { API_URL } from '@/lib/config';
-import { supabase } from '@/lib/supabase';
-import { usePalette } from '@/lib/use-palette';
+import { SigningIn } from '@/components/auth/signing-in';
+import { CodeStep, EntryStep, ForgotStep, NewPasswordStep } from '@/components/auth/steps';
+import { requestCode, saveNewPassword, signInWithCode, signInWithPassword, signInWithProvider } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { cleanEmail, emailOk, nextFlow, passwordProblem, RESEND_WAIT_MS, START, wordsFor, type Problem, type Provider } from '@/lib/auth-view';
 
-type Step = 'email' | 'code' | 'password';
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CALM = new Set<Problem>(['closed', 'cannot-save']);
 
 export default function SignInScreen() {
-  const palette = usePalette();
-  const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [codeRound, setCodeRound] = useState(0);
-  const [notice, setNotice] = useState('');
-  const secondField = useRef<ComponentRef<typeof TextInput>>(null);
+  const { hold } = useAuth();
+  const [flow, dispatch] = useReducer(nextFlow, START);
+  const { step, sending, problem } = flow;
+  const email = cleanEmail(flow.email);
+  const resent = step.at === 'code' && step.resend === 'waiting' ? step.round : 0;
 
-  const cleanEmail = email.trim().toLowerCase();
-  const emailOk = EMAIL.test(cleanEmail);
+  useEffect(() => {
+    if (!problem) return;
+    const words = wordsFor(problem);
+    AccessibilityInfo.announceForAccessibility(words.kind === 'card' ? `${words.title}. ${words.text}` : words.text);
+    if (!CALM.has(problem)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  }, [problem]);
 
-  function fail(text: string) {
-    setError(text);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  useEffect(() => {
+    if (!resent) return;
+    AccessibilityInfo.announceForAccessibility('A new code is on its way.');
+    const timer = setTimeout(() => dispatch({ type: 'resend-ready' }), RESEND_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [resent]);
+
+  const stop = (reason: Problem | null) => dispatch({ type: 'stopped', problem: reason });
+  const celebrate = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+  async function sendCode() {
+    if (sending) return;
+    if (!emailOk(email)) return stop('bad-email');
+    dispatch({ type: 'send', sending: step.at === 'code' ? 'resend' : 'code' });
+    const making = step.at === 'create' || (step.at === 'code' && step.for === 'create');
+    const failed = await requestCode(email, making ? 'sign-up' : 'sign-in');
+    if (failed) stop(failed);
+    else dispatch({ type: 'code-sent' });
   }
 
-  async function sendCode(again = false) {
-    setBusy(true);
-    setError('');
-    setNotice('');
-    const result = await requestSignInCode(cleanEmail);
-    setBusy(false);
-    if (!result.ok) return fail(result.text);
-    setCode('');
-    setCodeRound((round) => round + 1);
-    setStep('code');
-    setNotice(again ? 'A new code is on its way.' : `We sent a code to ${cleanEmail}.`);
-    setTimeout(() => secondField.current?.focus(), 50);
+  async function checkCode(code: string) {
+    if (sending || step.at !== 'code') return;
+    const resetting = step.for === 'forgot';
+    hold(resetting);
+    dispatch({ type: 'send', sending: 'sign-in' });
+    const failed = await signInWithCode(email, code);
+    if (failed) {
+      hold(false);
+      return stop(failed);
+    }
+    celebrate();
+    if (resetting) dispatch({ type: 'code-accepted' });
   }
 
-  async function verifyCode(entered = code) {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    const { error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token: entered, type: 'email' });
-    setBusy(false);
-    if (verifyError) return fail(verifyError.message);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  async function checkPassword(password: string) {
+    if (sending) return;
+    if (!emailOk(email)) return stop('bad-email');
+    if (!password) return stop('no-password');
+    dispatch({ type: 'send', sending: 'sign-in' });
+    const failed = await signInWithPassword(email, password);
+    if (failed) stop(failed);
+    else celebrate();
   }
 
-  async function signInWithPassword() {
-    setBusy(true);
-    setError('');
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-    setBusy(false);
-    if (signInError) return fail(signInError.message);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  async function savePassword(password: string) {
+    if (sending) return;
+    const unfit = passwordProblem(password);
+    if (unfit) return stop(unfit);
+    dispatch({ type: 'send', sending: 'save' });
+    const failed = await saveNewPassword(password);
+    if (failed === 'too-slow') hold(false);
+    if (failed) return stop(failed);
+    celebrate();
+    hold(false);
   }
 
-  function goTo(next: Step) {
-    setError('');
-    setNotice('');
-    setStep(next);
-    if (next !== 'email') setTimeout(() => secondField.current?.focus(), 50);
+  async function continueWith(provider: Provider) {
+    if (sending) return;
+    dispatch({ type: 'send', sending: provider });
+    const failed = await signInWithProvider(provider, () => dispatch({ type: 'send', sending: 'finish' }));
+    if (failed) stop(failed === 'cancelled' ? null : failed);
   }
 
-  const field = [styles.field, { backgroundColor: palette.surface2, color: palette.ink, borderColor: palette.line }];
+  if (sending === 'finish') return <SigningIn />;
+  if (step.at === 'new-password') return <NewPasswordStep flow={flow} onEdited={() => dispatch({ type: 'edited' })} onSave={savePassword} onClose={() => hold(false)} />;
 
-  return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: palette.bg }]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Image source={require('@/assets/images/icon.png')} style={styles.logo} accessibilityIgnoresInvertColors />
-          <Text style={[styles.title, { color: palette.ink }]}>Sign in to Alfred</Text>
-          <Text style={[styles.subtitle, { color: palette.muted }]}>
-            {step === 'code' ? notice || 'Enter the code from your email.' : 'Your money, in one conversation.'}
-          </Text>
-
-          <View style={styles.form}>
-            <TextInput
-              style={[field, step !== 'email' && { color: palette.muted }]}
-              onChangeText={setEmail}
-              editable={step === 'email' && !busy}
-              placeholder="Email"
-              placeholderTextColor={palette.muted}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="username"
-              returnKeyType="next"
-              autoFocus
-              onSubmitEditing={() => emailOk && sendCode()}
-              accessibilityLabel="Email"
-            />
-
-            {step === 'code' ? (
-              <OtpInput
-                key={codeRound}
-                ref={secondField}
-                onChange={(next) => {
-                  setCode(next);
-                  if (error) setError('');
-                }}
-                onComplete={(next) => void verifyCode(next)}
-                editable={!busy}
-                invalid={Boolean(error)}
-              />
-            ) : null}
-
-            {step === 'password' ? (
-              <TextInput
-                ref={secondField}
-                style={field}
-                onChangeText={setPassword}
-                placeholder="Password"
-                placeholderTextColor={palette.muted}
-                secureTextEntry
-                textContentType="password"
-                autoComplete="current-password"
-                editable={!busy}
-                returnKeyType="go"
-                onSubmitEditing={() => password && signInWithPassword()}
-                accessibilityLabel="Password"
-              />
-            ) : null}
-
-            {error ? (
-              <Text style={styles.error} accessibilityRole="alert">
-                {error}
-              </Text>
-            ) : null}
-
-            {step === 'email' ? (
-              <>
-                <Button title="Email me a code" onPress={() => sendCode()} busy={busy} disabled={!emailOk} />
-                <Button title="Use a password instead" kind="plain" onPress={() => goTo('password')} disabled={!emailOk || busy} />
-              </>
-            ) : null}
-            {step === 'code' ? (
-              <>
-                <Button title="Sign in" onPress={() => void verifyCode()} busy={busy} disabled={code.length < OTP_LENGTH} />
-                <Button title="Send a new code" kind="plain" onPress={() => sendCode(true)} disabled={busy} />
-                <Button title="Use a different email" kind="plain" onPress={() => goTo('email')} disabled={busy} />
-              </>
-            ) : null}
-            {step === 'password' ? (
-              <>
-                <Button title="Sign in" onPress={signInWithPassword} busy={busy} disabled={!password} />
-                <Button title="Email me a code instead" kind="plain" onPress={() => sendCode()} disabled={busy} />
-                <Button title="Use a different email" kind="plain" onPress={() => goTo('email')} disabled={busy} />
-              </>
-            ) : null}
-          </View>
-
-          <Text style={[styles.footer, { color: palette.muted }]}>
-            New to Alfred?{' '}
-            <Text style={{ color: palette.accent }} onPress={() => Linking.openURL(`${API_URL}/signup`)}>
-              Sign up on the web
-            </Text>
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+  const shared = {
+    flow,
+    onEmail: (typed: string) => dispatch({ type: 'email', email: typed }),
+    onEdited: () => dispatch({ type: 'edited' }),
+    onGo: (to: 'create' | 'return' | 'password' | 'forgot') => dispatch({ type: 'go', to }),
+    onBack: () => dispatch({ type: 'back' }),
+    onSendCode: sendCode,
+  };
+  if (step.at === 'code') return <CodeStep {...shared} step={step} onCode={checkCode} />;
+  if (step.at === 'forgot') return <ForgotStep {...shared} />;
+  return <EntryStep key={step.at} {...shared} at={step.at} onPassword={checkPassword} onProvider={continueWith} />;
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { flexGrow: 1, padding: Spacing.four, paddingTop: Spacing.five, gap: Spacing.two },
-  logo: { width: 64, height: 64, borderRadius: 16, marginBottom: Spacing.three },
-  title: { fontSize: 30, fontWeight: '700' },
-  subtitle: { fontSize: 16, lineHeight: 22 },
-  form: { gap: Spacing.three, marginTop: Spacing.four },
-  field: { minHeight: 50, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, fontSize: 17 },
-  error: { color: '#d92d20', fontSize: 15, lineHeight: 20 },
-  footer: { textAlign: 'center', fontSize: 15, marginTop: 'auto', paddingTop: Spacing.four },
-});
