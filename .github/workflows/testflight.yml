@@ -5,6 +5,7 @@ name: Send the iPhone app to TestFlight
 # Nobody needs Xcode or a Mac. Run it by hand from the Actions tab for a fresh
 # build without a change. Standard runners are free while this repo is public;
 # if it goes private, Mac minutes cost about ten times Linux ones.
+# If a run fails, testflight-retry.yml tries it again.
 #
 # Needs one App Store Connect team key with the Admin role (Apple only lets
 # Admin keys use its cloud signing), saved as three Actions secrets:
@@ -32,7 +33,8 @@ jobs:
     # Intel, because GitHub's Apple-chip Macs (macos-26) were too busy to start this.
     # Never a -large or -xlarge Mac: those are billed even for a public repo.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    # An Intel Mac takes about 55 minutes.
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: apps/mobile

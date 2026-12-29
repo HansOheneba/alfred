@@ -1,0 +1,40 @@
+name: Retry the TestFlight build
+
+# Runs a failed TestFlight build again, so nobody has to. GitHub sometimes has
+# no free Mac and gives up before the build starts: that gets up to 5 tries.
+# A build that started and then failed gets one more, for a dropped connection;
+# failing twice means something needs fixing.
+on:
+  workflow_run:
+    workflows: ["Send the iPhone app to TestFlight"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    name: Try the build again
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run it again if that could help
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          # A newer run already includes these changes, and a retry could push it out of the queue.
+          newest=$(gh api "$api/workflows/$WORKFLOW/runs?per_page=1" --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN" ]; then echo "A newer build has these changes."; exit 0; fi
+          steps=$(gh api "$api/runs/$RUN/attempts/$ATTEMPT/jobs" --jq '[.jobs[].steps | length] | add // 0')
+          if [ "$steps" = 0 ]; then tries=5; else tries=2; fi
+          if [ "$ATTEMPT" -ge "$tries" ]; then
+            echo "::error::The TestFlight build failed $ATTEMPT times, so it won't be tried again. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            exit 1
+          fi
+          gh api --method POST "$api/runs/$RUN/rerun"
+          echo "Started try $((ATTEMPT + 1)) of $tries."
