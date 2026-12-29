@@ -356,7 +356,14 @@ export async function ingestPreparedBankText(
       duplicates += 1;
       const existing = repeatOf ? { id: repeatOf } : await deps.bank.findMessageByIdentity(profile.profileId, { source: item.source, externalId: item.externalId, textHash: item.fingerprint });
       if (existing) durableMessageIds.push(existing.id);
-      if (item.dated) await deps.bank.correctDate(profile.profileId, item.fingerprint, item.occurredAt);
+      if (item.dated) {
+        await deps.bank.correctDate(profile.profileId, item.fingerprint, item.occurredAt);
+        const asked = existing ? await deps.bank.getMessage(profile.profileId, existing.id) : null;
+        const date = zonedYmd(new Date(item.occurredAt), profile.timezone);
+        for (const id of asked?.status === "needs_label" ? [asked.transactionId, asked.feeTransactionId] : []) {
+          if (id) await deps.ledger.updateTransaction(profile.profileId, id, { date });
+        }
+      }
       continue;
     }
     durableMessageIds.push(stored.id);
@@ -834,7 +841,7 @@ export async function undoLabels(deps: IngestDeps, profile: UserProfile, changes
     if (change.loanId && deps.loans) await deps.loans.remove(profile.profileId, change.loanId);
     if (change.heldId) {
       const hold = await deps.bank.getMessage(profile.profileId, change.heldId);
-      if (hold?.status === "needs_label") await takeOut(deps, profile.profileId, hold, { kind: "card_hold" });
+      if (hold?.status === "needs_label") await takeOut(deps, profile.profileId, hold, { kind: "card_hold", status: "needs_label" });
       else await deps.bank.updateMessage(profile.profileId, change.heldId, { kind: "card_hold" });
     }
     if (change.rule) {

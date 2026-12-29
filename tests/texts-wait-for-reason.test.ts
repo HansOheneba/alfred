@@ -54,6 +54,18 @@ describe("an automation text nothing explains", () => {
   });
 });
 
+describe("a text logged just after midnight, pasted again with its real date", () => {
+  it("moves the payment and its fee to the day it happened, and keeps them there once answered", async () => {
+    const { deps, owner, arrive, ledger } = setup();
+    const first = await arrive(TO_RUKAYA("90806991299"), "2026-12-01T00:00:20.000Z");
+    deps.now = new Date("2026-12-01T09:00:00.000Z");
+    await ingestBankText(deps, owner, `30 Nov at 11:58 PM\n${TO_RUKAYA("90806991299")}`, { channel: "manual", receivedAt: deps.now });
+    await applyLabel(deps, owner, first.message.id, { kind: "category", category: "Food" });
+    const rows = (await ledger.listTransactions(owner.profileId)).filter((row) => row.status === "active");
+    expect(rows.map((row) => [row.category, row.transactionDate]).sort()).toEqual([["Fees", "2026-11-30"], ["Food", "2026-11-30"]]);
+  });
+});
+
 describe("Between my accounts", () => {
   it("with Always on, files the payee's next text as a transfer with no question, keeping its fee", async () => {
     const { deps, owner, arrive, active, bank } = setup();

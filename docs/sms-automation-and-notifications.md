@@ -255,3 +255,15 @@ Forwarding sends selected text/sender/time to the fixed Alfred ingestion URL.
 Alfred stores recognized alerts and may update fees, income/expenses and other
 financial records under its existing rules. Unfamiliar eligible alerts may use
 configured Claude (Anthropic) parsing.
+
+## Rolling back "logged on arrival"
+
+Since migration `20261229100000`, a payment text is recorded as soon as it
+arrives, while its message stays `needs_label`. Older code would add a second
+entry when someone answers one of those. Before putting older code back, close
+them first:
+
+```sql
+update public.bank_messages set status = 'recorded'
+  where status = 'needs_label' and transaction_id is not null and kind = 'payment';
+```
