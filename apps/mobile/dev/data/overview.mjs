@@ -36,5 +36,5 @@ export function overview(world) {
 }
 
 export const routes = {
-  'GET /api/overview': ({ world }) => ({ ok: true, ownerId: world.ownerId, overview: overview(world) }),
+  'GET /api/overview': ({ world }) => ({ ok: true, ownerId: world.ownerId, overview: { ...overview(world), milestones: world.milestones } }),
 };

@@ -82,6 +82,8 @@ const FIRST = () => [
 
 export function seed(scenario) {
   if (scenario === 'empty') return [];
+  if (scenario === 'one-step') return FIRST().slice(0, 1);
+  if (scenario === 'income') return [row('pay', { type: 'income', date: dateOf(0), description: 'Salary', category: 'Income', minor: 490000 })];
   if (isNew(scenario)) return FIRST();
   return [...RECENT(), ...history()].sort((a, b) => b.date.localeCompare(a.date));
 }

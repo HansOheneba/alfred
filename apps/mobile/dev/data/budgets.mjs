@@ -9,7 +9,7 @@ const before = (month) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(mo
 const spentOn = (rows, category, month) => counted(rows).filter((row) => isSpending(row) && row.category === category && row.date.startsWith(month)).reduce((sum, row) => sum + row.minor, 0);
 
 export function seed(scenario, world) {
-  if (scenario === 'empty') return { limits: [], offers: [] };
+  if (['empty', 'one-step', 'income'].includes(scenario)) return { limits: [], offers: [] };
   if (scenario === 'first-day') return { limits: Object.entries(FIRST_DAY).map(([category, minor]) => ({ category, minor, period: MONTH })), offers: [] };
   const limits = Object.entries(USED).flatMap(([category, used]) => {
     const minor = Math.round(spentOn(world.payments, category, MONTH) / used / 1000) * 1000;

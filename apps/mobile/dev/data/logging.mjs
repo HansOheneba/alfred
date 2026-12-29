@@ -30,6 +30,8 @@ const unlink = ({ world }) => {
 };
 
 export const routes = {
+  'GET /api/bank/automation': ({ world }) => ({ ok: true, ownerId: world.ownerId, logging: world.logging, lastPayment: null, banner: world.scenario === 'banner' && !world.refused }),
+  'DELETE /api/bank/automation/banner': ({ world }) => { world.refused = true; return { ok: true }; },
   'GET /api/bank/token': ({ world }) => token(world.logging),
   'POST /api/bank/token': ({ world }) => link(world),
   'DELETE /api/bank/token': unlink,

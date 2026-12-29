@@ -1,3 +1,4 @@
+import { check } from './milestones.mjs';
 import { randomUUID } from 'node:crypto';
 
 import { dateOf, idOf, MONTH, now, spoken, START, TODAY } from './clock.mjs';
@@ -316,5 +317,5 @@ export const routes = {
     note.gotIt = true;
     return answered(world, 'Glad you’re up to date. Anything to log?');
   },
-  'POST /api/checkins': ({ world, body }) => answered(world, { keep: 'I’ll check in again this evening.', skip: 'No more check-ins today.', fresh: 'A clean page from Monday.' }[body.answer] ?? 'Okay.'),
+  'POST /api/checkins': ({ world, body }) => (body.answer === 'nothing' ? check(world) : answered(world, { keep: 'I’ll check in again this evening.', skip: 'No more check-ins today.', fresh: 'A clean page from Monday.' }[body.answer] ?? 'Okay.')),
 };
