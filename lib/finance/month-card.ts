@@ -1,6 +1,6 @@
 import { budgetMath } from "@/lib/finance/budgets";
 import type { DateRange } from "@/lib/finance/dates";
-import { AUTOMATIC_CATEGORY } from "@/lib/bank/ingest";
+import { AUTOMATIC_CATEGORY } from "@/lib/finance/categories";
 import { totalsByCategory, totalsByCurrency } from "@/lib/finance/summaries";
 import type { BudgetRecord, TransactionRecord } from "@/lib/finance/types";
 

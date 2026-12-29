@@ -156,8 +156,9 @@ export type ActionContext = {
 };
 
 export type BankAccess = {
-  ignoreAccount: ((account: string, note: string) => Promise<number>) | null;
+  ignoreAccount: ((account: string, note: string, ledger: FinanceStore) => Promise<number>) | null;
   balances(): Promise<BankBalance[]>;
+  linked?(): Promise<Set<string>>;
   waiting?(): Promise<{ direction: "in" | "out"; amount: string; currency: string; occurredAt: string }[]>;
 };
 
@@ -974,7 +975,7 @@ async function ignoreAccountAction(action: Extract<FinanceAction, { type: "ignor
   if (!ctx.bank?.ignoreAccount) return { kind: "text", text: "I can't change which bank texts I read right now." };
   const account = action.account.slice(-4);
   const note = action.note?.trim() || "Not my money";
-  const skipped = await ctx.bank.ignoreAccount(account, note);
+  const skipped = await ctx.bank.ignoreAccount(account, note, ctx.store);
   const waiting = skipped > 0 ? ` I've also left out the ${skipped === 1 ? "payment" : `${skipped} payments`} from it that ${skipped === 1 ? "was" : "were"} waiting.` : "";
   return {
     kind: "text",
@@ -1320,7 +1321,8 @@ async function deleteTransaction(
 ): Promise<Delivery> {
   const own = await listOwn(ctx);
   if (action.undo_last) {
-    const removed = justRemoved(own, ctx.now);
+    const linked = await ctx.bank?.linked?.();
+    const removed = justRemoved(linked ? own.filter((item) => item.status === "active" || !item.sourceUpdateId.startsWith("bank:") || linked.has(item.transactionId)) : own, ctx.now);
     if (removed) {
       await ctx.store.updateTransaction(ctx.profile.profileId, removed.transactionId, { status: "active" });
       return { kind: "text", text: `Put back ${removed.description} (${formatMoneyAmount(removed.amount, removed.currency)}, ${formatDisplayDate(removed.transactionDate)}).` };

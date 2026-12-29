@@ -1,4 +1,4 @@
-import { isSpending } from "@/lib/finance/categories";
+import { isSpending, isUncategorized } from "@/lib/finance/categories";
 import { addDays, endOfMonth, inclusiveDays, toIso, type DateRange } from "@/lib/finance/dates";
 import { toMinor } from "@/lib/finance/money";
 import type { TransactionRecord } from "@/lib/finance/types";
@@ -11,6 +11,7 @@ export type LedgerRow = {
   amount: string;
   currency: string;
   category: string;
+  uncategorized?: true;
   description: string;
   paymentMethod: string;
   receipt?: LedgerReceipt;
@@ -51,6 +52,7 @@ export function toLedgerRows(transactions: TransactionRecord[]): LedgerRow[] {
         amount: item.amount,
         currency: item.currency,
         category: item.category,
+        ...(isUncategorized(item.category) ? { uncategorized: true as const } : {}),
         description: item.description,
         paymentMethod: item.paymentMethod?.trim() || "Manual / cash",
       },
