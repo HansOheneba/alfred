@@ -1,6 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { clearKey } from '@/lib/automation';
+import { forgetPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { forgetThread } from '@/lib/thread-cache';
 
@@ -19,8 +21,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data }) => live && setState({ session: data.session, loading: false }))
       .catch(() => live && setState({ session: null, loading: false }));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) forgetThread();
+      // Only a real sign-out: a payment text can start the app on a locked phone, where the session can't be read yet.
+      if (event === 'SIGNED_OUT') {
+        void clearKey().catch(() => undefined);
+        void forgetPush().catch(() => undefined);
+      }
       if (live) setState({ session, loading: false });
     });
     return () => {
