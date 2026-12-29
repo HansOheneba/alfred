@@ -144,6 +144,7 @@ async function take(browser, shot, { steps, height, bare, motion, 'signed-out': 
     await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Network.enable')]);
     await call('Emulation.setDeviceMetricsOverride', { width: PHONE.width, height, deviceScaleFactor: 2, mobile: false });
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: shot.scheme }, { name: 'prefers-reduced-motion', value: motion ? 'no-preference' : 'reduce' }] });
+    await Promise.all([call('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Accra' }), call('Emulation.setLocaleOverride', { locale: 'en-GH' })]);
     const session = signedOut || shot.route.startsWith('/sign-in') ? '' : await signIn(shot.scenario);
     await call('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + session });
     await call('Page.navigate', { url: `${HERE}${shot.route}` });

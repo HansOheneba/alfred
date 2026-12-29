@@ -10,7 +10,10 @@ export const HEAD = `
   html, body { overscroll-behavior: none; }
   ::-webkit-scrollbar { display: none; }
   textarea, input { outline: none; }
+  svg { font-family: system-ui; }
   #phone { position: fixed; inset: 0; z-index: 1000; pointer-events: none; font: 600 17px system-ui; color: #000; }
+  #phone b, #phone span { color: var(--clock, inherit); }
+  #phone[data-hidden] :is(b, span) { display: none; }
   #phone b { position: absolute; top: 18px; left: 51px; font-weight: 600; }
   #phone span { position: absolute; top: 22px; right: 32px; display: flex; gap: 6px; align-items: center; }
   #phone i { height: 13px; background: currentColor; -webkit-mask: center / contain no-repeat; }

@@ -1,21 +1,14 @@
 import { dateOf, isNew, START, TODAY } from './clock.mjs';
+import { counted } from './payments.mjs';
 
 /** Same shape as `Milestones` in lib/milestones/progress.ts. */
 export function seed(scenario) {
-  if (scenario === 'off') return null;
-  const progress = one(scenario);
-  const item = (id, description, category, amount, time) => ({ id, description, category, type: 'expense', amount, currency: 'GHS', time });
-  const loggedForYou = ['nothing', 'one-step', 'empty'].includes(scenario) ? [] : [item('1', 'Chop Bar', 'Food', '96.00', '1:14 PM'), item('2', 'Bolt', 'Transport', '48.00', '8:40 AM'), item('3', 'MTN MoMo', 'Data', '20.00', '8:05 AM')];
-  return { progress, loggedForYou };
-}
-
-function one(scenario) {
   const monday = (new Date(START).getUTCDay() + 6) % 7;
-  const done = scenario === 'goal' ? [5, 3, 0].map(dateOf) : scenario === 'broken' ? [3].map(dateOf) : !isNew(scenario) ? [1, 2, 3, 4, 5].map(dateOf) : scenario === 'empty' ? [] : scenario === 'first-day' ? [TODAY] : [0, 1, 3, 4, 5].map(dateOf).filter((_, index) => [0, 1, 3, 4, 5][index] <= monday);
+  const done = scenario === 'empty' ? [] : scenario === 'first-day' ? [TODAY] : [0, 1, 3, 4, 5].map(dateOf).filter((_, index) => [0, 1, 3, 4, 5][index] <= monday);
   const week = Array.from({ length: 7 }, (_, index) => dateOf(monday - index)).map((date) => ({ date, done: done.includes(date) }));
   const daysThisWeek = done.length;
-  const old = !isNew(scenario) && scenario !== 'broken';
-  const badge = (id, name, earnedOn, progress, target) => ({ id, name, earnedOn, progress: earnedOn ? target : progress, target, isNew: ['badge', 'badges'].includes(scenario) && id === 'checkins_7' });
+  const old = !isNew(scenario);
+  const badge = (id, name, earnedOn, progress, target) => ({ id, name, earnedOn, progress: earnedOn ? target : progress, target, isNew: false });
   return {
     today: TODAY,
     week,
@@ -33,15 +26,30 @@ function one(scenario) {
   };
 }
 
-export const routes = {
-  'GET /api/milestones': ({ world }) => ({ ok: true, ownerId: world.ownerId, milestones: world.milestones }),
-  'POST /api/milestones': ({ world }) => check(world),
-};
-export const check = (world) => {
-  const { progress } = world.milestones;
-  const day = progress.week.find((one) => one.date === progress.today);
-  if (!day.done) progress.daysThisWeek += 1;
+/** `MilestonesHome` in lib/milestones. Null when the person turned Milestones off. */
+export function milestonesHome(world) {
+  if (!world.settings.milestones) return null;
+  const today = world.logging.status === 'on' ? counted(world.payments).filter((row) => row.date === TODAY).slice(0, 5) : [];
+  return {
+    progress: world.milestones,
+    loggedForYou: today.map(({ id, description, category, type, amount, currency }, index) => ({ id, description, category, type, amount, currency, time: `${6 - index}:14 PM` })),
+  };
+}
+
+export function checkInToday({ milestones }) {
+  const day = milestones.week.find((item) => item.date === TODAY);
+  if (day.done) return;
   day.done = true;
-  if (world.scenario === 'badges') Object.assign(progress.badges[2], { earnedOn: progress.today, isNew: true, progress: 4 }, (progress.streak = 4, {}));
-  return { ok: true };
+  milestones.daysThisWeek += 1;
+  milestones.totalDays += 1;
+  milestones.goalReached = milestones.daysThisWeek >= 3;
+}
+
+export const routes = {
+  'GET /api/milestones': ({ world }) => ({ ok: true, ownerId: world.ownerId, milestones: milestonesHome(world) }),
+  'POST /api/milestones': ({ world }) => {
+    checkInToday(world);
+    return { ok: true };
+  },
+  'GET /api/checkins': () => ({ ok: true, pending: null }),
 };

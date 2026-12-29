@@ -1,8 +1,8 @@
-import { check } from './milestones.mjs';
 import { randomUUID } from 'node:crypto';
 
 import { dateOf, idOf, MONTH, now, spoken, START, TODAY } from './clock.mjs';
 import { routes as logging } from './logging.mjs';
+import { checkInToday } from './milestones.mjs';
 import { row } from './payments.mjs';
 
 const saved = (item, amount, category, name) => ({ transactionId: name ? idOf(name) : randomUUID(), item, amount, currency: 'GHS', category, date: TODAY });
@@ -317,5 +317,9 @@ export const routes = {
     note.gotIt = true;
     return answered(world, 'Glad you’re up to date. Anything to log?');
   },
-  'POST /api/checkins': ({ world, body }) => (body.answer === 'nothing' ? check(world) : answered(world, { keep: 'I’ll check in again this evening.', skip: 'No more check-ins today.', fresh: 'A clean page from Monday.' }[body.answer] ?? 'Okay.')),
+  'POST /api/checkins': ({ world, body }) => {
+    if (body.answer !== 'nothing') return answered(world, { keep: 'I’ll check in again this evening.', skip: 'No more check-ins today.', fresh: 'A clean page from Monday.' }[body.answer] ?? 'Okay.');
+    checkInToday(world);
+    return { ok: true };
+  },
 };

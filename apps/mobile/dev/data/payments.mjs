@@ -1,4 +1,4 @@
-import { dateOf, idOf, isNew, MONTH, TODAY } from './clock.mjs';
+import { at, dateOf, idOf, isNew, MONTH, TODAY } from './clock.mjs';
 
 const MOMO = 'MTN MoMo';
 const BANK = 'Ecobank';
@@ -65,11 +65,16 @@ function history() {
   return rows;
 }
 
-/** Newest first within a day. These carry the states a normal payment doesn't have. */
+/** What the server knows about a payment that came from a text. A card hold isn't final yet. */
+const text = (back, time, sourceLabel, status = 'confirmed') => ({
+  kind: 'payment', accountLabel: null, occurredAt: at(back, time), status, sourceLabel, principalMinor: 0, feeMinor: 0, taxMinor: 0, balanceBeforeMinor: null, balanceAfterMinor: null, links: [], imported: false, sourceMissing: false,
+});
+
+/** Newest first within a day. These carry the states a normal payment doesn't have. The server never sends `removed`. */
 const RECENT = () => [
-  row('no-reason-out', { type: 'expense', date: dateOf(0), description: 'Kwame Boateng', category: '', paymentMethod: MOMO, minor: 12000, needsCategory: true }),
-  row('pending', { type: 'expense', date: dateOf(0), description: 'Shell Airport', category: 'Transport', paymentMethod: BANK, minor: 20000, pending: true }),
-  row('no-reason-in', { type: 'income', date: dateOf(1), description: 'Efua Sarpong', category: '', paymentMethod: MOMO, minor: 25000, needsCategory: true }),
+  row('no-reason-out', { type: 'expense', date: dateOf(0), description: 'Kwame Boateng', category: 'Money out', paymentMethod: MOMO, minor: 12000, uncategorized: true, receipt: text(0, '18:28', 'MoMo') }),
+  { ...row('pending', { type: 'expense', date: dateOf(0), description: 'Shell Airport', category: 'Transport', paymentMethod: BANK, minor: 20000, receipt: text(0, '17:40', 'Ecobank', 'hold') }), id: `accounting:${idOf('pending')}` },
+  row('no-reason-in', { type: 'income', date: dateOf(1), description: 'Efua Sarpong', category: 'Money in', paymentMethod: MOMO, minor: 25000, uncategorized: true, receipt: text(1, '18:16', 'MoMo') }),
   row('transfer', { type: 'transfer', date: dateOf(1), description: 'Ecobank to MTN MoMo', category: 'Transfer', paymentMethod: BANK, minor: 50000, from: BANK, to: MOMO }),
   row('removed', { type: 'expense', date: dateOf(2), description: 'Bolt charged twice', category: 'Transport', paymentMethod: MOMO, minor: 3200, removed: true }),
   row('transfer-2', { type: 'transfer', date: dateOf(4), description: 'MTN MoMo to Susu box', category: 'Transfer', paymentMethod: MOMO, minor: 40000, from: MOMO, to: 'Susu box' }),
@@ -82,14 +87,11 @@ const FIRST = () => [
 
 export function seed(scenario) {
   if (scenario === 'empty') return [];
-  if (scenario === 'one-step') return FIRST().slice(0, 1);
-  if (scenario === 'income') return [row('pay', { type: 'income', date: dateOf(0), description: 'Salary', category: 'Income', minor: 490000 })];
   if (isNew(scenario)) return FIRST();
   return [...RECENT(), ...history()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Removed ones never count, and neither do pending ones until they settle. */
-export const counted = (rows) => rows.filter((item) => !item.removed && !item.pending && item.type !== 'transfer');
+export const counted = (rows) => rows.filter((item) => !item.removed && item.type !== 'transfer');
 const NOT_SPENDING = new Set(['Savings', 'Investment']);
 export const isSpending = (item) => item.type === 'expense' && !NOT_SPENDING.has(item.category);
 
@@ -141,7 +143,7 @@ export const routes = {
     if (!found) return missing;
     const { amount, transactionType, ...changes } = body.changes;
     Object.assign(found, changes, amount ? { amount, minor: minorOf(Number(amount)) } : {}, transactionType ? { type: transactionType } : {});
-    if (changes.category) delete found.needsCategory;
+    if (changes.category) delete found.uncategorized;
     return { ok: true, transaction: found };
   },
   'DELETE /api/transactions': ({ world, body }) => {
