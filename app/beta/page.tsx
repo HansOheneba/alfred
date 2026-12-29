@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 
+import { openSignUpOn } from "@/lib/auth/open-sign-up";
+
 import { BetaSite } from "./site";
 
+const open = openSignUpOn();
+
 export const metadata: Metadata = {
-  title: "Alfred · Join the beta",
-  description: "Text Alfred what you spent and see where your money went, in your own currency. No bank login. Join the closed beta.",
+  title: open ? "Alfred · See where your money goes" : "Alfred · Join the beta",
+  description: `Text Alfred what you spent and see where your money went, in your own currency. No bank login.${open ? "" : " Join the closed beta."}`,
 };
 
 export default function BetaPage() {

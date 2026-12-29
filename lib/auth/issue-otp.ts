@@ -35,8 +35,9 @@ export async function createEmailOtp(
   mode: OtpMode,
   email: string,
   generate: (params: GenerateLinkParams) => Promise<GenerateLinkResponse>,
+  name?: string,
 ): Promise<IssuedOtp | OtpFailure> {
-  const first = await generate(linkParams(mode, email));
+  const first = await generate(linkParams(mode, email, name));
   if (!first.error && first.data.properties.email_otp) {
     return issued(first.data.properties.email_otp, first.data.properties.verification_type);
   }
@@ -49,17 +50,18 @@ export async function createEmailOtp(
 
   const second = await generate(linkParams("sign-in", email));
   if (second.error || !second.data.properties.email_otp) {
-    return { ok: false, text: publicOtpError("sign-up", second.error?.message ?? firstMessage) };
+    return { ok: false, text: publicOtpError("sign-up", second.error?.message ?? "") };
   }
   return issued(second.data.properties.email_otp, second.data.properties.verification_type);
 }
 
-function linkParams(mode: OtpMode, email: string): GenerateLinkParams {
+function linkParams(mode: OtpMode, email: string, name?: string): GenerateLinkParams {
   if (mode === "sign-up") {
     return {
       type: "signup",
       email,
       password: `A1!${randomBytes(24).toString("base64url")}`,
+      ...(name ? { options: { data: { preferred_name: name } } } : {}),
     };
   }
   return { type: "magiclink", email };
