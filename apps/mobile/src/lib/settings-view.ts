@@ -17,8 +17,8 @@ export type Switch = 'budgetAlerts' | 'newsEmails' | 'milestones';
 
 export type CheckinFrequency = 'off' | 'once' | 'three';
 export const SETTINGS_FREQUENCIES: readonly { value: CheckinFrequency; label: string }[] = [
-  { value: 'once', label: 'Once a day' },
-  { value: 'three', label: 'Three times a day' },
+  { value: 'three', label: '3 a day' },
+  { value: 'once', label: 'Once' },
   { value: 'off', label: 'Off' },
 ];
 
@@ -76,4 +76,80 @@ export function applyPatch(settings: AppSettings, patch: SettingsPatch): AppSett
 
 export function checkinTimes(checkins: AppSettings['checkins']): { slot: SlotKey; label: string; time: string }[] {
   return SLOTS.filter((slot) => checkins[slot].on).map((slot) => ({ slot, label: SLOT_LABEL[slot], time: checkins[slot].time }));
+}
+
+export type Change = { kind: 'patch'; patch: SettingsPatch } | { kind: 'switch'; key: Switch; on: boolean };
+
+export const applyChange = (settings: AppSettings, change: Change): AppSettings =>
+  change.kind === 'patch' ? applyPatch(settings, change.patch) : { ...settings, [change.key]: change.on };
+
+export const WHOLE_DAY = { from: 0, to: 23 * 60 + 59 };
+const RANGE_HINT: Record<SlotKey, string> = { morning: 'Any time before noon', commute: 'Any time from noon to 5', evening: 'Any time from 5 on' };
+
+export type TimeChoice = { slot: SlotKey; title: string; hint: string; range: { from: number; to: number }; others: number[] };
+
+/** What the page for changing one check-in's time offers. With one check-in a day, any hour will do. */
+export function timeChoice(checkins: AppSettings['checkins'], slot: SlotKey): TimeChoice {
+  const three = SLOTS.every((item) => checkins[item].on);
+  return {
+    slot,
+    title: three ? `${SLOT_LABEL[slot]} check-in` : 'Your check-in',
+    hint: three ? RANGE_HINT[slot] : 'Any time of day',
+    range: three ? SLOT_RANGE[slot] : WHOLE_DAY,
+    others: three ? SLOTS.filter((item) => item !== slot).map((item) => minuteOf(checkins[item].time)) : [],
+  };
+}
+
+export const clockText = (time: string, locale?: string) =>
+  new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, 0, minuteOf(time)));
+
+/** Africa/Accra reads as Accra time. */
+export const zoneName = (timezone: string) => (timezone.includes('/') ? `${timezone.slice(timezone.lastIndexOf('/') + 1).replace(/_/g, ' ')} time` : timezone);
+
+export type PhoneAlerts = 'allowed' | 'off' | 'blocked';
+
+export type AlertRow = { key: Switch; label: string; detail: string; on: boolean; disabled: boolean };
+
+/** `phone` is null when this phone can't say, and then budget alerts keep their own switch. */
+export function alertRows(settings: Pick<AppSettings, Switch>, phone: PhoneAlerts | null): AlertRow[] {
+  const quiet = phone === 'off' || phone === 'blocked';
+  return [
+    { key: 'budgetAlerts', label: 'Budget alerts', detail: quiet ? 'Needs notifications on this iPhone' : 'When a budget is nearly used up', on: settings.budgetAlerts && !quiet, disabled: quiet },
+    { key: 'milestones', label: 'Weekly goal and badges', detail: 'When you reach one', on: settings.milestones, disabled: false },
+    { key: 'newsEmails', label: 'News from Alfred', detail: 'By email', on: settings.newsEmails, disabled: false },
+  ];
+}
+
+export function alertsValue(settings: Pick<AppSettings, Switch>, phone: PhoneAlerts | null): 'On' | 'Off' {
+  if (phone) return phone === 'allowed' ? 'On' : 'Off';
+  return settings.budgetAlerts || settings.milestones || settings.newsEmails ? 'On' : 'Off';
+}
+
+export const APPEARANCES = [
+  { value: 'auto', label: 'Match phone' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const;
+export type AppearanceChoice = (typeof APPEARANCES)[number]['value'];
+
+export const START_SCREENS = [
+  { value: 'chat', label: 'Alfred', detail: 'Open to your chat' },
+  { value: 'dashboard', label: 'Dashboard', detail: 'Open to your month' },
+] as const;
+export type StartScreen = (typeof START_SCREENS)[number]['value'];
+
+export const labelOf = <T extends string>(choices: readonly { value: T; label: string }[], value: T) => choices.find((item) => item.value === value)?.label ?? '';
+
+/** Where opening the app from its icon lands. A link or a notification keeps its own page. */
+export function openingPath(path: string, start: StartScreen): string {
+  const root = /^(?:[a-z][a-z0-9+.-]*:\/\/)?\/*$/i.test(path);
+  return root && start === 'dashboard' ? '/dashboard' : path;
+}
+
+const LOGGING_VALUE: Record<string, string> = { on: 'On', not_linked: 'Not linked', not_set_up: 'Not set up' };
+
+/** null hides the row: this server has no automated logging, or not for the app yet. */
+export function loggingValue(body: unknown): string | null {
+  const status = (body as { logging?: { status?: unknown } } | null)?.logging?.status;
+  return typeof status === 'string' && Object.hasOwn(LOGGING_VALUE, status) ? LOGGING_VALUE[status] : null;
 }

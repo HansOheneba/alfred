@@ -146,8 +146,8 @@ describe("Settings in the app", () => {
   const flags = { budgetAlerts: true, newsEmails: true, milestones: true };
   const settings = appSettings(account, { email: "ama@example.invalid", hasPassword: false }, flags);
 
-  it("names the check-in choices and the parts of the day as the web does", () => {
-    expect(SETTINGS_FREQUENCIES).toEqual(WEB_FREQUENCIES);
+  it("offers the web's check-in choices and parts of the day", () => {
+    expect(SETTINGS_FREQUENCIES.map((item) => item.value).sort()).toEqual(WEB_FREQUENCIES.map((item) => item.value).sort());
     for (const item of SETTINGS_FREQUENCIES) expect(flagsFor(item.value)).toEqual(webFlagsFor(item.value));
     expect(SLOT_RANGE).toEqual(WEB_SLOT_RANGE);
   });
