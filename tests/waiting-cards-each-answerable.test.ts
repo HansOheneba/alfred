@@ -70,7 +70,7 @@ describe("two automation texts waiting at once", () => {
     expect(reply.text.startsWith("✓")).toBe(true);
     expect((await bank.getMessage(owner.profileId, older.message.id))?.status).toBe("recorded");
     expect((await bank.getMessage(owner.profileId, newer.message.id))?.status).toBe("needs_label");
-    expect((await store.listTransactions(owner.profileId)).filter((row) => row.status === "active").map((row) => row.amount).sort()).toEqual(["0.38", "18.50"]);
+    expect((await store.listTransactions(owner.profileId)).filter((row) => row.status === "active").map((row) => [row.amount, row.category]).sort()).toEqual([["0.38", "Fees"], ["18.50", "Food"], ["40.00", "Money in"]]);
     expect(redrawNotices).toHaveBeenCalledWith(owner.profileId, [older.message.id]);
     expect(reply.messages?.map((message) => message.clientId)).toEqual([noticeKey(owner.profileId, older.message.id), "answer-older", "answer-older"]);
 

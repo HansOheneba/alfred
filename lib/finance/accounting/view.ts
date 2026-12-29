@@ -1,4 +1,5 @@
 import type { LedgerRow } from "../analytics";
+import { isUncategorized } from "../categories";
 import type { TransactionRecord } from "../types";
 import { accountBalances } from "./accounts";
 import { settlementEffects, validateSettlements } from "./settlements";
@@ -33,7 +34,7 @@ function reportRowsWithEffects(state: AccountingState,effects:ReturnType<typeof 
     if (movement.ownerId !== state.ownerId) continue;
     if((sourceCounts.get(JSON.stringify([movement.sourceKind,movement.sourceId]))??0)>1) continue;
     const status=movement.status==="transfer" && movement.sourceStatus!=="transfer" && linkedTransfers.has(movement.id) && !currentTransfers.has(movement.id) ? movement.sourceStatus ?? "review" : movement.status;
-    const logged = status === "review" && movement.sourceStatus === "review" && movement.legacyTransactionId !== null;
+    const logged = status === "review" && movement.sourceStatus === "review" && movement.legacyTransactionId !== null && isUncategorized(movement.sourceCategory ?? "");
     if (status !== "confirmed" && status !== "transfer" && status !== "hold" && !logged) {
       if (movement.sourceKind === "bank" && movement.feeTransactionId && !movement.sourceMissing && Number.isSafeInteger(movement.confirmedFeeMinor) && (movement.confirmedFeeMinor ?? 0) > 0 && movement.confirmedFeeMinor! <= movement.feeMinor) add(movement,`accounting-fee:${movement.id}`,"expense",movement.confirmedFeeMinor!,"Fees",`${movement.description} · fee`);
       continue;
