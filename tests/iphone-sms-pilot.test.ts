@@ -16,6 +16,9 @@ import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
 import { GET as readReason, POST as changeReason } from "@/app/api/bank/reason/route";
+import { POST as setAlways } from "@/app/api/bank/reason/always/route";
+import { POST as restore } from "@/app/api/bank/reason/restore/route";
+import { cardActions } from "@/lib/bank/card-actions";
 import { readLinkPayload } from "@/lib/bank/shortcut-link";
 import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { newIngestToken } from "@/lib/bank/store";
@@ -1066,5 +1069,70 @@ describe("a payment logged from a text and then changed somewhere else", () => {
     expect(state.movements).toEqual([expect.objectContaining({ status: "review", category: "Money out" })]);
     expect(accountingReportRows(state)).toEqual([expect.objectContaining({ type: "expense", minor: 3000, category: "Money out" })]);
     expect(await store().listReportTransactions!(OWNER)).toEqual([expect.objectContaining({ amount: "30.00", category: "Money out" })]);
+  });
+});
+
+describe("Always and Put it back on a payment's card", () => {
+  const OTHER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const signIn = (profileId: string) => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { ...profile(), profileId }, store: createSupabaseFinanceStore(settings) });
+  beforeEach(async () => { await db.query("insert into auth.users(id) values($1)", [OTHER]); signIn(OWNER); });
+  const TO_SHOP = (id: string) => `Payment made for GHS 30.00 to CHOP BAR Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: ${id}. Fee charged: GHS0.00`;
+  const send = (handler: (request: Request) => Promise<Response>, body: object) => handler(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+  const texts = async () => (await db.query<{ id: string; transaction_id: string; status: string }>("select id::text, transaction_id::text, status from bank_messages where owner_id = $1 order by occurred_at", [OWNER])).rows;
+  const actions = async (id: string) => (await cardActions(settings, profile(), [id])).get(id);
+  const rules = async () => (await db.query("select payee_key, category from payee_rules")).rows;
+
+  it("remembers the category for the payee, then forgets it, and re-files nothing already there", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    await live(TO_SHOP("52100000994"), "2026-12-04T09:00:00Z");
+    const [{ id }, waiting] = await texts();
+    expect(await actions(id)).toEqual({});
+    expect((await send(setAlways, { bankMessageId: id, on: true })).status).toBe(409);
+    expect((await send(changeReason, { bankMessageId: id, choice: "Food" })).status).toBe(200);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: false } });
+
+    signIn(OTHER);
+    expect((await send(setAlways, { bankMessageId: id, on: true })).status).toBe(409);
+    expect(await rules()).toEqual([]);
+    signIn(OWNER);
+
+    const on = await send(setAlways, { bankMessageId: id, on: true });
+    expect(await on.json()).toEqual({ ok: true });
+    expect(await rules()).toEqual([{ payee_key: "chop bar", category: "Food" }]);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: true } });
+    expect((await texts())[1]).toEqual(waiting);
+    expect(await counted()).toEqual([{ type: "expense", category: "Food", amount: "30.00" }, { type: "expense", category: "Money out", amount: "30.00" }]);
+
+    expect(await (await send(setAlways, { bankMessageId: id, on: false })).json()).toEqual({ ok: true });
+    expect(await rules()).toEqual([]);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: false } });
+  });
+
+  it("puts the same removed payment back once, however often it's asked, and only for its owner", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    const [text] = await texts();
+    expect((await send(restore, { bankMessageId: text.id })).status).toBe(200);
+    expect(await texts()).toEqual([text]);
+    await createSupabaseFinanceStore(settings).updateTransaction(OWNER, text.transaction_id, { status: "deleted" });
+    expect(await actions(text.id)).toEqual({ restorable: true });
+
+    signIn(OTHER);
+    expect((await send(restore, { bankMessageId: text.id })).status).toBe(409);
+    expect(await counted()).toEqual([]);
+    signIn(OWNER);
+
+    for (let again = 0; again < 2; again += 1) expect(await (await send(restore, { bankMessageId: text.id })).json()).toEqual({ ok: true });
+    expect(await texts()).toEqual([text]);
+    expect((await db.query("select transaction_id::text, status from transactions where owner_id = $1", [OWNER])).rows).toEqual([{ transaction_id: text.transaction_id, status: "active" }]);
+    expect(await actions(text.id)).toEqual({});
+  });
+
+  it("refuses to put back a payment that became the person's own money", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    const [{ id }] = await texts();
+    expect((await send(changeReason, { bankMessageId: id, choice: "Between my accounts" })).status).toBe(200);
+    expect(await actions(id)).toEqual({});
+    expect((await send(restore, { bankMessageId: id })).status).toBe(409);
+    expect(await counted()).toEqual([]);
   });
 });

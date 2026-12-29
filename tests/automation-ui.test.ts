@@ -184,13 +184,13 @@ describe("clear inactive defaults and local preview", () => {
     const copies = paymentMentionPreviewCopies();
     expect(copies.knownCopy.toLowerCase()).toContain("freelance work");
     expect(copies.knownCopy).toContain("Business");
-    expect(copies.unknownCopy).toContain("What was this for?");
-    expect(copies.unknownCopy).toContain("unlabelled");
+    expect(copies.unknownCopy).toContain("What was it for?");
+    expect(copies.unknownCopy).not.toContain("unlabelled");
     expect(copies.uncertainCopy).toContain("possible incoming payment alert");
     expect(copies.uncertainCopy.toLowerCase()).not.toMatch(/freelance|cleared|settled|filed under/);
     expect(copies.outgoingKnownCopy).toContain("Sample Shop");
     expect(copies.outgoingKnownCopy).toContain("Food");
-    expect(copies.outgoingUnknownCopy).toContain("What was this for?");
+    expect(copies.outgoingUnknownCopy).toContain("What was it for?");
     expect(copies.outgoingUncertainCopy).toMatch(/possible outgoing payment alert/);
     expect(copies.outgoingUncertainCopy.toLowerCase()).not.toMatch(/cleared|settled|filed under/);
   });

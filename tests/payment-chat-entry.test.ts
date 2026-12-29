@@ -32,7 +32,7 @@ describe("owned read-only notification Chat entry", () => {
     expect(first.state).toBe("ready");
     if (first.state !== "ready") throw Error("Expected fictional entry");
     expect(first.message.body).toContain("GH₵1.00");
-    expect(first.message.body).toContain("What was this for?");
+    expect(first.message.body).toContain("What was it for?");
     expect(first.message.paymentNotice).toEqual({ bankMessageId: bank, requiresPurpose: true });
     expect(first.message.ledgerChanged).toBe(false);
     expect((await db.query("select * from bank_messages")).rows).toEqual(before);

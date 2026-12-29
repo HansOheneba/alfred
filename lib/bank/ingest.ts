@@ -61,7 +61,7 @@ async function trustsReading(bank: BankStore, ownerId: string, source: string): 
   return confirmed.length >= TRUSTED_AFTER;
 }
 
-const VAGUE = new Set(["Other", "Misc"]);
+export const VAGUE = new Set(["Other", "Misc"]);
 
 export function titleCase(value: string): string {
   return value.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());

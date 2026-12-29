@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, POST } from "@/app/api/chat/route";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), connection: vi.fn(), open: vi.fn(), profile: vi.fn(), history: vi.fn(), choices: vi.fn(), turn: vi.fn(), allow: vi.fn(), network: vi.fn(), paymentEntry: vi.fn(), waiting: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), connection: vi.fn(), open: vi.fn(), profile: vi.fn(), history: vi.fn(), choices: vi.fn(), turn: vi.fn(), allow: vi.fn(), network: vi.fn(), paymentEntry: vi.fn(), waiting: vi.fn(), actions: vi.fn(), gone: vi.fn() }));
+vi.mock("@/lib/bank/card-actions", () => ({ cardActions: mocks.actions }));
+vi.mock("@/lib/web/chat-receipts", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/web/chat-receipts")>(), goneReceiptPayments: mocks.gone }));
 vi.mock("@/app/chat/payment-entry", async importOriginal => ({ ...await importOriginal<typeof import("@/app/chat/payment-entry")>(), loadPaymentChatEntry: mocks.paymentEntry }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.auth }));
@@ -28,6 +30,7 @@ beforeEach(() => {
   mocks.turn.mockResolvedValue({ text: "Filed", messages: [message], choices: [[choice]], ledgerChanged: true });
   mocks.paymentEntry.mockResolvedValue({ state: "unavailable" });
   mocks.waiting.mockResolvedValue(new Map());
+  mocks.actions.mockResolvedValue(new Map()); mocks.gone.mockResolvedValue(new Set());
   mocks.network.mockImplementation(() => { throw new Error("Synthetic API tests must never request a network service"); });
   vi.stubGlobal("fetch", mocks.network);
 });
@@ -55,6 +58,20 @@ describe("owner-stamped private Chat history and payment choices", () => {
     const body = await response.json();
     expect(body.messages.map((item: { choices?: unknown }) => item.choices)).toEqual([own(older.paymentNotice.bankMessageId), own(newer.paymentNotice.bankMessageId), undefined]);
     expect(mocks.waiting).toHaveBeenCalledExactlyOnceWith(profile, { synthetic: true }, [older, newer, logged]);
+  });
+
+  it("says on each payment card whether its payee is always filed the same way, and whether a removed one can be put back", async () => {
+    const card = (id: string, transactionId: string) => ({ ...message, id, clientId: `bank_notice_${id}`, notice: { source: "momo", direction: "out", amount: "30.00", currency: "GHS", party: "Chop Bar", at: message.createdAt },
+      paymentNotice: { bankMessageId: id, requiresPurpose: false }, receipts: [{ transactionId, item: "Chop Bar", amount: "30.00", currency: "GHS", category: "Food", date: "2026-11-03" }] });
+    const kept = card("00000000-0000-4000-8000-00000000000a", "t1"), removed = card("00000000-0000-4000-8000-00000000000b", "t2"), lost = card("00000000-0000-4000-8000-00000000000c", "t2");
+    mocks.history.mockResolvedValue([kept, removed, lost, message]);
+    mocks.gone.mockResolvedValue(new Set(["t2"]));
+    mocks.actions.mockResolvedValue(new Map([[kept.id, { always: { payee: "Chop Bar", on: true } }], [removed.id, { restorable: true }]]));
+    const body = await (await GET(new Request("https://fictional.example/api/chat?part=history"))).json();
+    expect(body.messages.map(({ always, canPutBack }: { always?: unknown; canPutBack?: unknown }) => ({ always, canPutBack }))).toEqual([
+      { always: { payee: "Chop Bar", on: true } }, { canPutBack: true }, {}, {},
+    ]);
+    expect(mocks.actions).toHaveBeenCalledExactlyOnceWith({ projectRef: "synthetic-only" }, profile, [kept.id, removed.id, lost.id]);
   });
 
   it("keeps history usable when the waiting cards' choices can't be worked out", async () => {
