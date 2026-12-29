@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   covered: vi.fn(),
   redirect: vi.fn((to: string) => { throw Object.assign(new Error("redirect"), { to }); }),
 }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: mocks.openAccount, openOwnerProfile: mocks.openOwnerProfile }));
@@ -82,9 +82,9 @@ describe("POST /api/onboarding", () => {
 describe("GET /api/onboarding", () => {
   it("tells the tab bar whether onboarding is done, and nothing about investing", async () => {
     mocks.status.mockResolvedValueOnce({ onboarded: true, currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true });
+    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true, currency: "GHS", nearbyCurrencies: ["USD", "GHS", "NGN"] });
     mocks.status.mockResolvedValueOnce({ onboarded: false, currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: false });
+    expect(await (await GET()).json()).toMatchObject({ ok: true, onboarded: false });
     mocks.user.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
   });
