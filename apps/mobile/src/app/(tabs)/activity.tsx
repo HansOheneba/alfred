@@ -5,7 +5,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, 
 import { Button } from '@/components/button';
 import { Card, EmptyCard, PaymentRow } from '@/components/money/parts';
 import { PaymentSheet, type PaymentOpen } from '@/components/money/payment-sheet';
-import { MoneyScroll, Screen, Title } from '@/components/money/screen';
+import { PageHeader, usePageSpace } from '@/components/page';
+import { MoneyScroll, Screen } from '@/components/money/screen';
 import { useSheet } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
 import { useActivityPages } from '@/lib/transaction-pages';
@@ -41,6 +42,7 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function Payments({ overview, refreshing, refresh }: { overview: Overview; refreshing: boolean; refresh: () => Promise<void> }) {
   const palette = usePalette();
+  const space = usePageSpace();
   const [show, setShow] = useState<ActivityShow>('all');
   const [text, setText] = useState('');
   const [field, setField] = useState(0);
@@ -60,7 +62,6 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
 
   const header = (
     <View style={styles.header}>
-      <Title>Activity</Title>
       <View style={[styles.search, { backgroundColor: palette.surface2 }]}>
         <SymbolView name="magnifyingglass" size={16} tintColor={palette.muted} />
         <TextInput
@@ -139,7 +140,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         stickySectionHeadersEnabled={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingTop: space.top, paddingBottom: space.bottom }]}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
@@ -160,8 +161,9 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
           if (listing.status === 'ready' && listing.more === 'idle') more();
         }}
         onEndReachedThreshold={0.6}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={palette.muted} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} progressViewOffset={space.top} tintColor={palette.muted} />}
       />
+      <PageHeader title="Activity" />
       <PaymentSheet sheet={sheet} overview={overview} />
     </Screen>
   );
@@ -181,7 +183,7 @@ function DayHeader({ day }: { day: ActivityDay }) {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.five },
+  list: { paddingHorizontal: Spacing.three },
   header: { gap: Spacing.three, paddingBottom: Spacing.two },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: 12, height: 40 },
   searchInput: { flex: 1, fontSize: 17, height: 40 },

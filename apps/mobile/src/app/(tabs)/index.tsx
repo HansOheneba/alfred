@@ -8,6 +8,7 @@ import { MessageRow } from '@/components/chat/message-row';
 import { PromptRow } from '@/components/chat/prompts';
 import { Thinking } from '@/components/chat/thinking';
 import { Screen } from '@/components/money/screen';
+import { usePageSpace } from '@/components/page';
 import { promptFor, type Suggestion } from '@/lib/follow-ups';
 import { rowsOf, type Row } from '@/lib/message-view';
 import { threadKey } from '@/lib/thread';
@@ -19,6 +20,7 @@ const NEAR_END = 60;
 
 export default function ChatScreen() {
   const palette = usePalette();
+  const space = usePageSpace();
   const list = useRef<FlatList<Row>>(null);
   const [atEnd, setAtEnd] = useState(true);
   const [pulled, setPulled] = useState(false);
@@ -51,7 +53,7 @@ export default function ChatScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" style={[styles.fill, { paddingTop: space.row }]}>
         {rows.length || fresh ? (
           <FlatList
             ref={list}
@@ -94,7 +96,7 @@ export default function ChatScreen() {
         )}
         {/* With the keyboard up there's no room for follow-ups. */}
         {prompt && !(writing && prompt.kind === 'followUps') ? <PromptRow key={prompt.kind} prompt={prompt} chat={chat} onPick={pick} /> : null}
-        <Composer draft={draft} locked={locked} onSend={(text) => void chat.say(text)} onPhoto={(uri) => void chat.sendPhoto(uri)} onFocus={setWriting} />
+        <Composer draft={draft} below={writing ? 12 : space.aboveNav} locked={locked} onSend={(text) => void chat.say(text)} onPhoto={(uri) => void chat.sendPhoto(uri)} onFocus={setWriting} />
       </KeyboardAvoidingView>
     </Screen>
   );

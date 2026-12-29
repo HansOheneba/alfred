@@ -17,23 +17,35 @@ import { usePalette, useTones } from '@/lib/use-palette';
 
 export default function DashboardScreen() {
   const { load, refresh } = useOverview();
+  const [picked, setMonth] = useState<string | null>(null);
+  const monthOf = (overview: Overview) => picked ?? overview.today.slice(0, 7);
   return (
-    <MoneyScroll title="Dashboard" load={load} refresh={refresh}>
-      {(overview) => <Month overview={overview} />}
+    <MoneyScroll
+      title="Dashboard"
+      load={load}
+      refresh={refresh}
+      right={(overview) =>
+        overview.hasPayments ? (
+          <MonthSwitcher
+            month={monthOf(overview)}
+            first={firstDashboardMonth(overview)}
+            last={overview.today.slice(0, 7)}
+            onChange={(by) => setMonth(shiftMonth(monthOf(overview), by))}
+          />
+        ) : null
+      }>
+      {(overview) => <Month overview={overview} month={monthOf(overview)} />}
     </MoneyScroll>
   );
 }
 
-function Month({ overview }: { overview: Overview }) {
-  const thisMonth = overview.today.slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
+function Month({ overview, month }: { overview: Overview; month: string }) {
   if (!overview.hasPayments) {
     return <EmptyCard icon="chart.bar" title="No payments yet" text="Tell Alfred about a payment in the Alfred tab, and your month shows up here." />;
   }
   const recent = recentPayments(overview);
   return (
     <>
-      <MonthSwitcher month={month} first={firstDashboardMonth(overview)} last={thisMonth} onChange={(by) => setMonth(shiftMonth(month, by))} />
       <Hero overview={overview} month={month} />
       <WhereItWent overview={overview} month={month} />
       <Budgets overview={overview} month={month} />

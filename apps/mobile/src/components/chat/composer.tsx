@@ -38,9 +38,9 @@ export function useDraft() {
   };
 }
 
-type Props = { draft: ReturnType<typeof useDraft>; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void; onFocus: (focused: boolean) => void };
+type Props = { draft: ReturnType<typeof useDraft>; below: number; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void; onFocus: (focused: boolean) => void };
 
-export function Composer({ draft, locked, onSend, onPhoto, onFocus }: Props) {
+export function Composer({ draft, below, locked, onSend, onPhoto, onFocus }: Props) {
   const palette = usePalette();
   const [focused, setFocused] = useState(false);
   const { text, start, box } = draft;
@@ -55,7 +55,7 @@ export function Composer({ draft, locked, onSend, onPhoto, onFocus }: Props) {
     onSend(text.trim());
   };
   return (
-    <View style={[styles.box, { backgroundColor: palette.surface, borderColor: focused ? palette.accent : palette.line, boxShadow: `0 6px 14px -8px rgba(18, 15, 26, 0.2)${focused ? `, 0 0 0 3px ${palette.accentSoft}` : ''}` }]}>
+    <View style={[styles.box, { marginBottom: below, backgroundColor: palette.surface, borderColor: focused ? palette.accent : palette.line, boxShadow: `0 6px 14px -8px rgba(18, 15, 26, 0.2)${focused ? `, 0 0 0 3px ${palette.accentSoft}` : ''}` }]}>
       <PhotoButton locked={locked} onPhoto={onPhoto} />
       <TextInput
         ref={box}
@@ -88,7 +88,7 @@ export function Composer({ draft, locked, onSend, onPhoto, onFocus }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginHorizontal: 16, marginTop: 4, marginBottom: 12, padding: 5, borderWidth: 1, borderRadius: 28 },
+  box: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginHorizontal: 16, marginTop: 4, padding: 5, borderWidth: 1, borderRadius: 28 },
   input: { flex: 1, minHeight: 44, maxHeight: 136, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 20 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

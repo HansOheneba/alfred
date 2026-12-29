@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
+import { RoundButton } from '@/components/round-button';
 import { Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -20,39 +23,103 @@ export type SheetHandle<T> = ReturnType<typeof useSheet<T>>;
 
 export type SheetAction = { title: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 
-export function Sheet({ open, title, onClose, onDismissed, leading, trailing, children }: {
+/** A full-height page over the tabs. `leading` replaces Close; one titled Back shows a back arrow. */
+export function Sheet({ open, title, onClose, onDismissed, leading, trailing, footer, children }: {
   open: boolean;
   title: string;
   onClose: () => void;
   onDismissed: () => void;
   leading?: SheetAction;
   trailing?: SheetAction;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const first = leading ?? { title: 'Close', onPress: onClose };
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onDismiss={onDismissed}>
-      <View style={[styles.sheet, { backgroundColor: palette.surface }]}>
+      <View style={[styles.sheet, { backgroundColor: palette.sheet }]}>
         <View style={styles.header}>
-          {leading ? <HeaderButton action={leading} /> : null}
-          <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, leading && styles.centered, { color: palette.ink }]}>
+          <View style={styles.side}>
+            <RoundButton icon={first.title === 'Back' ? 'chevron.left' : 'xmark'} label={first.title} onPress={first.onPress} disabled={first.disabled} />
+          </View>
+          <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>
             {title}
           </Text>
-          <HeaderButton action={trailing ?? { title: 'Done', onPress: onClose }} strong />
+          <View style={[styles.side, styles.end]}>{trailing ? <TextAction action={trailing} /> : null}</View>
         </View>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, !footer && { paddingBottom: insets.bottom + Spacing.three }]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           automaticallyAdjustKeyboardInsets>
           {children}
         </ScrollView>
+        {footer ? <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>{footer}</View> : null}
       </View>
     </Modal>
   );
 }
 
-function HeaderButton({ action, strong = false }: { action: SheetAction; strong?: boolean }) {
+/** A short panel floating at the bottom of the screen. */
+export function BottomSheet({ open, title, onClose, onDismissed, trailing, children }: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  onDismissed?: () => void;
+  trailing?: SheetAction | null;
+  children: ReactNode;
+}) {
+  const palette = usePalette();
+  const action = trailing === undefined ? { title: 'Done', onPress: onClose } : trailing;
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismissed}>
+      <View style={styles.over}>
+        <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]} onPress={onClose} />
+        <View accessibilityViewIsModal style={[styles.panel, { backgroundColor: palette.sheet }]}>
+          <View style={styles.panelHead}>
+            <Text accessibilityRole="header" style={[styles.panelTitle, { color: palette.ink }]}>
+              {title}
+            </Text>
+            {action ? <TextAction action={action} /> : null}
+          </View>
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ConfirmSheet({ open, title, text, confirm, cancel = 'Cancel', onConfirm, onClose, busy = false, problem }: {
+  open: boolean;
+  title: string;
+  text: string;
+  confirm: string;
+  cancel?: string;
+  onConfirm: () => void;
+  onClose: () => void;
+  busy?: boolean;
+  problem?: string | null;
+}) {
+  const palette = usePalette();
+  return (
+    <BottomSheet open={open} title={title} onClose={onClose} trailing={null}>
+      <Text style={[styles.text, { color: palette.muted }]}>{text}</Text>
+      {problem ? (
+        <Text accessibilityRole="alert" style={[styles.text, { color: palette.danger }]}>
+          {problem}
+        </Text>
+      ) : null}
+      <View style={styles.choices}>
+        <Button title={confirm} kind="danger" busy={busy} onPress={onConfirm} />
+        <Button title={cancel} kind="secondary" disabled={busy} onPress={onClose} />
+      </View>
+    </BottomSheet>
+  );
+}
+
+function TextAction({ action }: { action: SheetAction }) {
   const palette = usePalette();
   const inactive = action.disabled || action.busy;
   return (
@@ -66,7 +133,7 @@ function HeaderButton({ action, strong = false }: { action: SheetAction; strong?
       {action.busy ? (
         <ActivityIndicator color={palette.accent} accessibilityLabel={action.title} />
       ) : (
-        <Text style={[styles.action, strong && styles.strong, { color: palette.accent }]}>{action.title}</Text>
+        <Text style={[styles.action, { color: palette.accent }]}>{action.title}</Text>
       )}
     </Pressable>
   );
@@ -74,10 +141,17 @@ function HeaderButton({ action, strong = false }: { action: SheetAction; strong?
 
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
-  title: { flex: 1, fontSize: 17, fontWeight: '600' },
-  centered: { textAlign: 'center' },
-  action: { fontSize: 17 },
-  strong: { fontWeight: '600' },
-  content: { padding: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.four },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: 12, paddingBottom: 14 },
+  side: { minWidth: 72, alignItems: 'flex-start' },
+  end: { alignItems: 'flex-end' },
+  title: { flex: 1, fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  action: { fontSize: 17, fontWeight: '600' },
+  content: { paddingHorizontal: Spacing.three, gap: 20 },
+  footer: { paddingHorizontal: Spacing.three, paddingTop: 12, gap: Spacing.two },
+  over: { flex: 1, justifyContent: 'flex-end', padding: Spacing.two },
+  panel: { borderRadius: 36, borderCurve: 'continuous', paddingHorizontal: 22, paddingTop: Spacing.three, paddingBottom: 22, gap: Spacing.two },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
+  panelTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '700' },
+  text: { fontSize: 15, lineHeight: 21 },
+  choices: { gap: Spacing.two, paddingTop: Spacing.two },
 });

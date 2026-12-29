@@ -103,7 +103,7 @@ export function PaymentSheet({ sheet, overview }: { sheet: SheetHandle<PaymentOp
         <PaymentDetail row={open.row} today={overview.today} onEdit={row ? () => startEditing(row) : undefined} />
       ) : null}
       {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
-      {row && !open?.editing ? <Button title="Remove payment" kind="danger" busy={saving} onPress={() => remove(row)} /> : null}
+      {row && !open?.editing ? <Button title="Remove payment" kind="remove" busy={saving} onPress={() => remove(row)} /> : null}
     </Sheet>
   );
 }

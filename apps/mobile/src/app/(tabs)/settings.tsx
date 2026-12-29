@@ -1,11 +1,11 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { CheckRow, Problem, TimeField } from '@/components/money/form';
 import { Card, RowLine } from '@/components/money/parts';
-import { Screen, Title } from '@/components/money/screen';
+import { PageScroll } from '@/components/money/screen';
 import { Sheet, useSheet, type SheetAction } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
 import { apiFetch } from '@/lib/api';
@@ -72,12 +72,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Screen>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={load.status === 'ready' && load.refreshing} onRefresh={refresh} tintColor={palette.muted} />}>
-        <Title>Settings</Title>
+    <PageScroll title="Settings" refreshing={load.status === 'ready' && load.refreshing} onRefresh={refresh}>
         {load.status === 'loading' ? (
           <ActivityIndicator style={styles.waiting} color={palette.accent} accessibilityLabel="Loading" />
         ) : load.status === 'error' ? (
@@ -97,9 +92,8 @@ export default function SettingsScreen() {
           <RowLine inset={Spacing.three} />
           <Row label="Help and feedback" onPress={openWebSettings} external />
         </Group>
-        <Button title="Sign out" kind="danger" onPress={confirmSignOut} />
-      </ScrollView>
-    </Screen>
+        <Button title="Sign out" kind="remove" onPress={confirmSignOut} />
+    </PageScroll>
   );
 }
 
@@ -389,7 +383,7 @@ function CategoriesSheet({ open, onClose, onDismissed }: { open: boolean; onClos
             ))}
           </Group>
           {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
-          <Button title="Remove category" kind="danger" busy={busy} onPress={() => void remove()} />
+          <Button title="Remove category" kind="remove" busy={busy} onPress={() => void remove()} />
         </>
       ) : (
         <>
@@ -480,7 +474,6 @@ function Row({ label, value, onPress, external = false }: { label: string; value
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.four },
   waiting: { paddingVertical: 80 },
   problem: { alignItems: 'center', gap: Spacing.three, paddingVertical: 40 },
   problemText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },

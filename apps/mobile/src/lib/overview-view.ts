@@ -42,6 +42,7 @@ export function shiftMonth(month: string, by: number): string {
   const date = new Date(Date.UTC(year, index - 1 + by, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+export const shortMonthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)} ${month.slice(0, 4)}`;
 export const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 const shortMonth = (month: string) => SHORT_MONTHS[Number(month.slice(5, 7)) - 1];
 

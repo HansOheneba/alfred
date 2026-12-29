@@ -2,10 +2,11 @@ import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Glass } from '@/components/glass';
 import { Spacing } from '@/constants/theme';
 import { categoryLook, type CategoryLook } from '@/lib/category-look';
 import { money, usedShare } from '@/lib/money';
-import { budgetLine, monthName, rowAmount, type ActivityRow, type Budget, type Tracked } from '@/lib/overview-view';
+import { budgetLine, monthName, rowAmount, shortMonthName, type ActivityRow, type Budget, type Tracked } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -149,19 +150,18 @@ export function MonthSwitcher({ month, first, last, onChange }: { month: string;
         accessibilityLabel={by < 0 ? 'Previous month' : 'Next month'}
         accessibilityState={{ disabled }}
         disabled={disabled}
-        hitSlop={10}
         onPress={() => onChange(by)}
-        style={({ pressed }) => [styles.arrow, { backgroundColor: palette.surface2, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 }]}>
-        <SymbolView name={by < 0 ? 'chevron.left' : 'chevron.right'} size={14} weight="semibold" tintColor={palette.ink} />
+        style={({ pressed }) => [styles.arrow, { opacity: disabled ? 0.3 : pressed ? 0.6 : 1 }]}>
+        <SymbolView name={by < 0 ? 'chevron.left' : 'chevron.right'} size={13} weight="semibold" tintColor={palette.ink} />
       </Pressable>
     );
   };
   return (
-    <View style={styles.switcher}>
+    <Glass interactive style={styles.switcher}>
       {arrow(-1)}
-      <Text style={[styles.month, { color: palette.ink }]}>{monthName(month)}</Text>
+      <Text accessibilityLabel={monthName(month)} style={[styles.month, { color: palette.ink }]}>{shortMonthName(month)}</Text>
       {arrow(1)}
-    </View>
+    </Glass>
   );
 }
 
@@ -204,9 +204,9 @@ const styles = StyleSheet.create({
   meter: { height: 6, borderRadius: 3, overflow: 'hidden' },
   meterThick: { height: 10, borderRadius: 5 },
   meterFill: { height: '100%', borderRadius: 999 },
-  switcher: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  month: { fontSize: 17, fontWeight: '600' },
+  switcher: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 14 },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  month: { minWidth: 76, fontSize: 16, fontWeight: '600', textAlign: 'center' },
   empty: { alignItems: 'center', padding: Spacing.four, gap: Spacing.two },
   emptyTile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
   emptyTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },

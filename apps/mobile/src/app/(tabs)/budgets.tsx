@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { AmountInput, Chips, Problem } from '@/components/money/form';
 import { BudgetList, Card, CategoryTile, EmptyCard, Meter, MonthSwitcher, PaymentRow, RowLine, SectionHead } from '@/components/money/parts';
 import { MoneyScroll } from '@/components/money/screen';
+import { RoundButton } from '@/components/round-button';
 import { Sheet, useSheet, type SheetAction, type SheetHandle } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
 import { offerAmount, offerText, quickAmounts, startAmount } from '@/lib/budget-edit';
@@ -29,27 +30,41 @@ const offerForm = (category: string, offerMinor: number): BudgetForm => ({ categ
 
 export default function BudgetsScreen() {
   const { load, refresh } = useOverview();
+  const [picked, setMonth] = useState<string | null>(null);
+  const sheet = useSheet<BudgetOpen>();
+  const monthOf = (overview: Overview) => picked ?? overview.today.slice(0, 7);
   return (
-    <MoneyScroll title="Budgets" load={load} refresh={refresh}>
-      {(overview) => <Month overview={overview} />}
+    <MoneyScroll
+      title="Budgets"
+      load={load}
+      refresh={refresh}
+      right={(overview) => (
+        <View style={styles.controls}>
+          <MonthSwitcher
+            month={monthOf(overview)}
+            first={firstBudgetMonth(overview)}
+            last={overview.today.slice(0, 7)}
+            onChange={(by) => setMonth(shiftMonth(monthOf(overview), by))}
+          />
+          <RoundButton icon="plus" label="Add a budget" shape="square" onPress={() => sheet.show({ budget: null, form: newForm() })} />
+        </View>
+      )}>
+      {(overview) => <Month overview={overview} month={monthOf(overview)} sheet={sheet} />}
     </MoneyScroll>
   );
 }
 
-function Month({ overview }: { overview: Overview }) {
+function Month({ overview, month, sheet }: { overview: Overview; month: string; sheet: SheetHandle<BudgetOpen> }) {
   const thisMonth = overview.today.slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
-  const sheet = useSheet<BudgetOpen>();
   const budgets = monthBudgets(overview, month);
   const before = monthBudgets(overview, shiftMonth(month, -1));
   const tracked = watching(overview, month);
   const add = () => sheet.show({ budget: null, form: newForm() });
   return (
     <>
-      <MonthSwitcher month={month} first={firstBudgetMonth(overview)} last={thisMonth} onChange={(by) => setMonth(shiftMonth(month, by))} />
       {budgets.length || tracked.length ? (
         <View>
-          <SectionHead title="Your budgets" action={{ title: 'Add', onPress: add }} />
+          <SectionHead title="Your budgets" />
           <BudgetList
             budgets={budgets}
             tracked={tracked}
@@ -221,7 +236,7 @@ function BudgetSheet({ sheet, overview, month, taken }: { sheet: SheetHandle<Bud
         <BudgetDetail key={budget.budgetId} budget={budget} month={month} today={overview.today} />
       ) : null}
       {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
-      {budget && form ? <Button title="Remove this budget" kind="danger" busy={saving} onPress={() => remove(budget)} /> : null}
+      {budget && form ? <Button title="Remove this budget" kind="remove" busy={saving} onPress={() => remove(budget)} /> : null}
     </Sheet>
   );
 }
@@ -325,6 +340,7 @@ function BudgetDetail({ budget, month, today }: { budget: Budget; month: string;
 }
 
 const styles = StyleSheet.create({
+  controls: { flexDirection: 'row', gap: 8 },
   emptyActions: { alignSelf: 'stretch', gap: Spacing.two, marginTop: Spacing.two },
   offer: { marginHorizontal: Spacing.three, marginBottom: Spacing.three, borderRadius: 14, padding: 12, gap: 10 },
   offerText: { fontSize: 15, lineHeight: 21 },
