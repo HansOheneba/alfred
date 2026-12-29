@@ -4,12 +4,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { supabase } from '@/lib/supabase';
 import { forgetThread } from '@/lib/thread-cache';
 
-type AuthState = { session: Session | null; loading: boolean };
+/** While held, a session stays hidden so someone who forgot their password can set a new one before the app opens. */
+type AuthState = { session: Session | null; loading: boolean; hold: (held: boolean) => void };
 
-const AuthContext = createContext<AuthState>({ session: null, loading: true });
+const AuthContext = createContext<AuthState>({ session: null, loading: true, hold: () => undefined });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ session: null, loading: true });
+  const [state, setState] = useState<{ session: Session | null; loading: boolean }>({ session: null, loading: true });
+  const [held, hold] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -27,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session: held ? null : state.session, loading: state.loading, hold }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {
