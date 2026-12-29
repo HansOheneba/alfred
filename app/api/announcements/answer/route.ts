@@ -3,13 +3,13 @@ import { z } from "zod";
 import { ANNOUNCEMENT_IDS } from "@/lib/announcements/catalog";
 import { answerAnnouncement } from "@/lib/announcements/store";
 import { logError } from "@/lib/log";
-import { privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, privateJSON } from "@/lib/notifications/http";
 import { readBody, requireOwner } from "@/lib/web/api";
 
 const answerBody = z.object({ id: z.enum(ANNOUNCEMENT_IDS), answer: z.literal("set_up") });
 
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const body = await readBody(request, answerBody);

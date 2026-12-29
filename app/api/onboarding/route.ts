@@ -1,20 +1,27 @@
 import { openAccount } from "@/lib/accounts/settings-store";
 import { NOT_INVITED } from "@/lib/auth/invites";
 import { getStudioSettings } from "@/lib/env";
+import { nearbyCurrencies } from "@/lib/finance/nearby-currencies";
 import { logError } from "@/lib/log";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { loadOnboardingStatus, saveOnboarding } from "@/lib/onboarding/store";
 import { getAuthUser } from "@/lib/supabase/session";
 import { coveredByOnboarding } from "@/lib/announcements/store";
 import { bankTextsOn } from "@/lib/bank/switch";
 
-export async function GET(): Promise<Response> {
+export async function GET(request?: Request): Promise<Response> {
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
   try {
     const status = await loadOnboardingStatus(getStudioSettings().supabase, user.id);
-    return privateJSON({ ok: true, onboarded: status.onboarded });
+    return privateJSON({
+      ok: true,
+      onboarded: status.onboarded,
+      currency: status.currency,
+      nearbyCurrencies: nearbyCurrencies(request?.headers.get("x-vercel-ip-country") ?? null),
+      suggestedName: user.googleFirstName,
+    });
   } catch (error) {
     logError("onboarding_status", error);
     return privateJSON({ ok: false }, 500);
@@ -22,7 +29,7 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Finish setting up from the Alfred page." }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false, text: "Finish setting up from the Alfred page." }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false, text: "Sign in to finish setting up." }, 401);
   let json: unknown;
