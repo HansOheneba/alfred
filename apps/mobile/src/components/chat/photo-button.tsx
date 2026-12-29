@@ -19,8 +19,8 @@ export function PhotoButton({ locked, onPhoto }: { locked: boolean; onPhoto: (ur
       ]}
       onPressAction={({ nativeEvent }) => void pick(nativeEvent.event)}
       style={styles.button}>
-      <View accessible accessibilityRole="button" accessibilityLabel="Add a photo" style={[styles.button, styles.circle, { backgroundColor: palette.surface2, opacity: locked ? 0.45 : 1 }]}>
-        <SymbolView name="plus" size={18} weight="medium" tintColor={palette.ink} />
+      <View accessible accessibilityRole="button" accessibilityLabel="Add a photo" style={[styles.button, styles.icon, { opacity: locked ? 0.45 : 1 }]}>
+        <SymbolView name="photo" size={20} tintColor={palette.muted} />
       </View>
     </MenuView>
   );
@@ -28,5 +28,5 @@ export function PhotoButton({ locked, onPhoto }: { locked: boolean; onPhoto: (ur
 
 const styles = StyleSheet.create({
   button: { width: 44, height: 44 },
-  circle: { borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  icon: { alignItems: 'center', justifyContent: 'center' },
 });

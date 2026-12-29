@@ -2,7 +2,7 @@ import type { SaveReceipt } from './thread';
 
 export const UNDO_MS = 8_000;
 
-export type Send = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object) => Promise<{ ok: boolean; status: number }>;
+export type Send = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object) => Promise<{ ok: boolean; status: number; /** What the server said, in words for the person. */ text?: string }>;
 
 export async function undoSave(receipts: SaveReceipt[], send: Send): Promise<boolean> {
   const last = receipts[receipts.length - 1];

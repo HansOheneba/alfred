@@ -1,7 +1,12 @@
 import { readLogCard, type LogCard } from './log-card';
+import { dayName } from './money';
+import { inTurn, isPaymentCard, paymentCard, questionOf, type CardQuestion, type PaymentCard } from './payment-card';
 import { cardAnswers, PHOTO_TEXT, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
 
 export type LinePhase = 'counting' | 'undoing' | 'undone' | 'saved';
+
+/** An answer to "What was it for?" on its way: `saved` once the server has it, until a read brings it back. */
+export type Filing = { choice: string; saved: boolean };
 
 export type ThreadState = {
   messages: ChatMessage[];
@@ -12,6 +17,12 @@ export type ThreadState = {
   revealing: string | null;
   /** Saves from this visit, by message id; any other line is 'saved'. */
   lines: Readonly<Record<string, LinePhase>>;
+  /** By message id. */
+  filing: Readonly<Record<string, Filing>>;
+  /** Payments whose change didn't go through, by message id. */
+  trouble: Readonly<Record<string, { choice: string | null; text: string }>>;
+  /** Ids of the payments skipped on this visit, the latest last. */
+  skipped: readonly string[];
   /** When the thread last changed; justArrived measures from it. */
   now: number;
 };
@@ -24,6 +35,7 @@ export type MessageView =
   | { kind: 'user'; canRetry: boolean }
   | { kind: 'milestone'; note: MilestoneNote; justArrived: boolean }
   | { kind: 'month'; card: MonthCard }
+  | { kind: 'payment'; card: PaymentCard; question: CardQuestion | null; trouble: string | null; justArrived: boolean; /** The others waiting for a category, this one first. */ waiting: PaymentCard[] }
   | { kind: 'arriving' }
   | { kind: 'teamAnnouncement'; note: TeamAnnouncement; extras: Extras }
   | { kind: 'decision'; actionId: string; card: LogCard | null; answers: { confirm: string; cancel: string }; choices: TapChoice[]; extras: Extras }
@@ -64,6 +76,14 @@ function extrasOf(message: ChatMessage, thread: ThreadState): Extras {
   };
 }
 
+function paymentView(message: ChatMessage, thread: ThreadState): Extract<MessageView, { kind: 'payment' }> {
+  const card = paymentCard(message, thread.filing[message.id]?.choice);
+  const asked = !card.asks && message === newest(thread.messages) && !thread.busy ? thread.choices.flat() : [];
+  const words = asked.length ? questionOf(message.text) : null;
+  const trouble = card.status === 'removed' ? undefined : thread.trouble[message.id];
+  return { kind: 'payment', card, question: words ? { text: words, choices: asked } : null, trouble: trouble?.text ?? null, justArrived: justArrived(message, thread.now), waiting: [] };
+}
+
 /** In the web's order of precedence (app/chat/chat-panel.tsx). Null while a milestone waits for the words before it. */
 export function viewOf(message: ChatMessage, thread: ThreadState): MessageView | null {
   if (message.milestone) {
@@ -71,6 +91,7 @@ export function viewOf(message: ChatMessage, thread: ThreadState): MessageView |
     return thread.revealing && fresh ? null : { kind: 'milestone', note: message.milestone, justArrived: fresh };
   }
   if (message.role === 'user') return { kind: 'user', canRetry: canRetry(message, thread) };
+  if (isPaymentCard(message)) return paymentView(message, thread);
   if (message.chart?.kind === 'month') return { kind: 'month', card: message.chart };
   if (message.id === thread.revealing) return { kind: 'arriving' };
 
@@ -86,10 +107,42 @@ export function viewOf(message: ChatMessage, thread: ThreadState): MessageView |
   return { kind: 'text', note: notSaved ? 'notSaved' : message.budgetSet ? 'budgetSet' : null, extras };
 }
 
-export type Row = { message: ChatMessage; view: MessageView };
+export type Row = { message: ChatMessage; view: MessageView; /** On the first row of each day. */ day: string | null };
 
-export const rowsOf = (thread: ThreadState): Row[] =>
-  thread.messages.flatMap((message) => {
+const isStackable = ({ view }: Pick<Row, 'view'>) => view.kind === 'payment' && view.card.asks && view.card.status === 'logged';
+
+/** Logged payments waiting for a category, one after another, take one row: the one to answer now. */
+function stacked(rows: Omit<Row, 'day'>[], skipped: readonly string[]): (Omit<Row, 'day'> & { at: string })[] {
+  const out: (Omit<Row, 'day'> & { at: string })[] = [];
+  for (let start = 0, end = 0; start < rows.length; start = end) {
+    end = start + 1;
+    while (isStackable(rows[start]) && end < rows.length && isStackable(rows[end])) end++;
+    const at = rows[start].message.createdAt;
+    const run = rows.slice(start, end);
+    const waiting = inTurn(run.flatMap(({ view }) => (view.kind === 'payment' ? [view.card] : [])), skipped);
+    const front = run.length > 1 ? run.find(({ message }) => message.id === waiting[0].id) : undefined;
+    if (front?.view.kind === 'payment') out.push({ message: front.message, view: { ...front.view, waiting }, at });
+    else out.push({ ...rows[start], at });
+  }
+  return out;
+}
+
+/** YYYY-MM-DD in the phone's own timezone. */
+export function localDay(at: string | number): string {
+  const day = new Date(at);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+export function rowsOf(thread: ThreadState): Row[] {
+  const rows = thread.messages.flatMap((message) => {
     const view = viewOf(message, thread);
     return view ? [{ message, view }] : [];
   });
+  let last = '';
+  return stacked(rows, thread.skipped).map(({ message, view, at }) => {
+    const day = localDay(at);
+    const first = day !== last;
+    last = day;
+    return { message, view, day: first ? dayName(day, localDay(thread.now)) : null };
+  });
+}

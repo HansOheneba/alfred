@@ -8,7 +8,7 @@ import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 import { firstWords, revealedWords, textBlocks, wordCount } from '@/lib/words';
 
-export function Avatar({ size = 28 }: { size?: number }) {
+export function Avatar({ size = 32 }: { size?: number }) {
   return <Image source={require('@/assets/images/alfred.png')} style={{ width: size, height: size }} accessible={false} accessibilityIgnoresInvertColors />;
 }
 
@@ -91,11 +91,11 @@ export function ArrivingWords({ message: { id, text }, chat }: { message: ChatMe
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   column: { flex: 1, alignItems: 'flex-start', gap: 12 },
   telegram: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   telegramText: { fontSize: 12, fontWeight: '500' },
-  bubble: { maxWidth: '100%', paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderWidth: 1, borderRadius: 18, borderBottomLeftRadius: 6 },
+  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, gap: 8, borderWidth: 1, borderRadius: 20, borderBottomLeftRadius: 6 },
   words: { gap: 8 },
   list: { gap: 6 },
   item: { flexDirection: 'row', gap: 8 },

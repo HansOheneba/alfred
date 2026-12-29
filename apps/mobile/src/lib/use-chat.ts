@@ -4,9 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { motionReduced } from '@/lib/accessibility';
-import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { loadHistory, sendTurn } from '@/lib/chat';
+import { loadHistory, send, sendTurn } from '@/lib/chat';
 import { createChat, type Chat, type ChatState } from '@/lib/chat-store';
 import { useLive } from '@/lib/live';
 import { useMarkOverviewStale } from '@/lib/overview';
@@ -16,7 +15,9 @@ import { failed, succeeded } from '@/lib/write';
 /** Returning to the tab reads again only after this long; the live connection covers the rest. */
 const STALE_MS = 30_000;
 
-const MOMENTS = { sent: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), saved: succeeded, failed };
+const tap = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+/** The tap for a category goes with the card's own motion, so Reduce Motion turns off both. */
+const MOMENTS = { sent: tap, picked: () => (motionReduced() ? undefined : tap()), saved: succeeded, failed };
 
 export function useChat(atBottom: boolean): { chat: Chat; state: ChatState } {
   const ownerId = useAuth().session?.user.id ?? '';
@@ -28,10 +29,7 @@ export function useChat(atBottom: boolean): { chat: Chat; state: ChatState } {
       {
         history: loadHistory,
         turn: sendTurn,
-        send: async (path, method, body) => {
-          const { ok, status } = await apiFetch(path, { method, body: JSON.stringify(body) });
-          return { ok, status };
-        },
+        send,
         keep: (messages) => keepThreadCopy(ownerId, messages),
         ledgerChanged,
         feel: (moment) => MOMENTS[moment](),

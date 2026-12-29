@@ -1,4 +1,5 @@
 import type { ThreadState } from './message-view';
+import { isPaymentCard } from './payment-card';
 import type { ChatMessage } from './thread';
 
 /** `fill` puts the words in the message box to finish; the rest send at once. */
@@ -50,6 +51,7 @@ export function promptFor(thread: ThreadState & { fresh: boolean }, draftEmpty: 
   if (!last) return { kind: 'welcome' };
   const waiting = last.actionId && !last.settled;
   if (last.role !== 'assistant' || waiting || thread.busy || thread.revealing || thread.choices.length || !draftEmpty) return null;
+  if (isPaymentCard(last)) return null;
   if (last.checkinAsk) return { kind: 'checkin' };
   if (last.weekly && 'fresh' in last.weekly) return { kind: 'freshStart' };
   return { kind: 'followUps', suggestions: followUpsFor(last) };

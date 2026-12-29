@@ -5,6 +5,7 @@ import type { History, Turn, TurnBody } from '@/lib/chat-store';
 import type { ChatChoice, ServerMessage } from '@/lib/thread';
 import { deleteQuietly } from '@/lib/thread-cache';
 import { readTurnResponse, TURN_STREAM } from '@/lib/turn-stream';
+import type { Send } from '@/lib/undo';
 
 const UNREACHABLE = 'Alfred could not reach the server.';
 const READ_MS = 15_000;
@@ -30,12 +31,22 @@ const read = <T,>(path: string): Promise<{ ok: boolean; body: Partial<T> & { ok?
     return { ok: response.ok, body: await response.json().catch(() => ({})) };
   });
 
+/** Any change outside a turn, such as Undo or a payment's category. */
+export const send: Send = (path, method, body) =>
+  within(READ_MS, async (signal) => {
+    const response = await apiFetch(path, { method, body: JSON.stringify(body), signal });
+    const { text } = (await response.json().catch(() => ({}))) as { text?: string };
+    return { ok: response.ok, status: response.status, text };
+  });
+
 /** The last 80 messages, and the answer buttons for the newest one when it asks something. */
 export async function loadHistory(): Promise<History> {
   try {
     const { ok, body } = await read<{ messages: ServerMessage[]; choicesNeeded: boolean }>('/api/chat?part=history');
     if (!ok || !body.ok || !body.messages) return { ok: false, text: body.text || "Your conversation couldn't load. Please try again." };
-    if (!body.choicesNeeded) return { ok: true, messages: body.messages, choices: 'none' };
+    // A payment's card has its own answers.
+    const last = body.messages[body.messages.length - 1];
+    if (!body.choicesNeeded || (last?.notice && last.paymentNotice?.requiresPurpose)) return { ok: true, messages: body.messages, choices: 'none' };
     const answers = await read<{ choices: ChatChoice[][]; choicesUnavailable: boolean }>('/api/chat?part=choices').catch(() => null);
     return { ok: true, messages: body.messages, choices: answers?.ok && answers.body.choices && !answers.body.choicesUnavailable ? answers.body.choices : 'failed' };
   } catch {
