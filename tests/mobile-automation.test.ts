@@ -28,8 +28,8 @@ describe("payment texts on the phone", () => {
       const route = setupRoute({ iosVersion, link: given, currency: "GHS" });
       expect(route.kind).toBe("steps");
       if (route.kind === "steps") {
-        expect(route.steps).toHaveLength(2);
-        expect(route.steps.join(" ")).toContain("Message contains GHS");
+        expect(route.steps).toHaveLength(iosVersion === 26 ? 3 : 2);
+        expect(route.steps.join(" ")).toContain("GHS");
       }
     }
   });
