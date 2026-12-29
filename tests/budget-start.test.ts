@@ -12,7 +12,6 @@ describe("a budget counts from the day it was made", () => {
     expect(budgetStart(budget("2026-11-01T10:00:00Z"), "Africa/Accra")).toBeNull();
     expect(budgetStart(budget("2026-10-28T10:00:00Z"), "Africa/Accra")).toBeNull();
     expect(budgetStart(budget("2026-11-15T10:00:00Z", "2026-10"), "Africa/Accra")).toBeNull();
-    // Made late on the 14th in the person's own time zone.
     expect(budgetStart(budget("2026-11-14T23:30:00Z"), "Pacific/Auckland")).toBe("2026-11-15");
     expect(budgetStart(budget("not a date"), "Africa/Accra")).toBeNull();
   });

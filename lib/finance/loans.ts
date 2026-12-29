@@ -2,10 +2,6 @@ import { payeeKey } from "@/lib/bank/parse";
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * One movement of borrowed money: the person lending some out or getting it
- * back, or borrowing from someone and paying them back.
- */
 export type LoanEntry = {
   id: string;
   person: string;
@@ -20,10 +16,6 @@ export type LoanEntry = {
 
 export type NewLoanEntry = Omit<LoanEntry, "id" | "personKey">;
 
-/**
- * Where the person stands with someone: what they still owe the person
- * (`owed`), and what the person still owes them (`owe`).
- */
 export type LoanBalance = {
   person: string;
   personKey: string;
@@ -50,13 +42,11 @@ export function personKey(name: string): string {
 const cents = (value: string) => Math.round(Number(value) * 100);
 const money = (value: number) => (value / 100).toFixed(2);
 
-/** Everyone the person has lent to or borrowed from, with what's still owed either way, largest owed to them first. */
 export function loanBalances(entries: LoanEntry[]): LoanBalance[] {
   const people = new Map<string, { person: string; lent: number; repaid: number; borrowed: number; paid_back: number; currency: string; since: string }>();
   for (const entry of [...entries].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt))) {
     const current = people.get(entry.personKey) ?? { person: entry.person, lent: 0, repaid: 0, borrowed: 0, paid_back: 0, currency: entry.currency, since: entry.occurredAt };
     current[entry.kind] += cents(entry.amount);
-    // The fullest version of a name wins, so "Deborah Ama Konadu" beats "Deborah".
     if (entry.person.length > current.person.length) current.person = entry.person;
     people.set(entry.personKey, current);
   }
@@ -76,11 +66,6 @@ export function loanBalances(entries: LoanEntry[]): LoanBalance[] {
     .sort((left, right) => cents(right.owed) - cents(left.owed));
 }
 
-/**
- * Finds the person a name refers to among those Alfred already knows:
- * the same name, the same first name, or a nickname sharing its first three
- * letters (Debby for Deborah). Returns null unless exactly one person fits.
- */
 export function findPerson<T extends { personKey: string }>(people: T[], name: string): T | null {
   const key = personKey(name);
   if (!key) return null;
@@ -94,14 +79,12 @@ export function findPerson<T extends { personKey: string }>(people: T[], name: s
   return byStart.length === 1 ? byStart[0] : null;
 }
 
-/** What a sender or recipient still owes, or null when they owe nothing. */
 export async function owedBy(loans: LoanStore, ownerId: string, name: string): Promise<LoanBalance | null> {
   if (!name.trim()) return null;
   const match = findPerson(loanBalances(await loans.list(ownerId)), name);
   return match && Number(match.owed) > 0 ? match : null;
 }
 
-/** What the person still owes a sender or recipient, or null when they owe them nothing. */
 export async function oweTo(loans: LoanStore, ownerId: string, name: string): Promise<LoanBalance | null> {
   if (!name.trim()) return null;
   const match = findPerson(loanBalances(await loans.list(ownerId)).filter((item) => Number(item.owe) > 0), name);
@@ -157,7 +140,6 @@ export function createSupabaseLoanStore(settings: SupabaseSettings): LoanStore {
   };
 }
 
-/** In-memory store for tests. */
 export class MemoryLoanStore implements LoanStore {
   entries: (LoanEntry & { ownerId: string })[] = [];
 

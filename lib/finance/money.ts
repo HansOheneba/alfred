@@ -59,13 +59,8 @@ export function formatAmount(amount: string, currency: string): string {
   return formatMinor(toMinor(amount), currency);
 }
 
-/** The largest amount the database holds, written out: "999,999,999,999.99". */
 export const MAX_AMOUNT_TEXT = (LIMITS.maxMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/**
- * What to tell someone whose amount can't be saved: the limit when it's too big, otherwise how to write one.
- * With a currency, the limit is that currency's own (see amount-cap), written "GHS 1,000,000,000.00" like the app's other amounts.
- */
 export function amountProblem(value: unknown, currency?: string | null, budget = false): string {
   const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.replace(/[,\s]/g, "") : "";
   const most = currency ? `${currency.toUpperCase()} ${capText(currency)}` : capText(currency);
@@ -73,7 +68,6 @@ export function amountProblem(value: unknown, currency?: string | null, budget =
   return "Enter a positive amount with up to two decimals.";
 }
 
-/** Said in chat when an amount is over the currency's limit: nothing is saved, and the limit is named. */
 export function overLimitReply(currency: string, budget = false): string {
   const most = formatMinor(capMinor(currency), currency);
   return budget

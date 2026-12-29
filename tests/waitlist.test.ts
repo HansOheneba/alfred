@@ -238,7 +238,6 @@ describe("POST /api/waitlist", () => {
   });
 });
 
-// Optional local SQL engine. No application configuration or live database is loaded.
 const modulePath = process.env.ALFRED_PGLITE_MODULE ?? resolve("node_modules/@electric-sql/pglite/dist/index.js");
 interface Database { exec(sql: string): Promise<unknown>; query<T = Record<string, unknown>>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>; close(): Promise<void> }
 
@@ -277,7 +276,6 @@ describe.skipIf(!existsSync(modulePath))("waitlist table on an ephemeral Postgre
     const [joined] = (await db.query<{ email: string; invited_at: Date | null; account_created_at: Date | null }>("select email, invited_at, account_created_at from public.waitlist where email = 'ama@example.com'")).rows;
     expect(joined.invited_at).not.toBeNull();
     expect(joined.account_created_at).not.toBeNull();
-    // Signing in again later keeps the first time they joined.
     const first = joined.account_created_at;
     await db.query(MARK_ACCOUNT_CREATED, ["ama@example.com"]);
     expect((await db.query<{ account_created_at: Date }>("select account_created_at from public.waitlist where email = 'ama@example.com'")).rows[0].account_created_at).toEqual(first);

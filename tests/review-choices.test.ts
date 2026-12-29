@@ -58,7 +58,7 @@ describe("supported payment review choices", () => {
     expect(buttons).not.toContain("Yes, same payment");
     expect(buttons).toContain(direction === "out" ? "Food" : "Salary");
     expect(buttons).toContain("For someone else");
-    expect(buttons).toContain("My own money");
+    expect(buttons).toContain("Between my accounts");
     expect(runtime.send).not.toHaveBeenCalled();
   });
 

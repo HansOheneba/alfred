@@ -2,33 +2,16 @@ import { addDays } from "@/lib/finance/dates";
 import { reminderText, type ReminderKind } from "@/lib/reminders/due";
 import { flagsFor, frequencyOf, type CheckinFrequency } from "@/lib/reminders/frequency";
 
-/**
- * The comeback ladder. When someone goes quiet, check-ins change by the day
- * instead of repeating the same nag:
- *
- * - Days 1–2: check-ins as usual, repeats and all.
- * - Day 3: one push about something of theirs from a week ago ("usual"), or the tip when there's none.
- * - Day 4: the tip (a plain check-in when day 3 already gave it).
- * - Day 6: whether Alfred checks in too often.
- * - Day 14: a last note, then quiet until they come back.
- * - Days 5 and 7–13: one plain check-in.
- *
- * From day 3 there's one push a day at most, at their latest check-in outside
- * quiet hours, with no repeats. A day counts once the whole local day passed
- * with no log, no message to Alfred and no check-in answer.
- */
 export type LadderStep = "usual" | "tip" | "control" | "last" | "plain";
 export type Ladder = { kind: "normal" } | { kind: "step"; step: LadderStep } | { kind: "quiet" };
 
 export const LADDER_FROM_DAY = 3;
 export const LAST_NOTE_DAY = 14;
 
-/** Whole local days from their last active day to today: 0 when they were active today. */
 export function quietDays(today: string, lastActive: string): number {
   return Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastActive}T00:00:00Z`)) / 86_400_000));
 }
 
-/** `usualOnDay3` is whether day 3 had a spend of theirs to bring up; when it didn't, day 3 gave the tip. */
 export function ladderFor(days: number, usualOnDay3 = true): Ladder {
   if (days < LADDER_FROM_DAY) return { kind: "normal" };
   if (days > LAST_NOTE_DAY) return { kind: "quiet" };
@@ -39,40 +22,30 @@ export function ladderFor(days: number, usualOnDay3 = true): Ladder {
   return { kind: "step", step: "plain" };
 }
 
-/** Quiet hours, local: 10 PM to 7 AM. Nothing from the ladder goes out then. */
 export const QUIET_HOURS = { from: 22 * 60, to: 7 * 60 };
 export const inQuietHours = (minute: number) => minute >= QUIET_HOURS.from || minute < QUIET_HOURS.to;
 
-/** The check-in the ladder rides on: their latest enabled one outside quiet hours. */
 export function ladderSlot(slots: readonly { slot: ReminderKind; enabled: boolean; minute: number }[]): { slot: ReminderKind; minute: number } | null {
   const fits = slots.filter((slot) => slot.enabled && !inQuietHours(slot.minute)).sort((a, b) => b.minute - a.minute)[0];
   return fits ? { slot: fits.slot, minute: fits.minute } : null;
 }
 
-/** "GHS 96", "GHS 1,240", "GHS 12.50": the code, then the amount. */
 export function codeMoney(minor: number, currency: string): string {
   const whole = Math.trunc(Math.abs(minor) / 100), cents = Math.abs(minor) % 100;
   return `${minor < 0 ? "-" : ""}${currency} ${whole.toLocaleString("en-US")}${cents ? `.${String(cents).padStart(2, "0")}` : ""}`;
 }
 
-/** The amount as typed in a chat message: "96", "12.50". */
 const typedAmount = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2) : String(minor / 100));
 
-/** What to send to Alfred to log this again: "Chop Bar 96", with the code when it's not their own currency. */
 export function logAgainText(description: string, minor: number, currency: string, ownCurrency: string): string {
   return `${description.trim()} ${currency === ownCurrency ? "" : `${currency} `}${typedAmount(minor)}`;
 }
 
-/**
- * Opens chat and sends this to Alfred once, even with a conversation already
- * there. It goes through chat like anything they type, so it gets a Confirm card.
- */
 export const logAgainHref = (say: string) => `/chat?tap=1&say=${encodeURIComponent(say)}`;
 
 const WEEKDAYS =["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
 
-/** A spend from the same weekday a week before. */
 export type UsualSpend = { description: string; minor: number; currency: string };
 
 export type LadderAction = { action: "again" | "nothing" | "later" | "fewer" | "time" | "keep" | "quiet" | "log"; title: string };
@@ -88,7 +61,6 @@ const TIP: LadderPush = {
 
 const SLOT_TITLES: Record<ReminderKind, string> = { morning: "Morning check-in", commute: "Afternoon check-in", evening: "Evening check-in" };
 
-/** The day's one push. Day 3 without a spend from a week ago gives the tip instead. */
 export function ladderPush(step: LadderStep, input: { today: string; slot: ReminderKind; name: string; ownCurrency: string; usual: UsualSpend | null }): LadderPush {
   if (step === "usual") {
     if (!input.usual) return TIP;
@@ -120,24 +92,16 @@ export function ladderPush(step: LadderStep, input: { today: string; slot: Remin
   return { title: SLOT_TITLES[input.slot], body: reminderText(input.slot, input.name), actions: [{ action: "log", title: "Log spending" }, NOTHING] };
 }
 
-/** The date whose spend day 3 brings up: the same weekday, a week before. */
 export const usualSpendDate = (today: string) => addDays(today, -7);
 
-/* ------------------------------------------------------------------------------------------------
- * "Usually around now": the takeover's chips, from their own spends near this check-in's time.
- * ---------------------------------------------------------------------------------------------- */
 
-/** Spends logged within two hours either side of the check-in count. */
 export const AROUND_MINUTES = 120;
-/** Looking back this far. */
 export const USUAL_LOOKBACK_DAYS = 45;
-/** A spend has to have come up at least this often to be "usual". */
 const USUAL_MIN_TIMES = 2;
 
 export type PastSpend = { description: string; minor: number; currency: string; category: string; type: string; minute: number; date: string };
 export type LikelySpend = { label: string; say: string };
 
-/** Up to three, most often first, then the most recent. Savings and Investment are never spending, so never here. */
 export function likelySpends(spends: readonly PastSpend[], slotMinute: number, ownCurrency: string): LikelySpend[] {
   const groups = new Map<string, { spend: PastSpend; times: number; last: string }>();
   for (const spend of spends) {
@@ -162,9 +126,6 @@ export function likelySpends(spends: readonly PastSpend[], slotMinute: number, o
     }));
 }
 
-/* ------------------------------------------------------------------------------------------------
- * "Fewer check-ins"
- * ---------------------------------------------------------------------------------------------- */
 
 export type CheckinPlan = {
   slots: { slot: ReminderKind; enabled: boolean; minute: number }[];
@@ -175,36 +136,26 @@ const planFrequency = (plan: CheckinPlan): CheckinFrequency => {
   return frequencyOf({ morning: on("morning"), commute: on("commute"), evening: on("evening") });
 };
 
-/** "Yes, start Monday", and "Fewer check-ins": once a day, in the evening. */
 export function freshStart(plan: CheckinPlan): CheckinPlan {
   const on = flagsFor("once");
   return { slots: plan.slots.map((slot) => ({ ...slot, enabled: on[slot.slot] })) };
 }
 
-/** Fewer check-ins means once a day, in the evening. Once a day already has nothing left to cut. */
 export function fewerCheckins(plan: CheckinPlan): { plan: CheckinPlan; text: string } {
   if (planFrequency(plan) === "three") return { plan: freshStart(plan), text: "Okay, I’ll only check in in the evening now." };
   if (planFrequency(plan) === "off") return { plan, text: "Check-ins are off already." };
   return { plan, text: "You’re down to one check-in a day already, in the evening." };
 }
 
-/* ------------------------------------------------------------------------------------------------
- * The Sunday letter
- * ---------------------------------------------------------------------------------------------- */
 
-/** Sunday, 7 PM local. */
 export const LETTER_MINUTE = 19 * 60;
 
 export type WeekFacts = {
-  /** The Sunday it goes out; the week is the Monday before to this Sunday. */
   sunday: string;
   currency: string;
-  /** Payments logged this week. */
   logged: number;
   daysCheckedIn: number;
-  /** This month's budgets in their currency, less what's spent; null with no budgets. */
   leftMinor: number | null;
-  /** The next bill, from their bill schedules. */
   comingUp: { name: string; minor: number | null; currency: string; date: string } | null;
 };
 
@@ -217,13 +168,11 @@ const dayMonth = (date: string) => {
   return { day, month: MONTHS[month - 1] };
 };
 
-/** "7 to 13 December", or "30 November to 6 December" across a month. */
 export function weekWords(monday: string, sunday: string): string {
   const from = dayMonth(monday), to = dayMonth(sunday);
   return from.month === to.month ? `${from.day} to ${to.day} ${to.month}` : `${from.day} ${from.month} to ${to.day} ${to.month}`;
 }
 
-/** "1 Jan" */
 const shortDate = (date: string) => {
   const { day, month } = dayMonth(date);
   return `${day} ${month.slice(0, 3)}`;
@@ -257,14 +206,8 @@ export function weeklyLetter(facts: WeekFacts): WeeklyLetter {
   };
 }
 
-/** The letter's push: the first line of the message. */
 export const letterPushText = (letter: WeeklyLetter) => letter.intro.replace(/ Here’s where things stand:$/, "");
 
-/**
- * Whether the letter's push goes out, keeping the ladder's one push a day: not
- * once they've gone quiet, not on a ladder day with its own step, and not when
- * the ladder already sent today's push.
- */
 export function letterPushes(ladder: Ladder, ladderSentToday: boolean): boolean {
   if (ladder.kind === "quiet") return false;
   if (ladder.kind === "step") return ladder.step === "plain" && !ladderSentToday;

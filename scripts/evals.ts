@@ -7,18 +7,10 @@ import { getStudioSettings } from "@/lib/env";
 import { loadCases } from "@/lib/evals/cases";
 import { runCase, summarize, type CaseResult } from "@/lib/evals/run";
 
-/**
- * Plays every case in evals/cases through Alfred with the real model, on
- * in-memory books, and checks what was saved. Run: npm run evals
- *   EVAL_ONLY=george   only cases whose id contains this
- *   EVAL_RUNS=3        play each case this many times (the model varies)
- *   EVAL_MIN_PASS=0.8  fail below this pass rate
- */
 
 try {
   loadEnvFile();
 } catch {
-  // CI passes the key as an environment variable instead.
 }
 
 const RUNS = Math.max(1, Number(process.env.EVAL_RUNS ?? 1));
@@ -30,7 +22,6 @@ async function main(): Promise<void> {
     console.log("ANTHROPIC_API_KEY is not set, so the evals were skipped.");
     return;
   }
-  // Evals run on in-memory books. A fake database password means no code path can reach the real database.
   const settings = { ...getStudioSettings(), supabase: { ...getStudioSettings().supabase, password: "synthetic-only" } };
   const only = process.env.EVAL_ONLY?.trim();
   const cases = (await loadCases()).filter((item) => !only || item.id.includes(only));

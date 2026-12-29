@@ -9,7 +9,6 @@ export type InviteResult =
   | { kind: "already" }
   | { kind: "error"; text: string };
 
-/** Lets the person in and emails them, once. Pressing it again sends nothing. Logged like any team action. */
 export async function sendInvite(token: string): Promise<InviteResult> {
   if (!isInviteToken(token)) return { kind: "error", text: "This invite link doesn’t work." };
   const result = await letInByToken(token);

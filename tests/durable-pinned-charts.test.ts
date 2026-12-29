@@ -28,7 +28,6 @@ function fixture(seed = 0) {
     ...Array.from({ length: 20 }, (_, index) => row(`prior:${index}`, { description: index % 2 ? `Fictional merchant ${index}` : "Previous only merchant", amount: (8 + index % 4).toFixed(2), transactionDate: addDays("2026-10-01", (index + seed) % 28), category: index % 4 ? "Food" : "Utilities" })),
     row("income", { type: "income", amount: "1000.00", category: "Salary", description: "Fictional salary" }),
     row("signed", { amount: "-7.50", description: "Fictional share" }), row("zero", { amount: "0.00" }),
-    // Money put aside: out of spending and net, like drawChart.
     row("savings", { amount: "500.00", category: "Savings", description: "Fictional savings" }), row("investment", { amount: "200.00", category: "Investment", description: "Fictional investment" }),
     row("future-month", { transactionDate: "2026-11-28", amount: "60.00" }),
     row("old", { transactionDate: "2025-03-01", amount: "100.00" }),

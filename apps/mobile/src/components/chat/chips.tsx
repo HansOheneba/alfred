@@ -16,7 +16,7 @@ export function Chip({ label, onPress, disabled = false, filled = false }: { lab
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={{ top: 2, bottom: 2 }}
+      hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => [
         styles.chip,
         filled ? { backgroundColor: palette.accent, borderColor: palette.accent } : { backgroundColor: palette.surface, borderColor: palette.lineStrong },
@@ -41,6 +41,6 @@ export function Answers({ choices, chat, locked }: { choices: ChatChoice[]; chat
 
 const styles = StyleSheet.create({
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 40, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderRadius: 999 },
+  chip: { minHeight: 34, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1, borderRadius: 999 },
   label: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
 });

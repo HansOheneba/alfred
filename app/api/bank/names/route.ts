@@ -8,7 +8,6 @@ import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
 const namesBody = z.object({ accountNames: z.string().max(600) });
 
-/** Saves the names on the person's own accounts, used to spot transfers between them. */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();

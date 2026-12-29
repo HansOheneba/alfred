@@ -2,7 +2,6 @@ import type { AccountingState, CashMovement } from "@/lib/finance/accounting/typ
 import { previewLedger } from "./fixture";
 import { previewOccurrenceFor } from "./transaction-times";
 
-/** Entirely invented records. These fixtures never belong in a real account. */
 export const PREVIEW_ACCOUNTING_NOW = "2026-10-24T10:00:00Z";
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const account = (method: string) => method === "GCB card" ? "demo-account-gcb" : method === "MoMo" ? "demo-account-momo" : null;

@@ -1,8 +1,9 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import type { MilestoneNote } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
@@ -101,7 +102,7 @@ const STAMP = 44;
 const GAP = 92;
 
 const styles = StyleSheet.create({
-  card: { alignItems: 'center', gap: 4, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 20, borderRadius: 24 },
+  card: { alignItems: 'center', gap: 4, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 20 },
   top: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   small: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 10, paddingVertical: 4, borderRadius: 999 },

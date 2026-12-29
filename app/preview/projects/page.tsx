@@ -8,7 +8,6 @@ import type { TeamBoard } from "@/lib/team/types";
 export const metadata = { title: "Projects preview · Alfred", robots: { index: false, follow: false } };
 
 const ME = "00000000-0000-4000-8000-000000000001", THEM = "00000000-0000-4000-8000-000000000002";
-/** Fictional projects; changes here go nowhere. */
 const board: TeamBoard = {
   members: [{ id: ME, name: "Ama" }, { id: THEM, name: "Kojo" }],
   projects: [

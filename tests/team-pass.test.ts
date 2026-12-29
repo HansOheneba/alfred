@@ -47,10 +47,8 @@ describe.skipIf(!hasPglite)("the back office's own sign-in", () => {
     const redeemed = await redeemTeamCode(settings, "pyro@example.com", codeIn(0));
     expect(redeemed?.pass).toBeTruthy();
     expect(await passHolder(settings, redeemed!.pass)).toBe(PYRO);
-    // Only hashes are kept.
     const stored = (await db.query<{ token_hash: string }>("select token_hash from public.team_passes")).rows;
     expect(stored.map((row) => row.token_hash)).not.toContain(redeemed!.pass);
-    // The code works once.
     expect(await redeemTeamCode(settings, "pyro@example.com", codeIn(0))).toBeNull();
   });
 

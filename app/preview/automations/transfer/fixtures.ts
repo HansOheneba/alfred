@@ -1,5 +1,3 @@
-// Server-only fictional inputs: use the real copy and answer builders without
-// opening a connection, importing history, or creating any real record.
 import { chatChoices } from "@/lib/accounts/chat-choices";
 import type { ChatChoice } from "@/lib/accounts/chat-choices";
 import { paymentActivityMention } from "@/lib/bank/notices";

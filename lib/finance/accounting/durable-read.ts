@@ -15,7 +15,6 @@ export async function durableDisplaySchemaReady(settings: SupabaseSettings): Pro
   return row?.ready === true;
 }
 
-/** Every resource query embeds this gate so facts and freshness use one database statement snapshot. */
 export const DURABLE_FRESH_CTE = "fresh as materialized (select alfred_display.manifest($1::uuid,$2::text) as publication)";
 export type DurableBundle<T> = { token: string; manifest: AccountingDisplayManifest; data: T };
 const envelope = z.object({ token: z.string().regex(/^\d+$/), manifest: z.object({ kind: z.literal("accounting-display"), projectorVersion: z.literal(ACCOUNTING_DISPLAY_VERSION), ownerId: z.string(), revision: z.number().int().nonnegative().safe(), sourceVersion: z.string().nullable() }).passthrough(), data: z.unknown() });
@@ -25,7 +24,6 @@ function safeNumbers(value:unknown):void {
   else if(value&&typeof value==='object')for(const child of Object.values(value))safeNumbers(child);
 }
 
-/** A dirty/missing generation is never interpreted as an empty ledger or a zero balance. */
 export async function readDurableBundle<T>(settings: SupabaseSettings, ownerId: string, sql: string, values: unknown[] = []): Promise<DurableBundle<T>> {
   const parameters=[ownerId,ACCOUNTING_DISPLAY_DEFINITION,...values];
   let [row] = await query<{ bundle: unknown }>(settings, sql, parameters);
@@ -41,7 +39,6 @@ export async function readDurableBundle<T>(settings: SupabaseSettings, ownerId: 
   return result.data as DurableBundle<T>;
 }
 
-/** No readiness preflight on a fresh read. Only an actually absent additive schema enables legacy fallback. */
 export async function tryReadDurableBundle<T>(settings: SupabaseSettings, ownerId: string, sql: string, values: unknown[] = []): Promise<DurableBundle<T> | null> {
   if (!durableDisplayEnabled()) return null;
   try { return await readDurableBundle<T>(settings, ownerId, sql, values); }

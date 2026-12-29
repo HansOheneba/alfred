@@ -2,7 +2,6 @@ import { readReportingTransactions, type FinanceStore } from "@/lib/finance/stor
 
 const COLUMNS = ["date", "type", "amount", "currency", "category", "description", "payment_method", "notes"] as const;
 
-/** Quotes every cell and neutralises spreadsheet formulas. */
 export function csvCell(value: string): string {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;

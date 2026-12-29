@@ -13,8 +13,6 @@ vi.mock("react", () => ({
   useEffect: (effect: () => void | (() => void), dependencies?: readonly unknown[]) => runtime.current!.effect(effect, dependencies),
 }));
 
-/** A dependency-free state/effect lifecycle runner. The real hook and its async
- * loader run unchanged; only React's dispatcher is controlled by the test. */
 class Lifecycle<Props, Result> implements Dispatcher {
   private states: unknown[] = [];
   private effects: { dependencies?: readonly unknown[]; cleanup?: () => void }[] = [];
@@ -86,8 +84,6 @@ describe("Settings refresh hook lifecycle", () => {
     const view = screen(), first = ledger("before save"), next = ledger("after save");
     view.render(props); answer(0, first); await view.settle();
     const loaded = view.value.value;
-    // SettingsView renders the same section type while value remains defined.
-    // Its component-local states must survive both the pending and settled read.
     const section = new Lifecycle((value: Ledger) => {
       const [identity] = useState(() => Symbol("mounted section"));
       const [notice, setNotice] = useState("");

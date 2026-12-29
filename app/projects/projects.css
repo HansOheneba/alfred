@@ -1,5 +1,3 @@
-/* The team's projects: a summary of where things stand, an owner filter, then a list grouped by status or a board.
-   A project opens in a panel (bottom sheet on phones) with its fields and notes. Status colours are local to this page. */
 .alfred-projects {
   --p-idea: #6f7580; --p-idea-fg: #43474e; --p-idea-bg: #eceef1;
   --p-planned: #2f6fdb; --p-planned-fg: #1a459a; --p-planned-bg: #e3edfc;
@@ -33,7 +31,6 @@
 .alfred-projects [data-status="parked"], .alfred-projects-panel [data-status="parked"] { --c: var(--p-parked); --cfg: var(--p-parked-fg); --cbg: var(--p-parked-bg); }
 .alfred-projects-sicon { flex: none; width: 16px; height: 16px; color: var(--cfg, var(--muted)); }
 
-/* Header */
 .alfred-projects-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; }
 .alfred-projects-head h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.04em; color: var(--ink); }
 .alfred-projects-head p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
@@ -42,7 +39,6 @@
 .alfred-projects-tabs button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
 .alfred-projects-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 
-/* Summary */
 .alfred-projects-summary { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .alfred-projects-sumHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .alfred-projects-sumHead h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
@@ -63,7 +59,6 @@
 .alfred-projects-attention button { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
 .alfred-projects-attention button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
 
-/* Owner filter */
 .alfred-projects-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .alfred-projects-label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .alfred-projects-owners { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -72,7 +67,6 @@
 .alfred-projects-showing { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .alfred-projects-showing button, .alfred-projects-none button { border: 0; background: transparent; padding: 4px; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* Pills and owners */
 .alfred-projects-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px; background: var(--cbg); color: var(--cfg); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .alfred-projects-pill .alfred-projects-sicon { width: 14px; height: 14px; }
 .alfred-projects-pill[data-priority="high"] { background: var(--p-high-bg); color: var(--p-high-fg); }
@@ -81,7 +75,6 @@
 .alfred-projects-owner { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); }
 .alfred-projects-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 700; }
 
-/* List */
 .alfred-projects-list { display: flex; flex-direction: column; gap: 14px; }
 .alfred-projects-thead, .alfred-projects-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 92px 116px 92px 150px; gap: 12px; align-items: center; padding-inline: 12px; }
 .alfred-projects-thead { padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -109,7 +102,6 @@
 .alfred-projects-empty strong { color: var(--ink); font-size: 16px; }
 .alfred-projects-error { margin: 0; color: var(--danger); font-size: 14px; }
 
-/* Board */
 .alfred-projects-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(224px, 1fr); gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 8px; }
 .alfred-projects-col { display: flex; flex-direction: column; gap: 8px; align-self: start; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); scroll-snap-align: start; }
 .alfred-projects-colHead { display: flex; align-items: center; gap: 6px; padding: 2px 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
@@ -118,7 +110,6 @@
 .alfred-projects-card .alfred-projects-desc { -webkit-line-clamp: 2; }
 .alfred-projects-cardMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--muted); }
 
-/* Panel: a side panel on wide screens; dialog.css turns it into a bottom sheet on phones. */
 @media (min-width: 721px) {
   .alfred-projects-panel { width: min(600px, calc(100vw - 40px)); inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh; border-radius: 0; border-block: 0; border-right: 0; }
   .alfred-projects-panel .alfred-dialog-surface { height: 100%; }

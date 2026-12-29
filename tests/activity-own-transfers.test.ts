@@ -38,7 +38,6 @@ const text = (id: string, patch: Partial<BankMessage>): BankMessage => ({
 
 const everyday = [record("1", "expense", "40.00", "Food", "Lunch"), record("2", "income", "3000.00", "Salary", "Pay"), record("3", "expense", "200.00", "Savings", "Put aside")];
 const fee = record("4", "expense", "5.00", "Fees", "MoMo fee", "bank:out-1:fee");
-// MoMo sent 500 and took a 5 fee; Absa received the 500.
 const sent = text("out-1", { source: "momo", direction: "out", fee: "5.00", counterparty: "ABSA BANK", feeTransactionId: fee.transactionId });
 const arrived = text("in-1", { source: "absa", direction: "in", counterparty: "", occurredAt: `${TODAY}T10:02:00.000Z` });
 
@@ -53,7 +52,6 @@ const page = (result: AccountingResult, input = query()) => overviewTransactionP
 const transfers = (rows: ActivityRow[]) => rows.filter((row) => row.type === "transfer");
 
 const withTransfer = accounting([...everyday, fee], [sent, arrived]);
-// The same month with only the fee the transfer cost: the fee is the one part that counts as spending.
 const feeOnly = accounting([...everyday, fee], []);
 const nothing = accounting(everyday, []);
 
@@ -91,7 +89,6 @@ describe("a transfer between the person's own accounts in Activity", () => {
     expect(transfers(page(accounting(everyday, [arrived])).rows).map((row) => row.description)).toEqual(["Another account to Absa"]);
     const paidOut = text("in-3", { direction: "in", amount: "1.00", raw: "Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS 170.12 . Available Balance: GHS 170.12. Reference: PowerApp Balance withdrawal to FICTIONAL PERSON ****1110. Transaction ID: 52100000091." });
     expect(transfers(page(accounting(everyday, [paidOut])).rows).map((row) => row.description)).toEqual(["PowerApp to MoMo"]);
-    // A second, later transfer of the same money is its own row; each side joins only one other.
     const again = [text("out-2", { occurredAt: `${TODAY}T15:00:00.000Z` }), text("in-2", { source: "absa", direction: "in", occurredAt: `${TODAY}T15:01:00.000Z` })];
     expect(transfers(page(accounting([...everyday, fee], [sent, arrived, ...again])).rows)).toHaveLength(2);
   });

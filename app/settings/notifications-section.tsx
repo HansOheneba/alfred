@@ -22,7 +22,6 @@ type PreferenceKey = EpochPreferenceKey | "paymentPreview";
 const preferenceKeys: EpochPreferenceKey[] = ["paymentMentions", "outgoingMentions", "paymentPush", "billReminders", "weeklyOverview"];
 const unavailable = "Notification settings could not be loaded. Please try again.";
 
-/** Ignore all extra server fields, including subscription endpoints or private keys. */
 export function parseNotificationSettings(value: unknown, expectedOwner?: string): NotificationSettingsData {
   const payload = value as Record<string, unknown> | null;
   const prefs = payload?.preferences as Record<string, unknown> | null;
@@ -88,7 +87,6 @@ export function usesServerKey(subscription: Subscription, publicKey: string): bo
   return actual.length === expected.length && actual.every((byte, index) => byte === expected[index]);
 }
 
-/** The first asynchronous action is the explicit user-gesture permission request. */
 export async function connectNotificationDevice(publicKey: string, actions: NotificationConnectionActions): Promise<string> {
   if (!/^[A-Za-z0-9_-]{87}$/.test(publicKey)) throw new Error("Browser notifications are not ready yet.");
   let permission: NotificationPermission;
@@ -100,10 +98,6 @@ export async function connectNotificationDevice(publicKey: string, actions: Noti
   try {
     const registration = await actions.register();
     existing = await registration.pushManager.getSubscription();
-    // A registration can have only one subscription. Replacing its key would
-    // destroy the old connection before the new account link could be saved.
-    // Require an explicit disconnect instead; unknown key metadata is not proof
-    // that an existing subscription belongs to this server/account connection.
     if (existing && !usesServerKey(existing, publicKey)) throw new ExistingNotificationConnection();
     subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKeyBytes(publicKey) });
   } catch (error) {
@@ -202,7 +196,6 @@ export function NotificationsSection({ ownerId, preview = false, initial }: { ow
         if (!current()) return;
         session.current.owner = next.ownerId;
         setData(next); setLoading(false);
-        // Inspect existing registration only. Rendering never asks permission or links a device.
         if (!browserCanNotify()) { setDeviceChecked(true); return; }
         try {
           const subscription = await (await existingPushManager())?.getSubscription();
@@ -280,7 +273,6 @@ export function NotificationsSection({ ownerId, preview = false, initial }: { ow
       }
       if (!current(token)) return;
       setCurrentDevice(deviceId); setDeviceChecked(true); setDeviceUnknown(false); setReconnectNeeded(false);
-      // The Enable action explicitly enables payment notifications, not other choices.
       let next = { ...preferences, paymentPush: true };
       if (!preview) {
         try {
@@ -305,7 +297,7 @@ export function NotificationsSection({ ownerId, preview = false, initial }: { ow
         await sendNotificationJson("/api/notifications/subscriptions", "DELETE", { id }, token.owner);
         if (!current(token)) return;
         if (id === currentDevice) {
-          try { await (await (await existingPushManager())?.getSubscription())?.unsubscribe(); } catch { /* Server has already disabled delivery. */ }
+          try { await (await (await existingPushManager())?.getSubscription())?.unsubscribe(); } catch {}
         }
       }
       if (!current(token)) return;

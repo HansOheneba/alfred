@@ -8,7 +8,6 @@ import type { DrawnChart } from "@/lib/finance/charts";
 const ownerId = "fictional-streaming-preview";
 const STEPS = [["Reading your message", 700], ["Drawing your chart", 900], ["Putting it into words", 900]] as const;
 
-/** The real chat with a closed sample connection: steps arrive over time, then a reply with a chart. Nothing is sent anywhere. */
 export function StreamingChatPreview({ chart, reply }: { chart: DrawnChart; reply: string }) {
   const sequenceRef = useRef(0);
   const request = useMemo<typeof fetch>(() => {

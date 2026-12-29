@@ -7,9 +7,6 @@ import { GET } from "@/app/api/chat/route";
 import { lineUndone } from "@/app/chat/chat-panel";
 import type { SaveReceipt } from "@/lib/finance/action-router";
 
-// Found by running the real app as a new person: a payment taken back with Undo read "Saved" on its
-// line again once chat was reopened, because the line is stored with the message and never looked at
-// what happened to the payment since.
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), history: vi.fn(), query: vi.fn(), log: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.auth }));

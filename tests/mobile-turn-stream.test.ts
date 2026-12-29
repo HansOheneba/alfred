@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { readTurnResponse, TURN_STREAM } from "../apps/mobile/src/lib/turn-stream";
 
-/** A streamed response that arrives in the given pieces, split anywhere (even mid-line or mid-character). */
 function streamed(pieces: (string | Uint8Array)[], contentType = `${TURN_STREAM}; charset=utf-8`) {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
@@ -27,7 +26,7 @@ describe("the app's chat turn reader", () => {
 
   it("joins lines and characters split across chunks", async () => {
     const bytes = new TextEncoder().encode('{"type":"result","status":200,"body":{"text":"GH₵ 50 on food"}}\n');
-    const cut = bytes.indexOf(0xe2) + 1; // inside the ₵
+    const cut = bytes.indexOf(0xe2) + 1;
     const result = await readTurnResponse<{ text: string }>(streamed(['{"type":"st', 'ep","text":"Saving"}\n', bytes.slice(0, cut), bytes.slice(cut)]), () => {});
     expect(result.payload.text).toBe("GH₵ 50 on food");
   });

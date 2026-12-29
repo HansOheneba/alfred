@@ -4,14 +4,12 @@ import { Logo, SiteIcon } from "@/app/beta/parts";
 import { WAITLIST_EMAIL_ERROR } from "@/lib/waitlist/join";
 import "@/app/beta/beta.css";
 
-/** What a join says when the form posted itself, before the page's code was running. */
 export const PROBLEMS: Record<string, string> = {
   email: WAITLIST_EMAIL_ERROR,
   busy: "Too many tries. Wait a few minutes, then try again.",
   failed: "That didn’t go through. Try again in a minute.",
 };
 
-/** The beta site's frame around one answer. Plain HTML, so it shows even when no script runs. */
 export function JoinAnswer({ problem }: { problem: string | null }) {
   const text = problem ? PROBLEMS[problem] ?? PROBLEMS.failed : null;
   return (
@@ -26,7 +24,6 @@ export function JoinAnswer({ problem }: { problem: string | null }) {
             <Link className="beta-button" href="/#join">Try again</Link>
           </div>
         ) : (
-          // New or already waiting, it says the same, so it can't be used to check who is on the list.
           <div className="beta-joined">
             <div className="beta-done is-joined" role="status">
               <span className="beta-done-icon" aria-hidden="true">

@@ -6,6 +6,7 @@ import { HERO_CHAT_SCRIPT } from "./hero-chat-script";
 import { AlfredBubble, CategoryBadge, Logo, PaymentRow, SiteIcon, WhereItWent, YouBubble, type MonthSlice, type SiteIconName } from "./parts";
 import { MemberActions } from "./member-actions";
 import { WaitlistForm } from "./waitlist-form";
+import { openSignUpOn } from "@/lib/auth/open-sign-up";
 import { APP_URL } from "@/lib/config";
 import "./beta.css";
 
@@ -31,28 +32,35 @@ const TRUST: { icon: SiteIconName; tone: string; title: string; body: string }[]
   { icon: "globe", tone: "groceries", title: "Your currency", body: "Pick your currency when you sign up. Every amount, budget and summary uses it, wherever you live." },
 ];
 
-const FAQ = [
+const BETA_FAQ = [
   { q: "Who can join the beta?", a: "Anyone can join the waitlist. We let people in a small batch at a time so we can listen closely to everyone using Alfred." },
   { q: "When will I get my invite?", a: "Invites go out in small groups, in the order people joined. When it’s your turn, we’ll email you a link to make your account." },
+];
+
+const OPEN_FAQ = [{ q: "Who can use Alfred?", a: "Anyone. Create an account with your email and start telling Alfred what you spend." }];
+
+const FAQ = [
   { q: "Do I need to connect my bank?", a: "No. Alfred never asks for your bank login. You tell it what you spent or got paid, and that’s all it knows." },
   { q: "Which currencies does Alfred work in?", a: "The one you use. Pick it when you sign up, and every amount, budget and summary is shown in it, whether that’s cedis, naira, pounds, shillings, euros or dollars." },
   { q: "Can I delete my data?", a: "Yes. You can delete everything you’ve logged from Settings at any time, and it’s gone for good." },
 ];
 
-/** Opens the app, in the top bar for someone already signed in. */
 function OpenAlfred() {
   return <a className="beta-button" href={`${APP_URL}/`}>Open Alfred</a>;
 }
 
-/** The beta website. `member`: they already have Alfred, so there's nothing to join. */
-export function BetaSite({ member }: { member: boolean }) {
+function CreateAccount({ id }: { id?: string }) {
+  return <a id={id} className="beta-button beta-button-large" href={`${APP_URL}/signup`}>Create account</a>;
+}
+
+export function BetaSite({ member, open = openSignUpOn() }: { member: boolean; open?: boolean }) {
   return (
     <div className="beta">
       <script dangerouslySetInnerHTML={{ __html: HERO_CHAT_SCRIPT }} />
 
       <header className="beta-nav beta-wrap">
         <a href="#top" aria-label="Alfred"><Logo /></a>
-        {member ? <OpenAlfred /> : <a className="beta-button" href="#join">Join the beta</a>}
+        {member ? <OpenAlfred /> : <a className="beta-button" href={open ? `${APP_URL}/signup` : "#join"}>{open ? "Create account" : "Join the beta"}</a>}
       </header>
 
       <main id="top">
@@ -62,7 +70,7 @@ export function BetaSite({ member }: { member: boolean }) {
               Text what<br /> you spent. <span>See where<br /> it went.</span>
             </h1>
             <p className="beta-lead">Type a payment the way you’d text a friend. Alfred logs it, sorts it and adds it to your month, in your own currency. No bank login.</p>
-            {member ? <MemberActions id="join" /> : <WaitlistForm id="join" />}
+            {member ? <MemberActions id="join" /> : open ? <CreateAccount id="join" /> : <WaitlistForm id="join" />}
           </div>
           <HeroChat />
         </section>
@@ -173,7 +181,7 @@ export function BetaSite({ member }: { member: boolean }) {
         <section className="beta-faq beta-wrap" aria-labelledby="faq-title">
           <h2 id="faq-title" className="beta-h2">Questions</h2>
           <div className="beta-faq-list">
-            {FAQ.map((item, index) => (
+            {[...(open ? OPEN_FAQ : BETA_FAQ), ...FAQ].map((item, index) => (
               <details key={item.q} open={index === 0}>
                 <summary>
                   {item.q}
@@ -193,6 +201,11 @@ export function BetaSite({ member }: { member: boolean }) {
               <>
                 <h2 className="beta-h2">You’re in</h2>
                 <MemberActions />
+              </>
+            ) : open ? (
+              <>
+                <h2 className="beta-h2">Start today</h2>
+                <CreateAccount />
               </>
             ) : (
               <>

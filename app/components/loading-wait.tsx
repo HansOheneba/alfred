@@ -5,7 +5,6 @@ import { buttonClassName } from "./button-styles";
 
 export const PAGE_LOADING_NOTICE_MS = 15_000;
 
-/** Keep a stalled read actionable; arriving Suspense content still replaces this fallback. */
 export function LoadingWait({ label, className, children }: { label: string; className: string; children: ReactNode }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

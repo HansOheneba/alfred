@@ -6,7 +6,6 @@ type TemporalInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & 
   type: "date" | "month" | "time" | "datetime-local" | "week";
 };
 
-/** Keep native pickers while keeping iOS date/time padding outside the input. */
 export const TemporalInput = forwardRef<HTMLInputElement, TemporalInputProps>(function TemporalInput(
   { className = "", style, ...props }, ref,
 ) {

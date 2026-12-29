@@ -4,7 +4,6 @@ import type { ReviewItem } from "@/lib/web/review";
 
 import { previewLedger } from "./fixture";
 
-/** Artificial companion data for navigating the local UI study. Never seed it. */
 export const previewReview: ReviewItem[] = previewLedger.bank.needsLabel.map((item) => ({
   id: item.id,
   direction: item.direction,

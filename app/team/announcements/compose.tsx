@@ -8,7 +8,6 @@ import { WhatsNewForm } from "./whats-new-form";
 
 const KINDS = [["announcement", "Announcement"], ["whats_new", "What’s new"]] as const;
 
-/** The top of the Announcements page: Announcement or What's new, and the form for the one chosen. */
 export function Compose({ reach, people, announce, post, email }: Pick<ComponentProps<typeof AnnouncementForm>, "reach" | "people" | "announce"> & Pick<ComponentProps<typeof WhatsNewForm>, "post"> & { email: EmailPreview }) {
   const [kind, setKind] = useState<(typeof KINDS)[number][0]>("announcement");
   return (

@@ -6,7 +6,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/app/settings/actions", () => ({ setHomeScreen: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({ createSupabaseBrowserClient: vi.fn() }));
 vi.mock("@/app/components/app-shell", () => ({ useAppearanceChoice: () => ["system", vi.fn()] }));
-// Server rendering never asks the browser; the hook reports "not known yet" until it has.
 vi.mock("@/app/settings/device-notifications", () => ({ useDeviceNotifications: () => ({ on: false, checked: false, busy: true, error: "", toggle: vi.fn() }) }));
 
 import { googleFirstName } from "@/lib/onboarding/first-name";

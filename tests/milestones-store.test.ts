@@ -10,7 +10,6 @@ vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 const settings = {} as SupabaseSettings;
 const OWNER = "00000000-0000-4000-8000-0000000000a7";
 const TZ = "Africa/Accra";
-// Mon 16, Tue 17 and Wed 18 Nov 2026, mid-morning in Accra.
 const day = (date: string) => new Date(`${date}T10:00:00Z`);
 
 describe("Milestones storage", () => {

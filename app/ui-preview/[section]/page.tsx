@@ -20,7 +20,6 @@ async function DestinationContent({ params }: DestinationProps) {
   return <PreviewDestination section={section as PreviewDestinationSection} />;
 }
 
-/** Preview navigation stays synthetic and is unavailable in production. */
 export default function DestinationPage({ params }: DestinationProps) {
   if (process.env.NODE_ENV !== "development") notFound();
   return (

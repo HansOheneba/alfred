@@ -9,7 +9,6 @@ export const DISPLAY_STAMP_SQL = `select
   coalesce((select revision from public.accounting_states where owner_id=$1::uuid),0)::text as revision,
   public.alfred_accounting_source_version($1::uuid) as source_version`;
 
-/** Display-only reuse. TTL bounds memory; a fresh database stamp controls every hit. */
 export function createAccountingDisplayCache(limits: Limits = LIMITS) {
   type Entry = { result: AccountingResult; stamp: Stamp; bytes: number; expiresAt: number };
   const entries = new Map<string, Entry>();
@@ -27,8 +26,6 @@ export function createAccountingDisplayCache(limits: Limits = LIMITS) {
       if (cached) {
         try {
           const { query } = await import("../../supabase/connection");
-          // Both tokens are observed in one statement snapshot. Revision alone
-          // misses source/rule/import edits; a TTL alone cannot prove freshness.
           const [row] = await query<{ revision: string; source_version: string }>(settings, DISPLAY_STAMP_SQL, [ownerId]);
           if (row && Number(row.revision) === cached.stamp.revision && row.source_version === cached.stamp.sourceVersion) {
             if (entries.get(key) === cached) { entries.delete(key); entries.set(key, cached); }
@@ -36,13 +33,10 @@ export function createAccountingDisplayCache(limits: Limits = LIMITS) {
           }
         } catch (error) {
           if (entries.get(key) === cached) remove(key);
-          throw error; // An unavailable database must never produce stale cash or totals.
+          throw error;
         }
         if (entries.get(key) === cached) remove(key);
       }
-      // The existing full coherent source read remains the cold/mismatched path.
-      // Mutations, Undo and exports never use this cache. No in-flight promise is
-      // retained: a stalled old read must not trap later requests behind it.
       const result = await load();
       if (result.state.ownerId !== ownerId) throw new AccountingError("Financial state belongs to another owner.", "ownership");
       if (result.availability !== "ready" || result.sourceVersion === null) return result;

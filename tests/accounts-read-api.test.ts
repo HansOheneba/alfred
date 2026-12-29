@@ -70,7 +70,6 @@ describe("owner-scoped Accounts read API", () => {
 describe("compact Accounts command response", () => {
   it("rejects a changed authenticated session before reading a command body or calling the writer", async () => {
     mocks.owner.mockResolvedValue({ ...owner, profile: { ...owner.profile, profileId: "fictional-new-session-owner" } });
-    // Both ledgers could be revision zero; revision checking alone cannot fence a session switch.
     const request = new Request("https://alfred.invalid/api/accounts/view", { method: "POST", body: JSON.stringify(action), headers: { "Content-Type": "application/json", "x-alfred-owner": OWNER } });
     const response = await POST(request);
     expect(response.status).toBe(403); expect(response.headers.get("Cache-Control")).toBe("no-store");

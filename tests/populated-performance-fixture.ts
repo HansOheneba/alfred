@@ -2,7 +2,6 @@ import type { AccountingData, AccountingState } from "@/lib/finance/accounting/t
 import { sourceMovements } from "@/lib/finance/accounting/sources";
 import { accountingCpuFixture, CPU_OWNER } from "./accounting-cpu-fixture";
 
-/** Explicit fictional workload, not a reconstruction of a person's financial records. */
 export function populatedPerformanceFixture() {
   const original = accountingCpuFixture(2315, 2277);
   const currentMonth = (date: string) => date.replace(/^2026-01-/, "2026-11-");
@@ -15,8 +14,6 @@ export function populatedPerformanceFixture() {
     importProvenance: { namespace: "fictional-fixture", sourceId: row.sourceId },
   }));
   const fresh = [...sourceMovements(CPU_OWNER, raw, messages), ...imported];
-  // Exactly 2277 movements carry reported balance evidence. Hydration must not
-  // manufacture additional fixture snapshots beyond the declared workload.
   for (const row of fresh.slice(2277)) row.reportedBalanceMinor = null;
   const outgoing = fresh.filter((row) => row.direction === "out").slice(0, 200);
   const incoming = fresh.filter((row) => row.direction === "in").slice(0, 200);
@@ -31,8 +28,6 @@ export function populatedPerformanceFixture() {
       accountId: row.accountId, balanceMinor: row.reportedBalanceMinor!, occurredAt: row.occurredAt!, sourceId: row.sourceId, sourceMovementId: row.id, sourceFingerprint: row.sourceFingerprint })),
   };
   const before: AccountingData = { accounts: state.accounts, movements: state.movements, snapshots: state.snapshots, transfers: state.transfers, settlements: state.settlements };
-  // Four retained full before-states illustrate audit multiplication. This count
-  // and source-string length are declared choices, not tuned to production bytes.
   state.audit = Array.from({ length: 4 }, (_, index) => ({ id: `fixture-audit:${index}`, requestId: `fixture-request:${index}`, action: "update_account", actionFingerprint: `fixture-fingerprint:${index}`, at: "2026-11-05T00:00:00.000Z", revision: index + 1, before }));
   return { state, raw, messages, imported, fresh };
 }

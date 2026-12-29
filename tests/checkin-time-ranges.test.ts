@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { fitMinute, fitTime, minuteFits, SLOT_RANGE } from "@/lib/reminders/slot-range";
 
-// Morning is 12:00 AM–11:59 AM, afternoon 12 PM–4:59 PM, evening 5 PM–11:59 PM, always.
 describe("check-in time ranges", () => {
   it("knows each range", () => {
     expect(SLOT_RANGE.morning).toEqual({ from: 0, to: 719 });

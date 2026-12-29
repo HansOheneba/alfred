@@ -13,7 +13,7 @@ import {
   sendFeedback,
 } from "@/lib/feedback/send";
 import { logError } from "@/lib/log";
-import { privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, privateJSON } from "@/lib/notifications/http";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { query } from "@/lib/supabase/connection";
 import { getAuthUser } from "@/lib/supabase/session";
@@ -23,9 +23,8 @@ const WINDOW_MS = 60 * 60 * 1000;
 const SENDS_PER_WINDOW = 10;
 const TRY_AGAIN = "That didn’t go through. Try again.";
 
-/** Saves what a signed-in person saw, with any screenshots, for the team to read. */
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Send feedback from the Alfred app." }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false, text: "Send feedback from the Alfred app." }, 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const ownerId = owner.profile.profileId;
@@ -73,7 +72,6 @@ export async function POST(request: Request): Promise<Response> {
         await query(database, INSERT_FEEDBACK, feedbackParams(row));
       },
     });
-    // The team hears about it by email, once the person already sees "Sent".
     const resend = readResendConfig();
     const to = readFeedbackRecipients();
     if (resend && to.length) {

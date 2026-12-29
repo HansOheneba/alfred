@@ -16,7 +16,6 @@ const TODAY = "2026-12-01";
 const food: TrackedCategory = { category: "Food", offerShownAt: null, offerDismissedAt: null };
 const spend = (date: string, units: number, category = "Food"): OfferRow => ({ date, type: "expense", category, minor: units * 100, currency: "PLN" });
 const pay = (date: string): OfferRow => ({ date, type: "income", category: "Salary", minor: 400_000, currency: "PLN" });
-/** 30 days of data, three Food spends adding up to PLN 237. */
 const month = [pay("2026-11-01"), spend("2026-11-05", 80), spend("2026-11-15", 90), spend("2026-11-28", 67)];
 const offer = (rows: OfferRow[], tracked = food, hasLimit = false) => budgetOffer({ tracked, rows, currency: "PLN", today: TODAY, hasLimit });
 
@@ -26,12 +25,10 @@ describe("the limit offer", () => {
   it("waits for about a week of logging when a category has only a few spends", () => {
     const recent = [pay("2026-11-26"), spend("2026-11-27", 80), spend("2026-11-29", 90), spend("2026-11-30", 67)];
     expect(offer(recent)).toBeNull();
-    // Seven days exactly is enough for three spends.
     expect(offer([pay("2026-11-24"), ...recent.slice(1)])).not.toBeNull();
   });
 
   it("doesn't wait once a category has enough entries of its own", () => {
-    // Day one, five lunches: PLN 200 so far, worked out over a week rather than one day.
     const firstDay = [spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40), spend(TODAY, 40)];
     expect(offer(firstDay.slice(0, 4))).toBeNull();
     expect(offer(firstDay)).toBe(cleanAmount((20_000 / 7) * 30));
@@ -43,16 +40,13 @@ describe("the limit offer", () => {
   });
 
   it("offers the real projected monthly spend, rounded clean", () => {
-    // PLN 237 over 30 days is PLN 237 a month, offered as PLN 240.
     expect(offer(month)).toBe(24_000);
     expect(offerText("Food", 24_000, "PLN")).toBe("You spend about PLN 240 a month on Food. Make that your budget?");
-    // PLN 237 over 60 days projects to about PLN 118.50 a month: PLN 120.
     expect(offer([pay("2026-10-02"), ...month.slice(1)])).toBe(12_000);
   });
 
   it("looks at the last 90 days at most", () => {
     const old = [pay("2026-01-01"), spend("2026-02-01", 5000), spend("2026-02-02", 5000), ...month.slice(1)];
-    // The February spends are outside the window: PLN 237 over 90 days is PLN 79 a month.
     expect(offer(old)).toBe(7_900);
   });
 
@@ -74,7 +68,6 @@ describe("the limit offer", () => {
 describe("tracked cards", () => {
   it("show this month's spending, and leave out categories with a limit", () => {
     const cards = trackedCards({ tracked: [food, { ...food, category: "Transport" }], rows: [...month, spend("2026-12-01", 12)], limited: new Set(["Transport"]), currency: "PLN", today: TODAY });
-    // December's PLN 12 counts too: PLN 249 over 30 days, offered as PLN 250.
     expect(cards).toEqual([{ category: "Food", spentMinor: 1_200, offerMinor: 25_000, offerShown: false, weekMinor: 7_900 }]);
   });
 
@@ -131,7 +124,6 @@ describe("Set it and not now", () => {
 describe("the budget suggestion in chat", () => {
   const profile = { profileId: "owner-1", timezone: "UTC", currency: "PLN" } as UserProfile;
   const NOW = new Date("2026-12-01T09:00:00Z");
-  /** Someone who picked nothing in onboarding: nothing tracked, a month of real Food spending. */
   const setup = (rows: OfferRow[] = month, candidates = ["Food"]) => {
     const tracked = new MemoryTrackedStore();
     const log = new MemoryMessageLog();
@@ -152,7 +144,6 @@ describe("the budget suggestion in chat", () => {
     const messages = await log.listRecent("owner-1", 10);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toMatchObject({ role: "assistant", intent: "budget_offer", body: "You've spent 67 zł on food this week. Want a monthly food budget of 240 zł?", budgetOffer: { category: "Food", minor: 24_000, currency: "PLN" } });
-    // Alfred watches it for the offer, but it isn't a category they chose: no card on Budgets or Home.
     expect(await tracked.list("owner-1")).toMatchObject([{ category: "Food", suggested: true }]);
     expect(chosenTracked(await tracked.list("owner-1"))).toEqual([]);
   });

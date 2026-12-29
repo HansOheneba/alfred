@@ -16,14 +16,11 @@ import { paymentSignInReturn } from "@/app/chat/payment-link";
 
 type AuthMode = "sign-in" | "sign-up";
 type Method = "code" | "password";
-type Screen = "credentials" | "verify";
-/** What is underway: a code on its way, a sign-in, or the trip to Google. */
-type Action = "send" | "resend" | "verify" | "password" | "google";
+type Screen = "credentials" | "verify" | "new-password";
+type Action = "send" | "resend" | "verify" | "password" | "google" | "save";
 
-/** Pages a team member signs in to come back to: the waitlist invite they opened, or a back-office tab. */
 const TEAM_RETURN = /^\/(?:invite\/[0-9a-f]{64}|(?:team\/)?(?:waitlist|feedback|usage|log))$/;
 
-/** Back to the team page that asked for sign-in, or a payment link from a notification; anything else goes home. */
 export function signInReturn(value: unknown): string {
   return typeof value === "string" && TEAM_RETURN.test(value) ? value : paymentSignInReturn(value);
 }
@@ -33,14 +30,9 @@ type OtpResponse = {
   text?: string;
 };
 
-/**
- * Sign in and Create an account, from Figma "Sign in · Email", "Sign in · Password",
- * "Sign in · Code" and "Create an account" (phone and web).
- */
 export function AuthForm({ mode, returnTo, preview }: {
   mode: AuthMode;
   returnTo?: string;
-  /** For the design preview only: open on a given screen with sample values. */
   preview?: { screen: Screen; email: string; code: string; method?: Method };
 }) {
   const router = useRouter();
@@ -52,8 +44,8 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [showPassword, setShowPassword] = useState(false);
   const [method, setMethod] = useState<Method>(preview?.method ?? "code");
   const [screen, setScreen] = useState<Screen>(preview?.screen ?? "credentials");
+  const [resetting, setResetting] = useState(false);
   const [typedError, setError] = useState("");
-  // Back from Google with a problem: the callback says which in the address.
   const returned = useSyncExternalStore(noSubscribe, returnedError, () => null);
   const [returnedSeen, setReturnedSeen] = useState(false);
   const error = typedError || (returnedSeen ? "" : googleSignInError(returned) ?? "");
@@ -61,8 +53,7 @@ export function AuthForm({ mode, returnTo, preview }: {
   const [busy, setBusy] = useState<Action | null>(null);
   const [navigating, startNavigation] = useTransition();
   const working = busy !== null || navigating;
-  /** The button for what is underway spins; signed in, the submit keeps spinning while the next page loads. */
-  const spins = (action: Action) => busy === action || (navigating && (action === "verify" || action === "password"));
+  const spins = (action: Action) => busy === action || (navigating && (action === "verify" || action === "password" || action === "save"));
   const codeRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -74,6 +65,7 @@ export function AuthForm({ mode, returnTo, preview }: {
     if (seen.current === now) return;
     seen.current = now;
     if (screen === "verify") codeRef.current?.focus();
+    else if (screen === "new-password") passwordRef.current?.focus();
     else if (method === "password" && email) passwordRef.current?.focus();
     else emailRef.current?.focus();
   }, [screen, method, email]);
@@ -84,11 +76,11 @@ export function AuthForm({ mode, returnTo, preview }: {
     setNotice("");
   }
 
-  async function issueCode(): Promise<boolean> {
+  async function issueCode(reset = resetting): Promise<boolean> {
     const response = await fetch("/api/auth/otp", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, mode }),
+      body: JSON.stringify({ email, mode: reset ? "reset" : mode }),
     });
     const body = (await response.json()) as OtpResponse;
     if (!response.ok || !body.ok) {
@@ -98,11 +90,12 @@ export function AuthForm({ mode, returnTo, preview }: {
     return true;
   }
 
-  async function sendCode() {
+  async function sendCode(reset = false) {
     setBusy("send");
     clearFeedback();
+    setResetting(reset);
     try {
-      if (!(await issueCode())) return;
+      if (!(await issueCode(reset))) return;
       setCode("");
       setScreen("verify");
     } catch {
@@ -132,7 +125,6 @@ export function AuthForm({ mode, returnTo, preview }: {
     }
   }
 
-  /** Signed in: the next page loads in a transition, so the button spins until it is on screen, not just until the code is accepted. */
   function goOn() {
     startNavigation(() => {
       router.push(signInReturn(returnTo));
@@ -149,6 +141,11 @@ export function AuthForm({ mode, returnTo, preview }: {
       const { error: verifyError } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: "email" });
       if (verifyError) {
         setError(verifyError.message);
+        return;
+      }
+      if (resetting) {
+        setPassword("");
+        setScreen("new-password");
         return;
       }
       goOn();
@@ -178,6 +175,26 @@ export function AuthForm({ mode, returnTo, preview }: {
     }
   }
 
+  async function onNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy("save");
+    clearFeedback();
+    try {
+      const response = await fetch("/api/account/password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const body = (await response.json()) as OtpResponse & { step?: string };
+      if (body.step === "saved") return goOn();
+      setError(body.step === "code" ? "That took too long. Go back and ask for a new code." : body.text || "Couldn’t save");
+    } catch {
+      setError("Alfred could not reach the sign-in service.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onGoogle() {
     setBusy("google");
     clearFeedback();
@@ -187,7 +204,6 @@ export function AuthForm({ mode, returnTo, preview }: {
         provider: "google",
         options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
-      // On success the browser is already leaving for Google.
       if (oauthError) {
         setError("Alfred couldn't open Google sign-in. Try again or use your email.");
         setBusy(null);
@@ -204,12 +220,8 @@ export function AuthForm({ mode, returnTo, preview }: {
     clearFeedback();
   }
 
-  /** Forgot password: sign in with an emailed code instead, then set a new one in Settings. */
   function forgotPassword() {
-    setMethod("code");
-    setPassword("");
-    if (emailRef.current?.checkValidity()) void sendCode();
-    else clearFeedback();
+    if (emailRef.current?.reportValidity()) void sendCode(true);
   }
 
   const invalid = error ? true : undefined;
@@ -270,10 +282,57 @@ export function AuthForm({ mode, returnTo, preview }: {
             </div>
             <Feedback error={error} notice={notice} />
             <button type="submit" disabled={working} aria-busy={spins("verify")} className={`${primaryButtonClass} auth-submit`}>
-              <BusyLabel busy={spins("verify")}>{signUp ? "Create account" : "Sign in"}</BusyLabel>
+              <BusyLabel busy={spins("verify")}>{signUp ? "Create account" : resetting ? "Continue" : "Sign in"}</BusyLabel>
             </button>
             <button type="button" className="auth-link auth-resend" disabled={working} aria-busy={spins("resend")} onClick={() => void onResend()}>
               <BusyLabel busy={spins("resend")}>Send a new code</BusyLabel>
+            </button>
+          </form>
+        </div>
+      </AuthScreen>
+    );
+  }
+
+  const passwordField = (autoComplete: "current-password" | "new-password") => (
+    <div className="auth-password">
+      <Field label={autoComplete === "new-password" ? "New password" : "Password"}>
+        <input
+          ref={passwordRef}
+          id={`${fieldId}-password`}
+          name="password"
+          type={showPassword ? "text" : "password"}
+          autoComplete={autoComplete}
+          required
+          minLength={8}
+          value={password}
+          aria-invalid={invalid}
+          onChange={(event) => setPassword(event.target.value)}
+          className={inputClass}
+        />
+      </Field>
+      <button type="button" className="auth-show" aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
+        {showPassword ? "Hide" : "Show"}
+      </button>
+    </div>
+  );
+
+  if (screen === "new-password") {
+    return (
+      <AuthScreen verify>
+        <div className="auth-swap auth-verify">
+          <button type="button" className="auth-back" disabled={working} onClick={changeEmail} aria-label="Start again">
+            <Icon name="caret-left" />
+            <span className="auth-only-web">Start again</span>
+          </button>
+          <header>
+            <h1 className="auth-heading">Set a new password</h1>
+            <p className="auth-sub break-all">{email}</p>
+          </header>
+          <form className="auth-form" onSubmit={onNewPassword} aria-busy={working}>
+            {passwordField("new-password")}
+            <Feedback error={error} notice={notice} />
+            <button type="submit" disabled={working} aria-busy={spins("save")} className={`${primaryButtonClass} auth-submit`}>
+              <BusyLabel busy={spins("save")}>Save password</BusyLabel>
             </button>
           </form>
         </div>
@@ -294,26 +353,7 @@ export function AuthForm({ mode, returnTo, preview }: {
         {method === "password" && !signUp ? (
           <form className="auth-form" onSubmit={onPassword} aria-busy={working}>
             <EmailField id={`${fieldId}-email`} email={email} invalid={invalid} inputRef={emailRef} onChange={setEmail} />
-            <div className="auth-password">
-              <Field label="Password">
-                <input
-                  ref={passwordRef}
-                  id={`${fieldId}-password`}
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  minLength={8}
-                  value={password}
-                  aria-invalid={invalid}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-              <button type="button" className="auth-show" aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
+            {passwordField("current-password")}
             <button type="button" className="auth-link auth-forgot" disabled={working} onClick={forgotPassword}>
               Forgot password?
             </button>
@@ -406,7 +446,6 @@ function Feedback({ error, notice }: { error: string; notice: string }) {
 const noSubscribe = () => () => {};
 const returnedError = () => new URLSearchParams(window.location.search).get("error");
 
-/** Google's own G, as Google asks sign-in buttons to show it. */
 function GoogleMark() {
   return (
     <svg className="auth-google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">

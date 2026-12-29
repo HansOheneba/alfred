@@ -3,15 +3,8 @@ import { Text } from "@react-email/components";
 import { APP_URL, SITE_URL } from "@/lib/config";
 import { AlfredEmailFrame, EmailAddress, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
-/**
- * The invite reads as a short personal note, not a promotion: Gmail files
- * emails with sales-like wording, examples and "beta" talk under Promotions,
- * where people miss that they've been let in.
- */
 export const INVITE_EMAIL_SUBJECT = "Your Alfred account is ready";
-/** The nudge for someone let in who hasn't signed in yet: no "off the waitlist", just that it's ready. */
 export const REMINDER_EMAIL_SUBJECT = "Reminder: your Alfred account is ready";
-/** Someone the team invited from the back office's Settings: they never joined the waitlist. */
 export const TEAM_INVITE_EMAIL_SUBJECT = "You’re invited to try Alfred";
 
 export type InviteKind = "invite" | "reminder" | "team";
@@ -26,7 +19,6 @@ type InviteCopy = {
   subheading?: string;
   preview: string;
   greeting: boolean;
-  /** The sentence around the email address: before it, and after it. */
   message: [string, string];
   smallPrint: string;
 };
@@ -59,7 +51,6 @@ const COPY: Record<InviteKind, InviteCopy> = {
   },
 };
 
-/** Where the invite sends people: the app that let them in (staging invites open staging). */
 const signUpUrl = (appUrl: string) => `${appUrl}/signup`;
 const REPLY_LINE = "Questions or ideas? Just reply to this email, it comes straight to us.";
 

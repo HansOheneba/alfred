@@ -29,8 +29,6 @@ vi.mock("react", async (load) => {
   };
 });
 
-/** Execute the actual component's state, effects and click handlers without a
- * browser, permissions, network transport or extra rendering dependencies. */
 class Lifecycle<Props> implements Dispatcher {
   private states: unknown[] = [];
   private effects: { dependencies?: readonly unknown[]; cleanup?: () => void }[] = [];
@@ -68,8 +66,6 @@ type Element = ReactElement<Record<string, unknown>>;
 function descendants(node: ReactNode, resolveComponents = true): Element[] {
   if (Array.isArray(node)) return node.flatMap((item) => descendants(item, resolveComponents));
   if (!isValidElement<Record<string, unknown>>(node)) return [];
-  // This harness owns NotificationsSection's hook state. The separate message
-  // preferences component has its own state and dedicated behavioral coverage.
   if (resolveComponents && typeof node.type === "function" && node.type.name !== "MessageNotificationSettings") return descendants((node.type as (props: Record<string, unknown>) => ReactNode)(node.props), resolveComponents);
   return [node, ...descendants(node.props.children as ReactNode, resolveComponents)];
 }

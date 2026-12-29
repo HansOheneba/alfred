@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyLabel, ingestBankText, labelQuestion, type IngestDeps } from "@/lib/bank/ingest";
-import { labelButtons } from "@/lib/bank/notify";
+import { labelButtons, labelFromCode } from "@/lib/bank/notify";
 import { answerLabelReply, type LabelResolver } from "@/lib/bank/reply";
 import { MemoryBankStore } from "@/lib/bank/store";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
@@ -15,10 +15,12 @@ const OWN =
   "Payment received for GHS 500.00 from HANS OHENEBA ADUSE OPOKU Current Balance: GHS 618.03 . Available Balance: GHS 618.03. Reference: HANS OHENEBA ADUSE OPOKU ,GIPS Transfer from GCB Bank. Transaction ID: 90803989481. TRANSACTION FEE: 0.00";
 const LOAN = "Payment received for GHS 515.00 from Loan  Account  Current Balance: GHS 629.28 . Available Balance: GHS 629.28. Reference: . Transaction ID: 90804260790.";
 
-/** A resolver that answers whichever payment was just asked about. */
 function answersCurrent(label: Parameters<typeof applyLabel>[3]): LabelResolver {
   return async ({ waiting }) => (waiting.current ? [{ messageIds: [waiting.current.id], label }] : []);
 }
+const FROM_KOFI =
+  "Payment received for GHS 40.00 from KOFI MENSAH Current Balance: GHS 384.94 . Available Balance: GHS 384.94. Reference: . Transaction ID: 92300000041. TRANSACTION FEE: 0.00";
+
 const answersNothing: LabelResolver = async () => [];
 
 function setup() {
@@ -36,13 +38,15 @@ function setup() {
 }
 
 describe("bank ingest", () => {
-  it("holds an unknown payee for a label and logs the fee under Fees", async () => {
+  it("logs an unknown payee at once with no category, and the fee under Fees", async () => {
     const { deps, ledger, owner } = setup();
     const result = await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" });
     expect(result.outcomes.map((item) => item.outcome)).toEqual(["needs_label"]);
     const rows = await ledger.listTransactions("42");
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ category: "Fees", amount: "0.38", paymentMethod: "MoMo" });
+    expect(rows[1]).toMatchObject({ type: "expense", category: "Money out", amount: "18.50", description: "Payment to Rukaya Issifu", paymentMethod: "MoMo", status: "active" });
+    expect(result.outcomes[0].message.transactionId).toBe(rows[1].transactionId);
   });
 
   it("learns a payee once labelled and files the next payment on its own", async () => {
@@ -85,7 +89,6 @@ describe("bank ingest", () => {
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(3) })).duplicates).toBe(1);
     bank.now = () => at(20);
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(20) })).duplicates).toBe(0);
-    // A repeat of the later text is still a repeat.
     expect((await ingestBankText(deps, owner, text, { channel: "shortcut", receivedAt: at(22) })).duplicates).toBe(1);
     expect(bank.messages).toHaveLength(2);
   });
@@ -118,10 +121,23 @@ describe("bank ingest", () => {
     expect(result.outcomes[0].outcome).toBe("needs_label");
   });
 
-  it("offers category buttons, plus 'My own money' for money coming in", async () => {
+  it("offers the spending categories plus Between my accounts, remembered for the payee like a category", async () => {
     const { deps, owner } = setup();
     const out = (await ingestBankText(deps, owner, RUKAYA, { channel: "shortcut" })).outcomes[0].message;
-    expect(labelButtons(out).flat().map((button) => button.text)).toEqual(["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"]);
+    const buttons = labelButtons(out).flat();
+    expect(buttons.map((button) => button.text)).toEqual(["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc", "Between my accounts"]);
+    expect(buttons.at(-1)).toEqual({ text: "Between my accounts", callbackData: `b:${out.id}:t`, remember: "Rukaya Issifu" });
+  });
+
+  it("offers Salary, Gift, Refund, Between my accounts and Other for money coming in, each meaning what it says", async () => {
+    const { deps, owner } = setup();
+    const held = (await ingestBankText(deps, owner, FROM_KOFI, { channel: "shortcut" })).outcomes[0].message;
+    const buttons = labelButtons(held).flat().filter((button) => !["From investment", "Lent to me"].includes(button.text));
+    expect(buttons.map((button) => button.text)).toEqual(["Salary", "Gift", "Refund", "Between my accounts", "Other"]);
+    for (const button of buttons) {
+      const label = labelFromCode(held, button.callbackData!.split(":")[2]);
+      expect(label).toEqual(button.text === "Between my accounts" ? { kind: "transfer" } : { kind: "category", category: button.text });
+    }
   });
 
   it("files a typed answer to the open question", async () => {
@@ -154,7 +170,7 @@ describe("payees Alfred already understands", () => {
   it("asks what a payment to a well-known shop was for instead of guessing", async () => {
     const { deps, ledger, owner } = setup();
     const ecg = "Your payment of GHS 100.00 to ECG PREPAID has been completed at 2026-10-24 09:00:00. Your new balance: GHS 243.94. Fee was GHS 0.00. Financial Transaction Id: 92282961299.";
-    const result = await ingestBankText(deps, owner, ecg, { channel: "shortcut" });
+    const result = await ingestBankText(deps, owner, ecg, { channel: "screenshot" });
     expect(result.outcomes[0]).toMatchObject({ outcome: "needs_label" });
     expect(await ledger.listTransactions("42")).toEqual([]);
   });
@@ -172,20 +188,20 @@ describe("smarter labelling", () => {
     const me = { ...owner, preferredName: "Hans" };
     const held = (await ingestBankText(deps, me, FROM_ME, { channel: "shortcut" })).outcomes[0].message;
     expect(labelQuestion(held, "Africa/Accra", "Hans")).toContain("That looks like you. Was it your own money");
-    expect(labelButtons(held, "Hans")[0].map((button) => button.text)).toEqual(["My own money"]);
+    expect(labelButtons(held, "Hans")[0].map((button) => button.text)).toEqual(["Between my accounts"]);
 
     const done = await applyLabel(deps, me, held.id, { kind: "transfer" });
-    expect(done.text).toContain("I'll treat Hans Oheneba Aduse Opoku as you from now on.");
+    expect(done.text).toContain("I'll do the same for Hans Oheneba Aduse Opoku from now on.");
     const next = await ingestBankText(deps, me, FROM_ME_AGAIN, { channel: "shortcut" });
     expect(next.outcomes[0].outcome).toBe("transfer");
   });
 
-  it.each(["0.01", "0.50", "1.00"])("leaves a legitimate GH₵%s payment for review until its purpose is known", async (amount) => {
+  it.each(["0.01", "0.50", "1.00"])("logs a legitimate GH₵%s payment and keeps asking what it was for", async (amount) => {
     const { deps, ledger, owner } = setup();
     const result = await ingestBankText(deps, owner, FROM_ME_AGAIN.replace("GHS 2.00", `GHS ${amount}`).replace("HANS OHENEBA ADUSE OPOKU", "KOFI MENSAH"), { channel: "shortcut" });
     expect(result.outcomes[0].outcome).toBe("needs_label");
     expect(result.outcomes[0].message).toMatchObject({ status: "needs_label", amount });
-    expect(await ledger.listTransactions(owner.profileId)).toHaveLength(0);
+    expect((await ledger.listTransactions(owner.profileId)).map((row) => [row.category, row.amount])).toEqual([["Money in", amount]]);
   });
 
   it("never learns a payee from a vague label or from your own name", async () => {

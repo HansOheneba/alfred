@@ -9,7 +9,6 @@ type Candidate = { accountId: string; namespace: string; sourceId: string; provi
 const PROVIDERS: Record<string, ImportedTransferProvider> = { "hubtel-wallet": "hubtel", "mtn-momo": "momo" };
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
-/** Labels are intentionally unused. These are candidates for corroboration, not identity facts. */
 export function importedTransferCandidates(accounts: FinancialAccount[]): Candidate[] {
   const candidates: Candidate[] = [];
   for (const account of accounts) {
@@ -17,17 +16,12 @@ export function importedTransferCandidates(accounts: FinancialAccount[]): Candid
     const origin = (account as FinancialAccount & { importProvenance?: unknown }).importProvenance;
     if (!object(origin) || typeof origin.namespace !== "string" || !origin.namespace || origin.namespace.length > 300 || /[\u0000-\u001f]/.test(origin.namespace) || typeof origin.sourceId !== "string" || !Object.hasOwn(PROVIDERS, origin.sourceId)) continue;
     candidates.push({ accountId: account.id, namespace: origin.namespace, sourceId: origin.sourceId, provider: PROVIDERS[origin.sourceId] });
-    // Retain an overflow sentinel so callers cannot mistake incomplete identity
-    // coverage for the absence of imported provider candidates.
     if(candidates.length>100)return candidates;
   }
   return candidates;
 }
 
 const array = (path: string) => `case when jsonb_typeof(${path})='array' then ${path} else '[]'::jsonb end`;
-/** Owner-scoped facts only. Neither archive JSON nor original financial rows leave PostgreSQL.
- * A matching receipt is share-locked during an ingest/chat transaction, so undo cannot revoke
- * this proof between the pair's final validation and its accounting write. */
 export const IMPORTED_TRANSFER_PROVIDERS_SQL = `select distinct_proof.account_id, distinct_proof.provider from (
  select wanted.account_id,wanted.provider,receipt.id
  from public.finance_import_receipts receipt
@@ -81,8 +75,6 @@ export async function loadImportedTransferProviderResult(settings: SupabaseSetti
     rows=result.facts.filter((row):row is {account_id:string;provider:string}=>object(row)&&typeof row.account_id==="string"&&typeof row.provider==="string");
     if(rows.length!==result.facts.length)return empty("corrupt");
   } else {
-    // Old schema compatibility is deliberately bounded. Never silently treat a
-    // partial owner archive scan as complete identity evidence.
     const count=await query<{count:number}>(settings,"select count(*)::int as count from (select 1 from public.finance_import_receipts where owner_id=$1::uuid and undone_at is null limit 3) bounded",[ownerId]);
     if((count[0]?.count??3)>2)return empty("backfill-required",true);
     rows=await query<{account_id:string;provider:string}>(settings,IMPORTED_TRANSFER_PROVIDERS_SQL,[ownerId,JSON.stringify(requested)]);
@@ -92,8 +84,6 @@ export async function loadImportedTransferProviderResult(settings: SupabaseSetti
     const matching = rows.filter((row) => row.account_id === candidate.accountId);
     if (matching.length && matching.every((row) => row.provider === candidate.provider)) facts.set(candidate.accountId, candidate.provider);
   }
-  // A missing/busy/legacy proof must not disappear from a uniqueness check and
-  // make another imported account appear to be the owner's only provider account.
   if(facts.size!==new Set(candidates.map(row=>row.accountId)).size)return empty(status==="backfill-required"?status:"incomplete",needsBackfill);
   return {providers:facts,status,needsBackfill};
 }

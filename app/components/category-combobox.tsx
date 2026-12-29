@@ -8,7 +8,6 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue
   onValueChange: (value: string) => void;
 };
 
-/** A category stays free text; selecting an existing suggestion is optional. */
 export function CategoryCombobox({ value, options, onValueChange, disabled, readOnly, id: suppliedId, className = "", onKeyDown, ...props }: Props) {
   const generated = useId();
   const id = suppliedId ?? `${generated}-category`, listId = `${id}-suggestions`;

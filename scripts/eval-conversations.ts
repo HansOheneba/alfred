@@ -14,17 +14,10 @@ import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { MemoryNotebookStore } from "@/lib/notebook/store";
 import { MemoryPeopleStore } from "@/lib/people/store";
 
-/**
- * Plays whole conversations through Alfred, with the real model and voice and
- * in-memory books, and checks each reply. These are the conversations that
- * went wrong before, plus what a friend trying Alfred for the first time
- * would say. Run: npm run eval:conversations
- */
 
 try {
   loadEnvFile();
 } catch {
-  // .env is loaded when the file exists.
 }
 
 type World = { bank: MemoryBankStore; store: MemoryFinanceStore; loans: MemoryLoanStore; notebook: MemoryNotebookStore; messages: MemoryMessageLog; ingest: IngestDeps };

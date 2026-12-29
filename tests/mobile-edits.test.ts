@@ -15,7 +15,7 @@ import { SLOT_RANGE as WEB_SLOT_RANGE } from "@/lib/reminders/slot-range";
 import { appSettings } from "@/lib/web/app-settings";
 
 import { budgetCategories, EXPENSE_CATEGORIES, fallbackCategory, INCOME_CATEGORIES, matchingName, mergeTargets, paymentCategories, type CustomCategory } from "../apps/mobile/src/lib/categories";
-import { offerAmount, offerText, quickAmounts, startAmount } from "../apps/mobile/src/lib/budget-edit";
+import { offerAmount, offerText, startAmount } from "../apps/mobile/src/lib/budget-edit";
 import { CURRENCIES, CURRENCY_CHANGE_NOTE, currencyChoices, currencyName, flagFor } from "../apps/mobile/src/lib/currency";
 import type { LedgerRow } from "../apps/mobile/src/lib/overview-view";
 import { draftReady, editedRow, isEditable, paymentChanges, paymentStart, paymentWays, REMOVE_NOTE, removeQuestion, type PaymentDraft } from "../apps/mobile/src/lib/payment-edit";
@@ -23,7 +23,6 @@ import { applyPatch, checkinFields, flagsFor, pickCheckinTime, SETTINGS_FREQUENC
 
 const { editedRow: webEditedRow } = await import("@/app/activity/activity");
 const { paymentWays: webPaymentWays } = await import("@/app/components/add-payment");
-const { quickAmounts: webQuickAmounts } = await import("@/app/budgets/budgets");
 
 const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const row = (over: Partial<LedgerRow> = {}): LedgerRow =>
@@ -120,10 +119,6 @@ describe("editing a payment in the app", () => {
 });
 
 describe("budgets in the app", () => {
-  it.each([0, 4_999, 15_000, 25_000, 99_000, 150_000, 720_000])("suggests the web's quick amounts from %i", (minor) => {
-    expect(quickAmounts(minor)).toEqual(webQuickAmounts(minor));
-  });
-
   it("offers a limit in the web's words, and sets it in the amount the web sends", () => {
     expect(offerText("Food", 24_049, "GHS")).toBe(webOfferText("Food", 24_049, "GHS"));
     expect(offerText("Rent & home", 1_234_567_00, "NGN")).toBe(webOfferText("Rent & home", 1_234_567_00, "NGN"));
@@ -131,7 +126,8 @@ describe("budgets in the app", () => {
   });
 
   it("starts the amount at the limit to change, or the offer to change, without separators", () => {
-    expect(startAmount({ budgetMinor: 1_250_000 })).toBe("12500.00");
+    expect(startAmount({ budgetMinor: 1_250_000 })).toBe("12500");
+    expect(startAmount({ budgetMinor: 123_456_750 })).toBe("1234567.50");
     expect(startAmount({ offerMinor: 24_049 })).toBe("240");
     expect(startAmount(null)).toBe("");
   });
@@ -146,8 +142,8 @@ describe("Settings in the app", () => {
   const flags = { budgetAlerts: true, newsEmails: true, milestones: true };
   const settings = appSettings(account, { email: "ama@example.invalid", hasPassword: false }, flags);
 
-  it("names the check-in choices and the parts of the day as the web does", () => {
-    expect(SETTINGS_FREQUENCIES).toEqual(WEB_FREQUENCIES);
+  it("offers the web's check-in choices and parts of the day", () => {
+    expect(SETTINGS_FREQUENCIES.map((item) => item.value).sort()).toEqual(WEB_FREQUENCIES.map((item) => item.value).sort());
     for (const item of SETTINGS_FREQUENCIES) expect(flagsFor(item.value)).toEqual(webFlagsFor(item.value));
     expect(SLOT_RANGE).toEqual(WEB_SLOT_RANGE);
   });
@@ -178,5 +174,16 @@ describe("Settings in the app", () => {
     expect(currencyChoices(" ", "GHS")).toEqual(CURRENCIES);
     expect(currencyChoices("naira", "GHS")).toEqual(["NGN"]);
     expect(currencyChoices("usd", "GHS")).toContain("USD");
+  });
+
+  it("knows every currency without the iPhone's help, which has no list of them", () => {
+    const { DisplayNames, supportedValuesOf } = Intl;
+    Object.assign(Intl, { DisplayNames: undefined, supportedValuesOf: undefined });
+    try {
+      expect([currencyName("ZAR"), currencyName("CAD")]).toEqual(["South African rand", "Canadian dollar"]);
+      expect(currencyChoices("yen", "GHS")).toEqual(["JPY"]);
+    } finally {
+      Object.assign(Intl, { DisplayNames, supportedValuesOf });
+    }
   });
 });

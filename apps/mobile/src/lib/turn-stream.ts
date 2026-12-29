@@ -1,10 +1,3 @@
-/**
- * Reading a chat turn from /api/chat: with `Accept: application/x-ndjson` the
- * server sends one {"type":"step"} line per thing Alfred starts doing, then one
- * {"type":"result"} line with the reply. A plain JSON answer (an error before
- * streaming began) reads the same way. Mirrors app/chat/turn-stream.ts on the
- * web. No React Native imports, so the root vitest suite can test it.
- */
 export const TURN_STREAM = 'application/x-ndjson';
 
 type ResponseLike = {

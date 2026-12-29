@@ -14,16 +14,10 @@ type Post = { title: string; updates: Update[]; channel: Channel };
 
 const blank = (): Update => ({ icon: "sparkle", heading: "", line: "" });
 
-/** "Reaches everyone · 37 devices · 37 emails": a What's new always goes to everyone. */
 export function whatsNewReach(channel: Channel, reach: Reach): string {
   return ["Reaches everyone", ...(inApp(channel) ? [deviceCount(reach.devices.everyone)] : []), ...(byEmail(channel) ? [emailCount(reach.emails.everyone)] : [])].join(" · ");
 }
 
-/**
- * New What's new (Figma "Web / Team · Announcements · What's new"): a title, then the updates, each
- * an icon from the picker, a heading and one line, Add update, how it goes out, and Send, which
- * asks once.
- */
 export function WhatsNewForm({ reach, post, email }: { reach: Reach; post: (value: Post) => Promise<ActionResult>; email: EmailPreview }) {
   const [title, setTitle] = useState(WHATS_NEW_TITLE);
   const [updates, setUpdates] = useState<Update[]>([blank()]);
@@ -99,7 +93,6 @@ export function WhatsNewForm({ reach, post, email }: { reach: Reach; post: (valu
   );
 }
 
-/** The twelve icons in a small grid under the row's icon; the chosen one is ringed. Escape or a click outside closes it. */
 function IconPicker({ chosen, onPick, onClose }: { chosen: IconName; onPick: (icon: IconName) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

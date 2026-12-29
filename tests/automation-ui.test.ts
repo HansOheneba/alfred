@@ -8,7 +8,7 @@ import { EMPTY_SAMPLE_REPLY, sampleReplyReducer, SmsAutomationPreview } from "@/
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const device = "00000000-0000-4000-8000-000000000002";
-const publicKey = "A".repeat(87); // Invalid fixture bytes, never used by a real push provider.
+const publicKey = "A".repeat(87);
 function payload() {
   return { ok: true, ownerId: owner, preferences: { ...EMPTY_NOTIFICATION_PREFERENCES }, push: { configured: false, publicKey: null, deliveryEnabled: false, schedulesEnabled: false }, devices: [] as { id: string; createdAt: string; endpoint?: string }[] };
 }
@@ -184,13 +184,13 @@ describe("clear inactive defaults and local preview", () => {
     const copies = paymentMentionPreviewCopies();
     expect(copies.knownCopy.toLowerCase()).toContain("freelance work");
     expect(copies.knownCopy).toContain("Business");
-    expect(copies.unknownCopy).toContain("What was this for?");
-    expect(copies.unknownCopy).toContain("unlabelled");
+    expect(copies.unknownCopy).toContain("What was it for?");
+    expect(copies.unknownCopy).not.toContain("unlabelled");
     expect(copies.uncertainCopy).toContain("possible incoming payment alert");
     expect(copies.uncertainCopy.toLowerCase()).not.toMatch(/freelance|cleared|settled|filed under/);
     expect(copies.outgoingKnownCopy).toContain("Sample Shop");
     expect(copies.outgoingKnownCopy).toContain("Food");
-    expect(copies.outgoingUnknownCopy).toContain("What was this for?");
+    expect(copies.outgoingUnknownCopy).toContain("What was it for?");
     expect(copies.outgoingUncertainCopy).toMatch(/possible outgoing payment alert/);
     expect(copies.outgoingUncertainCopy.toLowerCase()).not.toMatch(/cleared|settled|filed under/);
   });

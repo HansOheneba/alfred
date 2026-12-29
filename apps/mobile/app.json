@@ -32,6 +32,7 @@
         }
       ],
       "expo-secure-store",
+      "expo-notifications",
       [
         "expo-image-picker",
         {
@@ -43,7 +44,10 @@
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": true,
+      "inlineModules": {
+        "watchedDirectories": ["modules/log-with-alfred/ios", "modules/pdf-page/ios"]
+      }
     }
   }
 }

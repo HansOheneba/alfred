@@ -8,7 +8,6 @@ import { MissingAuthConfig, publicAuthConfigured } from "@/app/signed-in";
 import { getAuthUser } from "@/lib/supabase/session";
 import { HOME_COOKIE, HOME_PATHS, readHome } from "@/lib/web/home";
 
-/** Signed out: the sign-in form. Signed in: the screen the person chose as home (Chat by default). */
 export default function Home() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
 

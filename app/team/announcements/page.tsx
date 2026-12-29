@@ -10,7 +10,6 @@ import { databaseOf, teamPlace } from "../place";
 import { TeamLoading, TeamShell } from "../team-shell";
 import { Compose } from "./compose";
 
-/** Send waits for the pushes, which stop by 40 seconds, and the emails alongside; this is the room for the rest. */
 export const maxDuration = 60;
 
 type Props = { searchParams: Promise<{ source?: string }> };

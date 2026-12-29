@@ -17,20 +17,13 @@ import { CATEGORY_ICONS, CATEGORY_TONES, isCategoryIcon, isCategoryTone, type Ca
 import "./add-payment.css";
 
 type Type = "expense" | "income";
-/** A category made in this form; it's saved with the payment. */
 export type NewCategory = { name: string; icon: CategoryIcon; tone: CategoryStyleTone };
 
-/** Chips shown before "More"; the rest are a tap away. */
 const SHOWN = 6;
 const WAYS = ["MoMo", "Cash", "Bank", "Card"];
 
-// These live in a plain module so pages drawn on the server can use them too.
 export { ADD_FROM_ACTIVITY, TELL_ALFRED, backFrom, tellAlfred, type TellAlfredFrom } from "@/lib/web/tell-alfred";
 
-/**
- * The floating "Tell Alfred" button. Its label and chat icon say where it goes: chat, where a payment is
- * typed in a few words. Filling one in by hand is "Fill it in myself", under the message box there.
- */
 export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
   return (
     <div className="alfred-add">
@@ -39,7 +32,6 @@ export function AddPayment({ href = TELL_ALFRED }: { href?: string }) {
   );
 }
 
-/** Under chat's message box: the quiet way to fill a payment in by hand, with the same form as editing one. */
 export function FillItInMyself({ currency, today, onSaved, startOpen = false }: { currency: string; today: string; onSaved: (saved?: SavedPayment) => void; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
@@ -52,20 +44,15 @@ export function FillItInMyself({ currency, today, onSaved, startOpen = false }: 
 
 const requestId = () => crypto.randomUUID();
 
-/** A payment as it is before an edit. */
 export type PaymentStart = { transactionId: string; type: Type; amount: string; description: string; category: string; date: string; paid: string };
-/** A payment the form added, as the server saved it. */
 export type SavedPayment = { transactionId: string; description: string; amount: string; currency: string; category: string; transactionDate: string };
 
-/** What an edit changed, by field name, as /api/transactions PATCH takes it. */
 export type PaymentChanges = Partial<Record<"transactionType" | "amount" | "description" | "category" | "date" | "paymentMethod", string>>;
 
-/** How a payment was paid, in one order for adding and editing: the usual ways, then their own, then the one it has. */
 export function paymentWays(methods: string[], current?: string): string[] {
   return [...new Set([...WAYS, ...methods.filter((item) => item !== "Manual / cash" && item !== UNKNOWN_ACCOUNT), ...(current ? [current] : [])])];
 }
 
-/** The one payment form, for adding and for editing: the same fields, chips, "Paid with" choices, order and labels. */
 export function PaymentForm({ currency, today, used, methods, onClose, onSaved, initialError = "", editing }: {
   currency: string;
   today: string;
@@ -73,9 +60,7 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
   methods: string[];
   onClose: () => void;
   onSaved: (changes?: PaymentChanges, saved?: SavedPayment) => void;
-  /** For the design preview: show the "Couldn't save" state straight away. */
   initialError?: string;
-  /** The payment being edited; without it the form adds a new one. */
   editing?: PaymentStart;
 }) {
   const custom = useCustomCategories();
@@ -92,14 +77,12 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
   const [paid, setPaid] = useState(editing?.paid ?? ways[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
-  // One id per form, so pressing Save again after a lost reply can't log the payment twice.
   const [id] = useState(requestId);
 
   const choices = useMemo(() => {
     const own = custom.filter((item) => item.type === type).map((item) => item.name);
     const builtIn: readonly string[] = type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
     const fresh = made.map((item) => item.name);
-    // Activity's list mixes spending and income names; keep the ones known to be the other kind out.
     const other = new Set<string>([...(type === "expense" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES), ...custom.filter((item) => item.type !== type).map((item) => item.name)]);
     const current = editing && editing.type === type ? [editing.category] : [];
     return [...new Set([...fresh, ...current, ...used.filter((item) => !other.has(item) || own.includes(item)), ...own, ...builtIn])];
@@ -140,7 +123,6 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
     const reply = await response?.json().catch(() => null) as { ok?: boolean; text?: string; transaction?: SavedPayment } | null;
     setBusy(false);
     if (response?.ok && reply?.ok) { announceLedgerChange(); onSaved(changes, reply.transaction); }
-    // A problem with what they typed gets its own words; anything else can simply be tried again.
     else setError(response?.status === 400 && reply?.text ? reply.text : "Couldn’t save");
   };
 
@@ -207,7 +189,6 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
           taken={choices}
           onClose={() => setMaking(false)}
           onAdd={(item) => {
-            // A name they already have just picks that category; only a new one carries an icon and colour.
             if (!choices.includes(item.name) || made.some((other) => other.name === item.name)) setMade([item, ...made.filter((other) => other.name !== item.name)]);
             setCategory(item.name);
             setMaking(false);
@@ -218,7 +199,6 @@ export function PaymentForm({ currency, today, used, methods, onClose, onSaved, 
   );
 }
 
-/** Name a category and pick its icon and colour. It's saved with the payment, so nothing is stored here. */
 export function NewCategorySheet({ type, taken, onClose, onAdd, initialName = "" }: {
   type: Type;
   taken: string[];
@@ -228,7 +208,6 @@ export function NewCategorySheet({ type, taken, onClose, onAdd, initialName = ""
 }) {
   const [name, setName] = useState(initialName);
   const [picked, setPicked] = useState<{ icon?: CategoryIcon; tone?: CategoryStyleTone }>({});
-  // Until they choose, the icon and colour follow the name, the way Alfred would pick them.
   const guess = baseLook(name, type);
   const icon: CategoryIcon = picked.icon ?? (isCategoryIcon(guess.icon) ? guess.icon : "tag");
   const tone: CategoryStyleTone = picked.tone ?? (isCategoryTone(guess.tone) && guess.tone !== "other" ? guess.tone : "rent");

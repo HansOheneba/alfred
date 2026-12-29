@@ -36,13 +36,11 @@ export async function exportFinanceArchive(settings: SupabaseSettings, ownerId: 
 }
 
 export async function previewFinanceImport(settings: SupabaseSettings, ownerId: string, bytes: Uint8Array, now = new Date()) {
-  // Validate the full archive before querying or persisting destination data.
   const archive = await readArchive(bytes) as ImportArchive;
   return prepareFinanceImport(settings,ownerId,archive,now);
 }
 
 export const PORTABILITY_ADAPTER_VERSION="finance-native-2026-11-02-v2";
-/** Also used to review a retained original archive. No source ID is changed to evade idempotency. */
 export async function prepareFinanceImport(settings:SupabaseSettings,ownerId:string,archive:ImportArchive,now=new Date(),activationOf?:string) {
   if(archive.datasets["alfred.browserPreferences"]!==undefined) {try{parseBrowserPreferences(archive.datasets["alfred.browserPreferences"]);}catch{throw new AccountingError("The archive has invalid browser preference settings.");}}
   await requirePortability(settings);

@@ -45,12 +45,8 @@ const draftSchema = z.strictObject({ schema: z.literal(1), account: z.strictObje
 export const isAccountRuleCommand = (text: string) => /^\/rule(?:@[\w_]+)?(?:\s|$)/i.test(text.trim());
 const transactionAmount = String.raw`(?:(?:GHS|USD|EUR|GBP|GH[₵¢]|[$€£₵])\s*)?\d+(?:,\d{3})*(?:\.\d{1,2})?(?=\s|$|[,;.!])`;
 const leadingTransaction = new RegExp(String.raw`^(?:please\s+)?(?:(?:today|yesterday)\s+)?(?:i\s+)?(?:(?:spent|paid|received|earned)\s+|(?:add|record|log)\s+(?:(?:an?\s+)?(?:expense|payment|purchase|income|receipt|earning|salary|transaction)(?:\s+of)?\s+)?)(?:${transactionAmount})`, "i");
-/** Detect a request for a scoped future rule, but never infer or create its contents. */
 export function isScopedAccountRuleIntent(text: string): boolean {
   if (text.length > 2000) return false;
-  // A clear leading spend/income clause follows the normal recording flow, even
-  // when its explanation says "always". Account suffixes, merchant digits and
-  // effective dates alone must not send a future rule request to interpretation.
   const normalized = text.normalize("NFKC").trim();
   if (leadingTransaction.test(normalized)) return false;
   return /\b(?:account|wallet|card|bank|momo|gcb|absa)\b/i.test(normalized)
@@ -88,12 +84,9 @@ export function parseAccountRuleBotCommand(text: string): Parsed | null {
   throw new AccountRuleError("That rule command is incomplete or has an unsupported scope. Use /rule help for the exact syntax.");
 }
 
-/** Handles only explicit /rule commands; its callers route here before any LLM or generic memory. */
 export async function handleAccountRuleBotCommand(text: string, ownerId: string, chatId: string, deps: AccountRuleBotDeps | null | undefined): Promise<string | null> {
   try { return await executeAccountRuleBotCommand(text, ownerId, chatId, deps); }
   catch {
-    // A failed read may follow a committed confirmation whose response was lost.
-    // Never turn an uncertain rule operation into the generic "not saved" reply.
     return "The account-rule command outcome could not be checked. If you were confirming a rule, retry the same /rule confirm token safely. Check /rule list before creating another draft.";
   }
 }
@@ -166,7 +159,6 @@ async function executeAccountRuleBotCommand(text: string, ownerId: string, chatI
   return `${review}\n\nNothing is saved yet. Within 10 minutes send:\n/rule confirm ${token}\nOr /rule cancel ${token}`;
 }
 
-/** Owner/chat-scoped claims ensure Cancel cannot race a confirmation already started. */
 export function createAccountRuleBotDeps(settings: SupabaseSettings): AccountRuleBotDeps {
   type Row = { action_id: string; owner_id: string; chat_id: string; payload_json: string; status: Pending["status"]; created_at: Date; expires_at: Date };
   const from = (row: Row): Pending => ({ token: row.action_id, ownerId: row.owner_id, chatId: row.chat_id, payload: row.payload_json, status: row.status, createdAt: row.created_at.toISOString(), expiresAt: row.expires_at.toISOString() });

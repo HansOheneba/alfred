@@ -225,7 +225,6 @@ describe("display-cache isolation from complete financial writes and exports", (
       return execute(...args);
     });
     const full = await loadAccountingState(settings, OWNER);
-    // Undo copies are kept apart from the saved record, so full reads stay light too.
     expect(full.state).toEqual(browserAccountingState(stored));
     const saved = await saveAccountingAction(settings, OWNER, { type: "undo", expectedRevision: 2, requestId: "cache-undo:complete-history" });
     expect(saved.state.accounts[0].label).toBe("Fictional cash 1");

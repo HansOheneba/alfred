@@ -61,13 +61,9 @@ export async function POST(request: Request) {
   try {
     const owner = await requireOwner();
     if (owner instanceof Response) { owner.headers.set("Cache-Control", "no-store"); return owner; }
-    // A browser holding another session's read view must not apply its command to
-    // this session's ledger, even when IDs and revisions happen to overlap.
     if (request.headers.get("x-alfred-owner") !== owner.profile.profileId) {
       return json({ ok: false, text: "Your signed-in account changed. Reload Accounts before making another change." }, 403);
     }
-    // Selection is validated before writing. The command's revision/fingerprint guard the write;
-    // old display cursors are never compared to the newly acknowledged revision.
     const { expectedRevision: _revision, expectedSourceVersion: _source, ...query } = selection(request, owner.profile.currency);
     void _revision; void _source;
     const action = await readAction(request);
@@ -77,7 +73,6 @@ export async function POST(request: Request) {
     const last = result.state.audit.at(-1);
     if (result.state.ownerId !== owner.profile.profileId || result.state.revision !== action.expectedRevision + 1
       || last?.requestId !== action.requestId || last.revision !== result.state.revision || last.actionFingerprint !== actionFingerprint(action)) return unconfirmed();
-    // A projection failure after a confirmed write must never look like a rejected/retryable write.
     try { return json({ ok: true, ack: { ownerId: result.state.ownerId, revision: result.state.revision, requestId: last.requestId }, view: projectAccountsReadView(result, query) }); }
     catch { return unconfirmed(); }
   } catch (error) { return failure(error); }

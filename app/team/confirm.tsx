@@ -5,10 +5,6 @@ import { useEffect, useRef } from "react";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Spinner } from "@/app/components/status";
 
-/**
- * Asks once before a change to many people: a centred card on a computer, a sheet from the
- * bottom on a phone (Figma "Let everyone in" and "Decline everyone sheet").
- */
 export function Confirm({ open, title, confirm, busy, error, onConfirm, onClose }: {
   open: boolean;
   title: string;

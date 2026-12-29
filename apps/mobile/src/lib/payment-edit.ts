@@ -48,6 +48,7 @@ export function editedRow(row: LedgerRow, changes: PaymentChanges): LedgerRow {
     amount: (minor / 100).toFixed(2),
     description: changes.description ?? row.description,
     category: changes.category ?? row.category,
+    uncategorized: changes.category ? undefined : row.uncategorized,
     date: changes.date ?? row.date,
     paymentMethod: changes.paymentMethod ?? row.paymentMethod,
   };

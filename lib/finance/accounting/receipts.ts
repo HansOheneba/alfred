@@ -1,7 +1,6 @@
 import type { LedgerReceipt, LedgerRow } from "../analytics";
 import { AccountingError, type AccountingState, type CashMovement } from "./types";
 
-/** Enrich an existing report snapshot in linear time. Never query, serialize raw alerts, or recalculate financial effects. */
 export function withLedgerReceipts(rows: LedgerRow[], state: AccountingState, ownerId: string): LedgerRow[] {
   if (state.ownerId !== ownerId) throw new AccountingError("Financial state belongs to another owner.", "ownership");
   const movements = state.movements.filter((movement) => movement.ownerId === ownerId);

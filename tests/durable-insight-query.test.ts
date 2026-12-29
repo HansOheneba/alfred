@@ -74,7 +74,6 @@ async function publish(source: AccountingResult | (() => Promise<AccountingResul
 }
 async function assertParity(result: AccountingResult, today = "2026-11-05", savedBills: BillRecord[] = []) {
   const transactions = projectAccountingTransactions(result.rawTransactions, result.state), input = { userId: result.state.ownerId, currency: "GHS", range: { start: `${today.slice(0, 7)}-01`, end: endOfMonth(today) }, today, transactions, budgets: budgets(today.slice(0, 7)) };
-  // Budgets made on the 5th count from the 5th, in SQL as in the app.
   const bundle = await readDurableInsightFacts(settings, { ...profile, profileId: result.state.ownerId }, today, savedBills, ["review:first", "not-review", "not-found"], budgetStarts(input.budgets, "UTC"));
   expect(bundle).not.toBeNull();
   expect(formatDisplayInsights(bundle!.data.insights, input.budgets)).toEqual(buildInsights(input));
@@ -122,8 +121,6 @@ describe("actual normalized insight/renewal SQL and publication", () => {
   it("uses the complete real source-coherent loader before building and publishing", async () => {
     await db.query(`insert into transactions(owner_id,transaction_id,created_at,transaction_date,user_id,type,amount,currency,category,description,status,updated_at,source_update_id)
       select $1::uuid,('10000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,$2::timestamptz,'2026-11-01',$1::text,'expense',n,'GHS','Food','Fictional loaded source '||n,'active',$2::timestamptz,'fixture:'||n from generate_series(1,3) n`, [OWNER, AT]);
-    // Source writes commit before a worker may claim them. Capture then finishes
-    // before the complete uncached canonical loader starts, as in the real worker.
     await db.exec("commit;begin");
     try {
       const result = await publish(() => loadAccountingProjectionSource(settings, OWNER));
@@ -131,8 +128,6 @@ describe("actual normalized insight/renewal SQL and publication", () => {
       const bundle = await assertParity(result);
       expect(bundle.data.insights).toMatchObject({ expenseCount: 3, spentMinor: 600 }); expect(backend.query).toHaveBeenCalledOnce();
     } finally {
-      // Reset only this fictional source fixture; the surrounding tests otherwise
-      // use rollback isolation and do not store financial sources in SQL.
       await db.exec("rollback");
       await db.query("delete from public.transactions where owner_id=$1::uuid", [OWNER]);
       await db.query("delete from alfred_display.dirty_events where owner_id=$1::uuid", [OWNER]);

@@ -49,7 +49,6 @@ function setup(reply: (request: InterpretRequest) => InterpretedAction) {
   return { owner, bank, store, loans, interpret, deps, payment, notice, learning };
 }
 
-/** A card top-up, then a friend's online purchase on the card ten minutes later. */
 async function cardStory(state: ReturnType<typeof setup>) {
   const topUp = await state.payment(1, { direction: "in", amount: "350.00", counterparty: "GCB prepaid card top-up", occurredAt: "2026-11-04T18:08:00.000Z" });
   const charge = await state.payment(2, { direction: "out", amount: "332.19", counterparty: "MTCGAME.COM", occurredAt: "2026-11-04T18:18:00.000Z" });
@@ -168,7 +167,6 @@ describe("a typed yes to a proposal in the question flow, after an earlier alert
       return { type: "label_payments", answers: [{ items: [request.waiting!.current], action: "own_transfer" }, { items: [charge], action: "category", category: "Subscriptions", description: "Claude subscription" }] };
     });
     const { topUp, charge } = await cardStory(state);
-    // Alfred then asked about the top-up in chat, not through the alert.
     await state.bank.updateMessage(state.owner.profileId, topUp.id, { askedAt: NOW.toISOString() });
     await state.deps.messages!.append({ ownerId: state.owner.profileId, role: "assistant", channel: "web", body: "Next (1 more after this): GH₵350.00 came in onto your GCB card. What was it?", intent: "bank:label" });
     const proposal = await handleProfileTurn(state.owner, { text: "I topped up my card and the next one was a Claude subscription with that money", clientId: "6f0a3c2e-1111-4111-8111-000000000001" }, state.deps);

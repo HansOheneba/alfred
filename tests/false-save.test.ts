@@ -12,7 +12,6 @@ import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import type { InterpretedAction } from "@/lib/finance/schemas";
 import { profile } from "./helpers";
 
-// A user on web chat (PLN) said "received 5 billion today" and was told "Saved" with nothing written.
 const NOW = new Date("2026-12-01T10:00:00.000Z");
 
 function setup() {
@@ -50,7 +49,6 @@ describe("an amount bigger than one payment can hold", () => {
 
   it("says plainly that it can't be saved when the model can't make a card of it", async () => {
     const { store, say } = setup();
-    // The model's create_transaction fails the amount schema, so its reply comes back unreadable.
     const interpret = vi.fn(async (): Promise<InterpretedAction> => { throw new AiError("invalid", "amount too large"); });
     const reply = await say("received 5 trillion today", interpret);
     expect(reply.kind).toBe("text");

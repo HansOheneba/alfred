@@ -1,8 +1,3 @@
-/**
- * Fictional texts in each provider's real wording. Names, numbers and IDs are
- * made up. `phrase` is the payment phrase that lets the text leave the phone,
- * or null when the phone must keep it.
- */
 export const SMS_FILTER_TEXTS: { label: string; text: string; phrase: string | null }[] = [
   { label: "MoMo payment made", phrase: "momo-payment-made", text: "Payment made for GHS 25.00 to AKUA SAMPLE Current Balance: GHS 100.00 Available Balance: GHS 100.00. Reference: lunch. Transaction ID: 52100000001. Fee charged: GHS0.25 TAX charged: 0." },
   { label: "MoMo payment received", phrase: "momo-payment-received", text: "Payment received for GHS 40.00 from KWAME EXAMPLE Current Balance: GHS 140.00 . Available Balance: GHS 140.00. Reference: rent share. Transaction ID: 52100000002." },
@@ -21,6 +16,9 @@ export const SMS_FILTER_TEXTS: { label: string; text: string; phrase: string | n
   { label: "a generic credit alert", phrase: "credit-debit-alert", text: "Credit Alert! Acct: ****5678 Amt: GHS 300.00 Desc: SALARY Bal: GHS 1,300.00" },
   { label: "a payee's own confirmation", phrase: "payee-confirmation", text: "MTN payment accepted. Cust Ref 233240000999 Amt GHS 10.0 Trans ID 17900000000099 Reference 17500000000088 7125" },
   { label: "a payee's confirmation of money received", phrase: "payee-confirmation", text: "SAMPLE SHOP payment received. Amt GHS 20.00 Trans ID 17900000000098" },
+  { label: "a MoMo loan paid in", phrase: "loan-paid-in", text: "Loan of GHS 300.00 was paid into your MTN MoMo account. Sample Bank funded. GHS 330.00 will be collected on 04/01/2027." },
+  { label: "a wallet pull into MoMo", phrase: "sent-to-your-account", text: "SAMPLE WALLET PULL OVA has sent GHS 200.00 to your account (FRI:233240000000/MM) through operation TRANSFER. Financial Transaction Id: 52100000006." },
+  { label: "a merchant's receipt", phrase: "your-payment-received", text: "Hi AKUA, Your payment of GHS 120.00 has been received. Thank you. View full receipt here: https://r.example.test/abc" },
   { label: "a personal text about a balance", phrase: null, text: "I still owe you the GHS 50 balance" },
   { label: "a verification code", phrase: null, text: "Your verification code is 482913. Your GHS 20.00 balance top-up will follow." },
   { label: "a one-time PIN", phrase: null, text: "Payment received for GHS 5.00 pending. Your OTP is 0099." },

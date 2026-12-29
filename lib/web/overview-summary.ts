@@ -12,7 +12,6 @@ export function overviewYearRange(today: string) {
   return { start: new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10), end: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
 }
 
-/** All analytics use the complete canonical report; the transaction page never drives totals. */
 export function buildOverviewSummary(ledger: Ledger) {
   const { currency, today } = ledger;
   const rows = ledger.rows.filter(row => row.currency === currency);
@@ -22,7 +21,6 @@ export function buildOverviewSummary(ledger: Ledger) {
     const group = categoryRows.get(row.category) ?? [];
     group.push(row); categoryRows.set(row.category, group);
   }
-  // A category's own trend is its money out, so Savings still shows what was put aside each month.
   const frames = monthlySeries([], yearRange, currency).slice(-6);
   const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, frames.map(frame => ({ label: frame.label,
     spent: sumMinor(group.filter(row => row.type === "expense" && row.date.startsWith(frame.month))) }))]));
@@ -33,7 +31,6 @@ export function buildOverviewSummary(ledger: Ledger) {
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
   }
-  // Money in and spending each day of the year shown, for the Dashboard's day-by-day bars.
   const byDay = new Map<string, { date: string; spent: number; income: number }>();
   for (const row of rows) {
     if (row.date < yearRange.start || row.date > yearRange.end || (row.type !== "income" && !isSpending(row))) continue;
@@ -71,7 +68,6 @@ export function buildOverviewSummary(ledger: Ledger) {
   };
 }
 
-/** Spending by category for each month of the last year, biggest first. Keyed by "YYYY-MM". */
 export type MonthCategories = Record<string, { category: string; minor: number }[]>;
 
 export function sortMonthCategories(months: MonthCategories): MonthCategories {

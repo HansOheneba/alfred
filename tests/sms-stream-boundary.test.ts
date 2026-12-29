@@ -29,7 +29,6 @@ function textRequest(text: string, headers: Record<string, string> = {}) {
   return request([encoder.encode(text)], headers);
 }
 const PAYMENT = "Payment made for GHS 5.00 to FICTIONAL SHOP Current Balance: GHS 95.00";
-/** The Shortcut's JSON, padded with trailing whitespace to exactly `bytes`. */
 function padded(text: string, bytes: number): Uint8Array {
   const json = encoder.encode(JSON.stringify({ text }));
   return encoder.encode(JSON.stringify({ text }) + " ".repeat(bytes - json.byteLength));

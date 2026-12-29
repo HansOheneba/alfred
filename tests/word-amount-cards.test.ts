@@ -11,8 +11,6 @@ import { MemoryLearningLog } from "@/lib/learning/log";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
 import { profile } from "./helpers";
 
-// QA r16: "tea twenty" then "bun thirty" straight after. One word amount asked and the other saved.
-// The rule: an amount written in words always gets a Confirm / Cancel card, and a newer card closes the older one.
 const START = Date.parse("2026-12-02T14:00:00.000Z");
 const TEA = "6f0a3c2e-1616-4616-8616-000000000001";
 const BUN = "6f0a3c2e-1616-4616-8616-000000000002";
@@ -22,7 +20,6 @@ const spend = (description: string, amount: string): InterpretedAction => ({
   transactions: [{ transaction_type: "expense", amount, currency: "GHS", category: "Food", description, date: null, payment_method: null, notes: null }],
 } as InterpretedAction);
 
-/** The model reads each message the way QA saw it read: one spend, marked as plainly said. */
 function readsAs(text: string): InterpretedAction {
   if (/tea/i.test(text)) return spend("Tea", "20.00");
   if (/bun sixteen/i.test(text)) return spend("Bun", "16.00");
@@ -42,7 +39,6 @@ function setup() {
       authorizedUserIds: [42], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "auto" },
     store, messages, bank: new MemoryBankStore(), loans: new MemoryLoanStore(), learning: new MemoryLearningLog(),
     interpret: vi.fn(async (request: { text: string }) => readsAs(request.text)),
-    // Each turn starts a second after the one before, like messages sent one after another.
     now: () => new Date(START + 1000 * tick++),
     createId: () => `7a1b2c3d-9999-4999-8999-${String(++ids).padStart(12, "0")}`,
     createActionId: () => `card-${++ids}`,

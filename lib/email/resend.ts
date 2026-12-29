@@ -32,7 +32,6 @@ export function otpEmail(code: string): Promise<EmailContent> {
   return buildOtpMessage(code);
 }
 
-/** A file sent with the email: its name and its bytes in base64. */
 export type EmailAttachment = { filename: string; content: string };
 
 export async function sendResendEmail(
@@ -68,15 +67,12 @@ export async function sendResendEmail(
     const body = (await response.json()) as { message?: unknown };
     if (typeof body.message === "string" && body.message.trim()) message = body.message.trim();
   } catch {
-    // The status is enough when the body is not JSON.
   }
   return { ok: false, message };
 }
 
-/** One email of a batch: whom to, what, and any extra headers (List-Unsubscribe). */
 export type BatchEmail = EmailContent & { to: string; headers?: Record<string, string> };
 
-/** Sends up to 100 emails in one request to Resend; all or none are taken. */
 export async function sendResendBatch(config: ResendConfig, emails: BatchEmail[], fetchImpl: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; message: string }> {
   let response: Response;
   try {

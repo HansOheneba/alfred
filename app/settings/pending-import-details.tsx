@@ -26,7 +26,6 @@ export function pendingDomainReason(domain: PendingImportDomain): string {
   return reminderPreferences(domain.dataset) ? "These reminder choices don’t have a matching feature in Alfred yet. They stay saved, and no reminders have been turned on." : plainImportMessage(domain.reason);
 }
 
-/** Resolve only own properties, starting with the longest actual dataset name. */
 export function pendingDomainValue(datasets: Record<string, unknown>, path: string | string[]): { found: boolean; value?: unknown } {
   if (Array.isArray(path)) {
     let value: unknown = datasets;
@@ -67,7 +66,6 @@ function rows(value: unknown): [string, unknown][] {
   return Array.isArray(value) ? value.map((item, index) => [String(index + 1), item]) : object(value) ? Object.entries(value) : [["value", value]];
 }
 
-/** Explicit readable descriptions of source meanings; these never activate a destination feature. */
 export function describePendingRecords(dataset: string, value: unknown, detail: Pick<PendingImportDetail, "datasets" | "manifest" | "item">): { kind: string; total: number; records: PendingReadableRecord[] } {
   const currency = typeof detail.manifest.currency === "string" ? detail.manifest.currency : "";
   if (isPortfolioWrapper(dataset)) {
@@ -153,7 +151,6 @@ export function describePendingRecords(dataset: string, value: unknown, detail: 
   return { kind: isThirdParty ? "Shared-money payments" : isPlan ? "Income and spending plans" : isRule ? "Categorisation rules" : "Saved details", total: values.length, records };
 }
 
-/** Verification helper; product screens expose complete data through the ZIP download. */
 export function PendingRawJson({ value }: { value: unknown }) {
   return <pre tabIndex={0} className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-bg p-3 font-mono text-xs leading-5 text-ink" aria-label="Exact saved JSON">{JSON.stringify(value, null, 2) ?? "null"}</pre>;
 }

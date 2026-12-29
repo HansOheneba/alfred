@@ -2,31 +2,24 @@ import { isDataSource, type DataSource } from "@/lib/backoffice/source";
 import { AUDIENCES, CHANNELS, type Audience, type Channel } from "@/lib/backoffice/audience";
 import { STATUS_LABEL, type FeedbackStatus } from "@/lib/backoffice/feedback";
 
-/** Who on the team did what, one row per change. */
 export type TeamLogKind =
   | "let_in" | "took_back" | "sent_again" | "feedback_status" | "feedback_note" | "changed_limit"
   | "let_in_many" | "declined" | "declined_many" | "invited" | "feedback_emailed" | "reminded" | "deleted_account" | "announced";
 
-/** What a team action writes to the log. */
 export type TeamLogWrite =
   | { kind: "let_in"; email: string; emailed: boolean }
   | { kind: "sent_again"; email: string; emailed: boolean }
-  /** Reminded that their account is ready. */
   | { kind: "reminded"; email: string; emailed: boolean }
   | { kind: "took_back"; email: string }
   | { kind: "deleted_account"; email: string }
   | { kind: "feedback_status"; preview: string; status: FeedbackStatus }
   | { kind: "feedback_note"; preview: string }
   | { kind: "changed_limit"; usd: number }
-  /** Everyone waiting let in at once; unsent are the ones whose invite email didn't go. */
   | { kind: "let_in_many"; emails: string[]; unsent: string[] }
   | { kind: "declined"; email: string; emailed: boolean }
   | { kind: "declined_many"; emails: string[]; unsent: string[] }
-  /** Invited from Settings. */
   | { kind: "invited"; email: string; emailed: boolean }
-  /** The person who sent the feedback was emailed that it was seen or fixed. */
   | { kind: "feedback_emailed"; name: string; status: "seen" | "done" }
-  /** An announcement sent from the back office; emails are the people chosen, delivered the devices the push service took. */
   | { kind: "announced"; post?: "announcement" | "whats_new"; title: string; audience: Audience; channel: Channel; emails: string[]; delivered: number; emailed: number };
 
 const ANNOUNCED_TO: Record<Exclude<Audience, "person">, string> = { everyone: "everyone", iphone: "iPhones", android: "Android phones" };
@@ -37,7 +30,6 @@ export type TeamLogRow = { id: string; actor_id: string; actor_name: string | nu
 
 const people = (count: number) => (count === 1 ? "1 person" : `${count.toLocaleString("en-GB")} people`);
 
-/** The sentence after the person's name, for each kind of change. */
 export const SENTENCE: { [K in TeamLogKind]: (entry: Extract<TeamLogWrite, { kind: K }>) => string } = {
   let_in: (entry) => `let in ${entry.email}`,
   took_back: (entry) => `took back the invite for ${entry.email}`,
@@ -67,13 +59,11 @@ export function formatLimit(usd: number): string {
   return Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
 }
 
-/** The row to write, with which database the change was made on. */
 export function storedLog(write: TeamLogWrite, source: DataSource = "live"): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
   const line = storedLine(write);
   return { ...line, detail: { ...line.detail, source } };
 }
 
-/** How a write is stored: the subject is the email, the feedback's start or the person; the rest goes in detail. */
 function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; detail: Record<string, unknown> } {
   switch (write.kind) {
     case "let_in":
@@ -103,7 +93,6 @@ function storedLine(write: TeamLogWrite): { kind: TeamLogKind; subject: string; 
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
-/** Reads a stored row back; a row this version doesn't understand is left out rather than shown wrong. */
 export function logEntry(row: TeamLogRow): TeamLogEntry | null {
   const detail = row.detail ?? {};
   const base = {
@@ -142,7 +131,6 @@ export function logEntry(row: TeamLogRow): TeamLogEntry | null {
   }
 }
 
-/** The start of a piece of feedback, short enough to name it in a sentence. */
 export function feedbackPreview(body: string, max = 40): string {
   const flat = body.replace(/\s+/g, " ").trim();
   if (flat.length <= max) return flat.replace(/[.!?]+$/, "");

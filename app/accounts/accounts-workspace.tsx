@@ -52,7 +52,6 @@ export function AccountsWorkspace({ state, dispatch, mode, availability = "ready
   const activityScope = tab === "accounts" ? "activity" : tab;
   const query = useSyncExternalStore(subscribeTab, browserSearch, () => "");
   const incomingFilters = useMemo(() => ({ ...emptyActivityFilters, ...parseActivityHandoff(query) }), [query]);
-  // Internal tab/payment navigation must not discard the user's applied filters.
   const filterQuery = JSON.stringify(incomingFilters);
   useEffect(() => {
     const restoreTab = () => setChosenTab(null);
@@ -246,9 +245,7 @@ export function AccountsWorkspace({ state, dispatch, mode, availability = "ready
 }
 
 export function movementStatusLabel(status: CashMovement["status"]): string { return ({ confirmed: "Confirmed", review: "Needs review", hold: "On hold", transfer: "Own-account transfer", duplicate: "Duplicate", excluded: "Excluded" })[status]; }
-/** Taken out of spending and income: still listed, but drawn as set aside so it doesn't read as counted. */
 export function movementCounted(status: CashMovement["status"]): boolean { return status !== "excluded" && status !== "duplicate"; }
-/** The status as a row shows it, saying plainly when a payment isn't counted. */
 function rowStatusLabel(status: CashMovement["status"]): string { return movementCounted(status) ? movementStatusLabel(status) : `${movementStatusLabel(status)} · not counted`; }
 export function movementDirectionLabel(direction: CashMovement["direction"]): string { return direction === "in" ? "Money in" : direction === "out" ? "Money out" : "Internal movement"; }
 
@@ -298,8 +295,6 @@ export function Modal({ title, children, close, busy = false }: { title: string;
     const target = modal?.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=hidden]),[role="combobox"],textarea,button') ?? modal; target?.focus();
     return () => {
       document.body.style.overflow = overflow;
-      // React may autofocus a field before this effect, especially for a deep link.
-      // Never restore focus to the dialog that is being removed or to the page body.
       if (previous?.isConnected && previous !== document.body && !modal?.contains(previous) && !previous.matches(":disabled")) {
         previous.focus({ preventScroll: true });
         return;

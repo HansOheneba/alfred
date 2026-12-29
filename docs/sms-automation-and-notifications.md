@@ -11,6 +11,41 @@ Bank and mobile-money texts arrive from the iPhone Shortcut. The Mac collector
 `collector_event_receipts` and `collector_health` tables and their functions.
 Old `bank_messages` rows with `channel = 'mac'` are kept as they are.
 
+## Logged first, category after
+
+A payment text from the iPhone automation is logged the moment it arrives, with
+its amount, direction, date, payee and account. It counts in money out or money
+in at once and shows in Activity. Chat then says "Logged ... What was it for?".
+
+- Until it's answered, the entry's category is `Money out` or `Money in`
+  (`AUTOMATIC_CATEGORY` in `lib/finance/categories.ts`). Both names are kept for
+  this: nobody can make a category or a budget with them. Rows in the overview
+  and transactions responses also carry `uncategorized: true`. The field is
+  absent on every other row, including ones in the category `Other`.
+- The text (`bank_messages`) keeps the status `needs_label` and points at the
+  entry. Every answer changes that one entry in place. Between my accounts, money
+  lent and money handled for someone else take it out of the totals. Changing the
+  answer, or undo, brings the same entry back.
+- Changing the category, removing the entry or putting it back anywhere else
+  moves the text with it, through the `text_follows_payment` trigger. Apply that
+  migration before deploying this code.
+- If the person also types the same payment in by hand, the text joins that entry
+  at the next dispatcher minute or when Chat opens, so it counts once.
+- At the person's midnight Alfred stops asking about the day's texts. A payee
+  rule saved since then still files the entry; otherwise it stays as it is.
+- Not logged on arrival: card holds, because the money may never leave; a debit
+  that looks like an earlier hold going through, because it would count twice;
+  and payments read from a photo.
+- Texts that were waiting before this change have no entry until answered. They
+  are not backfilled.
+
+Card actions: `POST /api/bank/reason/always` `{ bankMessageId, on }` saves or
+deletes the payee's rule for the payment's current category, and
+`POST /api/bank/reason/restore` `{ bankMessageId }` puts a removed payment back.
+Chat history shows them as `always: { payee, on }` and `canPutBack: true`.
+`GET /api/bank/reason` also returns `bankMessageId`, `always` and
+`source: { label, text }`, the stored text with long numbers masked.
+
 ## What is implemented
 
 - Streaming SMS request-size enforcement independent of `Content-Length`, strict
@@ -26,7 +61,7 @@ Old `bank_messages` rows with `channel = 'mac'` are kept as they are.
   incoming or outgoing alert is described as an alert, not independently verified settlement.
   Recognizing a provider alone never establishes purpose. Alfred acknowledges a
   meaningful saved classification on the owner's active principal record, and
-  asks “What was this for?” when the alert still needs a label. Existing saved
+  asks “What was it for?” when the alert still needs a category. Existing saved
   `Other`/`Misc` rules continue filing across all channels, even with automation
   off. A generic classification is not claimed to explain the purpose.
   An existing settled record with an unclear purpose directs correction through
@@ -220,3 +255,15 @@ Forwarding sends selected text/sender/time to the fixed Alfred ingestion URL.
 Alfred stores recognized alerts and may update fees, income/expenses and other
 financial records under its existing rules. Unfamiliar eligible alerts may use
 configured Claude (Anthropic) parsing.
+
+## Rolling back "logged on arrival"
+
+Since migration `20261229100000`, a payment text is recorded as soon as it
+arrives, while its message stays `needs_label`. Older code would add a second
+entry when someone answers one of those. Before putting older code back, close
+them first:
+
+```sql
+update public.bank_messages set status = 'recorded'
+  where status = 'needs_label' and transaction_id is not null and kind = 'payment';
+```

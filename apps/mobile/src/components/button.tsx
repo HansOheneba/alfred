@@ -7,13 +7,13 @@ type Props = {
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
-  kind?: 'primary' | 'secondary' | 'plain' | 'danger';
+  kind?: 'primary' | 'secondary' | 'plain' | 'danger' | 'remove';
   compact?: boolean;
 };
 
 export function Button({ title, onPress, busy = false, disabled = false, kind = 'primary', compact = false }: Props) {
   const palette = usePalette();
-  const color = { primary: palette.accentInk, secondary: palette.ink, plain: palette.accent, danger: '#d92d20' }[kind];
+  const color = { primary: palette.accentInk, secondary: palette.ink, plain: palette.accent, danger: palette.onDanger, remove: palette.danger }[kind];
   const inactive = disabled || busy;
   return (
     <Pressable
@@ -24,7 +24,8 @@ export function Button({ title, onPress, busy = false, disabled = false, kind = 
       style={({ pressed }) => [
         styles.base,
         kind === 'primary' && { backgroundColor: palette.accent },
-        kind === 'secondary' && [styles.outlined, { backgroundColor: palette.surface, borderColor: palette.lineStrong }],
+        kind === 'danger' && { backgroundColor: palette.danger },
+        kind === 'secondary' && { backgroundColor: palette.surface2 },
         compact && styles.compact,
         { opacity: disabled ? 0.45 : pressed ? 0.7 : 1 },
       ]}>
@@ -34,9 +35,8 @@ export function Button({ title, onPress, busy = false, disabled = false, kind = 
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  outlined: { borderWidth: 1 },
-  compact: { minHeight: 44, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  base: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  compact: { minHeight: 44, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8 },
   label: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   compactLabel: { fontSize: 15 },
 });

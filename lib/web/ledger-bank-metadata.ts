@@ -4,8 +4,6 @@ import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 import type { LedgerBank } from "./ledger";
 
-// These independent ancillary reads share one statement snapshot and one pool
-// checkout. Select forwarding timestamps only; never transfer token credentials.
 export const LEDGER_BANK_METADATA_SQL = `select
   (select to_jsonb(token_row) from (
     select last_used_at,last_empty_at from public.ingest_tokens where owner_id=$1::uuid
@@ -23,7 +21,6 @@ type BankMetadataRow = {
   balances: { source: BankSource; balance: string; occurred_at: string }[];
 };
 
-/** Fresh display metadata only. Accounting sources retain their own coherent read boundary. */
 export async function loadLedgerBankMetadata(settings: SupabaseSettings, ownerId: string): Promise<Omit<LedgerBank, "needsLabel">> {
   const [row] = await query<BankMetadataRow>(settings, LEDGER_BANK_METADATA_SQL, [ownerId]);
   if (!row) throw new Error("Bank connection details could not be loaded.");

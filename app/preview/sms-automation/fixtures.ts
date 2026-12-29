@@ -1,4 +1,3 @@
-// Server-side fictional examples. This file never opens a database or sends an update.
 import { incomingPaymentMention, paymentActivityMention, type MentionCandidate } from "@/lib/bank/notices";
 import { automationPreviewAllowed } from "@/lib/preview/access";
 

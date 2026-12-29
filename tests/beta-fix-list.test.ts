@@ -59,7 +59,6 @@ describe("the Tell Alfred button", () => {
     expect(TELL_ALFRED).toBe("/chat?focus=1&from=home");
     expect(ADD_FROM_ACTIVITY).toBe("/chat?focus=1&from=activity");
     expect(tellAlfred("budgets")).toBe("/chat?focus=1&from=budgets");
-    // Chat shows "Fill it in myself" and the way back whenever it was opened from one of them.
     expect(backFrom("home")).toEqual({ href: "/dashboard", label: "Back to Dashboard" });
     expect(backFrom("activity")).toEqual({ href: "/activity", label: "Back to Activity" });
     expect(backFrom("budgets")).toEqual({ href: "/budgets", label: "Back to Budgets" });
@@ -85,7 +84,6 @@ describe("a save made by hand", () => {
     const box = storage();
     rememberSaved(box, lunch, 1_000);
     expect(takeSaved(box, 30_000)).toMatchObject(lunch);
-    // Read once: a reload doesn't say it again.
     expect(takeSaved(box, 31_000)).toBeNull();
     rememberSaved(box, lunch, 1_000);
     expect(takeSaved(box, 1_000 + 2 * 60_000 + 1)).toBeNull();
@@ -100,7 +98,6 @@ describe("Activity with very large amounts", () => {
       currency: "GHS", today: "2026-12-01", month: { income: 200_000, spent: 500_000_025_500 },
       firstPage: { rows: [row], total: 1, nextCursor: null, version: "v", queryKey: "k", categories: ["Food"], methods: ["Cash"] },
     }));
-    // The phone's two tiles are narrow: the big one is shortened, the ordinary one is written in full.
     expect(markup).toContain('<b class="out">−GHS 5B</b>');
     expect(markup).toContain('<b class="in">+GHS 2,000</b>');
     expect(markup).not.toContain('<b class="out">−GHS 5,000,000,255</b>');
@@ -113,7 +110,6 @@ describe("Activity search", () => {
     expect(readSearchPayment("bolt", "GHS")).toBeNull();
     expect(readSearchPayment("", "GHS")).toBeNull();
     expect(readSearchPayment(`50 on ${"x".repeat(60)}`, "GHS")).toBeNull();
-    // The only calls search can make are for matching payments, and saving or undoing one on a tap.
     expect(Object.keys(liveSearchApi).sort()).toEqual(["log", "page", "undo"]);
   });
 });

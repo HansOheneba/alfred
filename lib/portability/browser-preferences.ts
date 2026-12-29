@@ -42,7 +42,6 @@ export function planBrowserPreferences(current: BrowserPreferences, incoming: Br
   };
 }
 
-/** These are presentation values, never arbitrary cookies or browser storage. */
 export function browserPreferencesFromExportQuery(url: URL, home: BrowserPreferences["home"]): BrowserPreferences | undefined {
   const appearance = url.searchParams.getAll("appearance"), privacy = url.searchParams.getAll("privacy");
   if (!appearance.length && !privacy.length) return undefined;

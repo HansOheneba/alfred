@@ -8,7 +8,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 const headers = { "Cache-Control": "no-store" };
 const switchBody = z.object({ on: z.boolean() }).strict();
 
-/** Whether test mode is on, and the latest texts it received ("Test received"). */
 export async function GET(): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
@@ -25,7 +24,6 @@ export async function GET(): Promise<Response> {
   }
 }
 
-/** Turns test mode on or off for the person's forwarding key. */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();

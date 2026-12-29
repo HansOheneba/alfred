@@ -1,6 +1,3 @@
-/* The closed-beta website (/beta). Sizes follow the Figma "Website" page:
-   desktop at 1440 (120px sides, 1200 content), mobile at 390 (16px sides).
-   Every colour comes from theme.css, so dark mode follows the app's setting. */
 
 .beta {
   --beta-side: 120px;
@@ -23,7 +20,6 @@
   padding-inline: var(--beta-side);
 }
 
-/* Type */
 .beta-h2 {
   font-size: 56px;
   line-height: 56px;
@@ -44,7 +40,6 @@
   letter-spacing: -0.025em;
 }
 
-/* Buttons and logo */
 .beta-button {
   display: inline-flex;
   align-items: center;
@@ -66,7 +61,6 @@
 .beta-button:hover { background: var(--accent-strong); }
 .beta-button:active { transform: scale(0.97); }
 .beta-button:disabled { opacity: 0.7; cursor: default; }
-/* Open Alfred, in place of the email field for someone signed in. */
 .beta-member { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; max-width: 480px; }
 .beta-member-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
 .beta-button-large { height: 52px; padding: 0 28px; font-size: 16px; }
@@ -85,7 +79,6 @@
   letter-spacing: -0.02em;
 }
 
-/* Nav */
 .beta-nav {
   display: flex;
   align-items: center;
@@ -93,7 +86,6 @@
   padding-block: 24px;
 }
 
-/* Hero */
 .beta-hero {
   display: grid;
   grid-template-columns: minmax(0, 560px) minmax(0, 600px);
@@ -115,7 +107,6 @@
 }
 .beta-hero-title span { display: block; color: var(--accent); }
 
-/* Hero chat: the animation that plays the Figma keyframes */
 .beta-hero-chat {
   position: relative;
   display: flex;
@@ -189,7 +180,6 @@
   color: var(--accent-ink);
 }
 
-/* Chat bubbles, as in the app */
 .beta-you { display: flex; justify-content: flex-end; }
 .beta-alfred { display: flex; align-items: flex-end; gap: 8px; }
 .beta-alfred-avatar { width: 28px; height: 28px; }
@@ -214,7 +204,6 @@
 .beta-hero-chat .beta-bubble { max-width: 380px; }
 .beta-hero-chat .beta-alfred-avatar { width: 36px; height: 36px; }
 
-/* Category badge and payment row */
 .beta-badge {
   display: inline-grid;
   place-items: center;
@@ -241,7 +230,6 @@
 }
 .beta-card.is-quiet { background: var(--surface-2); }
 
-/* Where it went */
 .beta-month {
   --month-text: 12px;
   display: flex;
@@ -260,10 +248,8 @@
 .beta-month-legend li > :nth-child(2) { flex: 1; }
 .beta-month-dot { width: 8px; height: 8px; border-radius: 50%; }
 
-/* Sections */
 .beta-section { padding-top: 140px; }
 
-/* Your money, wherever you are */
 .beta-currency { padding-top: 120px; }
 .beta-currency-head {
   display: grid;
@@ -309,7 +295,6 @@
 .beta-city-amount { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.017em; }
 .beta-city-meta { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 510; color: var(--muted); }
 
-/* How it works */
 .beta-how .beta-h2 { margin-bottom: 64px; }
 .beta-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
 .beta-steps > li { display: flex; flex-direction: column; gap: 16px; }
@@ -325,7 +310,6 @@
 }
 .beta-step-visual .beta-you { justify-content: center; }
 
-/* Features bento */
 .beta-features .beta-h2 { margin-bottom: 64px; }
 .beta-bento { display: grid; grid-template-columns: 636fr 540fr; gap: 24px; }
 .beta-bento-side { display: grid; grid-template-rows: auto auto; gap: 24px; }
@@ -411,7 +395,6 @@
   font-weight: 590;
 }
 
-/* Trust */
 .beta-trust { padding-top: 140px; }
 .beta-trust-panel {
   display: flex;
@@ -434,7 +417,6 @@
   background: var(--surface);
 }
 
-/* FAQ */
 .beta-faq {
   display: grid;
   grid-template-columns: 1fr 776px;
@@ -459,7 +441,6 @@
 .beta-faq-list details[open] .beta-faq-chevron { transform: rotate(180deg); }
 .beta-faq-list details p { margin-top: 12px; max-width: 680px; font-size: 16px; line-height: 24px; color: var(--muted); }
 
-/* Footer */
 .beta-footer { padding-top: 140px; padding-bottom: 40px; }
 .beta-band {
   display: flex;
@@ -483,7 +464,6 @@
 .beta-bottom-links { display: flex; gap: 24px; font-size: 14px; font-weight: 510; color: var(--muted); }
 .beta-bottom-links a:hover { color: var(--ink); }
 
-/* Waitlist form */
 .beta-form { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px; }
 .beta-field { display: flex; align-items: center; gap: 8px; }
 .beta-field input {
@@ -527,7 +507,6 @@
 .beta-done-text strong { font-size: 16px; line-height: 24px; font-weight: 590; color: var(--ink); }
 .beta-done-text b { font-weight: 510; color: var(--ink); overflow-wrap: anywhere; }
 
-/* Tablet */
 @media (max-width: 1180px) {
   .beta { --beta-side: 40px; }
   .beta-hero { grid-template-columns: 1fr; }
@@ -538,7 +517,6 @@
   .beta-band { padding: 64px 48px 0; }
 }
 
-/* Phone (Figma mobile frame, 390 wide) */
 @media (max-width: 760px) {
   .beta { --beta-side: 16px; }
   .beta-h2 { font-size: 40px; line-height: 44px; }
@@ -600,7 +578,6 @@
   .beta-hero-thread.is-playing > .beta-beat, .beta-done { animation: none; }
 }
 
-/* Privacy and Terms: one readable column in the site's type */
 .beta-legal { padding-block: 56px 32px; }
 .beta-legal article { max-width: 720px; }
 .beta-legal-updated { margin-top: 16px; font-size: 14px; line-height: 20px; color: var(--faint); }
@@ -619,5 +596,4 @@
 }
 .beta-legal + .beta-footer { padding-top: 40px; }
 
-/* The page a join lands on when the form posted itself. */
 .beta-joined { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 48px 0 96px; }

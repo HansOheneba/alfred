@@ -33,7 +33,6 @@ const ownerFrom = (row: OwnerRow, senders: CheckinSenders): CheckinOwner => ({
   name: row.preferred_name.trim(),
   timezone: row.timezone,
   slots: [
-    // A time saved outside its part of the day (an old 8:30 afternoon) goes out at the nearest time inside it.
     { slot: "morning", enabled: row.morning_enabled, minute: fitMinute("morning", row.morning_minute) },
     { slot: "commute", enabled: row.commute_enabled, minute: fitMinute("commute", row.commute_minute) },
     { slot: "evening", enabled: row.evening_enabled, minute: fitMinute("evening", row.evening_minute) },
@@ -53,10 +52,6 @@ const OWNER_SQL = `
   left join public.telegram_accounts t on t.owner_id = p.id
   where (r.morning_enabled or r.commute_enabled or r.evening_enabled)`;
 
-/**
- * Whether a check-in is answered. Only what happens after its time counts:
- * they said there was nothing to log, logged something, or wrote to Alfred.
- */
 export async function checkinAnswered(settings: SupabaseSettings, input: { ownerId: string; localDate: string; slot: ReminderKind; slotMinute: number; timezone: string }): Promise<boolean> {
   const rows = await query<{ answered: boolean }>(
     settings,
@@ -91,7 +86,6 @@ export async function sendPush(settings: SupabaseSettings, ownerId: string, text
   const send = push.send ?? sendCheckinPush;
   const results = await Promise.allSettled(subscriptions.map(async (item) => {
     const response = await send(item.subscription, push.config, text, undefined, title, open, extras);
-    // The device unsubscribed; stop sending to it.
     if (response.status === 404 || response.status === 410) {
       await query(settings, "delete from public.push_subscriptions where owner_id = $1::uuid and id = $2::uuid", [ownerId, item.id]);
     }
@@ -102,12 +96,6 @@ export async function sendPush(settings: SupabaseSettings, ownerId: string, text
 
 type CheckinMessage = { title: string; text: string; telegram: string; open: boolean; extras?: CheckinExtras };
 
-/**
- * What this check-in says, or null when it shouldn't go out. Days 1–2 of quiet
- * are as always: a tap opens the full-screen check-in. From day 3 the comeback
- * ladder takes over: one push at their latest check-in outside quiet hours,
- * and none at all once it has gone quiet after day 14.
- */
 async function checkinMessage(settings: SupabaseSettings, owner: CheckinOwner, currency: string, due: DueCheckin): Promise<CheckinMessage | null> {
   const { ladder } = await ladderToday(settings, owner.ownerId, owner.timezone, due.localDate);
   if (ladder.kind === "normal") {
@@ -116,7 +104,6 @@ async function checkinMessage(settings: SupabaseSettings, owner: CheckinOwner, c
   }
   if (ladder.kind === "quiet") return null;
   if (ladderSlot(owner.slots)?.slot !== due.slot) return null;
-  // Sunday's letter can be the day's one push; a plain check-in doesn't follow it.
   if (ladder.step === "plain" && await letterPushedOn(settings, owner.ownerId, due.localDate)) return null;
   const usual = ladder.step === "usual" ? await spendOn(settings, owner.ownerId, usualSpendDate(due.localDate)) : null;
   const push = ladderPush(ladder.step, { today: due.localDate, slot: due.slot, name: owner.name, ownCurrency: currency, usual });
@@ -135,10 +122,6 @@ async function letterPushedOn(settings: SupabaseSettings, ownerId: string, local
   return Boolean(rows[0]?.sent);
 }
 
-/**
- * Sends every check-in that's due now. Safe to run as often as every
- * minute and from more than one scheduler: each send is claimed first.
- */
 export async function deliverCheckins(input: { settings: SupabaseSettings; now: Date; senders: CheckinSenders; deadlineAt?: number }): Promise<{ sent: number }> {
   const { settings, now, senders } = input;
   const rows = await query<OwnerRow>(settings, OWNER_SQL, [now.toISOString()]);
@@ -163,7 +146,6 @@ export async function deliverCheckins(input: { settings: SupabaseSettings; now: 
           logError(`checkin_${channel}`, error);
         }
         if (delivered) sent += 1;
-        // Free the claim so the next run in this check-in's window tries again.
         else await query(settings, "delete from public.checkin_sends where id = $1::uuid", [claimed]);
       }
     } catch (error) {
@@ -178,10 +160,6 @@ export type PendingCheckin = {
   stats: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
 };
 
-/**
- * The check-in someone hasn't answered yet today, for the app to show when it
- * opens. Only a check-in that has actually gone out counts.
- */
 export async function pendingCheckin(settings: SupabaseSettings, ownerId: string, now: Date): Promise<PendingCheckin | null> {
   const rows = await query<OwnerRow>(settings, `${OWNER_SQL} and p.id = $2::uuid`, [now.toISOString(), ownerId]);
   const row = rows[0];
@@ -215,14 +193,9 @@ async function ownerToday(settings: SupabaseSettings, ownerId: string, now: Date
   return { owner: ownerFrom(row, { telegram: null, push: null }), date, minute };
 }
 
-/** Check-ins still to come today, earliest first. */
 const laterToday = (owner: CheckinOwner, minute: number): ReminderKind[] =>
   owner.slots.filter((slot) => slot.enabled && slot.minute > minute).sort((a, b) => a.minute - b.minute).map((slot) => slot.slot);
 
-/**
- * "Nothing to log": answers the latest check-in that's due. Later check-ins
- * today still come; they're returned so Alfred can ask about them.
- */
 export async function nothingToLog(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; slot: ReminderKind | null; later: ReminderKind[] }> {
   const { owner, date, minute } = await ownerToday(settings, ownerId, now);
   const later = laterToday(owner, minute);
@@ -238,10 +211,6 @@ export async function nothingToLog(settings: SupabaseSettings, ownerId: string, 
   return { date, slot: latest.slot, later };
 }
 
-/**
- * "No, skip today": the rest of today's check-ins count as answered, so none
- * of them go out. Tomorrow's come as usual. Returns the ones skipped.
- */
 export async function skipRestOfToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; later: ReminderKind[] }> {
   const { owner, date, minute } = await ownerToday(settings, ownerId, now);
   const later = laterToday(owner, minute);
@@ -257,13 +226,11 @@ export async function skipRestOfToday(settings: SupabaseSettings, ownerId: strin
   return { date, later };
 }
 
-/** Today's check-ins still to come, for "Yes, keep them". */
 export async function checkinsLaterToday(settings: SupabaseSettings, ownerId: string, now: Date): Promise<{ date: string; later: ReminderKind[] }> {
   const { owner, date, minute } = await ownerToday(settings, ownerId, now);
   return { date, later: laterToday(owner, minute) };
 }
 
-/** For tests: how a saved row becomes the times Alfred sends at. */
 export function checkinOwnerForTest(minutes: { morning_minute: number; commute_minute: number; evening_minute: number }): CheckinOwner {
   return ownerFrom({ owner_id: "x", preferred_name: "", timezone: "Africa/Accra", currency: "GHS", morning_enabled: true, commute_enabled: true, evening_enabled: true, chat_id: null, has_push: false, ...minutes } as OwnerRow, {});
 }

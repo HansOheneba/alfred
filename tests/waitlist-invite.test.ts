@@ -133,7 +133,6 @@ describe("who may sign up", () => {
   it("gets past the invite check for someone invited from the waitlist", async () => {
     mocks.query.mockResolvedValueOnce([{ "?column?": 1 }]);
     const response = await signUp("ama@example.com");
-    // Past the invite check; sign-in itself isn't configured in this test.
     expect(response.status).not.toBe(403);
   });
 

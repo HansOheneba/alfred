@@ -1,14 +1,11 @@
-// Renders a video page frame by frame and encodes MP4 + poster.
-// Usage: NODE_PATH=<dir>/node_modules node render.cjs [light|dark] [fps] [--page=ios27|automation-tab]
 const { chromium } = require('playwright-core');
 const { spawn, execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-// Each page: its source and its folder under public/guides/automated-logging/.
 const PAGES = {
-  ios27: { html: 'index.html', dir: 'ios27' },               // iOS 27: the trigger is added inside the shortcut editor
-  'automation-tab': { html: 'automation-tab.html', dir: 'automation-tab' },   // iOS 17 to 26: the Automation tab
+  ios27: { html: 'index.html', dir: 'ios27' },
+  'automation-tab': { html: 'automation-tab.html', dir: 'automation-tab' },
 };
 const flags = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => a.slice(2).split('=')));
 const [themeArg, fpsArg] = process.argv.slice(2).filter(a => !a.startsWith('--'));
@@ -42,7 +39,6 @@ const base = path.join(OUT, `turn-on-the-automation-${theme}`);
   }
   ff.stdin.end();
   await new Promise(r => ff.on('close', r));
-  // Poster: early frame with the caption and finger on screen.
   await page.evaluate(t => window.render(t), 1.0);
   await page.screenshot({ path: base + '.png', type: 'png' });
   execFileSync(FFMPEG, ['-loglevel', 'error', '-y', '-i', base + '.png', '-q:v', '3', base + '.jpg']);

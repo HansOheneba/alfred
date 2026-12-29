@@ -103,13 +103,12 @@ describe("raw source access versus financial reporting integration", () => {
       }],
     };
     mocks.loadAccountingState.mockResolvedValue({ availability: "ready", state, rawTransactions: raw });
-    // query is mocked; no configuration, network connection or password is used.
     const store = createSupabaseFinanceStore({} as SupabaseSettings);
     expect(await store.listTransactions(OWNER)).toEqual([stale]);
     expect(mocks.loadAccountingState).not.toHaveBeenCalled();
     const report = await readReportingTransactions(store, OWNER);
     expect(mocks.loadAccountingState).toHaveBeenCalledWith({}, OWNER);
-    expect(mocks.query).toHaveBeenCalledTimes(1); // Only the explicit raw read above; reporting does not prefetch it.
+    expect(mocks.query).toHaveBeenCalledTimes(1);
     expect(report).toHaveLength(1);
     expect(report[0]).toMatchObject({ transactionId: "accounting:transaction:fresh-original", amount: "60.00", type: "expense" });
     expect(report.some((row) => row.transactionId === "stale-original" || row.transactionId === "fresh-refund")).toBe(false);

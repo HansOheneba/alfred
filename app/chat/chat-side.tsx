@@ -4,7 +4,6 @@ import { money } from "@/app/components/money-format";
 import { ChatSideSkeleton } from "@/app/components/tab-skeletons";
 import type { ChatContext } from "@/lib/web/chat-context";
 
-/** Budgets close to or past their limit, fullest first, as the web side column's "Worth a look". */
 export function worthALook(context: ChatContext): { title: string; detail: string }[] {
   const end = new Date(`${context.month.end}T00:00:00Z`).getTime();
   const today = new Date(`${context.today}T00:00:00Z`).getTime();
@@ -19,11 +18,9 @@ export function worthALook(context: ChatContext): { title: string; detail: strin
       : { title: `${budget.category} is at ${Math.floor(budget.spentMinor / budget.budgetMinor * 100)}% of your budget`, detail: left });
 }
 
-/** Web only, from "Web / Ask Alfred": the month so far and anything worth a look, beside the conversation. */
 export function ChatSide({ context }: { context: ChatContext | null }) {
   if (!context) return <ChatSideSkeleton />;
   const { incomeMinor, spentMinor, count } = context.month;
-  // Older cached contexts have no count; nothing in and nothing out means nothing logged.
   const empty = count === undefined ? incomeMinor === 0 && spentMinor === 0 : count === 0;
   const items = worthALook(context);
   return (

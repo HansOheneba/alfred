@@ -3,7 +3,6 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-/** Follow emitted runtime edges; type-only references to server record types are erased. */
 function clientRuntimeGraph(entry: string) {
   const visited = new Set<string>(), externals = new Set<string>();
   function walk(file: string) {

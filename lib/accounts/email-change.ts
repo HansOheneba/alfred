@@ -4,18 +4,12 @@ import type { SupabaseSettings } from "@/lib/config";
 import type { EmailContent } from "@/lib/email/resend";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * Changing the sign-in email takes two codes. The first goes to the current
- * inbox and proves the owner is asking, not someone holding a borrowed or
- * left-open session. Only then does the second code go to the new address.
- */
 
 export const CURRENT_CODE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CODE_TRIES = 5;
 
 const hashCode = (ownerId: string, code: string) => createHash("sha256").update(`${ownerId}:${code}`).digest("hex");
 
-/** Saves a fresh code for the current inbox, replacing any earlier request; returns the code to email. */
 export async function startEmailChange(settings: SupabaseSettings, ownerId: string, newEmail: string, now = Date.now()): Promise<string> {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await query(
@@ -32,7 +26,6 @@ export async function startEmailChange(settings: SupabaseSettings, ownerId: stri
 
 export type CurrentCodeCheck = "ok" | "wrong" | "expired";
 
-/** Checks the code from the current inbox for this new email. A right code is used up; too many wrong ones end the request. */
 export async function checkCurrentCode(settings: SupabaseSettings, ownerId: string, newEmail: string, code: string, now = Date.now()): Promise<CurrentCodeCheck> {
   const rows = await query<{ code_hash: string; attempts: number; expired: boolean }>(
     settings,
@@ -57,7 +50,6 @@ export async function checkCurrentCode(settings: SupabaseSettings, ownerId: stri
 
 const escape = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-/** Tells the current address that a change to another email was confirmed from it. */
 export function emailChangeNotice(newEmail: string): EmailContent {
   const line = `Your Alfred account is moving to ${newEmail}. If you didn’t ask for this, reply to this email and we’ll stop it.`;
   return {

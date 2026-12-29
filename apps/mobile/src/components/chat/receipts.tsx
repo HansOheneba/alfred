@@ -1,10 +1,10 @@
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import { voiceOverOn } from '@/lib/accessibility';
 import type { Chat } from '@/lib/chat-store';
 import { useLive } from '@/lib/live';
@@ -85,7 +85,7 @@ function UndoBar({ running, onEnd }: { running: boolean; onEnd: () => void }) {
 
 const styles = StyleSheet.create({
   lines: { maxWidth: '100%', gap: 6 },
-  line: { minWidth: 240, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10, borderRadius: 16 },
+  line: { minWidth: 240, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10 },
   raised: { boxShadow: '0 8px 24px -12px rgba(20, 14, 48, 0.22)' },
   mark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   settledMark: { opacity: 0.55 },

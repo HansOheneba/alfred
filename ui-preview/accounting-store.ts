@@ -42,6 +42,6 @@ export async function dispatchPreviewAccounting(action: AccountingAction): Promi
 }
 export function resetPreviewAccounting() {
   cachedState = previewAccountingFixture; cachedRaw = null;
-  try { window.localStorage.removeItem(KEY); } catch { /* Memory reset remains available. */ }
+  try { window.localStorage.removeItem(KEY); } catch {}
   window.dispatchEvent(new Event(EVENT));
 }

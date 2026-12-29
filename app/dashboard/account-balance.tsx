@@ -8,7 +8,6 @@ import { formatMinor } from "@/lib/finance/money";
 import type { Ledger } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 
-/** Uses the existing account snapshot total, never provider balances or income. */
 export function DashboardAccountBalance({ accounting, currency, timeZone = "Africa/Accra" }: { accounting?: Ledger["accounting"]; currency: string; timeZone?: string }) {
   const [accountsOpen, setAccountsOpen] = useState(false);
   const balances = accounting?.balances;

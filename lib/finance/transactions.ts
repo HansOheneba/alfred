@@ -7,10 +7,8 @@ import type { FinanceStore } from "@/lib/finance/store";
 import type { CategoryRecord, TransactionDraft, TransactionRecord } from "@/lib/finance/types";
 import { userFacingError } from "@/lib/telegram/messages";
 
-/** Names that say nothing about the payment, so the category stands in for them. */
 const VAGUE_DESCRIPTION = /^(?:paid|payment|income|money|expense|spent|spending|spend|got paid|received)$/i;
 
-/** "Gym in Fitness" saved in Fitness is just "Gym": the category isn't part of the name. */
 function withoutCategory(description: string, category: string, type: TransactionDraft["transactionType"], custom: readonly CategoryRecord[]): string {
   const stated = categoryPhrase(description, type, custom);
   return stated?.category === category ? stated.item.charAt(0).toUpperCase() + stated.item.slice(1) : description;
@@ -27,7 +25,6 @@ export function normalizeDrafts(
   const normalized: TransactionDraft[] = [];
   for (const draft of drafts) {
     const owned = custom.filter(item => item.userId === profile.profileId);
-    // A kind of spending that fits none of their categories gets its own; it's made when the payment is saved.
     const known = normalizeCategory(draft.category, draft.transaction_type, owned) ?? categoryInWords(draft.category, draft.transaction_type, owned);
     const otherKind = known ? undefined : owned.find((item) => item.type !== draft.transaction_type && item.name.toLowerCase() === draft.category.trim().toLowerCase());
     if (otherKind) return { ok: false, message: `${otherKind.name} is one of your ${otherKind.type === "income" ? "income" : "spending"} categories.` };
@@ -54,11 +51,6 @@ export function normalizeDrafts(
 
 type Rates = (target: string, sources: string[]) => Promise<Record<string, number> | null>;
 
-/**
- * Payments in another currency are kept in the person's own at today's rate,
- * with what was actually paid in the note, so they count on Home, Activity and
- * Budgets straight away. Null when today's rate can't be read.
- */
 export async function inOwnCurrency(drafts: TransactionDraft[], currency: string, rates: Rates): Promise<TransactionDraft[] | null> {
   const foreign = drafts.filter((draft) => draft.currency !== currency).map((draft) => draft.currency);
   if (!foreign.length) return drafts;
@@ -100,8 +92,6 @@ export async function writeTransactions(input: {
         succeeded.push(existing[0]);
         continue;
       }
-      // Built-in categories need no lookup; anything else is found or made first.
-      // A name with a known word in it ("MTN shares") goes under that word's category instead of becoming a new one.
       let category = normalizeCategory(draft.category, draft.transactionType);
       if (!category) {
         const custom = await readCategories(input.store, input.userId);
@@ -170,7 +160,6 @@ export function findCandidates(
       if (byDate !== 0) return byDate;
       return right.createdAt.localeCompare(left.createdAt);
     });
-  // "Undo" means the entry they added last, whatever its date or kind.
   if (query.undoLast) {
     const latest = [...sorted]
       .filter((item) => !query.type || item.type === query.type)

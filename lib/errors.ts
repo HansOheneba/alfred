@@ -24,10 +24,6 @@ export class SheetsError extends Error {
   }
 }
 
-/**
- * `account` means the model provider refused Alfred itself: out of credit (402)
- * or a rejected key (401/403). Retrying won't help until someone fixes billing.
- */
 export type AiErrorCode = "timeout" | "rate_limit" | "invalid" | "unavailable" | "account";
 
 export class AiError extends Error {
@@ -37,6 +33,13 @@ export class AiError extends Error {
     super(message);
     this.name = "AiError";
     this.code = code;
+  }
+}
+
+export class DailyLimitError extends Error {
+  constructor(readonly reached: "person" | "new-accounts" | "everyone") {
+    super("The daily limit on model turns was reached.");
+    this.name = "DailyLimitError";
   }
 }
 

@@ -4,7 +4,6 @@ export type GoalStatus = "active" | "completed" | "deleted";
 export type PendingStatus = "pending" | "processing" | "completed" | "cancelled" | "expired";
 export type ProcessedStatus = "processing" | "completed" | "failed" | "duplicate_skipped";
 
-/** A category belongs to one profile; the built-in categories remain available. */
 export type CategoryRecord = {
   categoryId: string;
   userId: string;
@@ -12,7 +11,6 @@ export type CategoryRecord = {
   type: TransactionType;
   createdAt: string;
   rowNumber: number;
-  /** Chosen when someone makes the category themselves; otherwise the look comes from the name. */
   icon?: string | null;
   tone?: string | null;
 };

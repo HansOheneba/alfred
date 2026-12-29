@@ -29,7 +29,6 @@ export type SignedInAccount =
   | { kind: "error"; message: string }
   | { kind: "ready"; userId: string; email: string; hasPassword: boolean; profile: UserProfile; settings: StudioSettings; googleFirstName?: string };
 
-/** The signed-in account. Someone who hasn't finished onboarding is sent there first. */
 export async function signedInAccount({ onboarding = false }: { onboarding?: boolean } = {}): Promise<SignedInAccount> {
   const user = await getAuthUser();
   if (!user) return { kind: "signed-out" };
@@ -39,7 +38,6 @@ export async function signedInAccount({ onboarding = false }: { onboarding?: boo
     const profile = await openOwnerProfile(settings.supabase, user);
     if (profile === "not_invited") return { kind: "error", message: NOT_INVITED };
     if (!profile) return { kind: "error", message: "Your profile is not ready yet." };
-    // Profiles from before onboarding existed carry no setup; they count as onboarded.
     if (!onboarding) needsOnboarding = profile.setup?.onboarded === false;
     if (!needsOnboarding) return { kind: "ready", userId: user.id, email: user.email ?? "", hasPassword: user.hasPassword === true, profile, settings, googleFirstName: user.googleFirstName };
   } catch (error) {
@@ -48,6 +46,5 @@ export async function signedInAccount({ onboarding = false }: { onboarding?: boo
       message: error instanceof Error ? error.message : "Alfred could not load your account.",
     };
   }
-  // Outside the try: redirect works by throwing.
   redirect("/onboarding");
 }

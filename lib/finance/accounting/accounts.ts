@@ -97,7 +97,6 @@ function appendSnapshot(state: AccountingState, snapshot: BalanceSnapshot): Acco
   return { ...state, snapshots: [...state.snapshots, { ...snapshot }] };
 }
 
-/** Validate structural invariants without deleting stale evidence, which must remain auditable. */
 export function validateAccountData(state: AccountingState): void {
   requireText(state.ownerId, "Owner ID");
   uniqueIds(state.accounts, "account");
@@ -112,8 +111,6 @@ export function validateAccountData(state: AccountingState): void {
     if (typeof account.includeInCash !== "boolean") throw new AccountingError("Account cash inclusion must be a boolean.");
     instant(account.createdAt, "Account creation time");
   }
-  // The uniqueness checks above run first, so lookups preserve both validation
-  // order and the exact referenced record without rescanning every history row.
   const accountsById=new Map(state.accounts.map((account) => [account.id,account]));
   const movementsById=new Map(state.movements.map((movement) => [movement.id,movement]));
   for (const movement of state.movements) {
@@ -165,7 +162,6 @@ export function validateAccountData(state: AccountingState): void {
   }
 }
 
-/** Actions change account metadata/classification only; raw source amounts and evidence stay intact. */
 export function applyAccountAction(state: AccountingState, action: AccountingAction, now: string): AccountingState {
   instant(now, "Action time");
   if (action.type === "create_account") {
@@ -176,7 +172,6 @@ export function applyAccountAction(state: AccountingState, action: AccountingAct
   }
   if (action.type === "update_account") {
     accountFor(state, action.accountId);
-    // Runtime callers cannot mutate stable identity or currency by adding extra keys.
     const changes = {
       ...(action.changes.label === undefined ? {} : { label: action.changes.label }),
       ...(action.changes.provider === undefined ? {} : { provider: action.changes.provider }),
@@ -203,7 +198,6 @@ export function applyAccountAction(state: AccountingState, action: AccountingAct
     return next;
   }
   if (action.type === "classify_movement" || action.type === "classify_movements") {
-    // Several at once is one change with one undo: a whole merchant group sorted in chat.
     const references = action.type === "classify_movement" ? [action.movement] : action.movements;
     if (references.length === 0 || references.length > 500 || new Set(references.map((reference) => reference.movementId)).size !== references.length) throw new AccountingError("Choose between 1 and 500 different movements.");
     const ids = new Set(references.map((reference) => {
@@ -253,8 +247,6 @@ export function applyAccountAction(state: AccountingState, action: AccountingAct
   if (action.type === "unpair_transfer") {
     const transfer = state.transfers.find((row) => row.id === action.transferId);
     if (!transfer) throw new AccountingError("Transfer was not found.", "not_found");
-    // Removing stale metadata is allowed. Changed evidence returns to its own
-    // ingestion status, never the confirmation attached to the old transfer.
     const references = new Map([transfer.outgoing, transfer.incoming].map((row) => [row.movementId, row]));
     return {
       ...state,
@@ -272,13 +264,8 @@ export function applyAccountAction(state: AccountingState, action: AccountingAct
 }
 
 export type AccountReconciliation = { status: "unavailable" | "incomplete" | "matched" | "mismatch"; expectedMinor: number | null; differenceMinor: number | null; reason: string };
-/**
- * `snapshot` is the balance to show: the latest reported one, moved by chat or manual
- * entries for this account logged since (`loggedSinceMinor`). `reported` is the bank's own figure.
- */
 export type AccountBalanceRow = { account: FinancialAccount; snapshot: BalanceSnapshot | null; reconciliation: AccountReconciliation; reported?: BalanceSnapshot | null; loggedSinceMinor?: number };
 
-/** Net of confirmed chat or manual entries for this account, logged after the report and not dated before it. */
 export function loggedSince(state: Pick<AccountingState, "movements">, account: Pick<FinancialAccount, "id" | "currency">, reported: Pick<BalanceSnapshot, "occurredAt">): number {
   const after = Date.parse(reported.occurredAt), day = reported.occurredAt.slice(0, 10);
   let net = 0;
@@ -342,7 +329,6 @@ function reconcile(state: AccountingState, account: FinancialAccount, snapshots:
     : { status: "mismatch", expectedMinor: expected, differenceMinor: difference, reason: "The latest reported balance differs from the prior snapshot plus recorded cash movements." };
 }
 
-/** Reported cash total, not income minus spending and not net worth. Missing snapshots stay unknown. */
 export function accountBalanceFacts(state: AccountingState): AccountBalanceRow[] {
   validateAccountData(state);
   const movementsById=new Map(state.movements.map((movement) => [movement.id,movement]));
@@ -354,7 +340,6 @@ export function accountBalanceFacts(state: AccountingState): AccountBalanceRow[]
     snapshotsByAccount.set(snapshot.accountId,rows);
   }
   const accounts = state.accounts.map((account) => {
-    // Stable sort preserves append order for multiple actual observations at the same instant.
     const snapshots = (snapshotsByAccount.get(account.id) ?? []).sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
     const reported = snapshots.at(-1) ?? null;
     const logged = reported ? loggedSince(state, account, reported) : 0;
@@ -364,7 +349,6 @@ export function accountBalanceFacts(state: AccountingState): AccountBalanceRow[]
   return accounts;
 }
 
-/** Reported cash total, retaining unknown balances and requested-currency precision checks. */
 export function accountBalances(state: AccountingState, requestedCurrency: string): { accounts: AccountBalanceRow[]; totalMinor: number | null; knownSubtotalMinor: number | null; count: number; missingCount: number; excludedCount: number } {
   currency(requestedCurrency);
   const accounts = accountBalanceFacts(state);

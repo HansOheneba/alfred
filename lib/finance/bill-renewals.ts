@@ -1,4 +1,3 @@
-/** Pure renewal detection shared by browser and server reporting. */
 import { addDays } from "@/lib/finance/dates";
 import { calendarDay, monthLastDay } from "@/lib/finance/bill-schedule";
 import { toMinor } from "@/lib/finance/money";
@@ -23,7 +22,6 @@ const KNOWN_SERVICES: [string, string, RegExp][] = [
   ["water", "Water bill", /ghana water|\bgwcl\b/i],
 ];
 
-/** Prefill a reviewable bill without changing the detected renewal date or cadence. */
 export function renewalSuggestionBillDraft(suggestion: RenewalSuggestion): Pick<BillRecord, "name" | "nextDate" | "amount" | "currency" | "cadence"> {
   return { name: suggestion.name, nextDate: suggestion.expectedDate, amount: suggestion.expectedAmount ?? suggestion.lastAmount, currency: suggestion.currency, cadence: suggestion.cadence };
 }
@@ -85,7 +83,6 @@ export function estimateRenewalCadence(
   return { date: nextDate, cadence, stable, observations: recent.length };
 }
 
-/** The same service identity used by renewal detection, before amount/date filtering. */
 export function renewalGroupForTransaction(tx: Pick<TransactionRecord, "description" | "category">): { id: string; name: string } | null {
   const matched = KNOWN_SERVICES.find(([, , pattern]) => pattern.test(tx.description));
   const id = matched
@@ -96,10 +93,6 @@ export function renewalGroupForTransaction(tx: Pick<TransactionRecord, "descript
   return id ? { id, name: matched ? matched[1] : tx.description.trim() } : null;
 }
 
-/**
- * Finds recurring bills and subscriptions from the person's recorded expenses,
- * excluding any already saved in `savedBills`.
- */
 export function detectRenewalCandidates(
   transactions: TransactionRecord[],
   savedBills: BillRecord[],

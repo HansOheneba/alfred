@@ -68,7 +68,6 @@ export function SettingsView({
   refreshKey = "provided",
   only,
 }: {
-  /** Shows just this one section, with no list of the others. */
   only?: SettingsSectionId;
   initial: AccountSettings;
   ledger?: Ledger;
@@ -88,7 +87,6 @@ export function SettingsView({
   const bank = useOwnedSettingsData<SettingsBank>("/api/settings/ledger?section=bank", "bank", section === "bank", ledger ? { currency: ledger.currency, bank: ledger.bank } : undefined, ownerId, refreshKey);
   const telegram = useOwnedSettingsData<string | null>("/api/settings/telegram", "botUsername", section === "telegram", botUsername, ownerId, refreshKey);
 
-  // Deep links such as /settings#budgets open the matching section.
   useEffect(() => {
     if (only) return;
     const fromHash = () => {

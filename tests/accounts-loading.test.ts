@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AccountsPage from "@/app/accounts/page";
 import { emptyAccountingState } from "@/lib/finance/accounting/types";
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 

@@ -8,8 +8,6 @@ import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import type { InterpretedAction } from "@/lib/finance/schemas";
 import { profile } from "./helpers";
 
-// Staging, 5 Dec 2026: "Is it actually saved?" right after GH₵3.00 was saved got
-// "I couldn't find that in your records", with the payment in Activity.
 const NOW = new Date("2026-12-05T07:02:00.000Z");
 
 async function setup() {
@@ -33,7 +31,6 @@ async function setup() {
   return { store, say };
 }
 
-/** The model as it behaved on staging: right the first time, then searching once told it can't speak of saving. */
 const model = (answer: string) => vi.fn(async (request: InterpretRequest): Promise<InterpretedAction> =>
   request.text.includes("Note from the app")
     ? { type: "look_up", queries: [{ tool: "transactions", text: "money received" }] }

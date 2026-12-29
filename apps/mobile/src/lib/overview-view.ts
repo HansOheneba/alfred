@@ -10,8 +10,10 @@ export type LedgerRow = {
   category: string;
   description: string;
   paymentMethod: string;
+  uncategorized?: boolean;
+  receipt?: { occurredAt: string | null; status: string; sourceLabel: string };
 };
-export type TransferRow = Omit<LedgerRow, 'type'> & { type: 'transfer'; from: string; to: string };
+export type TransferRow = Omit<LedgerRow, 'type' | 'uncategorized' | 'receipt'> & { type: 'transfer'; from: string; to: string };
 export type ActivityRow = LedgerRow | TransferRow;
 
 export type TransactionPage = { rows: ActivityRow[]; total: number; nextCursor: string | null; version: string; queryKey: string; categories: string[]; methods?: string[] };
@@ -42,6 +44,7 @@ export function shiftMonth(month: string, by: number): string {
   const date = new Date(Date.UTC(year, index - 1 + by, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+export const shortMonthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1].slice(0, 3)} ${month.slice(0, 4)}`;
 export const monthName = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 const shortMonth = (month: string) => SHORT_MONTHS[Number(month.slice(5, 7)) - 1];
 
@@ -187,15 +190,18 @@ export const ACTIVITY_SHOWS: readonly (readonly [ActivityShow, string])[] = [
   ['income', 'Income'],
   ['transfer', 'Between your accounts'],
 ];
-export type ActivityQuery = { show: ActivityShow; search: string };
+export type ActivityQuery = { show: ActivityShow; search: string; categories?: string[]; paid?: string[]; day?: string };
 
 const query = (params: Record<string, string>) =>
   Object.entries(params).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
 
-export const isPlainQuery = (activity: ActivityQuery) => activity.show === 'all' && !activity.search.trim();
+export const isPlainQuery = (activity: ActivityQuery) => activity.show === 'all' && !activity.search.trim() && !activity.categories?.length && !activity.paid?.length && !activity.day;
 
 export function activityPath(activity: ActivityQuery, cursor: string | null): string {
   const params: Record<string, string> = { range: 'all', tx_q: activity.search.trim(), tx_type: activity.show, tx_category: 'all', tx_sort: 'date-desc' };
+  if (activity.categories?.length) params.tx_cats = JSON.stringify(activity.categories);
+  if (activity.paid?.length) params.tx_paid = JSON.stringify(activity.paid);
+  if (activity.day) params.tx_day = activity.day;
   if (cursor) params.cursor = cursor;
   return `/api/overview/transactions?${query(params)}`;
 }
@@ -214,13 +220,12 @@ export function activityDays(rows: ActivityRow[], today: string, currency: strin
   return days.map((day) => {
     const name = dayName(day.date, today);
     const net = dayNet(day.rows);
-    return { ...day, name, shortDate: name === 'Today' || name === 'Yesterday' ? shortDate(day.date) : null, net: `Total ${signed(net >= 0 ? '+' : '−', brief(Math.abs(net), currency))}` };
+    return { ...day, name, shortDate: name === 'Today' || name === 'Yesterday' ? shortDate(day.date) : null, net: signed(net >= 0 ? '+' : '−', brief(Math.abs(net), currency)) };
   });
 }
 
 export const paidWith = (row: ActivityRow) => row.paymentMethod.trim() || 'Manual / cash';
 export const rowTitle = (row: ActivityRow) => row.description || row.category;
-export const rowSubtitle = (row: ActivityRow) => (row.type === 'transfer' ? 'Between accounts transfer' : `${row.category} · ${paidWith(row)}`);
 
 export function rowAmount(row: ActivityRow): { text: string; tone: 'in' | 'out' | 'moved' | 'aside' } {
   if (row.type === 'transfer') return { text: money(row.minor, row.currency), tone: 'moved' };

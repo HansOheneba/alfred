@@ -1,8 +1,6 @@
 import { addDays, startOfWeek } from "@/lib/finance/dates";
 
-/** Days with a stamp each week (Monday to Sunday) to reach the weekly goal. */
 export const WEEKLY_GOAL = 3;
-/** "This week" counts every day from Monday to Sunday; the goal is only how many of them earn the week. */
 export const DAYS_IN_WEEK = 7;
 
 export type BadgeId = "first_week" | "checkins_7" | "streak_4";
@@ -10,12 +8,9 @@ export type BadgeId = "first_week" | "checkins_7" | "streak_4";
 export type Badge = {
   id: BadgeId;
   name: string;
-  /** The day it was earned, or null while it's still locked. */
   earnedOn: string | null;
-  /** How far along a locked badge is, out of target. */
   progress: number;
   target: number;
-  /** Earned this week, so Home calls it New. */
   isNew: boolean;
 };
 
@@ -23,11 +18,9 @@ export type StreakChip = { text: string; tone: "accent" | "muted" } | null;
 
 export type Milestones = {
   today: string;
-  /** Monday to Sunday of this week, and whether each day has a stamp. */
   week: { date: string; done: boolean }[];
   daysThisWeek: number;
   goalReached: boolean;
-  /** Goal weeks in a row. This week counts once it's reached and never breaks it before Sunday is over. */
   streak: number;
   best: number;
   totalDays: number;
@@ -39,11 +32,6 @@ const NAMES: Record<BadgeId, string> = { first_week: "First Week", checkins_7: "
 
 const weeks = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
 
-/**
- * Works out the weekly goal, streaks and badges from the days someone checked
- * in. A week before their first check-in, or the week of their first check-in
- * when it falls short, is never a miss: they may have started on a Saturday.
- */
 export function milestonesFor(checkedIn: readonly string[], today: string): Milestones {
   const days = [...new Set(checkedIn)].filter((day) => day <= today).sort();
   const thisWeek = startOfWeek(today);
@@ -51,7 +39,6 @@ export function milestonesFor(checkedIn: readonly string[], today: string): Mile
   const daysThisWeek = week.filter((day) => day.done).length;
   const goalReached = daysThisWeek >= WEEKLY_GOAL;
 
-  // Each week from the first check-in up to this one, oldest first.
   const byWeek = new Map<string, string[]>();
   for (const day of days) byWeek.set(startOfWeek(day), [...(byWeek.get(startOfWeek(day)) ?? []), day]);
   const firstWeek = days.length ? startOfWeek(days[0]) : thisWeek;
@@ -69,7 +56,6 @@ export function milestonesFor(checkedIn: readonly string[], today: string): Mile
       firstGoalOn ??= inWeek[WEEKLY_GOAL - 1];
       if (run === 4) streakEarnedOn ??= inWeek[WEEKLY_GOAL - 1];
     } else if (start !== thisWeek) {
-      // A finished week short of the goal ends the run. This week can still make it, so it doesn't.
       run = 0;
     }
     best = Math.max(best, run);
@@ -92,17 +78,12 @@ export function milestonesFor(checkedIn: readonly string[], today: string): Mile
   return { today, week, daysThisWeek, goalReached, streak, best, totalDays: days.length, badges, chip };
 }
 
-/** What Alfred puts in chat the moment a day gets its stamp, or nothing. */
 export type MilestoneNote =
   | { kind: "week"; done: string[]; title: string; sub: string; chip: StreakChip }
   | { kind: "goal"; badge: BadgeId | null; title: string; sub: string; streak: number };
 
 const MORE = ["", "One more", "Two more", "Three more"];
 
-/**
- * The card for the day just stamped: progress on days one and two, the goal
- * on day three. Later days stay quiet unless they earn a badge.
- */
 export function noteForToday(milestones: Milestones): MilestoneNote | null {
   const { today, daysThisWeek, streak, best } = milestones;
   const newBadge = milestones.badges.find((badge) => badge.earnedOn === today) ?? null;

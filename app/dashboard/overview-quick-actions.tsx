@@ -24,7 +24,6 @@ export type OverviewPlanReview =
   | { kind: "budget"; payload: { category: string; amount: string; period: string }; previousAmount?: string }
   | { kind: "goal"; payload: { name: string; targetAmount: string; currentAmount: string; targetDate: string } };
 
-/** Validate a proposed change without saving. Owner and currency remain server-derived in the existing APIs. */
 export function prepareOverviewPlan(draft: OverviewPlanDraft, currency: string, budgets: LedgerBudget[] = [], custom: readonly CategoryRecord[] = []): { ok: true; review: OverviewPlanReview } | { ok: false; error: string } {
   if (draft.kind === "budget") {
     const category = normalizeCategory(draft.category, "expense", custom);

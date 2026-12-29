@@ -13,6 +13,7 @@ import { logError } from "@/lib/log";
 import { deliverDueReminders } from "@/lib/reminders/deliver";
 import { createTelegramClient, type TelegramSender } from "@/lib/telegram/client";
 import { bankTextsOn } from "@/lib/bank/switch";
+import { logAllOvernightTexts } from "@/lib/bank/service";
 
 export const maxDuration = 60;
 
@@ -20,7 +21,6 @@ export async function GET(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET?.trim();
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from(`Bearer ${secret ?? ""}`);
-  // Constant-time, like the other scheduled routes, so timing gives nothing away.
   if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return Response.json({ ok: false }, { status: 401 });
   }
@@ -37,14 +37,17 @@ export async function GET(request: Request): Promise<Response> {
       logError("bank_questions", error);
       return 0;
     });
-    return Response.json({ ok: true, sent: result.sent, asked });
+    const overnight = !bankTextsOn() ? 0 : await logAllOvernightTexts(settings.supabase).catch((error) => {
+      logError("bank_overnight", error);
+      return 0;
+    });
+    return Response.json({ ok: true, sent: result.sent, asked, overnight });
   } catch (error) {
     logError("reminders", error);
     return Response.json({ ok: false }, { status: 500 });
   }
 }
 
-/** Asks about bank payments that arrived during quiet hours or were never asked about. */
 async function askHeldBankQuestions(settings: SupabaseSettings, telegram: TelegramSender): Promise<number> {
   const owners = await query<{ owner_id: string }>(
     settings,

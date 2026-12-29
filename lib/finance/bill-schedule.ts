@@ -1,7 +1,6 @@
 import { addDays, isRealDate } from "@/lib/finance/dates";
 import type { BillCadence, BillRecord, UpcomingBill } from "@/lib/finance/bills";
 
-/** Billing commands shared by the existing API workflow and local synthetic adapters. */
 export type BillAction =
   | { action: "save"; id?: string; name: string; nextDate: string; amount: string | null; cadence: BillCadence; active?: boolean }
   | { action: "pause" | "resume" | "delete"; id: string };
@@ -10,7 +9,6 @@ export const monthLastDay = (year: number, monthIndex: number) => new Date(Date.
 export const calendarDay = (year: number, monthIndex: number, day: number) =>
   new Date(Date.UTC(year, monthIndex, Math.min(day, monthLastDay(year, monthIndex)))).toISOString().slice(0, 10);
 
-/** Next date a confirmed bill falls on, on or after `today` (YYYY-MM-DD). */
 export function nextOccurrence(bill: Pick<BillRecord, "active" | "nextDate" | "cadence">, today: string): string | null {
   if (!bill.active || !isRealDate(bill.nextDate) || !isRealDate(today)) return null;
   if (bill.nextDate >= today) return bill.nextDate;
@@ -44,7 +42,6 @@ export function nextOccurrence(bill: Pick<BillRecord, "active" | "nextDate" | "c
   return null;
 }
 
-/** Bills due within `withinDays` of `today`, earliest first. */
 export function upcomingBills(bills: BillRecord[], today: string, withinDays = 30): UpcomingBill[] {
   const limit = addDays(today, withinDays);
   return bills

@@ -3,25 +3,15 @@ import type { Ledger, LedgerBudget } from "./ledger";
 import type { MonthCategories, OverviewSummary } from "./overview-summary";
 import type { OverviewTransactionPage } from "./overview-transactions";
 
-/**
- * Body of GET /api/overview. Bank texts, accounting, reports, pins, bills and loans stay on the server.
- * Money is in minor units, except the `amount` strings.
- */
 export type AppOverview = {
-  /** Today in the person's timezone, "YYYY-MM-DD". */
   today: string;
   currency: string;
   budgets: LedgerBudget[];
-  /** Categories they keep an eye on with no limit this month. */
   tracked: TrackedCard[];
-  /** Money in, spending and money put aside for each of the last 12 months, oldest first. */
   monthly: { month: string; label: string; spent: number; income: number; aside: number }[];
-  /** Spending by category for each month, biggest first, keyed "YYYY-MM". */
   monthCategories: MonthCategories;
-  /** Money in and spending on each day with any, oldest first. */
   dayTotals: { date: string; spent: number; income: number }[];
   hasPayments: boolean;
-  /** The newest payments, every kind and month, as Activity's paging route answers them. */
   firstPage: OverviewTransactionPage;
 };
 

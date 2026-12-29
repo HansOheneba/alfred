@@ -4,7 +4,6 @@ import type { AccountingState } from "@/lib/finance/accounting/types";
 import type { Ledger } from "@/lib/web/ledger";
 import { previewLedger, type PreviewAccount } from "./fixture";
 
-/** Project the same synthetic workspace used by Accounts into every finance view. */
 export function buildPreviewLedger(state: AccountingState): Ledger {
   const view = buildAccountingView(state, previewLedger.currency);
   const rows = view.reportRows.map((row) => ({ ...row, occurredAt: state.movements.find((movement) => row.id === `accounting:${movement.id}` || row.id === `accounting-fee:${movement.id}`)?.occurredAt ?? null }));

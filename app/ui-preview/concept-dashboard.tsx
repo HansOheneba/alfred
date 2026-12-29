@@ -385,7 +385,6 @@ export function ConceptDashboardClient({ ledger, name, balanceAccounts, balanceT
   );
 }
 
-/** Money the person lent out and hasn't had back yet, and what they borrowed and still owe. */
 function OwedCard({ owed, owe }: { owed: Ledger["owed"]; owe: Ledger["owe"] }) {
   const total = owed.reduce((sum, item) => sum + toMinor(item.owed), 0);
   return (

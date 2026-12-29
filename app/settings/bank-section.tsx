@@ -11,7 +11,8 @@ import { Button, Card, ConfirmDialog, EmptyState, Field, inputClass, sendJson } 
 import { formatAmount } from "@/lib/finance/money";
 import type { LedgerBank } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
-import { SHORTCUT_FILE, shortcutIcloudUrl } from "@/lib/onboarding/balance-texts";
+import { SHORTCUT_ICLOUD } from "@/lib/onboarding/balance-texts";
+import { copyKey, linkShortcut } from "@/app/onboarding/balance-texts";
 
 const noSubscribe = () => () => {};
 
@@ -68,7 +69,6 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 const em = "text-ink";
 
-/** Settings → Bank messages: forwarding key, iPhone Shortcut guide, own account names, balances and held payments. */
 export function BankSection({ bank, currency }: { bank: LedgerBank; currency: string }) {
   const router = useRouter();
   const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "https://alfred.designtechie.com");
@@ -95,17 +95,14 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
     }
   }
 
-  /** A new key, handed straight to the shortcut by opening the Link to my account address. */
-  async function linkShortcut() {
+  async function copyNewKey() {
     setBusy(true);
     setError("");
     try {
-      const result = await sendJson<{ link: string }>("/api/bank/token", "POST", {});
+      await copyKey();
       setToken(null);
-      window.location.href = result.link;
-      router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Alfred couldn't link your shortcut. Try again.");
+      setError(failure instanceof Error ? failure.message : "Alfred couldn't make your key. Try again.");
     } finally {
       setBusy(false);
     }
@@ -207,12 +204,15 @@ export function BankSection({ bank, currency }: { bank: LedgerBank; currency: st
         </p>
         <ol className="flex flex-col gap-3 text-sm text-muted">
           <Step n={1}>
-            After approving iPhone forwarding, you can add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
+            After approving iPhone forwarding, you can copy your key, add the <span className={em}>Send to Alfred</span> shortcut, then tap <span className={em}>Link to my account</span>.
             <div className="mt-2 flex flex-wrap gap-2">
-              <a href={SHORTCUT_FILE} onClick={(event) => { const icloud = shortcutIcloudUrl(window.location.host); if (icloud) { event.preventDefault(); window.location.assign(icloud); } }} className={buttonClassName({ size: "sm" })}>
+              <Button size="sm" onClick={() => void copyNewKey()} disabled={busy} aria-busy={busy}>
+                Copy my key
+              </Button>
+              <a href={SHORTCUT_ICLOUD.url} className={buttonClassName({ size: "sm" })}>
                 Add the shortcut
               </a>
-              <Button size="sm" variant="primary" onClick={() => void linkShortcut()} disabled={busy} aria-busy={busy}>
+              <Button size="sm" variant="primary" onClick={() => linkShortcut(window.location.href)} disabled={busy} aria-busy={busy}>
                 Link to my account
               </Button>
             </div>

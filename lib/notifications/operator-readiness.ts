@@ -13,7 +13,6 @@ export type OperatorReadiness = {
   recovery: "not-checked" | RecoveryStatus["reason"];
 };
 
-/** Returns booleans only. Private keys and configuration fingerprints stay local. */
 export function operatorEnvironment(env: PushEnvironment = process.env): OperatorReadiness {
   const configuration = pushConfiguration(env);
   let signingKeys = false;
@@ -22,7 +21,7 @@ export function operatorEnvironment(env: PushEnvironment = process.env): Operato
       const pair = createECDH("prime256v1");
       pair.setPrivateKey(decodeBase64url(configuration.config.privateKey));
       signingKeys = pair.getPublicKey().equals(Buffer.from(decodeBase64url(configuration.config.publicKey)));
-    } catch { /* Invalid points/scalars are configuration failures, never output. */ }
+    } catch {}
   }
   return {
     signingKeys,
@@ -41,8 +40,6 @@ const requiredFunctions = [
   "public.alfred_bank_notice_readiness(uuid,uuid,timestamp with time zone)",
 ];
 
-/** Explicit operator-only check: catalog metadata and one operational heartbeat;
- * no financial rows, subscription payloads, dispatcher calls or database writes. */
 export async function operatorDatabase(
   settings: SupabaseSettings,
   options: { env?: PushEnvironment; now?: Date; execute?: Execute } = {},

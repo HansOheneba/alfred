@@ -20,7 +20,6 @@ const row = (date: string, type: "income" | "expense", amount: string, category:
   paymentMethod: "", notes: "", status: "active", updatedAt: `${date}T12:00:00.000Z`, sourceUpdateId: `sample:${sequence}`, rowNumber: sequence,
 });
 
-/** Fictional books only: no real person, account or payment. */
 function sampleBooks(): TransactionRecord[] {
   const rows: TransactionRecord[] = [];
   for (const month of ["06", "07", "08", "09", "10", "11"]) {

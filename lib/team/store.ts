@@ -8,15 +8,8 @@ import type { newProjectSchema, ProjectLink, ProjectNote, ProjectPriority, Proje
 export { newProjectSchema, noteSchema, PROJECT_PRIORITIES, PROJECT_STATUSES, projectChangeSchema } from "@/lib/team/types";
 export type { ProjectLink, ProjectNote, ProjectPriority, ProjectStatus, TeamBoard, TeamMember, TeamProject } from "@/lib/team/types";
 
-/**
- * Projects shared between the people who build Alfred: ideas, who's taking
- * each one, and notes on how to build it. The one place in Alfred where rows
- * are shared rather than owned, so every call checks membership first and a
- * non-member sees nothing at all.
- */
 
 export type TeamStore = {
-  /** Whether this person may see the team space at all. */
   isMember(profileId: string): Promise<boolean>;
   board(memberId: string): Promise<TeamBoard | null>;
   addProject(memberId: string, project: z.infer<typeof newProjectSchema>): Promise<TeamProject | null>;
@@ -27,7 +20,6 @@ export type TeamStore = {
   removeNote(memberId: string, noteId: string): Promise<boolean>;
 };
 
-/** A missing table means the space isn't set up yet: nobody is a member. */
 function missingTable(error: unknown): boolean {
   const state = error instanceof DatabaseError ? error.sqlState : (error as { code?: unknown } | null)?.code;
   return state === "42P01";
@@ -39,7 +31,6 @@ type ProjectRow = {
 };
 type NoteRow = { id: string; author_id: string; body: string; created_at: Date; edited_at: Date | null };
 
-/** Stored links are checked on the way in; anything malformed on the way out is dropped rather than shown. */
 function readLinks(value: unknown): ProjectLink[] {
   const list = typeof value === "string" ? JSON.parse(value) as unknown : value;
   if (!Array.isArray(list)) return [];
@@ -80,7 +71,6 @@ export function createSupabaseTeamStore(settings: SupabaseSettings): TeamStore {
       };
     },
     async addProject(memberId, input) {
-      // Membership and the lead's membership are checked in the same statement that writes.
       const rows = await query<ProjectRow>(settings, `
         insert into public.team_projects (title, summary, status, priority, lead_id, links, created_by, shipped_at)
         select $2, $3, $4, $5, $6::uuid, $7::jsonb, $1::uuid, case when $4='shipped' then now() end
@@ -107,7 +97,6 @@ export function createSupabaseTeamStore(settings: SupabaseSettings): TeamStore {
       return rows[0] ? project(rows[0]) : null;
     },
     async removeProject(memberId, id) {
-      // Either member may remove a project; its notes go with it.
       return (await query<{ id: string }>(settings, `delete from public.team_projects where id=$2::uuid and ${MEMBER} returning id::text`, [memberId, id])).length > 0;
     },
     async addNote(memberId, projectId, body) {
@@ -123,7 +112,6 @@ export function createSupabaseTeamStore(settings: SupabaseSettings): TeamStore {
       return rows[0] ? note(rows[0]) : null;
     },
     async editNote(memberId, noteId, body) {
-      // A note is changed only by whoever wrote it.
       const rows = await query<NoteRow>(settings, `
         update public.team_project_notes set body=$3, edited_at=now()
         where id=$2::uuid and author_id=$1::uuid and ${MEMBER}
@@ -131,7 +119,6 @@ export function createSupabaseTeamStore(settings: SupabaseSettings): TeamStore {
       return rows[0] ? note(rows[0]) : null;
     },
     async removeNote(memberId, noteId) {
-      // A note can only be taken back by whoever wrote it.
       return (await query<{ id: string }>(settings, "delete from public.team_project_notes where id=$2::uuid and author_id=$1::uuid returning id::text", [memberId, noteId])).length > 0;
     },
   };

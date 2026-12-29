@@ -1,5 +1,6 @@
 import { asksSameAs } from "@/lib/bank/lookalikes";
-import { releaseHeldTexts } from "@/lib/bank/service";
+import { cardActions, type CardActions } from "@/lib/bank/card-actions";
+import { logOvernightTexts, releaseHeldTexts } from "@/lib/bank/service";
 import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
 import { createNotificationStore } from "@/lib/notifications/store";
 import { after, connection } from "next/server";
@@ -19,7 +20,9 @@ import { logError } from "@/lib/log";
 import { nudgeSetupIfQuiet } from "@/lib/onboarding/chat-setup";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { asksMerchant } from "@/lib/finance/merchants";
-import { createStudioDeps, handleProfileTurn, openChoices } from "@/lib/studio/handle";
+import { createStudioDeps, handleProfileTurn, openChoices, waitingNoticeChoices } from "@/lib/studio/handle";
+import type { ChatChoice } from "@/lib/accounts/chat-choices";
+import type { UserProfile } from "@/lib/config";
 import { getAuthUser } from "@/lib/supabase/session";
 import { userFacingError } from "@/lib/telegram/messages";
 import { includePaymentChatEntry, loadPaymentChatEntry } from "@/app/chat/payment-entry";
@@ -49,6 +52,7 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
     paymentNotice:message.paymentNotice,
     newTopic:message.newTopic,
     ...settledReceipts(message.receipts, gone),
+    ...(message.image ? { image: true } : {}),
     ...(message.budgetOffer ? { budgetOffer: { ...message.budgetOffer, open: offersOpen.has(message.id) } } : {}),
     ...(message.checkinAsk ? { checkinAsk: message.checkinAsk } : {}),
     ...(message.weekly ? { weekly: message.weekly } : {}),
@@ -61,30 +65,40 @@ function present(message: ChatMessageRecord, actionId: string | null = null, car
   };
 }
 
-/** Yes and No for every unanswered card survive a reload; failing to look them up never blocks the history. */
 async function openActions(settings: Parameters<typeof createSupabaseFinanceStore>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Map<string, string | null>> {
   return chatReadDeadline(openConfirmations(createSupabaseFinanceStore(settings), ownerId, history, new Date()), 2500).catch((error) => (logError("web_chat_open_action", error), new Map<string, string | null>()));
 }
 
-/** A saved line whose payment was undone or removed since says so; failing to look never blocks the history. */
 async function goneReceipts(settings: Parameters<typeof goneReceiptPayments>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<string>> {
   return chatReadDeadline(goneReceiptPayments(settings, ownerId, history), 2500).catch((error) => (logError("web_chat_receipts", error), new Set<string>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set()) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set(), noticeChoices: ReadonlyMap<string, ChatChoice[][]> = new Map(), actions: ReadonlyMap<string, CardActions> = new Map()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
-    return present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
+    const choices = message.notice && message.paymentNotice ? noticeChoices.get(message.paymentNotice.bankMessageId) : undefined;
+    const action = message.notice && message.paymentNotice ? actions.get(message.paymentNotice.bankMessageId) : undefined;
+    const shown = present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
+    return { ...shown, ...(choices ? { choices } : {}), ...(action?.always ? { always: action.always } : {}), ...(action?.restorable && "receiptsGone" in shown ? { canPutBack: true } : {}) };
   });
 }
 
-/** Which "Something new" messages still take an answer; failing to look closes them rather than blocking the history. */
+async function waitingCards(settings: ReturnType<typeof getStudioSettings>, profile: UserProfile | null, history: ChatMessageRecord[]): Promise<Map<string, ChatChoice[][]>> {
+  if (!profile) return new Map();
+  return chatReadDeadline(waitingNoticeChoices(profile, createStudioDeps(settings), history), 2500).catch((error) => (logError("web_chat_notice_choices", error), new Map<string, ChatChoice[][]>()));
+}
+
+async function noticeActions(settings: ReturnType<typeof getStudioSettings>, profile: UserProfile | null, history: ChatMessageRecord[]): Promise<Map<string, CardActions>> {
+  const ids = [...new Set(history.flatMap((message) => (message.notice && message.paymentNotice ? [message.paymentNotice.bankMessageId] : [])))];
+  if (!profile || !ids.length) return new Map();
+  return chatReadDeadline(cardActions(settings.supabase, profile, ids), 2500).catch((error) => (logError("web_chat_notice_actions", error), new Map<string, CardActions>()));
+}
+
 async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<AnnouncementId>> {
   if (!history.some((message) => message.announcement)) return new Set();
   return chatReadDeadline(openAnnouncements(settings, ownerId), 2500).catch((error) => (logError("web_chat_announcements", error), new Set<AnnouncementId>()));
 }
 
-/** Match openChoices' message gate before asking the browser for another authenticated read. */
 function needsAnswerChoices(last: ChatMessageRecord | undefined): boolean {
   if (last?.role !== "assistant") return false;
   if (asksMerchant(last.body)) return true;
@@ -115,29 +129,23 @@ export async function GET(request?: Request): Promise<Response> {
       return Response.json({ ok: true, ownerId: user.id, messages: paymentEntry.state === "ready" ? [present(paymentEntry.message)] : [], paymentEntry, part }, { headers });
     }
     if (part === "history") {
-      // This is the read the web app opens chat with, so a budget suggestion that's just been earned is posted
-      // here. It's worked out alongside the read; only when one was posted is the history read again to include
-      // it. Not being able to work one out never keeps the conversation from loading.
       const log = createSupabaseMessageLog(settings.supabase);
       const earned = (async () => {
         const owner = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 3000).catch(() => null);
-        // A text held for its other side whose wait is over shows now, settled, rather than waiting for the next text.
-        const released = owner ? await chatReadDeadline(releaseHeldTexts(settings.supabase, owner).then(async (count) => count ? await recoverPaymentActivityMentions(settings.supabase, owner.profileId) + await settlePendingNotices(settings.supabase, owner.profileId, (id) => createNotificationStore(settings.supabase).enqueuePaymentAsk(owner.profileId, id)) : 0), 4000).catch(() => 0) : 0;
+        const released = owner ? await chatReadDeadline(releaseHeldTexts(settings.supabase, owner).then(async (count) => (count ? await recoverPaymentActivityMentions(settings.supabase, owner.profileId) + await settlePendingNotices(settings.supabase, owner.profileId, (id) => createNotificationStore(settings.supabase).enqueuePaymentAsk(owner.profileId, id)) : 0) + await logOvernightTexts(settings.supabase, owner)), 4000).catch(() => 0) : 0;
         const posted = (owner ? await chatReadDeadline(postBudgetOffersSafely(owner, settings, log), 3000).catch(() => 0) : 0) + released;
         return { owner, posted };
       })();
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);
       const nudged = await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
       const history = posted > 0 || nudged ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
-      const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
+      const [open, gone, announcements, waiting, actions] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, owner, history), noticeActions(settings, owner, history)]);
       const offers = owner && history.some((message) => message.budgetOffer)
         ? await chatReadDeadline(openBudgetOffers(owner, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()))
         : new Set<string>();
-      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
+      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting, actions), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
     }
     if (part === "choices") {
-      // No 80-message history or accounting hydration is needed to offer the
-      // selected source's current buttons. A late read cannot file anything.
       const [entry, recent, profile] = await chatReadDeadline(Promise.all([
         requestedPayment.length && paymentId ? loadPaymentChatEntry(settings.supabase, user.id, paymentId, { loadTransfer: async () => null }) : Promise.resolve(null),
         requestedPayment.length ? Promise.resolve([] as ChatMessageRecord[]) : createSupabaseMessageLog(settings.supabase).listRecent(user.id, 1),
@@ -151,7 +159,6 @@ export async function GET(request?: Request): Promise<Response> {
       return Response.json({ ok: true, ownerId: user.id, messages: [], choices, choicesUnavailable, part, ...(requestedPayment.length ? { choiceTarget: paymentId, sourceVersion: entry?.state === "ready" ? entry.sourceVersion : null } : {}) }, { headers });
     }
     const profile = await chatReadDeadline(createSupabaseAccountDirectory(settings.supabase).loadOwner(user.id), 8000);
-    // A limit offer that's just been earned goes into the conversation before it's read, once per category.
     if (profile && !requestedPayment.length) await chatReadDeadline(postBudgetOffersSafely(profile, settings, createSupabaseMessageLog(settings.supabase)), 3000).catch(() => undefined);
     const log = createSupabaseMessageLog(settings.supabase);
     const readRecent = async () => {
@@ -165,35 +172,27 @@ export async function GET(request?: Request): Promise<Response> {
         .catch((error) => { logError("web_chat_payment_entry", error); return { state: "unavailable" } as const; }) : Promise.resolve(null),
     ]);
     const history = includePaymentChatEntry(recent, paymentEntry);
-    // Buttons are a convenience: the history still loads if they can't be worked out.
     const choices = profile
       ? await chatReadDeadline(openChoices(profile, createStudioDeps(settings), paymentEntry?.state === "ready" ? paymentEntry.message : requestedPayment.length ? undefined : history.at(-1)), 2500).catch((error) => (logError("web_chat_choices", error), []))
       : [];
-    const [open, gone, announcements] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history)]);
+    const [open, gone, announcements, waiting, actions] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, profile, history), noticeActions(settings, profile, history)]);
     const offers = profile ? await chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>())) : new Set<string>();
-    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
+    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting, actions), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
   } catch (error) {
     logError("web_chat_history", error);
     return Response.json({ ok: false, text: userFacingError(error) }, { status: 500, headers });
   }
 }
 
-/** Asked for by the web chat: each step as a line while Alfred works, then the reply. */
 const STEP_STREAM = "application/x-ndjson";
 
-/**
- * A chat turn. With `Accept: application/x-ndjson` the reply streams: one
- * {"type":"step"} line per thing Alfred starts doing, then one
- * {"type":"result"} line with the same status and body as the plain reply.
- * The reply itself is only sent once it's been worked out and checked.
- */
 export async function POST(request: Request): Promise<Response> {
   if (!request.headers.get("accept")?.includes(STEP_STREAM)) return answer(request, null);
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: object) => {
-        try { controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch { /* the reader went away; the turn still finishes and is saved */ }
+        try { controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch {}
       };
       try {
         const response = await answer(request, (step) => send({ type: "step", text: step }));
@@ -202,7 +201,7 @@ export async function POST(request: Request): Promise<Response> {
         logError("web_chat_stream", error);
         send({ type: "result", status: 500, body: { ok: false, text: userFacingError(error) } });
       }
-      try { controller.close(); } catch { /* already closed by the reader */ }
+      try { controller.close(); } catch {}
     },
   });
   return new Response(stream, { headers: { "content-type": `${STEP_STREAM}; charset=utf-8`, "cache-control": "private, no-store, no-transform", "x-accel-buffering": "no" } });
@@ -228,8 +227,6 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
     const input = json as Record<string, unknown>, expectedOwnerId = paymentLinkId(input.expectedOwnerId);
     if (!expectedOwnerId) return Response.json({ ok: false, text: "Reload this page to check your session." }, { status: 400 });
     if (expectedOwnerId !== user.id.toLowerCase()) return Response.json({ ok: false, sessionChanged: true, text: "Your session changed. Reload this page to continue." }, { status: 409 });
-    // The owner assertion is only a fence, never an authority. Existing strict
-    // action schemas still validate the actual user instruction below.
     const instruction = { ...input };
     delete instruction.expectedOwnerId;
     json = instruction;
@@ -264,15 +261,11 @@ async function answer(request: Request, progress: Progress | null): Promise<Resp
           ? { choice: choice.data.choice, clientId: choice.data.clientId, replyToPayment: choice.data.replyToPayment, ...(choice.data.remember ? { remember: choice.data.remember } : {}) }
           : null;
     if (!turn) return Response.json({ ok: false, text: "Send a text message." }, { status: 400 });
-    // A usual spend tapped on the check-in or its notification always gets a Confirm card.
-    // The device the message came from: setting up automated logging depends on it.
     const deps = createStudioDeps({ ...settings, ...(text.success && text.data.ask ? { confirmTransactions: "always" as const } : {}), userAgent: request.headers.get("user-agent") });
     const result = await handleProfileTurn(profile, turn, progress ? { ...deps, progress } : deps);
     if (result.pending) {
       return Response.json({ ok: false, text: result.text, messages: (result.messages ?? []).map((message) => present(message)) }, { status: 409 });
     }
-    // A committed reply does not wait for device delivery. The authenticated
-    // scheduler recovers registration failures and serverless interruptions.
     if (process.env.ALFRED_PUSH_DELIVERY_ENABLED === "true" && pushConfiguration().ready) {
       try { after(async () => { await deliverOwnerMessageNotifications(settings.supabase, user.id).catch(() => { logError("chat_message_notification", new Error("Message notification recovery could not complete.")); }); }); }
       catch { logError("chat_message_notification_schedule", new Error("Message notification recovery was deferred.")); }

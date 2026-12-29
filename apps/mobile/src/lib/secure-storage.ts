@@ -1,6 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
 
-/** The Keychain warns above about 2 KB a value, and a Supabase session can be bigger, so long values are split. */
 const CHUNK = 1800;
 
 const safeKey = (key: string) => key.replace(/[^A-Za-z0-9._-]/g, '_');
@@ -17,7 +16,6 @@ async function removeChunks(key: string): Promise<void> {
   await SecureStore.deleteItemAsync(`${key}.n`, options);
 }
 
-/** Keeps the signed-in session in the iOS Keychain, the storage Supabase's client asks for. */
 export const secureStorage = {
   async getItem(name: string): Promise<string | null> {
     const key = safeKey(name);

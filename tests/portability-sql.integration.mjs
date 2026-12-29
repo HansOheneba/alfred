@@ -1,7 +1,3 @@
-/** Synthetic embedded-Postgres verification. No credentials or external database connection.
- * Run: PGLITE_MODULE=/path/to/@electric-sql/pglite/dist/index.js node tests/portability-sql.integration.mjs
- * The PGLite module is deliberately test-only and need not ship with Alfred.
- */
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createArchive, readArchive, hashValue } from '../portability/archive.mjs';
@@ -24,8 +20,6 @@ let serial = 0;
 const retainedPreviewIds = new Set();
 const validatedArchives = new Map();
 async function stage({ id = `synthetic-${++serial}`, sourceOwner = owner, malformed = false, failAfterReceipt = false, expires = false, nativePlan = {}, archiveId: chosenArchiveId, dataId } = {}) {
-  // Dispose of unconfirmed synthetic test stages; preserve the one reused staleness fixture.
-  // This touches staging only, never any finance record, source, receipt or imported native data.
   await rows('delete from public.finance_import_previews where owner_id=$1::uuid and not (id=any($2::text[]))',[owner,[...retainedPreviewIds]]);
   const base = await state() || empty();
   const identity = dataId ?? id;
@@ -54,11 +48,8 @@ try {
   const migrationDir=new URL('../supabase/migrations/',import.meta.url);
   for(const name of (await readdir(migrationDir)).filter(name=>name.endsWith('.sql')).sort()) await db.exec(await readFile(new URL(name,migrationDir),'utf8'));
   await rows('insert into auth.users(id) values($1::uuid),($2::uuid)',[owner,stranger]);
-  // Rehearse only the explicitly rerunnable portability fix. Later migrations
-  // may create one-time triggers/policies and are governed by the live ledger;
-  // adding a future file must not silently expand this unrelated rerun test.
   for(const name of ['20261102190000_portability_review_fixes.sql']) await db.exec(await readFile(new URL(name,migrationDir),'utf8'));
-  assertions++; // only the additive forward migration is rerunnable; published migrations stay immutable
+  assertions++;
   const first=await stage();
   check((await receipt(first.id,stranger)).status,'missing','foreign owner cannot find or confirm preview');
   check(await count('accounting_states'),0,'foreign owner attempt made no writes');
@@ -332,7 +323,6 @@ try {
   check(await count('accounting_events'),beforeActivationEvents,'blocked activation creates no accounting events');
   check(await count('finance_import_receipts'),beforeActivationReceipts,'blocked activation creates no receipts');
 
-  // Preview retention is bounded separately from finance. These owners contain synthetic data only.
   const quotaOwner='00000000-0000-4000-8000-000000000011';
   const quotaForeign='00000000-0000-4000-8000-000000000012';
   const quotaConcurrent='00000000-0000-4000-8000-000000000013';
@@ -371,7 +361,6 @@ try {
   const lifecycleDefinition=await scalar("select pg_get_functiondef('public.alfred_bound_finance_import_previews()'::regprocedure) as value");
   check(lifecycleDefinition.includes('pg_advisory_xact_lock(hashtextextended(new.owner_id::text,81627))'),true,'staging uses the same owner transaction lock as accounting confirmation');
 
-  // Client roles can read their own rows through RLS but cannot execute financial mutation RPCs.
   const privileges=await rows(`select has_function_privilege('authenticated','public.alfred_confirm_finance_import(uuid,text)','execute') as confirm, has_function_privilege('authenticated','public.alfred_undo_finance_import(uuid,text)','execute') as undo, has_table_privilege('authenticated','public.imported_finance_sources','insert') as source_insert, has_function_privilege('authenticated','public.alfred_resume_import_investment_notifications(uuid,text)','execute') as resume, has_table_privilege('authenticated','public.finance_import_native_origins','insert') as origin_insert`);
   check(privileges[0],{confirm:false,undo:false,source_insert:false,resume:false,origin_insert:false},'client roles have no mutation or RPC privileges');
   process.stdout.write(`Portability SQL: ${assertions} synthetic assertions passed.\n`);

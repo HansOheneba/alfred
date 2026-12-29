@@ -7,6 +7,7 @@ import { createSupabasePreferenceManagementStore, type PreferenceManagementStore
 import { createSupabaseLearningLog, type LearningLog } from "@/lib/learning/log";
 import { authorizeUser } from "@/lib/security/authorization";
 import { claimUpdate, completeUpdate } from "@/lib/security/idempotency";
+import { turnPass, type TurnPass } from "@/lib/ai/daily-turns";
 import { interpretMessage, meteredCompletion, type InterpretRequest } from "@/lib/ai/model";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { createVoice, type Voice } from "@/lib/ai/voice";
@@ -14,6 +15,7 @@ import { createSupabaseNotebookStore, type NotebookStore } from "@/lib/notebook/
 import { createSupabasePeopleStore, payeeNamesFrom, type PeopleStore } from "@/lib/people/store";
 import { createSupabaseLoanStore, type LoanStore } from "@/lib/finance/loans";
 import { bankAccess, type IngestDeps } from "@/lib/bank/ingest";
+import { noticeKey, redrawNotices } from "@/lib/bank/notices";
 import { chooseLabel, currentQuestion, proposedLabelApplier } from "@/lib/bank/reply";
 import { parseLabelCallback } from "@/lib/bank/notify";
 import { answerTransferConversation } from "@/lib/bank/transfer-conversation";
@@ -35,6 +37,7 @@ import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/sche
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
 import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { FinanceStore } from "@/lib/finance/store";
+import { DailyLimitError } from "@/lib/errors";
 import { userFacingError } from "@/lib/telegram/messages";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { clientTurnUpdateId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
@@ -59,10 +62,8 @@ export type StudioResult = {
   context?: ConversationContext;
   messages?: ChatMessageRecord[];
   pending?: boolean;
-  /** Answer buttons for the payment Alfred just asked about. */
   choices?: ChatChoice[][];
   ledgerChanged?: boolean;
-  /** The Yes/No card a typed yes or no answered in this turn. */
   settledActionId?: string;
 };
 
@@ -82,21 +83,15 @@ export type StudioDeps = {
   bank?: BankStore | null;
   loans?: LoanStore | null;
   people?: PeopleStore | null;
-  /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
-  /** Corrections and turn traces, for learning and measuring. */
   learning?: LearningLog | null;
   accountRuleCommands?: AccountRuleBotDeps | null;
-  /** Deterministic, owner-scoped pairing of the two captured bank alerts. */
   transferConversations?: TransferConversationDeps | null;
   paymentResolutions?: PaymentResolutionDeps | null;
-  /** Runs work as one database change under the person's bank-text lock, the one incoming texts take. */
+  redrawNotices?: ((ownerId: string, bankIds: string[]) => Promise<unknown>) | null;
   bankLock?: (<T>(ownerId: string, work: () => Promise<T>) => Promise<T>) | null;
-  /** The Accounts page's Needs attention list, for sorting it in chat. */
   sorting?: MovementSorter | null;
-  /** Hears what Alfred is doing, for the live step shown while a reply is worked out. */
   progress?: Progress | null;
-  /** Stamps today for Milestones; the card to show when it's the first check-in of the day. */
   checkIn?: ((ownerId: string, timezone: string, now: Date, source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
@@ -134,7 +129,6 @@ export async function handleProfileTurn(
     now,
     staleMs: LIMITS.processingStaleMs,
   });
-  // A recovered failed/stale turn may have committed a write before its reply was lost.
   const ledgerChanged = () => tracked.changed() || (claim.kind === "claimed" && claim.recovered === true);
   const saved = async () =>
     clientId && deps.messages ? ordered(await deps.messages.listByClientId(profile.profileId, clientId)) : [];
@@ -174,6 +168,7 @@ export async function handleProfileTurn(
     chatId: STUDIO_CHAT_ID,
     confirmTransactions: deps.settings.confirmTransactions,
     fromScreenshot: deps.settings.fromScreenshot === true,
+    picture: deps.settings.picture ?? null,
     userAgent: deps.settings.userAgent ?? null,
     pendingTtlMs: LIMITS.pendingTtlMs,
     createId: deps.createId,
@@ -188,7 +183,6 @@ export async function handleProfileTurn(
     progress: stepper(deps.progress),
     checkIn: deps.checkIn ? (source) => deps.checkIn!(profile.profileId, profile.timezone, now, source) : null,
   };
-  // Chat answers file once unless "Always for …" was switched on.
   ctx.rememberPayee = "remember" in input && input.remember === true;
   const labelling = ingestFor(deps, now, ctx.rememberPayee);
   ctx.labelPayments = labelling ? proposedLabelApplier(labelling, profile) : null;
@@ -243,7 +237,12 @@ async function respond(
       clientId, messages: deps.messages, service: deps.transferConversations });
     if (transfer) return transfer;
   }
-  return converse(text, ctx, deps, { channel: "web", excludeClientId: clientId, replyToPayment, newTopic });
+  try {
+    return await converse(text, ctx, deps, { channel: "web", excludeClientId: clientId, replyToPayment, newTopic });
+  } catch (error) {
+    if (error instanceof DailyLimitError) return { kind: "text", text: userFacingError(error), intent: "chat:limit" };
+    throw error;
+  }
 }
 
 function ordered(rows: ChatMessageRecord[]): ChatMessageRecord[] {
@@ -312,7 +311,6 @@ function ingestFor(deps: StudioDeps, now: Date, remember = false): IngestDeps | 
     : null;
 }
 
-/** A tapped answer button: files the payment without a model call, then asks the next one. */
 async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false, replyToPayment?: ChatMessageRecord["paymentNotice"] | null, remember = false): Promise<StudioResult> {
   const merchant = parseMerchantChoice(choice);
   if (merchant) return answerMerchant(merchant, ctx, deps, clientId, ledgerChanged);
@@ -323,37 +321,37 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
   const bound = await bindPaymentReply(deps, ctx.profile.profileId, clientId, replyToPayment);
   const focus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, { channel: "web", excludeClientId: clientId, replyToPayment: bound });
   const transferChoice = parseLabelCallback(choice);
-  if (deps.transferConversations && focus && transferChoice?.code === "t" && transferChoice.messageId === focus.bankMessageId) {
-    return answerText("My own money", ctx, deps, clientId, ledgerChanged, focus);
+  if (transferChoice?.code === "t" && deps.transferConversations && focus && transferChoice.messageId === focus.bankMessageId) {
+    const context = await deps.transferConversations.inspect(ctx.profile.profileId, focus.bankMessageId).catch(() => null);
+    if (context?.status === "candidate" || context?.status === "paired") return answerText("Between my accounts", ctx, deps, clientId, ledgerChanged, focus);
   }
-  const chosen = !ingest || focus !== undefined && !focus?.requiresPurpose
+  const settle = async () => !ingest || focus !== undefined && !focus?.requiresPurpose
     ? null
-    : await chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
-  // The exact question stays bound after rejection or settlement, so a later
-  // bare reply cannot switch to an older question or confirmation.
+    : chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
+  const chosen = deps.bankLock ? await deps.bankLock(ctx.profile.profileId, settle) : await settle();
   const focused = focus ? await deps.bank?.getMessage(ctx.profile.profileId, focus.bankMessageId) : null;
   const paymentNotice = focus?.requiresPurpose
     ? { ...focus, requiresPurpose: Boolean(focused?.ownerId === ctx.profile.profileId && focused.status === "needs_label") }
     : undefined;
   const said = chosen?.said ?? "Label";
   const text = chosen?.reply.text ?? "That button is no longer valid.";
+  const filed = focus?.requiresPurpose && !paymentNotice?.requiresPurpose && text.startsWith("✓") ? focus.bankMessageId : null;
+  if (filed) await deps.redrawNotices?.(ctx.profile.profileId, [filed])?.catch((error) => logError("bank_notice_redraw", error));
   if (deps.messages) {
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "user", body: said, channel: "web", clientId, paymentNotice: focus ?? undefined });
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: text, channel: "web", clientId, intent: "bank:label", ledgerChanged: ledgerChanged(), paymentNotice, newTopic: focus !== undefined || undefined });
   }
+  const card = filed && deps.messages ? await deps.messages.listByClientId(ctx.profile.profileId, noticeKey(ctx.profile.profileId, filed)) : [];
   const messages =
-    clientId && deps.messages ? ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)) : undefined;
+    clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId))] : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
 }
 
-/** A tap on Same one, an earlier payment, or Separate payment, under a text that may repeat an earlier one. */
 async function answerSameAs(picked: { lateId: string; earlierId: string | null }, ctx: ActionContext, deps: StudioDeps, clientId?: string): Promise<StudioResult> {
   const question = deps.bank ? await transferQuestionFor(deps.bank, ctx.profile.profileId, picked.lateId, ctx.profile.timezone) : null;
-  // What the person tapped, said back in their words.
   const said = question?.buttons.flat().find((button) => button.callbackData === sameAsChoice(picked.lateId, picked.earlierId) || picked.earlierId === ALONE && button.callbackData?.endsWith(`:${ALONE}`))?.text
     ?? (picked.earlierId ? "Same one" : "Separate payment");
   const bank = deps.bank, ownerId = ctx.profile.profileId;
-  // One change under the same lock as incoming texts: a new text never lands halfway through, and a failure leaves nothing half done.
   const settle = () => bank ? answerLookalike(bank, ctx.store, ownerId, picked.lateId, picked.earlierId) : Promise.resolve({ text: "That question is closed. Nothing was changed.", changed: false });
   const answer = deps.bankLock ? await deps.bankLock(ownerId, settle) : await settle();
   if (deps.messages) {
@@ -364,16 +362,11 @@ async function answerSameAs(picked: { lateId: string; earlierId: string | null }
   return { text: answer.text, messages, choices: [], ...(answer.changed ? { ledgerChanged: true } : {}) };
 }
 
-/**
- * A tap on "Bar → Social?": saves the payment under that category, which "bar" then keeps. "Another
- * category" lists their spending categories to pick from, each saving the same way.
- */
 async function answerMerchant(picked: { actionId: string; category: string }, ctx: ActionContext, deps: StudioDeps, clientId?: string, ledgerChanged: () => boolean = () => false): Promise<StudioResult> {
   const pending = await ctx.store.getPendingAction(picked.actionId, ctx.profile.profileId);
   const payload = pending?.userId === ctx.profile.profileId && pending.actionType === "create_transaction" && pending.status === "pending"
     ? pendingPayloadSchema.safeParse((() => { try { return JSON.parse(pending.payloadJson) as unknown; } catch { return null; } })()) : null;
   const drafts = payload?.success && payload.data.type === "create_transaction" ? payload.data.transactions : null;
-  // The answer is for the payment the card asked about; a card from before that was noted files every spend.
   const asked = payload?.success && payload.data.type === "create_transaction" ? payload.data.asked : undefined;
   const answers = (draft: NonNullable<typeof drafts>[number], index: number) => asked === undefined ? draft.transactionType === "expense" : index === asked;
   const custom = await readCategories(ctx.store, ctx.profile.profileId);
@@ -407,16 +400,13 @@ async function answerMerchant(picked: { actionId: string; category: string }, ct
   return { text: result.text, messages, choices: result.choices ?? [] };
 }
 
-/** A failed submission keeps the target stored with its first user message. */
 async function bindPaymentReply(deps: StudioDeps, ownerId: string, clientId: string | undefined, requested: ChatMessageRecord["paymentNotice"] | null | undefined): Promise<ChatMessageRecord["paymentNotice"] | null> {
   const saved = clientId && deps.messages ? (await deps.messages.listByClientId(ownerId, clientId)).find((item) => item.role === "user") : undefined;
   const replyToPayment = saved ? saved.paymentNotice ?? null : requested;
   return (await paymentNoticeFocus(deps.messages, ownerId, { channel: "web", excludeClientId: clientId, replyToPayment })) ?? null;
 }
 
-/** Answer buttons for the payment still being asked about, when the chat ends on that question. */
 export async function openChoices(profile: UserProfile, deps: StudioDeps, last: ChatMessageRecord | undefined): Promise<ChatChoice[][]> {
-  // "Bar → Social?" keeps its Another category tap while its card is open.
   if (last?.role === "assistant" && asksMerchant(last.body)) {
     const open = await openConfirmationFor(deps.store, profile.profileId, last, deps.now());
     return open ? chatChoices(anotherCategoryButtons(open)) : [];
@@ -435,15 +425,24 @@ export async function openChoices(profile: UserProfile, deps: StudioDeps, last: 
   return chatChoices((await currentQuestion(ingest, profile))?.buttons);
 }
 
+const WAITING_CARDS = 20;
+
+export async function waitingNoticeChoices(profile: UserProfile, deps: StudioDeps, history: readonly ChatMessageRecord[]): Promise<Map<string, ChatChoice[][]>> {
+  const waiting = [...new Set(history.flatMap((message) =>
+    message.role === "assistant" && message.notice && !message.notice.pending && message.paymentNotice?.requiresPurpose ? [message.paymentNotice.bankMessageId] : []))].slice(-WAITING_CARDS);
+  const ingest = waiting.length ? ingestFor(deps, deps.now()) : null;
+  if (!ingest) return new Map();
+  const asked = await Promise.all(waiting.map(async (id) => [id, chatChoices((await currentQuestion(ingest, profile, { currentMessageId: id }))?.buttons)] as const));
+  return new Map(asked.filter(([, choices]) => choices.length));
+}
+
 const STALE_CARD = "That question was replaced by a newer one, so nothing was saved from it.";
 
-/** True when a newer card was shown after this one. Ordinary replies in between leave it open. */
 async function replacedCard(actionId: string, ctx: ActionContext): Promise<boolean> {
   const pending = await ctx.store.getPendingAction(actionId, ctx.profile.profileId);
   return pending ? replacedByNewerCard(pending, await ctx.store.listPendingActions(ctx.profile.profileId)) : false;
 }
 
-/** The Milestones card under Alfred's answer, after a confirmed log earns today. */
 async function milestoneCard(deps: StudioDeps, ctx: ActionContext, note: MilestoneNote | undefined): Promise<ChatMessageRecord[]> {
   if (!note || !deps.messages) return [];
   return [await postMilestone(deps.messages, ctx.profile.profileId, zonedYmd(ctx.now, ctx.profile.timezone), note)];
@@ -457,10 +456,7 @@ async function answerDecision(
   ledgerChanged: () => boolean = () => false,
 ): Promise<StudioResult> {
   ctx.progress?.(input.decision === "confirm" ? "Saving that" : "Cancelling that");
-  // A card stays open while the conversation goes on, until a newer card takes its place. A tap on a
-  // replaced one, even if the screen still shows its buttons, is cancelled instead.
   const stale = input.decision === "confirm" && await replacedCard(input.actionId, ctx);
-  // Their answer reads as the button they tapped: "No, it's coming up" on a card about a day still to come.
   const card = await ctx.store.getPendingAction(input.actionId, ctx.profile.profileId);
   const answers = card?.actionType === "before_log" ? OPEN_CARD_ANSWERS : card?.payloadJson.includes(`"ahead":true`) ? AHEAD_ANSWERS : PLAIN_ANSWERS;
   const result = stale
@@ -480,7 +476,6 @@ async function answerDecision(
       body: result.text,
       channel: "web",
       clientId,
-      // The answer to "Save it or drop it?" shows the new log's card, which a typed yes can answer too.
       intent: result.actionId ? "create_transaction" : undefined,
       ledgerChanged: ledgerChanged(),
       receipts: result.receipts,
@@ -493,7 +488,7 @@ async function answerDecision(
   return { ...settled, messages, ...(buttons ? { choices: chatChoices(buttons) } : {}) };
 }
 
-export function createStudioDeps(settings: StudioSettings): StudioDeps {
+export function createStudioDeps(settings: StudioSettings, pass: TurnPass = turnPass(settings.supabase)): StudioDeps {
   let sequence = 0;
   return {
     bills: createSupabaseBillStore(settings.supabase),
@@ -501,7 +496,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     preferences: createSupabasePreferenceManagementStore(settings.supabase),
     settings,
     store: createSupabaseFinanceStore(settings.supabase),
-    interpret: (request) => interpretMessage(settings.ai, request, fetch, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat"))),
+    interpret: (request) => interpretMessage(settings.ai, request, fetch, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat", pass))),
     now: () => new Date(),
     createId: newTransactionId,
     createActionId: newActionId,
@@ -511,7 +506,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     },
     messages: createSupabaseMessageLog(settings.supabase),
     checkIn: (ownerId, timezone, now, source) => stampToday(settings.supabase, ownerId, timezone, now, source),
-    voice: createVoice(settings.ai, fetch, settings.supabase),
+    voice: createVoice(settings.ai, fetch, settings.supabase, pass),
     bank: bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: createSupabaseLoanStore(settings.supabase),
     people: createSupabasePeopleStore(settings.supabase),
@@ -521,6 +516,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     transferConversations: bankTextsOn() ? createTransferConversationDeps(settings.supabase) : null,
     paymentResolutions: bankTextsOn() ? createPaymentResolutionDeps(settings.supabase) : null,
     bankLock: bankTextsOn() ? (ownerId, work) => withBankIngestTransaction(settings.supabase, ownerId, work) : null,
+    redrawNotices: bankTextsOn() ? (ownerId, bankIds) => redrawNotices(settings.supabase, ownerId, bankIds) : null,
     sorting: bankTextsOn() ? createSupabaseSorter(settings.supabase) : null,
   };
 }

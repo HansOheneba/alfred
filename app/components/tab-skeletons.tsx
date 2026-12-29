@@ -4,12 +4,6 @@ import "@/app/budgets/budgets.css";
 import "@/app/settings/settings-screen.css";
 import "./tab-skeletons.css";
 
-/**
- * Each tab while it loads, drawn like "Home · Loading": the page keeps its own
- * frame and spacing, and its cards are grey blocks of the same shapes. The
- * frames are the pages' own, so on the web Activity's switch keeps the gap it
- * always has at the top left instead of covering a title.
- */
 const Block = ({ kind = "" }: { kind?: string }) => <div className={`tab-block ${kind}`} />;
 
 export function PaymentsSkeleton() {
@@ -54,7 +48,6 @@ export function SettingsSkeleton() {
   );
 }
 
-/** The month beside the conversation on the web, while its numbers load. */
 export function ChatSideSkeleton() {
   return (
     <aside className="alfred-production-chat-side tab-loading" aria-busy="true" aria-label="Your month">

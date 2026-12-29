@@ -12,8 +12,6 @@ async function excluded(label: Label): Promise<IngestOutcome> {
   const received = await ingestBankText(deps, owner, text, { channel: 'mac' });
   const outcome = received.outcomes[0];
   expect(outcome.outcome).toBe('needs_label');
-  // Old skipped records remain readable; current payment questions cannot create
-  // a new skip. Rehearse history directly without invoking the removed action.
   if (label.kind === 'skip') await bank.updateMessage(owner.profileId, outcome.message.id, { status: 'skipped' });
   else expect((await applyLabel(deps, owner, outcome.message.id, label)).ok).toBe(true);
   expect(await ledger.listTransactions(owner.profileId)).toEqual([]);

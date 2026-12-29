@@ -4,10 +4,6 @@ import { useEffect, useRef, type CSSProperties } from "react";
 
 export type BotMood = "happy" | "think" | null;
 
-/**
- * Alfred with live eyes: the body image with two glowing eyes on top that look
- * around and blink on their own. `look` points the eyes (-1 left to 1 right).
- */
 export function Bot({ size, float = false, shadow = false, mood = null, look }: {
   size: number;
   float?: boolean;

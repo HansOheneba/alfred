@@ -7,7 +7,6 @@ import { readDurableAccountFacts } from "./durable-secondary";
 import { balanceForCurrency } from "@/lib/finance/accounting/accounts-model";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 
-/** Read current accounting evidence without loading unrelated dashboard data. */
 export async function loadIncludedAccountCash(settings: SupabaseSettings, ownerId: string, currency: string): Promise<IncludedAccountCash> {
   try {
     const durable=await readDurableAccountFacts(settings,ownerId);

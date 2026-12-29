@@ -8,7 +8,6 @@ type ChatDraft = { ownerId: string | null; text: string | null; scope?: string |
 type DraftFocus = { scope: string | null; start: number; end: number };
 const DraftContext = createContext<{ draft: ChatDraft; update: Dispatch<SetStateAction<ChatDraft>>; rememberFocus: (next: DraftFocus | null) => void; takeFocus: (scope: string | null) => DraftFocus | null } | null>(null);
 
-/** This draft lives only for this Chat page mount, including its sign-in shell. */
 export function ChatDraftProvider({ children }: { children: ReactNode }) {
   const [draft, update] = useState<ChatDraft>({ ownerId: null, text: null });
   const focus = useRef<DraftFocus | null>(null);
@@ -27,8 +26,6 @@ function DraftRouteScope() {
   const update = useContext(DraftContext)!.update;
   const scope = chatDraftScope(parameters.getAll("question"), parameters.getAll("payment"));
   useEffect(() => { update(draft => scopedChatDraft(draft, scope)); }, [scope, update]);
-  // Next keeps this page alive, hidden, when they leave. A message box opened with a question
-  // ("Set a budget with Alfred") starts from that question again next time they come back.
   const asked = parameters.has("question");
   useLayoutEffect(() => () => { if (asked) update(draft => ({ ...draft, text: null })); }, [asked, update]);
   return null;
@@ -38,7 +35,6 @@ export function scopedChatDraft(draft: ChatDraft, scope: string): ChatDraft {
   return draft.scope === scope ? draft : { ...draft, scope, text: draft.scope == null ? draft.text : null };
 }
 
-/** The first owner adopts a loading draft; another owner never receives it. */
 export function ownedChatDraft(draft: ChatDraft, ownerId: string): ChatDraft {
   return draft.ownerId === ownerId ? draft : { ...draft, ownerId, text: draft.ownerId === null ? draft.text : "" };
 }
@@ -53,8 +49,6 @@ export function useChatDraft(initialText: string, ownerId: string | null, scope?
   const setText = useCallback<Dispatch<SetStateAction<string>>>(next => {
     if (!update) { updateLocal(next); return; }
     update(draft => {
-      // An unknown session can start a fresh draft, but must never read or
-      // append to text belonging to the previously authenticated account.
       if (!ownerId && draft.ownerId) return { ...draft, ownerId: null, text: typeof next === "function" ? next("") : next };
       if (ownerId && draft.ownerId && draft.ownerId !== ownerId) return draft;
       if (scope && draft.scope && draft.scope !== scope) return draft;
@@ -66,7 +60,6 @@ export function useChatDraft(initialText: string, ownerId: string | null, scope?
   return [text, setText];
 }
 
-/** Restore focus only when an actively edited loading field is being replaced. */
 export function useChatDraftFocus(scope?: string) {
   const shared = useContext(DraftContext);
   const rememberFocus = shared?.rememberFocus;

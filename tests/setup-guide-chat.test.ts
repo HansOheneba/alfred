@@ -19,7 +19,7 @@ import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
 import { MemoryLearningLog } from "@/lib/learning/log";
-import { SETUP_NEEDS_NEWER_IOS, SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
+import { SETUP_IN_THE_APP, SETUP_NEEDS_NEWER_IOS, SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
@@ -27,7 +27,6 @@ import { profile } from "./helpers";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
-// Synthetic people; nothing here reaches a real account.
 const AMA = "00000000-0000-4000-8000-0000000000b1";
 const settings = {} as never;
 
@@ -63,7 +62,6 @@ const tap = (step: unknown, origin = "https://alfred.example") => stepRoute(new 
   method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ step }),
 }));
 
-/** The conversation as Chat reads it back: who said what, and which card each Alfred message is. */
 async function thread() {
   const { rows } = await db.query<{ role: string; body: string; meta: { setupGuide?: { step: SetupStep } } | null }>(
     "select role, body, meta from public.messages where owner_id = $1 order by created_at, id", [AMA]);
@@ -78,12 +76,11 @@ async function offerInChat() {
 describe("after Done, waiting to hear from the automation", () => {
   const log = createSupabaseMessageLog(settings);
   const DONE = ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"];
-  // Done was tapped on 5 Dec just after 09:00.
   const DAY_LATER = new Date("2026-12-06T09:01:00Z");
   const HOURS_LATER = new Date("2026-12-05T20:00:00Z");
   async function atDone() {
     await offerInChat();
-    for (const step of ["add", "link", "automation", "done"]) await tap(step);
+    for (const step of ["copy", "add", "link", "automation", "done"]) await tap(step);
   }
   const loadChat = async (now: Date) => nudgeSetupIfQuiet(log, AMA, await log.listRecent(AMA, 80), now);
 
@@ -92,14 +89,13 @@ describe("after Done, waiting to hear from the automation", () => {
     await confirmSetupWorking(log, AMA);
     await confirmSetupWorking(log, AMA);
     expect((await thread()).slice(-2)).toEqual([DONE, ["assistant", SETUP_WORKING, null]]);
-    // Heard from it, so a day later there's nothing to nudge about.
     expect(await loadChat(DAY_LATER)).toBe(false);
     expect((await thread()).at(-1)).toEqual(["assistant", SETUP_WORKING, null]);
   });
 
   it("says nothing before Done, so a text mid-walkthrough doesn't claim it's on", async () => {
     await offerInChat();
-    await tap("add");
+    await tap("copy");
     const before = await thread();
     await confirmSetupWorking(log, AMA);
     expect(await thread()).toEqual(before);
@@ -119,7 +115,6 @@ describe("after Done, waiting to hear from the automation", () => {
       ["assistant", SETUP_QUIET, null],
       ["assistant", "Last step: turn on the automation", "automation"],
     ]);
-    // A text that arrives now is for the card they're back on, not the old Done.
     await confirmSetupWorking(log, AMA);
     expect((await thread()).at(-1)).toEqual(["assistant", "Last step: turn on the automation", "automation"]);
   });
@@ -138,6 +133,7 @@ describe("moving through the walkthrough in Chat", () => {
   it("goes from the offer to Almost there with the person's taps and Alfred's cards, asking no model", async () => {
     await offerInChat();
     const network = vi.spyOn(globalThis, "fetch");
+    expect((await tap("copy")).status).toBe(200);
     expect((await tap("add")).status).toBe(200);
     expect((await tap("link")).status).toBe(200);
     expect((await tap("automation")).status).toBe(200);
@@ -147,29 +143,29 @@ describe("moving through the walkthrough in Chat", () => {
     expect(await thread()).toEqual([
       ["assistant", SETUP_OFFER, "offer"],
       ["user", "Set it up for me", null],
-      ["assistant", "Step 1 of 3: Add the shortcut", "add"],
+      ["assistant", "Step 1 of 4: Copy your key", "copy"],
+      ["user", "Copy my key", null],
+      ["assistant", "Step 2 of 4: Add the shortcut", "add"],
       ["user", "I’ve added it", null],
-      ["assistant", "Step 2 of 3: Link to your account", "link"],
-      // Linking moves on by itself: Alfred says so, with no tap from them.
+      ["assistant", "Step 3 of 4: Link to your account", "link"],
       ["assistant", "You’re linked.", null],
       ["assistant", "Last step: turn on the automation", "automation"],
       ["user", "Done", null],
-      // Done is only their word for it: Alfred waits to hear from the automation.
       ["assistant", "Almost there. I’ll know it’s on when your next payment text comes through.", "done"],
     ]);
   });
 
   it("starts from the announcement with no card yet", async () => {
-    expect((await tap("add")).status).toBe(200);
-    expect(await thread()).toEqual([["user", "Set it up for me", null], ["assistant", "Step 1 of 3: Add the shortcut", "add"]]);
+    expect((await tap("copy")).status).toBe(200);
+    expect(await thread()).toEqual([["user", "Set it up for me", null], ["assistant", "Step 1 of 4: Copy your key", "copy"]]);
   });
 
   it("is safe to tap twice, one after the other or both at once", async () => {
     await offerInChat();
-    await Promise.all([tap("add"), tap("add")]);
-    expect((await tap("add")).status).toBe(200);
+    await Promise.all([tap("copy"), tap("copy")]);
+    expect((await tap("copy")).status).toBe(200);
     expect(await thread()).toHaveLength(3);
-    await Promise.all([tap("link"), tap("link")]);
+    await Promise.all([tap("add"), tap("add")]);
     expect(await thread()).toHaveLength(5);
   });
 
@@ -178,11 +174,20 @@ describe("moving through the walkthrough in Chat", () => {
     expect((await tap("link")).status).toBe(409);
     expect((await tap("done")).status).toBe(409);
     expect(await thread()).toHaveLength(1);
-    for (const step of ["add", "link", "automation", "done", "add"]) await tap(step);
-    expect((await thread()).at(-1)).toEqual(["assistant", "Step 1 of 3: Add the shortcut", "add"]);
+    expect((await tap("add")).status).toBe(409);
+    for (const step of ["copy", "add", "link", "automation", "done", "copy"]) await tap(step);
+    expect((await thread()).at(-1)).toEqual(["assistant", "Step 1 of 4: Copy your key", "copy"]);
+  });
+
+  it("goes back to copying a new key on Add it again, saying Add it again", async () => {
+    await offerInChat();
+    for (const step of ["copy", "add", "link"]) await tap(step);
+    expect((await tap("copy")).status).toBe(200);
+    expect((await thread()).slice(-2)).toEqual([["user", "Add it again", null], ["assistant", "Step 1 of 4: Copy your key", "copy"]]);
   });
 
   it("while waiting at Link, has the setup screen the shortcut opens send them back to Chat, until linked", async () => {
+    await tap("copy");
     await tap("add");
     expect((await tap("link")).headers.get("set-cookie")).toMatch(/^alfred-texts-setup=chat; Path=\/; Max-Age=1800; HttpOnly; SameSite=Lax; Secure$/);
     expect((await tap("automation")).headers.get("set-cookie")).toMatch(/^alfred-texts-setup=; Path=\/; Max-Age=0;/);
@@ -202,7 +207,6 @@ describe("moving through the walkthrough in Chat", () => {
     expect(await sendSetupStep("link", request)).toBe(true);
     expect(request.mock.calls[0][0]).toBe("/api/onboarding/texts/chat-step");
     expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ step: "link" });
-    // A card that has moved on still counts, so Chat refreshes to the newest one; a failure doesn't.
     expect(await sendSetupStep("link", vi.fn().mockResolvedValue(new Response("{}", { status: 409 })))).toBe(true);
     expect(await sendSetupStep("link", vi.fn().mockResolvedValue(new Response("{}", { status: 500 })))).toBe(false);
   });
@@ -231,29 +235,37 @@ describe("each step's card", () => {
     expect(html).toContain("<p>Tap Add Shortcut in the Shortcuts app, then come back here.</p><p>I can set it up");
   });
 
-  it("step 1: the count, the title, the shortcut's tile, and Add the shortcut; I've added it comes after tapping it", () => {
+  it("step 1: the count, the title, the shortcut's tile, and only Copy my key", () => {
+    const html = card("copy");
+    expect(html).toContain(">Step 1 of 4<");
+    expect(html).toContain("<h2>Copy your key</h2>");
+    expect(html).toContain("<b>Send to Alfred</b>");
+    expect(html).toContain(">Copy my key</button>");
+    expect(html).not.toContain(">Add the shortcut</button>");
+  });
+
+  it("step 2: the count, the title, the shortcut's tile, and Add the shortcut; I've added it comes after tapping it", () => {
     const html = card("add");
-    expect(html).toContain(">Step 1 of 3<");
+    expect(html).toContain(">Step 2 of 4<");
     expect(html).toContain("<h2>Add the shortcut</h2>");
     expect(html).toContain("<b>Send to Alfred</b>");
     expect(html).toContain(">Add the shortcut</button>");
     expect(html).not.toContain("I’ve added it");
   });
 
-  it("step 2: Link to my account and Add it again", () => {
+  it("step 3: Link to my account and Add it again", () => {
     const html = card("link");
-    expect(html).toContain(">Step 2 of 3<");
+    expect(html).toContain(">Step 3 of 4<");
     expect(html).toContain("<h2>Link to your account</h2>");
     expect(html).toContain("<b>Send to Alfred</b>");
     expect(html).toContain(">Link to my account</button>");
     expect(html).toContain(">Add it again</button>");
   });
 
-  it("step 3: asks which iOS until the phone says, then Done and Open Shortcuts", () => {
+  it("step 4: asks which iOS until the phone says, then Done and Open Shortcuts", () => {
     const html = card("automation");
-    expect(html).toContain(">Step 3 of 3<");
+    expect(html).toContain(">Step 4 of 4<");
     expect(html).toContain("<h2>Last step: turn on the automation</h2>");
-    // Rendered before the browser is known, so it asks; on the phone the browser's version decides when it can.
     expect(html).toContain("Which iOS is your iPhone on?");
     expect(html).toContain(">Done</button>");
     expect(html).toMatch(/<a[^>]*href="shortcuts:\/\/open-shortcut\?name=Send%20to%20Alfred"[^>]*>Open Shortcuts<\/a>/);
@@ -266,7 +278,6 @@ describe("each step's card", () => {
       expect(html).toContain(`<img class="bt-${theme}" src="/guides/automated-logging/ios27/turn-on-the-automation-${theme}.jpg"`);
     }
     expect(html).toMatch(/<video[^>]*playsInline=""/);
-    // Opening Chat downloads no video; the first Play does.
     expect(html).toMatch(/<video[^>]*preload="none"/);
     expect(html).not.toMatch(/<video[^>]*autoPlay/);
     expect(html).toMatch(/<video[^>]*muted=""/);
@@ -279,7 +290,7 @@ describe("each step's card", () => {
     expect(html).not.toContain("<button");
   });
 
-  it.each(["offer", "add", "link", "automation"] as const)("an earlier %s card keeps its picture but loses its buttons", (step) => {
+  it.each(["offer", "copy", "add", "link", "automation"] as const)("an earlier %s card keeps its picture but loses its buttons", (step) => {
     const html = card(step, false, SETUP_OFFER);
     expect(html).not.toContain("alfred-something-new-chips");
     expect(html).not.toMatch(/<button[^>]*alfred-chat-answer-chip/);
@@ -313,6 +324,12 @@ describe("asking Alfred how to set it up", () => {
     expect(reply).toMatchObject({ kind: "text", text: SETUP_OFFER, setupGuide: { step: "offer" }, intent: "set_up_texts" });
     expect(interpret).toHaveBeenCalledTimes(1);
     expect(voice).not.toHaveBeenCalled();
+  });
+
+  it("points Alfred's iPhone app to its own setup page, with no card", async () => {
+    const app = await turn(() => IPHONE_BANK, "Alfred/1.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X)").said("how do I set up automated logging?");
+    expect(app).toMatchObject({ kind: "text", text: SETUP_IN_THE_APP });
+    expect(app).not.toHaveProperty("setupGuide");
   });
 
   it("says plainly it's iPhone only for now elsewhere, with no card", async () => {
@@ -383,7 +400,6 @@ describe("what Alfred knows about automated logging", () => {
     expect(cached).toMatch(/Money in, Money out or Between your accounts/);
     expect(cached).toMatch(/iPhone only for now/);
     expect(perMessage).not.toMatch(/Automated logging|Send to Alfred/);
-    // Its field shape sits with every other action's, after the notebook, as before.
     expect(perMessage).toContain('{"type":"set_up_texts"}');
   });
 

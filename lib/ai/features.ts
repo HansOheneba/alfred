@@ -1,11 +1,6 @@
 import type { ChatMessageRecord } from "@/lib/accounts/messages";
 import { WEEKLY_GOAL } from "@/lib/milestones/progress";
 
-/**
- * What the app does beyond the conversation, so Alfred can explain any of it
- * when someone asks ("What's this?"). Every Chat intent prefix the server
- * writes belongs to one of these; tests/features-known.test.ts checks that.
- */
 export const FEATURES: readonly { name: string; intents: readonly string[]; text: string }[] = [
   {
     name: "Milestones",
@@ -35,7 +30,7 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   {
     name: "Automated logging",
     intents: ["setup"],
-    text: "On iPhone only: they add the Send to Alfred shortcut, link it to their account, and turn on a Message automation for texts containing \"Balance\". After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. Some card purchase texts don't contain \"Balance\", so not every payment comes through.",
+    text: "On iPhone only. In the iPhone app, Settings → Automated logging → Set it up shows the steps in Shortcuts: a Message automation where Message contains GHS, with the Log with Alfred action. On the web, they add the Send to Alfred shortcut, link it to their account, and turn on the same automation, set to Run Immediately. Then they make a small payment so setup can check a text comes through. After that, payment texts from their bank or mobile money are logged straight away, with no card to confirm. Money moving between their own accounts counts as their own money, not spending or income; only a fee counts as spending. When a text may repeat an earlier payment, Alfred asks in Chat, with Same one and Separate payment. Alfred can walk them through setup in Chat, a step at a time. If a payment text doesn't arrive, Settings → Automated logging says what went wrong: an old key (add the shortcut again and choose Replace) or an automation that runs without the message (set the Message in Log with Alfred, or Send to Alfred's input to Shortcut Input).",
   },
   {
     name: "Something new",
@@ -59,7 +54,6 @@ export const FEATURES: readonly { name: string; intents: readonly string[]; text
   },
 ];
 
-/** Intents of the conversation itself, not a feature: replies like chat:other, and the first welcome. */
 export const CORE_INTENTS: readonly string[] = ["chat", "welcome"];
 
 export const FEATURE_LINES = [
@@ -67,18 +61,13 @@ export const FEATURE_LINES = [
   ...FEATURES.map((feature) => `${feature.name}: ${feature.text}`),
 ];
 
-/** Card fields on a Chat message: everything but its words and bookkeeping. */
 type CardField = Exclude<keyof ChatMessageRecord, "id" | "role" | "body" | "channel" | "createdAt" | "clientId" | "intent" | "ledgerChanged" | "newTopic" | "paymentNotice">;
 
 const money = (minor: number, currency: string) => `${currency} ${(minor / 100).toFixed(2)}`;
 
-/**
- * How a message with each card reads to the model. Adding a card to
- * ChatMessageRecord without a line here fails to compile, so Alfred always
- * knows what the person saw.
- */
 const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, text: string) => string } = {
   chart: (chart, text) => `${text} [Chart shown${"title" in chart ? `: ${chart.title}` : ""}]`,
+  image: (_, text) => `[Picture they sent, with the words read from it] ${text}`,
   receipts: (receipts, text) => `${text} [Saved card: ${receipts.map((item) => `${item.item}, ${item.currency} ${item.amount}, ${item.category}`).join("; ")}]`,
   budgetOffer: (offer, text) => `${text} [Budget suggestion card: a monthly ${offer.category} budget of ${money(offer.minor, offer.currency)}, with Set it and Change]`,
   checkinAsk: (_, text) => `${text} [Check-ins card: whether today's later check-ins should still come]`,
@@ -93,7 +82,6 @@ const CARDS: { [K in CardField]-?: (card: NonNullable<ChatMessageRecord[K]>, tex
   teamAnnouncement: (post, text) => `News from the Alfred team, “${post.title}”: ${text}`,
 };
 
-/** What the model reads for one Chat message: its words, with any card shown alongside. */
 export function historyBody(item: Pick<ChatMessageRecord, "body" | CardField>): string {
   return (Object.keys(CARDS) as CardField[]).reduce(
     (text, field) => item[field] ? (CARDS[field] as (card: unknown, text: string) => string)(item[field], text) : text,

@@ -10,18 +10,12 @@ import "@/app/components/dialog.css";
 import "./projects.css";
 import { sheetDragProps } from "@/app/components/sheet-drag";
 
-/*
- * The team's projects: a summary of where things stand, then every project
- * grouped by status (or as a board). Tapping one opens a panel with all its
- * fields and the notes thread. Changes save as they're made.
- */
 
 const STATUS: Record<ProjectStatus, { label: string; group: string }> = {
   idea: { label: "Idea", group: "Ideas" }, planned: { label: "Planned", group: "Planned" }, building: { label: "Building", group: "Building" },
   shipped: { label: "Shipped", group: "Shipped" }, parked: { label: "Parked", group: "Parked" },
 };
 const PRIORITY: Record<ProjectPriority, { label: string; rank: number }> = { high: { label: "High", rank: 3 }, medium: { label: "Medium", rank: 2 }, low: { label: "Low", rank: 1 } };
-/** The summary reads from done to set aside, the list puts live work first, the board keeps pipeline order. */
 const SUMMARY_ORDER: ProjectStatus[] = ["shipped", "building", "planned", "idea", "parked"];
 const LIST_ORDER: ProjectStatus[] = ["building", "planned", "idea", "shipped", "parked"];
 const OPEN: ProjectStatus[] = ["idea", "planned", "building"];
@@ -32,7 +26,6 @@ type Reply<T> = { ok?: boolean; text?: string } & T;
 type View = "list" | "board";
 type Change = Partial<Pick<TeamProject, "title" | "summary" | "status" | "priority" | "leadId" | "links">>;
 
-/** Throws the server's own words when a change wasn't saved. */
 async function change<T>(body: unknown): Promise<T> {
   const result = await requestMutationJson<Reply<T>>("/api/team", "POST", body);
   if (!result || result.ok === false) throw new Error(result?.text ?? "That change couldn't be saved.");
@@ -63,7 +56,6 @@ function sortProjects(items: TeamProject[], status: ProjectStatus): TeamProject[
     : PRIORITY[b.priority].rank - PRIORITY[a.priority].rank || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
-/** Each status has its own shape, so it never depends on colour alone. */
 function StatusIcon({ status }: { status: ProjectStatus }) {
   return <svg viewBox="0 0 16 16" className="alfred-projects-sicon" data-status={status} aria-hidden="true">
     {status === "idea" ? <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.4 2.2" /> : null}
@@ -98,13 +90,11 @@ export function ProjectsBoard({ me, initial }: { me: string; initial: TeamBoard 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("alfred-projects-view");
-      // Remembered per device; read after hydration so the server and first paint agree.
       if (saved === "list" || saved === "board") queueMicrotask(() => setView(saved));
-    } catch { /* Storage can be unavailable; the list view is the default. */ }
+    } catch {}
   }, []);
-  const pickView = (next: View) => { setView(next); try { localStorage.setItem("alfred-projects-view", next); } catch { /* Not remembered. */ } };
+  const pickView = (next: View) => { setView(next); try { localStorage.setItem("alfred-projects-view", next); } catch {} };
 
-  // The other person's changes arrive when the page comes back into view, and every minute while it's open.
   useEffect(() => {
     let stopped = false;
     const refresh = async () => {
@@ -114,7 +104,7 @@ export function ProjectsBoard({ me, initial }: { me: string; initial: TeamBoard 
         if (!response.ok || stopped) return;
         const board = await response.json() as Reply<TeamBoard>;
         if (board.ok !== false && Array.isArray(board.projects)) setProjects(board.projects);
-      } catch { /* Offline: keep what's on screen. */ }
+      } catch {}
     };
     const timer = setInterval(refresh, REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
@@ -278,7 +268,6 @@ function Board({ items, only, names, onOpen }: { items: TeamProject[]; only: Pro
   );
 }
 
-/** A native dialog: it traps focus, closes on Escape and covers the tab bar on phones. */
 function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {

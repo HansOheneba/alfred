@@ -5,7 +5,6 @@ import { useState, useTransition } from "react";
 import { BusyLabel } from "@/app/components/status";
 import type { ActionResult } from "../actions";
 
-/** "$1.84 of $20 this month", with Change limit to set a new monthly limit. */
 export function LimitControl({ spent, limit, save }: { spent: string; limit: number; save: (usd: number) => Promise<ActionResult> }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(String(limit));

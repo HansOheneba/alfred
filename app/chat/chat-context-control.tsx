@@ -13,7 +13,6 @@ type ContextControl = {
 };
 const ChatContextControl = createContext<ContextControl | null>(null);
 
-/** One owned Chat frame shares its drawer with the header context control. */
 export function ChatContextProvider({ children, initiallyAvailable = false }: { children?: ReactNode; initiallyAvailable?: boolean }) {
   const [open, setOpen] = useState(false);
   const [availability, setAvailability] = useState<Availability>(initiallyAvailable ? "available" : "loading");
@@ -25,7 +24,6 @@ export function ChatContextProvider({ children, initiallyAvailable = false }: { 
   return <ChatContextControl.Provider value={value}>{children}</ChatContextControl.Provider>;
 }
 
-/** Standalone previews can still render Chat without requiring an application frame. */
 export function useChatContextController(available: boolean): [boolean, Dispatch<SetStateAction<boolean>>] {
   const shared = useContext(ChatContextControl);
   const [localOpen, setLocalOpen] = useState(false);

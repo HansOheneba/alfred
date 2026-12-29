@@ -2,11 +2,6 @@ import type { LedgerRow } from "@/lib/finance/analytics";
 import type { BillRecord } from "@/lib/finance/bills";
 import type { Ledger, LedgerBudget } from "@/lib/web/ledger";
 
-/**
- * Artificial, deterministic UI-preview data. Nothing in this file comes from a
- * person, a bank, a database, or an environment variable. Never seed it into a
- * real account. All monetary calculations use integer minor units.
- */
 export const previewName = "Alex";
 export const previewToday = "2026-10-24";
 const currency = "GHS";
@@ -25,8 +20,6 @@ function transaction(
   return { id: `demo-${id}`, date, type, minor, amount: (minor / 100).toFixed(2), currency, category, description, paymentMethod };
 }
 
-// Eleven previous months plus October make all twelve monthly chart buckets
-// meaningful. Multipliers are fixed, so refreshes always produce the same chart.
 const history: LedgerRow[] = [];
 const monthlyFactors = [94, 109, 87, 92, 101, 96, 112, 103, 108, 98, 105];
 for (let index = 0; index < monthlyFactors.length; index += 1) {
@@ -140,8 +133,6 @@ export const previewLedger: Ledger = {
   renewalSuggestions: [],
 };
 
-/** Explicit account identity/inclusion exists only in this synthetic UI study.
- * Production LedgerBalance currently identifies provider sources, not accounts. */
 export const previewAccounts: PreviewAccount[] = previewLedger.bank.balances.map((balance) => ({
   id: `demo-account-${balance.source}`,
   label: balance.label,

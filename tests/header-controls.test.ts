@@ -48,7 +48,6 @@ describe("compact header display controls", () => {
     const markup = renderToStaticMarkup(createElement(AppShell, props));
     expect(markup).not.toContain("alfred-app-profile");
     expect(markup).not.toContain('href="/settings#profile"');
-    // Appearance lives in Settings now; hide amounts is out until it's designed.
     expect(markup).not.toContain('aria-label="Hide amounts"');
     expect(markup).not.toContain('aria-label="Switch to dark appearance"');
     expect(markup).toContain('aria-label="Main"');

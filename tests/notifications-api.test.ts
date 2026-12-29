@@ -51,6 +51,10 @@ describe("notification API authorization and private responses",()=>{
  it("returns public readiness and safe device metadata, never the private key",async()=>{
   const response=await GET(),body=await response.text();expect(body).not.toContain("must-never-be-serialized");expect(JSON.parse(body)).toMatchObject({ownerId,push:{publicKey:"public-fixture",configured:true}});expect(response.headers.get("cache-control")).toContain("no-store");
  });
+ it("lets the iPhone app change preferences with its own sign-in",async()=>{
+  const app=request("/api/notifications","PATCH",{billReminders:false});app.headers.delete("origin");app.headers.set("authorization","Bearer fixture");
+  expect((await PATCH(app)).status).toBe(200);expect(mocks.update).toHaveBeenCalledWith(ownerId,{billReminders:false});
+ });
  it("rejects cross-origin updates before touching account state",async()=>{
   expect((await PATCH(request("/api/notifications","PATCH",{paymentPush:true},"https://evil.example"))).status).toBe(403);expect(mocks.update).not.toHaveBeenCalled();
  });
@@ -86,7 +90,6 @@ describe("notification API authorization and private responses",()=>{
   const subscription={endpoint:"https://fcm.googleapis.com/fcm/send/fixture",keys:{p256dh:"fixture",auth:"fixture"}};
   expect(await (await POST(request("/api/notifications/subscriptions","POST",subscription))).json()).toEqual({ok:true,deviceId:"device"});
   expect(mocks.subscribe).toHaveBeenCalledWith(ownerId,subscription,"other");expect(mocks.dispatch).not.toHaveBeenCalled();
-  // The phone is read from the browser that subscribed, for the team's announcements.
   const fromIphone=request("/api/notifications/subscriptions","POST",subscription);fromIphone.headers.set("user-agent","Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148");
   await POST(fromIphone);expect(mocks.subscribe).toHaveBeenLastCalledWith(ownerId,subscription,"iphone");
   const id="00000000-0000-4000-8000-000000000010";

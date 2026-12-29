@@ -1,4 +1,5 @@
 import type { LedgerRow } from "../analytics";
+import { isUncategorized } from "../categories";
 import type { TransactionRecord } from "../types";
 import { accountBalances } from "./accounts";
 import { settlementEffects, validateSettlements } from "./settlements";
@@ -6,7 +7,6 @@ import type { AccountingState, CashMovement } from "./types";
 
 const money = (minor:number) => (minor / 100).toFixed(2);
 
-/** Principal and fees are deliberately separate. Settlement offsets never consume fees. */
 export function accountingReportRows(state: AccountingState): LedgerRow[] {
   return reportRowsWithEffects(state,settlementEffects(state));
 }
@@ -33,9 +33,9 @@ function reportRowsWithEffects(state: AccountingState,effects:ReturnType<typeof 
   for (const movement of state.movements) {
     if (movement.ownerId !== state.ownerId) continue;
     if((sourceCounts.get(JSON.stringify([movement.sourceKind,movement.sourceId]))??0)>1) continue;
-    // Changed source evidence invalidates both transfer legs; no partial old exclusion survives.
     const status=movement.status==="transfer" && movement.sourceStatus!=="transfer" && linkedTransfers.has(movement.id) && !currentTransfers.has(movement.id) ? movement.sourceStatus ?? "review" : movement.status;
-    if (status !== "confirmed" && status !== "transfer" && status !== "hold") {
+    const logged = status === "review" && movement.sourceStatus === "review" && movement.legacyTransactionId !== null && isUncategorized(movement.sourceCategory ?? "");
+    if (status !== "confirmed" && status !== "transfer" && status !== "hold" && !logged) {
       if (movement.sourceKind === "bank" && movement.feeTransactionId && !movement.sourceMissing && Number.isSafeInteger(movement.confirmedFeeMinor) && (movement.confirmedFeeMinor ?? 0) > 0 && movement.confirmedFeeMinor! <= movement.feeMinor) add(movement,`accounting-fee:${movement.id}`,"expense",movement.confirmedFeeMinor!,"Fees",`${movement.description} · fee`);
       continue;
     }
@@ -43,7 +43,7 @@ function reportRowsWithEffects(state: AccountingState,effects:ReturnType<typeof 
     if (status !== "transfer" && movement.direction !== "internal" && movement.legacyClassification !== "loan") {
       if (movement.legacyClassification === "refund") add(movement,`accounting:${movement.id}`,"expense",-movement.amountMinor,movement.category,movement.description);
       else if (movement.direction === "out") add(movement,`accounting:${movement.id}`,"expense",movement.amountMinor-(effect?.spendingOffsetMinor ?? 0),movement.category,movement.description);
-      else if (status === "confirmed") add(movement,`accounting:${movement.id}`,"income",movement.amountMinor-(effect?.receivedOffsetMinor ?? 0),movement.category,movement.description);
+      else if (status === "confirmed" || logged) add(movement,`accounting:${movement.id}`,"income",movement.amountMinor-(effect?.receivedOffsetMinor ?? 0),movement.category,movement.description);
     }
     add(movement,`accounting-fee:${movement.id}`,"expense",movement.feeMinor,"Fees",`${movement.description} · fee`);
     add(movement,`accounting-tax:${movement.id}`,"expense",movement.taxMinor ?? 0,"Taxes",`${movement.description} · tax`);
@@ -61,7 +61,6 @@ export function buildAccountingView(state: AccountingState, currency:string) {
   };
 }
 
-/** Overlay only explicit accounting changes. Unclassified legacy refunds/loans retain their old semantics. */
 export function projectAccountingTransactions(raw:TransactionRecord[],state:AccountingState):TransactionRecord[] {
   const effects = settlementEffects(state);
   const linkedTransfers=new Set(state.transfers.flatMap((link) => [link.incoming.movementId,link.outgoing.movementId]));
@@ -72,7 +71,6 @@ export function projectAccountingTransactions(raw:TransactionRecord[],state:Acco
   ));
   const managedIds = new Set(managed.map((movement) => movement.id));
   const managedById = new Map(managed.map((movement) => [movement.id,movement]));
-  // Missing bank evidence cannot claim an active transaction that now appears as its own fresh source.
   const replacedIds = new Set(managed.flatMap((movement) => movement.sourceMissing ? [] : [movement.legacyTransactionId,movement.feeTransactionId]).filter((id):id is string => id !== null));
   const derived = reportRowsWithEffects(state,effects).filter((row) => managedIds.has(row.id.replace(/^accounting(?:-fee|-tax)?:/,""))).map((row):TransactionRecord => ({
     transactionId:row.id,createdAt:managedById.get(row.id.replace(/^accounting(?:-fee|-tax)?:/,""))?.occurredAt ?? `${row.date}T00:00:00.000Z`,transactionDate:row.date,userId:state.ownerId,type:row.type,amount:row.amount,currency:row.currency,category:row.category,description:row.description,paymentMethod:row.paymentMethod,notes:"Accounting projection; edit source/link in Accounts.",status:"active",updatedAt:new Date(0).toISOString(),sourceUpdateId:row.id,rowNumber:0,

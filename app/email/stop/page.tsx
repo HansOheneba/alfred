@@ -12,7 +12,6 @@ export const metadata: Metadata = {
 
 type Props = { searchParams: Promise<{ t?: string }> };
 
-/** "Stop these emails" at the bottom of an announcement email lands here. */
 export default function StopEmailsPage({ searchParams }: Props) {
   return <Suspense fallback={null}><StopEmails searchParams={searchParams} /></Suspense>;
 }

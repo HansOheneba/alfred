@@ -8,7 +8,6 @@ import { query } from "@/lib/supabase/connection";
 try {
   loadEnvFile();
 } catch {
-  // .env is loaded when the file exists.
 }
 
 async function main(): Promise<void> {

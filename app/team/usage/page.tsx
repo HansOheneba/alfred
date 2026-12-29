@@ -36,7 +36,6 @@ async function Usage({ searchParams }: Props) {
   const report = await loadUsage(databaseOf(place).settings, range, now, params.person ?? null);
   const { scope } = report;
   const person = scope.kind === "person" ? scope.id : undefined;
-  // The person stays in the address, so it survives a reload and a change of range.
   const href = (next: { range?: UsageRange; person?: string | null }) =>
     tabHref(place, "usage", { range: next.range ?? (range === "30d" ? undefined : range), person: next.person === null ? undefined : next.person ?? person });
   const picker = (
@@ -137,7 +136,6 @@ function Everyone({ report, scope, place, now }: { report: UsageReport; scope: E
   );
 }
 
-/** One person, as Figma "Usage · One person": their tiles and dates, no people table and no monthly limit. */
 function Person({ report, scope, now, account }: { report: UsageReport; scope: PersonScope; now: Date; account: React.ReactNode }) {
   return (
     <>
@@ -282,7 +280,6 @@ function Share({ label, share, tone }: { label: string; share: number; tone?: "i
   );
 }
 
-/** Stacked bars: the first value is the solid purple, any second sits on top in soft purple. */
 function Bars({ bars, short = false }: { bars: Bar[]; short?: boolean }) {
   const most = Math.max(...bars.map((bar) => bar.values.reduce((sum, value) => sum + value, 0)), 0);
   const height = (value: number) => (most > 0 && value > 0 ? `max(2px, ${(value / most) * 100}%)` : "0");

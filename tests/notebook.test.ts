@@ -66,7 +66,6 @@ describe("accounts that aren't the person's", () => {
     expect((await bank.getMessage("42", held.id))?.status).toBe("skipped");
     expect(notebook.notes.map((item) => item.account)).toEqual(["0543"]);
 
-    // Its balance never shows as the person's money.
     const later = await ingestBankText(deps, owner, MUM_BALANCE, { channel: "mac" });
     expect(later.outcomes).toEqual([]);
     expect(await bank.latestBalances("42")).toEqual([]);
@@ -126,7 +125,7 @@ describe("talking about waiting payments", () => {
     const reply = await answerLabelReply(deps, owner, `That's a fee but ignore the bank that has these details ${MUM}`, async () => [
       { messageIds: [mum.id], label: { kind: "skip" } },
     ]);
-    expect(reply?.text).toContain("keep this payment pending");
+    expect(reply?.text).toContain("still needs a category");
     expect(reply?.text).not.toContain("already sorted");
     expect((await deps.bank.getMessage(owner.profileId, mum.id))?.status).toBe("needs_label");
   });

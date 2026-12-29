@@ -27,7 +27,6 @@ export default function ChatPage({ searchParams }: { searchParams: ChatSearchPar
 
 function ChatLoading() {
   return (
-    // Keep the app frame in the prefetched shell so a tab switch or launch shows navigation at once.
     <ChatShell name="">
       <ChatLoadingState />
     </ChatShell>
@@ -38,13 +37,10 @@ async function SignedInHome({ searchParams }: { searchParams: ChatSearchParams }
   const params = await searchParams;
   const paymentId = paymentLinkId(params.payment);
   const account = await chatReadDeadline(signedInAccount(), 8000).catch((error: unknown) => {
-    // signedInAccount sends someone new to onboarding by throwing a redirect; let it through.
     unstable_rethrow(error);
     return { kind: "error" as const, message: "Alfred couldn't check your sign-in. Please reload to try again." };
   });
   if (account.kind === "signed-out") {
-    // Keep the opaque notification locator through the normal OTP/password
-    // sign-in. No financial content is read before authentication.
     if (paymentId) return <AuthForm mode="sign-in" returnTo={`/chat?payment=${paymentId}`} />;
     redirect("/");
   }
@@ -60,7 +56,6 @@ async function SignedInHome({ searchParams }: { searchParams: ChatSearchParams }
     );
   }
 
-  // A trailing space stays, so "I spent " leaves the cursor ready for the amount.
   const question = typeof params.question === "string" ? params.question.trimStart().slice(0, 2000) : "";
   const name = account.profile.preferredName.trim();
   return (

@@ -6,7 +6,6 @@ import { MemoryBankStore } from "@/lib/bank/store";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { profile } from "./helpers";
 
-// A made-up bank wording that no rule covers.
 const ECO = (amount: string, balance: string, ref: string) =>
   `Your acct 01xxxx77 was debited GHS ${amount} for POS purchase at KOALA SUPERMARKET on 02-NOV-26. Avl Bal GHS ${balance}. Ref ${ref}`;
 const now = new Date("2026-11-02T09:00:00.000Z");
@@ -41,16 +40,13 @@ describe("reading texts from banks without rules", () => {
   });
 
   it("drops anything the model made up", () => {
-    // An amount that isn't in the text drops the whole reading.
     expect(checkAlert(text, alert({ amount: "2500.00" }), options)).toBeNull();
-    // A payee, balance or reference that isn't in the text is left blank instead.
     expect(checkAlert(text, alert({ counterparty: "SHOPRITE", balance: "99.00", transaction_id: "XX1234" }), options)).toMatchObject({
       counterparty: "",
       balance: null,
       externalId: null,
     });
     expect(checkAlert(text, alert({ moves_money: false }), options)).toBeNull();
-    // A person's message about money never counts, even if the model thinks it moved money.
     expect(checkAlert(text, alert({ from_provider: false }), options)).toBeNull();
     expect(checkAlert(text, alert({ direction: null }), options)).toBeNull();
   });
@@ -91,7 +87,6 @@ describe("learning a new bank", () => {
     const bank = new MemoryBankStore();
     const ledger = new MemoryFinanceStore();
     let sequence = 0;
-    // Stands in for the model: reads the amount, balance and reference out of the made-up wording.
     const readUnknown: UnknownTextReader = async (text, opts) => {
       const [, amount, balance, ref] = text.match(/debited GHS ([\d.]+) .* Avl Bal GHS ([\d,.]+)\. Ref (\w+)/) ?? [];
       const reading = amount ? checkAlert(text, alert({ amount, balance, transaction_id: ref }), opts) : null;
@@ -124,13 +119,11 @@ describe("learning a new bank", () => {
 
   it("lets the model, not the loose rule, decide on a forwarded text with no sender", async () => {
     const { deps, owner, bank } = setup();
-    // A friend's text, forwarded by the phone without a sender: the loose rule would read it as money sent.
     const friend = "I have sent you GHS 50 for the fuel, check your momo";
     deps.readUnknown = async (text, opts) => [checkAlert(text, alert({ from_provider: false, amount: "50", direction: "in", counterparty: null, transaction_id: null, balance: null }), opts)].filter((item) => item !== null);
     const result = await ingestBankText(deps, owner, friend, { channel: "shortcut" });
     expect(result.found).toBe(0);
     expect(await bank.listMessages("42")).toEqual([]);
-    // Without a model, the loose rule still reads MoMo wordings it has no exact rule for.
     deps.readUnknown = null;
     const fallback = await ingestBankText(deps, owner, "You have received GHS 20.00 from ABENA KYEI. Your new balance: GHS 80.00", { channel: "shortcut" });
     expect(fallback.found).toBe(1);

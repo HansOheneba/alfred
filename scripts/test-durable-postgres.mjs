@@ -69,7 +69,6 @@ export async function startLocalCluster({ Client, binaryDirectory } = {}) {
   return { root, data, socket, log, connect, crashAndRestart, stop };
 }
 
-// Opt-in real PostgreSQL integration checks. No URL or external database is accepted.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   let binaryDirectory, output;

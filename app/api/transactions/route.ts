@@ -33,7 +33,6 @@ const editBody = z.object({
 const deleteBody = z.object({ transactionId: z.string().uuid() });
 
 const addBody = z.object({
-  /** Made once per form, so a retried save can't log the payment twice. */
   requestId: z.string().uuid(),
   transactionType: z.enum(["income", "expense"]),
   amount: z.string(),
@@ -44,7 +43,6 @@ const addBody = z.object({
   paymentMethod: z.string().trim().max(60).optional(),
 });
 
-/** A payment someone filled in themselves, from "Fill it in myself". */
 export async function POST(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -173,7 +171,6 @@ export async function DELETE(request: Request): Promise<Response> {
       (item) => item.transactionId === body.transactionId && item.status === "active",
     );
     if (!target) return fail("That transaction isn't available.", 404);
-    // Deleted rows stay in the ledger and drop out of totals, as in chat.
     await owner.store.updateTransaction(userId, target.transactionId, { status: "deleted" });
     return Response.json({ ok: true });
   } catch (error) {

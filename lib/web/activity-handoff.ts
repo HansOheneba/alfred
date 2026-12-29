@@ -2,7 +2,6 @@ import { isPutAside, isSpending } from "@/lib/finance/categories";
 import { isRealDate } from "@/lib/finance/dates";
 
 export type ActivitySort = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
-/** Which payments a list shows: "expense" is spending only, "aside" is money put into Savings or Investment, "transfer" is money moved between their own accounts. */
 export const ACTIVITY_SHOWS = ["all", "expense", "aside", "income", "transfer"] as const;
 export type ActivityShow = (typeof ACTIVITY_SHOWS)[number];
 export type OverviewTransactionFilters = { search: string; type: ActivityShow; category: string; sort: ActivitySort };
@@ -24,7 +23,6 @@ function normalize(input: Partial<ActivityHandoff>): ActivityHandoff {
   };
 }
 
-/** Read-only view state; no owner identifiers or transaction contents are persisted. */
 export function parseActivityHandoff(search: string): ActivityHandoff {
   const params = new URLSearchParams(search);
   return normalize({ start: params.get("from") ?? "", end: params.get("to") ?? "", category: params.get("category") ?? "", currency: params.get("currency") ?? "", search: params.get("q") ?? "", type: params.get("type") as ActivityHandoff["type"], sort: params.get("sort") as ActivitySort });

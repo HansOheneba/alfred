@@ -14,8 +14,6 @@ describe("per-call accounting indexes", () => {
     const { state, fresh, raw, messages } = accountingCpuFixture();
     const before = structuredClone({ state, fresh, raw, messages });
     const rows = accountingReportRows(state);
-    // Captured from the unchanged source graph before editing the accounting functions.
-    // Re-baselined when balance rows gained `reported`/`loggedSinceMinor`; with those stripped the old digests still match.
     expect({
       source: digest(sourceMovements(CPU_OWNER, raw, messages)),
       hydrate: digest(hydrateAccountingSources(state, fresh)),
@@ -44,7 +42,6 @@ describe("per-call accounting indexes", () => {
         project: projectAccountingTransactions(f.raw, f.state),
       });
     });
-    // Also compared directly against the detached, unchanged modules before recording this baseline.
     expect(digest(matrix)).toBe("dddfccec0342b54773464cfc0fdd4d3734914c57c5c9b63a847b1cadc75cd39d");
   });
 

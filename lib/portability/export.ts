@@ -28,14 +28,9 @@ export type AlfredNativeExport = {
     } | null;
     reminderPreferences: NativeRow | null;
   };
-  /** The original validated archives are evidence, never ownership or connection configuration. */
   retainedArchives: { archiveId: string; archive: Record<string, unknown> }[];
 };
 
-// Every column is named deliberately. Adding a secret-bearing column to a table
-// cannot silently add it to an export. Numeric amounts are text to avoid a float
-// round trip. No LIMIT is used: an oversized export fails the archive size check
-// instead of pretending a truncated export is complete.
 const TABLES = {
   transactions: {
     table: "transactions",
@@ -89,8 +84,6 @@ const TABLES = {
   },
 } as const;
 
-// Additive category storage is optional: older installations still export all
-// their existing finance records without requiring the category migration.
 const CUSTOM_CATEGORIES = {
   customCategories: { table: "custom_categories", columns: "id::text, category_id, name, type, created_at", order: "type, name, category_id" },
 } as const;
@@ -105,7 +98,6 @@ const NATIVE_PROVENANCE_KEYS: Record<string, string> = {
 };
 
 function rowsSql(table: string, columns: string, order: string): string {
-  // These names come exclusively from the static table definition above.
   const key = NATIVE_PROVENANCE_KEYS[table];
   const provenance = key ? ` || coalesce((select jsonb_build_object('importProvenance',jsonb_build_object('namespace',origin.namespace,'sourceId',origin.source_key))
       from public.finance_import_native_origins origin where origin.owner_id = $1::uuid and origin.table_name = '${table}' and origin.record_key = export_row.${key}::text), '{}'::jsonb)` : "";
@@ -135,9 +127,6 @@ function exportSnapshotSql(tables: Record<string, { table: string; columns: stri
 export const ALFRED_EXPORT_SNAPSHOT_SQL = exportSnapshotSql(TABLES);
 export const ALFRED_EXPORT_WITH_CATEGORIES_SNAPSHOT_SQL = exportSnapshotSql({ ...TABLES, ...CUSTOM_CATEGORIES });
 
-// Undo copies live in public.accounting_undo once that migration is in. The
-// export puts each one back into its audit entry so the saved record reads as
-// it always did, in the same single snapshot.
 const ACCOUNTING_STATES_READ = "select revision, state, updated_at from public.accounting_states";
 const ACCOUNTING_STATES_WITH_UNDO_READ = `select revision, jsonb_set(state, '{audit}', coalesce((
       select jsonb_agg(case when undo.before is null then entry else jsonb_set(entry, '{before}', undo.before) end order by position)
@@ -161,7 +150,6 @@ const OWNER_KEYS = ["ownerId", "userId", "owner_id", "user_id"] as const;
 const EXCLUDED_NESTED_KEYS = new Set(["ownerid", "userid", "password", "passphrase", "secret", "apikey", "accesstoken", "refreshtoken", "ingesttoken", "bottoken", "webhooksecret", "privatekey", "authorization", "cookie", "cookies", "session", "sessionid", "sessions", "otp", "otpcode", "pushsubscription", "pushsubscriptions", "pushendpoint", "p256dh", "auth", "authkey", "machinepath", "localpath", "filepath", "cwd", "homedir", "token"]);
 const excludedKey = (key: string) => EXCLUDED_NESTED_KEYS.has(key.toLowerCase().replace(/[^a-z0-9]/g, ""));
 
-/** Scrub identity links in nested native/audit evidence without altering finance values or source IDs. */
 export function scrubNativeOwnership<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => scrubNativeOwnership(item)) as T;
   if (value && typeof value === "object") {
@@ -175,9 +163,6 @@ function exportNativeSnapshot(raw: AlfredNativeExport): AlfredNativeExport {
   native.identityFieldsExcluded = OWNER_KEYS;
   native.retainedArchives = native.retainedArchives.map((entry) => ({
     archiveId: entry.archiveId,
-    // Identity scrubbing may change previously imported dataset checksums. Keep
-    // the original manifest as source provenance, not a purported valid nested
-    // ZIP. Fresh checksums in this export cover the redacted evidence exactly.
     archive: {
       sourceManifest: entry.archive.manifest ?? entry.archive.sourceManifest ?? null,
       datasets: entry.archive.datasets ?? {},
@@ -223,11 +208,6 @@ function nativeCoverage(native: AlfredNativeExport): ExportCoverage[] {
   return coverage;
 }
 
-/**
- * Read-only native snapshot. It does not ensure/create accounts, migrate tables,
- * send notifications, read an LLM, or reconfigure data collection. The single
- * data query gets one PostgreSQL statement snapshot across every finance table.
- */
 export async function buildAlfredExport(settings: SupabaseSettings, ownerId: string) {
   const availability = await query<{ table_name: string; ready: boolean }>(settings,
     "select table_name, to_regclass('public.' || table_name) is not null as ready from unnest($1::text[]) as requested(table_name)",

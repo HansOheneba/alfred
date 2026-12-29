@@ -16,10 +16,6 @@ const pending: Pending = {
   },
 };
 
-/**
- * The full-screen check-in with a made-up person. Never in a production build.
- * ?state=new is someone with no spends yet, so no "Usually around now".
- */
 export default function CheckinStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;

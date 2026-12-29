@@ -1,11 +1,10 @@
 import { dismissLoggingBanner } from "@/lib/bank/automated-logging-store";
 import { logError } from "@/lib/log";
-import { privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, privateJSON } from "@/lib/notifications/http";
 import { requireOwner } from "@/lib/web/api";
 
-/** Not now on the Home banner: it stays hidden for this account, on every device. */
 export async function DELETE(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {

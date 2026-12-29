@@ -1,7 +1,3 @@
-// Shared by index.html (iOS 27) and automation-tab.html (iOS 17-26): theme, easing, the timeline helpers,
-// the finger, the captions, and the ending (swipe back to Alfred, tap Done).
-// Load it at the end of <body>, before the page's own script. The page then builds its steps, calls ending(),
-// and defines screens(t).
 const THEME = new URLSearchParams(location.search).get('theme') || 'light';
 document.body.className = THEME;
 document.querySelectorAll('img[data-src]').forEach(i => i.src = `assets/${THEME}/${i.dataset.src}.png`);
@@ -11,18 +7,15 @@ document.getElementById('L_alfred').innerHTML = `
       <div class="chips"><span class="chip2" id="adone">Done<div class="press" id="p_done" style="inset:0"></div></span><span class="chip2" id="aopen">Open Shortcuts</span></div></div>
     <div id="abar">Message Alfred</div>`;
 
-// ---------- easing ----------
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const prog = (t, a, b) => clamp((t - a) / (b - a));
 const inOut = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-const out = p => 1 - Math.pow(1 - p, 4);                 // iOS-like deceleration
+const out = p => 1 - Math.pow(1 - p, 4);
 const smooth = p => p * p * (3 - 2 * p);
 const lerp = (a, b, p) => a + (b - a) * p;
 const E = (t, a, b, f = inOut) => f(prog(t, a, b));
 function backOut(p) { const s = 1.4; p -= 1; return p * p * ((s + 1) * p + s) + 1; }
 
-// ---------- timeline ----------
-// T: named times. caps: [start, caption]. presses: [time, point]. way: finger waypoints. holds: [from, to] finger held down.
 const MOVE = 0.7, PRESS_GAP = 0.08, HOLD = 1.05;
 const T = {}; const caps = []; const presses = []; const way = []; const holds = [];
 let c = 0;
@@ -33,8 +26,6 @@ const showAt = (t, pt) => way.push({ t0: t, t1: t + 0.25, to: pt, arc: 0, show: 
 const hideAfter = (t, pt) => way.push({ t0: t + 0.25, t1: t + 0.55, to: pt, arc: 0, show: 0 });
 const drag = (t0, t1, pt) => { way.push({ t0, t1, to: pt, arc: 0, drag: 1 }); holds.push([t0, t1]); };
 
-// Ending: a swipe along the bottom edge goes back to Alfred, whose step 3 card is waiting; tap Done.
-// Returns the video's duration.
 function ending() {
   step('Go back to Alfred');
   showAt(c + 0.05, [70, 538]);
@@ -49,7 +40,6 @@ function ending() {
   T.pDone = press(moveTo(done, c + 0.3, 0.6) + PRESS_GAP, done);
   return T.pDone + 1.6;
 }
-// behind: the Shortcuts layer Alfred slides in over. homebarAt: when the home bar fades in, ahead of the swipe.
 function endingScreens(t, behind, homebarAt) {
   const toAlfred = E(t, T.slide, T.slideEnd, out);
   if (t >= T.slide) set(behind, { transform: `translateX(${-350 * toAlfred}px)`, filter: 'none' });
@@ -59,7 +49,6 @@ function endingScreens(t, behind, homebarAt) {
   set('p_done', { opacity: pressFlash(t, T.pDone, 0.8) });
 }
 
-// ---------- finger ----------
 function finger(t) {
   let pos = way[0].to, show = 0, pressScale = 1;
   for (const w of way) {
@@ -77,7 +66,6 @@ function finger(t) {
     const k = t - pt;
     if (k > -0.02 && k < 0.3) pressScale = Math.min(pressScale, 1 - 0.2 * (k < 0.08 ? out(prog(k, -0.02, 0.08)) : 1 - inOut(prog(k, 0.08, 0.3))));
   }
-  // a drag holds the finger down
   for (const [a, b] of holds) {
     if (t > a - 0.08 && t < b + 0.12) {
       const k = Math.min(prog(t, a - 0.08, a), 1 - prog(t, b, b + 0.12));
@@ -97,7 +85,6 @@ function finger(t) {
   } else r.style.opacity = 0;
 }
 
-// ---------- caption ----------
 function caption(t) {
   let i = 0; for (let k = 0; k < caps.length; k++) if (t >= caps[k][0]) i = k;
   const A = document.getElementById('capA'), B = document.getElementById('capB');
@@ -110,7 +97,6 @@ function caption(t) {
   } else B.style.opacity = 0;
 }
 
-// ---------- screens ----------
 const $ = id => document.getElementById(id);
 const set = (id, o) => { const s = $(id).style; for (const k in o) s[k] = o[k]; };
 const show = (id, v) => set(id, { visibility: v ? 'visible' : 'hidden' });
@@ -121,7 +107,6 @@ function mix(a, b, p) {
   const A = h(a), B = h(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], p))).join(',')})`;
 }
 
-// The page calls boot(duration) once its timeline is built and screens(t) is defined.
 function boot(duration) {
   window.DURATION = duration;
   window.render = (t) => { screens(t); caption(t); finger(t); };

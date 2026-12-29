@@ -1,4 +1,3 @@
-/* Milestones on Home, from "13 · Milestones" in Figma. */
 .alfred-home .ms{display:flex;flex-direction:column;gap:16px;padding:18px}
 .alfred-home .ms-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .alfred-home .ms-top h2{font-size:12px;line-height:16px;font-weight:500}
@@ -38,7 +37,6 @@
 .alfred-home .ms-badges small{font-size:11px;line-height:14px;color:var(--faint)}
 .alfred-home .ms-badges small.new{color:var(--accent);font-weight:600}
 
-/* Today sheet */
 .ms-scrim{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:var(--scrim,rgba(0,0,0,.4));animation:home-fade .2s ease-out}
 .ms-sheet{display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px));border-radius:28px 28px 0 0;background:var(--surface);color:var(--ink);box-sizing:border-box;animation:home-up .28s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
 .ms-sheet .grab{display:block;width:36px;height:5px;margin:0 auto 4px;border-radius:3px;background:var(--line-strong)}

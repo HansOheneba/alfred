@@ -21,7 +21,6 @@ const SLOT_LOOK: Record<SlotKey, { icon: IconName; c: Cat }> = {
   evening: { icon: "moon-stars", c: "rent" },
 };
 
-/** What each check-in says. Matches the reminder text the server sends. */
 export function checkInText(key: SlotKey, name: string): string {
   const to = name ? `, ${name}` : "";
   if (key === "morning") return `Morning${to}! Anything to log from last night?`;
@@ -29,13 +28,11 @@ export function checkInText(key: SlotKey, name: string): string {
   return `${name ? `${name}, evening` : "Evening"} check-in. How did today go?`;
 }
 
-/** "13:00" as "1:00 PM". */
 export function clock(hhmm: string): string {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
 }
 
-/** The sun's place along the arc: 6 AM at the left, 9 PM at the right. */
 const along = (hhmm: string) => {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return Math.min(1, Math.max(0, (hours + minutes / 60 - 6) / 15));
@@ -97,7 +94,6 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
     glide(along(list[index].time));
   };
 
-  // Plays through each check-in, morning to evening, then starts again.
   useEffect(() => {
     if (!active) return;
     sunAt.current = null;
@@ -105,7 +101,6 @@ export function CheckinsScreen({ active, name, slots, onSlots, onNext }: {
     const next = () => {
       const list = latest.current;
       const following = at + 1 < list.length ? at + 1 : 0;
-      // Back to morning: the sun starts again rather than sliding backwards.
       if (following <= at) sunAt.current = null;
       at = following;
       select(at, list);

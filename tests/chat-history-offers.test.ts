@@ -2,9 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/chat/route";
 
-// Found by running the real app as a new person: five spends in one category and no suggestion ever
-// came. The web app reads the conversation in parts, and the "history" part skipped the step that
-// posts a suggestion once it's been earned; only the older whole-thread read did it.
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), profile: vi.fn(), history: vi.fn(), post: vi.fn(), openOffers: vi.fn(), choices: vi.fn(), log: vi.fn() }));
 const plain = { id: "said-1", role: "assistant" as const, body: "Recorded.", channel: "web" as const, createdAt: "2026-12-02T08:59:00.000Z", clientId: null };
 vi.mock("next/server", () => ({ connection: async () => undefined }));
@@ -13,7 +10,7 @@ vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: { projectRef
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: async () => "ready" }));
 vi.mock("@/lib/accounts/supabase-directory", () => ({ createSupabaseAccountDirectory: () => ({ loadOwner: mocks.profile }) }));
 vi.mock("@/lib/accounts/supabase-messages", () => ({ createSupabaseMessageLog: () => ({ listRecent: mocks.history }) }));
-vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: vi.fn(), openChoices: mocks.choices }));
+vi.mock("@/lib/studio/handle", () => ({ createStudioDeps: () => ({ synthetic: true }), handleProfileTurn: vi.fn(), openChoices: mocks.choices, waitingNoticeChoices: async () => new Map() }));
 vi.mock("@/lib/web/chat-budget-offers", () => ({ postBudgetOffersSafely: mocks.post, openBudgetOffers: mocks.openOffers }));
 vi.mock("@/lib/supabase/connection", () => ({ query: async () => [] }));
 vi.mock("@/lib/log", () => ({ logError: mocks.log }));
@@ -33,7 +30,6 @@ beforeEach(() => {
   posted = false;
   mocks.auth.mockResolvedValue({ id: ownerId });
   mocks.profile.mockResolvedValue(profile);
-  // Posting adds the suggestion to the conversation; a read before that doesn't have it yet.
   mocks.post.mockImplementation(async () => { posted = true; return 1; });
   mocks.history.mockImplementation(async () => (posted ? [plain, offer] : [plain]));
   mocks.openOffers.mockResolvedValue(new Set([offer.id]));

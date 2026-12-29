@@ -2,12 +2,6 @@ import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * What Alfred learns from. A correction is the person accepting, rejecting or
- * replacing one of Alfred's readings; a trace is a short record of each chat
- * turn, so we can see how often Alfred proposes, refuses or gets corrected.
- * Writing here never changes a reply, and a failed write never breaks one.
- */
 export type CorrectionKind = "yes" | "reject" | "edit" | "undo";
 export type Correction = { ownerId: string; bankMessageId: string | null; kind: CorrectionKind; userText: string | null; proposed: unknown; final: unknown | null };
 export type TurnTrace = { ownerId: string; channel: "web" | "telegram"; actions: string[]; model: string | null; latencyMs: number; intent: string | null; proposed: boolean; refused: boolean };
@@ -36,7 +30,6 @@ export function createSupabaseLearningLog(settings: SupabaseSettings): LearningL
   };
 }
 
-/** In-memory log for tests and evals. */
 export class MemoryLearningLog implements LearningLog {
   corrections: Correction[] = [];
   traces: TurnTrace[] = [];
@@ -44,7 +37,6 @@ export class MemoryLearningLog implements LearningLog {
   async trace(entry: TurnTrace) { this.traces.push(entry); }
 }
 
-/** Records without ever failing the turn: the reply matters more than the log. */
 export async function remember(log: LearningLog | null | undefined, write: (log: LearningLog) => Promise<void>): Promise<void> {
   if (!log) return;
   try {

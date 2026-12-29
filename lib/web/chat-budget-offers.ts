@@ -10,12 +10,6 @@ import { query } from "@/lib/supabase/connection";
 import { readDurableTracked } from "@/lib/web/durable-tracked";
 import { loadLedgerSnapshot } from "@/lib/web/ledger";
 
-/**
- * A cheap first look, straight from the saved rows: spending categories with enough payments for a
- * suggestion. After about a week of logging, three spends in a category are enough; before that it
- * takes five. Categories with a budget this month, an unanswered offer, or a "not now" in the last
- * 30 days are left out. The category with the most payments comes first.
- */
 export const CANDIDATES_SQL = `with spends as (
     select x.category, count(*) as entries
       from public.transactions x
@@ -36,23 +30,15 @@ export const CANDIDATES_SQL = `with spends as (
 
 export type OfferDeps = {
   candidates(ownerId: string, today: string, now: Date): Promise<string[]>;
-  /** Cards for every watched category, the ones Alfred noticed on its own included. */
   cards(today: string): Promise<TrackedCard[]>;
   tracked: TrackedStore;
   log: MessageLog;
 };
 
-/**
- * Posts Alfred's budget suggestion for one category that has just earned it: "You've spent GH₵850
- * on food this week. Want a monthly food budget of GH₵3,500?". One suggestion at a time, so chat
- * never opens on a stack of them. A category they said not now to isn't suggested again for 30 days,
- * and one they haven't answered isn't repeated.
- */
 export async function postBudgetOffers(profile: UserProfile, deps: OfferDeps, now = new Date()): Promise<number> {
   const today = zonedYmd(now, profile.timezone);
   const candidates = (await deps.candidates(profile.profileId, today, now)).filter(suggestable);
   if (!candidates.length) return 0;
-  // A category nobody picked to keep track of gets a row of its own first: that is where the offer's state lives.
   await deps.tracked.suggest(profile.profileId, candidates, now);
   const cards = new Map((await deps.cards(today)).map((card) => [card.category, card]));
   const card = candidates.map((category) => cards.get(category)).find((item) => item?.offerMinor);
@@ -65,14 +51,12 @@ export async function postBudgetOffers(profile: UserProfile, deps: OfferDeps, no
     channel: "web",
     body: suggestionText(card.category, card.offerMinor, profile.currency, card.weekMinor),
     intent: "budget_offer",
-    // One message per offer: the day keeps a later offer for the same category from being taken for this one.
     clientId: `budget_offer_${card.category.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 50)}_${today.replace(/-/g, "")}`,
     budgetOffer: { category: card.category, minor: card.offerMinor, currency: profile.currency },
   });
   return 1;
 }
 
-/** The real dependencies: the saved rows for the first look, the durable display or full books for the figure. */
 export function budgetOfferDeps(profile: UserProfile, settings: StudioSettings, log: MessageLog): OfferDeps {
   const tracked = createSupabaseTrackedStore(settings.supabase);
   return {
@@ -84,7 +68,6 @@ export function budgetOfferDeps(profile: UserProfile, settings: StudioSettings, 
         const rows = await query<{ category: string }>(settings.supabase, CANDIDATES_SQL, [ownerId, today, quiet, today.slice(0, 7), OFFER_MIN_DAYS, OFFER_WINDOW_DAYS, OFFER_MIN_SPENDS, OFFER_ENOUGH_SPENDS, NOT_SUGGESTED, profile.currency]);
         return rows.map((row) => row.category);
       } catch (error) {
-        // Before the migration runs there's nowhere to keep an offer.
         if ((error instanceof DatabaseError ? error.sqlState : (error as { code?: unknown } | null)?.code) === "42P01") return [];
         throw error;
       }
@@ -102,15 +85,10 @@ export function budgetOfferDeps(profile: UserProfile, settings: StudioSettings, 
   };
 }
 
-/** For the chat read: never lets an offer problem keep the conversation from loading. Says how many it posted. */
 export async function postBudgetOffersSafely(profile: UserProfile, settings: StudioSettings, log: MessageLog): Promise<number> {
   return postBudgetOffers(profile, budgetOfferDeps(profile, settings, log)).catch((error) => (logError("budget_offer_post", error), 0));
 }
 
-/**
- * Which offers in the history can still be acted on: the category is still
- * tracked with no limit this month, and they haven't said not now lately.
- */
 export async function openBudgetOffers(profile: UserProfile, settings: StudioSettings, history: { id: string; budgetOffer?: { category: string } }[], now = new Date()): Promise<Set<string>> {
   const offers = history.filter((message) => message.budgetOffer);
   if (!offers.length) return new Set();

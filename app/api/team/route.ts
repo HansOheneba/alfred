@@ -4,10 +4,6 @@ import { logError } from "@/lib/log";
 import { createSupabaseTeamStore, newProjectSchema, noteSchema, projectChangeSchema } from "@/lib/team/store";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
-/**
- * The team's shared projects. Anyone who isn't a member gets the same 404 a
- * missing page would, so the space doesn't advertise itself.
- */
 
 const NOT_FOUND = "Not found.";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -25,7 +21,6 @@ export async function GET(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
-    // A light check the app frame uses to decide whether to show the Projects tab.
     if (new URL(request.url).searchParams.has("check")) {
       return await createSupabaseTeamStore(owner.settings.supabase).isMember(owner.profile.profileId) ? Response.json({ ok: true }, { headers: NO_STORE }) : fail(NOT_FOUND, 404);
     }
@@ -43,7 +38,6 @@ export async function POST(request: Request): Promise<Response> {
   const store = createSupabaseTeamStore(owner.settings.supabase);
   const memberId = owner.profile.profileId;
   try {
-    // Check membership before reading the body, so a non-member learns nothing from validation errors.
     if (!await store.isMember(memberId)) return fail(NOT_FOUND, 404);
     const body = await readBody(request, changeBody);
     if (body instanceof Response) return body;

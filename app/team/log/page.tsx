@@ -27,7 +27,6 @@ function PersonIcon() {
 async function Log({ searchParams }: Props) {
   await connection();
   const { who, source } = await searchParams;
-  // The log is always live; the source only carries on to the other tabs' links.
   const place = await teamPlace(source);
   const gate = await teamOnly();
   if ("show" in gate) return gate.show;

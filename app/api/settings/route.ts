@@ -93,11 +93,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/**
- * Changes some settings and keeps the rest, for the iPhone app, which shows only
- * part of the row. Saved the same way as POST, so a new currency converts what's
- * saved. Answers with what GET answers.
- */
 export async function PATCH(request: Request): Promise<Response> {
   const user = await getAuthUser();
   if (!user) return Response.json({ ok: false, text: "Sign in to change settings." }, { status: 401 });

@@ -1,9 +1,9 @@
-// Automatic payments show in Chat as notices, not as messages from Alfred.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { NoticeCard, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
+import { shownChoices } from "@/lib/bank/reason-choices";
+import { NoticeCard, noticeReason, noticeQuestion, noticeSource, noticeStatus } from "@/app/chat/notice-card";
 import { noticeOf } from "@/lib/bank/notices";
 
 const AT = "2026-12-06T14:14:00.000Z";
@@ -21,20 +21,22 @@ describe("a payment notice in Chat", () => {
     expect(html).toContain("Shell");
     expect(html).toContain("Transport");
     expect(html).toMatch(/−GH₵\s?45\.00/);
-    expect(html).not.toContain("What was this for?");
+    expect(html).not.toContain("What was it for?");
   });
 
   it("asks what money in was for, with the answers inside the notice", () => {
-    const message = { ...base, text: "I picked up an incoming payment alert for GH₵120.00. What was this for? I'll leave it unlabelled until you tell me.",
+    const message = { ...base, text: "Logged GH₵120.00 from Kwame Asante. What was it for?", receipts: [{ ...receipt, item: "From Kwame Asante", amount: "120.00", category: "Money in" }],
       notice: { ...out, source: "absa", direction: "in" as const, amount: "120.00", party: "Kwame Asante" }, paymentNotice: { bankMessageId: "b1", requiresPurpose: true } };
     expect(noticeStatus(message)).toBe("needs-reason");
     const html = render(message, "ANSWERS");
     expect(html).toContain("Absa text");
-    expect(html).toContain("Needs a reason");
+    expect(html).toContain("Logged");
+    expect(html).not.toContain("Needs a reason");
+    expect(render({ ...message, receipts: undefined })).toContain("Needs a reason");
     expect(html).toContain("Kwame Asante");
     expect(html).toContain("Money in");
     expect(html).toMatch(/\+GH₵\s?120\.00/);
-    expect(html.indexOf("What was this for?")).toBeLessThan(html.indexOf("ANSWERS"));
+    expect(html.indexOf("What was it for?")).toBeLessThan(html.indexOf("ANSWERS"));
   });
 
   it("names both texts of a transfer and shows the route with a chevron and the fee", () => {
@@ -64,5 +66,26 @@ describe("what the server keeps for a notice", () => {
       .toEqual({ source: "momo", direction: "out", amount: "45.00", currency: "GHS", party: "Shell Accra", at: AT, fee: "0.50", hold: true });
     expect(noticeOf({ direction: "in", amount: "5.00", currency: "GHS", fee: "0.00", counterparty: null, occurredAt: AT }))
       .toEqual({ source: "other", direction: "in", amount: "5.00", currency: "GHS", party: null, at: AT });
+  });
+
+  it("shows what every text card could be, with no tap needed, and the one it is now marked", () => {
+    const logged = { ...base, notice: out, receipts: [receipt], paymentNotice: { bankMessageId: "b1", requiresPurpose: false } };
+    expect(noticeReason(logged)).toEqual({ bankMessageId: "b1", direction: "out", current: "Transport" });
+    expect(noticeReason({ ...base, notice: { ...out, pending: true }, paymentNotice: { bankMessageId: "b4", requiresPurpose: false } }))
+      .toEqual({ bankMessageId: "b4", direction: "out", current: null });
+    expect(noticeReason({ ...base, notice: { ...out, direction: "in" as const, pending: true }, paymentNotice: { bankMessageId: "b6", requiresPurpose: false } }))
+      .toEqual({ bankMessageId: "b6", direction: "in", current: null });
+    const html = renderToStaticMarkup(createElement(NoticeCard, { message: logged }));
+    expect(html).not.toContain("<button");
+  });
+
+  it("leaves Between my accounts out once Alfred already knows it was, and shows nothing for a removed card or one asking its own question", () => {
+    const between = noticeReason({ ...base, notice: { ...out, between: true }, paymentNotice: { bankMessageId: "b2", requiresPurpose: false } });
+    expect(between).toEqual({ bankMessageId: "b2", direction: "out", current: "Between my accounts" });
+    expect(shownChoices("out", between!.current)).not.toContain("Between my accounts");
+    expect(shownChoices("out", null)).toContain("Between my accounts");
+    expect(shownChoices("in", null)).toContain("Between my accounts");
+    expect(noticeReason({ ...base, notice: out, paymentNotice: { bankMessageId: "b3", requiresPurpose: true } })).toBeNull();
+    expect(noticeReason({ ...base, notice: out, receipts: [receipt], receiptsGone: true, paymentNotice: { bankMessageId: "b5", requiresPurpose: false } })).toBeNull();
   });
 });

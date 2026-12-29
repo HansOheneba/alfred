@@ -22,7 +22,6 @@ describe("the back office theme", () => {
     const html = (theme: "light" | "dark" | "system") => renderToString(createElement(TeamRoot, { theme }, "Waitlist"));
     expect(html("dark")).toBe('<div class="team" data-theme="dark">Waitlist</div>');
     expect(html("light")).toBe('<div class="team" data-theme="light">Waitlist</div>');
-    // System waits for the browser to say light or dark.
     expect(html("system")).toBe('<div class="team">Waitlist</div>');
   });
 

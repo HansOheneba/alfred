@@ -2,7 +2,6 @@ import { Text } from "@react-email/components";
 
 import { AlfredEmailFrame, EmailAddress, EmailButton, emailColor as color, EmailSection, emailText as text, renderEmail } from "@/lib/email/frame";
 
-/** What the team's feedback email shows: what it's about, who sent it, their words, and the details for tracing it. */
 export type FeedbackEmailView = {
   kind: string;
   who: string;

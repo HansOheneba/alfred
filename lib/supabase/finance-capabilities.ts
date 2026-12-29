@@ -1,9 +1,5 @@
 import type { SupabaseSettings } from "@/lib/config";
 
-/** Catalog-only checks: absent or earlier draft schemas must disable writes before loading data.
- * Version markers are stamped last by the reviewed migrations, after their permission revokes.
- * A future incompatible ABI must use a new marker name and token, rather than reuse this version.
- */
 export const ACCOUNT_RULE_SCHEMA_TOKEN = "alfred.account-rules:20261102:v1";
 export const PORTABILITY_SCHEMA_TOKEN = "alfred.finance-portability:20261102:v2";
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -14,8 +10,6 @@ const fn = (name: string, args: string[], result: string) => `exists(select 1 fr
 const all = (checks: string[]) => checks.map(check=>`(${check})`).join(" and ");
 const index = (name: string, keys: string[], predicate: string) => `exists(select 1 from pg_index i where i.indexrelid=to_regclass('public.${name}') and i.indisunique and i.indisvalid and i.indnkeyatts=${keys.length} ${keys.map((key,offset)=>`and pg_get_indexdef(i.indexrelid,${offset+1},true)=${literal(key)}`).join(" ")} and lower(regexp_replace(pg_get_expr(i.indpred,i.indrelid),'[[:space:]()]','','g'))=${literal(predicate)})`;
 
-// Owner/profile locks prevent insert phantoms only while these immediate foreign keys
-// and their RI triggers are intact. Catalog checks remain valid on an absent schema.
 const nativeOwnerTables = ["reminder_preferences", "conversations", "investments", "investment_holdings", "investment_values", "investment_contributions", "budgets", "savings_goals", "bills", "people", "payee_rules", "about_me", "messages", "loans", "account_rule_states", "finance_import_native_origins"];
 const nativeForeignKeys = [
   ...nativeOwnerTables.map(table => [table, "owner_id", "profiles", "id"]),
@@ -74,36 +68,22 @@ const portabilityChecks = [
 ];
 export const PORTABILITY_READY_SQL = `select to_regclass('public.finance_import_previews') is not null and ${all(portabilityChecks)} as ready`;
 
-/**
- * The app accepts amounts up to 999,999,999,999.99, so every amount column must hold that:
- * numeric(14,2) or wider, with a check that allows it. False when a migration is missing,
- * which the health check turns into a failed deploy instead of saves the database rejects.
- */
 const amountColumns: [string, string][] = [["transactions", "amount"], ["budgets", "amount"], ["savings_goals", "target_amount"], ["savings_goals", "current_amount"], ["loans", "amount"], ["bank_messages", "amount"]];
 export const AMOUNT_WIDTH_READY_SQL = `select not exists(select 1 from (values ${amountColumns.map(([table, column]) => `(${literal(table)},${literal(column)})`).join(",")}) required(tbl,col)
  where not exists(select 1 from pg_attribute a where a.attrelid=to_regclass('public.'||required.tbl) and a.attname=required.col and a.attnum>0 and not a.attisdropped
  and a.atttypid='numeric'::regtype and a.atttypmod<>-1 and ((a.atttypmod-4)>>16)-((a.atttypmod-4)&65535)>=12 and ((a.atttypmod-4)&65535)=2))
  and not exists(select 1 from pg_constraint c where c.contype='c' and c.conrelid in (${amountColumns.map(([table]) => `to_regclass('public.${table}')`).join(",")}) and pg_get_constraintdef(c.oid) ~ '<= ?\\(?9999999\\.99') as ready`;
 
-/**
- * Whether the database can hold every amount the app accepts. "narrow" means the
- * numeric(14,2) migration is missing, and the check answers 503 so a deploy fails
- * loudly. A database that can't be reached is "unknown": that is not this check's news.
- */
 export async function amountWidth(ready: () => Promise<boolean>): Promise<"ok" | "narrow" | "unknown"> {
   try { return (await ready()) ? "ok" : "narrow"; }
   catch (error) { void error; return "unknown"; }
 }
 
-// Readiness only changes when a migration is applied, so a positive result is reused briefly
-// instead of re-running these catalog checks on every dashboard and chat load. A negative
-// result is never cached, so a newly applied migration is picked up on the next request.
 const READY_TTL_MS = 5 * 60 * 1000;
 const readyUntil = new Map<string, number>();
 export async function schemaReady(settings: SupabaseSettings, sql: string, now = Date.now()): Promise<boolean> {
   const key = JSON.stringify([settings.host, settings.projectRef, settings.user, settings.database, sql]);
   if ((readyUntil.get(key) ?? 0) > now) return true;
-  // Loaded on use so this catalog module stays free of a database client at import time.
   const { query } = await import("@/lib/supabase/connection");
   const rows = await query<{ ready: boolean }>(settings, sql);
   const ready = rows[0]?.ready === true;

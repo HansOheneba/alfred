@@ -1,14 +1,8 @@
-// One command: npx vitest run --config verification/same-as-race/vitest.config.mts --silent=false
 import { describe, expect, it } from "vitest";
 
 import { describeScenario, explore, PROPERTIES, type Counterexample, type Mutation, type Property, type Scenario } from "./harness";
 import { SCENARIOS } from "./scenarios";
 
-/**
- * Properties the current code breaks, by scenario. These are findings, not
- * tolerances: each was reported with its counterexample. When a fix lands, the
- * test fails until the entry is removed.
- */
 const FINDINGS: Record<string, Property[]> = {};
 
 const show = (property: Property, example: Counterexample) =>
@@ -33,7 +27,6 @@ describe("Same one / Separate payment against new texts, double taps and crashes
   }
 });
 
-/** Broken variants of the tap: each must make its property fail somewhere the real code keeps it. */
 const MUTATIONS: Mutation[] = [
   {
     name: "Same one deletes the entry but never updates the message",
@@ -46,14 +39,12 @@ const MUTATIONS: Mutation[] = [
     rewrite: ({ method, args }) => ["updateMessage", "updateTransaction"].includes(method) ? null : args,
   },
   {
-    // The fix for the first finding: without answerSameAs's lock, a tap that dies between its two writes leaves L pointing at a deleted entry.
     name: "Same one runs without the lock",
     breaks: "consistency",
     unlocked: true,
     rewrite: ({ args }) => args,
   },
   {
-    // Without the lock, N can land between the tap's writes and claim L while L is own money and E isn't yet.
     name: "Same one runs without the lock, and N lands halfway",
     breaks: "one-other-side",
     unlocked: true,

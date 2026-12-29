@@ -9,7 +9,6 @@ import "./preview-review.css";
 import "./preview-bills.css";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
 
-/** Bill records do not carry a category; categorise the incoming payment in Review. */
 export function PreviewBillsCard(props: ComponentProps<typeof BillsCard>) {
   const bills = usePreviewBills();
   const suggestions = previewBillSuggestions.filter((suggestion) => !bills.some((bill) => bill.name.toLowerCase() === suggestion.name.toLowerCase()));

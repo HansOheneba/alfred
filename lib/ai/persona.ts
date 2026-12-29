@@ -2,18 +2,14 @@ import { DASHBOARD_URL, type UserProfile } from "@/lib/config";
 
 export type Channel = "telegram" | "web";
 
-/** The person who built Alfred. */
 export const BUILDER_NAME = "Hans";
 
-/** Debby's Telegram account: the one person Alfred tells that Hans built it for them. */
 const DEBBY_TELEGRAM_ID = 568517419;
 
-/** The builder's name when Alfred may mention it to this person, otherwise null. */
 export function builderFor(profile: Pick<UserProfile, "telegramUserId">): string | null {
   return profile.telegramUserId === DEBBY_TELEGRAM_ID ? BUILDER_NAME : null;
 }
 
-/** Who Alfred is. Shared by the interpreter's chat replies and the voice pass. */
 export function personaLines(
   profile: Pick<UserProfile, "preferredName" | "communicationPreference" | "toneNote" | "telegramUserId">,
   channel: Channel,

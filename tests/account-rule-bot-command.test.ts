@@ -162,7 +162,6 @@ describe("account-rule routing before AI", () => {
       const telegram = telegramHarness({ interpret: telegramInterpret });
       await runUpdate(textUpdate(8950 + index, 42, item.text), telegram.deps);
       expect(telegramInterpret).toHaveBeenCalledOnce();
-      // The normal flow is a Confirm / Cancel card, and Confirm saves it.
       expect(telegram.telegram.sent[0].text).toMatch(/^Save this\?/);
       expect(telegram.telegram.sent[0].text).not.toContain("/rule accounts");
       expect(await telegram.store.listTransactions(OWNER)).toEqual([]);

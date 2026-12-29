@@ -77,9 +77,7 @@ describe("what a call costs", () => {
   it("prices the everyday and careful models per million tokens, with cache writes and reads", () => {
     expect(modelFamily("claude-haiku-5-5")).toBe("everyday");
     expect(modelFamily("claude-sonnet-5-5")).toBe("careful");
-    // 1M input at $0.10 + 1M output at $0.50
     expect(callCost("claude-haiku-5-5", { input: 1_000_000, output: 1_000_000, cacheWrite: 0, cacheRead: 0 })).toBeCloseTo(0.6, 10);
-    // Cache writes are 1.25× input, reads 0.1× input.
     expect(callCost("claude-haiku-5-5", { input: 0, output: 0, cacheWrite: 1_000_000, cacheRead: 1_000_000 })).toBeCloseTo(0.125 + 0.01, 10);
     expect(callCost("claude-sonnet-5-5", { input: 1_000_000, output: 100_000, cacheWrite: 0, cacheRead: 0 })).toBeCloseTo(2 + 1, 10);
   });

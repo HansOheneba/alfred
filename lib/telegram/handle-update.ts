@@ -5,6 +5,7 @@ import { createSupabasePreferenceManagementStore, type PreferenceManagementStore
 import { createSupabaseLearningLog, type LearningLog } from "@/lib/learning/log";
 import { ConfigError } from "@/lib/errors";
 import { logError } from "@/lib/log";
+import { turnPass } from "@/lib/ai/daily-turns";
 import { interpretMessage, meteredCompletion, type InterpretRequest } from "@/lib/ai/model";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { createVoice, intentOf, type Voice } from "@/lib/ai/voice";
@@ -62,19 +63,13 @@ export type HandlerDeps = {
   bank?: BankStore | null;
   loans?: LoanStore | null;
   people?: PeopleStore | null;
-  /** What Alfred has learnt about the person. */
   notebook?: NotebookStore | null;
-  /** Corrections and turn traces, for learning and measuring. */
   learning?: LearningLog | null;
-  /** Explicit fixed commands; never interpreted by the language model. */
   accountRuleCommands?: AccountRuleBotDeps | null;
-  /** Downloads and reads a photo the person sent. */
   readPhoto?: ((fileId: string, ownerId: string) => Promise<ImageText>) | null;
-  /** Files a screenshot of bank texts; null when it isn't one. */
   bankScreenshot?: ((profile: UserProfile, image: ImageText) => Promise<string | null>) | null;
   createId: () => string;
   createActionId: () => string;
-  /** Stamps today for Milestones when a log they told Alfred is confirmed. */
   checkIn?: ((ownerId: string, timezone: string, now: Date, source: CheckinSource) => Promise<MilestoneNote | null>) | null;
 };
 
@@ -171,7 +166,6 @@ async function handleMessage(update: TelegramUpdate, deps: HandlerDeps): Promise
   });
 }
 
-/** A screenshot sent to the bot: bank texts are filed; anything else is read like a message and always confirmed. */
 async function handlePhoto(
   update: TelegramUpdate,
   fileId: string,
@@ -195,7 +189,6 @@ async function handlePhoto(
       messages: deps.messages,
       channel: "telegram",
     });
-    // A screenshot is read as one request; anything it suggests is confirmed first.
     const first = actionsOf(action)[0];
     const delivery = await handleAction(first, { ...ctx, confirmTransactions: "always", fromScreenshot: true, conversation: context });
     return { ...delivery, intent: intentOf(first) };
@@ -239,7 +232,6 @@ async function handleCallback(update: TelegramUpdate, deps: HandlerDeps): Promis
       const asked = await questionFor(ingest.loans, profile, message, deps.people, bank);
       const result = await applyLabel(ingest, profile, message.id, label);
       if (result.ok) await bank.saveUndo(profile.profileId, result.changes);
-      // Keep the conversation moving: ask about the next waiting payment, with its own buttons.
       const next = result.ok ? await askNext(ingest, profile) : null;
       if (next) {
         const question = await questionFor(ingest.loans, profile, next, deps.people, bank);
@@ -393,7 +385,6 @@ function actionContext(
   };
 }
 
-/** A reply plus what to store with it, and any buttons beyond Confirm and Cancel. */
 type TelegramDelivery = Delivery & { intent?: string; buttons?: InlineButton[][] };
 
 async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelivery): Promise<void> {
@@ -404,7 +395,6 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
           { text: cardAnswers(delivery.text).cancel, callbackData: `x:${delivery.actionId}` },
         ]
       : delivery.buttons;
-  // A tapped answer that leads to a new card ("Save it or drop it?", then the new log's card) sends that card with its own buttons.
   if (actor.callbackId && actor.messageId && delivery.kind !== "confirm") {
     try {
       await deps.telegram.editMessageText(actor.chatId, actor.messageId, delivery.text);
@@ -422,6 +412,7 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
 let sharedLimiter: SlidingWindowRateLimiter | null = null;
 
 export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetch): HandlerDeps {
+  const pass = settings.supabase ? turnPass(settings.supabase) : undefined;
   sharedLimiter ??= new SlidingWindowRateLimiter(LIMITS.rateLimit, LIMITS.rateWindowMs);
   const accounts = settings.supabase
     ? createSupabaseAccountDirectory(settings.supabase)
@@ -445,13 +436,13 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
       if (!settings.ai) {
         throw new ConfigError("Missing required environment variable: ANTHROPIC_API_KEY");
       }
-      return interpretMessage(settings.ai, request, fetchImpl, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat")));
+      return interpretMessage(settings.ai, request, fetchImpl, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat", pass)));
     },
     now: () => new Date(),
     rateLimiter: settings.supabase ? new DbRateLimiter(settings.supabase, LIMITS.rateLimit, LIMITS.rateWindowMs) : sharedLimiter,
     accounts,
     messages: settings.supabase ? createSupabaseMessageLog(settings.supabase) : null,
-    voice: settings.ai ? createVoice(settings.ai, fetchImpl, settings.supabase) : null,
+    voice: settings.ai ? createVoice(settings.ai, fetchImpl, settings.supabase, pass) : null,
     bank: settings.supabase && bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: settings.supabase ? createSupabaseLoanStore(settings.supabase) : null,
     people: settings.supabase ? createSupabasePeopleStore(settings.supabase) : null,
@@ -461,7 +452,7 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
     readPhoto: settings.ai
       ? async (fileId, ownerId) => {
           const bytes = await downloadTelegramFile(settings.telegramBotToken, fileId, fetchImpl);
-          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, ownerId, "screenshot") }, fetchImpl);
+          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, ownerId, "screenshot", pass) }, fetchImpl);
         }
       : null,
     bankScreenshot: settings.supabase && bankTextsOn() ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,

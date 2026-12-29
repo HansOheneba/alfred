@@ -11,7 +11,6 @@ import { emptyAccountingState } from "@/lib/finance/accounting/types";
 import type { StudioSettings } from "@/lib/config";
 import { expense, profile } from "./helpers";
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -115,7 +114,6 @@ describe("durable Chat category ranking", () => {
       ...expense({ transactionId: `fictional-category-${index}`, category, amount: (minor / 100).toFixed(2), transactionDate: "2026-11-03" }), rowNumber: index,
     }));
     const facts = buildDisplayInsightFacts({ userId: OWNER, currency: "GHS", today: "2026-11-05", range: { start: "2026-11-01", end: "2026-11-30" }, transactions });
-    // SQL aggregates have no ordering guarantee; deliberately retain the shuffled fixture order.
     facts.categories = categories.map(([category]) => facts.categories.find(item => item.category === category)!);
     const original = structuredClone(facts.categories);
     const manifest = buildAccountingDisplayModel({ state: emptyAccountingState(OWNER), rawTransactions: transactions, availability: "ready", sourceVersion: null }).manifest;

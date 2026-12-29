@@ -7,11 +7,9 @@ import { buttonClassName } from "@/app/components/button-styles";
 import type { ActionResult } from "../actions";
 import { Confirm } from "../confirm";
 
-/** One person's account: their email and Delete, asked once. */
 export function PersonAccount({ email, remove, everyoneHref }: {
   email: string;
   remove: () => Promise<ActionResult>;
-  /** Where to go once the account is deleted, since this person is gone. */
   everyoneHref: string;
 }) {
   const router = useRouter();

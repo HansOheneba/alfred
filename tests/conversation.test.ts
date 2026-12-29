@@ -17,7 +17,6 @@ const profile = {
   communicationPreference: "concise" as const,
 };
 
-/** Tapping a card button in the private chat. */
 const tap = (updateId: number, data: string) => ({
   update_id: updateId,
   callback_query: { id: `cb-${updateId}`, from: { id: 42 }, data, message: { message_id: updateId, chat: { id: 100, type: "private" as const } } },
@@ -51,7 +50,6 @@ describe("Alfred conversation", () => {
 
   it("lets Alfred answer a greeting and counts off-topic turns", async () => {
     const messages = new MemoryMessageLog();
-    // Not their first message, so a greeting gets an ordinary reply rather than the welcome.
     await messages.append({ ownerId: "42", role: "assistant", body: "Filed GH₵20.00 under Food.", channel: "telegram", intent: "create_transaction" });
     const turns: number[] = [];
     const { deps, store, telegram } = harness({
@@ -124,7 +122,6 @@ describe("Alfred conversation", () => {
       ],
     });
     await runUpdate(textUpdate(3, 42, "I spent 200 on food yesterday"), deps);
-    // Every log asks first, and nothing is saved until Confirm.
     expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵200.00 · Food · 10 Oct 2026");
     await runUpdate(tap(5, "c:actionid0001"), deps);
     expect(telegram.edits.at(-1)?.text).toContain("Recorded: GH₵200.00 — Food");
@@ -260,7 +257,6 @@ describe("Alfred conversation", () => {
         ],
       }),
     });
-    // A correction needs the log saved first.
     await runUpdate(tap(13, "c:actionid0001"), single.deps);
     await runUpdate(textUpdate(11, 42, "Change it to 55"), single.deps);
     expect(single.telegram.sent.at(-1)?.text).toContain("Change Lunch from GH₵45.00 to GH₵55.00?");
@@ -285,10 +281,8 @@ describe("Alfred conversation", () => {
     });
     await runUpdate(textUpdate(12, 42, "I spent GH₵45 on lunch"), deps);
     expect(telegram.sent[0]?.text).toMatch(/^Save this\?/);
-    // The write happens on Confirm, so that is where a failure shows.
     store.failNextTransactionAppends(1);
     await runUpdate(tap(13, "c:actionid1234"), deps);
-    // The reply to a tapped button replaces the card.
     expect(telegram.sent).toHaveLength(1);
     expect(telegram.edits.at(-1)?.text).not.toContain("Recorded");
     expect(telegram.edits.at(-1)?.text).toContain("Nothing was saved");

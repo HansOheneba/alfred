@@ -46,12 +46,10 @@ export function formatMinute(minute: number): string {
   return `${String(hour).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
-/** What Settings shows: a time saved outside its part of the day shows as the nearest time inside it. */
 export function formatSlotMinute(slot: SlotKey, minute: number): string {
   return formatMinute(fitMinute(slot, minute));
 }
 
-/** The three times as minutes, or null when one is unreadable or outside its part of the day. */
 export function slotMinutes(next: Pick<AccountSettings, "morningTime" | "commuteTime" | "eveningTime">): { morning: number; commute: number; evening: number } | null {
   const morning = parseMinute(next.morningTime), commute = parseMinute(next.commuteTime), evening = parseMinute(next.eveningTime);
   if (morning == null || commute == null || evening == null) return null;
@@ -68,11 +66,6 @@ export function parseMinute(value: string): number | null {
   return hour * 60 + minute;
 }
 
-/**
- * Makes sure a signed-in person has an account. A new account needs an invite
- * (see lib/auth/invites.ts); its Telegram ID, if the invite has one, is linked
- * straight away. If another account already holds that ID it stays there.
- */
 export async function openAccount(
   settings: SupabaseSettings,
   user: { id: string; email?: string | null },
@@ -100,16 +93,10 @@ async function provisionInvitedAccount(settings: SupabaseSettings, user: { id: s
   const invite = await findInvite(user.email, async (email) => (await query(settings, INVITED_FROM_WAITLIST, [email])).length > 0);
   if (!invite) return "not_invited";
   await ensureAccount(settings, user.id);
-  // They're in now: the waitlist row records when, for the team's back office.
   await query(settings, MARK_ACCOUNT_CREATED, [invite.email]).catch(() => undefined);
   return "ready";
 }
 
-/**
- * Opens an authenticated owner's account with one joined read. Keeping the
- * normal path to one query leaves room in the small pool for page data and
- * concurrent owner-scoped API reads. Only missing rows need provisioning.
- */
 export async function openOwnerProfile(
   settings: SupabaseSettings,
   user: { id: string; email?: string | null },
@@ -163,8 +150,6 @@ async function readAccountSettings(settings: SupabaseSettings, ownerId: string):
 }
 
 export async function loadAccountSettings(settings: SupabaseSettings, ownerId: string): Promise<AccountSettings> {
-  // Normal reads do not issue speculative inserts. Missing companion rows retain
-  // the existing owner-scoped repair path; failed reads never trigger a repair.
   let row = await readAccountSettings(settings, ownerId);
   if (!row) {
     await ensureAccount(settings, ownerId);
@@ -197,12 +182,6 @@ export async function saveAccountSettings(
   if (!minutes) return { ok: false, message: "Morning is before noon, afternoon is 12 to 4 PM, and evening is after 5 PM." };
   const { morning, commute, evening } = minutes;
   const current = await loadAccountSettings(settings, ownerId);
-  // The Telegram ID is never taken from Settings: nothing here proves the person
-  // owns that Telegram account, and whoever saved someone else's ID would get
-  // their messages. Nothing links one during the beta, while Telegram is hidden.
-  // A currency switch moves everything saved into the new one at today's
-  // rates, so it never hides earlier payments or budgets. Other saves leave
-  // amounts alone.
   if (next.currency !== current.currency) {
     const conversion = await convertSavedMoney(settings, ownerId, next.currency);
     if (!conversion.ok) return { ok: false, message: conversion.text };

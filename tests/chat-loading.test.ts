@@ -14,7 +14,6 @@ import { buildChatContext } from "@/lib/web/chat-context";
 import { buildAccountingView } from "@/lib/finance/accounting/view";
 import { emptyAccountingState } from "@/lib/finance/accounting/types";
 
-// These cover the Accounts area, which is hidden unless its flag is on.
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_ALFRED_ACCOUNTS", "on"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -33,7 +32,6 @@ vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   redirect: vi.fn(),
-  // Like Next's: lets its own redirect errors through a catch.
   unstable_rethrow: (error: unknown) => { if ((error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw error; },
 }));
 vi.mock("@/app/signed-in", () => ({ publicAuthConfigured: () => true, signedInAccount: mocks.signedIn, MissingAuthConfig: () => null }));

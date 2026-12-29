@@ -32,10 +32,8 @@ export type SettlementEffect = {
   spendingOffsetMinor: number;
   receivedOffsetMinor: number;
   principalMinor: number;
-  /** The link's aggregate returned principal, on both original and return effects. */
   returnedMinor: number;
   outstandingMinor: number;
-  /** Unallocated incoming principal remains income; fees are separate, unchanged expenses. */
   extraIncomeMinor: number;
 };
 
@@ -71,10 +69,6 @@ function sourceKey(movement: CashMovement): string {
   return JSON.stringify([movement.sourceKind, movement.sourceId]);
 }
 
-/**
- * Resolve only exact, still-current evidence. Invalid metadata never changes reports.
- * Conflicting links all fail closed, rather than the array's first link winning.
- */
 export function validateSettlements(state: AccountingState): {
   valid: ResolvedSettlement[];
   issues: SettlementIssue[];
@@ -195,7 +189,6 @@ export function validateSettlements(state: AccountingState): {
   return { valid, issues };
 }
 
-/** Pure command step; the shared reducer adds revision/idempotency checks and audit. */
 export function applySettlementAction(
   state: AccountingState,
   action: AccountingAction,
@@ -225,11 +218,6 @@ export function applySettlementAction(
   return next;
 }
 
-/**
- * Reporting subtracts these offsets from principal contributions only. Apply an
- * original's spending offset on originalDate (including refunds received later).
- * Source cash movements, balance snapshots and fee contributions stay untouched.
- */
 export function settlementEffects(state: AccountingState): Map<string, SettlementEffect> {
   const effects = new Map<string, SettlementEffect>();
   for (const resolved of validateSettlements(state).valid) {

@@ -2,7 +2,7 @@ import { checkPasswordCode, savePassword, signedInRecently, startPasswordCode } 
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { getAuthUser } from "@/lib/supabase/session";
 import { notInvitedResponse } from "@/lib/web/invited";
@@ -10,13 +10,8 @@ import { notInvitedResponse } from "@/lib/web/invited";
 const WINDOW_MS = 15 * 60 * 1000;
 const WRONG_CODE = "That code didn’t work. Check it or send a new one.";
 
-/**
- * Sets the signed-in person's password. Signed in within the last 10 minutes,
- * `password` alone saves it. Otherwise a code goes to their inbox first
- * (answer `step: "code"`), and `password` with that `code` saves it.
- */
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false, text: "Set your password from the Alfred page." }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false, text: "Set your password from the Alfred page." }, 403);
   const user = await getAuthUser();
   if (!user?.email) return privateJSON({ ok: false, text: "Sign in to set a password." }, 401);
   const refused = await notInvitedResponse(user);
@@ -37,8 +32,6 @@ export async function POST(request: Request): Promise<Response> {
   const settings = getDatabaseSettings();
   const recent = signedInRecently(user.signedInAt);
 
-  // Only code emails and code checks count, so an old session left open
-  // somewhere can't use up the limit of someone who has just signed in.
   if (code || !recent) {
     try {
       if (!(await new DbRateLimiter(settings, 10, WINDOW_MS).allow(`password:${user.id}`, Date.now()))) {

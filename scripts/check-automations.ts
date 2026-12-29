@@ -8,8 +8,6 @@ async function main(): Promise<void> {
     process.exitCode = 2;
     return;
   }
-  // Use the operator's already-loaded environment. Never load or create a
-  // credential file, obtain credentials, provision services or send a push.
   const report = operatorEnvironment();
   if (arguments_.includes("--database")) {
     try { Object.assign(report, await operatorDatabase(getDatabaseSettings())); }

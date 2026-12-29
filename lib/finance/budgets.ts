@@ -8,11 +8,6 @@ export type BudgetMath = {
   remainingMinor: number;
 };
 
-/**
- * A budget counts from the day it was made: one set on 15 Nov for November
- * leaves out what was spent from 1 to 14 Nov. Budgets made before their month
- * (or for an earlier one) count the whole month. Null means the whole month.
- */
 export function budgetStart(budget: Pick<BudgetRecord, "period" | "createdAt">, timeZone: string): string | null {
   let made: string;
   try { made = zonedYmd(new Date(budget.createdAt), timeZone); } catch { return null; }
@@ -21,7 +16,6 @@ export function budgetStart(budget: Pick<BudgetRecord, "period" | "createdAt">, 
 
 export type BudgetStartRow = { period: string; category: string; currency: string; start: string };
 
-/** The budgets that start partway through their month, for SQL that can't read the budgets table. */
 export function budgetStarts(budgets: Pick<BudgetRecord, "period" | "category" | "currency" | "createdAt">[], timeZone: string): BudgetStartRow[] {
   return budgets.flatMap((budget) => {
     const start = budgetStart(budget, timeZone);
@@ -29,11 +23,6 @@ export function budgetStarts(budgets: Pick<BudgetRecord, "period" | "category" |
   });
 }
 
-/**
- * The same rule in SQL. `starts` is a jsonb expression holding budgetStarts();
- * true when ledger row `alias` (date, category, currency) is spending from
- * before its budget was made.
- */
 export const beforeBudgetStartSql = (alias: string, starts: string) => `exists(select 1 from jsonb_to_recordset(${starts}) s(period text,category text,currency text,start text)
   where s.period=substring(${alias}.date,1,7) and s.category=${alias}.category and s.currency=${alias}.currency and ${alias}.date<s.start)`;
 

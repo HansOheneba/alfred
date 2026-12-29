@@ -1,4 +1,3 @@
-/* The same compact controls work on desktop and mobile without sideways scrolling. */
 .alfred-ui-dashboard .alfred-ui-controls:has(.alfred-ui-rangePicker) { display:flex; width:auto; }
 .alfred-ui-dashboard .alfred-ui-rangePicker { display:inline-flex; align-items:center; justify-content:flex-start; gap:12px; min-width:200px; max-width:100%; width:auto; min-height:48px; padding:12px 14px; border-radius:12px; font-size:16px; text-align:left; }
 .alfred-ui-rangePicker > svg { width:20px; height:20px; flex-shrink:0; color:var(--muted); }

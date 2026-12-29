@@ -4,16 +4,11 @@ import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
 
-/** Today's rates, quoted against the currency asked for. Updated daily, no key needed. */
 const RATES_URL = "https://open.er-api.com/v6/latest/";
 const ratesSchema = z.object({ result: z.literal("success"), rates: z.record(z.string(), z.number().positive()) });
 
 export type Execute = <T extends Record<string, unknown>>(settings: SupabaseSettings, sql: string, values?: unknown[]) => Promise<T[]>;
 
-/**
- * How much one unit of each source currency is worth in the target, from
- * today's rates. Null when the rates can't be read or one is missing.
- */
 export async function ratesInto(target: string, sources: string[], fetchImpl: typeof fetch = fetch): Promise<Record<string, number> | null> {
   const wanted = [...new Set(sources)].filter((code) => code !== target);
   if (!wanted.length) return {};
@@ -23,7 +18,6 @@ export async function ratesInto(target: string, sources: string[], fetchImpl: ty
     const parsed = ratesSchema.safeParse(await response.json());
     if (!parsed.success) return null;
     const into: Record<string, number> = {};
-    // The response says how many of each currency one target unit buys.
     for (const code of wanted) {
       const perTarget = parsed.data.rates[code];
       if (!perTarget) return null;
@@ -46,7 +40,6 @@ const SOURCES_SQL = `
     union all select currency from public.profiles where id = $1::uuid and income_amount is not null
   ) money where currency <> $2`;
 
-// One statement, so every table converts together or nothing does.
 const CONVERT_SQL = `
   with rate as (select key as currency, value::numeric as rate from jsonb_each_text($3::jsonb)),
   payments as (
@@ -78,12 +71,6 @@ export type Conversion =
   | { ok: true; converted: number }
   | { ok: false; text: string };
 
-/**
- * Moves everything someone has saved into one currency at today's rates:
- * payments, budgets, goals, bills, loans and their monthly income, then sets
- * the currency. Investments keep their own currency. Nothing changes unless
- * every rate is known and every amount fits.
- */
 export async function convertSavedMoney(
   settings: SupabaseSettings,
   ownerId: string,
@@ -101,8 +88,6 @@ export async function convertSavedMoney(
     return { ok: true, converted };
   } catch (error) {
     logError("currency_convert", error);
-    // A converted amount above what a payment or budget can hold, or two
-    // budgets that would merge into one, stops the whole change.
     return { ok: false, text: `Couldn’t move everything into ${target}. Nothing was changed.` };
   }
 }

@@ -113,7 +113,6 @@ const crc = (bytes) => {
   }
   return (n ^ 0xffffffff) >>> 0;
 };
-// Test-only ZIP mutator keeps local and central CRC/lengths in agreement to reach JSON/hash validators.
 function editEntry(bytes, entryIndex, transform) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
     end = bytes.length - 22;

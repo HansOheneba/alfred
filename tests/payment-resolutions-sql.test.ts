@@ -8,6 +8,7 @@ const transport = vi.hoisted(() => ({ connect: vi.fn(), outside: vi.fn() }));
 vi.mock("node:dns/promises", () => ({ resolve4: async () => ["127.0.0.1"] }));
 vi.mock("pg", () => ({ types: { setTypeParser: vi.fn() }, Pool: class { on() {} connect = transport.connect; query = transport.outside; async end() {} } }));
 import { createSupabaseBankStore, type BankMessage, type NewBankMessage } from "@/lib/bank/store";
+import { logAgain } from "@/lib/bank/own-transfers";
 import { createPaymentResolutionDeps, loadPaymentResolutionNotice } from "@/lib/bank/payment-resolutions";
 import { loadAccountingState, saveAccountingAction } from "@/lib/finance/accounting/persisted-store";
 import { buildAccountingView } from "@/lib/finance/accounting/view";
@@ -27,7 +28,6 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const name of readdirSync("supabase/migrations").filter(name => name.endsWith(".sql")).sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
-  // One-session SQL rollback rehearsal, not a simultaneous-session lock claim.
   transport.connect.mockImplementation(async () => {
     const previous = available; let release!: () => void;
     available = new Promise<void>(resolve => { release = resolve; }); await previous;
@@ -87,6 +87,26 @@ describe("explicit payment resolutions through the production SQL store", () => 
     expect(audit).toMatchObject({ kind: "not_completed", reason: "failed", source_snapshot: source, accounting_revision: "1" });
     expect(await rows("select category,amount::text from transactions")).toEqual([{ category: "Fees", amount: "0.25" }]);
     expect((await state()).audit.at(-1)?.action).toBe("resolve_payment_no_money");
+  });
+
+  it("takes a payment logged on arrival out of the totals when no money moved or it came back, and puts the same entry back on reopening", async () => {
+    const logged = async (direction: "in" | "out") => {
+      const source = await pending(direction, "9.00", { channel: "shortcut" });
+      await logAgain(settings, OWNER, [source.id]);
+      return (await bank().getMessage(OWNER, source.id))!;
+    };
+    const active = async () => (await rows("select category,amount::text from transactions where status='active' and category<>'Food'")).map(row => [row.category, row.amount]);
+    const failed = await logged("out");
+    expect(await active()).toEqual([["Money out", "9.00"]]);
+    expect((await noMoney(failed)).result.status).toBe("saved");
+    expect(await active()).toEqual([]);
+    const reopen = await service().inspect(OWNER, failed.id);
+    expect(await service().reopen(OWNER, failed.id, { requestId: "reopen-logged", evidenceFingerprint: reopen.evidenceFingerprint })).toMatchObject({ status: "saved" });
+    expect(await bank().getMessage(OWNER, failed.id)).toEqual(failed);
+    expect(await active()).toEqual([["Money out", "9.00"]]);
+    const original = await purchase("100.00", "0.00"), incoming = await logged("in");
+    expect((await returned(original, incoming)).result.status).toBe("saved");
+    expect(await active()).toEqual([["Money out", "9.00"]]);
   });
 
   it("replays an exact no-money confirmation without another write, but rejects altered intent", async () => {

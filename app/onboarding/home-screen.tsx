@@ -17,11 +17,9 @@ const ICON: Record<GuideIcon, IconName> = {
   compass: "compass",
 };
 
-/** The picture plays: tap the browser's button, choose the menu item, confirm, then Alfred on the home screen. */
 const PHASES = 4;
 const STEP_FOR_PHASE = [0, 1, 2, 2];
 
-/** "Put Alfred on your home screen", after onboarding, on phones only. */
 export function HomeScreenScreen({ active, guide, onNext }: { active: boolean; guide: HomeScreenGuide | null; onNext: () => void }) {
   const install = useInstallState();
   const [phase, setPhase] = useState(0);
@@ -33,7 +31,6 @@ export function HomeScreenScreen({ active, guide, onNext }: { active: boolean; g
     return () => window.clearInterval(timer);
   }, [active]);
 
-  // Installed from the browser's own prompt or menu while this screen is open: carry on.
   useEffect(() => {
     if (active && install.kind === "installed") onNext();
   }, [active, install.kind, onNext]);

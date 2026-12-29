@@ -6,7 +6,6 @@ import { balanceForCurrency, type AccountsModelManifest } from "./accounts-model
 import { DURABLE_FRESH_CTE, tryReadDurableBundle } from "./durable-read";
 import { AccountsReadViewError, projectAccountsReadView, type AccountsReadPage, type AccountsReadQuery, type AccountsReadView } from "./read-view";
 
-// Every fact lookup is constrained to the same fresh owner/cohort in this statement.
 const scope = (alias: string) => `${alias}.owner_id=$1::uuid and ${alias}.definition=$2::text and ${alias}.token=(fresh.publication->>'token')::bigint and ${alias}.epoch=(fresh.publication->>'epoch')::bigint`;
 const currentMovement = (id: string) => `(select movement.payload->'movement' from alfred_display.rows movement where ${scope("movement")} and movement.kind='movement' and movement.id=${id})`;
 const f = (name: string) => `coalesce($3::jsonb->'filters'->>'${name}','')`;
@@ -17,7 +16,6 @@ const reportMatch = `exists(select 1 from jsonb_array_elements(r.payload->'repor
   (${f("currency")}='' or entry->>'currency'=${f("currency")}) and
   (${q("needle")}='' or strpos(entry->>'searchText',${q("needle")})>0))`;
 
-/** SQL consumes normalized facts; it never reads or reconstructs financial source history. */
 export function accountsDurableQuery(query: AccountsReadQuery): string {
   if (query.section === "settlement-plan") return settlementPlanQuery;
   let kind: string, where = "true", order = "r.ordinal", payload = "selected.payload";
@@ -75,7 +73,6 @@ function verifiedManifest(value: AccountsModelManifest, ownerId: string, revisio
   return value;
 }
 
-/** null means feature off/schema absent; a ready but dirty/missing model explicitly reports updating. */
 export async function tryLoadDurableAccountsView(settings: SupabaseSettings, ownerId: string, query: AccountsReadQuery): Promise<AccountsReadView | null> {
   if (!Number.isSafeInteger(query.page) || query.page < 0) throw new AccountsReadViewError("Check the account view options and try again.");
   const filters = { ...emptyActivityFilters, ...query.filters };
@@ -101,7 +98,6 @@ export async function tryLoadDurableAccountsView(settings: SupabaseSettings, own
     page: { section: page.section, page: page.page, pageSize: 25, total: page.total, rows: page.rows } as AccountsReadPage };
 }
 
-/** Durable mode is optional; only off/absent schema retains the established canonical read. */
 export async function loadAccountsReadView(settings: SupabaseSettings, ownerId: string, query: AccountsReadQuery): Promise<AccountsReadView> {
   const durable = await tryLoadDurableAccountsView(settings, ownerId, query);
   if (durable) return durable;

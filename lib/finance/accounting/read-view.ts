@@ -43,7 +43,6 @@ export type AccountsReadPage = Page<AccountsReadMovement, "activity" | "attentio
   | Page<AccountsReadSnapshot, "snapshots"> | Page<AccountsReadTransfer, "transfers">
   | Page<AccountsReadSettlement, "settlements"> | Page<AccountsReadSettlementPlan, "settlement-plan">
   | Page<AccountsReadReturn, "returns"> | Page<AccountsReadEvidence, "evidence">;
-/** A display projection, deliberately distinct from the authoritative AccountingState. */
 export type AccountsReadView = {
   kind: "accounts-read"; ownerId: string; revision: number; sourceVersion: string | null;
   availability: AccountingResult["availability"]; currency: string; accounts: FinancialAccount[];
@@ -76,7 +75,6 @@ function safeInteger(raw: string): number {
   return value;
 }
 
-/** Bounded selection parameters only. Identity always comes from the signed-in owner. */
 export function parseAccountsReadQuery(params: URLSearchParams): AccountsReadQuery {
   const currency = text(params, "currency", 3, "GHS");
   if (!/^[A-Z]{3}$/.test(currency)) badQuery();
@@ -125,7 +123,6 @@ function pageRows<T, S extends AccountsReadSection>(section: S, rows: readonly T
   return { section, page, pageSize: ACCOUNTS_READ_PAGE_SIZE, total: rows.length, rows: rows.slice(page * ACCOUNTS_READ_PAGE_SIZE, (page + 1) * ACCOUNTS_READ_PAGE_SIZE) };
 }
 
-/** Compute on the complete, source-coherent server model. No sliced state is used for accounting math or writes. */
 export function projectAccountsReadView(result: AccountingResult, query: AccountsReadQuery): AccountsReadView {
   const { state } = result;
   if (query.expectedRevision !== undefined || query.expectedSourceVersion !== undefined) {
@@ -221,7 +218,6 @@ export function projectAccountsReadView(result: AccountingResult, query: Account
       if (matches.length > 1) throw new AccountsReadViewError("The saved return links need review before adding another return.", 409);
       const existing = matches[0];
       if (existing && existing.returns.length > 100) throw new AccountsReadViewError("The saved return link needs review before adding another return.", 409);
-      // These are the exact saved references, not references reconstructed from current evidence.
       const plan: AccountsReadSettlementPlan = { existing: existing ? { id: existing.id, kind: existing.kind, original: { ...existing.original }, returns: existing.returns.map(row => ({ ...row })) } : null,
         usedPrincipalMinor: returnedPrincipal.get(query.movementId) ?? 0 };
       page = pageRows("settlement-plan", [plan], 0);

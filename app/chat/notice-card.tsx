@@ -3,6 +3,7 @@ import { categoryLook, toneStyle } from "@/app/components/category-look";
 import type { IconName } from "@/app/onboarding/icons";
 import { Icon } from "@/app/onboarding/parts";
 import type { ThreadMessage } from "@/lib/accounts/thread";
+import { BETWEEN_ACCOUNTS } from "@/lib/bank/reason-choices";
 import { sourceName } from "@/lib/bank/source-name";
 import { formatAmount, toMinor } from "@/lib/finance/money";
 import "./notice-card.css";
@@ -23,13 +24,12 @@ type Notice = Pick<ThreadMessage, "text" | "createdAt" | "notice" | "moved" | "r
 
 export function noticeStatus(message: Notice): NoticeStatus {
   if (message.receiptsGone) return "removed";
-  if (message.notice?.pending) return "pending";
+  if (message.notice?.pending && !message.receipts?.length) return "pending";
   if (message.paymentNotice?.requiresPurpose) return "needs-reason";
   if (message.notice?.hold) return "pending";
   return "logged";
 }
 
-/** Where the text came from: "MoMo text", or "MoMo and Hubtel texts" for both sides of a transfer. */
 export function noticeSource(message: Notice): string {
   if (message.moved) {
     const names = [...new Set([message.moved.from.source, message.moved.to.source].map(sourceName))];
@@ -38,9 +38,18 @@ export function noticeSource(message: Notice): string {
   return `${sourceName(message.notice?.source ?? "other")} text`;
 }
 
-/** The question the notice still asks, if any: what a payment was for, or whether a text repeats another. */
+export type NoticeReason = { bankMessageId: string; direction: "in" | "out"; current: string | null };
+
+export function noticeReason(message: Notice): NoticeReason | null {
+  const id = message.paymentNotice?.bankMessageId, notice = message.notice;
+  const status = noticeStatus(message);
+  if (!id || !notice || status === "removed" || status === "needs-reason") return null;
+  const current = notice.between || message.moved ? BETWEEN_ACCOUNTS : status === "logged" ? message.receipts?.[0]?.category ?? null : null;
+  return { bankMessageId: id, direction: notice.direction, current };
+}
+
 export function noticeQuestion(message: Notice): string | null {
-  if (message.paymentNotice?.requiresPurpose) return "What was this for?";
+  if (message.paymentNotice?.requiresPurpose) return "What was it for?";
   const last = message.text.trim().split(/(?<=[.?!])\s+/).at(-1) ?? "";
   return last.endsWith("?") ? last : null;
 }
@@ -64,7 +73,6 @@ function Fee({ fee, currency }: { fee?: string; currency: string }) {
   return fee && toMinor(fee) > 0 ? <div className="alfred-notice-fee"><span>Fee · counts as spending</span><span>−{formatAmount(fee, currency)}</span></div> : null;
 }
 
-/** A payment read from a bank or mobile money text: a notice, not a message from Alfred (Figma "Chat · Automatic payments as notices"). */
 export function NoticeCard({ message, children }: { message: Notice; children?: ReactNode }) {
   const status = noticeStatus(message);
   const source = noticeSource(message);
@@ -72,6 +80,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
   const question = noticeQuestion(message);
   const { moved, notice } = message;
   const receipt = message.receipts?.[0];
+  const shown = status === "needs-reason" && receipt ? "logged" : status;
   return (
     <section className="alfred-notice" aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
       <header className="alfred-notice-head">
@@ -81,7 +90,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
           <span aria-hidden="true">·</span>
           {Number.isFinite(Date.parse(at)) ? <time dateTime={at}>{clock.format(new Date(at))}</time> : null}
         </span>
-        <span className="alfred-notice-status" data-status={status}><Icon name={STATUS[status].icon} />{STATUS[status].label}</span>
+        <span className="alfred-notice-status" data-status={shown}><Icon name={STATUS[shown].icon} />{STATUS[shown].label}</span>
       </header>
       {moved ? (
         <>
@@ -99,10 +108,12 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
         <>
           <div className="alfred-notice-body">
             <Line
-              look={notice.direction === "in" ? MONEY_IN : spent(receipt?.category ?? "")}
-              name={receipt?.item ?? notice.party ?? (notice.direction === "in" ? "Money in" : "Money out")}
-              detail={status === "needs-reason" || !receipt ? (notice.direction === "in" ? "Money in" : "Money out") : receipt.category}
-              amount={<span className="alfred-notice-amount" data-direction={notice.direction}>{notice.direction === "in" ? "+" : "−"}{formatAmount(receipt?.amount ?? notice.amount, receipt?.currency ?? notice.currency)}</span>} />
+              look={notice.between ? TRANSFER : notice.direction === "in" ? MONEY_IN : spent(receipt?.category ?? "")}
+              name={notice.between ? notice.party ?? "Transfer" : receipt?.item ?? notice.party ?? (notice.direction === "in" ? "Money in" : "Money out")}
+              detail={notice.between ? "Between your accounts" : status === "needs-reason" || !receipt ? (notice.direction === "in" ? "Money in" : "Money out") : receipt.category}
+              amount={notice.between
+                ? <span className="alfred-notice-amount" data-direction="between">{formatAmount(notice.amount, notice.currency)}</span>
+                : <span className="alfred-notice-amount" data-direction={notice.direction}>{notice.direction === "in" ? "+" : "−"}{formatAmount(receipt?.amount ?? notice.amount, receipt?.currency ?? notice.currency)}</span>} />
           </div>
           <Fee fee={notice.fee} currency={notice.currency} />
         </>

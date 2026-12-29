@@ -19,7 +19,6 @@ vi.mock("@/lib/account-rules/store", () => ({ loadAccountRules: mocks.rules }));
 const OWNER = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
 const AT = "2026-11-05T12:00:00.000Z";
-// No application configuration or real connection is loaded. Every SQL call goes to PGlite.
 const settings = {} as SupabaseSettings;
 const raw: TransactionRecord[] = Array.from({ length: 120 }, (_, index) => ({
   transactionId: `synthetic:${index}`, createdAt: AT, transactionDate: "2026-11-05", userId: OWNER,

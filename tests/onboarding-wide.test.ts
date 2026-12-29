@@ -11,7 +11,6 @@ const { OnboardingFlow } = await import("@/app/onboarding/onboarding-flow");
 const html = renderToStaticMarkup(createElement(OnboardingFlow, { ownerId: "00000000-0000-4000-8000-0000000000a1", name: "Pyro", currency: "USD" }));
 const css = await readFile(new URL("../app/onboarding/onboarding.css", import.meta.url), "utf8");
 
-/** The part of a section's markup between its opening tag and the next screen. */
 function screen(label: string): string {
   const start = html.indexOf(`aria-label="${label}"`);
   expect(start, label).toBeGreaterThan(-1);
@@ -19,7 +18,6 @@ function screen(label: string): string {
   return html.slice(start, next === -1 ? undefined : next);
 }
 
-/** The rules inside the wide-window media query. */
 function wideRules(): string {
   const at = css.indexOf("@media (min-width:1024px)");
   expect(at, "a wide-window layout").toBeGreaterThan(-1);

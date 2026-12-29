@@ -24,18 +24,12 @@ function line(outcome: IngestOutcome): string {
   return `• ${money}${who} · ${what}`;
 }
 
-/**
- * Handles a screenshot of bank or mobile money texts: files what Alfred can and
- * lists what needs a label. Returns null when the image isn't bank texts, so
- * the caller can treat it as an ordinary message (a receipt, say).
- */
 export async function bankScreenshotReply(settings: SupabaseSettings, profile: UserProfile, image: ImageText): Promise<string | null> {
   if (!bankTextsOn()) return null;
   const parsed = parseBankText(image.text, { now: new Date(), timeZone: profile.timezone });
   if (parsed.length === 0) return null;
   const result = await ingestBankMessages(settings, profile, image.text, { channel: "screenshot" });
 
-  // These questions were asked here in chat, so a typed reply can answer them.
   const bank = createSupabaseBankStore(settings);
   const now = new Date().toISOString();
   await Promise.all(

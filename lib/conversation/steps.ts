@@ -1,10 +1,5 @@
 import type { FinanceAction, LookupQuery } from "@/lib/finance/schemas";
 
-/**
- * What Alfred is doing right now, in a few words, shown live while a reply
- * is being worked out ("Adding up this month's spending"). Steps describe
- * the work, never a result, so they can't get ahead of what's checked.
- */
 export type Progress = (step: string) => void;
 
 const PERIODS: Record<string, string> = {
@@ -12,12 +7,10 @@ const PERIODS: Record<string, string> = {
   this_month: "this month's", last_month: "last month's", this_year: "this year's",
 };
 
-/** "this month's", or "" when the action names no relative period. */
 function periodWords(action: { period?: string | null }): string {
   return action.period ? `${PERIODS[action.period] ?? ""} ` : "";
 }
 
-/** A step for a lookup, naming what's being looked for when there's one clear thing. */
 export function lookupStep(queries: LookupQuery[]): string {
   const first = queries[0];
   const named = queries.length === 1 ? first?.text?.trim() || first?.person?.trim() || first?.category?.trim() : null;
@@ -25,7 +18,6 @@ export function lookupStep(queries: LookupQuery[]): string {
   return named ? `Looking up ${named.slice(0, 40)} in ${where}` : `Looking through ${queries.length > 1 ? "your records" : where}`;
 }
 
-/** The step for doing an action, or null when it's quick enough not to need one. */
 export function actionStep(action: FinanceAction): string | null {
   switch (action.type) {
     case "get_spending_summary": return `Adding up ${periodWords(action)}spending`.replace("  ", " ");
@@ -47,12 +39,11 @@ export function actionStep(action: FinanceAction): string | null {
   }
 }
 
-/** Passes each step on once, skipping repeats, and never lets a slow listener break the reply. */
 export function stepper(progress: Progress | null | undefined): Progress {
   let last = "";
   return (step) => {
     if (!progress || step === last) return;
     last = step;
-    try { progress(step); } catch { /* the reply matters more than the step */ }
+    try { progress(step); } catch {}
   };
 }

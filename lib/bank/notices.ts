@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { BankMessage } from "@/lib/bank/store";
 import type { SupabaseSettings } from "@/lib/config";
+import { isUncategorized } from "@/lib/finance/categories";
 import { formatAmount, toMinor } from "@/lib/finance/money";
 import { loadNotificationPreferences, type NotificationPreferences } from "@/lib/notifications/store";
 import { query } from "@/lib/supabase/connection";
@@ -13,23 +14,17 @@ import { createSupabaseBankStore, sentAmount } from "./store";
 import { transferQuestionFor } from "./lookalikes";
 import type { MovedCard, PaymentNotice } from "@/lib/accounts/messages";
 
-/** What the automation files a payment under when nothing else explains it (lib/bank/ingest AUTOMATIC_CATEGORY). */
-const LOGGED_AUTOMATICALLY = new Set(["Money in", "Money out"]);
-
-/** Deterministic private app copy; excluded from push payloads and model history. */
 export type MentionCandidate = Pick<BankMessage,
   "id"|"ownerId"|"channel"|"direction"|"kind"|"amount"|"currency"|"counterparty"|"occurredAt"|"status"|"transactionId"|"feeTransactionId"|"readBy"> & { heldUntil?:string|null;createdAt: string;purpose?:StoredPaymentPurpose|null;fee?:string;principalType?:string|null;principalAmount?:string|null;principalCurrency?:string|null;transfer?:OwnTransferNotice|null;source?:string;partner?:TransferPartner|null };
-/** The other side of an automation transfer, found from the texts alone. */
 export type TransferPartner = {id:string;source:string;amount:string;fee:string;counterparty?:string};
 export type PaymentMention = {clientId:string;body:string;intent:"automation:incoming-payment"|"automation:outgoing-payment";ledgerChanged:boolean;requiresPurpose:boolean;moved?:MovedCard};
 export const MENTION_MAX_AGE_MS = 24 * 60 * 60_000;
 
-/** What a payment notice in Chat shows about the text: its source, when, which way, how much and with whom. */
-export function noticeOf(message:{source?:string;direction:'in'|'out';kind?:string;amount:string;currency:string;fee?:string|null;counterparty:string|null;occurredAt:string}):PaymentNotice {
+export function noticeOf(message:{source?:string;direction:'in'|'out';kind?:string;status?:string;amount:string;currency:string;fee?:string|null;counterparty:string|null;occurredAt:string}):PaymentNotice {
   const name=message.counterparty?.trim().replace(/\s+/g,' ')??'';
   return {source:message.source??'other',direction:message.direction==='in'?'in':'out',amount:message.amount,currency:message.currency,
     party:name?(name===name.toUpperCase()?placeName('other',name):name):null,at:message.occurredAt,
-    ...(message.fee&&toMinor(message.fee)>0?{fee:message.fee}:{}),...(message.kind==='card_hold'?{hold:true as const}:{})};
+    ...(message.fee&&toMinor(message.fee)>0?{fee:message.fee}:{}),...(message.kind==='card_hold'?{hold:true as const}:{}),...(message.kind==='transfer_own'&&message.status==='transfer'?{between:true as const}:{})};
 }
 
 export function incomingPaymentMention(message:MentionCandidate):PaymentMention|null {
@@ -45,19 +40,16 @@ export function incomingPaymentMention(message:MentionCandidate):PaymentMention|
   const purpose=knownPaymentPurpose(message.purpose,message.ownerId,message.transactionId,message.counterparty);
   const requiresPurpose=message.status==='needs_label';
   let body:string;
-  if (uncertain) body=requiresPurpose?`I spotted a possible incoming payment alert for ${amount}${from}. Can you check that it looks right, and tell me what it was for?`:`I spotted a possible incoming payment alert for ${amount}${from}. Please check the linked record before relying on it.`;
-  else if (requiresPurpose) body=`I picked up an incoming payment alert for ${amount}${from}. What was this for? I'll leave it unlabelled until you tell me.`;
+  if (uncertain) body=requiresPurpose?message.transactionId?`Logged ${amount}${from}, but I wasn't sure of the text. Can you check that it looks right? What was it for?`:`I spotted a possible incoming payment alert for ${amount}${from}. Can you check that it looks right? What was it for?`:`I spotted a possible incoming payment alert for ${amount}${from}. Please check the linked record before relying on it.`;
+  else if (requiresPurpose) body=message.transactionId?`Logged ${amount}${from}. What was it for?`:`I picked up an incoming payment alert for ${amount}${from}. What was it for?`;
   else if (message.status==='matched') body=purpose?`That incoming payment alert for ${amount}${from} looks like your ${purpose.detail??purpose.category} entry. I've linked it, so it's only counted once.`:`That incoming payment alert for ${amount}${from} looks like an entry already in your records. What was this for? Please check the match in Review before changing it; I won't guess its purpose.`;
-  else if (purpose&&LOGGED_AUTOMATICALLY.has(purpose.category)) body=`Logged ${amount}${from} · ${purpose.category}.`;
+  else if (purpose&&isUncategorized(purpose.category)) body=`Logged ${amount}${from} · ${purpose.category}.`;
   else if (purpose) body=purpose.detail?`Got the incoming payment alert for ${amount}${from} for ${purpose.detail}. I've filed it under ${purpose.category}.`:`Got the incoming payment alert for ${amount}${from}. It's filed under ${purpose.category}.`;
   else body=`I picked up the incoming payment alert for ${amount}${from}. The linked record doesn't explain its purpose. What was this for? Please check it in Review before making a correction.`;
-  // The source is an alert, not an independently verified bank settlement.
   return {clientId:`bank_notice_${createHash('sha256').update(`${message.ownerId}\0${message.id}`).digest('hex')}`,
     body,intent:'automation:incoming-payment',requiresPurpose,ledgerChanged:Boolean(message.feeTransactionId)||(message.status==='recorded'&&Boolean(message.transactionId))};
 }
 
-/** Direction-aware copy uses durable source/classification evidence only. It
- * never classifies a payment, updates a ledger or claims bank settlement. */
 export function paymentActivityMention(message:MentionCandidate):PaymentMention|null {
   if(!['mac','shortcut'].includes(message.channel)||!['in','out'].includes(message.direction)||!Number.isFinite(Number(message.amount))||Number(message.amount)<=0)return null;
   if(['card_hold','hold_settle'].includes(message.kind)&&message.direction!=='out')return null;
@@ -83,7 +75,6 @@ export function paymentActivityMention(message:MentionCandidate):PaymentMention|
     let body:string,moved:MovedCard|undefined;
     try{
       if(message.partner){
-        // One message for both sides: what arrived, between the two places, and the sender's fee.
         const here=placeName(message.source,message.counterparty),there=placeName(message.partner.source,message.partner.counterparty);
         const outgoing=message.direction==='out'?{place:here,fee:message.fee??'0'}:{place:there,fee:message.partner.fee};
         const incomingPlace=message.direction==='in'?here:there;
@@ -105,7 +96,6 @@ export function paymentActivityMention(message:MentionCandidate):PaymentMention|
   const ownedPrincipal=message.purpose?.ownerId===message.ownerId&&message.purpose.transactionId===message.transactionId&&message.purpose.recordStatus==='active';
   let spendingAdjustment=false;
   try{spendingAdjustment=Boolean(ownedPrincipal&&message.direction==='in'&&['recorded','matched'].includes(message.status)&&message.principalType==='expense'&&message.principalCurrency===message.currency&&message.principalAmount&&toMinor(message.principalAmount)<0&&-toMinor(message.principalAmount)===toMinor(message.amount));}catch{spendingAdjustment=false;}
-  // Keep incoming wording and one-reply protections in the same builder.
   if(message.direction==='in'&&ordinary&&message.kind!=='card_hold'&&!spendingAdjustment){
     const existing=incomingPaymentMention(message);return existing?{...existing,body:existing.body+fee}:null;
   }
@@ -120,18 +110,16 @@ export function paymentActivityMention(message:MentionCandidate):PaymentMention|
     body=`${intro} It is marked as ${meaning}.`;
   }else if(investment)body=`${intro} It is marked as an investment movement, rather than spending or income.`;
   else if(spendingAdjustment)body=`${intro} The linked record${purpose?` under ${purpose.category}`:''} reduces recorded spending rather than adding income.`;
-  else if(uncertain)body=requiresPurpose?`${intro} Can you check that it looks right, and tell me what it was for?`:`${intro} Please check the linked record before relying on it.`;
-  else if(requiresPurpose)body=`${intro} What was this for? I'll leave it unlabelled until you tell me.`;
+  else if(uncertain)body=requiresPurpose?message.transactionId?`Logged ${amount}${party}, but I wasn't sure of the text. Can you check that it looks right? What was it for?`:`${intro} Can you check that it looks right? What was it for?`:`${intro} Please check the linked record before relying on it.`;
+  else if(requiresPurpose)body=message.transactionId?`Logged ${amount}${party}. What was it for?`:`${intro} What was it for?`;
   else if(message.status==='matched')body=`${intro} It is linked to an existing entry, so it is only counted once.${purpose?` It is filed under ${purpose.category}.`:' Check the match in Review before making a correction.'}`;
-  else if(purpose&&LOGGED_AUTOMATICALLY.has(purpose.category))body=`Logged ${amount}${party} · ${purpose.category}.`;
+  else if(purpose&&isUncategorized(purpose.category))body=`Logged ${amount}${party} · ${purpose.category}.`;
   else if(purpose)body=`${intro} It is filed under ${purpose.category}${purpose.detail?` for ${purpose.detail}`:''}.`;
   else body=`${intro} The linked record does not explain its purpose. Check it in Review before making a correction.`;
   if(message.kind==='card_hold')body+=' This is a card hold; a final settlement has not been independently confirmed.';
   if(uncertain&&!ordinary&&!settlement)body+=' Please check the linked record before relying on it.';
   return {clientId:`bank_notice_${createHash('sha256').update(`${message.ownerId}\0${message.id}`).digest('hex')}`,body:body+fee,
     intent:message.direction==='in'?'automation:incoming-payment':'automation:outgoing-payment',requiresPurpose,
-    // These durable classifications change financial source/loan/investment
-    // context even when they intentionally create no income/expense row.
     ledgerChanged:Boolean(message.feeTransactionId)||(message.status==='recorded'&&Boolean(message.transactionId))||['transfer','lent','borrowed','repaid','paid_back','invested'].includes(message.status)};
 }
 export function mentionEligible(message:MentionCandidate,ownerId:string,prefs:NotificationPreferences,now:Date):boolean {
@@ -184,13 +172,12 @@ const toCandidate=(r:CandidateRow):MentionCandidate=>({id:r.id,heldUntil:r.held_
     occurredAt:r.occurred_at.toISOString(),createdAt:r.created_at.toISOString(),status:r.status,transactionId:r.transaction_id,feeTransactionId:r.fee_transaction_id,readBy:r.read_by,
     principalType:r.principal_type??null,principalAmount:r.principal_amount??null,principalCurrency:r.principal_currency??null,
     purpose:r.purpose_owner_id&&r.purpose_transaction_id?{ownerId:r.purpose_owner_id,transactionId:r.purpose_transaction_id,category:r.purpose_category??'',description:r.purpose_description??'',recordStatus:r.purpose_record_status??''}:null});
-/** A text waiting for the other side of a transfer: shown at once, marked Pending, nothing counted yet. */
 function pendingMention(candidate:MentionCandidate,found:PaymentMention):PaymentMention{
   const name=/https?:\/\/|www\.|[<>\[\]`]/i.test(candidate.counterparty)?'':candidate.counterparty.replace(/[\u0000-\u001f\u007f\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
   const party=name?` ${candidate.direction==='in'?'from':'to'} ${name}`:'';
-  return {...found,body:`${formatAmount(candidate.amount,candidate.currency)}${party} · Pending.`};
+  const amount=formatAmount(candidate.amount,candidate.currency);
+  return {...found,body:candidate.transactionId?`Logged ${amount}${party}.`:`${amount}${party} · Pending.`};
 }
-/** Recovery is bounded and independent of ingestion's duplicate response. No raw SMS is selected. */
 export async function recoverPaymentActivityMentions(settings:SupabaseSettings,ownerId:string,now=new Date(),deadlineAt=Date.now()+10_000,loaded?:{ownerId:string;preferences:NotificationPreferences}):Promise<number>{
   const prefs=loaded?.ownerId===ownerId?loaded.preferences:await loadNotificationPreferences(settings,ownerId);
   const window=(enabled:boolean|undefined,value:string|null|undefined)=>enabled&&value&&Number.isFinite(Date.parse(value))?new Date(Math.max(Date.parse(value),now.getTime()-MENTION_MAX_AGE_MS)):null;
@@ -220,40 +207,31 @@ export async function recoverPaymentActivityMentions(settings:SupabaseSettings,o
   },deadlineAt);
 }
 
-/** The timezone a question names its dates in, loaded once and only if a question is asked. */
 function timeZoneOnce(settings:SupabaseSettings,ownerId:string):()=>Promise<string>{
   let zone:Promise<string>|undefined;
   return ()=>zone??=query<{timezone:string}>(settings,"select timezone from public.profiles where id=$1::uuid",[ownerId]).then(rows=>rows[0]?.timezone||'Africa/Accra');
 }
 
-/** A text that may repeat an earlier one asks, so it is never merged or counted twice by guesswork.
- * A text alone that came through a bank or wallet asks whether the person moved it. */
 async function withQuestion(bank:ReturnType<typeof createSupabaseBankStore>,ownerId:string,candidate:MentionCandidate,found:PaymentMention,zone:()=>Promise<string>):Promise<PaymentMention&{asks?:true}>{
   if(candidate.channel!=='shortcut'||candidate.partner||found.requiresPurpose)return found;
   const question=await transferQuestionFor(bank,ownerId,candidate.id,await zone()).catch(()=>null);
   return question?{...found,body:`${found.body} ${question.text}`,asks:true}:found;
 }
 
-/** What a notice card shows beside its words: the saved entry, the text it came from, both sides of a transfer. */
 async function dress(settings:SupabaseSettings,ownerId:string,candidate:MentionCandidate,mention:PaymentMention):Promise<void>{
-  // A payment it logged shows the same saved card as one told to Alfred, so the record is right there in Chat.
-  if(candidate.transactionId&&!mention.requiresPurpose&&['recorded','matched'].includes(candidate.status)&&!candidate.heldUntil)
-    await query(settings,`update public.messages m set meta=coalesce(m.meta,'{}'::jsonb)||jsonb_build_object('receipts',jsonb_build_array(jsonb_build_object(
+  if(candidate.transactionId&&['recorded','matched','needs_label'].includes(candidate.status))
+    await query(settings,`update public.messages m set meta=coalesce(m.meta,'{}'::jsonb)||jsonb_build_object('ledgerChanged',$4::boolean,'receipts',jsonb_build_array(jsonb_build_object(
         'transactionId',t.transaction_id::text,'item',t.description,'amount',t.amount::text,'currency',t.currency,'category',t.category,'date',t.transaction_date::text)))
       from public.transactions t where m.owner_id=$1::uuid and m.client_id=$2 and t.owner_id=$1::uuid and t.transaction_id=$3::uuid and t.status='active'`,
-      [ownerId,mention.clientId,candidate.transactionId]).catch(()=>undefined);
-  // Every automatic payment shows as a notice in Chat, with where the text came from and when.
-  // A held text is marked Pending and asks nothing yet.
+      [ownerId,mention.clientId,candidate.transactionId,mention.ledgerChanged||candidate.status==='needs_label']).catch(()=>undefined);
   const notice=candidate.heldUntil?{...noticeOf(candidate),pending:true as const}:noticeOf(candidate);
   await query(settings,`update public.messages set meta=coalesce(meta,'{}'::jsonb)||jsonb_build_object('notice',$3::jsonb)
       ||case when $4::boolean then jsonb_build_object('paymentNotice',coalesce(meta->'paymentNotice','{}'::jsonb)||jsonb_build_object('requiresPurpose',false)) else '{}'::jsonb end
     where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
     [ownerId,mention.clientId,JSON.stringify(notice),Boolean(candidate.heldUntil)]).catch(()=>undefined);
-  // Both sides of a transfer show as one card in Chat.
   if(mention.moved)
     await query(settings,`update public.messages set meta=coalesce(meta,'{}'::jsonb)||jsonb_build_object('moved',$3::jsonb) where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
       [ownerId,mention.clientId,JSON.stringify(mention.moved)]).catch(()=>undefined);
-  // One message covers both sides of a transfer: the other side shares it, and its earlier message goes, Pending or not.
   if(candidate.partner){
     const partner=candidate.partner.id;
     await query(settings,`delete from public.messages where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
@@ -263,44 +241,68 @@ async function dress(settings:SupabaseSettings,ownerId:string,candidate:MentionC
       on conflict do nothing`,[ownerId,partner,mention.clientId]).catch(()=>undefined);
   }
 }
-const noticeKey=(ownerId:string,bankId:string)=>`bank_notice_${createHash('sha256').update(`${ownerId}\0${bankId}`).digest('hex')}`;
+export const noticeKey=(ownerId:string,bankId:string)=>`bank_notice_${createHash('sha256').update(`${ownerId}\0${bankId}`).digest('hex')}`;
 
-/**
- * Settles Pending cards whose wait is over, in place: the same card becomes
- * the transfer, or the payment as logged with its question. A card that asks
- * whether the person moved the money also sends a notification, since it
- * needs an answer. Returns how many cards settled.
- */
 export async function settlePendingNotices(settings:SupabaseSettings,ownerId:string,enqueueAsk:(bankId:string)=>Promise<unknown>=async()=>0):Promise<number>{
   const pending=await query<{bank_id:string;client_id:string}>(settings,`select b.id::text as bank_id,m.client_id from public.messages m
     join public.bank_notice_receipts r on r.owner_id=m.owner_id and r.message_id=m.id
     join public.bank_messages b on b.owner_id=r.owner_id and b.id=r.bank_message_id
-    where m.owner_id=$1::uuid and m.role='assistant' and (m.meta->'notice'->>'pending')='true' and b.held_until is null and m.client_id like 'bank\\_notice\\_%'
+    where m.owner_id=$1::uuid and m.role='assistant' and b.held_until is null and m.client_id like 'bank\\_notice\\_%'
+      and ((m.meta->'notice'->>'pending')='true' or m.created_at>now()-interval '7 days' and
+        case when m.meta->'paymentNotice'->>'requiresPurpose'='true' then b.status<>'needs_label' else b.kind='payment' and b.status='needs_label' end)
     order by m.created_at limit 10`,[ownerId]);
   if(!pending.length)return 0;
   const bank=createSupabaseBankStore(settings);
   const zone=timeZoneOnce(settings,ownerId);
   let settled=0;
   for(const row of pending){
-    const candidate=(await query<CandidateRow>(settings,`${CANDIDATE_SQL} where b.owner_id=$1::uuid and b.id=$2::uuid`,[ownerId,row.bank_id])).map(toCandidate)[0];
-    const found=candidate?paymentActivityMention(candidate):null;
-    if(!candidate||!found){
-      await query(settings,`update public.messages set meta=jsonb_set(meta,'{notice}',(meta->'notice')-'pending') where owner_id=$1::uuid and client_id=$2 and role='assistant'`,[ownerId,row.client_id]);
-      continue;
-    }
-    const mention=await withQuestion(bank,ownerId,candidate,found,zone);
-    await query(settings,`update public.messages set body=$3,intent=$4,meta=(coalesce(meta,'{}'::jsonb)-'receipts'-'moved')||jsonb_build_object('ledgerChanged',$5::boolean,
-        'paymentNotice',jsonb_build_object('bankMessageId',$6::text,'requiresPurpose',$7::boolean))
-      where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
-      [ownerId,row.client_id,mention.body,mention.intent,mention.ledgerChanged,candidate.id,mention.requiresPurpose]);
-    await dress(settings,ownerId,candidate,mention);
-    if('asks' in mention&&mention.asks)await enqueueAsk(candidate.id).catch(()=>undefined);
-    settled++;
+    const mention=await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone);
+    if(mention&&'asks' in mention&&mention.asks)await enqueueAsk(row.bank_id).catch(()=>undefined);
+    if(mention)settled++;
   }
   return settled;
 }
-/** Compatibility export: callers now recover each explicitly enabled direction. */
-export const recoverIncomingPaymentMentions=recoverPaymentActivityMentions;
+
+async function redraw(settings:SupabaseSettings,bank:ReturnType<typeof createSupabaseBankStore>,ownerId:string,bankId:string,clientId:string,zone:()=>Promise<string>):Promise<(PaymentMention&{asks?:true})|null>{
+  const candidate=(await query<CandidateRow>(settings,`${CANDIDATE_SQL} where b.owner_id=$1::uuid and b.id=$2::uuid`,[ownerId,bankId])).map(toCandidate)[0];
+  const found=candidate?paymentActivityMention(candidate):null;
+  if(!candidate||!found){
+    await query(settings,`update public.messages set meta=meta||jsonb_build_object('notice',(meta->'notice')-'pending','paymentNotice',coalesce(meta->'paymentNotice','{}'::jsonb)||jsonb_build_object('requiresPurpose',false)) where owner_id=$1::uuid and client_id=$2 and role='assistant'`,[ownerId,clientId]);
+    return null;
+  }
+  const mention=await withQuestion(bank,ownerId,candidate,found,zone);
+  await query(settings,`update public.messages set body=$3,intent=$4,meta=(coalesce(meta,'{}'::jsonb)-'receipts'-'moved')||jsonb_build_object('ledgerChanged',$5::boolean,
+      'paymentNotice',jsonb_build_object('bankMessageId',$6::text,'requiresPurpose',$7::boolean))
+    where owner_id=$1::uuid and client_id=$2 and role='assistant'`,
+    [ownerId,clientId,mention.body,mention.intent,mention.ledgerChanged,candidate.id,mention.requiresPurpose]);
+  await dress(settings,ownerId,candidate,mention);
+  return mention;
+}
+
+export async function redrawNotices(settings:SupabaseSettings,ownerId:string,bankIds:string[]):Promise<number>{
+  if(!bankIds.length)return 0;
+  const shown=await query<{bank_id:string;client_id:string}>(settings,`select r.bank_message_id::text as bank_id,m.client_id from public.bank_notice_receipts r
+    join public.messages m on m.owner_id=r.owner_id and m.id=r.message_id and m.role='assistant'
+    where r.owner_id=$1::uuid and r.bank_message_id=any($2::uuid[]) and m.client_id like 'bank\\_notice\\_%'`,[ownerId,bankIds]);
+  const bank=createSupabaseBankStore(settings);
+  const zone=timeZoneOnce(settings,ownerId);
+  let redrawn=0;
+  for(const row of shown)if(await redraw(settings,bank,ownerId,row.bank_id,row.client_id,zone))redrawn++;
+  return redrawn;
+}
+export async function separateNotices(settings:SupabaseSettings,ownerId:string,bankIds:string[]):Promise<void>{
+  for(const bankId of bankIds){
+    await query(settings,`with shared as (
+        select m.conversation_id,m.intent from public.bank_notice_receipts r join public.messages m on m.owner_id=r.owner_id and m.id=r.message_id and m.role='assistant'
+        where r.owner_id=$1::uuid and r.bank_message_id=$2::uuid and m.client_id<>$3),
+      card as (insert into public.messages(conversation_id,owner_id,channel,role,body,client_id,intent,meta)
+        select conversation_id,$1::uuid,'web','assistant','Payment',$3,intent,jsonb_build_object('paymentNotice',jsonb_build_object('bankMessageId',$2::text,'requiresPurpose',false)) from shared
+        on conflict(owner_id,client_id,role) where client_id is not null do update set body=public.messages.body
+        returning id)
+      update public.bank_notice_receipts set message_id=(select id from card) where owner_id=$1::uuid and bank_message_id=$2::uuid and exists(select 1 from card)`,
+      [ownerId,bankId,noticeKey(ownerId,bankId)]);
+  }
+}
 export async function recoverAllPaymentActivityMentions(settings:SupabaseSettings,now=new Date()):Promise<number>{
   const deadlineAt=Date.now()+10_000;
   const owners=await query<{owner_id:string}>(settings,`select distinct p.owner_id::text from public.notification_preferences p join public.bank_messages b on b.owner_id=p.owner_id

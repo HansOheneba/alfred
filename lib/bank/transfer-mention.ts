@@ -11,7 +11,6 @@ function accountLabel(value: string): string | null {
   return !text || text.length > 80 || /https?:\/\/|www\.|[<>\[\]`]/i.test(text) ? null : text;
 }
 
-/** Context comes from current owned source/account evidence, never URL or model text. */
 export function transferMention(source: Source, transfer: OwnTransferNotice | null | undefined): { body: string; requiresPurpose: boolean; ledgerChanged: boolean } | null {
   if (!transfer || transfer.ownerId !== source.ownerId || transfer.currency !== source.currency ||
       transfer.fromAccount.id === transfer.toAccount.id || !transfer.fromAccount.id || !transfer.toAccount.id ||
@@ -30,7 +29,7 @@ export function transferMention(source: Source, transfer: OwnTransferNotice | nu
       requiresPurpose: false, ledgerChanged: true,
     };
   }
-  if (transfer.state === "candidate" && ["payment", "unknown"].includes(source.kind) && source.status === "needs_label" && !source.transactionId) {
+  if (transfer.state === "candidate" && ["payment", "unknown"].includes(source.kind) && source.status === "needs_label") {
     return {
       body: `This ${direction} alert for ${amount} could be a transfer from ${from} to ${to}. Was this money moving between your own accounts? You can tell me here.`,
       requiresPurpose: true, ledgerChanged: false,

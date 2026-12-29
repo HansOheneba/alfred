@@ -10,12 +10,10 @@ const uuid = (value: unknown): value is string => typeof value === "string" && /
 export type ChatReadSignal = { ownerId: string; messageId: string | null; active: boolean };
 export type MessageUpdates = { ok: true; ownerId: string; initialized: boolean; unreadCount: number; latestMessageId: string | null };
 
-/** A modal can cover Chat while its document stays focused and visible. */
 export function chatIsReadable() {
   return document.visibilityState === "visible" && document.hasFocus() && !document.querySelector("dialog[open]");
 }
 
-/** An old rendered thread must never keep suppressing a message it hasn't shown. */
 export function createVisibleChatGate(ownerId: string, refresh: (latestMessageId: string | null) => void, clock: () => number = Date.now) {
   let known = false, latest: string | null = null;
   let requested: string | null | undefined, requestedAt = -Infinity;
@@ -34,7 +32,6 @@ export function createVisibleChatGate(ownerId: string, refresh: (latestMessageId
   };
 }
 
-/** Presence is published only by the rendered Chat thread, never by a loading shell. */
 export function publishChatRead(signal: ChatReadSignal) {
   if (typeof window === "undefined" || !uuid(signal.ownerId)) return;
   window.dispatchEvent(new CustomEvent<ChatReadSignal>(CHAT_READ_EVENT, { detail: { ...signal, messageId: signal.active && uuid(signal.messageId) ? signal.messageId : null } }));
@@ -46,7 +43,6 @@ export function parseMessageUpdates(value: unknown, ownerId: string): MessageUpd
   return { ok: true, ownerId, initialized: data.initialized, unreadCount: Math.min(Number(data.unreadCount), 999), latestMessageId: data.latestMessageId as string | null };
 }
 
-/** Bounded independently of the financial mutation gate; this sends read receipts only. */
 export async function messageRequest<T>(ownerId: string, method: "GET" | "POST" | "PATCH", body?: unknown, request: typeof fetch = fetch, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -65,7 +61,6 @@ export async function messageRequest<T>(ownerId: string, method: "GET" | "POST" 
   } finally { if (timer !== undefined) clearTimeout(timer); if (onAbort) signal?.removeEventListener("abort", onAbort); }
 }
 
-// Opaque, owner-scoped dismissals last only for this document's lifetime.
 const dismissed = new Map<string, string>();
 export function useMessageAlerts(ownerId: string | undefined, current: string) {
   const [state, setState] = useState<{ owner: string; count: number; latest: string | null }>({ owner: "", count: 0, latest: null });
@@ -103,7 +98,7 @@ export function useMessageAlerts(ownerId: string | undefined, current: string) {
         if (view.current?.ownerId === owner && view.current.active && current === "chat" && foreground()) {
           await postRead(view.current);
         }
-      } catch { /* Retain a known unread badge; polling failures never fabricate an empty inbox. */ }
+      } catch {}
       finally { inFlight = false; }
     };
     const read = (event: Event) => {
@@ -129,7 +124,7 @@ export function useMessageAlerts(ownerId: string | undefined, current: string) {
         if (row.owner_id === owner && row.role === "assistant") void refresh();
       }).subscribe();
       disposeRealtime = () => { void client.removeChannel(channel); };
-    } catch { /* Polling is the fallback when realtime isn't configured or available. */ }
+    } catch {}
     void refresh();
     return () => {
       active = false;

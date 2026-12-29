@@ -5,17 +5,8 @@ const READY_SQL = "select to_regclass('public.accounting_states') is not null an
 
 const hasState = (key: string) => `jsonb_array_length(coalesce(state->'${key}','[]'::jsonb))>0`;
 
-/**
- * The cheap form of `getGettingStartedState(ledger).isEmpty`: true only when the owner has
- * no record in any table a ledger is built from. It never reads or projects the ledger itself.
- * Every source that can make a ledger non-empty must be listed here; the agreement test in
- * tests/finance-empty-check.test.ts compares it with the full rule.
- * Some stored rows still give an empty ledger (a deleted goal's source, a settled loan, a skipped
- * bank alert), so this may report "not empty" there. It never reports "empty" for an owner with records.
- */
 export async function financeLooksEmpty(settings: SupabaseSettings, ownerId: string): Promise<boolean> {
   const [readiness] = await query<{ ready: boolean; portability_ready: boolean }>(settings, READY_SQL);
-  // Get Started is only offered once account storage is available, as in the full rule.
   if (!readiness?.ready) return false;
   const sources = [
     "select 1 from public.transactions where owner_id=$1::uuid and status='active'",

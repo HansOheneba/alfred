@@ -5,7 +5,7 @@ import { profile } from "./helpers";
 
 const mocks = vi.hoisted(() => ({ preferences: vi.fn(), mentions: vi.fn(), enqueue: vi.fn(), drain: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/notifications/store", () => ({ loadNotificationPreferences: mocks.preferences }));
-vi.mock("@/lib/bank/notices", () => ({ recoverIncomingPaymentMentions: mocks.mentions, settlePendingNotices: async () => 0 }));
+vi.mock("@/lib/bank/notices", () => ({ recoverPaymentActivityMentions: mocks.mentions, settlePendingNotices: async () => 0 }));
 vi.mock("@/lib/notifications/service", () => ({ recoverPaymentNotifications: mocks.enqueue, drainOwnerNotifications: mocks.drain }));
 vi.mock("@/lib/log", () => ({ logError: mocks.error }));
 import { deliverBankAutomation } from "@/lib/bank/automation";

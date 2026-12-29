@@ -9,7 +9,6 @@ const CategoryCatalog = createContext<readonly CategoryRecord[]>([]);
 const RefreshCategories = createContext<() => void>(() => {});
 export const CATEGORY_SESSION_CHANGED = "Your session changed. Reload this page to continue.";
 
-/** Category names are private owner data, including when a session changes during a request. */
 export async function loadOwnedCategories(ownerId: string, signal: AbortSignal, request: typeof fetch = fetch): Promise<CategoryRecord[]> {
   const response = await request("/api/categories", { cache: "no-store", credentials: "same-origin", signal });
   const payload = await response.json() as { ok?: boolean; ownerId?: string; categories?: CategoryRecord[] };
@@ -21,7 +20,6 @@ export async function loadOwnedCategories(ownerId: string, signal: AbortSignal, 
   return payload.categories;
 }
 
-/** A remounted owner boundary keeps category suggestions out of another session. */
 export function CategoryCatalogProvider({ ownerId, refreshKey, children }: { ownerId?: string; refreshKey: string; children?: ReactNode }) {
   return <OwnedCategoryCatalog key={ownerId ?? "signed-out"} ownerId={ownerId} refreshKey={refreshKey}>{children}</OwnedCategoryCatalog>;
 }
@@ -39,7 +37,6 @@ function OwnedCategoryCatalog({ ownerId, refreshKey, children }: { ownerId?: str
       void loadOwnedCategories(ownerId, controller.signal).then(result => {
         if (!controller.signal.aborted && requestNumber === latestRequest) setCategories(result);
       }).catch(() => {
-        // Built-in suggestions remain available while the catalog cannot be read.
         if (!controller.signal.aborted && requestNumber === latestRequest) setCategories([]);
       });
     };
@@ -50,16 +47,13 @@ function OwnedCategoryCatalog({ ownerId, refreshKey, children }: { ownerId?: str
   return <CategoryCatalog.Provider value={categories}><RefreshCategories.Provider value={refresh}>{children}</RefreshCategories.Provider></CategoryCatalog.Provider>;
 }
 
-/** Given categories instead of loaded ones, for the design preview. */
 export function FixedCategoryCatalog({ categories, children }: { categories: readonly CategoryRecord[]; children?: ReactNode }) {
   return <CategoryCatalog.Provider value={categories}>{children}</CategoryCatalog.Provider>;
 }
 
 export function useCustomCategories(): readonly CategoryRecord[] { return useContext(CategoryCatalog); }
-/** Chat refreshes this owner's suggestions after a confirmed write or uncertain legacy outcome. */
 export function useRefreshCategories(): () => void { return useContext(RefreshCategories); }
 
-/** categoryLook that also knows the icon and colour of categories this person made. */
 export function useCategoryLook(): (category: string, type?: "income" | "expense") => CategoryLook {
   const custom = useContext(CategoryCatalog);
   return useCallback((category: string, type: "income" | "expense" = "expense") => categoryLook(category, type, custom), [custom]);

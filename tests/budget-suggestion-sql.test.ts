@@ -47,10 +47,8 @@ describe("which categories have earned a budget suggestion", () => {
   it("after about a week of logging, three spends in a category are enough", async () => {
     await spend(OWNER, "2026-12-03", "Transport");
     for (const day of ["2026-12-05", "2026-12-07", "2026-12-09"]) await spend(OWNER, day, "Food");
-    // Someone else's spending never counts.
     for (const day of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]) await spend(OTHER, day, "Utilities");
     expect(await candidates()).toEqual(["Food"]);
-    // The day before the week is up, three aren't enough yet.
     expect(await candidates(OWNER, new Date("2026-12-09T09:00:00Z"), "2026-12-09")).toEqual([]);
   });
 
@@ -82,7 +80,6 @@ describe("keeping a suggestion's state", () => {
     expect(chosenTracked(list).map((item) => item.category)).toEqual(["Rent & home"]);
 
     expect(await store.claimChatOffers(OWNER, ["Food"], NOW)).toEqual(["Food"]);
-    // Shown and not answered: not a candidate, and can't be claimed again.
     expect(await candidates()).toEqual([]);
     expect(await store.claimChatOffers(OWNER, ["Food"], new Date("2027-03-01T09:00:00Z"))).toEqual([]);
 
@@ -90,7 +87,6 @@ describe("keeping a suggestion's state", () => {
     for (let i = 0; i < 5; i += 1) await spend(OWNER, "2027-01-05", "Food");
     expect(await candidates(OWNER, new Date("2027-01-05T09:00:00Z"), "2027-01-05")).toEqual([]);
     expect(await store.claimChatOffers(OWNER, ["Food"], new Date("2027-01-05T09:00:00Z"))).toEqual([]);
-    // Thirty days after not now, it can be suggested again.
     for (let i = 0; i < 5; i += 1) await spend(OWNER, "2027-01-10", "Food");
     expect(await candidates(OWNER, new Date("2027-01-10T09:00:00Z"), "2027-01-10")).toEqual(["Food"]);
     expect(await store.claimChatOffers(OWNER, ["Food"], new Date("2027-01-10T09:00:00Z"))).toEqual(["Food"]);
@@ -100,9 +96,7 @@ describe("keeping a suggestion's state", () => {
     const { createSupabaseTrackedStore } = await import("@/lib/finance/tracked-store");
     const store = createSupabaseTrackedStore(settings);
     await db.exec("begin; alter table public.tracked_categories drop column suggested_at;");
-    // The missing column is not an error for the person: there is simply no suggestion yet.
     await expect(store.suggest(OWNER, ["Food"], NOW)).resolves.toBeUndefined();
-    // That failed statement ended this transaction, so start it over for the read.
     await db.exec("rollback; begin; alter table public.tracked_categories drop column suggested_at;");
     await db.query("insert into public.tracked_categories (owner_id, category) values ($1::uuid, 'Rent & home')", [OWNER]);
     expect(await store.list(OWNER)).toEqual([{ category: "Rent & home", offerShownAt: null, offerDismissedAt: null }]);

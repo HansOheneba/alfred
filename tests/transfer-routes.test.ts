@@ -1,4 +1,3 @@
-// Alfred learns the routes money moves along between someone's own accounts, and stops asking about one they keep saying No to.
 import { describe, expect, it } from "vitest";
 
 import { answerLookalike, findLookalike, transferQuestionFor } from "@/lib/bank/lookalikes";
@@ -17,7 +16,6 @@ async function logged(bank: MemoryBankStore, ledger: MemoryFinanceStore, side: {
   return message;
 }
 
-/** Absa to MoMo hours apart: nothing in the texts proves they go together, so Alfred asks. */
 async function absaThenMomo(bank: MemoryBankStore, ledger: MemoryFinanceStore, day: number) {
   const out = await logged(bank, ledger, { direction: "out", source: "absa", counterparty: "KOFI EXAMPLE", at: `2026-12-0${day}T09:00:00.000Z`, id: `a${day}` });
   const into = await logged(bank, ledger, { direction: "in", source: "momo", counterparty: "KOFI EXAMPLE", at: `2026-12-0${day}T11:00:00.000Z`, id: `m${day}` });

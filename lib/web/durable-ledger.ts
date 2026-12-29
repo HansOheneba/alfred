@@ -7,13 +7,10 @@ import { transferRows } from "@/lib/finance/accounting/transfer-rows";
 import { displayRenewalGroup } from "@/lib/finance/display-insight-facts";
 import { filterOverviewTransactions } from "./overview-transactions";
 
-/** Worker-only: preserve the complete report oracle and both established traversal orders. */
 export function buildDurableLedgerRows(result: AccountingResult): DurableModelRow[] {
   const transactions = result.availability === "ready" ? projectAccountingTransactions(result.rawTransactions, result.state) : result.rawTransactions;
   const transactionOrdinals = new Map(transactions.map((row, ordinal) => [row.transactionId, ordinal]));
   const money = withLedgerReceipts(toLedgerRows(transactions), result.state, result.state.ownerId);
-  // Transfers between the person's own accounts are listed rows with direction "transfer": readers of
-  // totals take only "in" and "out", so no total, category or count includes them.
   const transfers = transferRows(result.bankMessages, result.state);
   const rows: ActivityRow[] = [...money, ...transfers];
   transfers.forEach((row, index) => transactionOrdinals.set(row.id, transactions.length + index));

@@ -1,5 +1,3 @@
-// The iPhone SMS pilot end to end: the phone's filter, the real route and the
-// real ingest, on an in-memory PostgreSQL with every migration applied.
 import { readFileSync, readdirSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,16 +9,21 @@ vi.mock("node:dns/promises", () => ({ resolve4: async () => ["127.0.0.1"] }));
 vi.mock("pg", () => ({ types: { setTypeParser: vi.fn() }, Pool: class { on() {} connect = hooks.connect; query = hooks.outside; async end() {} } }));
 vi.mock("next/server", () => ({ after: hooks.after }));
 vi.mock("@/lib/env", async (load) => ({ ...await load<typeof import("@/lib/env")>(), getDatabaseSettings: () => settings, getStudioSettings: () => ({ ai: { provider: "fixture" } }) }));
-// The only model call in ingest. Live ingest may use it; test mode never may.
 vi.mock("@/lib/web/api", async (load) => ({ ...await load<typeof import("@/lib/web/api")>(), requireOwner: hooks.requireOwner }));
 vi.mock("@/lib/bank/read-unknown", async (load) => ({ ...await load<typeof import("@/lib/bank/read-unknown")>(), createUnknownTextReader: () => hooks.readUnknown }));
 
 import { POST } from "@/app/api/ingest/sms/route";
 import { GET as readTestMode, POST as switchTestMode } from "@/app/api/bank/test-mode/route";
 import { GET as readLinked, POST as makeKey } from "@/app/api/bank/token/route";
-import { readLinkPayload, shortcutAccount } from "@/lib/bank/shortcut-link";
+import { GET as readReason, POST as changeReason } from "@/app/api/bank/reason/route";
+import { POST as setAlways } from "@/app/api/bank/reason/always/route";
+import { POST as restore } from "@/app/api/bank/reason/restore/route";
+import { cardActions } from "@/lib/bank/card-actions";
+import { readLinkPayload } from "@/lib/bank/shortcut-link";
+import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { newIngestToken } from "@/lib/bank/store";
-import { ingestBankMessages, releaseHeldTexts } from "@/lib/bank/service";
+import { ingestBankMessages, logOvernightTexts, releaseHeldTexts } from "@/lib/bank/service";
+import { forgetEarlierKeys } from "@/lib/bank/ingest-keys";
 import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
 import { answerLookalike, transferQuestionFor } from "@/lib/bank/lookalikes";
 import { createNotificationStore } from "@/lib/notifications/store";
@@ -30,6 +33,7 @@ import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 import { transferProvider } from "@/lib/account-rules/types";
 import { emptyAccountingState, type AccountingState } from "@/lib/finance/accounting/types";
 import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
+import { accountingReportRows } from "@/lib/finance/accounting/view";
 import type { UserProfile } from "@/lib/config";
 import { SMS_FILTER_TEXTS } from "./fixtures/sms-filter-texts";
 
@@ -43,7 +47,6 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql") && !/ \d\.sql$/.test(name)).sort()) await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
-  // One session at a time, as the owner-serialized ingest transaction expects.
   hooks.connect.mockImplementation(async () => {
     const previous = available; let release!: () => void;
     available = new Promise<void>((resolve) => { release = resolve; }); await previous;
@@ -65,12 +68,10 @@ beforeEach(async () => {
   await db.query("insert into ingest_tokens(owner_id, token_hash) values($1, $2)", [OWNER, token.hash]);
 });
 
-/** Posts what the phone would send, the way the Shortcut sends it. */
 function forward(body: Record<string, unknown>): Promise<Response> {
   return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
 }
 
-/** The Shortcut's own steps on its generated patterns: null when the phone keeps the text. */
 function phoneSends(text: string): string | null {
   const filter = JSON.parse(readFileSync("shortcuts/sms-filter.json", "utf8")) as { credential: string; payment: string; mask: { pattern: string; replacement: string } };
   if (new RegExp(filter.credential, "i").test(text) || !new RegExp(filter.payment, "i").test(text)) return null;
@@ -170,13 +171,12 @@ describe("the app's view of test mode", () => {
 describe("Link to my account", () => {
   beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { profileId: OWNER } }));
   const linked = async () => ((await (await readLinked()).json()) as { linked: boolean }).linked;
-  /** The shortcut's link ping: no body, the saved key, and the link header. */
   const linkPing = (token: string) => POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${token}`, "x-alfred-link": "1" } }));
 
   it("shows linked once the shortcut's link ping arrives with the new key, without counting it as an empty run", async () => {
-    const made = (await (await makeKey()).json()) as { token: string; link: string };
-    const payload = new URL(made.link).searchParams.get("text") ?? "";
-    expect(readLinkPayload(payload)).toEqual({ key: made.token, account: shortcutAccount(OWNER) });
+    const made = (await (await makeKey()).json()) as { token: string; paste: string; link: string };
+    expect(readLinkPayload(made.paste)).toEqual({ key: made.token, account: shortcutAccount(OWNER) });
+    expect(made.link).not.toContain(made.token);
     expect(await linked()).toBe(false);
 
     const response = await linkPing(made.token);
@@ -194,13 +194,37 @@ describe("Link to my account", () => {
     expect(prefs.payment_mentions_since).not.toBeNull();
   });
 
-  it("is not linked again after a new key, and an old key's ping doesn't count", async () => {
+  it("asks to link again after a new key, but a shortcut with the earlier key keeps working until texts are turned off", async () => {
     await linkPing(key);
     expect(await linked()).toBe(true);
     await makeKey();
     expect(await linked()).toBe(false);
+    expect((await linkPing(key)).status).toBe(200);
+    expect(await linked()).toBe(true);
+    await forgetEarlierKeys(settings, OWNER);
     expect((await linkPing(key)).status).toBe(401);
+  });
+
+  const fromApp = (body: object = {}) => makeKey(new Request("https://alfred.test/api/bank/token", { method: "POST", headers: { authorization: "Bearer fictional.app.token", "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+  it("gives the app its own key once, and the key already in Shortcuts keeps working", async () => {
+    await linkPing(key);
+    const refused = await fromApp();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ ok: false, linked: true, text: "Automated logging is already on." });
+    expect(await linked()).toBe(true);
+
+    const given = await (await fromApp({ replace: true })).json();
+    expect(given).toMatchObject({ ok: true, account: shortcutAccount(OWNER) });
     expect(await linked()).toBe(false);
+    expect((await linkPing(given.token)).status).toBe(200);
+    expect(await linked()).toBe(true);
+    expect((await linkPing(key)).status).toBe(200);
+    expect(await count("ingest_tokens")).toBe(1);
+  });
+
+  it("gives the app a key without asking when nothing is linked yet", async () => {
+    expect((await fromApp()).status).toBe(200);
   });
 
   it("is not linked without a key", async () => {
@@ -209,11 +233,15 @@ describe("Link to my account", () => {
   });
 });
 
-/** Sends a text the way the phone does, at a given time. */
-/** Time passes: a text held for the other side of a transfer, and still alone, is settled. */
 async function waitOut(): Promise<void> {
   await db.query("update bank_messages set held_until = now() - interval '1 second' where held_until is not null");
   await releaseHeldTexts(settings, profile());
+}
+
+async function midnight(): Promise<number> {
+  await waitOut();
+  await db.query("update bank_messages set created_at = created_at - interval '1 day' where owner_id = $1", [OWNER]);
+  return logOvernightTexts(settings, profile());
 }
 
 async function live(text: string, at: string): Promise<{ found: number; duplicates: number }> {
@@ -229,7 +257,6 @@ async function messages() {
     "select source, direction, amount::text, kind, status, counterparty from bank_messages where owner_id = $1 order by occurred_at, created_at", [OWNER])).rows;
 }
 
-/** What counts as spending or income: active transactions, as type, category and amount. */
 async function counted() {
   return (await db.query<{ type: string; category: string; amount: string }>(
     "select type, category, amount::text from transactions where owner_id = $1 and status = 'active' order by type, category, amount", [OWNER])).rows;
@@ -253,7 +280,6 @@ describe("the same text twice", () => {
   it("logs two unrelated payments of the same amount, to different people or at different times", async () => {
     await live("Payment made for GHS 10.00 to AKUA SAMPLE Current Balance: GHS 90.00 Available Balance: GHS 90.00. Transaction ID: 52100000011.", "2026-12-04T09:00:00Z");
     await live("Payment made for GHS 10.00 to KWAME EXAMPLE Current Balance: GHS 80.00 Available Balance: GHS 80.00. Transaction ID: 52100000012.", "2026-12-04T09:01:00Z");
-    // No transaction ID and no balance: only the time in the text tells these apart.
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 11/11/26 18:33 was successful.", "2026-11-11T18:34:00Z");
     await live("Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on 12/11/26 08:05 was successful.", "2026-11-12T08:06:00Z");
     expect(await messages()).toHaveLength(4);
@@ -261,7 +287,6 @@ describe("the same text twice", () => {
 });
 
 const MOMO = "mtn-wallet", ABSA = "absa-current", HUBTEL = "hubtel-wallet", GCB = "gcb-card";
-/** The person's own accounts, with the last four digits each one's texts use. */
 async function ownAccounts() {
   const at = "2026-11-01T00:00:00.000Z";
   const accounts = [
@@ -285,7 +310,6 @@ const absaToMomo = {
   in: "Payment received for GHS 100.00 from ABSA BANK Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: from bank. Transaction ID: 52100000022.",
 };
 const hubtelToMomo = {
-  // Hubtel's total includes its fee; MoMo receives the rest.
   out: "GHS 101.00 was withdrawn from your Hubtel wallet. Available balance: GHS 99.00. Fee charged: GHS 1.00. Transaction ID: 88100000031.",
   in: "Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 600.00 . Available Balance: GHS 600.00. Reference: wallet. Transaction ID: 52100000031.",
 };
@@ -314,13 +338,16 @@ describe("money moving between the person's own accounts", () => {
     }
   });
 
-  // A stranger's number can end in the same four digits as the person's own, so the match alone never decides.
   for (const [name, text] of [
     ["the person's own MoMo number", absaToMomo.out],
     ["someone else's number", "Transfer of GHS100 from your account ending 1234 to 233240000999 KWAME EXAMPLE on 04/12/26 09:00 was successful. WALLET TxnID 17900000000051"],
   ] as const) {
-    it(`logs one side alone that goes to ${name} as money out, without asking`, async () => {
+    it(`logs one side alone that goes to ${name} as money out and asks, then stops asking at midnight`, async () => {
       await live(text, "2026-12-04T09:00:00Z");
+      await waitOut();
+      expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "needs_label" })]);
+      expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }]);
+      expect(await midnight()).toBe(1);
       expect(await messages()).toEqual([expect.objectContaining({ kind: "payment", status: "recorded" })]);
       expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }]);
     });
@@ -329,7 +356,7 @@ describe("money moving between the person's own accounts", () => {
   it("never pairs two sides on equal amounts alone: each is logged as money out and money in", async () => {
     await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
     await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
-    await waitOut();
+    await midnight();
     expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
     expect((await saved()).transfers).toHaveLength(0);
     expect(await counted()).toEqual(expect.arrayContaining([{ type: "expense", category: "Money out", amount: "70.00" }, { type: "income", category: "Money in", amount: "70.00" }]));
@@ -364,7 +391,7 @@ describe("money moving between the person's own money, with no saved accounts", 
   it("never pairs two sides on equal amounts alone", async () => {
     await live("Payment made for GHS 70.00 to KWAME EXAMPLE Current Balance: GHS 330.00 Available Balance: GHS 330.00. Transaction ID: 52100000061.", "2026-12-04T09:00:00Z");
     await live("GHS 70.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:01. Your available balance is 2,170.00", "2026-12-04T09:01:00Z");
-    await waitOut();
+    await midnight();
     expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "70.00" }, { type: "income", category: "Money in", amount: "70.00" }]);
   });
@@ -399,7 +426,7 @@ describe("money moving between the person's own money, with no saved accounts", 
     await live(momoToAbsa.in.replace("09:00", "09:31"), "2026-12-04T09:31:00Z");
     expect((await db.query<{ account_names: string }>("select account_names from profiles where id = $1", [OWNER])).rows[0].account_names).toBe("");
     await live(absaDebitToMomo.in, "2026-12-05T10:00:00Z");
-    await waitOut();
+    await midnight();
     expect(await counted()).toContainEqual({ type: "income", category: "Money in", amount: "100.00" });
   });
 
@@ -408,10 +435,9 @@ describe("money moving between the person's own money, with no saved accounts", 
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
     await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
-    // The first side waits for its other side: a Pending card, and only the fee, which is spending either way, is counted.
     const first = (await db.query<{ body: string; meta: { notice: { pending?: true }; paymentNotice: { requiresPurpose: boolean } } }>("select body, meta from messages where owner_id = $1", [OWNER])).rows;
-    expect(first.map((row) => [row.body, row.meta.notice.pending, row.meta.paymentNotice.requiresPurpose])).toEqual([["GH₵101.00 to Hubtel wallet · Pending.", true, false]]);
-    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }]);
+    expect(first.map((row) => [row.body, row.meta.notice.pending, row.meta.paymentNotice.requiresPurpose])).toEqual([["Logged GH₵101.00 to Hubtel wallet.", true, false]]);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "expense", category: "Money out", amount: "101.00" }]);
     await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
     await recoverPaymentActivityMentions(settings, OWNER, now);
     const chat = (await db.query<{ body: string; meta: Record<string, unknown> }>("select body, meta from messages where owner_id = $1 order by created_at", [OWNER])).rows;
@@ -423,7 +449,6 @@ describe("money moving between the person's own money, with no saved accounts", 
 });
 
 describe("texts that arrive late", () => {
-  // A prepaid meter balance withdrawn to MoMo: MoMo texts at once, the provider hours later.
   const meter = {
     in: "Payment received for GHS 1.00 from Credit.Inv Current Balance: GHS 170.12 . Available Balance: GHS 170.12. Reference: PowerApp Balance withdrawal to FICTIONAL PERSON ****1110. Transaction ID: 52100000091.",
     out: "A withdrawal of GHs 1.00 from your ECG PowerApp balance to ****1110 (MTN) has been successfully processed",
@@ -459,7 +484,7 @@ describe("texts that arrive late", () => {
   it("never joins texts hours apart on equal amounts or a payment rail alone", async () => {
     await live("GHS 100.00 has been debited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 1,900.00", "2026-12-04T09:00:00Z");
     await live("Payment received for GHS 100.00 from Credit.Inv Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: . Transaction ID: 52100000071.", "2026-12-04T15:00:00Z");
-    await waitOut();
+    await midnight();
     expect((await messages()).every((row) => row.kind === "payment" && row.status === "recorded")).toBe(true);
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }, { type: "income", category: "Money in", amount: "100.00" }]);
   });
@@ -477,7 +502,7 @@ describe("texts that arrive late", () => {
     const plain = meter.in.replace("PowerApp Balance withdrawal to FICTIONAL PERSON ****1110", "");
     await live(plain, "2026-12-05T01:35:00Z");
     await live(plain.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), "2026-12-05T01:46:00Z");
-    await waitOut();
+    await midnight();
     await live(meter.out, "2026-12-05T10:00:00Z");
     expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "1.00" }, { type: "income", category: "Money in", amount: "1.00" }]);
   });
@@ -493,7 +518,6 @@ describe("texts that arrive late", () => {
       .toEqual(["Moved GH₵1.00 from ECG PowerApp to MoMo · Transfer between your accounts."]);
   });
 
-  /** Writes Chat's messages for what arrived, and returns the newest one's text. */
   async function chatSays(now: Date): Promise<string[]> {
     await recoverPaymentActivityMentions(settings, OWNER, now);
     return (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
@@ -505,11 +529,10 @@ describe("texts that arrive late", () => {
   const ago = (now: Date, hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
   const pad = (value: number) => String(value).padStart(2, "0");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /** An Absa debit, and the same payment texted again in other words, each dated when it arrived (Accra is UTC). */
   const debit = (iso: string) => { const d = new Date(iso); return `GHS 100.00 has been debited to your account ending 1234 as of ${pad(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}. Your available balance is 1,900.00`; };
   const sameDebit = (iso: string) => { const d = new Date(iso); return `Transfer of GHS100 from your account ending 1234 to 233240000999 AKUA SAMPLE on ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} was successful.`; };
 
-  it("asks whether a later text is the same payment, and counts it once when it is", async () => {
+  it("asks at midnight whether a later text is the same payment, and counts it once when it is", async () => {
     const now = new Date();
     await mentionsOn(now);
     await live(debit(ago(now, 6)), ago(now, 6));
@@ -517,7 +540,9 @@ describe("texts that arrive late", () => {
     await chatSays(now);
     await live(sameDebit(ago(now, 0.1)), ago(now, 0.1));
     await waitOut();
-    const chat = await chatSays(now);
+    expect((await chatSays(now)).every((body) => body.includes("What was it for?"))).toBe(true);
+    await midnight();
+    const chat = (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at, id", [OWNER])).rows.map((row) => row.body);
     expect(chat.at(-1)).toMatch(/Is this the same payment as the GH₵100\.00 (?:out of|to) .+ at \d{1,2}:\d{2} [ap]m\?$/);
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "100.00" }, { type: "expense", category: "Money out", amount: "100.00" }]);
     const [first, late] = await ids();
@@ -532,7 +557,7 @@ describe("texts that arrive late", () => {
     await live(debit(ago(now, 6)), ago(now, 6));
     await waitOut();
     await live(sameDebit(ago(now, 0.1)), ago(now, 0.1));
-    await waitOut();
+    await midnight();
     const [, late] = await ids();
     expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, late, null)).toEqual({ text: "Okay, both stay as separate payments.", changed: false });
     expect(await counted()).toHaveLength(2);
@@ -552,7 +577,7 @@ describe("texts that arrive late", () => {
     const plain = meter.in.replace("PowerApp Balance withdrawal to FICTIONAL PERSON ****1110", "");
     await live(plain, ago(now, 9));
     await live(plain.replace("52100000091", "52100000092").replaceAll("170.12", "171.12"), ago(now, 8.8));
-    await waitOut();
+    await midnight();
     await chatSays(now);
     await live(meter.out, ago(now, 0.01));
     expect((await chatSays(now)).at(-1)).toMatch(/Is this one of these earlier payments\?$/);
@@ -568,7 +593,6 @@ describe("payments that don't or don't yet count", () => {
   it("never logs a declined card payment, and never asks the model about it", async () => {
     const declined = "Your card transaction of GHS 75.56 at SAMPLESTREAM has been declined due to insufficient funds. Available balance is GHS 20.00.";
     expect(phoneSends(declined)).toBeNull();
-    // Even if a changed Shortcut sent it, ingest keeps nothing.
     const result = await ingestBankMessages(settings, profile(), declined, { channel: "shortcut" });
     expect(result.found).toBe(0);
     expect(await messages()).toEqual([]);
@@ -604,13 +628,13 @@ describe("money into or out of a Hubtel wallet", () => {
 
   it("names a deposit by what the text says it was, never after the wallet itself", async () => {
     await live("GHS 600.00 was deposited into your Hubtel wallet. Available balance is now GHS 7,233.65. Reference: Payroll withdrawal payout", "2026-12-06T00:37:24Z");
-    await waitOut();
+    await midnight();
     expect(await described()).toEqual(["Payroll withdrawal payout"]);
   });
 
   it("says Into Hubtel when the deposit gives no reason", async () => {
     await live("GHS 40.00 was deposited into your Hubtel wallet. Available balance is now GHS 140.00.", "2026-12-06T00:37:24Z");
-    await waitOut();
+    await midnight();
     expect(await described()).toEqual(["Into Hubtel"]);
   });
 });
@@ -630,8 +654,7 @@ describe("a text that may be one side of a transfer waits for its other side", (
     const now = new Date();
     await mentionsOn(now);
     await live(first, minutesAgo(now, 2));
-    expect(await notices(now)).toEqual([expect.stringMatching(/^GH₵10[01]\.00 (?:from|to) .* · Pending\.$/)]);
-    // Ready for its notification straight away.
+    expect(await notices(now)).toEqual([expect.stringMatching(/^Logged GH₵10[01]\.00 (?:from|to) .*\.$/)]);
     expect((await db.query<{ state: string }>("select r.state from bank_messages b, alfred_bank_notice_readiness(b.owner_id, b.id, now()) r where b.owner_id = $1", [OWNER])).rows).toEqual([{ state: "ready" }]);
     await live(second, minutesAgo(now, 1));
     expect(await notices(now)).toEqual(["Moved GH₵100.00 from Hubtel to MoMo · Transfer between your accounts. The GH₵1.00 fee counts as spending."]);
@@ -639,22 +662,34 @@ describe("a text that may be one side of a transfer waits for its other side", (
     expect((await db.query("select 1 from bank_messages where held_until is not null")).rows).toEqual([]);
   });
 
-  it("logs a Credit.Inv credit still alone after the wait, and asks once whether they moved it", async () => {
+  it("asks what a Credit.Inv credit still alone after the wait was for, logs it on arrival, then asks once whether they moved it", async () => {
     const now = new Date();
     await mentionsOn(now);
     await live(hubtelToMomo.in, minutesAgo(now, 4));
-    expect(await notices(now)).toEqual(["GH₵100.00 from Credit.Inv · Pending."]);
-    const card = async () => (await db.query<{ id: string; meta: { notice: { pending?: true }; receipts?: unknown[] } }>("select id::text, meta from messages where owner_id = $1", [OWNER])).rows;
+    expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv."]);
+    const card = async () => (await db.query<{ id: string; meta: { notice: { pending?: true }; receipts?: unknown[]; paymentNotice: { requiresPurpose: boolean } } }>("select id::text, meta from messages where owner_id = $1", [OWNER])).rows;
     const [pending] = await card();
     await waitOut();
-    expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv · Money in. Did you move GH₵100.00 to your MoMo?"]);
-    // The same card settled, no longer Pending, and the question goes out as a notification.
+    expect(await notices(now)).toEqual(["Logged GH₵100.00 from Credit.Inv. What was it for?"]);
+    const [waiting] = await card();
+    expect(waiting.id).toBe(pending.id);
+    expect(waiting.meta.notice.pending).toBeUndefined();
+    expect(waiting.meta.paymentNotice.requiresPurpose).toBe(true);
+    expect(waiting.meta.receipts).toEqual([expect.objectContaining({ category: "Money in", amount: "100.00" })]);
+    const once = [{ type: "income", category: "Money in", amount: "100.00" }];
+    expect(await counted()).toEqual(once);
+    expect(await midnight()).toBe(1);
+    expect(await counted()).toEqual(once);
     const [settled] = await card();
     expect(settled.id).toBe(pending.id);
-    expect(settled.meta.notice.pending).toBeUndefined();
+    expect(settled.meta.paymentNotice.requiresPurpose).toBe(false);
     expect(settled.meta.receipts).toHaveLength(1);
-    expect(asked).toHaveLength(1);
+    expect((await db.query<{ body: string }>("select body from messages where owner_id = $1", [OWNER])).rows.map((row) => row.body))
+      .toEqual(["Logged GH₵100.00 from Credit.Inv · Money in."]);
     const [id] = (await db.query<{ id: string }>("select id::text from bank_messages where owner_id = $1", [OWNER])).rows.map((row) => row.id);
+    expect(await transferQuestionFor(createSupabaseBankStore(settings), OWNER, id, "Africa/Accra")).toBeNull();
+    expect(await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, null)).toEqual({ text: "Okay, it stays as money in.", changed: false });
+    expect(await counted()).toHaveLength(1);
     const answer = await answerLookalike(createSupabaseBankStore(settings), createSupabaseFinanceStore(settings), OWNER, id, "+");
     expect(answer).toEqual({ text: "Got it. GH₵100.00 · Transfer between your accounts.", changed: true });
     expect(await counted()).toEqual([]);
@@ -676,15 +711,16 @@ describe("a text that may be one side of a transfer waits for its other side", (
   });
 
   it("words the question notification by the account the text came from", () => {
-    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "in", ask: { account: "MoMo" } })).toBe("Did you move GH₵1.00 to your MoMo?");
-    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "out", ask: { account: "Hubtel" } })).toBe("Did you move GH₵1.00 from your Hubtel?");
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "in", ask: { account: "MoMo" } })).toBe("Where did the GH₵1.00 in your MoMo come from?");
+    expect(paymentPushBody({ amount: "1.00", currency: "GHS", direction: "out", ask: { account: "Hubtel" } })).toBe("Where did the GH₵1.00 from your Hubtel go?");
   });
 
-  it("shows a shop payment at once", async () => {
+  it("logs a shop payment at once, asking what it was for", async () => {
     const now = new Date();
     await mentionsOn(now);
     await live("Payment made for GHS 20.00 to KOFI STORES Current Balance: GHS 380.00 Available Balance: GHS 380.00. Reference: lunch. Transaction ID: 52100000099. Fee charged: GHS 0.00", minutesAgo(now, 1));
-    expect(await notices(now)).toEqual([expect.stringMatching(/^Logged GH₵20\.00 to KOFI STORES/)]);
+    expect(await notices(now)).toEqual(["Logged GH₵20.00 to KOFI STORES. What was it for?"]);
+    expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "20.00" }]);
   });
 
   it("joins a known route at once, with no proof in the texts, once a pair has taught it", async () => {
@@ -715,7 +751,7 @@ describe("replaying real wordings in every arrival order", () => {
       for (const order of orders(["out", "in", "shop"] as const)) {
         await db.exec("truncate public.bank_messages, public.transactions, public.transfer_routes, public.messages, public.bank_notice_receipts cascade");
         for (const key of [...order, order[0]]) await live(all[key], at[key]);
-        await waitOut();
+        await midnight();
         expect({ order, counted: await counted() }).toEqual({ order, counted: ends });
         expect((await messages()).filter((row) => row.kind === "transfer_own")).toHaveLength(2);
       }
@@ -743,7 +779,6 @@ describe("a second move along the same route the same day", () => {
 
 describe("a payee's own confirmation, and the bank's text for the same payment", () => {
   const mtn = (id = "17900000000099") => `MTN payment accepted. Cust Ref 233240000999 Amt GHS 10.0 Trans ID ${id} Reference 17500000000088 7125`;
-  /** Absa's debit, which says when the money moved. */
   const absa = (stated: string) => `GHS 10.00 has been debited to your account ending 1234 as of ${stated}. Your available balance is 1,990.00`;
   const entries = async () => (await db.query<{ type: string; category: string; amount: string; description: string; payment_method: string }>(
     "select type, category, amount::text, description, payment_method from transactions where owner_id = $1 and status = 'active' order by created_at", [OWNER])).rows;
@@ -754,8 +789,11 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
   it("leaves the phone with the phone number masked, and logs one expense to MTN at once, account not yet known", async () => {
     expect(phoneSends(mtn())).toBe("MTN payment accepted. Cust Ref ****0999 Amt GHS 10.0 Trans ID 17900000000099 Reference ****0088 7125");
     expect(await live(mtn(), "2026-12-06T22:54:00Z")).toMatchObject({ found: 1, duplicates: 0 });
-    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", amount: "10.00", counterparty: "MTN", status: "recorded" })]);
-    expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Account not known yet" }]);
+    expect(await messages()).toEqual([expect.objectContaining({ direction: "out", amount: "10.00", counterparty: "MTN", status: "needs_label" })]);
+    const once = [{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Account not known yet" }];
+    expect(await entries()).toEqual(once);
+    await midnight();
+    expect(await entries()).toEqual(once);
     expect((await db.query("select 1 from bank_messages where held_until is not null")).rows).toEqual([]);
     expect(hooks.readUnknown).not.toHaveBeenCalled();
   });
@@ -763,22 +801,23 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
   it("counts the same confirmation once when it arrives twice", async () => {
     await live(mtn(), "2026-12-06T22:54:00Z");
     expect(await live(mtn(), "2026-12-06T22:58:00Z")).toMatchObject({ found: 1, duplicates: 1 });
+    await midnight();
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "10.00" }]);
   });
 
   it.each([["a minute later", "2026-12-06T22:55:00Z"], ["26 hours later", "2026-12-08T00:54:00Z"]])("joins Absa's debit that arrives %s, which fills in the account", async (_label, arrives) => {
     await live(mtn(), "2026-12-06T22:54:00Z");
     await live(absa("06 Dec 2026 22:54"), arrives);
-    await waitOut();
+    await midnight();
     expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Absa" }]);
     expect(await question(await absaId())).toBeNull();
   });
 
-  it.each([["while Absa's text still waits", false], ["after Absa's text was logged", true]])("joins the confirmation that comes after Absa's debit, %s", async (_label, logged) => {
+  it.each([["while Absa's text still waits", false], ["after Absa's text was logged at midnight", true]])("joins the confirmation that comes after Absa's debit, %s", async (_label, logged) => {
     await live(absa("06 Dec 2026 22:54"), "2026-12-06T22:54:20Z");
-    if (logged) await waitOut();
+    if (logged) await midnight();
     await live(mtn(), "2026-12-06T22:55:00Z");
-    await waitOut();
+    await midnight();
     expect(await entries()).toEqual([{ type: "expense", category: "Money out", amount: "10.00", description: "Payment to Mtn", payment_method: "Absa" }]);
     const [debit, confirmation] = await ids();
     expect(await question(confirmation)).toBeNull();
@@ -793,6 +832,7 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
     await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, at(-60)]);
     const sends = absaFirst ? [[absa(stated), at(0)], [mtn(), at(1)]] : [[mtn(), at(0)], [absa(stated), at(1)]];
     for (const [text, when] of sends) { await live(text, when); await waitOut(); await recoverPaymentActivityMentions(settings, OWNER, new Date()); }
+    await midnight();
     const cards = (await db.query<{ body: string }>("select body from messages where owner_id = $1 order by created_at", [OWNER])).rows.map((row) => row.body);
     expect(cards).toHaveLength(1);
     expect(cards[0]).toContain("GH₵10.00");
@@ -803,7 +843,7 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
     await live(mtn("17900000000097"), "2026-12-06T22:52:00Z");
     await live(mtn("17900000000096"), "2026-12-06T22:53:00Z");
     await live(absa("06 Dec 2026 22:54"), "2026-12-06T22:55:00Z");
-    await waitOut();
+    await midnight();
     expect(await counted()).toEqual(Array(3).fill({ type: "expense", category: "Money out", amount: "10.00" }));
     expect(await question(await absaId())).toBe("Is this one of these earlier payments?");
   });
@@ -811,13 +851,14 @@ describe("a payee's own confirmation, and the bank's text for the same payment",
   it("never joins a debit Absa says happened hours away, and asks as it does today", async () => {
     await live(mtn(), "2026-12-06T22:54:00Z");
     await live(absa("07 Dec 2026 01:54"), "2026-12-07T01:55:00Z");
-    await waitOut();
+    await midnight();
     expect(await counted()).toEqual(Array(2).fill({ type: "expense", category: "Money out", amount: "10.00" }));
     expect(await question(await absaId())).toMatch(/^Is this the same payment as the GH₵10\.00 to MTN yesterday at 10:54 pm\?$/);
   });
 
   it("reads a payee's \"payment received\" as money in", async () => {
     await live("SAMPLE SHOP payment received. Amt GHS 20.00 Trans ID 17900000000098", "2026-12-06T22:54:00Z");
+    await midnight();
     expect(await counted()).toEqual([{ type: "income", category: "Money in", amount: "20.00" }]);
   });
 
@@ -836,7 +877,7 @@ describe("airtime or data bought through Hubtel", () => {
     const texts = receiptFirst ? [receipt(), withdrawal()] : [withdrawal(), receipt()];
     await live(texts[0], "2026-12-07T02:50:05Z");
     await live(texts[1], "2026-12-07T02:50:34Z");
-    await waitOut();
+    await midnight();
     expect(await entries()).toEqual([{ category: "Money out", amount: "1.00", description: "Payment to Mtn", payment_method: "Hubtel" }]);
     expect(hooks.readUnknown).not.toHaveBeenCalled();
   });
@@ -844,13 +885,291 @@ describe("airtime or data bought through Hubtel", () => {
   it("reads a data receipt the same way, as money out", async () => {
     await live(receipt("Data Bundle", "1.22"), "2026-12-07T02:59:00Z");
     expect(await messages()).toEqual([expect.objectContaining({ source: "other", direction: "out", amount: "1.22", counterparty: "MTN" })]);
+    await midnight();
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "1.22" }]);
   });
 
   it("never joins a Hubtel withdrawal of a different amount", async () => {
     await live(receipt(), "2026-12-07T02:50:05Z");
     await live(withdrawal("5.00"), "2026-12-07T02:50:34Z");
-    await waitOut();
+    await midnight();
     expect(await counted()).toEqual([{ type: "expense", category: "Money out", amount: "1.00" }, { type: "expense", category: "Money out", amount: "5.00" }]);
+  });
+});
+
+describe("What was this? on a payment logged from a text", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: profile(), store: createSupabaseFinanceStore(settings) }));
+  type Ref = { transactionId: string } | { bankMessageId: string };
+  const ask = async (ref: Ref) => {
+    const { ok, reason } = await (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+    return { ok, reason };
+  };
+  const change = (ref: Ref, choice: string) => changeReason(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...ref, choice }) }));
+  const TO_AKUA = "Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30";
+  async function logged() {
+    return (await db.query<{ id: string; transaction_id: string | null }>("select id::text, transaction_id::text from bank_messages where owner_id = $1", [OWNER])).rows[0];
+  }
+
+  it("files a text still waiting for a reason straight from its card, once", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const text = await logged();
+    expect(text.transaction_id).not.toBeNull();
+    expect(await ask({ transactionId: text.transaction_id! })).toEqual({ ok: true, reason: { direction: "out", current: null } });
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: null } });
+    expect((await change({ bankMessageId: text.id }, "Food")).status).toBe(200);
+    expect((await counted()).map((row) => [row.category, row.amount]).sort()).toEqual([["Fees", "0.30"], ["Food", "30.00"]]);
+    expect(await midnight()).toBe(0);
+    expect((await ask({ bankMessageId: text.id })).reason).toEqual({ direction: "out", current: "Food" });
+  });
+
+  it("files a held bank text from its card and stops holding it", async () => {
+    await live("GHS 1,000.00 has been credited to your account ending 1234 as of 04 Dec 2026 09:00. Your available balance is 2,000.00", "2026-12-04T09:00:00Z");
+    const text = (await db.query<{ id: string; held: boolean }>("select id::text, held_until is not null as held from bank_messages where owner_id = $1", [OWNER])).rows[0];
+    expect(text.held).toBe(true);
+    expect((await change({ bankMessageId: text.id }, "Salary")).status).toBe(200);
+    expect((await db.query<{ held: boolean; status: string }>("select held_until is not null as held, status from bank_messages where id = $1::uuid", [text.id])).rows[0]).toEqual({ held: false, status: "recorded" });
+    expect(await counted()).toEqual([{ type: "income", category: "Salary", amount: "1000.00" }]);
+  });
+
+  it("marks a text still waiting as Between my accounts from its card", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const text = await logged();
+    expect((await change({ bankMessageId: text.id }, "Between my accounts")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
+  });
+
+  it("turns a logged text into Between my accounts and back into spending, keeping the fee and remembering nothing", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    expect(await midnight()).toBe(1);
+    const text = await logged();
+    expect(await ask({ transactionId: text.transaction_id! })).toEqual({ ok: true, reason: { direction: "out", current: null } });
+
+    expect((await change({ transactionId: text.transaction_id! }, "Between my accounts")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "transfer_own", status: "transfer" }]);
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: "Between my accounts" } });
+
+    expect((await change({ bankMessageId: text.id }, "Food")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "0.30" }, { type: "expense", category: "Food", amount: "30.00" }]);
+    expect((await messages()).map(({ kind, status }) => ({ kind, status }))).toEqual([{ kind: "payment", status: "recorded" }]);
+    expect(await ask({ bankMessageId: text.id })).toEqual({ ok: true, reason: { direction: "out", current: "Food" } });
+    expect(await count("payee_rules")).toBe(0);
+  });
+
+  it("moves a logged entry to another category in place, with no second entry", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    await midnight();
+    const { transaction_id: entry } = await logged();
+    expect((await change({ transactionId: entry! }, "Transport")).status).toBe(200);
+    expect((await change({ transactionId: entry! }, "Food")).status).toBe(200);
+    expect((await logged()).transaction_id).toBe(entry);
+    expect((await db.query("select category, status from transactions where owner_id = $1 and category <> 'Fees'", [OWNER])).rows).toEqual([{ category: "Food", status: "active" }]);
+    expect(await count("payee_rules")).toBe(0);
+  });
+
+  it("changes nothing on a second tap for what it already is, and says so", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    await midnight();
+    const text = await logged();
+    expect((await change({ bankMessageId: text.id }, "Between my accounts")).status).toBe(200);
+    const before = { counted: await counted(), messages: await messages() };
+    const again = await change({ bankMessageId: text.id }, "Between my accounts");
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ ok: false, text: "It's already Between my accounts." });
+    expect({ counted: await counted(), messages: await messages() }).toEqual(before);
+  });
+
+  it("takes a paired transfer apart: the changed side counts as income and the other side is logged and asks for its reason again", async () => {
+    const now = new Date();
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
+    await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
+    await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    expect(await count("messages")).toBe(1);
+    const sides = (await db.query<{ id: string; direction: string }>("select id::text, direction from bank_messages where owner_id = $1 and kind = 'transfer_own'", [OWNER])).rows;
+    const incoming = sides.find((side) => side.direction === "in")!, outgoing = sides.find((side) => side.direction === "out")!;
+    expect(await ask({ bankMessageId: incoming.id })).toEqual({ ok: true, reason: { direction: "in", current: "Between my accounts" } });
+
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(200);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "expense", category: "Money out", amount: "101.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
+    const states = (await db.query<{ id: string; kind: string; status: string }>("select id::text, kind, status from bank_messages where owner_id = $1", [OWNER])).rows;
+    expect(states).toEqual(expect.arrayContaining([{ id: incoming.id, kind: "payment", status: "recorded" }, { id: outgoing.id, kind: "payment", status: "needs_label" }]));
+    expect((await db.query("select from_source, to_source, known from transfer_routes where owner_id = $1", [OWNER])).rows).toEqual([{ from_source: "hubtel", to_source: "momo", known: false }]);
+    const cards = (await db.query<{ bank_id: string; meta: { moved?: unknown; paymentNotice: { bankMessageId: string; requiresPurpose: boolean } } }>(
+      "select r.bank_message_id::text as bank_id, m.meta from bank_notice_receipts r join messages m on m.id = r.message_id where r.owner_id = $1", [OWNER])).rows;
+    expect(cards.map((card) => [card.bank_id, card.meta.paymentNotice.bankMessageId, card.meta.paymentNotice.requiresPurpose, card.meta.moved ?? null]).sort())
+      .toEqual([[incoming.id, incoming.id, false, null], [outgoing.id, outgoing.id, true, null]].sort());
+    expect(await count("messages")).toBe(2);
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(409);
+    expect(await counted()).toEqual([{ type: "expense", category: "Fees", amount: "1.00" }, { type: "expense", category: "Money out", amount: "101.00" }, { type: "income", category: "Gift", amount: "100.00" }]);
+  });
+
+  it("takes apart a transfer paired from Mac texts too", async () => {
+    const now = new Date();
+    await live(hubtelToMomo.out, new Date(now.getTime() - 120_000).toISOString());
+    await live(hubtelToMomo.in, new Date(now.getTime() - 60_000).toISOString());
+    await db.query("update bank_messages set channel = 'mac' where owner_id = $1", [OWNER]);
+    const sides = (await db.query<{ id: string; direction: string }>("select id::text, direction from bank_messages where owner_id = $1 and kind = 'transfer_own'", [OWNER])).rows;
+    const incoming = sides.find((side) => side.direction === "in")!, outgoing = sides.find((side) => side.direction === "out")!;
+    expect((await change({ bankMessageId: incoming.id }, "Gift")).status).toBe(200);
+    const states = (await db.query<{ id: string; kind: string; status: string }>("select id::text, kind, status from bank_messages where owner_id = $1", [OWNER])).rows;
+    expect(states).toEqual(expect.arrayContaining([{ id: incoming.id, kind: "payment", status: "recorded" }, { id: outgoing.id, kind: "payment", status: "needs_label" }]));
+  });
+
+  it("isn't offered for a payment typed in by hand", async () => {
+    const typed = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    await createSupabaseFinanceStore(settings).appendTransaction({ transactionId: typed, createdAt: "2026-12-04T09:00:00Z", transactionDate: "2026-12-04", userId: OWNER, type: "income", amount: "500.00", currency: "GHS", category: "Other", description: "From my bank", paymentMethod: "", notes: "", status: "active", updatedAt: "2026-12-04T09:00:00Z", sourceUpdateId: "web:typed" });
+    expect(await ask({ transactionId: typed })).toEqual({ ok: true, reason: null });
+    expect((await change({ transactionId: typed }, "Between my accounts")).status).toBe(409);
+    expect(await counted()).toEqual([{ type: "income", category: "Other", amount: "500.00" }]);
+  });
+});
+
+describe("a payment logged from a text and then changed somewhere else", () => {
+  beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: profile(), store: createSupabaseFinanceStore(settings) }));
+  const TO_AKUA = "Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.00";
+  const store = () => createSupabaseFinanceStore(settings);
+  const text = async () => (await db.query<{ id: string; status: string; transaction_id: string }>("select id::text, status, transaction_id::text from bank_messages where owner_id = $1", [OWNER])).rows[0];
+  const change = (bankMessageId: string, choice: string) => changeReason(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bankMessageId, choice }) }));
+  const logged = [{ type: "expense", category: "Money out", amount: "30.00" }];
+
+  it("stops asking once it's removed, stays removed past midnight, and asks again when it's put back", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const { id, transaction_id } = await text();
+    await store().updateTransaction(OWNER, transaction_id, { status: "deleted" });
+    expect(await text()).toEqual({ id, status: "skipped", transaction_id });
+    expect((await change(id, "Food")).status).toBe(409);
+    expect(await midnight()).toBe(0);
+    expect(await counted()).toEqual([]);
+    await store().updateTransaction(OWNER, transaction_id, { status: "active" });
+    expect(await text()).toEqual({ id, status: "needs_label", transaction_id });
+    expect(await counted()).toEqual(logged);
+  });
+
+  it("counts a category picked in Activity as the answer", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    await store().updateTransaction(OWNER, (await text()).transaction_id, { category: "Food" });
+    expect((await text()).status).toBe("recorded");
+    expect(await midnight()).toBe(0);
+    expect(await counted()).toEqual([{ type: "expense", category: "Food", amount: "30.00" }]);
+  });
+
+  it("keeps one entry when two answers land together", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const { id, transaction_id } = await text();
+    const statuses = (await Promise.all([change(id, "Food"), change(id, "Between my accounts"), change(id, "Food")])).map((response) => response.status);
+    expect(statuses).toContain(200);
+    expect((await db.query("select transaction_id::text from transactions where owner_id = $1", [OWNER])).rows).toEqual([{ transaction_id }]);
+  });
+
+  it("gives way within the minute to the same payment typed in by hand", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    expect(await logOvernightTexts(settings, profile())).toBe(0);
+    await db.query("update bank_messages set created_at = now() where owner_id = $1", [OWNER]);
+    const typed = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", at = new Date(Date.now() + 1_000).toISOString();
+    await store().appendTransaction({ transactionId: typed, createdAt: at, transactionDate: "2026-12-04", userId: OWNER, type: "expense", amount: "30.00", currency: "GHS", category: "Food", description: "Lunch", paymentMethod: "", notes: "", status: "active", updatedAt: at, sourceUpdateId: "web-add:1" });
+    expect(await logOvernightTexts(settings, profile())).toBe(1);
+    expect(await counted()).toEqual([{ type: "expense", category: "Food", amount: "30.00" }]);
+    expect(await text()).toMatchObject({ status: "matched", transaction_id: typed });
+  });
+
+  it("redraws its card in Chat when it was answered somewhere else", async () => {
+    const now = new Date();
+    await db.query("insert into notification_preferences(owner_id,payment_mentions,payment_mentions_since,outgoing_mentions,outgoing_mentions_since) values($1,true,$2,true,$2)", [OWNER, new Date(now.getTime() - 3_600_000).toISOString()]);
+    await live(TO_AKUA, new Date(now.getTime() - 60_000).toISOString());
+    await recoverPaymentActivityMentions(settings, OWNER, now);
+    const card = async () => (await db.query<{ body: string; meta: { ledgerChanged: boolean; receipts: { category: string }[]; paymentNotice: { requiresPurpose: boolean } } }>("select body, meta from messages where owner_id = $1", [OWNER])).rows[0];
+    expect(await card()).toMatchObject({ body: "Logged GH₵30.00 to AKUA SAMPLE. What was it for?", meta: { ledgerChanged: true, receipts: [{ category: "Money out" }], paymentNotice: { requiresPurpose: true } } });
+    expect(await settlePendingNotices(settings, OWNER)).toBe(0);
+    await store().updateTransaction(OWNER, (await text()).transaction_id, { category: "Food" });
+    expect(await settlePendingNotices(settings, OWNER)).toBe(1);
+    expect(await card()).toMatchObject({ meta: { receipts: [{ category: "Food" }], paymentNotice: { requiresPurpose: false } } });
+    expect(await settlePendingNotices(settings, OWNER)).toBe(0);
+  });
+
+  it("counts in the Accounts report as well as the ledger", async () => {
+    await live(TO_AKUA, "2026-12-04T09:00:00Z");
+    const state = await saved();
+    expect(state.movements).toEqual([expect.objectContaining({ status: "review", category: "Money out" })]);
+    expect(accountingReportRows(state)).toEqual([expect.objectContaining({ type: "expense", minor: 3000, category: "Money out" })]);
+    expect(await store().listReportTransactions!(OWNER)).toEqual([expect.objectContaining({ amount: "30.00", category: "Money out" })]);
+  });
+});
+
+describe("Always and Put it back on a payment's card", () => {
+  const OTHER = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const signIn = (profileId: string) => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: { ...profile(), profileId }, store: createSupabaseFinanceStore(settings) });
+  beforeEach(async () => { await db.query("insert into auth.users(id) values($1)", [OTHER]); signIn(OWNER); });
+  const TO_SHOP = (id: string) => `Payment made for GHS 30.00 to CHOP BAR Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: ${id}. Fee charged: GHS0.00`;
+  const send = (handler: (request: Request) => Promise<Response>, body: object) => handler(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+  const texts = async () => (await db.query<{ id: string; transaction_id: string; status: string }>("select id::text, transaction_id::text, status from bank_messages where owner_id = $1 order by occurred_at", [OWNER])).rows;
+  const actions = async (id: string) => (await cardActions(settings, profile(), [id])).get(id);
+  const rules = async () => (await db.query("select payee_key, category from payee_rules")).rows;
+
+  it("remembers the category for the payee, then forgets it, and re-files nothing already there", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    await live(TO_SHOP("52100000994"), "2026-12-04T09:00:00Z");
+    const [{ id }, waiting] = await texts();
+    expect(await actions(id)).toEqual({});
+    expect((await send(setAlways, { bankMessageId: id, on: true })).status).toBe(409);
+    expect((await send(changeReason, { bankMessageId: id, choice: "Food" })).status).toBe(200);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: false } });
+
+    signIn(OTHER);
+    expect((await send(setAlways, { bankMessageId: id, on: true })).status).toBe(409);
+    expect(await rules()).toEqual([]);
+    signIn(OWNER);
+
+    const on = await send(setAlways, { bankMessageId: id, on: true });
+    expect(await on.json()).toEqual({ ok: true });
+    expect(await rules()).toEqual([{ payee_key: "chop bar", category: "Food" }]);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: true } });
+    expect((await texts())[1]).toEqual(waiting);
+    expect(await counted()).toEqual([{ type: "expense", category: "Food", amount: "30.00" }, { type: "expense", category: "Money out", amount: "30.00" }]);
+
+    expect(await (await send(setAlways, { bankMessageId: id, on: false })).json()).toEqual({ ok: true });
+    expect(await rules()).toEqual([]);
+    expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: false } });
+  });
+
+  it("tells the payment page which text it came from, only to its owner", async () => {
+    await live(`${TO_SHOP("52100000993")} Call 0241234567`, "2026-12-04T08:00:00Z");
+    const [{ id, transaction_id }] = await texts();
+    await send(changeReason, { bankMessageId: id, choice: "Food" });
+    const story = async (ref: Record<string, string>) => (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+    const told = { ok: true, reason: { direction: "out", current: "Food" }, bankMessageId: id, always: { payee: "Chop Bar", on: false }, source: { label: "MoMo", text: expect.stringMatching(/^Payment made for GHS 30\.00 to CHOP BAR .*Call \*\*\*\*4567$/) } };
+    expect(await story({ transactionId: transaction_id })).toEqual(told);
+    expect(await story({ bankMessageId: id })).toEqual(told);
+    signIn(OTHER);
+    expect(await story({ bankMessageId: id })).toEqual({ ok: true, reason: null, bankMessageId: null, always: null, source: null });
+  });
+
+  it("puts the same removed payment back once, however often it's asked, and only for its owner", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    const [text] = await texts();
+    expect((await send(restore, { bankMessageId: text.id })).status).toBe(200);
+    expect(await texts()).toEqual([text]);
+    await createSupabaseFinanceStore(settings).updateTransaction(OWNER, text.transaction_id, { status: "deleted" });
+    expect(await actions(text.id)).toEqual({ restorable: true });
+
+    signIn(OTHER);
+    expect((await send(restore, { bankMessageId: text.id })).status).toBe(409);
+    expect(await counted()).toEqual([]);
+    signIn(OWNER);
+
+    for (let again = 0; again < 2; again += 1) expect(await (await send(restore, { bankMessageId: text.id })).json()).toEqual({ ok: true });
+    expect(await texts()).toEqual([text]);
+    expect((await db.query("select transaction_id::text, status from transactions where owner_id = $1", [OWNER])).rows).toEqual([{ transaction_id: text.transaction_id, status: "active" }]);
+    expect(await actions(text.id)).toEqual({});
+  });
+
+  it("refuses to put back a payment that became the person's own money", async () => {
+    await live(TO_SHOP("52100000993"), "2026-12-04T08:00:00Z");
+    const [{ id }] = await texts();
+    expect((await send(changeReason, { bankMessageId: id, choice: "Between my accounts" })).status).toBe(200);
+    expect(await actions(id)).toEqual({});
+    expect((await send(restore, { bankMessageId: id })).status).toBe(409);
+    expect(await counted()).toEqual([]);
   });
 });

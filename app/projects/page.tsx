@@ -14,7 +14,6 @@ export default function ProjectsPage() {
   return <Suspense fallback={<AppShell current="projects" name=""><p className="mx-auto max-w-4xl px-4 py-8 text-sm text-muted">Loading projects…</p></AppShell>}><ProjectsContent /></Suspense>;
 }
 
-/** Only team members ever see this page; to anyone else it doesn't exist. */
 async function ProjectsContent() {
   const account = await signedInAccount();
   if (account.kind === "signed-out") redirect("/");

@@ -9,7 +9,6 @@ import { toThreadMessage } from "@/lib/accounts/thread";
 
 const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const bank = "11111111-1111-4111-8111-111111111111", principal = "22222222-2222-4222-8222-222222222222";
-// All reads are injected into the in-memory database below, never a live pool.
 const settings = { projectRef: "synthetic-only", host: "localhost", user: "synthetic", database: "synthetic", password: "not-a-real-credential" } as unknown as Parameters<typeof query>[0];
 let db: PGlite;
 const loadTransfer = vi.fn(async () => null);
@@ -33,7 +32,7 @@ describe("owned read-only notification Chat entry", () => {
     expect(first.state).toBe("ready");
     if (first.state !== "ready") throw Error("Expected fictional entry");
     expect(first.message.body).toContain("GH₵1.00");
-    expect(first.message.body).toContain("What was this for?");
+    expect(first.message.body).toContain("What was it for?");
     expect(first.message.paymentNotice).toEqual({ bankMessageId: bank, requiresPurpose: true });
     expect(first.message.ledgerChanged).toBe(false);
     expect((await db.query("select * from bank_messages")).rows).toEqual(before);

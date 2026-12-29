@@ -1,14 +1,27 @@
 import { getStudioSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
+import { loadMilestonesHome } from "@/lib/milestones/home";
 import { checkInToday } from "@/lib/milestones/store";
-import { notificationJSON, privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, notificationJSON, privateJSON } from "@/lib/notifications/http";
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { getAuthUser } from "@/lib/supabase/session";
+import { requireOwner } from "@/lib/web/api";
 import { notInvitedResponse } from "@/lib/web/invited";
 
-/** "Looks right" on today's automatic payments, from the Today sheet on Home: it earns today. */
+export async function GET(): Promise<Response> {
+  const owner = await requireOwner();
+  if (owner instanceof Response) return owner;
+  const { profileId, timezone } = owner.profile;
+  try {
+    return privateJSON({ ok: true, ownerId: profileId, milestones: await loadMilestonesHome(owner.settings.supabase, profileId, timezone, new Date()) });
+  } catch (error) {
+    logError("milestones_read", error);
+    return privateJSON({ ok: false, text: "Your milestones could not be loaded." }, 500);
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const user = await getAuthUser();
   if (!user) return privateJSON({ ok: false }, 401);
   const refused = await notInvitedResponse(user);

@@ -8,7 +8,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 const saveBody = z.object({ name: z.string().trim().min(1).max(120), note: z.string().trim().min(1).max(300) });
 const forgetBody = z.object({ personKey: z.string().trim().min(1).max(120), what: z.enum(["note", "filing"]) });
 
-/** Saves what the person says about someone, from the People page. */
 export async function POST(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -23,7 +22,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/** Forgets a note, or stops filing someone's payments automatically. */
 export async function DELETE(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

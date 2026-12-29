@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Welcome to Alfred" };
 
 export default function OnboardingPage() {
   if (!publicAuthConfigured()) return <MissingAuthConfig />;
-  // The signed-in account is request data, so it loads inside Suspense and the page shell still prerenders.
   return (
     <Suspense fallback={<main className="min-h-dvh" aria-busy="true" />}>
       <SignedInOnboarding />
@@ -35,7 +34,6 @@ async function SignedInOnboarding() {
   }
   const status = await loadOnboardingStatus(account.settings.supabase, account.userId);
   if (status.onboarded) redirect("/chat");
-  // Vercel names the country the connection comes from; elsewhere (local, other hosts) there's none and the defaults show.
   const requestHeaders = await headers();
   const nearby = nearbyCurrencies(requestHeaders.get("x-vercel-ip-country"));
   const userAgent = requestHeaders.get("user-agent");

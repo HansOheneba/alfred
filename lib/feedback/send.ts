@@ -1,8 +1,3 @@
-/**
- * "Help and feedback" in Settings: a beta tester says what happened, picks what
- * it's about if they like, and adds up to three screenshots. The app shrinks
- * every screenshot to a JPEG before sending, so the server only takes JPEGs.
- */
 
 export const FEEDBACK_KINDS = ["broke", "confusing", "idea"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
@@ -10,7 +5,6 @@ export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export const MAX_SCREENSHOTS = 3;
 export const MAX_SCREENSHOT_BYTES = 1_400_000;
 export const MAX_FEEDBACK_CHARS = 4000;
-/** Three screenshots plus the text, with room for the form's own bytes. Under Vercel's 4.5 MB body limit. */
 export const MAX_FEEDBACK_REQUEST_BYTES = 4_400_000;
 export const FEEDBACK_BUCKET = "feedback";
 
@@ -33,7 +27,6 @@ export function isJpeg(bytes: Uint8Array): boolean {
   return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
-/** The feedback from the form, or the line to show when something's off. */
 export async function readFeedbackForm(form: FormData): Promise<FeedbackInput | { error: string }> {
   const rawKind = form.get("kind");
   const kind = typeof rawKind === "string" && (FEEDBACK_KINDS as readonly string[]).includes(rawKind) ? (rawKind as FeedbackKind) : null;
@@ -53,7 +46,6 @@ export async function readFeedbackForm(form: FormData): Promise<FeedbackInput | 
   return { kind, body, screenshots };
 }
 
-/** Stores the screenshots, then the row. If the row can't be saved, the screenshots go too. */
 export async function sendFeedback(ownerId: string, input: FeedbackInput, userAgent: string | null, deps: FeedbackDeps): Promise<{ id: string }> {
   const id = deps.newId();
   const paths = input.screenshots.map((_, index) => `${ownerId}/${id}/${index + 1}.jpg`);

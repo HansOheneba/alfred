@@ -5,7 +5,6 @@ import { getSettings } from "@/lib/env";
 try {
   loadEnvFile();
 } catch {
-  // getUpdates only works before a webhook is registered.
 }
 
 type Update = {

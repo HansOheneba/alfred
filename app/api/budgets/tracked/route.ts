@@ -6,7 +6,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 const dismissBody = z.object({ category: z.string().trim().min(1).max(40) });
 
-/** "Not now" on a limit offer: it stays away from this category for 30 days. */
 export async function PATCH(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

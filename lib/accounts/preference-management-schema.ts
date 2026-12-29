@@ -34,7 +34,6 @@ export const reminderPreferenceSnapshotSchema = z.strictObject({ values: reminde
 export const notificationPreferenceSnapshotSchema = z.strictObject({ values: notificationPreferenceSchema, revision });
 const proposedReminderPatch = z.strictObject({
   morningEnabled: z.boolean().optional(), commuteEnabled: z.boolean().optional(), eveningEnabled: z.boolean().optional(),
-  // Keep ambiguous user wording such as "8" intact so the server asks AM/PM.
   morningTime: z.string().trim().min(1).max(40).optional(),
   commuteTime: z.string().trim().min(1).max(40).optional(),
   eveningTime: z.string().trim().min(1).max(40).optional(),

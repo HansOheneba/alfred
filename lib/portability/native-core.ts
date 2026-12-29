@@ -11,10 +11,6 @@ import { CORE_DOMAINS, type Domain } from "./model";
 
 const iso = (value: unknown) => new Date(String(value)).toISOString();
 
-/** Imported source adapters intentionally do not retain live bank foreign keys.
- * Preserve a positively recorded fee on an otherwise excluded/review movement
- * as its own ordinary expense, without asking the destination to trust a live
- * bank-link claim or counting that fee again if the principal is later edited. */
 export function splitConfirmedBankFeesForPortability(state: AccountingState, transactions: TransactionRecord[], messages: BankMessage[]): AccountingState {
   const byTransaction = new Map(transactions.filter(row => row.userId === state.ownerId).map(row => [row.transactionId, row]));
   const byMessage = new Map(messages.filter(row => row.ownerId === state.ownerId).map(row => [row.id, row]));
@@ -36,13 +32,11 @@ export function splitConfirmedBankFeesForPortability(state: AccountingState, tra
     const child = sourceMovements(state.ownerId, [fee], [])[0];
     if (!child || state.movements.some(row => row.id === child.id) || children.some(row => row.id === child.id)) return movement;
     children.push({ ...child, accountId: movement.accountId, occurredAt: movement.occurredAt, sourceLabel: movement.sourceLabel });
-    // Full original amounts/fees, raw SMS and proof remain in alfred.native.
     return { ...movement, feeMinor: 0, confirmedFeeMinor: 0, feeTransactionId: null };
   });
   return children.length ? { ...state, movements: [...movements, ...children] } : state;
 }
 
-/** Reconstruct the exact source adapter input from the same owner-scoped SQL snapshot. */
 export function accountingCoreFromNative(native: AlfredNativeExport, ownerId: string, namespace: string) {
   const raw = native.tables.transactions.map((row): TransactionRecord => ({
     transactionId: String(row.transaction_id), createdAt: iso(row.created_at), transactionDate: String(row.transaction_date), userId: ownerId,
@@ -63,7 +57,7 @@ export function accountingCoreFromNative(native: AlfredNativeExport, ownerId: st
   const bound=applyAccountRules({...base,movements:[...sourceMovements(ownerId,raw,bank),...imported]},rules);
   const state=splitConfirmedBankFeesForPortability(applyAccountRules(hydrateAccountingSources(base,bound.movements),rules),raw,bank);
   const rawCore = JSON.parse(JSON.stringify(Object.fromEntries(CORE_DOMAINS.map((domain) => [domain, state[domain].map((row) => {
-    const { ownerId: _owner, ...portable } = row as unknown as Record<string, unknown>; // Destination ownership always comes from its own session.
+    const { ownerId: _owner, ...portable } = row as unknown as Record<string, unknown>;
     void _owner;
     const sourced = { ...portable, importProvenance: portable.importProvenance ?? { namespace, sourceId: row.id } };
     return domain === "movements" ? { ...sourced, taxMinor: (row as CashMovement).taxMinor ?? 0 } : sourced;
@@ -71,13 +65,12 @@ export function accountingCoreFromNative(native: AlfredNativeExport, ownerId: st
   return selectPortableCore(rawCore);
 }
 
-/** Stale and unsupported native evidence stays lossless in alfred.native, never becomes fresh cash. */
 export function selectPortableCore(raw: Datasets): { datasets: Datasets; coverage: ExportCoverage[] } {
   try {
     if (!(raw.movements as Record<string, unknown>[]).some((row) => row.sourceMissing === true)) {
       validateDatasets(raw); return { datasets: raw, coverage: [] };
     }
-  } catch { /* Validate independent records below; full native evidence remains untouched. */ }
+  } catch {}
   const datasets = { accounts: [], movements: [], snapshots: [], transfers: [], settlements: [] } as Datasets;
   const dropped = Object.fromEntries(CORE_DOMAINS.map((domain) => [domain, 0])) as Record<Domain, number>;
   const accounts = new Map<string, Record<string, unknown>>();
@@ -89,8 +82,6 @@ export function selectPortableCore(raw: Datasets): { datasets: Datasets; coverag
       const id = String(row.id);
       if (seen.has(id) || domain === "movements" && row.sourceMissing === true) { dropped[domain]++; continue; }
       seen.add(id);
-      // Bound each validation graph by one row and its direct references (at most 101
-      // settlement movements). The final whole-graph validation is linear, not per-row.
       const candidate = { accounts: [], movements: [], snapshots: [], transfers: [], settlements: [] } as Datasets;
       let references: string[] = [];
       if (domain === "movements") candidate.movements = [row];
@@ -111,8 +102,6 @@ export function selectPortableCore(raw: Datasets): { datasets: Datasets; coverag
       } catch { dropped[domain]++; }
     }
   }
-  // Match the existing report adapter: a stale formerly-paired transfer reverts to its current
-  // source classification. The discarded link remains in native audit evidence.
   const linked = new Set((datasets.transfers as {outgoing:{movementId:string};incoming:{movementId:string}}[]).flatMap((row) => [row.outgoing.movementId,row.incoming.movementId]));
   const originallyLinked = new Set((raw.transfers as {outgoing:{movementId:string};incoming:{movementId:string}}[]).flatMap((row) => [row.outgoing.movementId,row.incoming.movementId]));
   datasets.movements = (datasets.movements as Record<string, unknown>[]).map((row) => row.status === "transfer" && row.sourceStatus !== "transfer" && originallyLinked.has(String(row.id)) && !linked.has(String(row.id)) ? { ...row, status: row.sourceStatus ?? "review" } : row);

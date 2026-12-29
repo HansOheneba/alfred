@@ -15,7 +15,6 @@ vi.mock("@/lib/supabase/connection", () => ({ query: io.query }));
 const NOW = new Date("2026-12-01T19:00:00.000Z");
 const AT = NOW.toISOString();
 
-/** A person with a mistaken "QA stuff" category: two payments and a December budget in it, plus a Food payment. */
 async function seed(store: FinanceStore, userId: string) {
   const category = await store.createCategory!({ categoryId: `cat-${userId.slice(0, 8)}`, userId, name: "QA stuff", type: "expense", createdAt: AT },
     { budgetId: `bud-${userId.slice(0, 8)}`, userId, category: "QA stuff", amount: "500.00", currency: "GHS", period: "2026-12", createdAt: AT, updatedAt: AT });
@@ -35,7 +34,6 @@ async function journey(store: FinanceStore, userId: string, other: string) {
   await seed(store, other);
 
   expect(mergeTargets(category, await store.listCategories!(userId))[0]).toBe("Misc");
-  // Someone else's category can't be removed.
   expect(await removeCategoryFor(store, { profileId: other }, { categoryId: category.categoryId }, NOW)).toMatchObject({ ok: false, status: 404 });
   expect(await removeCategoryFor(store, owner, { categoryId: category.categoryId, moveTo: "No such category" }, NOW)).toMatchObject({ ok: false, status: 400 });
 
@@ -45,13 +43,10 @@ async function journey(store: FinanceStore, userId: string, other: string) {
   const mine = await store.listTransactions(userId);
   expect(mine.map((row) => row.category).sort()).toEqual(["Food", "Food", "Food"]);
   expect(mine).toHaveLength(3);
-  // Food had no December budget, so QA stuff's moves over with the payments.
   expect(await store.listBudgets(userId)).toMatchObject([{ category: "Food", amount: "500.00", period: "2026-12" }]);
-  // The other person's category, payments and budget are untouched.
   expect((await store.listCategories!(other)).map((item) => item.name)).toEqual(["QA stuff"]);
   expect((await store.listTransactions(other)).filter((row) => row.category === "QA stuff")).toHaveLength(2);
   expect(await store.listBudgets(other)).toMatchObject([{ category: "QA stuff" }]);
-  // Removing it twice is a clean "not yours any more", never an error.
   expect(await removeCategoryFor(store, owner, { categoryId: category.categoryId }, NOW)).toMatchObject({ ok: false, status: 404 });
 }
 

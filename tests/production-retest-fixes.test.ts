@@ -21,7 +21,6 @@ import { handleProfileTurn, openChoices, type StudioDeps } from "@/lib/studio/ha
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { profile } from "./helpers";
 
-// The production retest of 2 Dec 2026 (955bba5): eight fixes, each checked here without a real model.
 const NOW = new Date("2026-12-02T16:30:00.000Z");
 
 function setup() {
@@ -44,7 +43,6 @@ function setup() {
   };
   const active = async () => (await store.listTransactions(owner.profileId)).filter((row) => row.status === "active");
   let saved = 0;
-  // Every log shows a Save this? card first; a typed yes is what saves it.
   const log = async (text: string, interpret?: (request: InterpretRequest) => Promise<InterpretedAction>) => {
     const card = await say(text, interpret);
     expect(card.kind, text).toBe("confirm");
@@ -236,7 +234,6 @@ describe("5. categories and full names", () => {
 
   it("saves QA r12 maybe sanity under that full name", async () => {
     const { log, active } = setup();
-    // Even when the model shortens it, the name they typed is kept.
     await log("spent 30 on QA r12 maybe sanity", async () => spend("30.00", "Misc", "QA maybe sanity"));
     expect((await active())[0]?.description).toBe("QA r12 maybe sanity");
   });
@@ -265,7 +262,6 @@ describe("7. the chat panel hears about a payment removed in Activity", () => {
     announceLedgerChange();
     expect(heard).toHaveBeenCalledTimes(1);
     expect(storage.has(LEDGER_CHANGED_EVENT)).toBe(true);
-    // Another tab's change arrives as a storage event.
     fake.dispatchEvent(Object.assign(new Event("storage"), { key: LEDGER_CHANGED_EVENT }));
     expect(heard).toHaveBeenCalledTimes(2);
     stop();

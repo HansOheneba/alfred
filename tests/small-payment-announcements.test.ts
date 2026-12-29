@@ -76,7 +76,7 @@ describe('small payment ingestion through accounting review and durable chat ann
     const notices = (await db.query<{ intent: string; body: string; meta: { paymentNotice: { requiresPurpose: boolean } } }>('select intent,body,meta from messages order by intent')).rows;
     expect(notices.map(row => row.intent)).toEqual(['automation:incoming-payment', 'automation:outgoing-payment']);
     expect(notices.every(row => row.meta.paymentNotice.requiresPurpose)).toBe(true);
-    expect(notices.every(row => row.body.includes('What was this for?'))).toBe(true);
+    expect(notices.every(row => row.body.includes('What was it for?'))).toBe(true);
     for (const text of [outgoing, incoming]) expect(await ingestBankText(deps, owner, text, { channel: 'mac', receivedAt: now })).toMatchObject({ duplicates: 1, outcomes: [] });
     expect(await recoverPaymentActivityMentions(settings, owner.profileId, now)).toBe(0);
     expect(bank.messages).toHaveLength(2);
@@ -105,7 +105,6 @@ describe('small payment ingestion through accounting review and durable chat ann
     const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
     const deps = { bank, ledger, now, createId: () => '22222222-2222-4222-8222-222222222222' };
     const first = await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now });
-    // Represent a durable record excluded before this application update.
     await bank.updateMessage(owner.profileId, first.outcomes[0].message.id, { status: 'skipped' });
     await persistSource(bank.messages[0]);
     expect(await ingestBankText(deps, owner, hubtelOut, { channel: 'mac', receivedAt: now })).toMatchObject({ duplicates: 1, outcomes: [] });

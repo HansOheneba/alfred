@@ -10,7 +10,6 @@ import { notificationText, Preview } from "@/app/team/announcements/preview";
 import { previewEmail } from "@/app/team/actions";
 import { updatesText, WHATS_NEW_TITLE, type Update } from "@/lib/whats-new";
 
-// Synthetic posts; nothing here is sent anywhere.
 const UPDATES: Update[] = [
   { icon: "chat", heading: "Automated logging", line: "Payment texts log themselves on iPhone." },
   { icon: "budgets", heading: "Budget alerts", line: "" },

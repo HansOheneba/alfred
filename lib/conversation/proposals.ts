@@ -8,20 +8,12 @@ import type { CategoryRecord } from "@/lib/finance/types";
 import { proposedLabelSchema } from "@/lib/finance/schemas";
 import { remember } from "@/lib/learning/log";
 
-/** One captured payment and the label Alfred read from the person's words. */
 export type Proposal = { message: BankMessage; label: Label };
 
-/** How long a proposed reading of a payment can still be confirmed. */
 const PROPOSAL_TTL_MS = 24 * 60 * 60_000;
 
-/** How long either side of the asked payment another alert counts as "around the same time". */
 const NEARBY_MS = 2 * 60 * 60_000;
 
-/**
- * Waiting payments close in time to the one being asked about, as lines the
- * model can refer to by number: a card top-up and the charge minutes later
- * are usually one story.
- */
 export function nearbyPayments(current: BankMessage, listed: BankMessage[], profile: UserProfile): string[] {
   const at = Date.parse(current.occurredAt);
   return listed
@@ -30,22 +22,11 @@ export function nearbyPayments(current: BankMessage, listed: BankMessage[], prof
     .map(({ message, number }) => `${number}. ${message.direction === "in" ? "IN" : "OUT"} ${waitingLine(message, profile)} at ${timeOf(message, profile)}`);
 }
 
-/** Ids of waiting payments close in time to the one being asked about. */
 export function nearbyIds(current: BankMessage, listed: BankMessage[]): Set<string> {
   const at = Date.parse(current.occurredAt);
   return new Set(listed.filter((message) => message.id !== current.id && message.ownerId === current.ownerId && Math.abs(Date.parse(message.occurredAt) - at) <= NEARBY_MS).map((message) => message.id));
 }
 
-/**
- * What to do with the model's labels when Alfred has asked about one payment.
- * The same rule applies whether the person is replying to an alert or to
- * Alfred's question in chat:
- * - file: their words name this payment's purpose, so file it now (with undo);
- * - propose: the reading fits their words without naming it, or also covers a
- *   payment from around the same time, so show it and wait for a yes;
- * - ask: nothing usable, so ask again with the answer buttons. Never a dead end.
- * Labels for other, older payments the person named are left to the normal path.
- */
 export type AnswerDecision = { kind: "file" } | { kind: "propose"; items: Proposal[] } | { kind: "ask" };
 
 export function decidePaymentAnswer(input: {
@@ -70,7 +51,6 @@ function timeOf(message: BankMessage, profile: UserProfile): string {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: profile.timezone }).format(new Date(message.occurredAt));
 }
 
-/** Labels that can't apply to a payment going this way, like lending money that came in. */
 export function fitsDirection(message: BankMessage, label: Label, categories: readonly CategoryRecord[] = []): boolean {
   const custom = categories.filter(category => category.userId === message.ownerId);
   if (label.kind === "lent" || label.kind === "paid_back") return message.direction === "out";
@@ -79,7 +59,6 @@ export function fitsDirection(message: BankMessage, label: Label, categories: re
   return true;
 }
 
-/** "money you lent George", said the way a person would. */
 export function describeLabel(message: BankMessage, label: Label): string {
   const who = (name: string | null | undefined, fallback: string) => name?.trim() || fallback;
   switch (label.kind) {
@@ -97,10 +76,6 @@ export function describeLabel(message: BankMessage, label: Label): string {
   }
 }
 
-/**
- * Shows what Alfred understood and asks before filing anything. Returns null
- * when none of the readings can apply, so the caller asks the question again.
- */
 export async function proposeLabels(ctx: ActionContext, proposals: Proposal[], profile: UserProfile, said: string | null = null): Promise<Delivery | null> {
   const categories = await readCategories(ctx.store, profile.profileId);
   const seen = new Set<string>();
@@ -110,13 +85,11 @@ export async function proposeLabels(ctx: ActionContext, proposals: Proposal[], p
     return proposedLabelSchema.safeParse(item.label).success;
   }).slice(0, 4);
   if (usable.length === 0 || !ctx.labelPayments) return null;
-  // A newer reading replaces any earlier one for the same payments, so "yes" can only confirm the latest.
   const items = usable.map((item) => ({ bankMessageId: item.message.id, label: proposedLabelSchema.parse(item.label) }));
   for (const message of usable) {
     const earlier = await openLabelProposal(ctx, message.message.id);
     if (!earlier) continue;
     await ctx.store.updatePendingAction(earlier.actionId, { status: "cancelled" }, ctx.profile.profileId);
-    // The person changed Alfred's reading: the old one and what replaced it are a lesson.
     const before = await ctx.store.getPendingAction(earlier.actionId, ctx.profile.profileId);
     let proposed: unknown = [];
     try { proposed = (JSON.parse(before?.payloadJson ?? "{}") as { items?: unknown }).items ?? []; } catch { proposed = []; }
@@ -124,7 +97,6 @@ export async function proposeLabels(ctx: ActionContext, proposals: Proposal[], p
   }
   const lines = usable.map((item) => `• ${waitingLine(item.message, profile)}: ${describeLabel(item.message, item.label)}`);
   const text = [usable.length === 1 ? "Here's how I read that:" : "Here's how I read those:", ...lines, "", "Save this? Nothing changes until you confirm."].join("\n");
-  // A reading of a payment stays answerable for a day: people come back to it later.
   return saveConfirmation({ ...ctx, pendingTtlMs: PROPOSAL_TTL_MS }, text, {
     type: "label_payments",
     originUpdateId: String(ctx.updateId),
@@ -132,7 +104,6 @@ export async function proposeLabels(ctx: ActionContext, proposals: Proposal[], p
   });
 }
 
-/** The open proposal that names this payment, so a typed "yes" confirms that reading and nothing older. */
 export async function openLabelProposal(ctx: ActionContext, bankMessageId: string): Promise<{ actionId: string } | null> {
   const open = (await ctx.store.listPendingActions(ctx.profile.profileId)).filter((action) => {
     if (action.userId !== ctx.profile.profileId || action.status !== "pending" || action.actionType !== "label_payments" || Date.parse(action.expiresAt) <= ctx.now.getTime()) return false;

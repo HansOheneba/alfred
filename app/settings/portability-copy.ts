@@ -1,4 +1,3 @@
-/** Plain, actionable messages for data transfer. Internal identifiers stay in downloads. */
 const GENERAL_IMPORT_WARNINGS = new Set([
   "Historical imports do not configure future SMS collection or enable reminders.",
   "Existing records and non-default destination settings are never overwritten.",

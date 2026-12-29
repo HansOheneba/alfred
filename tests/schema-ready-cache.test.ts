@@ -5,7 +5,6 @@ import { resetSchemaReadyCache, schemaReady } from "@/lib/supabase/finance-capab
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: mocks.query }));
 
-// Only the mocked query transport is used; these settings cannot reach a real project.
 const settings = {
   host: "synthetic.invalid", projectRef: "synthetic-project", user: "synthetic-role",
   database: "synthetic-db", password: "",

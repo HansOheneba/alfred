@@ -1,6 +1,3 @@
-/** Synthetic export SQL verification against every real migration.
- * PGLITE_MODULE=/path/to/pglite/dist/index.js node --import tsx tests/portability-export-sql.integration.mjs
- */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -106,7 +103,6 @@ try {
   check(result.tables.budgets[0].importProvenance,{namespace:'synthetic:canonical-source',sourceId:'original-budget'},'native budget preserves original cross-hop identity');
   check(result.tables.investments[0].importProvenance,{namespace:'synthetic:canonical-source',sourceId:'original-investment'},'native investment preserves original cross-hop identity');
   check(result.tables.investments[0].import_notifications_paused,false,'native notification pause setting exported');
-  // Execute the actual TypeScript native planner and its actual SQL commit, then re-export.
   const destination='00000000-0000-4000-8000-000000000003';
   await rows('insert into auth.users(id) values($1::uuid)',[destination]);
   const destinationBefore=(await rows(ALFRED_EXPORT_SNAPSHOT_SQL,[destination]))[0].native;
@@ -140,7 +136,6 @@ try {
   check(returned.summary.conflicts,[],'provenance survives a native export/import hop');
   check(returned.summary.duplicates,11,'cross-hop provenance retains canonical native identities');
 
-  // Money Tracker's deterministic native supplement feeds the same planner and transaction.
   const moneyDestination='00000000-0000-4000-8000-000000000004';
   await rows('insert into auth.users(id) values($1::uuid)',[moneyDestination]);
   await rows(`insert into public.about_me(id,owner_id,note,account) values('80000000-0000-4000-8000-000000000001',$1::uuid,'Synthetic pre-existing destination note',null)`,[moneyDestination]);
@@ -199,7 +194,6 @@ try {
   check(unaffected.tables.investmentHoldings.length,1,'Money undo preserves other owner native holdings');
   check(unaffected.tables.aboutMe,[],'Money undo never applies source managed-account filter to another owner');
 
-  // A previously stored core-only archive can be activated by a later deterministic adapter.
   const recoveryOwner='00000000-0000-4000-8000-000000000005';
   await rows('insert into auth.users(id) values($1::uuid)',[recoveryOwner]);
   const recoverySourceId='synthetic-stored-core-only';
@@ -252,7 +246,6 @@ try {
   check(recoveryUndone.retainedArchives.length,2,'original archive and activation receipt retain complete source evidence');
   check((await recoveryConfirm(recoveryActivationId)).receipt.undoneAt!==null,true,'old activation retry stays undone without resurrection');
 
-  // Account-specific Money rules enter the same durable rule store used by Alfred and its bot.
   const ruleOwner='00000000-0000-4000-8000-000000000006';
   await rows('insert into auth.users(id) values($1::uuid)',[ruleOwner]);
   const rulePreviewId='synthetic-money-account-rule-native';
@@ -303,8 +296,6 @@ try {
   check(ruleUndoState.rules,[],'actual Money rule undo removes imported rule effects');
   check(ruleUndoState.revision,2,'actual Money rule undo preserves monotonic revision history');
 
-  // Compile the application's real pending-data SQL against synthetic PostgreSQL only.
-  // These constants are passed directly to db.query; no production query helper is called.
   const pendingIdsFor=async(who)=>(await rows(CURRENT_FEATURE_IDS_SQL,[who]))[0].ids;
   const receiptIdsFor=async(who,id)=>rows(`${PENDING_RECEIPT_SELECT_SQL} where r.owner_id=$1::uuid and r.id=$2`,[who,id]);
   const activeNativeIds=await pendingIdsFor(destination);

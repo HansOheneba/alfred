@@ -41,9 +41,7 @@ describe("telegram handler", () => {
     const update = textUpdate(20, 42, "I spent GH₵45 on lunch");
     await runUpdate(update, deps);
     await runUpdate(update, deps);
-    // A short spend is read by rules, so the model isn't asked at all.
     expect(interpret.calls).toBe(0);
-    // Nothing is saved until Confirm, and the repeated delivery gets the same card, not a second one.
     expect(await store.listTransactions("42")).toHaveLength(0);
     expect(telegram.sent[0]?.text).toBe("Save this?\nSpent: GH₵45.00 · Food · Lunch · 11 Oct 2026");
     expect(telegram.sent[0]?.buttons?.[0]?.callbackData).toBe("c:actionid1234");

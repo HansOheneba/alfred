@@ -14,7 +14,7 @@ import { firstWords, revealedWords, textBlocks, wordCount } from "../apps/mobile
 
 const NOW = Date.now();
 const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: "m1", role: "assistant", text: "Here you go.", channel: "web", createdAt: new Date(NOW - 3_600_000).toISOString(), clientId: "turn-0001", status: "sent", ...over });
-const thread = (over: Partial<ThreadState>): ThreadState => ({ messages: [], choices: [], busy: false, revealing: null, lines: {}, now: NOW, ...over });
+const thread = (over: Partial<ThreadState>): ThreadState => ({ messages: [], choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, now: NOW, ...over });
 
 const receipt: SaveReceipt = { transactionId: "t1", item: "Okada", amount: "7.00", currency: "GHS", category: "Transport", date: "2026-12-10" };
 const budgetReceipt: SaveReceipt = { ...receipt, transactionId: "b1", item: "Food budget set to 300 for December", budget: { period: "2026-12", previous: null } };

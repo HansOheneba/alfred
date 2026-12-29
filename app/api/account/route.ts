@@ -1,12 +1,12 @@
 import { closeAccount } from "@/lib/accounts/close-account";
 import { feedbackBucket } from "@/lib/feedback/storage";
 import { logError } from "@/lib/log";
-import { sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred } from "@/lib/notifications/http";
 import { createSupabaseServerClient } from "@/lib/supabase/session";
 import { fail, requireOwner } from "@/lib/web/api";
 
 export async function DELETE(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return fail("Close your account from the Alfred page.", 403);
+  if (!fromAlfred(request)) return fail("Close your account from the Alfred page.", 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const bucket = feedbackBucket();

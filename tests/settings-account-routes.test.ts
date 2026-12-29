@@ -25,7 +25,6 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { admin: 
 import { POST as postEmail } from "@/app/api/account/email/route";
 import { POST as postReminders } from "@/app/api/settings/reminders/route";
 
-// A synthetic person; nothing here reaches a real account or inbox.
 const user = { id: "00000000-0000-4000-8000-0000000000d4", email: "ama@example.invalid", hasPassword: false };
 const post = (path: string, value: unknown, origin = "https://alfred.example") =>
   new Request(`https://alfred.example${path}`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(value) });

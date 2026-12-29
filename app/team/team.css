@@ -1,9 +1,6 @@
-/* The team's back office, from Figma "Back office · Web": a tinted canvas, white outlined cards, purple for the current tab and actions. */
 .team { --canvas: #f7f6fa; min-height: 100dvh; background: var(--canvas); color: var(--ink); font-size: 14px; line-height: 20px; letter-spacing: -.1px; }
-/* Dark when the back office says so, or (before the browser has said, on System) when the page is. */
 .team[data-theme="dark"], :root[data-theme="dark"] .team:not([data-theme]) { --canvas: var(--bg); }
 
-/* Top bar: brand at 260px, tabs centred, an empty 260px balancing the brand. */
 .team-top { display: grid; grid-template-columns: 260px minmax(0, 1fr) 260px; align-items: center; padding: 16px 40px; }
 .team-brand { display: inline-flex; align-items: center; gap: 10px; height: 40px; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: 0; color: var(--ink); }
 .team-brandMark { width: 36px; height: 36px; }
@@ -21,7 +18,6 @@
 .team-main { display: flex; flex-direction: column; gap: 32px; width: min(880px, calc(100% - 40px)); margin: 0 auto; padding: 40px 0 80px; }
 .team-main--feedback, .team-main--usage, .team-main--announcements { width: min(1200px, calc(100% - 40px)); }
 .team-main--usage, .team-main--log { gap: 24px; }
-/* Loading skeletons, in each tab's own layout. */
 .team-skelChip { width: 88px; height: 36px; border-radius: 999px; }
 .team-skelLabel { width: 72px; height: 14px; margin: 3px 0; }
 .team-skelValue { width: 56px; height: 24px; margin: 4px 0; }
@@ -33,7 +29,6 @@
 .team-skelChart { width: 100%; height: 160px; margin-top: 16px; border-radius: 12px; }
 .team-skelDetail { flex: 1 0 0; min-height: 360px; display: flex; flex-direction: column; gap: 12px; }
 
-/* Shared pieces */
 .team-card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .team-section { display: flex; flex-direction: column; gap: 12px; }
 .team-title { font-size: 16px; line-height: 24px; font-weight: 590; }
@@ -55,7 +50,6 @@
 .team-chips a:active { transform: scale(.97); }
 .team-chips a[aria-current="true"] { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--accent); }
 
-/* Usage: who it's for, a divider, then the range. */
 .team-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .team-controlsDivider { width: 1px; height: 24px; background: var(--line); }
 .team-picker { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 36px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 510; cursor: pointer; transition: background var(--dur-fast); }
@@ -68,11 +62,9 @@
 .team-pickerChevron { width: 16px; height: 16px; flex: none; }
 .team-personLine { display: none; }
 
-/* Pill buttons, 44px tall, as the design's Button component. */
 .team .alfred-button { border-radius: 999px; padding: 0 16px 0 12px; font-weight: 510; letter-spacing: -.1px; }
 .team .alfred-button--soft { border-color: transparent; }
 
-/* Lists of rows: email and a caption, then actions. */
 .team-rows > * + * { border-top: 1px solid var(--line); }
 .team-row { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 14px 16px 14px 20px; }
 .team-row > div:first-child { flex: 1 0 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -87,7 +79,6 @@
 .team-sectionHead { display: flex; align-items: center; gap: 8px; }
 .team-sectionHead > .team-title { flex: 1 0 0; min-width: 0; }
 
-/* Asking before a change to many people: a centred card, or a sheet on a phone. */
 .team-confirm { width: min(400px, calc(100% - 40px)); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 32px -6px rgba(20,59,41,.14); }
 .team-confirm::backdrop { background: rgb(20 20 18 / .4); }
 .team-confirmBody { display: flex; flex-direction: column; gap: 20px; padding: 24px; }
@@ -96,7 +87,6 @@
 .team-confirmActions > .alfred-button { flex: 1 0 0; justify-content: center; }
 .team-grabber { display: none; }
 
-/* Feedback: list on the left, the chosen one on the right. */
 .team-feedbackBody { display: flex; align-items: flex-start; gap: 24px; }
 .team-feedbackList { flex: 0 0 420px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .team-feedbackBody[data-empty="true"] .team-feedbackList { flex: 1 1 auto; }
@@ -123,11 +113,9 @@
 .team-marks > .team-error { flex-basis: 100%; }
 .team-back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px -6px rgba(18,15,26,.14); }
 .team-back svg { width: 24px; height: 24px; }
-/* A segmented control: a grey track, the chosen segment raised in white. */
 .team-switch { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--line); }
 .team-switch :is(button, a) { display: inline-flex; justify-content: center; align-items: center; padding: 6px 16px; border-radius: 999px; color: var(--muted); font-weight: 510; transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast); }
 .team-switch :is(button[aria-pressed="true"], a[aria-current="true"]) { background: var(--surface); color: var(--text); font-weight: 590; box-shadow: 0 1px 3px rgba(31,20,64,.14), 0 0 0 .5px rgba(31,20,64,.06); }
-/* Live or Staging, at the right end of the top bar. */
 .team-source { justify-self: end; }
 .team-switch button:disabled { cursor: default; }
 .team-note { align-self: stretch; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
@@ -138,7 +126,6 @@
 .team-addNote input::placeholder { color: var(--faint); }
 .team-addNote input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Usage */
 .team-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
 .team-panelHead { display: flex; align-items: center; gap: 12px; }
 .team-panelHead > :nth-child(2) { margin-left: auto; }
@@ -198,7 +185,6 @@
 .team-modelBody > div:last-child { flex: 1 0 0; }
 .team-modelBody > div > span:first-child { font-weight: 510; }
 
-/* Settings */
 .team-main--settings { gap: 24px; }
 .team-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 16px 16px 20px; }
 .team-invite input { flex: 1 0 0; min-width: 0; height: 46px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; letter-spacing: -.1px; }
@@ -212,9 +198,7 @@
 .team-signOut:hover { background: var(--surface-2); }
 .team-signOut svg { width: 24px; height: 24px; flex-shrink: 0; }
 
-/* Announcements, from Figma "Web / Team · Announcements": the form card, Send to, the reach line beside Send, and the Sent list. */
 .team-main--announcements { gap: 24px; }
-/* Preview (Figma "… · What's new · Preview"): beside the form, what people will get as it's typed. Chat, Email or Notification. */
 .team-compose { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
 .team-preview { display: flex; flex-direction: column; gap: 12px; padding: 16px; position: sticky; top: 24px; }
 .team-previewHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -248,7 +232,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
 .team-sendTo > legend + * { clear: left; }
 .team-sendTo > .team-field { width: min(360px, 100%); }
 .team-kind { align-self: flex-start; }
-/* What's new: each update an icon button, a heading, one line and a remove ×; the icon opens a small picker. */
 .team-updates > ul { display: flex; flex-direction: column; gap: 8px; align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .team-update { display: flex; align-items: flex-start; gap: 12px; }
 .team-updateHeading { flex: 0 0 240px; }
@@ -264,7 +247,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
 .team-updateRemove:disabled { opacity: .35; cursor: default; }
 .team-addUpdate { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px 10px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent); font-weight: 510; cursor: pointer; }
 .team-addUpdate > svg { width: 18px; height: 18px; }
-/* Choose people: chips in a search box, and a list below that ticks each email on and off. */
 .team-people { position: relative; width: min(480px, 100%); }
 .team-peopleField { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; height: auto; min-height: 46px; padding: 6px 8px; border-radius: 23px; cursor: text; }
 .team-peopleField:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -287,7 +269,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
 .team-sentRow > strong { min-width: 0; font-weight: 590; overflow-wrap: anywhere; }
 .team-sentRow > span { flex-shrink: 0; font-size: 13px; opacity: .65; }
 
-/* Log */
 .team-logRow { display: flex; align-items: center; gap: 12px; padding: 14px 20px; }
 .team-logRow > p { min-width: 0; overflow-wrap: anywhere; }
 .team-logRow > p > b { font-weight: 510; }
@@ -295,11 +276,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
 .team-personIcon { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .team-personIcon svg { width: 18px; height: 18px; }
 
-/*
- * Six tabs only fit between the brand and Live / Staging on a wide screen. Narrower, the side columns
- * shrink to their content, then the tabs other than the current one show only their icon, then the
- * brand keeps only Alfred's face.
- */
 @media (max-width: 1439px) {
   .team-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
 }
@@ -308,7 +284,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
   .team-tabs a:not([aria-current="page"]) > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* Narrower screens: the same pieces, stacked. */
 @media (max-width: 1023px) {
   .team-top { padding-inline: 20px; }
   .team-brand > :not(.team-brandMark) { display: none; }
@@ -317,10 +292,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
   .team-feedbackList { flex-basis: auto; }
 }
 
-/*
- * Phones, from Figma "Back office · Phone": a small Live / Staging pill at the top, the tabs in a
- * glass bar at the bottom, everything one column wide with 44px tap targets and nothing scrolling sideways.
- */
 @media (max-width: 760px) {
   .team { overflow-x: clip; }
   .team-top { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 56px; padding: calc(8px + env(safe-area-inset-top)) 16px 4px; }
@@ -347,7 +318,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
   .team-switch { padding: 4px; }
   .team-source a { min-height: 36px; }
 
-  /* Rows: who on top, their buttons sharing a line under them. */
   .team-row { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
   .team-row > div:first-child { flex-basis: 100%; }
   .team-row-actions { flex: 1 0 100%; gap: 8px; flex-wrap: wrap; }
@@ -360,7 +330,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
   .team-funnel > .team-track { grid-column: 1 / -1; grid-row: 2; }
   .team-funnel > span:last-child { flex: none; }
 
-  /* Feedback: the list, or one item on its own screen with a back button. */
   .team-feedbackBody[data-open="true"] .team-feedbackList, .team-feedbackBody[data-open="false"] .team-feedbackDetail { display: none; }
   .team-feedbackItem[aria-current="true"] { border: 1px solid var(--line); padding: 14px 16px; }
   .team-feedbackDetail { padding: 16px; gap: 16px; }
@@ -387,7 +356,6 @@ textarea.team-updateLine { flex: 1 1 0; min-width: 0; height: auto; min-height: 
   .team-sentRow { flex-direction: column; align-items: flex-start; gap: 2px; }
   .team-sentRow > span { flex-shrink: 1; }
 
-  /* Usage: the person picker sits at the top; the people table becomes rows. */
   .team-controlsPicker, .team-controlsDivider { display: none; }
   .team-picker { height: 44px; max-width: 100%; }
   .team-picker select { max-width: 160px; }

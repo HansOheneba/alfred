@@ -2,7 +2,6 @@ import type { accountBalances } from "./accounts";
 
 type BalanceBasis = { availability: "ready" | "migration-required"; balances: ReturnType<typeof accountBalances> };
 
-/** The same included, same-currency account snapshots used by Overview and Accounts. */
 export type IncludedAccountCash = {
   availability: "ready" | "migration-required" | "unavailable";
   currency: string;

@@ -9,7 +9,6 @@ import { emptyAccountingState, type AccountingState } from "@/lib/finance/accoun
 import { confirmFinanceImport, previewFinanceImport, undoFinanceImport } from "@/lib/portability/service";
 import { journeyArchive } from "./fixtures/portability/journey-archive";
 
-// Synthetic owners and records only. PGlite, no network.
 const transport = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: transport.query }));
 const settings = {} as SupabaseSettings;
@@ -38,7 +37,6 @@ beforeAll(async () => {
   await db.query("insert into auth.users(id) values($1::uuid),($2::uuid),($3::uuid)", [OWNER, IMPORTER, OTHER]);
   await db.query("insert into profiles(id) values($1::uuid),($2::uuid),($3::uuid) on conflict do nothing", [OWNER, IMPORTER, OTHER]);
 
-  // Before the migration: a saved record with full copies, and a confirmed import.
   const state = ledger(3);
   await db.query("insert into accounting_states(owner_id,revision,state) values($1::uuid,$2,$3::jsonb)", [OWNER, state.revision, JSON.stringify(state)]);
   const preview = await previewFinanceImport(settings, IMPORTER, await journeyArchive("2026-11-30"));

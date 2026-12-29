@@ -15,8 +15,6 @@ const ownerId = "fictional-transfer-preview";
 const bankId = "11111111-1111-4111-8111-111111111111";
 type SampleState = "paired" | "candidate" | "incoming" | "outgoing" | "slow-history" | "retry-payment" | "proposal";
 
-/** Closed sample transport. No branch delegates to fetch, a real account, a
- * notification provider or classification storage. */
 export function createTransferChatSample(state: SampleState, ordinary?: PaymentQuestionSample) {
   const questionState = state === "slow-history" || state === "retry-payment" || state === "proposal" ? "incoming" : state;
   const transferState = state === "paired" ? "paired" : "candidate";
@@ -70,8 +68,6 @@ export function createTransferChatSample(state: SampleState, ordinary?: PaymentQ
         { id: `sample-answer-${sequence}`, role: "assistant", channel: "web", body: "This is a sample conversation only. On your account, I'd check both alerts before linking or changing anything. Nothing was saved here.", clientId, createdAt, ledgerChanged: false },
       ];
       if (state === "proposal") {
-        // Alfred's reading of a top-up that paid for a subscription, waiting for a yes. The payment's
-        // answer chips are still sent, as the real thread does, so the preview shows they stay hidden.
         incoming[1] = { ...incoming[1], body: "Here's how I read those:\n• GH₵1,300.00 onto your GCB card · Tue 3 Nov: your own money moving between your accounts, not income or spending\n• GH₵1,307.48 on your GCB card · Tue 3 Nov: Subscriptions (Claude subscription)\n\nSave this? Nothing changes until you confirm." };
         messages.push(...incoming);
         return Response.json({ ok: true, messages: incoming.map(present), actionId: "sample-proposal", choices, ledgerChanged: false });

@@ -76,7 +76,6 @@ describe("dashboard ledger critical path on fictional SQL data", () => {
     expect(JSON.stringify(result)).not.toContain("Other fixture");
     expect(calls.every(call => /^\s*select\b/i.test(call.sql))).toBe(true);
     expect(calls.filter(call => call.values.length).every(call => call.values[0] === OWNER)).toBe(true);
-    // 15 for the books, one for the charts kept from chat, one for tracked categories.
     expect(calls.length).toBe(17);
   });
 

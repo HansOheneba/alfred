@@ -7,11 +7,6 @@ import { UpdateIcon } from "@/app/components/update-icon";
 import type { Update } from "@/lib/whats-new";
 import "./team-announcement-card.css";
 
-/**
- * A post from the team (Figma "Announcement · option B", "Changelog · chat card"): a picture band
- * with a sparkle, New, the title, then the message or, for a What's new, its updates, and Got it.
- * After Got it the button goes and Alfred asks if there's anything to log.
- */
 export function TeamAnnouncementCard({ id, title, text, updates, gotIt, onGotIt }: { id: string; title: string; text: string; updates?: Update[]; gotIt?: boolean; onGotIt: () => void }) {
   const [state, setState] = useState<"open" | "busy" | "failed">("open");
   const answer = async () => {

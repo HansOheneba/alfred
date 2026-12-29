@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { deviceCount, PEOPLE_MAX, type Person } from "@/lib/backoffice/audience";
 
-/** Choose people: a search box over every account, opening a list where each email ticks on and off. Picked ones sit in the box as chips. */
 export function PeoplePicker({ people, picked, onChange }: { people: Person[]; picked: string[]; onChange: (emails: string[]) => void }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);

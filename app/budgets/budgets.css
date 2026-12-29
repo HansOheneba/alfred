@@ -1,4 +1,3 @@
-/* Budgets, from the redesign's "Mobile / Budgets", "Budget detail" and "Edit budget" frames. Text tops out at 24px on phones. */
 .alfred-budgets{--card-shadow:0 1px 2px rgba(28,26,43,.04),0 8px 24px -8px rgba(28,26,43,.05);display:flex;flex-direction:column;gap:24px;max-width:592px;margin:0 auto;padding:8px 16px 0;box-sizing:border-box;width:100%;color:var(--ink);font-family:var(--font-sans)}
 .alfred-budgets .i{width:1em;height:1em;flex:none;display:block}
 .alfred-budgets h2,.alfred-budgets h3,.alfred-budgets p{margin:0}
@@ -6,7 +5,6 @@
 .alfred-budgets button:disabled{cursor:default}
 .alfred-budgets .card{list-style:none;margin:0;padding:0 16px;border:1px solid var(--line);border-radius:24px;background:var(--surface)}
 
-/* Month */
 .alfred-budgets .month-row{display:flex;align-items:center}
 .alfred-budgets .switcher{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .alfred-budgets .switcher button{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;font-size:16px;transition:background .2s,transform .15s var(--ease-out,ease-out)}
@@ -16,17 +14,14 @@
 .alfred-budgets .switcher .current{min-width:112px;padding:0 4px;font-size:12px;line-height:16px;font-weight:500;text-align:center}
 
 
-/* Section headings */
 .alfred-budgets section{display:flex;flex-direction:column;gap:12px}
 .alfred-budgets .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px}
 .alfred-budgets .section-head h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.1px}
 .alfred-budgets .section-head>button,.alfred-budgets .section-head>a{display:flex;align-items:center;gap:2px;font-size:14px;line-height:20px;font-weight:500;color:var(--accent);text-decoration:none}
-/* The quiet way to make a budget by hand; chat is the main one */
 .alfred-budgets .manual{display:block;margin:12px auto 0;padding:4px 8px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;line-height:20px;font-weight:500;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--muted) 40%,transparent);text-underline-offset:3px;cursor:pointer}
 .alfred-budgets .manual:is(:hover,:focus-visible){color:var(--ink);outline:0}
 .alfred-budgets .section-head>small{font-size:12px;line-height:16px;color:var(--muted)}
 
-/* Budget rows */
 .alfred-budgets .list li+li{border-top:1px solid var(--line)}
 .alfred-budgets .list button{display:flex;flex-direction:column;gap:8px;width:100%;padding:16px 0;text-align:left;transition:opacity .15s}
 .alfred-budgets .list button:active{opacity:.6}
@@ -41,12 +36,9 @@
 .alfred-budgets .over .bar b,.alfred-budgets .bar.over b{background:var(--danger)}
 .alfred-budgets .bar.thick{height:8px}
 
-/* No budgets yet */
-/* No budgets this month: drawn like Activity's "No payments yet" (Figma "Mobile / Budgets · Empty"). */
 .alfred-budgets .empty{display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:48px;text-align:center}
 .alfred-budgets .empty h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 
-/* Bills and payments */
 .alfred-budgets .payments li{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0}
 .alfred-budgets .payments li+li{border-top:1px solid var(--line)}
 .alfred-budgets .badge-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--bgc);color:var(--fg);font-size:20px;flex:none}
@@ -56,7 +48,6 @@
 .alfred-budgets .what small{font-size:12px;line-height:16px;color:var(--muted)}
 .alfred-budgets .amt{font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* One budget */
 .alfred-budgets .pill{display:flex;align-items:center;gap:6px;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);font-size:14px;line-height:20px;font-weight:600;color:var(--accent)}
 .alfred-budgets .pill .i{font-size:16px}
 .alfred-budgets .summary{display:flex;flex-direction:column;gap:12px;padding:20px 16px;border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:var(--card-shadow)}
@@ -71,7 +62,6 @@
 .alfred-budgets .foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:16px;color:var(--muted)}
 .alfred-budgets .foot .warn{color:var(--danger);font-weight:500}
 
-/* Edit a budget */
 .alfred-budgets .mid-tile{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--bgc);color:var(--fg);font-size:20px;flex:none}
 .alfred-budgets .budget-amount{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;border:2px solid var(--accent);border-radius:16px;background:var(--surface)}
 .alfred-budgets .budget-amount span{font-size:16px;line-height:24px;font-weight:600;color:var(--muted)}
@@ -82,29 +72,22 @@
 .alfred-budgets .quick button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .alfred-budgets .remove{align-self:center;padding:8px;font-size:14px;line-height:20px;font-weight:500;color:var(--outgoing)}
 .alfred-budgets .confirm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-/* Editing opens over the budget page */
 .alfred-budgets .alfred-add .scrim{z-index:95}
 
-/* Set a budget with Alfred floats above the tab bar on phones, like Tell Alfred elsewhere */
 @media (max-width:760px){.alfred-budgets .new-budget{position:fixed;z-index:40;right:max(16px,calc(50vw - 280px));bottom:calc(var(--alfred-tab-bar) + 12px);display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:14px;line-height:20px;font-weight:500;letter-spacing:-.1px;text-decoration:none;box-shadow:0 10px 15px rgba(18,15,26,.14);transition:transform .15s var(--ease-out,ease-out)}
 .alfred-budgets .new-budget .i{font-size:20px}
 .alfred-budgets .new-budget:active{transform:scale(.96)}
 .alfred-budgets:has(.new-budget){padding-bottom:64px}}
 
-/* Pieces only the web layout shows */
 .alfred-budgets i.phone,.alfred-budgets i.web{font-style:normal}
 .alfred-budgets i.web,.alfred-budgets .grid,.alfred-budgets .panel-title,.alfred-budgets .close,.alfred-budgets .cancel{display:none}
 .alfred-budgets .actions{display:contents}
 
-/* Web, from "Web / Budgets", "Web / Budget · Transport" and "Web / Budget · Edit": a 1200px column, the month and
-   New budget in the page header (in place of Add transaction), budgets as a grid of cards, a budget's page as a side
-   panel and editing as a centred dialog. */
 @media (min-width:761px){
   .alfred-budgets{position:relative;gap:32px;max-width:1200px;padding:8px 40px 48px;box-sizing:content-box}
   .alfred-budgets i.phone,.alfred-budgets .list,.alfred-budgets .back,.alfred-budgets .alfred-add .grab,.alfred-budgets .sheet-title .mid-tile{display:none}
   .alfred-budgets i.web{display:inline}
 
-  /* Page header */
   .alfred-budgets .month-row{gap:16px;justify-content:space-between}
   .alfred-budgets .switcher{border:0;background:var(--surface-2)}
   .alfred-budgets .switcher button{background:var(--surface)}
@@ -114,9 +97,7 @@
   .alfred-budgets .new-budget .i{font-size:20px}
   .alfred-budgets .new-budget:active{transform:scale(.96)}
 
-  /* Left in your budgets */
 
-  /* Your budgets */
   .alfred-budgets .section-head{padding:0}
   .alfred-budgets>section>.section-head h2{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
   .alfred-budgets>section>.section-head{height:24px}
@@ -134,7 +115,6 @@
   .alfred-budgets .grid .bar{height:8px}
   .alfred-budgets .grid .of{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 
-  /* One budget, as a side panel */
   .alfred-budgets .alfred-add .page{background:var(--scrim,rgba(20,20,18,.4));animation:activity-fade .2s ease-out}
   .alfred-budgets .alfred-add .page-inner{position:absolute;top:0;right:0;bottom:0;width:460px;max-width:100%;min-height:0;margin:0;padding:24px;overflow-y:auto;border-left:1px solid var(--line);background:var(--surface);box-shadow:0 10px 32px -6px rgba(20,59,41,.14);animation:activity-in .26s var(--ease-out,cubic-bezier(.2,.8,.2,1))}
   .alfred-budgets .page .top{gap:8px}
@@ -153,7 +133,6 @@
   .alfred-budgets .payments li{min-height:0;padding:12px 16px}
   .alfred-budgets .payments .badge-icon{border-radius:14px}
 
-  /* Editing a budget, as a centred dialog */
   .alfred-budgets .alfred-add .sheet{gap:24px;padding:24px;box-shadow:0 10px 32px -6px rgba(20,59,41,.14)}
   .alfred-budgets .budget-amount{height:auto;padding:12px 16px}
   .alfred-budgets .budget-amount span{font-size:20px;line-height:28px}
@@ -166,7 +145,6 @@
   .alfred-budgets .actions .save{order:3;padding:0 16px 0 12px}
 }
 
-/* Tracked categories: cards of their own under the budgets, and in the grid on web. */
 .alfred-budgets .tracked-list{display:flex;flex-direction:column;gap:12px}
 .alfred-budgets .card.list+.tracked-list{margin-top:12px}
 .alfred-budgets .tracked-cell .alfred-tracked{padding:20px;border-radius:24px;box-shadow:var(--card-shadow)}

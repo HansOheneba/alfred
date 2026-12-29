@@ -10,15 +10,15 @@ export const KIND_LABEL: Record<Kind, string> = { expense: 'Spending', income: '
 export type CustomCategory = { categoryId: string; name: string; type: Kind };
 
 const NOT_SPENDING = new Set<string>(['Savings', 'Investment']);
-const builtIn = (type: Kind): readonly string[] => (type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES);
+export const builtInCategories = (type: Kind): readonly string[] => (type === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES);
 const namesOf = (custom: readonly CustomCategory[], type: Kind) => custom.filter((item) => item.type === type).map((item) => item.name);
 
 export function paymentCategories(input: { type: Kind; start: { type: Kind; category: string } | null; used: readonly string[]; custom: readonly CustomCategory[]; made: readonly string[] }): string[] {
   const { type, start, used, custom, made } = input;
   const own = namesOf(custom, type);
-  const other = new Set<string>([...builtIn(type === 'expense' ? 'income' : 'expense'), ...namesOf(custom, type === 'expense' ? 'income' : 'expense')]);
+  const other = new Set<string>([...builtInCategories(type === 'expense' ? 'income' : 'expense'), ...namesOf(custom, type === 'expense' ? 'income' : 'expense')]);
   const current = start && start.type === type ? [start.category] : [];
-  return [...new Set([...made, ...current, ...used.filter((item) => !other.has(item) || own.includes(item)), ...own, ...builtIn(type)])];
+  return [...new Set([...made, ...current, ...used.filter((item) => !other.has(item) || own.includes(item)), ...own, ...builtInCategories(type)])];
 }
 
 const BUDGET_CHOICES = 12;
@@ -35,7 +35,7 @@ export const fallbackCategory = (type: Kind) => (type === 'expense' ? 'Misc' : '
 
 export function mergeTargets(category: Pick<CustomCategory, 'name' | 'type'>, custom: readonly CustomCategory[]): string[] {
   const fallback = fallbackCategory(category.type);
-  const rest = [...builtIn(category.type), ...namesOf(custom, category.type)].filter((name) => name !== category.name && name !== fallback && !NOT_SPENDING.has(name));
+  const rest = [...builtInCategories(category.type), ...namesOf(custom, category.type)].filter((name) => name !== category.name && name !== fallback && !NOT_SPENDING.has(name));
   return [fallback, ...rest];
 }
 

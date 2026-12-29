@@ -135,8 +135,6 @@ describe("persisted populated durable resource reads", () => {
     report.repeatedReads = await measure();
     const accountCall = io.query.mock.calls[3] as [SupabaseSettings, string, unknown[]];
     report.accountsPlanBeforeAnalyze = (await db.query(`explain (analyze,buffers,format json) ${accountCall[1]}`, accountCall[2])).rows;
-    // A fresh large publication can have different planner statistics from a
-    // maintained database. Report both conditions instead of hiding the first.
     await db.exec("reset role;analyze alfred_display.rows;set role durable_resource_reader");
     report.afterExplicitAnalyze = await measure();
     report.accountsPlanAfterAnalyze = (await db.query(`explain (analyze,buffers,format json) ${accountCall[1]}`, accountCall[2])).rows;

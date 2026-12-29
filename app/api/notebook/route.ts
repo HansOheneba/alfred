@@ -7,7 +7,6 @@ import { fail, readBody, requireOwner } from "@/lib/web/api";
 const addBody = z.object({ note: z.string().trim().min(1).max(300) });
 const removeBody = z.object({ id: z.string().uuid() });
 
-/** Adds something to what Alfred knows about the person, from the Notebook page. */
 export async function POST(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
@@ -22,7 +21,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-/** Forgets a note; for an ignored account, Alfred reads its texts again. */
 export async function DELETE(request: Request): Promise<Response> {
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;

@@ -10,10 +10,6 @@ import type { ActionResult } from "../actions";
 
 const MARK_LABEL: Record<FeedbackMark, string> = { seen: "Mark as seen", done: "Mark as fixed" };
 
-/**
- * Mark as seen and Mark as fixed, whichever the item still has. After a mark the item opens in its
- * new list, so it doesn't vanish from under the person reading it.
- */
 export function MarkButtons({ marks, mark, hrefs }: {
   marks: FeedbackMark[];
   mark: (to: FeedbackMark) => Promise<ActionResult>;

@@ -9,7 +9,6 @@ import { iosTooOld, shortcutsGuideFor, showsBalanceTexts, SHORTCUTS_GUIDES, them
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-/** The one screen a person sees when the step opens on `start`. */
 function screenAt(start: TextsPhase, guide: GuideFit = "ios27", Screens = BalanceTextsScreens) {
   const markup = renderToStaticMarkup(createElement(Screens, { active: true, guide, start, onDone: () => undefined }));
   const shown = markup.split("<section class=\"screen").filter((section) => / bt on"/.test(section));
@@ -20,7 +19,6 @@ const text = (markup: string) => markup.replace(/<[^>]+>/g, "").replace(/&#x27;/
 const buttons = (markup: string) => [...markup.matchAll(/<(?:button|a) [^>]*class="btn [^"]*"[^>]*>([^<]*)</g)].map((match) => match[1].replace(/&#x27;/g, "'"));
 const title = (markup: string) => text(markup.match(/<h2>.*<\/h2>/)?.[0] ?? "");
 
-// Safari on iOS 26 and later says iPhone OS 18_6 whatever the real version; its Version/NN is the real one.
 const UA = {
   safari27: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
   safari26: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
@@ -41,8 +39,6 @@ describe("which video an iPhone gets", () => {
 
   it("outside Safari, trusts only an iOS number below the frozen 18_6 as old", () => {
     for (const old of [UA.chrome17, UA.homeScreen17]) expect(shortcutsGuideFor(old)).toBe("automation-tab");
-    // Edge's Version/18.0 is Edge's own, not the iOS version.
-    // The frozen 18_6 could be iOS 18, 26 or 27, so they pick.
     for (const frozen of [UA.chromeFrozen, UA.edgeFrozen, UA.homeScreenFrozen]) expect(shortcutsGuideFor(frozen)).toBe("unsure");
   });
 
@@ -73,10 +69,10 @@ const rows = (markup: string) =>
   [...markup.matchAll(/<li class="bt-row" data-state="([a-z]+)"[^>]*>.*?<b>([^<]*)<\/b>(?:<\/span><span class="bt-value">([^<]*))?/g)].map(([, state, title, value]) => `${title}: ${state}${value ? ` (${value})` : ""}`);
 
 describe("the intro", () => {
-  it("lists the three things the setup needs, then says only payment texts reach Alfred, above Set it up and Not now", () => {
+  it("lists the four things the setup needs, then says only payment texts reach Alfred, above Set it up and Not now", () => {
     for (const guide of ["ios27", "automation-tab"] as const) {
       const screen = screenAt("intro", guide);
-      expect(rows(screen)).toEqual(["Add the shortcut: todo", "Link to your account: todo", "Turn on the automation: todo"]);
+      expect(rows(screen)).toEqual(["Copy your key: todo", "Add the shortcut: todo", "Link to your account: todo", "Turn on the automation: todo"]);
       expect(text(screen)).toContain("Turn on the automationOnly payment texts reach Alfred.Codes, chats and everything else stay on your phone.");
       expect(buttons(screen)).toEqual(["Set it up", "Not now"]);
     }
@@ -84,13 +80,13 @@ describe("the intro", () => {
 });
 
 describe("Step 3, turn on the automation", () => {
-  it("shows the text turning into a log card, the first two ticked, the automation Off, and only Show me how", () => {
+  it("shows the text turning into a log card, the first three ticked, the automation Off, and only Show me how", () => {
     const screen = screenAt("automation");
-    expect(text(screen)).toContain("Step 3 of 3");
+    expect(text(screen)).toContain("Step 4 of 4");
     expect(title(screen)).toBe("Last step: turn on the automation");
     expect(screen).toContain('class="bt-sms"');
     expect(screen).toContain('class="alfred-notice"');
-    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
+    expect(rows(screen)).toEqual(["Key copied: done", "Shortcut added: done", "Linked to your account: done", "Turn on the automation: now (Off)"]);
     expect(buttons(screen)).toEqual(["Show me how"]);
   });
 });
@@ -98,7 +94,7 @@ describe("Step 3, turn on the automation", () => {
 describe("the video", () => {
   it("plays the video of the theme's look in a phone, muted and inline, starting from Play, with Done and Open Shortcuts", () => {
     const screen = screenAt("video");
-    expect(text(screen)).toContain("Step 3 of 3");
+    expect(text(screen)).toContain("Step 4 of 4");
     expect(title(screen)).toBe("Turn on the automation");
     expect(screen).not.toMatch(/bt-progress|<progress/);
     for (const theme of ["light", "dark"] as const) {
@@ -114,7 +110,7 @@ describe("the video", () => {
       expect(existsSync(path.join("public", src))).toBe(true);
       expect(existsSync(path.join("public", poster))).toBe(true);
     }
-    expect(screen).toContain('<button type="button" class="bt-play" aria-label="Play">');
+    expect(screen).toMatch(/<button type="button" class="bt-play" aria-label="Play" aria-busy="false"[^>]*>/);
     expect(screen).toContain('class="bt-scrub"');
     expect(screen).toContain('<a class="btn secondary" href="shortcuts://open-shortcut?name=Send%20to%20Alfred">Open Shortcuts</a>');
     expect(buttons(screen)).toEqual(["Done", "Open Shortcuts"]);
@@ -140,12 +136,26 @@ describe("the video", () => {
   });
 });
 
+describe("checking a real text comes through", () => {
+  it("asks for a payment, waits for its text, and lets them leave to check later", () => {
+    const screen = screenAt("check");
+    expect(title(screen)).toBe("Now try it with a payment");
+    expect(text(screen)).toContain("Waiting for your payment text");
+    expect(buttons(screen)).toEqual(["Watch the video again", "I’ll check later"]);
+  });
+
+  it("repeats under the video the three settings people miss", () => {
+    const screen = text(screenAt("video"));
+    for (const setting of ["Texts containing “GHS”", "Run Immediately", "Confirm Before Run", "Shortcut Input"]) expect(screen).toContain(setting);
+  });
+});
+
 describe("You're all set", () => {
-  it("ticks all three, says what happens now, and has only Done", () => {
+  it("ticks all four, says what happens now, and has only Done", () => {
     const screen = screenAt("done");
     expect(title(screen)).toBe("You’re all set");
     expect(text(screen)).toContain("Alfred will log your payments automatically as their texts arrive.");
-    expect(rows(screen)).toEqual(["Shortcut added: done", "Linked to your account: done", "Automation on: done"]);
+    expect(rows(screen)).toEqual(["Key copied: done", "Shortcut added: done", "Linked to your account: done", "Automation on: done"]);
     expect(buttons(screen)).toEqual(["Done"]);
   });
 });

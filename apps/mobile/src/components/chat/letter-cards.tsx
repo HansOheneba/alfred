@@ -1,9 +1,10 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import type { SFSymbol } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/money/parts';
+import { SymbolView } from '@/components/symbol';
 import type { Chat } from '@/lib/chat-store';
 import type { Extras } from '@/lib/message-view';
 import type { ChatMessage, TeamAnnouncement, UpdateIcon } from '@/lib/thread';
@@ -82,7 +83,7 @@ export function AnnouncementCard({ message: { id, text }, note, chat, locked }: 
 }
 
 const styles = StyleSheet.create({
-  weekly: { alignSelf: 'stretch', maxWidth: 360, padding: 16, borderRadius: 24 },
+  weekly: { alignSelf: 'stretch', maxWidth: 360, padding: 16 },
   week: { fontSize: 13, lineHeight: 18 },
   weekTitle: { marginTop: 2, marginBottom: 8, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },

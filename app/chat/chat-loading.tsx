@@ -6,7 +6,6 @@ import { useChatDraft, useChatDraftFocus } from "@/app/chat/chat-draft";
 
 import "./chat.css";
 
-/** Reserve the same space as the conversation without inventing saved messages. */
 export function ChatHistorySkeleton() {
   return <div className="alfred-production-chat-historySkeleton" role="status" aria-busy="true" aria-label="Loading your conversation">
     <span className="sr-only">Loading your conversation…</span>
@@ -31,7 +30,6 @@ export function ChatContextSkeleton() {
   </div>;
 }
 
-/** A draft is safe before sign-in; sending waits for the owned conversation. */
 export function ChatLoadingState() {
   const [text, setText] = useChatDraft("", null);
   const draftFocus = useChatDraftFocus();

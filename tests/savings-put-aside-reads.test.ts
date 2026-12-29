@@ -19,7 +19,6 @@ const row = (id: number, date: string, amount: string, category: string): Transa
   updatedAt: `${date}T12:00:00.000Z`, sourceUpdateId: `t:${id}`,
 });
 const TODAY = new Date().toISOString().slice(0, 10);
-// Someone whose only payments this month are money put aside.
 const records = [row(1, TODAY, "500.00", "Savings"), row(2, TODAY, "200.00", "Investment"), row(3, TODAY, "10.00", "Food")];
 const putAsideOnly = records.slice(0, 2);
 
@@ -55,7 +54,6 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(async () => { await db.close(); });
 
-// Places the first pass missed: money put aside is money out, never spending.
 describe("money put aside on the reads the first pass missed", () => {
   it("a month with only money put aside still shows on the chat panel, on both reads", async () => {
     const { loadChatContext } = await import("@/lib/web/secondary-read-models");
@@ -68,7 +66,6 @@ describe("money put aside on the reads the first pass missed", () => {
   it("Activity 'Spending' filter (tx_type=expense), in-memory", () => {
     const rows = filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "all", sort: "date-desc" });
     expect(rows.map(item => item.category)).toEqual(["Food"]);
-    // Savings lives under Savings & investments, even when it is the category picked.
     expect(filterOverviewTransactions(toLedgerRows(records), { search: "", type: "expense", category: "Savings", sort: "date-desc" })).toEqual([]);
     expect(filterOverviewTransactions(toLedgerRows(records), { search: "", type: "aside", category: "Savings", sort: "date-desc" }).map(item => item.category)).toEqual(["Savings"]);
   });

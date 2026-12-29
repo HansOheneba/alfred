@@ -4,9 +4,7 @@ import { MemoryMessageLog } from "@/lib/accounts/messages";
 import { keepAskingText, nothingReply, postKeepAnswer, postNothingToLog } from "@/lib/reminders/checkin-chat";
 import type { TransactionRecord } from "@/lib/finance/types";
 
-// A synthetic person; nothing reaches a real account.
 const OWNER = "00000000-0000-4000-8000-0000000000c1";
-// Thursday 19 Nov 2026; the week starts Monday 16 Nov.
 const TODAY = "2026-11-19";
 
 const spend = (date: string, amount: string, category = "Eating out"): TransactionRecord => ({
@@ -37,7 +35,6 @@ describe("Alfred's reply to \"Nothing to log\"", () => {
 
   it("just answers someone with nothing logged", () => {
     expect(reply([])).toEqual({ text: "All right, nothing today." });
-    // Last month and money put aside don't count as spending this month.
     expect(reply([spend("2026-10-28", "80"), spend("2026-11-18", "500", "Savings")])).toEqual({ text: "All right, nothing today." });
   });
 });

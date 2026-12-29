@@ -3,7 +3,6 @@ import { Icon } from "@/app/onboarding/parts";
 import { CurrentMonth } from "./current-month";
 import "./home.css";
 
-/** Home while it loads, from the "Home · Loading" frames: the month and Add transaction stay put, the cards are grey blocks. */
 export function HomeSkeleton() {
   return (
     <LoadingWait label="Loading Home" className="alfred-home alfred-home-loading">

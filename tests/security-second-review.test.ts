@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
 
-/** A code as long as the ones Supabase sends. */
 const SAMPLE_CODE = "4819205736".slice(0, EMAIL_OTP_LENGTH);
 
 import { signInReturn } from "@/app/auth-form";
@@ -67,7 +66,7 @@ describe("asking for a sign-in code", () => {
     return response;
   };
   const accounts = (known: boolean, invited: boolean) =>
-    mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/auth\.users/.test(sql) ? (known ? [{ "?column?": 1 }] : []) : /invited_at is not null/.test(sql) ? (invited ? [{ "?column?": 1 }] : []) : []));
+    mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/auth\.users/.test(sql) ? (known ? [{ confirmed: true }] : []) : /invited_at is not null/.test(sql) ? (invited ? [{ "?column?": 1 }] : []) : []));
 
   it("for an email with no account and no invite, sends nothing and answers like a sent code", async () => {
     accounts(false, false);
@@ -177,8 +176,6 @@ describe("notes read from a screenshot", () => {
 });
 
 describe("server-only files", () => {
-  // These files hold the database password and keys. Command-line scripts share them,
-  // so they can't carry the "server-only" marker; this check keeps them out of the browser instead.
   const SECRET_FILES = ["lib/supabase/connection.ts", "lib/env.ts"];
 
   async function sourceFiles(dir: string): Promise<string[]> {
@@ -210,7 +207,6 @@ describe("server-only files", () => {
     while (queue.length) {
       const file = queue.pop()!;
       if (reached.has(file)) continue;
-      // A "use server" file reaches the browser only as a call to the server, never as code.
       if (/^\s*["']use server["']/.test(text.get(file) ?? "")) continue;
       reached.add(file);
       queue.push(...importsOf(file));

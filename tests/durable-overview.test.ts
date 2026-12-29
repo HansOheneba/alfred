@@ -52,6 +52,14 @@ describe("durable normalized Overview SQL",()=>{
   expect(bundle.data.rows).toEqual(full.slice(0,15));expect(bundle.data.total).toBe(full.length);
   expect(bundle.data.methods).toEqual([...new Set(all.map(paymentLabel))].sort());
  });
+ it("narrows to one day like the in-process filter",async()=>{
+  const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
+  const input={...query,preset:'all' as const,day:all[0].date};
+  const bundle=await read(input,0,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
+  const full=filterOverviewTransactions(all,input.filters,input);
+  expect(full.length).toBeGreaterThan(0);expect(full.length).toBeLessThan(all.length);
+  expect(bundle.data.rows).toEqual(full.slice(0,15));expect(bundle.data.total).toBe(full.length);
+ });
  it("finds a payment from its name and amount in any order, like the in-process filter",async()=>{
   const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
   const pick=all[0],words=pick.description.toLowerCase().split(/\s+/)[0];

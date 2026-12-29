@@ -13,7 +13,6 @@ import { query } from "@/lib/supabase/connection";
 
 type LetterOwner = { owner_id: string; timezone: string; currency: string; has_push: boolean };
 
-/** Everyone who has check-ins set up gets the letter, check-ins on or off. */
 const OWNERS_SQL = `
   select p.id::text as owner_id, p.timezone, p.currency,
          exists (select 1 from public.push_subscriptions s
@@ -21,7 +20,6 @@ const OWNERS_SQL = `
   from public.reminder_preferences r
   join public.profiles p on p.id = r.owner_id`;
 
-/** What the letter reports for the week ending this Sunday. */
 export async function weekFacts(settings: SupabaseSettings, owner: { ownerId: string; timezone: string; currency: string }, sunday: string): Promise<WeekFacts> {
   const monday = addDays(sunday, -6);
   const [logged, budgets, bills, days] = await Promise.all([
@@ -31,7 +29,6 @@ export async function weekFacts(settings: SupabaseSettings, owner: { ownerId: st
        where owner_id = $1::uuid and status = 'active' and (created_at at time zone $2)::date between $3::date and $4::date`,
       [owner.ownerId, owner.timezone, monday, sunday],
     ),
-    // Like budget alerts: each budget counts spending from the day it was made in its month.
     query<{ budgets: number; budgeted: string | null; spent: string | null }>(
       settings,
       `with b as (
@@ -72,7 +69,6 @@ export async function weekFacts(settings: SupabaseSettings, owner: { ownerId: st
   };
 }
 
-/** Puts the letter in the chat. Each message has its own id for the week, so posting twice never repeats it. */
 export async function postWeeklyLetter(log: MessageLog, ownerId: string, sunday: string, letter: WeeklyLetter): Promise<void> {
   const clientId = `weekly_${sunday.replace(/-/g, "")}`;
   await log.append({ ownerId, role: "assistant", channel: "web", body: letter.intro, clientId, intent: "weekly:letter", weekly: { card: letter.card } });
@@ -102,12 +98,6 @@ async function ladderPushedToday(settings: SupabaseSettings, ownerId: string, to
   return Boolean(rows[0]?.sent);
 }
 
-/**
- * Sunday from 7 PM local, until quiet hours: the week's letter in the chat and
- * one push. Safe to run every minute from more than one scheduler: the message
- * and the push are each claimed once per Sunday, and a failed one is freed for
- * the next run to try again.
- */
 export async function deliverWeeklyLetters(input: { settings: SupabaseSettings; now: Date; senders: CheckinSenders; log?: MessageLog; deadlineAt?: number }): Promise<{ sent: number }> {
   const { settings, now, senders } = input;
   const log = input.log ?? createSupabaseMessageLog(settings);

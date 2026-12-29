@@ -35,10 +35,12 @@ describe("the app's money rules match the server's", () => {
     expect(dayNet(rows)).toBe(serverDayNet(rows as ServerRow[]));
   });
 
-  it("colours each category as the web does", () => {
-    for (const category of [...EXPENSE_CATEGORIES, "Lunch at work", "Groceries", "Uber", "Electricity", "Airtime", "Barber", "Family", "Bank fees", "Something new"]) {
-      expect(categoryLook(category).tone).toBe(webLook(category).tone);
+  it("colours each category as the web does, except the ones the iPhone design recoloured", () => {
+    const recoloured = { Personal: "rent", Social: "invest", Emergencies: "invest", "Something new": "invest" };
+    for (const category of [...EXPENSE_CATEGORIES, "Lunch at work", "Groceries", "Uber", "Electricity", "Airtime", "Barber", "Family", "Bank fees"]) {
+      if (!(category in recoloured)) expect(categoryLook(category).tone).toBe(webLook(category).tone);
     }
+    for (const [category, tone] of Object.entries(recoloured)) expect(categoryLook(category).tone).toBe(tone);
     for (const category of INCOME_CATEGORIES) expect(categoryLook(category, "income").tone).toBe(webLook(category, "income").tone);
   });
 
@@ -134,7 +136,7 @@ describe("Activity", () => {
       row({ id: "e", date: "2026-12-01", minor: 300 }),
     ], "2026-12-10", "GHS");
     expect(days.map(({ name, shortDate, net, rows }) => [name, shortDate, net, rows.length])).toEqual([
-      ["Today", "Thu 10 Dec", "Total +GHS 75.00", 3], ["Yesterday", "Wed 9 Dec", "Total GHS 0.00", 1], ["Tue 1 Dec", null, "Total −GHS 3.00", 1],
+      ["Today", "Thu 10 Dec", "+GHS 75.00", 3], ["Yesterday", "Wed 9 Dec", "GHS 0.00", 1], ["Tue 1 Dec", null, "−GHS 3.00", 1],
     ]);
   });
 

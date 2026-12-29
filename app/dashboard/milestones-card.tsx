@@ -13,19 +13,16 @@ import "./milestones.css";
 const LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 export const BADGE_ICONS: Record<BadgeId, IconName> = { first_week: "calendar-check", checkins_7: "star", streak_4: "fire" };
 
-/** The day the stamp last played, so it fills in once, not every time Home opens. */
 const SEEN = "alfred:milestones:stamped";
 
 export type MilestonesHome = { progress: Milestones; loggedForYou: LoggedForYou[] };
 
-/** Milestones on Home: this week's three goal days, the streak and the badges. */
 export function MilestonesCard({ progress, loggedForYou }: MilestonesHome) {
   const [opening, setOpening] = useState(false);
   const card = useRef<HTMLElement>(null);
   const { week, today, daysThisWeek, goalReached, chip, badges } = progress;
   const todayDone = week.some((day) => day.date === today && day.done);
 
-  // Today's stamp fills in the first time Home opens after it's earned, then sits still.
   useEffect(() => {
     if (!todayDone) return;
     try {
@@ -78,7 +75,6 @@ export function MilestonesCard({ progress, loggedForYou }: MilestonesHome) {
   );
 }
 
-/** Today's stamp, tapped: tell Alfred, say there's nothing, or say today's automatic payments look right. */
 function TodaySheet({ loggedForYou, onClose }: { loggedForYou: LoggedForYou[]; onClose: () => void }) {
   const router = useRouter();
   const [sending, setSending] = useState(false);

@@ -8,11 +8,7 @@ import { Spinner } from "@/app/components/status";
 import { Button, inputClass, sendJson } from "@/app/components/ui";
 import type { LedgerBankItem } from "@/lib/web/ledger";
 import { accountsAreaOn } from "@/lib/web/accounts-area";
-
-// Mirrors OUT_CHOICES and IN_CHOICES in lib/bank/ingest.ts. That module uses
-// node:crypto, so it can't be imported into browser code.
-const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"];
-const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"];
+import { IN_CHOICES, OUT_CHOICES } from "@/lib/bank/reason-choices";
 
 type Body = { action: "category" | "transfer" | "skip"; category?: string };
 
@@ -63,12 +59,10 @@ function Item({ item, compact }: { item: LedgerBankItem; compact: boolean }) {
             {category}
           </button>
         ))}
-        {item.direction === "in" ? (
-          <button type="button" className={chip} disabled={busy !== null} onClick={() => void label("transfer", { action: "transfer" })}>
-            {busy === "transfer" ? <Spinner className="size-3" /> : null}
-            My own money
-          </button>
-        ) : null}
+        <button type="button" className={chip} disabled={busy !== null} onClick={() => void label("transfer", { action: "transfer" })}>
+          {busy === "transfer" ? <Spinner className="size-3" /> : null}
+          Between my accounts
+        </button>
       </div>
       {noteOpen ? (
         <label className="mt-2.5 block">
@@ -107,7 +101,6 @@ function Item({ item, compact }: { item: LedgerBankItem; compact: boolean }) {
   );
 }
 
-/** Payments read from bank messages that Alfred couldn't place yet. Renders nothing when empty. */
 export function NeedsLabel({ items, compact = false, limit, totalCount = items.length }: { items: LedgerBankItem[]; compact?: boolean; limit?: number; totalCount?: number }) {
   if (items.length === 0) return null;
   const shown = limit ? items.slice(0, limit) : items;

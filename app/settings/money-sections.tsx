@@ -14,7 +14,6 @@ import type { SettingsBudgets, SettingsGoals } from "@/lib/web/secondary-read-mo
 
 type Pending = { title: string; body: ReactNode; confirmLabel: string; danger?: boolean; run: () => Promise<unknown> };
 
-/** Shared confirm-then-save flow: every budget and goal change is restated before it is sent. */
 function useConfirmedChange() {
   const router = useRouter();
   const [pending, setPending] = useState<Pending | null>(null);
@@ -86,7 +85,6 @@ function Progress({ value, over = false }: { value: number; over?: boolean }) {
   );
 }
 
-// ---------- Budgets ----------
 
 type BudgetDraft = { category: string; amount: string; period: string; existing?: LedgerBudget };
 
@@ -285,7 +283,6 @@ export function BudgetsSection({ ledger }: { ledger: SettingsBudgets }) {
   );
 }
 
-// ---------- Savings goals ----------
 
 type GoalDraft = { name: string; targetAmount: string; currentAmount: string; targetDate: string; completed: boolean; existing?: LedgerGoal };
 

@@ -1,7 +1,3 @@
-/**
- * Alfred's colours, copied from the web app's tokens in app/theme.css.
- * Light is the default; dark follows the phone's setting.
- */
 export const Colors = {
   light: {
     bg: '#ffffff',
@@ -25,6 +21,20 @@ export const Colors = {
     transfer: '#2b5fb8',
     danger: '#c8231a',
     dangerSoft: '#fdecea',
+    onDanger: '#ffffff',
+    behindSheet: '#c9c7d0',
+    sheet: '#ffffff',
+    sheetLine: '#e8e4ee',
+    segmentOn: '#ffffff',
+    navSelected: 'rgba(105, 65, 198, 0.10)',
+    scrim: 'rgba(0, 0, 0, 0.42)',
+    glass: 'rgba(255, 255, 255, 0.92)',
+    glassRim: 'rgba(28, 23, 51, 0.14)',
+    pageClear: 'rgba(255, 255, 255, 0)',
+    heroTop: '#6941c6',
+    heroBottom: '#4b2a9e',
+    heroInk: '#ffffff',
+    heroMuted: '#d9ccff',
   },
   dark: {
     bg: '#000000',
@@ -46,6 +56,20 @@ export const Colors = {
     transfer: '#8ab4f8',
     danger: '#ff8a80',
     dangerSoft: '#3a1c1a',
+    onDanger: '#1d1c27',
+    behindSheet: '#0b0b0c',
+    sheet: '#1c1c1e',
+    sheetLine: '#48484a',
+    segmentOn: '#636366',
+    navSelected: 'rgba(255, 255, 255, 0.13)',
+    scrim: 'rgba(0, 0, 0, 0.55)',
+    glass: 'rgba(38, 38, 40, 0.94)',
+    glassRim: 'rgba(255, 255, 255, 0.16)',
+    pageClear: 'rgba(0, 0, 0, 0)',
+    heroTop: '#55409e',
+    heroBottom: '#3d2a7a',
+    heroInk: '#ffffff',
+    heroMuted: '#d9ccff',
   },
 } as const;
 
@@ -69,14 +93,14 @@ export const Tones = {
     other: { fg: '#6e6878', bg: '#f1f0f4' },
   },
   dark: {
-    groceries: { fg: '#f2a066', bg: '#2e1f12' },
-    transport: { fg: '#86b2f2', bg: '#132136' },
-    eating: { fg: '#f08db0', bg: '#33171f' },
-    rent: { fg: '#9ea6f2', bg: '#1c1e36' },
-    utilities: { fg: '#e8c25a', bg: '#2e2610' },
-    data: { fg: '#6fd3cf', bg: '#10292a' },
-    income: { fg: '#8fd1a8', bg: '#14261b' },
-    invest: { fg: '#b3a3ec', bg: '#221d33' },
-    other: { fg: '#a9a3b3', bg: '#2c2c2e' },
+    groceries: { fg: '#f2a066', bg: '#3d2a19' },
+    transport: { fg: '#86b2f2', bg: '#1b2d49' },
+    eating: { fg: '#f08db0', bg: '#42202a' },
+    rent: { fg: '#9ea6f2', bg: '#272a4a' },
+    utilities: { fg: '#e8c25a', bg: '#3d3317' },
+    data: { fg: '#6fd3cf', bg: '#173739' },
+    income: { fg: '#8fd1a8', bg: '#1c3525' },
+    invest: { fg: '#b3a3ec', bg: '#2e2745' },
+    other: { fg: '#a9a3b3', bg: '#3a3a3c' },
   },
 } as const;

@@ -12,8 +12,6 @@ export type RecoveryStatus = {
 };
 type RecoveryEnvironment = Record<string,string|undefined>;
 type RecoveryConfiguration = {configured:boolean;fingerprint:string|null;interval:number|null};
-/** Registration metadata is an operator assertion, not proof that a scheduler
- * exists. A recent completed authenticated call is additionally required. */
 export function recoveryConfiguration(env:RecoveryEnvironment=process.env):RecoveryConfiguration {
   const id=env.ALFRED_NOTIFICATION_RECOVERY_SCHEDULE_ID?.trim()??"";
   const secret=env.ALFRED_NOTIFICATION_CRON_SECRET?.trim()??"";
@@ -40,8 +38,6 @@ export async function loadRecoveryStatus(settings:SupabaseSettings,options:{now?
     return {...base,lastCompletedAt,ready:true,reason:"ready"};
   }catch{return {...base,reason:"schema-unavailable"};}
 }
-/** Only the authenticated dispatcher route calls these; neither a settings read
- * nor an ingestion request can manufacture a successful recovery heartbeat. */
 export async function recordRecoveryCompletion(settings:SupabaseSettings,now=new Date(),execute:Execute=query):Promise<void> {
   const configuration=recoveryConfiguration();if(!configuration.configured)throw new Error("Scheduled recovery is not configured.");
   await execute(settings,`insert into public.notification_recovery_health(id,configuration_fingerprint,last_completed_at,last_failed_at)

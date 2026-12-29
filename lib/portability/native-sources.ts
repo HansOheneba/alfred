@@ -4,7 +4,6 @@ import type {ImportArchive} from "./model";
 import type {NativeRestoreSource,NativeRestoreInput} from "./native-restoration";
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==="object"&&!Array.isArray(value);
 export type NativeAccountReference={id:string;namespace:string;sourceId:string};
-/** Only documented retained-archive locations are traversed. Nested cash cores are never imported. */
 export function collectNativeRestoreSources(archive:ImportArchive):NativeRestoreSource[] {
  const queue:{manifest:Record<string,unknown>;datasets:Record<string,unknown>;depth:number;outer:boolean}[]=[{manifest:archive.manifest as unknown as Record<string,unknown>,datasets:archive.datasets,depth:0,outer:true}];
  const candidates:{source:NativeRestoreSource;at:number;outer:boolean}[]=[];let visited=0,limited=false;
@@ -32,8 +31,6 @@ export function collectNativeRestoreSources(archive:ImportArchive):NativeRestore
    const source=entry.datasets[key];if(object(source)&&Array.isArray(source.retainedArchives))source.retainedArchives.forEach(enqueue);
   }
  }
- // A native snapshot is complete for its namespace. Older snapshots must not resurrect deleted
- // native records. An outer Alfred snapshot is authoritative for all of its current table domains.
  candidates.sort((a,b)=>Number(b.outer)-Number(a.outer)||b.at-a.at);
  const outer=candidates.find(item=>item.outer);const claimed=new Set<string>();const result:NativeRestoreSource[]=[];
  for(const item of candidates) {

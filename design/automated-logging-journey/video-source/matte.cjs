@@ -1,4 +1,3 @@
-// matte.cjs <black.png> <white.png> <outdir>: recover true alpha from black- and white-backed renders, then crop the strip.
 const { PNG } = require('pngjs'); const fs = require('fs');
 const [,, kf, wf, outdir] = process.argv;
 const K = PNG.sync.read(fs.readFileSync(kf)), W = PNG.sync.read(fs.readFileSync(wf));

@@ -5,25 +5,16 @@ import { AROUND_MINUTES, codeMoney, ladderFor, likelySpends, quietDays, usualSpe
 import { fitMinute } from "@/lib/reminders/slot-range";
 import { query } from "@/lib/supabase/connection";
 
-/**
- * Local days they did something: logged anything, wrote to Alfred, or answered
- * a check-in (including "Nothing today"). $1 owner, $2 timezone.
- */
 const ACTIVE_DAYS = `
   select (created_at at time zone $2)::date as day from public.transactions where owner_id = $1::uuid and status = 'active'
   union select local_date from public.checkin_nothing_logged where owner_id = $1::uuid
   union select (created_at at time zone $2)::date from public.messages where owner_id = $1::uuid and role = 'user'`;
 
-/** "Days checked in": every day they did something, not a streak. */
 export async function daysCheckedIn(settings: SupabaseSettings, ownerId: string, timezone: string): Promise<number> {
   const rows = await query<{ days: number }>(settings, `select count(*)::int as days from (${ACTIVE_DAYS}) active`, [ownerId, timezone]);
   return Number(rows[0]?.days ?? 0);
 }
 
-/**
- * Their last active local day. "Keep checking in" counts, and so does the day
- * the account was made, so someone new isn't treated as long gone.
- */
 export async function lastActiveDay(settings: SupabaseSettings, ownerId: string, timezone: string): Promise<string> {
   const rows = await query<{ day: string }>(
     settings,
@@ -37,7 +28,6 @@ export async function lastActiveDay(settings: SupabaseSettings, ownerId: string,
   return rows[0]?.day ?? "1970-01-01";
 }
 
-/** Their biggest spend on one day, never Savings or Investment. */
 export async function spendOn(settings: SupabaseSettings, ownerId: string, date: string): Promise<UsualSpend | null> {
   const rows = await query<{ description: string; amount: string; currency: string }>(
     settings,
@@ -51,15 +41,12 @@ export async function spendOn(settings: SupabaseSettings, ownerId: string, date:
   return row ? { description: row.description.trim(), minor: toMinor(row.amount), currency: row.currency } : null;
 }
 
-/** Where they are on the ladder today. */
 export async function ladderToday(settings: SupabaseSettings, ownerId: string, timezone: string, today: string): Promise<{ ladder: Ladder; days: number }> {
   const days = quietDays(today, await lastActiveDay(settings, ownerId, timezone));
-  // Day 4 is a plain check-in when day 3 had no spend to bring up and gave the tip already.
   const usualOnDay3 = days === 4 ? (await spendOn(settings, ownerId, usualSpendDate(addDays(today, -1)))) !== null : true;
   return { ladder: ladderFor(days, usualOnDay3), days };
 }
 
-/** "Usually around now": their own spends logged near this check-in's time. */
 export async function likelySpendsFor(settings: SupabaseSettings, input: { ownerId: string; timezone: string; currency: string; slotMinute: number; today: string }): Promise<LikelySpend[]> {
   const rows = await query<{ description: string; amount: string; currency: string; category: string; type: string; minute: number; day: string }>(
     settings,
@@ -80,7 +67,6 @@ export async function likelySpendsFor(settings: SupabaseSettings, input: { owner
   );
 }
 
-/** Today's spending in their own currency, or null when there's none yet. */
 export async function spentToday(settings: SupabaseSettings, ownerId: string, currency: string, today: string): Promise<string | null> {
   const rows = await query<{ total: string | null }>(
     settings,
@@ -123,7 +109,6 @@ export async function saveCheckinPlan(settings: SupabaseSettings, ownerId: strin
   );
 }
 
-/** "Keep checking in": they're back, so the ladder starts over and check-ins come as usual. */
 export async function resumeCheckins(settings: SupabaseSettings, ownerId: string, now: Date): Promise<void> {
   await query(settings, "update public.reminder_preferences set checkins_resumed_at = $2::timestamptz, updated_at = now() where owner_id = $1::uuid", [ownerId, now.toISOString()]);
 }

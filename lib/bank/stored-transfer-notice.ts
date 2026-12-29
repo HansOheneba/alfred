@@ -33,8 +33,6 @@ function bankMessage(row: JsonRow): BankMessage {
   };
 }
 
-/** Match the ordinary finance adapter exactly: the principal participates in
- * the bank source fingerprint, including its row number and canonical money. */
 function transaction(row: JsonRow): TransactionRecord {
   const raw = text(row.amount), negative = raw.trim().startsWith("-");
   const amount = canonicalizeAmount(negative ? raw.trim().slice(1) : raw);
@@ -48,9 +46,6 @@ function transaction(row: JsonRow): TransactionRecord {
   };
 }
 
-/** One statement gives the stored link and its exact current sources a coherent
- * database snapshot. No audit, unrelated movement, import archive, account-rule
- * or provider inference is fetched. Invalid/missing evidence returns no claim. */
 export async function loadStoredOwnTransferNotice(
   settings: SupabaseSettings, ownerId: string, bankId: string,
   options: { execute?: typeof query } = {},

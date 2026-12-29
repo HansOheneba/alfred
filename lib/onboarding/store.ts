@@ -19,11 +19,6 @@ export async function loadOnboardingStatus(settings: SupabaseSettings, ownerId: 
     : { onboarded: false, currency: "GHS" };
 }
 
-/**
- * Saves onboarding in one statement: the profile answers, which check-ins come
- * and when, and the categories they picked to keep track of, with no
- * limit. Budgets they already have are left as they are.
- */
 export async function saveOnboarding(input: {
   settings: SupabaseSettings;
   ownerId: string;
@@ -39,7 +34,6 @@ export async function saveOnboarding(input: {
   if (!status[0]) throw new Error("Your profile is not ready yet.");
   let currency = status[0].currency;
   if (answers.currency && answers.currency !== currency) {
-    // Anything already saved moves to the new currency, as a switch in Settings does.
     const conversion = await convertSavedMoney(input.settings, ownerId, answers.currency);
     if (!conversion.ok) throw new Error(conversion.text);
     currency = answers.currency;
@@ -53,7 +47,6 @@ export async function saveOnboarding(input: {
     return parsed;
   };
   const { morning, afternoon, evening } = answers.checkIns;
-  // Check-ins come once a day or three times; any other mix is once a day.
   const on = flagsFor(frequencyOf({ morning: morning.enabled, commute: afternoon.enabled, evening: evening.enabled }));
 
   await query(

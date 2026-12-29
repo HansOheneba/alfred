@@ -18,6 +18,8 @@ vi.mock("@/lib/security/db-rate-limit", () => ({
   },
 }));
 
+import { after } from "next/server";
+
 import { POST } from "@/app/api/ingest/sms/route";
 
 const KEY = { authorization: "Bearer alf_test" };
@@ -55,6 +57,21 @@ describe("SMS ingest", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const response = await send("   ");
     expect(response.status).toBe(401);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it("notes a turned-away key against the phone that sent it, so the app can say it tried with an old key", async () => {
+    mocks.ownerForToken.mockResolvedValue(null);
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send(JSON.stringify({ text: PAYMENT }), { "x-alfred-account": "0123456789abcdef", "x-alfred-shortcut": "2" });
+    expect(response.status).toBe(401);
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_rejected_at = now()"), ["0123456789abcdef", "old_key"]);
+  });
+
+  it("notes nothing for an account header that isn't one Alfred hands out", async () => {
+    mocks.ownerForToken.mockResolvedValue(null);
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send(JSON.stringify({ text: PAYMENT }), { "x-alfred-account": "owner-1' or 1=1" });
     expect(mocks.query).not.toHaveBeenCalled();
   });
 
@@ -98,6 +115,38 @@ describe("SMS ingest", () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ ok: false, error: "dropped", reason });
     expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a payment text", PAYMENT, true],
+    ["a text that isn't a payment", "I still owe you the GHS 50 balance", false],
+  ])("notes when %s came through the automation, so setup can say Got it", async (_label, text, kept) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send(JSON.stringify({ text }));
+    for (const [task] of vi.mocked(after).mock.calls) await (task as () => Promise<unknown>)();
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at = now()"), ["owner-1", kept]);
+  });
+
+  it.each(["credential", "not_payment"])("counts a text the phone kept to itself (%s) as the automation working, with nothing stored", async (reason) => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const response = await send("", { "x-alfred-skipped": reason });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, outcome: "skipped" });
+    expect(mocks.query).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at = now(), last_text_kept = false"), ["owner-1"]);
+    expect(mocks.query).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_empty_at"), expect.anything());
+    expect(mocks.ingestBankMessages).not.toHaveBeenCalled();
+  });
+
+  it("treats an unknown skipped reason as an empty run", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    expect((await send("", { "x-alfred-skipped": "anything" })).status).toBe(400);
+  });
+
+  it("doesn't count an empty run as a text", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    await send("");
+    for (const [task] of vi.mocked(after).mock.calls) await (task as () => Promise<unknown>)();
+    expect(mocks.query).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("last_text_at"), expect.anything());
   });
 
   it("masks a long number the Shortcut left in before anything is stored", async () => {

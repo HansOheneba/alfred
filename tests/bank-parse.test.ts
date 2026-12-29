@@ -125,7 +125,6 @@ describe("bank message parser", () => {
   });
 
   describe("Absa", () => {
-    // Real Absa Ghana wordings, with the names and numbers changed.
     const HOLD =
       "Transaction of GHS 33.00 earmarked on your account ending 4821 as of 11 Oct 2026 17:37 at Spotify_P47E4EAB37_STOCKHOLM_SE. Available balance is GHS 2048.22.";
     const FOREIGN_HOLD =

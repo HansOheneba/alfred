@@ -67,28 +67,22 @@ const changesSchema = z
     message: "At least one change is required.",
   });
 
-/** What some of the payments waiting for a label were, by their number in the list Alfred was shown. */
 export const labelAnswerSchema = z.object({
   items: z.array(z.number().int().min(1).max(60)).min(1).max(60),
   action: z.enum(["category", "chip_in", "refund", "pass_through", "own_transfer", "lent", "repaid", "borrowed", "paid_back", "investment", "skip"]),
   category: z.string().max(40).nullable().optional(),
   description: z.string().max(200).nullable().optional(),
   person: z.string().max(120).nullable().optional(),
-  /** For an investment: which one, by name, like "Risevest" or "T-bill". */
   investment: z.string().max(80).nullable().optional(),
-  /** The month (YYYY-MM) a payment counts in when it's for another month, like next month's rent. */
   for_month: z.string().regex(/^\d{4}-\d{2}$/).nullable().optional(),
-  /** Fee already included inside the recorded amount, to split out into a separate Fees entry. */
   included_fee: amountSchema.nullable().optional(),
 });
 
 export type LabelAnswer = z.infer<typeof labelAnswerSchema>;
 
 
-/** One lookup: which records, and what narrows them. Every lookup is scoped to the person asking. */
 export const lookupQuerySchema = z.object({
   tool: z.enum(["transactions", "bank_payments", "loans", "notes"]),
-  /** Words to match, like a shop, a person or "claude". */
   text: z.string().max(80).nullable().optional(),
   category: z.string().max(40).nullable().optional(),
   type: z.enum(["income", "expense"]).nullable().optional(),
@@ -110,7 +104,6 @@ export const financeActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("get_transaction_history"),
     ...rangeFields,
-    /** spending for money out only ("my last 5 spends"), income for money in only; null for both. */
     kind: z.enum(["spending", "income"]).nullable().optional(),
     limit: z.number().int().min(1).max(LIMITS.maxHistory).nullable().optional(),
   }),
@@ -124,7 +117,6 @@ export const financeActionSchema = z.discriminatedUnion("type", [
     ...rangeFields,
   }),
   z.object({
-    /** Draw a chart; the server works out every number from the books. */
     type: z.literal("show_chart"),
     measure: z.enum(["spending", "income", "net"]).nullable().optional(),
     by: z.enum(["category", "merchant", "day", "week", "month"]),
@@ -246,58 +238,47 @@ export const financeActionSchema = z.discriminatedUnion("type", [
     answers: z.array(labelAnswerSchema).min(1).max(20),
   }),
   z.object({
-    /** Show the next payment waiting for a label, e.g. when told "ask" or "go on". */
     type: z.literal("ask_next"),
-    /** Move past the group Alfred is asking about without filing it. */
     skip: z.boolean().nullable().optional(),
   }),
   z.object({
-    /** Walk them through setting up automated logging, here in Chat; the server writes the reply. */
     type: z.literal("set_up_texts"),
   }),
   z.object({
-    /** Answer for a group of imported or held payments from the Needs attention list, by its number. */
     type: z.literal("file_movements"),
     group: z.number().int().min(1).max(8),
     outcome: z.enum(["category", "own_money", "not_charged", "duplicate"]),
     category: z.string().min(1).max(40).nullable().optional(),
   }),
   z.object({
-    /** Settle the confirmation Alfred has open, from a reply like "yes go ahead" or "no leave it". */
     type: z.literal("answer_confirmation"),
     decision: z.enum(["confirm", "cancel"]),
   }),
   z.object({
-    /** Look records up before answering; the results come back and the model answers on the next round. */
     type: z.literal("look_up"),
     queries: z.array(lookupQuerySchema).min(1).max(3),
   }),
   z.object({
     type: z.literal("clarify"),
     question: z.string().min(1).max(500),
-    /** When the question asks whether to do something specific, exactly what Alfred would do on a yes. */
     offer: z.array(z.record(z.string(), z.unknown())).max(3).nullable().optional(),
   }),
   z.object({
     type: z.literal("chat"),
     message: z.string().min(1).max(500),
-    /** money for feelings, plans, or advice about money; other for anything else. */
     topic: z.enum(["money", "other"]).nullable().optional(),
   }),
 ]);
 
 export type FinanceAction = z.infer<typeof financeActionSchema>;
 
-/** Two or three separate things asked in one message, done in order. */
 export const severalActionsSchema = z.object({
   type: z.literal("several"),
   actions: z.array(financeActionSchema).min(2).max(3),
 });
 
-/** What the model makes of one message: one action, or a few in order. */
 export type InterpretedAction = FinanceAction | z.infer<typeof severalActionsSchema>;
 
-/** The actions in a turn, in the order to do them. */
 export function actionsOf(action: InterpretedAction): FinanceAction[] {
   return action.type === "several" ? action.actions : [action];
 }
@@ -315,7 +296,6 @@ export const strictDraftSchema = z.object({
 
 const optionalText = (max: number) => z.string().max(max).nullable().optional();
 
-/** A label Alfred proposed for a captured payment, saved only after the person confirms it. */
 export const proposedLabelSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("category"), category: z.string().min(1).max(40), description: optionalText(200) }),
   z.object({ kind: z.literal("transfer") }),
@@ -329,13 +309,11 @@ export const proposedLabelSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("chip_in"), category: z.string().min(1).max(40), description: optionalText(200), person: optionalText(120) }),
 ]);
 
-/** Actions a question may offer: ones that write, with their own checks, never another question. */
 export const OFFERABLE = new Set<FinanceAction["type"]>([
   "create_transaction", "record_loan", "set_budget", "create_category", "delete_budget", "create_savings_goal", "update_savings_goal",
   "correct_transaction", "remember_about_me", "remember_person",
 ]);
 
-/** The actions a clarifying question offered, valid and safe to do on a yes, or none. */
 export function offeredActions(offer: unknown[] | null | undefined): FinanceAction[] {
   if (!offer?.length) return [];
   const parsed = offer.map((item) => financeActionSchema.safeParse(item));
@@ -347,9 +325,7 @@ const logCardSchema = z.object({
   type: z.literal("create_transaction"),
   originUpdateId: z.string().regex(/^\d+$/),
   transactions: z.array(strictDraftSchema).min(1).max(LIMITS.maxTransactionsPerMessage),
-  /** The payment the card asks "Bar → Social?" about: the one its answer files, and remembers. */
   asked: z.number().int().min(0).max(LIMITS.maxTransactionsPerMessage - 1).optional(),
-  /** The card asks "5 Dec hasn't come yet. Is this from last year?"; a no saves nothing. */
   ahead: z.literal(true).optional(),
 });
 
@@ -380,11 +356,8 @@ export const pendingPayloadSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("before_log"),
     originUpdateId: z.string().regex(/^\d+$/),
-    /** The log card still open when a new log came: Save it saves this, Drop it saves nothing. */
     open: logCardSchema,
-    /** The new log, shown on its own card once they've answered about the open one. */
     next: logCardSchema,
-    /** The new log's card, word for word. */
     nextText: z.string().min(1).max(4000),
   }),
   z.object({
@@ -497,7 +470,6 @@ function normalizeChanges(value: unknown): unknown {
 
 const CHANGE_FIELDS = ["amount", "category", "description", "date", "transaction_type"] as const;
 
-/** Models sometimes send correction fields at the top level instead of inside changes. */
 function liftChanges(next: Record<string, unknown>): void {
   if (next.type !== "correct_transaction" || asRecord(next.changes)) return;
   const changes: Record<string, unknown> = {};

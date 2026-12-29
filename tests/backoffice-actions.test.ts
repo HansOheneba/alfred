@@ -64,7 +64,6 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     await addPerson(db, PYRO, "pyro@example.com", "Pyro");
     await addPerson(db, HANS, "hans@example.com", "Hans");
     await db.query("insert into public.team_members (profile_id) values ($1), ($2)", [PYRO, HANS]);
-    // Staging has its own people; the live team members have no rows there.
     stagingDb = await migratedDatabase();
   }, 120_000);
   afterAll(async () => { await db?.close(); await stagingDb?.close(); });
@@ -91,7 +90,6 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     await stagingDb.query("insert into public.waitlist (email) values ('tester@example.com')");
     expect(await letInByEmail("staging", "tester@example.com")).toEqual({ ok: true, value: { email: "tester@example.com", emailed: true } });
 
-    // Every change went to staging; only the log line went to live.
     for (const [settings, sql] of mocks.query.mock.calls as [{ projectRef: string }, string][]) {
       expect(settings.projectRef).toBe(sql === INSERT_TEAM_LOG ? ALFRED_SUPABASE_PROJECT_REF : ALFRED_STAGING_PROJECT_REF);
     }
@@ -162,7 +160,6 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect(await takeBack("live", "kofi@example.com")).toEqual({ ok: true, value: null });
     const states = Object.fromEntries((await waitlist()).map((entry) => [entry.email, entry.state]));
     expect(states).toEqual({ "kofi@example.com": "waiting", "esi@example.com": "joined" });
-    // Lines written in the same instant have no order between them, so find it by kind.
     const last = (await log()).map(logEntry).find((entry) => entry?.kind === "took_back")!;
     expect(last).toMatchObject({ kind: "took_back", actorName: "Hans" });
     expect(sentence(last)).toBe("took back the invite for kofi@example.com");
@@ -286,7 +283,6 @@ describe.skipIf(!hasPglite)("team actions on an ephemeral PostgreSQL", () => {
     expect(await invite("live", "new@example.com")).toEqual({ ok: true, value: { email: "new@example.com", emailed: true } });
     expect(await invite("live", "new@example.com")).toMatchObject({ ok: false, reason: "refused" });
     expect(await invite("live", "kofi@example.com")).toMatchObject({ ok: true });
-    // new@ never joined the waitlist, so is invited to try Alfred; kofi@ joined it, so is told they're off it.
     expect(sentEmails().map((email) => [email.to[0], email.subject])).toEqual([["new@example.com", TEAM_INVITE_EMAIL_SUBJECT], ["kofi@example.com", INVITE_EMAIL_SUBJECT]]);
     expect(sentEmails()[0]!.text).not.toContain("waitlist");
     expect((await waitlist()).filter((entry) => entry.state === "invited").map((entry) => entry.email).sort()).toEqual(["kofi@example.com", "new@example.com"]);

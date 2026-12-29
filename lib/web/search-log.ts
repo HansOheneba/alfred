@@ -11,7 +11,6 @@ import { fail, type Owner } from "@/lib/web/api";
 
 export const searchLogBody = z.union([
   z.object({ text: z.string().trim().min(1).max(60), preview: z.literal(true) }),
-  /** Made once per tap, so a retried request saves the payment once. */
   z.object({ text: z.string().trim().min(1).max(60), requestId: z.string().uuid() }),
 ]);
 

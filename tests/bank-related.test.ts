@@ -7,7 +7,6 @@ import { MemoryBankStore } from "@/lib/bank/store";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { profile } from "./helpers";
 
-// Absa Ghana wordings, with the names and numbers changed.
 const DEBIT = (amount: string, balance: string, time = "18:33") =>
   `GHS ${amount} has been debited to your account ending 4821 as of 11 Oct 2026 ${time}. Your available balance is ${balance} Credit transactions may not yet have cleared`;
 const TRANSFER =
@@ -45,8 +44,8 @@ describe("texts about the same payment", () => {
 
     const waiting = await bank.listMessages("42", "needs_label");
     expect(waiting.map((item) => [item.amount, item.counterparty])).toEqual([["100.00", "KOFI MENSAH ADDO"]]);
-    const rows = await ledger.listTransactions("42");
-    expect(rows.map((item) => [item.category, item.amount, item.description, item.paymentMethod])).toEqual([["Fees", "1.00", "Absa fee", "Absa"]]);
+    const rows = (await ledger.listTransactions("42")).filter((item) => item.status === "active");
+    expect(rows.map((item) => [item.category, item.amount, item.description, item.paymentMethod])).toEqual([["Fees", "1.00", "Absa fee", "Absa"], ["Money out", "100.00", "Payment to Kofi Mensah Addo", "Absa"]]);
   });
 
   it("matches the bare debit to a transfer that arrived first, and names the fee", async () => {
@@ -56,10 +55,9 @@ describe("texts about the same payment", () => {
     await send(DEBIT("1.00", "1,946.22"));
 
     expect(debit.outcomes[0].outcome).toBe("matched");
-    expect(summarize(debit.outcomes, "GHS")).toEqual([]);
+    expect(summarize(debit.outcomes, "GHS")).toEqual(["GH₵100.00 matches something you already logged, so I've linked it."]);
     expect((await bank.listMessages("42", "needs_label")).map((item) => item.counterparty)).toEqual(["KOFI MENSAH ADDO"]);
-    expect((await ledger.listTransactions("42")).map((item) => item.description)).toEqual(["Absa fee · Kofi Mensah Addo"]);
-    // The bare debit still reports the account's balance.
+    expect((await ledger.listTransactions("42")).map((item) => item.description)).toEqual(["Payment to Kofi Mensah Addo", "Absa fee · Kofi Mensah Addo"]);
     expect(await bank.latestBalances("42")).toEqual([{ source: "absa", balance: "1946.22", at: "2026-10-11T18:33:00.000Z" }]);
   });
 
@@ -68,7 +66,7 @@ describe("texts about the same payment", () => {
     const early = await send(DEBIT("1.00", "1,946.22"));
     expect(early.outcomes[0].outcome).toBe("needs_label");
     await send(TRANSFER);
-    expect((await ledger.listTransactions("42")).map((item) => [item.category, item.amount])).toEqual([["Fees", "1.00"]]);
+    expect((await ledger.listTransactions("42")).map((item) => [item.category, item.amount])).toEqual([["Fees", "1.00"], ["Money out", "100.00"]]);
   });
 
   it("links a named text to its bare twin when that was already filed", async () => {
@@ -108,7 +106,6 @@ describe("card payments on hold", () => {
     const answered = await applyLabel(deps, owner, message.id, { kind: "skip" });
     expect(answered).toMatchObject({ ok: true, text: "Got it: GH₵33.00 was the Spotify payment going through, so it's only counted once." });
     expect((await ledger.listTransactions("42")).filter((item) => item.status === "active")).toHaveLength(1);
-    // Once matched, the hold isn't offered for the next debit.
     const next = await send("GHS 33.00 has been debited to your account ending 4821 as of 14 Oct 2026 09:10. Your available balance is 1,982.22");
     expect(next.outcomes[0].message.kind).toBe("payment");
 
@@ -155,7 +152,7 @@ describe("money into investments", () => {
     expect((await ledger.listTransactions("42")).filter((row) => row.status === "active").map((row) => [row.amount, row.category])).toEqual([["1130.00", "Investment"], ["565.00", "Investment"]]);
   });
 
-  it("names the payment after the investment they said, and undo takes it back off", async () => {
+  it("names the payment after the investment they said, and undo leaves it logged with no category again", async () => {
     const { deps, owner, ledger, bank, send } = setup();
     const first = await send(RISEVEST);
     const answered = await applyLabel(deps, owner, first.outcomes[0].message.id, { kind: "invest", investment: "Risevest" });
@@ -163,7 +160,7 @@ describe("money into investments", () => {
     expect((await ledger.listTransactions("42"))[0]).toMatchObject({ category: "Investment", description: "Risevest" });
 
     await undoLabels(deps, owner, answered.changes);
-    expect((await ledger.listTransactions("42")).filter((row) => row.status === "active")).toEqual([]);
+    expect(await ledger.listTransactions("42")).toEqual([expect.objectContaining({ status: "active", category: "Money out", amount: "1130.00", description: "Payment to Risevest Technologies" })]);
     expect((await bank.getMessage("42", first.outcomes[0].message.id))?.status).toBe("needs_label");
     expect(await bank.getRule("42", "risevest technologies")).toBeNull();
   });

@@ -16,7 +16,6 @@ const labelBody = z.object({
   includedFee: z.string().trim().max(20).optional(),
 });
 
-/** Labels a held bank payment from the website, the same way a Telegram button does. */
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();

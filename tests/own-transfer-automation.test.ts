@@ -32,7 +32,6 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}'::jsonb,created_at timestamptz default now());");
   for (const name of readdirSync("supabase/migrations").filter((name) => name.endsWith(".sql")).sort()) await db.exec(readFileSync("supabase/migrations/" + name, "utf8"));
-  // Isolated one-session PostgreSQL rehearsal, not a claim of simultaneous-session lock scheduling.
   transport.connect.mockImplementation(async () => {
     const previous = available; let release!: () => void;
     available = new Promise<void>((resolve) => { release = resolve; }); await previous;
@@ -40,8 +39,6 @@ beforeAll(async () => {
       statementTrace.push(text);
       if (injectedFailure === "provider-edit" && text === "savepoint alfred_automatic_transfer_pair") {
         injectedFailure = null;
-        // Model a committed owner edit after discovery and before pair locking.
-        // It precedes the savepoint, so deferring this optional pair must retain it.
         await db.query("update accounting_states set revision=revision+1,state=jsonb_set(jsonb_set(state,'{revision}',to_jsonb(revision+1)),'{accounts,0,provider}',to_jsonb('Fictional other bank'::text)) where owner_id=$1", [OWNER]);
       }
       if (injectedFailure === "connection" && text.includes("select public.alfred_write_accounting_state(")) throw Object.assign(new Error("Synthetic connection uncertainty"), { code: "08006" });
@@ -76,7 +73,6 @@ beforeEach(async () => {
 afterAll(async () => { await available; await db.close(); });
 const ingest = (text: string, owner = profile) => ingestBankMessages(settings, owner, text, { channel: "mac", sender: /Hubtel wallet/.test(text) ? "Hubtel" : "MobileMoney", receivedAt: NOW });
 async function saved(ownerId = OWNER): Promise<AccountingState> { return (await loadAccountingState(settings, ownerId)).state; }
-/** The newest full Undo copy, kept apart from the saved record. */
 async function latestUndoCopy(): Promise<AccountingState["audit"][number]["before"]> { return (await db.query<{ before: AccountingState["audit"][number]["before"] }>("select before from accounting_undo where owner_id=$1::uuid order by revision desc limit 1", [OWNER])).rows[0].before; }
 async function seedPending(text: string, at: string): Promise<string> {
   const item = parseBankText(text, { now: new Date(at), timeZone: "Africa/Accra", sender: /Hubtel wallet/.test(text) ? "Hubtel" : "MobileMoney" })[0];
@@ -84,8 +80,6 @@ async function seedPending(text: string, at: string): Promise<string> {
     values($1,$2,'mac',$3,$4,$5,'payment',$6,$7,'GHS',$8,$9,$10,'needs_label',$11,'rules') returning id`, [OWNER, item.source, item.externalId, item.fingerprint, item.direction, item.amount, item.fee, item.counterparty, item.balance, item.occurredAt, item.raw])).rows[0].id;
 }
 
-/** The original Money export contract has canonical account keys but a generic
- * provider. Exercise its real ZIP/JSON round trip and destination ID mapping. */
 async function installImportedMoneyAccounts(namespace = "money-site:synthetic-original", keys = ["hubtel-wallet", "mtn-momo"]) {
   const native = keys.map((account) => ({ account, label: account === "hubtel-wallet" ? "Holiday reserve" : "Everyday phone funds", cash: true, date: NOW.toISOString() }));
   const bytes = await createArchive({ sourceApp: "money-tracker", namespace, timezone: "Africa/Accra", currency: "GHS", exportedAt: NOW.toISOString(), coverage: [], datasets: {

@@ -145,7 +145,6 @@ describe("web chat refresh outcomes", () => {
     const interpret = vi.fn(async () => transaction);
     const context = deps(store, { interpret });
     const card = await handleProfileTurn(profile(), { text: "Spent 12 on fictional lunch", clientId: "synthetic-record-turn" }, context);
-    // The log is a card: nothing is written until Confirm.
     expect(card.actionId).toBe("synthetic-action-1");
     expect(card.ledgerChanged).toBe(false);
     expect(await store.listTransactions("42")).toHaveLength(0);
@@ -155,7 +154,6 @@ describe("web chat refresh outcomes", () => {
     expect(first.ledgerChanged).toBe(true); expect(replay.ledgerChanged).toBe(true);
     expect(first.messages?.find(row => row.role === "assistant")?.ledgerChanged).toBe(true);
     expect(await store.listTransactions("42")).toHaveLength(1);
-    // A short spend is read by rules, so the model isn't asked.
     expect(interpret).not.toHaveBeenCalled();
   });
 

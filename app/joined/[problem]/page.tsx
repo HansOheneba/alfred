@@ -8,7 +8,6 @@ export function generateStaticParams() {
   return Object.keys(PROBLEMS).map((problem) => ({ problem }));
 }
 
-/** What went wrong with a join the form posted itself. */
 export default async function JoinProblemPage({ params }: { params: Promise<{ problem: string }> }) {
   return <JoinAnswer problem={(await params).problem} />;
 }

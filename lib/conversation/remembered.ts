@@ -6,16 +6,8 @@ import type { LoanStore } from "@/lib/finance/loans";
 import { toMinor } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 
-/** How many earlier answers Alfred shows the model for one payment. */
 const SHOWN = 3;
 
-/**
- * How the person filed payments like this one before, in plain lines: the
- * same payee, or for a nameless card charge, the same card and a similar
- * amount. This is how Alfred learns from them without being told twice:
- * "same as last month" or a second Claude charge reads like the first.
- * Only this person's filed payments are read.
- */
 export async function rememberedAnswers(deps: { bank: BankStore; store: FinanceStore; loans?: LoanStore | null }, profile: UserProfile, current: BankMessage): Promise<string[]> {
   const owner = profile.profileId;
   const filed = (await deps.bank.listMessages(owner))
@@ -34,7 +26,6 @@ export async function rememberedAnswers(deps: { bank: BankStore; store: FinanceS
   });
 }
 
-/** 3 for the same named payee; for nameless charges, 2 for the same source, direction and a similar amount. */
 function likeness(left: BankMessage, right: BankMessage): number {
   if (left.direction !== right.direction) return 0;
   const named = payeeKey(left.counterparty);

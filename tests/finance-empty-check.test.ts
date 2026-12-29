@@ -10,7 +10,6 @@ import { loadLedger } from "@/lib/web/ledger";
 
 const harness = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/lib/supabase/connection", () => ({ query: (...args: unknown[]) => harness.query(...args) }));
-// The only query transport is the embedded database below. These settings cannot connect to a real project.
 const database = { projectRef: "synthetic", host: "synthetic.invalid", user: "synthetic", database: "postgres", password: "" } as unknown as SupabaseSettings;
 const settings: StudioSettings = { ai: { apiKey: "", model: "unused", strongModel: "unused" }, google: null, supabase: database, authorizedUserIds: [], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "always" };
 const profile = (profileId: string): UserProfile => ({ profileId, telegramUserId: null, spreadsheetId: "", preferredName: "Synthetic", timezone: "Africa/Accra", currency: "GHS", communicationPreference: "concise" });
@@ -32,7 +31,6 @@ async function owner() {
 }
 const sql = (text: string) => (id: string) => db.query(text, [id]).then(() => undefined);
 
-/** Each source that can put something on a ledger, seeded alone for a fresh owner. */
 const sources: Record<string, (id: string) => Promise<void>> = {
   "an active transaction": sql("insert into public.transactions(transaction_id,created_at,transaction_date,user_id,owner_id,type,amount,currency,category,description,status,updated_at,source_update_id) values(gen_random_uuid(),now(),current_date,$1::text,$1::uuid,'expense',12,'GHS','Food','Synthetic lunch','active',now(),'synthetic-source')"),
   "a budget": sql("insert into public.budgets(budget_id,user_id,owner_id,period,category,amount,currency,created_at,updated_at) values('synthetic-budget',$1::text,$1::uuid,to_char(current_date,'YYYY-MM'),'Food',100,'GHS',now(),now())"),
@@ -77,7 +75,6 @@ describe("cheap empty-account check", () => {
   it("only errs towards hiding Get Started when stored rows leave the ledger empty", async () => {
     const id = await owner();
     await sql("insert into public.loans(owner_id,person,person_key,kind,amount,currency,occurred_at) values($1::uuid,'Synthetic friend','synthetic friend','lent',50,'GHS',now()),($1::uuid,'Synthetic friend','synthetic friend','repaid',50,'GHS',now())")(id);
-    // A settled loan shows nothing on the ledger, but the check stays conservative.
     expect(await both(id)).toEqual({ quick: false, full: true });
   });
 });

@@ -3,7 +3,6 @@ import type { SubscriptionsResult } from "./subscriptions-actions";
 import { subscriptionLoading, subscriptionReadState, subscriptionReloadFailed, type SubscriptionReadState } from "./subscriptions-state";
 
 type ResourceState = SubscriptionReadState | { kind: "idle" };
-/** Per Accounts-client lifetime. No global data, browser storage or owner-keyed cache. */
 export function createSubscriptionsResource(ownerId: string, read: () => Promise<SubscriptionsResult>, write: (action: BillAction) => Promise<unknown>) {
   let state: ResourceState = { kind: "idle" };
   let generation = 0;

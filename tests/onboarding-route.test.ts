@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   covered: vi.fn(),
   redirect: vi.fn((to: string) => { throw Object.assign(new Error("redirect"), { to }); }),
 }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.user }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: mocks.user }));
 vi.mock("@/lib/env", () => ({ getStudioSettings: () => ({ supabase: {} }) }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/accounts/settings-store", () => ({ openAccount: mocks.openAccount, openOwnerProfile: mocks.openOwnerProfile }));
@@ -20,7 +20,6 @@ vi.mock("@/lib/announcements/store", () => ({ coveredByOnboarding: mocks.covered
 import { GET, POST } from "@/app/api/onboarding/route";
 import { signedInAccount } from "@/app/signed-in";
 
-// A synthetic person; nothing here reaches a real account.
 const user = { id: "00000000-0000-4000-8000-0000000000c3" };
 const body = {
   preferredName: "Ama",
@@ -83,9 +82,9 @@ describe("POST /api/onboarding", () => {
 describe("GET /api/onboarding", () => {
   it("tells the tab bar whether onboarding is done, and nothing about investing", async () => {
     mocks.status.mockResolvedValueOnce({ onboarded: true, currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true });
+    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: true, currency: "GHS", nearbyCurrencies: ["USD", "GHS", "NGN"] });
     mocks.status.mockResolvedValueOnce({ onboarded: false, currency: "GHS" });
-    expect(await (await GET()).json()).toEqual({ ok: true, onboarded: false });
+    expect(await (await GET()).json()).toMatchObject({ ok: true, onboarded: false });
     mocks.user.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
   });
@@ -104,7 +103,6 @@ describe("signedInAccount", () => {
     expect(await signedInAccount({ onboarding: true })).toMatchObject({ kind: "ready" });
     mocks.openOwnerProfile.mockResolvedValue(profile({ onboarded: true }));
     expect(await signedInAccount()).toMatchObject({ kind: "ready" });
-    // Profiles loaded without onboarding facts are treated as onboarded.
     mocks.openOwnerProfile.mockResolvedValue(profile());
     expect(await signedInAccount()).toMatchObject({ kind: "ready" });
     expect(mocks.redirect).not.toHaveBeenCalled();

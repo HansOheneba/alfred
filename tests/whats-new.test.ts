@@ -22,7 +22,6 @@ import type { PushConfiguration } from "@/lib/notifications/push";
 import { readUpdates, updatesHeadline, updatesText, WHATS_NEW_TITLE, type Update } from "@/lib/whats-new";
 import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoffice-db";
 
-// Synthetic people and phones; nothing here reaches a real account, push service or inbox.
 const PYRO = "00000000-0000-4000-8000-0000000000b1";
 const AMA = "00000000-0000-4000-8000-0000000000e1";
 const KOFI = "00000000-0000-4000-8000-0000000000e2";

@@ -3,11 +3,6 @@ import { MAX_SCREENSHOT_BYTES } from "@/lib/feedback/send";
 const LONG_EDGE = 1600;
 const QUALITIES = [0.85, 0.7, 0.55];
 
-/**
- * Redraws a picture as a JPEG no wider or taller than 1600 px, so three of them
- * fit in one request and the server only ever sees JPEGs. Null when the browser
- * can't open the picture (HEIC outside Safari, a file that isn't an image).
- */
 export async function shrinkScreenshot(file: Blob): Promise<Blob | null> {
   let bitmap: ImageBitmap;
   try {
@@ -22,7 +17,6 @@ export async function shrinkScreenshot(file: Blob): Promise<Blob | null> {
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext("2d");
     if (!context) return null;
-    // JPEG has no transparency: put see-through screenshots on white, not black.
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

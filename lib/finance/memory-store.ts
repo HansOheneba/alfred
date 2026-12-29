@@ -31,7 +31,6 @@ export class MemoryFinanceStore implements FinanceStore {
 
   async ensureReady(): Promise<void> {}
 
-  /** Test helper: every processed row. Not part of FinanceStore. */
   async listProcessedUpdates(): Promise<ProcessedUpdateRecord[]> {
     return this.processed.map(clone);
   }
@@ -150,7 +149,6 @@ export class MemoryFinanceStore implements FinanceStore {
     const existing = this.categories.find((item) => item.userId === row.userId && item.type === row.type && item.name.toLowerCase() === validated.name.toLowerCase());
     if (!existing && this.categories.some((item) => item.categoryId === row.categoryId)) throw new DatabaseError("That category identity is already in use.", "23505");
     const category = existing ?? { ...row, name: validated.name, rowNumber: this.nextRow };
-    // Validate and stage every value before committing either half. No await or externally overridden write can split this commit.
     const currentBudget = budget && this.budgets.find((item) => item.userId === row.userId && item.period === budget.period && item.category === category.name && item.currency === budget.currency);
     if (currentBudget) throw new DatabaseError("A budget already exists for that category, month and currency. Nothing was changed.", "23505");
     if (!existing) { this.nextRow++; this.categories.push(category); }

@@ -33,10 +33,8 @@ function Message({ heading, line }: { heading: string; line?: string }) {
 
 async function InviteContent({ params }: InviteProps) {
   const { token } = await params;
-  // Read at request time: whether they're invited changes when the team presses the button.
   await connection();
   if (!isInviteToken(token)) return <Message heading="This invite link doesn’t work" />;
-  // Only a device with a back-office pass sees who is waiting or lets them in. Signing in reloads this page.
   let gate: TeamAccess["kind"];
   try {
     gate = (await teamGate()).kind;
@@ -57,7 +55,6 @@ async function InviteContent({ params }: InviteProps) {
   return <AuthScreen><InviteForm token={token} email={row.email} /></AuthScreen>;
 }
 
-/** The team's "Let them in" button from a waitlist alert lands here. */
 export default function InvitePage({ params }: InviteProps) {
   return (
     <Suspense fallback={null}>

@@ -34,7 +34,6 @@ export function accountingCpuFixture(count = 2315, snapshotCount = 2277) {
   return { state, fresh, raw, messages };
 }
 
-/** Seeded histories exercise changed/missing evidence, ties, links and cash uncertainty. */
 export function accountingCpuVariant(seed: number) {
   const fixture = accountingCpuFixture(60, 50);
   let random = seed + 1;
@@ -63,12 +62,10 @@ export function accountingCpuVariant(seed: number) {
     if (next(2) === 0) transfer.automatic = { version: 1, pairedRevision: 1, outgoing: { movementStatus: "review", bankStatus: "needs_label", bankKind: "payment" }, incoming: { movementStatus: "confirmed", bankStatus: "transfer", bankKind: "transfer_own" } };
   }
   fixture.fresh = fixture.fresh.filter(() => next(5) !== 0);
-  // Hydration historically accepts duplicate source rows before later validation.
   if (seed % 3 === 0 && fixture.fresh[0]) fixture.fresh.push({ ...fixture.fresh[0], sourceFingerprint: "duplicate-fresh-fingerprint", status: "review" });
   return fixture;
 }
 
-/** Real local CPU time on fictional data. No network, timers, database or user records. */
 export function benchmarkAccountingCpu(iterations = 11) {
   const fixture = accountingCpuFixture();
   const rows = accountingReportRows(fixture.state);

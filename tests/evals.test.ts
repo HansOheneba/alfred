@@ -12,7 +12,6 @@ const SETTINGS: StudioSettings = {
   authorizedUserIds: [42], timezone: "Africa/Accra", currency: "GHS", confirmTransactions: "auto",
 } as StudioSettings;
 
-/** A stand-in model that answers from a script, so the harness itself can be tested without an API key. */
 function scripted(answers: ((request: InterpretRequest) => InterpretedAction)[]) {
   let turn = 0;
   return { interpret: async (request: InterpretRequest) => answers[Math.min(turn++, answers.length - 1)](request), voice: null };
@@ -58,7 +57,6 @@ describe("eval runner", () => {
   it("checks that a step saved nothing", async () => {
     const evalCase = evalCaseSchema.parse({
       id: "fake", title: "fake", source: "test", now: "2026-11-05T10:00:00.000Z",
-      // Every spend waits for Confirm, so the save happens on the tap.
       steps: [{ say: "I spent 40 on lunch" }, { tap: "confirm", expect: { savesNothing: true } }],
     });
     const brain = scripted([() => ({ type: "create_transaction", explicit: true, transactions: [{ transaction_type: "expense", amount: "40.00", currency: "GHS", category: "Food", description: "Lunch", date: null }] })]);

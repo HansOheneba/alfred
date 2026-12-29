@@ -7,7 +7,6 @@ import type { AccountingState } from "@/lib/finance/accounting/types";
 import { subscriptionsData } from "./subscriptions-data";
 import type { SubscriptionsResource } from "./subscriptions-resource";
 
-/** The resource belongs to AccountsClient and survives this tab panel unmounting. */
 export function SubscriptionsPanel({ resource, accounting }: { resource: SubscriptionsResource; accounting: AccountingState }) {
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot, resource.getSnapshot);
   useEffect(() => { void resource.ensureLoaded(); }, [resource]);

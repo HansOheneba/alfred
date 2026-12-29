@@ -1,5 +1,4 @@
 @import "tailwindcss";
-/* Colours and type live in theme.css. */
 @import "./theme.css";
 @import "./components/fields.css";
 
@@ -17,7 +16,6 @@ body {
 }
 
 @media (max-width: 760px), (pointer: coarse) {
-  /* A readable control size avoids focus zoom on iPhone without disabling pinch zoom. */
   .alfred-app :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) {
     font-size: 16px;
     min-inline-size: 0;
@@ -32,15 +30,12 @@ body {
   }
 }
 
-/* Privacy mask: hides monetary figures across the app when privacy mode is on.
-   Figures are marked with `tabular-nums` or, inside sentences, `amount`. */
 html[data-privacy="masked"] :is(.tabular-nums, .amount, .recharts-tooltip-wrapper) {
   filter: blur(7px);
   user-select: none;
   transition: filter 120ms ease;
 }
 
-/* Safari ignores CSS blur on SVG elements, so chart labels are hidden instead. */
 html[data-privacy="masked"] svg :is(.tabular-nums, .amount) {
   filter: none;
   opacity: 0;
@@ -107,7 +102,6 @@ html[data-privacy="masked"] svg :is(.tabular-nums, .amount) {
   animation: alfred-spin 0.7s linear infinite;
 }
 
-/* BusyLabel: the label and its spinner share one cell, so the button keeps the label's size while it spins. */
 .alfred-busyLabel {
   display: inline-grid;
   place-items: center;
@@ -150,7 +144,6 @@ html[data-privacy="masked"] svg :is(.tabular-nums, .amount) {
   }
 }
 
-/* Recharts draws focus rings on SVG wrappers; keep keyboard focus visible on our own controls instead. */
 .recharts-wrapper:focus,
 .recharts-surface:focus {
   outline: none;

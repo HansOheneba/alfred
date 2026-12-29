@@ -3,15 +3,11 @@ import { Link, Text } from "@react-email/components";
 import { SITE_URL } from "@/lib/config";
 import { AlfredEmailFrame, EmailAddress, emailColor as color, EmailSection, emailText as text, keepColour, renderEmail, StayWhite } from "@/lib/email/frame";
 
-/** Someone on the waitlist who hasn't been let in yet. */
 export type WaitingPerson = { email: string; inviteUrl: string; joinedAt: Date };
 
 export type WaitlistAlert = {
-  /** The person who just joined. */
   joined: WaitingPerson;
-  /** Everyone still waiting, newest first, the new person included. Null when the list couldn't be read. */
   waiting: WaitingPerson[] | null;
-  /** How many are waiting in all; the list may be shorter. */
   total: number | null;
 };
 
@@ -35,7 +31,6 @@ export function waitlistAlertPlainText(alert: WaitlistAlert): string {
   ].join("\n");
 }
 
-/** A small purple pill, for each row in the list. */
 function SmallButton({ href }: { href: string }) {
   return (
     <Link

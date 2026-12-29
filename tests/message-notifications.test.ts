@@ -94,8 +94,8 @@ describe("message notification database contract", () => {
       await db.exec("update bank_messages set readiness_state='ready';");
       expect(await store.enqueue(owner, new Date())).toBe(1);
       const cardJob = (await store.pending(owner, new Date()))[0];
-      expect(await store.claim(owner, cardJob.id, new Date())).toBeNull(); // Existing lease defers until its view is updated.
-      await store.read(owner, message, presence, true); // A stale heartbeat must not suppress the newer unread card notice.
+      expect(await store.claim(owner, cardJob.id, new Date())).toBeNull();
+      await store.read(owner, message, presence, true);
       expect(await store.claim(owner, cardJob.id, new Date())).not.toBeNull();
       await store.read(owner, null, presence, false);
       await store.update(owner, { messagePush: false });

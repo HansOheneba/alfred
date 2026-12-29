@@ -5,7 +5,6 @@ export type RuleAccount = { id: string; label: string; provider: string; currenc
 export type AccountRulesData = AccountRuleResult & { accounts: RuleAccount[] };
 export type AccountRulesTransport = { load: (ownerId?: string) => Promise<AccountRulesData>; save: (command: AccountRuleCommand) => Promise<AccountRuleResult> };
 
-/** Rule forms need account identities, never an editable copy of the accounting ledger. */
 export async function loadAccountRulesInputs(ownerId: string | undefined, request: typeof fetch = fetch): Promise<AccountRulesData> {
   if (!ownerId) throw new Error("Reload Settings to check your signed-in account.");
   const [rulesResponse, accounting] = await Promise.all([

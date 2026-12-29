@@ -19,7 +19,6 @@ import { announceOnHome, answerAnnouncement, coveredByOnboarding, openAnnounceme
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
-// Synthetic people; nothing here reaches a real account.
 const AMA = "00000000-0000-4000-8000-0000000000a1";
 const KOFI = "00000000-0000-4000-8000-0000000000a2";
 const ESI = "00000000-0000-4000-8000-0000000000a3";
@@ -42,7 +41,7 @@ beforeAll(async () => {
   `);
   const migration = readFileSync("supabase/migrations/20261204120000_announcements.sql", "utf8");
   await db.exec(migration);
-  await db.exec(migration); // Safe to run twice.
+  await db.exec(migration);
   hooks.query.mockImplementation(async (_settings: unknown, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows);
 }, 30_000);
 afterAll(async () => { await db?.close(); });
@@ -53,7 +52,7 @@ beforeEach(async () => {
   await db.query("insert into public.conversations (owner_id) values ($1), ($2), ($3)", [AMA, KOFI, ESI]);
 });
 
-const TEXT = "Something new: I can log your balance texts for you. Set it up once on your iPhone, and each payment text shows up here for you to confirm.";
+const TEXT = "Something new: I can log your payment texts for you. Set it up once on your iPhone, and each payment shows up here.";
 
 describe("who hears about balance texts", () => {
   const shows = (audience: Partial<Audience>) => ANNOUNCEMENTS["balance-texts"].shows({ ...onIphone, textsConnected: false, ...audience });
@@ -73,7 +72,6 @@ describe("who hears about balance texts", () => {
   it("nobody whose key has already carried a text, or who has a payment text filed", async () => {
     await db.query("insert into public.ingest_tokens (owner_id, token_hash, last_used_at) values ($1, 'h1', now())", [AMA]);
     await db.query("insert into public.bank_messages (owner_id) values ($1)", [KOFI]);
-    // A key made but never used isn't connected yet.
     await db.query("insert into public.ingest_tokens (owner_id, token_hash) values ($1, 'h3')", [ESI]);
     const log = new MemoryMessageLog();
     expect(await announceOnHome({ settings, log, ownerId: AMA, audience: onIphone, now })).toBeNull();
@@ -98,7 +96,6 @@ describe("showing it once", () => {
     const thread = await log.listRecent(AMA, 10);
     expect(thread).toHaveLength(1);
     expect(thread[0]).toMatchObject({ role: "assistant", body: ANNOUNCEMENTS["balance-texts"].chat, announcement: "balance-texts", intent: "announcement:balance-texts" });
-    // Seen but not answered: Chat keeps its answer chips.
     expect(await openAnnouncements(settings, AMA)).toEqual(new Set(["balance-texts"]));
   });
 
@@ -122,7 +119,6 @@ describe("showing it once", () => {
     expect(await (await homeRoute(fromHome(ANDROID))).json()).toEqual({ ok: true, show: null });
     expect(await (await homeRoute(fromHome(IPHONE))).json()).toEqual({ ok: true, show: "balance-texts" });
     expect(await (await homeRoute(fromHome(IPHONE))).json()).toEqual({ ok: true, show: null });
-    // Alfred's message is saved once, as a normal assistant message that remembers what it announced.
     const { rows } = await db.query<{ role: string; body: string; meta: unknown }>("select role, body, meta from public.messages where owner_id = $1", [AMA]);
     expect(rows).toEqual([{ role: "assistant", body: ANNOUNCEMENTS["balance-texts"].chat, meta: { announcement: "balance-texts" } }]);
   });
@@ -164,8 +160,8 @@ describe("an answer in one place closes both", () => {
     const card = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: true }));
     expect(card.match(/<section class="alfred-something-new/g)).toHaveLength(1);
     expect(card).toContain(">New<");
-    expect(card).toContain("Alfred can log your balance texts now");
-    expect(card).toContain("I can log your balance texts for you.");
+    expect(card).toContain("Alfred can log your payment texts now");
+    expect(card).toContain("I can log your payment texts for you.");
     expect(card).not.toContain("Something new:");
     expect(card.indexOf("I can log")).toBeLessThan(card.indexOf("Chop Bar"));
   });
@@ -173,7 +169,7 @@ describe("an answer in one place closes both", () => {
   it("the pop-up has the design's pill, title and the same two answers, and its picture has no Cancel or Confirm", () => {
     const sheet = renderToStaticMarkup(createElement(SomethingNewSheet, { id: "balance-texts", onClose: () => undefined }));
     expect(sheet).toContain(">New<");
-    expect(sheet).toContain("Alfred can log your balance texts now");
+    expect(sheet).toContain("Alfred can log your payment texts now");
     expect([...sheet.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1])).toEqual(["Set it up for me", "Set it up in Settings"]);
     expect(sheet).not.toContain("Not now");
     expect(sheet).not.toContain("Cancel");

@@ -21,7 +21,6 @@ export async function POST(request: Request): Promise<Response> {
   if (body instanceof Response) return body;
 
   try {
-    // The same save chat makes, with the same checks.
     const saved = await saveBudgetFor(owner.store, owner.profile, body, new Date(), newTransactionId);
     if (!saved.ok) return fail(saved.message, 400);
     return Response.json({ ok: true, budget: saved.budget, previous: saved.previous });

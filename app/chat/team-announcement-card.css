@@ -1,4 +1,3 @@
-/* An announcement from the team, from Figma "Announcement · option B": a picture band with a sparkle over New, the title, the message and Got it. */
 .alfred-production-chat-announcement { box-sizing: border-box; width: min(284px, 100%); overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); }
 .alfred-production-chat-announcementPicture { display: grid; place-items: center; height: 120px; background: var(--accent-soft); color: var(--accent); }
 .alfred-production-chat-announcementPicture > svg { width: 40px; height: 40px; }
@@ -7,7 +6,6 @@
 .alfred-production-chat-announcementBody > h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 590; letter-spacing: -.1px; overflow-wrap: anywhere; }
 .alfred-production-chat-announcementBody > p { margin: 0; color: var(--muted); font-size: 14px; line-height: 20px; letter-spacing: -.1px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .alfred-production-chat-announcementGotIt { align-self: stretch; margin-top: 4px; }
-/* A What's new: each update an icon in a soft circle beside its heading and one line (Figma "Changelog · chat card"). */
 .alfred-production-chat-announcementUpdates { display: flex; flex-direction: column; gap: 12px; align-self: stretch; margin: 4px 0 0; padding: 0; list-style: none; }
 .alfred-production-chat-announcementUpdates > li { display: flex; align-items: flex-start; gap: 10px; }
 .alfred-production-chat-announcementUpdates > li > span:last-child { display: flex; flex-direction: column; min-width: 0; }

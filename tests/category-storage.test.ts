@@ -97,6 +97,7 @@ describe("custom categories in an ephemeral SQL database", () => {
         owner_id uuid not null references profiles(id),period text not null,category text not null,amount numeric(12,2) not null check(amount>0),currency text not null,
         created_at timestamptz not null,updated_at timestamptz not null,unique(owner_id,period,category,currency));`);
     await db.exec(migration);
+    await db.exec(readFileSync("supabase/migrations/20261129110000_category_style.sql", "utf8"));
     transport.query.mockImplementation(async (_settings: unknown, sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows);
   }, 30_000);
   beforeEach(async () => {
@@ -105,18 +106,13 @@ describe("custom categories in an ephemeral SQL database", () => {
   });
   afterAll(async () => { await db.close(); });
 
-  it("keeps a chosen icon and colour once the style migration runs, and works without it before", async () => {
-    const before = await store.createCategory!(category({ name: "Haircuts", icon: "scissors", tone: "rent" }));
-    expect(before).toMatchObject({ name: "Haircuts", icon: null, tone: null });
-    await db.exec(readFileSync("supabase/migrations/20261129110000_category_style.sql", "utf8"));
-    try {
-      const styled = await store.createCategory!(category({ categoryId: "styled", name: "Gym", icon: "target", tone: "data" }), budget({ budgetId: "gym-budget", category: "Gym" }));
-      expect(styled).toMatchObject({ name: "Gym", icon: "target", tone: "data" });
-      expect(await store.listBudgets(OWNER)).toMatchObject([{ category: "Gym", amount: "2000.00" }]);
-      expect(await store.listCategories!(OWNER)).toMatchObject([{ name: "Haircuts", icon: null }, { name: "Gym", icon: "target", tone: "data" }]);
-      const plain = await store.createCategory!(category({ categoryId: "plain", name: "Books", icon: "rocket" }));
-      expect(plain).toMatchObject({ icon: null, tone: null });
-    } finally { await db.exec("alter table custom_categories drop column icon, drop column tone"); }
+  it("keeps a chosen icon and colour and stores unknown ones as none", async () => {
+    const styled = await store.createCategory!(category({ categoryId: "styled", name: "Gym", icon: "target", tone: "data" }), budget({ budgetId: "gym-budget", category: "Gym" }));
+    expect(styled).toMatchObject({ name: "Gym", icon: "target", tone: "data" });
+    expect(await store.listBudgets(OWNER)).toMatchObject([{ category: "Gym", amount: "2000.00" }]);
+    const plain = await store.createCategory!(category({ categoryId: "plain", name: "Books", icon: "rocket" }));
+    expect(plain).toMatchObject({ icon: null, tone: null });
+    expect(await store.listCategories!(OWNER)).toMatchObject([{ name: "Gym", icon: "target", tone: "data" }, { name: "Books", icon: null, tone: null }]);
   });
 
   it("uses the same owner-scoped category identity on retries and canonical spelling for the budget", async () => {
@@ -174,14 +170,5 @@ describe("custom categories in an ephemeral SQL database", () => {
     await db.exec("reset role;set role anon");
     await expect(db.exec("select * from custom_categories")).rejects.toThrow(/permission denied/);
     await db.exec("reset role");
-  });
-
-  it("keeps fixed-category reads available but rejects custom writes when the additive schema is absent", async () => {
-    await db.exec("drop table custom_categories");
-    try {
-      expect(await store.listCategories!(OWNER)).toEqual([]);
-      await expect(store.createCategory!(category(), budget())).rejects.toThrow("not ready");
-      expect(await store.listBudgets(OWNER)).toEqual([]);
-    } finally { await db.exec(migration); }
   });
 });

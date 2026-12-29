@@ -1,11 +1,9 @@
 import { LIMITS } from "@/lib/config";
 import { telegramDisconnected } from "@/lib/telegram/disconnected";
 
-/** A button that sends a callback to Alfred, or one that opens a link. */
-export type InlineButton = { text: string; callbackData: string; url?: undefined; /** Web chat only: the payee this answer can be remembered for. */ remember?: string } | { text: string; url: string; callbackData?: undefined };
+export type InlineButton = { text: string; callbackData: string; url?: undefined;  remember?: string } | { text: string; url: string; callbackData?: undefined };
 
 export type TelegramSender = {
-  /** Buttons in one row, or several rows when given as nested arrays. */
   sendMessage(chatId: number, text: string, buttons?: InlineButton[] | InlineButton[][]): Promise<void>;
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
   editMessageText(chatId: number, messageId: number, text: string): Promise<void>;

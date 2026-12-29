@@ -20,7 +20,6 @@ import { addPerson, hasPglite, migratedDatabase, type Database } from "./backoff
 import { announcementPayload, encryptedBody, sendAnnouncementPush, type PushConfiguration, type PushSubscriptionRecord } from "@/lib/notifications/push";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
-// Alfred opened from an iPhone's Home Screen: no Safari token, still an iPhone.
 const IPHONE_HOME_SCREEN = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 const ANDROID_TABLET = "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -39,7 +38,6 @@ describe("which phone a notification subscription is on", () => {
   });
 });
 
-// Synthetic keys; nothing here reaches a real push service.
 function phone(endpoint = "https://web.push.apple.com/synthetic-no-send"): PushSubscriptionRecord {
   const client = createECDH("prime256v1"); client.generateKeys();
   return { endpoint, expirationTime: null, keys: { p256dh: client.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") } };
@@ -50,7 +48,6 @@ function vapid(): PushConfiguration {
 }
 const ANNOUNCEMENT_ID = "33333333-3333-4333-8333-333333333333";
 
-/** The push worker, run on its own, with what it shows and opens recorded. */
 async function pushWorker() {
   const source = await readFile(new URL("../public/alfred-push-sw.js", import.meta.url), "utf8");
   const handlers = new Map<string, (event: unknown) => void>();
@@ -155,7 +152,6 @@ describe.skipIf(!hasPglite)("an announcement in Chat", () => {
     const card = (await db.query<{ id: string }>(`insert into public.messages (conversation_id, owner_id, channel, role, body, client_id, intent, meta)
       select id, owner_id, 'web', 'assistant', 'Set it up once.', 'team_announce_x3', 'announcement:team', '{"teamAnnouncement":{"title":"Automated logging"}}'::jsonb
       from public.conversations where owner_id = $1 returning id::text`, [AMA])).rows[0].id;
-    // Someone else's tap on Ama's card changes nothing.
     await gotIt({} as never, BEN, card);
     expect((await db.query("select 1 from public.messages where owner_id = $1", [BEN])).rows).toEqual([]);
     await gotIt({} as never, AMA, card);

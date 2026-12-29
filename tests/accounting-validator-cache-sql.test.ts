@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 
-// All records and PostgreSQL instances in this file are synthetic and in memory.
 const originalMigration = readFileSync("supabase/migrations/20261102160000_financial_accounting.sql", "utf8");
 const migration = readFileSync("supabase/migrations/20261104180000_accounting_validator_cache.sql", "utf8");
 const functionStart = "create or replace function public.alfred_accounting_document_valid(";

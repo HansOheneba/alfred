@@ -83,7 +83,6 @@ describe("lending through bank labels", () => {
 
     const lent = await applyLabel(deps, owner, out.id, { kind: "lent" });
     expect(lent.text).toBe("Noted: you lent Deborah Ama Zenaba Konadu GH₵400.00. It isn't counted as spending. Deborah Ama Zenaba Konadu owes you GH₵400.00 in total.");
-    // Only the GH₵3 fee reaches the books.
     expect((await ledger.listTransactions("42")).map((item) => item.category)).toEqual(["Fees"]);
 
     const back = await ingestBankText(deps, owner, DEBORAH_BACK, { channel: "mac" });
@@ -138,7 +137,6 @@ describe("answering in your own words", () => {
 
   it("only files what the message points at, even when the model guesses wider", async () => {
     const { deps, bank, ledger, loans, owner } = setup();
-    // Adisah was sorted earlier, so nothing to Adisah is waiting.
     const adisah = await held(deps, owner, ADISAH);
     await applyLabel(deps, owner, adisah.id, { kind: "category", category: "Food", description: "Office snacks" });
     const godwin = await held(deps, owner, GODWIN);
@@ -146,7 +144,6 @@ describe("answering in your own words", () => {
     const mitch = await held(deps, owner, "Payment received for GHS 1,000.00 from MITCH IVAN ABAKAH Current Balance: GHS 1,210.00 . Available Balance: GHS 1,210.00. Reference: . Transaction ID: 92400000010. TRANSACTION FEE: 0.00");
     await answerLabelReply(deps, owner, "what are those?", async () => []);
 
-    // What the small model actually did with this message: snacks for everyone it could see.
     const resolve: LabelResolver = async () => [
       { messageIds: [godwin.id, mitch.id], label: { kind: "category", category: "Food", description: "Office snacks" } },
       { messageIds: [deborah.id], label: { kind: "lent", person: "Debby" } },
@@ -188,7 +185,6 @@ describe("answering in your own words", () => {
     const { deps, owner } = setup();
     await held(deps, owner, GODWIN);
     expect(await answerLabelReply(deps, owner, "how much did I spend this week?", async () => [])).toBeNull();
-    // "undo" with nothing to undo is left for the normal undo of a logged expense.
     expect(await answerLabelReply(deps, owner, "undo", async () => [])).toBeNull();
   });
 });
@@ -301,7 +297,6 @@ describe("borrowing through bank labels", () => {
     expect(waiting?.lines.at(-1)).toContain("IN GH₵1,000.00 from Mitch Ivan Abakah");
     expect(waiting?.lines.at(-1)).toContain("JUST FILED as Gift");
 
-    // "he" names no one, but a correction of the one payment just filed still lands on it.
     const fixed = await answerLabelReply(deps, owner, "No I mean he gave me a loan so now I owe him", async ({ waiting: list }) => [
       { messageIds: [list.recent[0].message.id], label: { kind: "borrowed", person: null } },
     ]);

@@ -20,10 +20,8 @@ for (const key of [
   delete process.env[key];
 }
 
-// Bank texts are off in the app; the tests still cover the flow for when it comes back.
 process.env.ALFRED_BANK_TEXTS = "on";
 
-// Schema readiness is cached per process; each test controls its own database mock.
 import { beforeEach } from "vitest";
 import { resetSchemaReadyCache } from "@/lib/supabase/finance-capabilities";
 import { resetAccountingDisplayCache } from "@/lib/finance/accounting/display-cache";

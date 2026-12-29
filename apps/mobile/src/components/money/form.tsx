@@ -1,9 +1,9 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 
-import { CategoryTile } from '@/components/money/parts';
+import { CategoryTile } from '@/components/money/payment-row';
+import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { usePalette } from '@/lib/use-palette';
@@ -72,10 +72,11 @@ export function Chips({ items, picked, onPick, kind, extra }: { items: readonly 
             key={item}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
+            hitSlop={4}
             onPress={() => onPick(item)}
             style={({ pressed }) => [styles.chip, { backgroundColor: on ? palette.accent : palette.surface2, opacity: pressed ? 0.7 : 1 }]}>
             {kind ? <CategoryTile look={categoryLook(item, kind)} size={22} /> : null}
-            <Text style={[styles.chipText, { color: on ? '#ffffff' : palette.ink }]}>{item}</Text>
+            <Text style={[styles.chipText, { color: on ? palette.accentInk : palette.ink }]}>{item}</Text>
           </Pressable>
         );
       })}
@@ -152,14 +153,14 @@ export function TimeField({ minute, range, onChange, disabled }: { minute: numbe
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.two },
-  label: { fontSize: 13, fontWeight: '500', letterSpacing: 0.2 },
+  label: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
   problem: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   amount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: 12 },
   currency: { fontSize: 20, fontWeight: '600' },
   amountInput: { flex: 1, fontSize: 34, fontWeight: '600', fontVariant: ['tabular-nums'], padding: 0 },
   text: { fontSize: 17, borderRadius: 12, paddingHorizontal: 12, height: 44 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9 },
   chipOutline: { borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 15, fontWeight: '500' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing.three, minHeight: 48, paddingVertical: 12 },

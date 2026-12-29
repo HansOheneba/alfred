@@ -6,7 +6,6 @@ import { SearchApiContext, type SearchApi } from "@/app/activity/search-api";
 import type { LedgerRow } from "@/lib/finance/analytics";
 import { searchPayment } from "@/lib/finance/search-payment";
 
-/** The design preview's search: matches the made-up payments, and pretends to save and undo. */
 export function StudySearch({ rows, currency, children }: { rows: LedgerRow[]; currency: string; children: ReactNode }) {
   const api: SearchApi = {
     page: async (params) => {

@@ -1,10 +1,3 @@
-// Exhaustive interleaving check for the Chat "Same one / Separate payment" answer.
-//
-// The real answerLookalike (lib/bank/lookalikes.ts), pairAutomationTransfers
-// (lib/bank/automation-transfers.ts) and logAutomatically (lib/bank/ingest.ts)
-// run on the repo's memory stores. Every store call a tap makes is a yield
-// point: the scheduler decides which actor's next call runs, and enumerates
-// every order (and every crash point) within the scenario's bound.
 
 import { pairAutomationTransfers, LATE_MS } from "@/lib/bank/automation-transfers";
 import { AUTOMATIC_CATEGORY, logAutomatically } from "@/lib/bank/ingest";
@@ -20,25 +13,16 @@ const NOW = Date.parse("2026-12-05T10:00:00.000Z");
 const minutes = (offset: number) => new Date(NOW + offset * 60_000).toISOString();
 const PROFILE: UserProfile = { profileId: OWNER, telegramUserId: 42, spreadsheetId: "unused", currency: "GHS", timezone: "Africa/Accra", preferredName: "", communicationPreference: "concise" };
 
-// ---------------------------------------------------------------- fixtures
 
 type Text = Pick<NewBankMessage, "source" | "direction" | "counterparty" | "occurredAt"> & { amount?: string };
 export type FixtureName = "same-direction" | "opposite-direction";
 
-/**
- * E: the earlier text, logged by the automation. L: the late text, logged too, that Chat asks about.
- * N: a new text that arrives while the question is open.
- */
 const FIXTURES: Record<FixtureName, { E: Text; L: Text; N: Text }> = {
-  // The same GH₵25.00 MoMo payment texted twice, five hours apart. N is the
-  // Absa side of L arriving a minute later: rail bridge (automation-transfers.ts:20-23) within ten minutes.
   "same-direction": {
     E: { source: "momo", direction: "out", counterparty: "BANK TRANSFER", occurredAt: minutes(-300) },
     L: { source: "momo", direction: "out", counterparty: "BANK TRANSFER", occurredAt: minutes(-2) },
     N: { source: "absa", direction: "in", counterparty: "KOJO SAMPLE", occurredAt: minutes(0) },
   },
-  // GH₵25.00 out of Absa, then GH₵25.00 into MoMo five hours later: maybe one move.
-  // N is a GCB debit a minute after L that the rail bridge proves is L's other side.
   "opposite-direction": {
     E: { source: "absa", direction: "out", counterparty: "AKUA SAMPLE", occurredAt: minutes(-300) },
     L: { source: "momo", direction: "in", counterparty: "Credit.Inv", occurredAt: minutes(-2) },
@@ -55,11 +39,9 @@ export type World = {
   bank: MemoryBankStore; ledger: MemoryFinanceStore;
   ids: { E: string; L: string }; names: Map<string, string>;
   newText: NewBankMessage; nextId: () => string;
-  /** Pairs some actor claimed are two sides of one move. */
   claims: [string, string][];
 };
 
-/** E and L as the automation left them: each logged as money in or out with its own entry, and the question open. */
 export async function buildWorld(fixture: FixtureName): Promise<World> {
   const bank = new MemoryBankStore(), ledger = new MemoryFinanceStore();
   let sequence = 0;
@@ -78,17 +60,11 @@ export async function buildWorld(fixture: FixtureName): Promise<World> {
   return { bank, ledger, ids, names, newText: row(FIXTURES[fixture].N, "needs_label", "N"), nextId, claims: [] };
 }
 
-// ---------------------------------------------------------------- the ingest of N, one atomic step
 
-/** service.ts:52: what ingestPreparedBankText leaves for an unexplained shortcut payment. */
 const sqlSentAmount = (x: BankMessage, y: BankMessage) => toMinor(x.amount) === toMinor(y.amount) ||
   x.direction === "out" && toMinor(x.fee) > 0 && toMinor(x.amount) - toMinor(x.fee) === toMinor(y.amount) ||
   y.direction === "out" && toMinor(y.fee) > 0 && toMinor(y.amount) - toMinor(y.fee) === toMinor(x.amount);
 
-/**
- * Mirrors the SQL in reopenAutomaticPeers (service.ts:104-109, window 10 minutes)
- * and loggedLateSides (service.ts:124-129, window 24 hours), with sentAmount from store.ts:157-158.
- */
 async function loggedSides(bank: MemoryBankStore, ledger: MemoryFinanceStore, freshIds: string[], windowMs: number): Promise<Map<string, string>> {
   const all = await bank.listMessages(OWNER), entries = await ledger.listTransactions(OWNER);
   const fresh = all.filter((message) => freshIds.includes(message.id));
@@ -99,32 +75,22 @@ async function loggedSides(bank: MemoryBankStore, ledger: MemoryFinanceStore, fr
   return new Map(rows.map((b) => [b.id, b.transactionId!]));
 }
 
-/**
- * ingestBankMessages (service.ts:50-88) for one new shortcut text, after prepare.
- * It runs under withBankIngestTransaction (connection.ts:240-275): one DB transaction
- * holding the owner's advisory lock, so other actors see all of it or none of it.
- */
 async function ingestNewText(world: World): Promise<void> {
   const { bank, ledger } = world;
   const deps = { bank, ledger, now: new Date(NOW), createId: world.nextId };
   const message = (await bank.insertMessage(world.newText))!;
   world.names.set(message.id, "N");
   const fresh = [message.id];
-  // service.ts:55, reopenAutomaticPeers (service.ts:97-115).
   const reopened = await loggedSides(bank, ledger, fresh, 10 * 60_000);
   for (const [id, entry] of reopened) {
     await ledger.updateTransaction(OWNER, entry, { status: "deleted" });
     await bank.updateMessage(OWNER, id, { status: "needs_label", transactionId: null });
   }
-  // service.ts:56, reconcileNewOwnTransfers: pairs only through saved accounts. This model has none, so it pairs nothing.
-  // service.ts:58-64.
   const { paired, released } = await pairAutomationTransfers(bank, OWNER, fresh, await loggedSides(bank, ledger, fresh, LATE_MS));
   if (paired.size === 2) world.claims.push([...paired] as [string, string]);
   for (const entry of released) await ledger.updateTransaction(OWNER, entry, { status: "deleted" });
-  // service.ts:75-79.
   const current = await bank.getMessage(OWNER, message.id);
   if (current?.status === "needs_label" && current.kind === "payment") await logAutomatically(deps, PROFILE, current);
-  // service.ts:81-86.
   for (const [id, entry] of reopened) {
     const now = await bank.getMessage(OWNER, id);
     if (now?.status !== "needs_label") continue;
@@ -134,14 +100,11 @@ async function ingestNewText(world: World): Promise<void> {
   for (const entry of await ledger.listTransactions(OWNER)) if (!world.names.has(entry.transactionId)) world.names.set(entry.transactionId, "N's entry");
 }
 
-// ---------------------------------------------------------------- scheduler
 
-/** A broken variant: rewrite or drop (null) a tap's store call before it runs. */
 export type Mutation = {
   name: string;
   breaks: Property;
   rewrite: (call: { store: "bank" | "ledger"; method: string; args: unknown[] }, world: World) => unknown[] | null;
-  /** The tap runs without answerSameAs's lock (handle.ts), so every store call is its own step and a death leaves what ran. */
   unlocked?: true;
 };
 
@@ -154,13 +117,11 @@ class Scheduler {
       this.settle.get(actor)?.();
     });
   }
-  /** Runs the actor until it blocks at its first store call or finishes. */
   start(actor: string, body: () => Promise<void>): Promise<void> {
     const settled = new Promise<void>((resolve) => this.settle.set(actor, resolve));
     void body().finally(() => this.settle.get(actor)?.());
     return settled;
   }
-  /** Lets the actor's pending store call run, then runs it to its next call or the end. */
   step(actor: string): Promise<void> {
     const pending = this.blocked.get(actor)!;
     this.blocked.delete(actor);
@@ -168,7 +129,6 @@ class Scheduler {
     pending.release();
     return settled;
   }
-  /** The process dies at this point: the pending call never runs and nothing after it does. */
   crash(actor: string) {
     this.blocked.delete(actor);
   }
@@ -182,7 +142,6 @@ function describeCall(world: World, store: string, method: string, args: unknown
   return `${store}.${method}(${shown.join(", ")})`;
 }
 
-/** The stores as one actor sees them: each call waits for the scheduler first. */
 function gated<T extends object>(target: T, store: "bank" | "ledger", actor: string, scheduler: Scheduler, world: World, mutation?: Mutation, gate = true): T {
   return new Proxy(target, {
     get(object, property) {
@@ -201,7 +160,6 @@ function gated<T extends object>(target: T, store: "bank" | "ledger", actor: str
   });
 }
 
-// ---------------------------------------------------------------- scenarios
 
 export type Actor =
   | { name: string; kind: "tap"; sameOne: boolean; crashable?: boolean }
@@ -227,8 +185,6 @@ async function runOnce(scenario: Scenario, choose: (count: number) => number, mu
     }
     const answer: Answer = { name: actor.name, sameOne: actor.sameOne, result: null };
     answers.push(answer);
-    // answerSameAs (handle.ts) runs the answer under withBankIngestTransaction: one step that takes the person's lock
-    // and commits all of it, or, if the tap dies, rolls all of it back. Without the lock, each store call is a step.
     const locked = !mutation?.unlocked;
     const bank = gated<BankStore>(world.bank, "bank", actor.name, scheduler, world, mutation, !locked);
     const ledger = gated<FinanceStore>(world.ledger, "ledger", actor.name, scheduler, world, mutation, !locked);
@@ -272,7 +228,6 @@ async function runOnce(scenario: Scenario, choose: (count: number) => number, mu
   return { trace, world, answers };
 }
 
-// ---------------------------------------------------------------- properties
 
 export type Property = "consistency" | "count-once" | "own-money" | "one-other-side";
 
@@ -320,12 +275,10 @@ async function violations(scenario: Scenario, run: Run): Promise<{ property: Pro
   return found;
 }
 
-// ---------------------------------------------------------------- explorer
 
 export type Counterexample = { detail: string; steps: string[] };
 export type Result = { runs: number; violated: Map<Property, Counterexample> };
 
-/** Every schedule of the scenario, depth first, by replaying choice prefixes. Keeps the shortest counterexample per property. */
 export async function explore(scenario: Scenario, mutation?: Mutation): Promise<Result> {
   const violated = new Map<Property, Counterexample>();
   let prefix: number[] = [], runs = 0;

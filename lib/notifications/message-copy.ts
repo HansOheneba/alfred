@@ -1,6 +1,5 @@
 export type MessagePush = { id: string; text?: string };
 
-/** Called only after loading an owned assistant message and its latest preview consent. */
 export function messagePushDetails(value: unknown): MessagePush | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;

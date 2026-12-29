@@ -2,8 +2,6 @@ export class ChatReadTimeout extends Error {
   constructor() { super("The conversation read took too long."); }
 }
 
-/** Bounds read-only work, including transports that never settle on abort.
- * Cancellation prevents a late result from publishing; it is never a POST retry. */
 export function chatReadDeadline<T>(work: Promise<T>, milliseconds: number, signal?: AbortSignal, timedOut?: () => void): Promise<T> {
   return new Promise((resolve, reject) => {
     let finished = false;

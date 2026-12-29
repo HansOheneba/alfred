@@ -11,17 +11,11 @@ import "./team.css";
 
 export type { TeamTab };
 
-/** Where the page is: the tabs' base path, the database it shows, which databases there are to pick, and the back office theme. */
 export type TeamPlace = { base: "/" | "/team/"; source: DataSource; sources: DataSource[]; theme: TeamTheme };
 
-/** A tab's address on this host, keeping the database. */
 export const tabHref = (place: TeamPlace, tab: TeamTab, query: Record<string, string | undefined> = {}) =>
   withSource(`${place.base}${tab}`, place.source, query);
 
-/**
- * Filled two-tone tab icons from the design file (Nav/waitlist, Nav/feedback, Nav/usage, Nav/log, Nav/settings).
- * Announcements is Figma's bell-ringing, drawn in the same filled two-tone style as the others.
- */
 const TABS: { tab: TeamTab; label: string; short?: string; shape: string; cut: string }[] = [
   {
     tab: "waitlist",
@@ -50,7 +44,6 @@ const TABS: { tab: TeamTab; label: string; short?: string; shape: string; cut: s
   {
     tab: "announcements",
     label: "Announcements",
-    // Six tabs share a phone's bottom bar, where the full word doesn't fit.
     short: "News",
     shape: "M12 2.5C8.96 2.5 6.5 4.96 6.5 8V12.6L4.75 15.5C4.35 16.17 4.83 17 5.6 17H18.4C19.17 17 19.65 16.17 19.25 15.5L17.5 12.6V8C17.5 4.96 15.04 2.5 12 2.5ZM9.2 18.5H14.8C14.45 19.94 13.34 21 12 21C10.66 21 9.55 19.94 9.2 18.5ZM2.3 8.3C2.6 5.9 3.8 3.8 5.6 2.4L6.8 3.9C5.4 5 4.5 6.6 4.2 8.5L2.3 8.3ZM21.7 8.3C21.4 5.9 20.2 3.8 18.4 2.4L17.2 3.9C18.6 5 19.5 6.6 19.8 8.5L21.7 8.3Z",
     cut: "M9.3 8C9.3 6.51 10.51 5.3 12 5.3V6.9C11.39 6.9 10.9 7.39 10.9 8V9.5H9.3V8Z",
@@ -72,7 +65,6 @@ function TabIcon({ item }: { item: (typeof TABS)[number] }) {
   );
 }
 
-/** The tabs, as the top pill on a computer or the bottom bar on a phone. While a tab loads there is no place yet, so they show without links. */
 function Tabs({ current, place, className, label, short = false }: { current: TeamTab; place?: TeamPlace; className: string; label: string; short?: boolean }) {
   return (
     <nav className={className} aria-label={label}>
@@ -88,12 +80,6 @@ function Tabs({ current, place, className, label, short = false }: { current: Te
   );
 }
 
-/**
- * The team's own frame. On a computer: Alfred with a Team badge, the six tabs in a centred pill,
- * and Live / Staging on the right when staging is set up. On a phone: a small Live / Staging pill at
- * the top (with `lead` beside it: a back button or a picker) and the tabs in a bar at the bottom,
- * which a page that opens on its own screen (`alone`) leaves out.
- */
 export function TeamShell({ current, place, lead, alone = false, children }: {
   current: TeamTab;
   place?: TeamPlace;
@@ -130,7 +116,6 @@ export function TeamShell({ current, place, lead, alone = false, children }: {
   );
 }
 
-/** A tab's skeleton while it loads, in the frame so the page doesn't jump. */
 export function TeamLoading({ current }: { current: TeamTab }) {
   return <TeamShell current={current}><TeamSkeleton tab={current} /></TeamShell>;
 }

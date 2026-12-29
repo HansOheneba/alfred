@@ -1,4 +1,3 @@
-/** The icons and colours someone can give a category they make, in the order the picker shows them. */
 export const CATEGORY_ICONS = [
   "scissors", "shopping-cart", "car", "fork-knife", "lightning", "wifi-high", "device-mobile", "receipt",
   "money", "coins", "piggy-bank", "target", "briefcase", "tag", "globe", "user",

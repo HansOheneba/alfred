@@ -89,7 +89,6 @@ describe("an older card", () => {
     replies.push(yesterday("90.00"), yesterday("80.00"));
     const first = await handleProfileTurn(owner, { text: "lunch 90 yesterday", clientId: "6f0a3c2e-4444-4444-8444-000000000001" }, deps);
     const second = await handleProfileTurn(owner, { text: "lunch 80 yesterday", clientId: "6f0a3c2e-4444-4444-8444-000000000002" }, deps);
-    // The newer log asks about the open card first; dropping it moves on to the new log's own card.
     expect(second.text).toMatch(/card is still open\. Save it or drop it\?$/);
     const next = await handleProfileTurn(owner, { decision: "cancel", actionId: second.actionId!, clientId: "6f0a3c2e-4444-4444-8444-000000000003" }, deps);
     const stale = await handleProfileTurn(owner, { decision: "confirm", actionId: first.actionId!, clientId: "6f0a3c2e-4444-4444-8444-000000000004" }, deps);
@@ -113,7 +112,6 @@ describe("Undo on a saved line", () => {
     expect(UNDO_MS).toBe(8_000);
     expect(receiptPhase({ live: true, ended: false, undone: false })).toBe("counting");
     expect(receiptPhase({ live: true, ended: true, undone: false })).toBe("saved");
-    // After a reload the line is from an earlier visit: no Undo, whatever happened to the row since.
     expect(receiptPhase({ live: false, ended: false, undone: false })).toBe("saved");
     expect(receiptPhase({ live: true, ended: false, undone: true })).toBe("undone");
   });

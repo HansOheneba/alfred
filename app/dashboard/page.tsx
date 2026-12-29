@@ -53,7 +53,6 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
   const loggingBanner = headers().then((request) => homeLoggingBanner(account.settings.supabase, account.userId, request.get("user-agent")));
   let overview: Awaited<ReturnType<typeof loadOverview>>;
   try {
-    // Home shows the latest payments whatever the month, newest first.
     overview = await loadOverview(account.profile, account.settings, { preset: "all", category: null, filters: parseOverviewTransactionFilters("") });
   } catch (error) {
     if(error instanceof DurableDisplayUpdating)return <AppShell current="dashboard" ownerId={account.userId} name={name}><div className="alfred-ui-dashboard text-sm text-muted" role="status"><p>{error.message}</p><a href="/dashboard" className="mt-3 inline-flex underline">Try again</a></div></AppShell>;
@@ -90,7 +89,6 @@ async function DashboardScreen({ searchParams }: { searchParams?: DashboardSearc
   );
 }
 
-/** Milestones for Home, or nothing when they're switched off or can't be read; Home never waits on them failing. */
 async function homeMilestones(settings: SupabaseSettings, ownerId: string, timezone: string): Promise<MilestonesHome | null> {
   const now = new Date();
   try {

@@ -28,7 +28,6 @@ const save = (ctx: ActionContext, item: { type?: "expense" | "income"; amount: s
   transactions: [{ transaction_type: item.type ?? "expense", amount: item.amount, currency: "GHS", category: item.category, description: item.description, date: null, payment_method: null, notes: null }],
 } as never, ctx);
 
-/** Every log shows a card first: this taps Confirm on it and returns what was said after the save. */
 const logged = async (ctx: ActionContext, item: Parameters<typeof save>[1]) => {
   const card = await save(ctx, item);
   expect(card.kind).toBe("confirm");

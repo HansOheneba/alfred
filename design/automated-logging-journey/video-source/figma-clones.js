@@ -1,6 +1,3 @@
-// Run in Figma (use_figma) once per theme. Light: THEME='light', IDS=light drawing ids, WIFI='370:2121', Y0=30000.
-// Dark: THEME='dark', IDS=['368:2004','368:2086','368:2197','368:2306','368:2412','368:2518','368:2610','368:2784','368:2958','368:3054','368:3147'], WIFI='368:2000', Y0=31000.
-// Export the returned strip at 2x on its black fill, set the fill to white, export again, run matte.cjs, then delete the strip.
 const THEME='light', IDS=['370:2125','370:2207','370:2318','370:2427','370:2533','370:2639','370:2731','370:2905','370:3079','370:3175','370:3268'], WIFI='370:2121', Y0=30000;
 const page = await figma.getNodeByIdAsync('14:45');
 await figma.setCurrentPageAsync(page);
@@ -26,7 +23,6 @@ const one = (c, name, i=0) => all(c, name)[i];
 const hideAllBut = (parent, keep) => { for (const ch of parent.children) ch.visible = keep.includes(ch.name) || keep.includes(ch); };
 const loadFonts = async (t) => { for (const s of t.getStyledTextSegments(['fontName'])) await figma.loadFontAsync(s.fontName); };
 
-// S1 plain and S1 with the saved shortcut tile
 await prep(IDS[0], 's1');
 {
   const c = await prep(IDS[0], 's1done');
@@ -40,7 +36,6 @@ await prep(IDS[0], 's1');
   await loadFonts(t); t.characters = 'New Shortcut 3';
 }
 await prep(IDS[1], 's2');
-// S3: sheet header only, and list only (with an extra Wi-Fi row)
 const HEADER = ['Grabber','Search field','Icon/search','Token Automation','Icon/xcircle','Close','Icon/xmark'];
 {
   const c = await prep(IDS[2], 's3sheet', {transparent:true});
@@ -79,7 +74,6 @@ await prep(IDS[3], 's4');
   const c = await prep(IDS[5], 's6empty');
   one(c, 'Token Balance').visible = false;
 }
-// S7 parts
 const s7 = async (key, fn) => {
   const c = await prep(IDS[6], key, {transparent:true});
   one(c, 'Bottom bar').visible = false;

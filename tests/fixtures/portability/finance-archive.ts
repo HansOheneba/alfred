@@ -1,7 +1,6 @@
 import { createArchive } from "@/portability/archive.mjs";
 import type { BrowserPreferences } from "@/lib/portability/browser-preferences";
 
-/** Every record here is fictional. This fixture never reads a finance service. */
 export async function syntheticArchive(sourceApp: "money-tracker" | "alfred" = "money-tracker", browserPreferences?: BrowserPreferences) {
   const at = "2026-01-01T12:00:00.000Z";
   const accounts = ["bank", "wallet"].map((id) => ({ id, label: `Fictional ${id}`, provider: "Synthetic", currency: "GHS", includeInCash: true, createdAt: at }));

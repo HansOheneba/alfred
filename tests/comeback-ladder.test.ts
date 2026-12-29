@@ -40,7 +40,6 @@ describe("counting quiet days and picking the ladder step", () => {
       "normal", "normal", "normal", "usual", "tip", "plain", "control",
       "plain", "plain", "plain", "plain", "plain", "plain", "plain", "last", "quiet", "quiet",
     ]);
-    // Day 3 gave the tip already when there was no spend to bring up, so day 4 doesn't repeat it.
     expect(ladderFor(4, false)).toEqual({ kind: "step", step: "plain" });
   });
 
@@ -125,13 +124,11 @@ describe("\"Usually around now\"", () => {
       spend("Bolt home", 3500, 1230, "2026-11-28"), spend("Bolt home", 3500, 1240, "2026-12-02"),
       spend("Water", 500, 1260, "2026-11-29"), spend("Water", 500, 1205, "2026-11-30"),
       spend("Suya", 2000, 1200, "2026-11-10"), spend("Suya", 2000, 1200, "2026-11-11"),
-      // Too far from 8 PM, or only once.
       spend("Breakfast", 1500, 480, "2026-11-29"), spend("Breakfast", 1500, 485, "2026-11-30"),
       spend("Cinema", 8000, 1200, "2026-11-30"),
     ];
     expect(likelySpends(spends, 1200, "GHS")).toEqual([
       { label: "Dinner · GHS 60", say: "Dinner 60" },
-      // Bolt home and Water both came twice; Bolt home more recently.
       { label: "Bolt home · GHS 35", say: "Bolt home 35" },
       { label: "Water · GHS 5", say: "Water 5" },
     ]);
@@ -206,9 +203,7 @@ describe("a tapped usual spend goes to Alfred in chat and gets a card", () => {
     expect(logAgainHref("Chop Bar 96")).toBe("/chat?tap=1&say=Chop%20Bar%2096");
     const ready = { currency: "GHS", historyLoaded: true, sendingAllowed: true, messageCount: 12 };
     expect(saysOnOpen({ text: "Chop Bar 96", ...ready, asks: true })).toBe(true);
-    // Without the tap it stays onboarding's rule: only into an empty conversation.
     expect(saysOnOpen({ text: "Chop Bar 96", ...ready })).toBe(false);
-    // Still only a short spend: a link can't make Alfred do anything else.
     expect(saysOnOpen({ text: "delete everything", ...ready, asks: true })).toBe(false);
   });
 
@@ -216,7 +211,6 @@ describe("a tapped usual spend goes to Alfred in chat and gets a card", () => {
     const store = new MemoryFinanceStore();
     const interpret = vi.fn(async (): Promise<FinanceAction> => ({ type: "chat", message: "Hello.", topic: "other" }));
     let id = 0;
-    // The chat route sends a tapped spend with confirmTransactions "always".
     const ctx: ActionContext = {
       profile: profile(42, { currency: "GHS" }), store, now: new Date("2026-12-03T20:05:00.000Z"), updateId: 1, chatId: 0, confirmTransactions: "always", pendingTtlMs: 900_000,
       createId: () => `8f02f5de-5555-4555-8555-${String(++id).padStart(12, "0")}`, createActionId: () => `usual-${++id}`,
@@ -313,7 +307,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
   beforeEach(async () => {
     await db.exec("delete from public.transactions; delete from public.bills; delete from public.budgets; delete from auth.users;");
     await db.query("insert into auth.users(id,email) values($1::uuid,'ama@example.invalid')", [OWNER]);
-    // Accra is on UTC all year, so local times read as UTC.
     await db.query("update public.profiles set preferred_name='Ama', timezone='Africa/Accra', currency='GHS', created_at='2026-10-01T09:00:00Z' where id=$1::uuid", [OWNER]);
     await db.query("update public.reminder_preferences set morning_enabled=true, morning_minute=480, commute_enabled=false, evening_enabled=true, evening_minute=1200 where owner_id=$1::uuid", [OWNER]);
     await db.query("insert into public.push_subscriptions(owner_id,endpoint_hash,subscription) values($1::uuid,$2,$3::jsonb)", [OWNER, "b".repeat(64), JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/synthetic", keys: { p256dh: "p", auth: "a" } })]);
@@ -334,7 +327,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
   };
   const nothingOn = (date: string) => db.query("insert into public.checkin_nothing_logged(owner_id,local_date,slot) values($1::uuid,$2::date,'evening')", [OWNER, date]);
 
-  /** Runs the scheduler every 15 minutes through one local day and returns the pushes it sent. */
   const runDay = async (date: string) => {
     const before = push.mock.calls.length;
     for (let minute = 0; minute < 24 * 60; minute += 15) {
@@ -351,25 +343,20 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     await spend("2026-11-09T19:00:00Z", "2026-11-09", "Dinner", 60);
     await nothingOn("2026-11-15");
     await say("2026-11-20T10:00:00Z", "how much this week?");
-    // A spend saved later for an earlier day counts on the day it was logged.
     await spend("2026-11-21T09:00:00Z", "2026-11-18", "Bread", 10);
-    // Savings logged is still logging.
     await spend("2026-11-22T09:00:00Z", "2026-11-22", "Susu", 100, "Savings");
     expect(await daysCheckedIn(settings, OWNER, "Africa/Accra")).toBe(6);
   });
 
   it("walks the ladder: one push a day from day 3, then quiet after day 14 until they come back", async () => {
     await spend("2026-11-26T13:00:00Z", "2026-11-26", "Chop Bar", 96);
-    // Last active on Monday 30 November.
     await spend("2026-11-30T12:00:00Z", "2026-11-30", "Bread", 10);
 
-    // Days 1 and 2: as always, each check-in once.
     for (const date of ["2026-12-01", "2026-12-02"]) {
       const pushes = await runDay(date);
       expect(pushes.map((item) => item.title)).toEqual(["Morning check-in", "Evening check-in"]);
       expect(pushes.every((item) => item.extras === undefined)).toBe(true);
     }
-    // Day 3, Thursday: something of theirs from last Thursday, once, at the evening check-in.
     expect(await runDay("2026-12-03")).toEqual([{
       title: "Same as last Thursday?", text: "Last Thursday you spent GHS 96 at Chop Bar.",
       extras: { actions: [{ action: "again", title: "Log GHS 96 again" }, { action: "nothing", title: "Nothing today" }], say: "Chop Bar 96", gentle: true },
@@ -384,7 +371,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     expect(await runDay("2026-12-15")).toEqual([]);
     expect(await runDay("2026-12-16")).toEqual([]);
 
-    // Writing to Alfred is coming back: check-ins resume as usual that evening.
     await say("2026-12-17T10:00:00Z", "hi");
     const back = await runDay("2026-12-17");
     expect(back).toEqual([expect.objectContaining({ title: "Evening check-in", extras: undefined })]);
@@ -395,7 +381,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     expect(await runDay("2026-12-15")).toEqual([]);
     await resumeCheckins(settings, OWNER, new Date("2026-12-15T12:00:00Z"));
     expect((await runDay("2026-12-15")).map((item) => item.title)).toEqual(["Morning check-in", "Evening check-in"]);
-    // Two full quiet days later the ladder begins again from day 3.
     expect((await runDay("2026-12-18")).map((item) => item.title)).toEqual(["A quicker way to log"]);
   }, 30_000);
 
@@ -409,7 +394,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     await spend("2026-11-30T12:00:00Z", "2026-11-30", "Bread", 10);
     await db.query("update public.reminder_preferences set morning_minute=390, evening_minute=1350 where owner_id=$1::uuid", [OWNER]);
     expect(await runDay("2026-12-05")).toEqual([]);
-    // With a check-in in the day, the ladder uses that one instead.
     await db.query("update public.reminder_preferences set morning_minute=480 where owner_id=$1::uuid", [OWNER]);
     const pushes = await runDay("2026-12-07");
     expect(pushes.map((item) => item.title)).toEqual(["Morning check-in"]);
@@ -436,7 +420,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
 
   it("posts the letter and one push on Sunday at 7 PM after an empty week, once however often it runs", async () => {
     await spend("2026-11-20T12:00:00Z", "2026-11-20", "Bread", 10);
-    // An answered quiet day: nothing logged this week, but they checked in on Saturday.
     await nothingOn("2026-12-05");
     const log = createSupabaseMessageLog(settings);
     expect(await deliverWeeklyLetters({ settings, now: sunday("18:59"), senders: senders(), log })).toEqual({ sent: 0 });
@@ -456,7 +439,6 @@ describe("the ladder and the letter on an ephemeral synthetic PostgreSQL", () =>
     expect(push.mock.calls[0].slice(2)).toEqual([
       "Your week, 30 November to 6 December. Nothing logged, and that’s okay.", undefined, "Your week", false, { actions: [], letter: true },
     ]);
-    // Not on Monday.
     expect(await deliverWeeklyLetters({ settings, now: new Date("2026-12-07T19:01:00Z"), senders: senders(), log })).toEqual({ sent: 0 });
   });
 

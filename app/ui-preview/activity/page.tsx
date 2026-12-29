@@ -10,7 +10,6 @@ const row = (id: string, date: string, type: LedgerRow["type"], minor: number, c
   ({ id, date, type, minor, amount: (minor / 100).toFixed(2), currency: "GHS", category, description, paymentMethod });
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** Activity with the design's made-up payments, for checking it without signing in. Never in a production build. */
 export default function ActivityStudy({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   if (process.env.NODE_ENV !== "development") notFound();
   return <Suspense><Study searchParams={searchParams} /></Suspense>;

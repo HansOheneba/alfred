@@ -1,4 +1,3 @@
-/* Untitled UI field geometry, using Alfred's existing colour and type palette. */
 :root, .team[data-theme="light"] {
   --field-bg: var(--surface);
   --field-border: #d0d5dd;
@@ -31,7 +30,6 @@
 .alfred-field-hint { color: var(--muted); font-size: 14px; line-height: 20px; font-weight: 400; }
 .alfred-field-hint--error { color: var(--danger); }
 
-/* Compound Chat and insight composers own their internal geometry and focus ring. */
 .alfred-input,
 :where(.alfred-app :is(input, select, textarea):not([hidden], [type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"], .sr-only, .alfred-temporal-native, .alfred-production-chat-composer textarea, #alfred-chat-message, .alfred-ui-insightInput input)) {
   box-sizing: border-box;
@@ -54,7 +52,6 @@
   &::placeholder { color: var(--muted); opacity: 1; }
   &:focus { border-color: var(--field-focus-border); outline: none; box-shadow: var(--field-shadow), 0 0 0 4px var(--field-focus-ring); }
   &[aria-invalid="true"] {
-    /* A short shake as a field turns invalid, so the error can't be missed. */
     animation: alfred-shake 300ms var(--ease-out);
     border-color: var(--field-error-border);
     padding-inline-end: 42px;
@@ -69,9 +66,6 @@
   &:disabled::placeholder { color: var(--muted); }
 }
 
-/* WebKit #301648: padded native date/time inputs can exceed percentage widths.
-   https://bugs.webkit.org/show_bug.cgi?id=301648
-   The shell owns that geometry; the unpadded input keeps its native picker. */
 .alfred-temporal {
   display: flex;
   align-items: center;
@@ -158,7 +152,6 @@ input.alfred-input[type="file"],
 .alfred-input.alfred-input--password { padding-inline-end: 68px; }
 .alfred-input.alfred-input--password[aria-invalid="true"] { padding-inline-end: 94px; background-position: right 68px center; }
 
-/* Native inputs retain their focus, keyboard, label and mixed-state semantics. */
 :where(.alfred-app, .auth-screen) input:is([type="checkbox"], [type="radio"]):not([hidden], .sr-only) {
   appearance: none;
   display: inline-grid;

@@ -11,8 +11,6 @@ export const maxDuration = 30;
 const body = z.object({ deviceId: z.string().uuid() }).strict();
 const cooldownSeconds = 30;
 
-/** An explicit transport diagnostic for one linked browser. It never enables a
- * preference, recovers payments, or retries an uncertain provider request. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) {
     return privateJSON({ ok: false, text: "Use the signed-in Alfred page to test this browser." }, 403);
@@ -44,9 +42,6 @@ export async function POST(request: Request): Promise<Response> {
     if (!device) {
       return privateJSON({ ok: false, status: "unavailable", text: "This browser is not currently linked to this Alfred account. Reconnect it before testing." }, 404);
     }
-    // The database claim survives concurrent requests, process restarts and
-    // uncertain delivery. A new explicit click is allowed after the cooldown.
-    // PostgreSQL's canonical device ID keeps UUID case variants in one bucket.
     const allowed = await new DbRateLimiter(owner.settings.supabase, 1, cooldownSeconds * 1000)
       .allow(`notification-test:${owner.profile.profileId}:${device.id}`, Date.now());
     if (!allowed) {

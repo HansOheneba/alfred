@@ -3,12 +3,6 @@ import { DASHBOARD_URL, type UserProfile } from "@/lib/config";
 import { exampleSpend } from "@/lib/finance/example-money";
 import { bankImportOn } from "@/lib/web/bank-flag";
 
-/**
- * The first thing a new person hears, and the only message that says "good to
- * meet you": who Alfred is, what to say next, and the step that saves typing.
- * Someone with payments already waiting is offered those straight away.
- * Examples are in their own currency; nothing assumes a country.
- */
 export async function welcomeFor(profile: UserProfile, bank: BankStore | null | undefined): Promise<string> {
   const name = profile.preferredName.trim().split(/\s+/)[0] ?? "";
   const messages = bank ? await bank.listMessages(profile.profileId) : [];

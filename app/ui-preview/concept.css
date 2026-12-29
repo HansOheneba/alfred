@@ -203,7 +203,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: #a
 
 .alfred-ui-summary .alfred-weekly-comparison { grid-column: 1 / -1; align-self: start; }
 
-/* Shared preview typography and 44px controls. Chart geometry and hairline borders stay independent. */
 .alfred-ui-study :is(button,input,select,textarea) { font-family: inherit; }
 .alfred-ui-dashboard section > div:first-child > h2, .alfred-ui-trends section > div:first-child > h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 .alfred-ui-insightsHeader h2 { font-size: 16px; line-height: 24px; }
@@ -238,7 +237,6 @@ html[data-theme="dark"] .alfred-ui-metric[data-kind="income"] { --metric-ink: #a
 }
 
 
-/* Mobile destinations are app navigation fixed to the screen edge. */
 @media (max-width: 760px) {
   .alfred-ui-study .alfred-ui-dock { left:0; right:0; bottom:0; width:100%; max-width:none; transform:none; min-height:calc(64px + env(safe-area-inset-bottom)); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); border-radius:0; border:0; box-shadow:0 -1px 0 var(--line); }
   .alfred-ui-study .alfred-ui-dock a { border-radius:8px; }

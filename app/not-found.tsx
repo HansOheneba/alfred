@@ -4,7 +4,6 @@ import { AppShell } from "@/app/components/app-shell";
 import { Icon } from "@/app/onboarding/parts";
 import "./not-found.css";
 
-/** Any address that isn't a page: the app around it, one line and the way home. */
 export default function NotFound() {
   return (
     <AppShell current="missing" name="">

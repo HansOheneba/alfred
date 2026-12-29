@@ -12,16 +12,10 @@ export type EmailPreview = (draft: PreviewDraft) => Promise<{ ok: true; html: st
 const TABS = [["chat", "Chat"], ["email", "Email"], ["notification", "Notification"]] as const;
 type Tab = (typeof TABS)[number][0];
 
-/** What the phone notification says: the title, then the message or, for a What's new, its headings. */
 export function notificationText(draft: PreviewDraft): string {
   return draft.updates?.length ? updatesHeadline(draft.updates) : draft.body;
 }
 
-/**
- * Preview (Figma "Web / Team · Announcements · What's new · Preview"): what people will get, as it's
- * typed. Chat shows the card itself, Email the email as drawn for sending, Notification the phone's
- * banner. Nothing in it can be pressed.
- */
 export function Preview({ draft, email }: { draft: PreviewDraft; email: EmailPreview }) {
   const [tab, setTab] = useState<Tab>("chat");
   return (
@@ -54,7 +48,6 @@ export function Preview({ draft, email }: { draft: PreviewDraft; email: EmailPre
   );
 }
 
-/** The email, drawn on the server a moment after typing stops, in a frame that runs no scripts. */
 function EmailFrame({ draft, email }: { draft: PreviewDraft; email: EmailPreview }) {
   const [html, setHtml] = useState<string | null>(null);
   const key = JSON.stringify(draft);

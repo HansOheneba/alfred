@@ -13,7 +13,6 @@ export type Pending = {
   stats: { loggedToday: string | null; daysCheckedIn: number; usual: LikelySpend[] };
 };
 
-/** Opens the chat with "I spent " already typed, ready for the amount. */
 export const LOG_SOMETHING = `/chat?question=${encodeURIComponent("I spent ")}`;
 
 const seenKey = (ownerId: string, pending: Pending) => `alfred-checkin-seen:${ownerId}:${new Date().toDateString()}:${pending.slot}`;
@@ -21,32 +20,21 @@ const badge = (on: boolean) => {
   try {
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     void (on ? nav.setAppBadge?.(1) : nav.clearAppBadge?.())?.catch(() => undefined);
-  } catch { /* Not every browser has a badge. */ }
+  } catch {}
 };
 
-/**
- * Whether to take over the screen. A tap on the check-in's notification always
- * shows it, even if they put it aside earlier in this visit.
- */
 export function takeoverFor(pending: Pending | null, state: { seen: boolean; fromNotification: boolean }): Pending | null {
   if (!pending) return null;
   return state.fromNotification || !state.seen ? pending : null;
 }
 
-/**
- * Keeps the home-screen badge in step with unanswered check-ins, and takes over
- * the screen at the check-in's time until they log, write to Alfred or say
- * there's nothing to log.
- */
 export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
-  /** What they tapped, while the chat it opens loads: "nothing", or a usual spend's words. */
   const [leaving, setLeaving] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ownerId) return;
     let live = true;
-    // Opened from a check-in notification: show it right away, then tidy the address.
     let fromNotification = new URLSearchParams(window.location.search).get("checkin") === "open";
     const tidyAddress = () => {
       const url = new URL(window.location.href);
@@ -64,16 +52,14 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
         badge(Boolean(body.pending));
         let seen = false;
         try {
-          // A tap on the notification brings it back until they answer it.
           if (fromNotification && body.pending) sessionStorage.removeItem(seenKey(ownerId, body.pending));
           seen = Boolean(body.pending && sessionStorage.getItem(seenKey(ownerId, body.pending)));
-        } catch { /* Show it. */ }
+        } catch {}
         setPending(takeoverFor(body.pending ?? null, { seen, fromNotification }));
         if (fromNotification) { fromNotification = false; tidyAddress(); }
-      } catch { /* Offline: try again next time the app comes forward. */ }
+      } catch {}
     };
     void check();
-    // Checks each minute while the app is open, so a check-in takes over right on time.
     const timer = window.setInterval(() => void check(), 60_000);
     document.addEventListener("visibilitychange", check);
     return () => { live = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", check); };
@@ -82,12 +68,9 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
   if (!pending || !ownerId) return null;
 
   const markSeen = () => {
-    try { sessionStorage.setItem(seenKey(ownerId, pending), "1"); } catch { /* It may show again. */ }
+    try { sessionStorage.setItem(seenKey(ownerId, pending), "1"); } catch {}
   };
   const logNow = () => { markSeen(); setPending(null); };
-  // Alfred answers in the chat. A full load reads the new messages even when Chat is already open,
-  // and keeps this shell free of the app router (it also renders outside it). The screen stays up,
-  // its button spinning, until the chat replaces the page.
   const openChat = (href: string) => window.location.assign(href);
   const nothing = async () => {
     setLeaving("nothing");
@@ -95,16 +78,13 @@ export function CheckinTakeover({ ownerId }: { ownerId?: string }) {
     if (response?.ok) { badge(false); openChat("/chat"); }
     else setLeaving(null);
   };
-  // A usual spend goes to Alfred in chat like anything they type, so it gets its Confirm card; nothing is saved from here.
   const usual = (say: string) => { markSeen(); setLeaving(say); openChat(logAgainHref(say)); };
 
   return <CheckinScreen pending={pending} leaving={leaving} onSomethingElse={logNow} onUsual={usual} onNothing={() => void nothing()} />;
 }
 
-/** The full-screen check-in itself, as the design shows it. */
 export function CheckinScreen({ pending, leaving = null, onSomethingElse, onUsual, onNothing }: {
   pending: Pending;
-  /** The answer on its way to the chat: "nothing", or a usual spend's words. */
   leaving?: string | null;
   onSomethingElse?: () => void;
   onUsual?: (say: string) => void;

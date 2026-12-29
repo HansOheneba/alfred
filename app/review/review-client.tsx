@@ -7,19 +7,14 @@ import { useMemo, useState } from "react";
 import { Spinner } from "@/app/components/status";
 import { Button, EmptyState, inputClass, sendJson } from "@/app/components/ui";
 import { formatAmount } from "@/lib/finance/money";
+import { IN_CHOICES, OUT_CHOICES } from "@/lib/bank/reason-choices";
 import type { ReviewItem } from "@/lib/web/review";
-
-// Mirrors OUT_CHOICES and IN_CHOICES in lib/bank/ingest.ts. That module uses
-// node:crypto, so it can't be imported into browser code.
-const OUT_CHOICES = ["Food", "Transport", "People", "Personal", "Utilities", "Social", "Subscriptions", "Misc"];
-const IN_CHOICES = ["Salary", "Business", "Gift", "Refund", "Other"];
 
 type Action = "category" | "chip_in" | "refund" | "pass_through" | "transfer" | "lent" | "repaid" | "borrowed" | "paid_back";
 type Group = { key: string; who: string; items: ReviewItem[] };
 
 const cents = (value: string) => Math.round(Number(value) * 100);
 
-/** Payments to the same person sit together, so one tick covers all of them. */
 function groupByPayee(items: ReviewItem[]): Group[] {
   const groups = new Map<string, Group>();
   for (const item of items) {
@@ -38,7 +33,6 @@ export function ReviewClient({ items, timeZone }: { items: ReviewItem[]; timeZon
   const [person, setPerson] = useState("");
   const [includedFee, setIncludedFee] = useState("");
   const [remember, setRemember] = useState(true);
-  // Money in that's someone's share of a bill or a refund is filed against the original spending category.
   const [share, setShare] = useState(false);
   const [refunding, setRefunding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -306,7 +300,7 @@ export function ReviewClient({ items, timeZone }: { items: ReviewItem[]; timeZon
                       {busy === "pass_through" ? <Spinner className="size-3" /> : null}For someone else
                     </button>
                     <button type="button" className={chip} disabled={busy !== null} onClick={() => label("transfer", "transfer")}>
-                      {busy === "transfer" ? <Spinner className="size-3" /> : null}My own money
+                      {busy === "transfer" ? <Spinner className="size-3" /> : null}Between my accounts
                     </button>
                   </div>
                 )}

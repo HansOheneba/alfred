@@ -1,4 +1,3 @@
-/** Browser-safe financial domain. Amounts are integer minor units; raw evidence is never rewritten by classification. */
 export type MovementStatus = "confirmed" | "review" | "hold" | "transfer" | "duplicate" | "excluded";
 export type FinancialAccount = { id: string; label: string; provider: string; currency: string; includeInCash: boolean; createdAt: string };
 export type CashMovement = {
@@ -6,22 +5,16 @@ export type CashMovement = {
   amountMinor: number; feeMinor: number; taxMinor?: number; currency: string; date: string; occurredAt: string | null;
   description: string; category: string; sourceId: string; sourceKind: "bank" | "transaction" | "manual"; sourceFingerprint: string;
   legacyTransactionId: string | null; feeTransactionId: string | null; legacyClassification: null | "refund" | "loan";
-  /** Source-reported evidence; never inferred from income/spending. Retained even before account assignment. */
   reportedBalanceMinor?: number | null; reportedBalanceBeforeMinor?: number | null; sourceText?: string; sourceLabel?: string;
-  /** Immutable ingestion classification; explicit overrides are stored separately from source facts. */
   sourceStatus?: MovementStatus;
   sourceCategory?: string;
-  /** Explicit user categories outrank deterministic account rules, which outrank source/payee defaults. */
   categoryOrigin?: "manual" | "account_rule" | "source";
   appliedRuleId?: string;
   ruleConflict?: boolean;
   sourceMissing?: boolean;
-  /** A stale automatic transfer returns to review while preserving a confirmed standalone fee once. */
   automaticTransferStale?: boolean;
   confirmedFeeMinor?: number;
-  /** When a chat or manual entry was logged, so a balance reported before then doesn't already include it. */
   loggedAt?: string;
-  /** Durable historical import evidence, distinct from SMS ingestion. */
   importProvenance?: { namespace: string; sourceId: string; sourceFingerprint?: string };
 };
 export type BalanceSnapshot = { id: string; accountId: string; balanceMinor: number; occurredAt: string; sourceId: string; sourceMovementId: string | null; sourceFingerprint?: string };
@@ -55,12 +48,10 @@ export class AccountingError extends Error {
 }
 export function emptyAccountingState(ownerId: string): AccountingState { return { ownerId,revision:0,accounts:[],movements:[],snapshots:[],transfers:[],settlements:[],audit:[] }; }
 
-/** What the Accounts page lists under Needs attention: no account yet, waiting for review, or on hold. */
 export function needsAttention(movement: Pick<CashMovement, "accountId" | "status">): boolean {
   return !movement.accountId || movement.status === "review" || movement.status === "hold";
 }
 
-/** How many movements need attention, and why, so Alfred can speak to the same list the Accounts page shows. */
 export type AttentionSummary = { total: number; review: number; unassigned: number; hold: number };
 export function attentionSummary(movements: Pick<CashMovement, "accountId" | "status">[]): AttentionSummary {
   const rows = movements.filter(needsAttention);

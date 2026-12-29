@@ -53,7 +53,6 @@ function Segmented<T extends string>({
   );
 }
 
-/** Settings → App & look: appearance, which screen opens first, installing, signing out. */
 export function AppSection({ home: initialHome }: { home: HomeScreen }) {
   const [appearance, setAppearance] = useAppearance();
   const [home, setHome] = useState(initialHome);

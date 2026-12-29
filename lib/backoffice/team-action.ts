@@ -11,21 +11,13 @@ import { emailInvite, MARK_INVITED } from "@/lib/waitlist/invite";
 import { closeAccount } from "@/lib/accounts/close-account";
 import { teamGate } from "@/lib/waitlist/team-gate";
 
-/**
- * Every change the team makes in the back office goes through teamAction: it checks
- * the person is a signed-in team member, makes the change on the chosen database
- * (live or staging), then writes its lines to the live team log saying who did it
- * and where. Anyone else changes nothing.
- */
 
 export type TeamResult<T> = { ok: true; value: T } | { ok: false; reason: "not_member" | "refused" | "failed"; text: string };
 
-/** What a non-member gets, the same as a forwarded invite link: nothing to see. */
 export const NOT_FOR_YOU = "This doesn’t work.";
 export const TRY_AGAIN = "That didn’t go through. Try again in a minute.";
 export const NO_STAGING = "Staging isn’t set up here.";
 
-/** A change either happened (and is logged, one line or a few) or was refused with a reason the team can read. */
 export type Change<T> = { value: T; log: TeamLogWrite | TeamLogWrite[] } | { refused: string };
 
 export const INSERT_TEAM_LOG = "insert into public.team_log (actor_id, kind, subject, detail) values ($1::uuid, $2, $3, $4::jsonb)";
@@ -56,7 +48,6 @@ export async function teamAction<T>(event: string, source: DataSource, change: (
   }
 }
 
-/** Sends one email from Alfred; false when it couldn't be sent. Whatever the team did stands either way. */
 async function sendEmail(event: string, to: string, content: () => Promise<EmailContent>): Promise<boolean> {
   const resend = readResendConfig();
   if (!resend) return false;
@@ -67,7 +58,6 @@ async function sendEmail(event: string, to: string, content: () => Promise<Email
   return sent.ok;
 }
 
-/** Sends the "You're in" email, or the reminder; false when it couldn't be sent. The invite stands either way. */
 async function sendInviteEmail(email: string, appUrl: string, kind: InviteKind = "invite"): Promise<boolean> {
   const resend = readResendConfig();
   if (!resend) return false;
@@ -76,7 +66,6 @@ async function sendInviteEmail(email: string, appUrl: string, kind: InviteKind =
   return sent.ok;
 }
 
-/** Resend takes a couple of emails a second, so a run of them goes one at a time with a gap between. */
 const pause = (ms: number) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 export const EMAIL_GAP_MS = 600;
 
@@ -89,31 +78,17 @@ async function eachPaced<T>(items: T[], gapMs: number, run: (item: T) => Promise
   return failed;
 }
 
-// --- Waitlist ---
 
-/** An invited row, and whether the team invited them from Settings without them joining the waitlist. */
 type StillInvited = { email: string; team_invited: boolean };
 
-/** Marks the email invited; nothing comes back when it already was (or was declined), so the email goes once. */
 export const LET_IN_BY_EMAIL = `update public.waitlist set invited_at = now()
   where email = $1 and invited_at is null and declined_at is null and account_created_at is null returning email`;
-/** Everyone in the list still waiting; anyone already let in, declined or with an account is skipped. */
 export const LET_IN_MANY = `update public.waitlist set invited_at = now()
   where email = any($1::text[]) and invited_at is null and declined_at is null and account_created_at is null returning email`;
-/** Only an invite with no account yet can be taken back; after that, signing up fails at the database. */
 export const TAKE_BACK = "update public.waitlist set invited_at = null where email = $1 and invited_at is not null and account_created_at is null returning email";
-/**
- * Someone still invited with no account yet, and how they came in. Settings adds a new
- * row and invites it in one statement, so created_at = invited_at exactly (now() holds
- * for a whole statement); anyone who joined the waitlist was invited later than they joined.
- */
 export const STILL_INVITED = `select email, created_at = invited_at as team_invited from public.waitlist
   where email = $1 and invited_at is not null and account_created_at is null`;
 
-/**
- * From Settings: on the list or not, they're in at once, unless they already are. A new row
- * for an email that already has an account is marked joined as it's made, so it isn't returned.
- */
 export const INVITE = `with saved as (
     insert into public.waitlist (email, invited_at) values ($1, now())
     on conflict (email) do update set invited_at = now(), declined_at = null
@@ -121,13 +96,10 @@ export const INVITE = `with saved as (
     returning email, created_at = invited_at as team_invited, account_created_at
   ) select email, team_invited from saved where account_created_at is null`;
 
-/** Declining someone waiting, or taking back an invite with no account yet and declining them. */
 export const DECLINE = `update public.waitlist set declined_at = now(), invited_at = null
   where email = any($1::text[]) and declined_at is null and account_created_at is null returning email`;
-/** Declined people whose email hasn't gone yet: on a retry, the ones a failure left behind. */
 export const DECLINED_UNSENT = `select email from public.waitlist
   where email = any($1::text[]) and declined_at is not null and invited_at is null and account_created_at is null and declined_email_sent_at is null`;
-/** Claims the declined email before it goes, so two presses never send it twice. */
 export const CLAIM_DECLINED_EMAIL = `update public.waitlist set declined_email_sent_at = now()
   where email = $1 and declined_at is not null and declined_email_sent_at is null returning email`;
 export const RELEASE_DECLINED_EMAIL = "update public.waitlist set declined_email_sent_at = null where email = $1";
@@ -142,10 +114,8 @@ async function letIn(source: Source, sql: string, key: string): Promise<Change<L
 }
 
 export const letInByEmail = (source: DataSource, email: string) => teamAction("team_let_in", source, (_member, target) => letIn(target, LET_IN_BY_EMAIL, email));
-/** The invite link from the team's waitlist alert: always this deployment's own database. */
 export const letInByToken = (token: string) => teamAction("waitlist_invite", "live", (_member, target) => letIn(target, MARK_INVITED, token));
 
-/** "Let everyone in": the people the team saw waiting. Safe to press again: anyone already in is skipped. */
 export const letInMany = (source: DataSource, emails: string[], gapMs = EMAIL_GAP_MS) =>
   teamAction<{ emails: string[]; unsent: string[] }>("team_let_in_many", source, async (_member, target) => {
     const invited = (await query<{ email: string }>(target.settings, LET_IN_MANY, [emails])).map((row) => row.email).sort();
@@ -154,20 +124,14 @@ export const letInMany = (source: DataSource, emails: string[], gapMs = EMAIL_GA
     return { value: { emails: invited, unsent }, log: { kind: "let_in_many", emails: invited, unsent } };
   });
 
-/** Settings' Invite someone: lets them in at once and sends the invite email. */
 export const invite = (source: DataSource, email: string) => teamAction<LetIn>("team_invite", source, async (_member, target) => {
   const row = (await query<StillInvited>(target.settings, INVITE, [email]))[0];
   if (!row) return { refused: "They’re already in." };
   const invited = row.email;
-  // Someone already on the waitlist is told they're off it; anyone else, that they're invited to try Alfred.
   const emailed = await sendInviteEmail(invited, target.appUrl, row.team_invited ? "team" : "invite");
   return { value: { email: invited, emailed }, log: { kind: "invited", email: invited, emailed } };
 });
 
-/**
- * Declines everyone given who is still waiting or invited without an account, and sends each
- * the Declined email once. A retry sends only the emails a failure left unsent.
- */
 async function decline(target: Source, emails: string[], gapMs: number): Promise<{ declined: string[]; unsent: string[] } | null> {
   const declined = (await query<{ email: string }>(target.settings, DECLINE, [emails])).map((row) => row.email).sort();
   const owed = (await query<{ email: string }>(target.settings, DECLINED_UNSENT, [emails])).map((row) => row.email).sort();
@@ -186,7 +150,6 @@ export const declineOne = (source: DataSource, email: string) => teamAction<null
   return result ? { value: null, log: { kind: "declined", email, emailed: !result.unsent.length } } : { refused: "They’re already declined." };
 });
 
-/** "Decline everyone": the people the team saw waiting. */
 export const declineMany = (source: DataSource, emails: string[], gapMs = EMAIL_GAP_MS) =>
   teamAction<{ emails: string[]; unsent: string[] }>("team_decline_many", source, async (_member, target) => {
     const result = await decline(target, emails, gapMs);
@@ -207,7 +170,6 @@ export const sendAgain = (source: DataSource, email: string) => teamAction<LetIn
   return { value: { email: invited, emailed }, log: { kind: "sent_again", email: invited, emailed } };
 });
 
-/** Reminds someone let in, with no account yet, that their account is ready. */
 export const remind = (source: DataSource, email: string) => teamAction<LetIn>("team_remind", source, async (_member, { settings, appUrl }) => {
   const row = (await query<StillInvited>(settings, STILL_INVITED, [email]))[0];
   if (!row) return { refused: "They already have an account." };
@@ -216,11 +178,9 @@ export const remind = (source: DataSource, email: string) => teamAction<LetIn>("
   return { value: { email: invited, emailed }, log: { kind: "reminded", email: invited, emailed } };
 });
 
-/** The account behind an email, and whether it belongs to someone on the team. */
 export const ACCOUNT_BY_EMAIL = `select u.id::text as id, exists (select 1 from public.team_members t where t.profile_id = u.id) as team
   from auth.users u where lower(u.email) = $1`;
 
-/** Deletes someone's account for good, the same as Close account in their Settings. Never a teammate's. */
 export const deleteAccount = (source: DataSource, email: string) => teamAction<null>("team_delete_account", source, async (_member, target) => {
   const found = await someoneElse(target, email, "deleted");
   if ("refused" in found) return found;
@@ -239,15 +199,9 @@ async function someoneElse(target: Source, email: string, verb: string): Promise
   return found;
 }
 
-// --- Feedback ---
 
-/** Moves feedback on: seen only from new, fixed (stored as done) from new or seen. */
 export const MARK_FEEDBACK = `update public.feedback set status = $2, status_changed_at = now()
   where id = $1::uuid and status = any($3::text[]) returning body`;
-/**
- * Claims the email for this mark before it goes, so it is sent at most once. Only while the feedback
- * is still at that mark: marking fixed straight from new never sends the Seen email.
- */
 const claimEmail = (column: "seen_email_sent_at" | "fixed_email_sent_at", status: FeedbackMark) => `with claimed as (
     update public.feedback set ${column} = now()
     where id = $1::uuid and status = '${status}' and ${column} is null
@@ -268,11 +222,9 @@ export const ADD_FEEDBACK_NOTE = `with note as (
     returning feedback_id
   ) select f.body from public.feedback f join note on note.feedback_id = f.id`;
 
-/** Mark as seen or Mark as fixed: the status moves, and the person who sent it is emailed once. */
 export const markFeedback = (source: DataSource, id: string, mark: FeedbackMark) => teamAction<null>("team_feedback_mark", source, async (_member, target) => {
   const body = (await query<{ body: string }>(target.settings, MARK_FEEDBACK, [id, mark, MARKS[mark]]))[0]?.body;
   const log: TeamLogWrite[] = body === undefined ? [] : [{ kind: "feedback_status", preview: feedbackPreview(body), status: mark }];
-  // Claimed even when the status was already moved, so a retry after a failed send still emails them once.
   const claimed = (await query<{ body: string; email: string | null; name: string | null }>(target.settings, CLAIM_FEEDBACK_EMAIL[mark], [id]))[0];
   if (claimed) {
     const sent = claimed.email
@@ -289,7 +241,6 @@ export const addFeedbackNote = (source: DataSource, id: string, note: string) =>
   return body === undefined ? { refused: "That feedback is gone." } : { value: null, log: { kind: "feedback_note", preview: feedbackPreview(body) } };
 });
 
-// --- Model spend ---
 
 export const SET_MONTHLY_LIMIT = `update public.team_settings set monthly_model_limit_usd = $1
   where id and monthly_model_limit_usd <> $1 returning monthly_model_limit_usd::float8 as usd`;

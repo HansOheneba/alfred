@@ -30,7 +30,6 @@ const shift = (month: string, by: number) => {
 };
 const monthName = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
 const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-/** Days left in the month, counting today, or 0 once it's over. */
 function daysLeft(month: string, today: string): number {
   if (month < today.slice(0, 7)) return 0;
   if (month > today.slice(0, 7)) return lastDay(month);
@@ -41,13 +40,9 @@ export type BudgetsProps = {
   currency: string;
   today: string;
   budgets: LedgerBudget[];
-  /** Categories they spend in, most used first, for picking a new budget. */
   used: string[];
-  /** Opened from Home's "Set a budget": start on a new budget. */
   startNew?: boolean;
-  /** With startNew, from a limit offer's "Change": the category and the amount to start from. */
   start?: { category: string; minor: number };
-  /** Categories they keep an eye on with no limit this month. */
   tracked?: Tracked[];
 };
 
@@ -61,11 +56,9 @@ export function BudgetsScreen({ currency, today, budgets, used, startNew = false
 
   const mine = budgets.filter((item) => item.period === month && item.currency === currency);
   const before = budgets.filter((item) => item.period === shift(month, -1) && item.currency === currency);
-  // Over-budget ones first so they're seen, then the rest by name.
   const sorted = [...mine].sort((a, b) => Number(b.spentMinor > b.budgetMinor) - Number(a.spentMinor > a.budgetMinor) || a.category.localeCompare(b.category));
 
   const saved = () => { setEditing(null); setOpen(null); router.refresh(); };
-  // Tracked categories are this month's: what went on each so far.
   const watching = month === thisMonth ? tracked.filter((item) => !mine.some((budget) => budget.category === item.category)) : [];
   const change = (category: string, minor: number) => setEditing({ budget: null, start: { category, minor } });
 
@@ -140,7 +133,6 @@ function BudgetRow({ budget, currency, onOpen }: { budget: LedgerBudget; currenc
   );
 }
 
-/** On web, each budget is a card in a grid. */
 function BudgetCard({ budget, currency, onOpen }: { budget: LedgerBudget; currency: string; onOpen: () => void }) {
   const look = useCategoryLook()(budget.category);
   const over = budget.spentMinor > budget.budgetMinor;
@@ -160,10 +152,8 @@ function BudgetCard({ budget, currency, onOpen }: { budget: LedgerBudget; curren
   );
 }
 
-/** A new month starts empty; one tap carries last month's budgets over. */
 function CopyBudgets({ from, month, onDone }: { from: LedgerBudget[]; month: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
-  // The copied budgets show once the page refreshes; the button spins until they do.
   const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState("");
   const copy = async () => {
@@ -184,7 +174,6 @@ function CopyBudgets({ from, month, onDone }: { from: LedgerBudget[]; month: str
 
 const PAGE_LIMIT = 6;
 
-/** One budget: how it's going and the payments that count toward it. */
 function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerBudget; month: string; today: string; onClose: () => void; onEdit: () => void }) {
   const look = useCategoryLook();
   const budgetLook = look(budget.category);
@@ -197,7 +186,6 @@ function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerB
   useEffect(() => {
     let live = true;
     const load = async () => {
-      // Newest first, so stop once a page reaches back before this month.
       const found: LedgerRow[] = [];
       let cursor: string | null = null;
       for (let page = 0; page < PAGE_LIMIT; page++) {
@@ -256,10 +244,8 @@ function BudgetPage({ budget, month, today, onClose, onEdit }: { budget: LedgerB
   );
 }
 
-/** Set a budget's amount for the month, or make a new one. */
 function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onSaved }: {
   budget: LedgerBudget | null;
-  /** From a limit offer's "Change": the category, and the offered amount to start from. */
   start?: { category: string; minor: number };
   month: string;
   currency: string;
@@ -273,18 +259,15 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
   const [category, setCategory] = useState(budget?.category ?? start?.category ?? "");
   const [amount, setAmount] = useState(budget ? plain(budget.budgetMinor).replace(/,/g, "") : start ? String(Math.round(start.minor / 100)) : "");
   const [busy, setBusy] = useState(false);
-  // Saved: the sheet stays, its button spinning, until the refreshed budgets are on screen.
   const [refreshing, startRefresh] = useTransition();
   const working = busy || refreshing;
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
   const amountField = useRef<HTMLInputElement>(null);
-  // With the category known, the amount is what's left to type.
   useEffect(() => { if (category) amountField.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (item: string) => { setCategory(item); amountField.current?.focus({ preventScroll: true }); };
   const choices = useMemo(() => {
     const own = custom.filter((item) => item.type === "expense").map((item) => item.name);
-    // Spending only: money-in categories never get a budget (the save checks this too).
     return [...new Set([...used, ...own, ...EXPENSE_CATEGORIES])].filter((item) => budgetCategory(item, custom).ok && !taken.includes(item) && item !== "Savings");
   }, [custom, taken, used]);
   const quick = useMemo(() => quickAmounts(budget?.budgetMinor ?? budget?.spentMinor ?? start?.minor ?? 0), [budget, start]);
@@ -351,7 +334,6 @@ function BudgetSheet({ budget, start, month, currency, used, taken, onClose, onS
   );
 }
 
-/** Four round amounts from the current one up, in steps that suit its size. */
 export function quickAmounts(minor: number): number[] {
   const base = Math.round(minor / 100);
   if (base <= 0) return [100, 200, 500, 1000];
