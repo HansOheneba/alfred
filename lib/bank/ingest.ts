@@ -7,13 +7,15 @@ import type { BankMessage, BankStore, LabelChange, NewBankMessage, TransferRoute
 import { automationTransferPairs, knownRoutes, LATE_MS, mightBeTransferSide } from "@/lib/bank/automation-transfers";
 import type { UserProfile } from "@/lib/config";
 import type { BankAccess } from "@/lib/finance/action-router";
-import { normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { AUTOMATIC_CATEGORY, normalizeCategory, readCategories } from "@/lib/finance/categories";
+export { AUTOMATIC_CATEGORY } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, zonedYmd } from "@/lib/finance/dates";
 import type { NotebookStore } from "@/lib/notebook/store";
 import type { PeopleStore } from "@/lib/people/store";
 import { findPerson, owedBy, oweTo, personKey, type LoanStore } from "@/lib/finance/loans";
 import { canonicalizeAmount, formatAmount, toMinor } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
+import type { TransactionRecord } from "@/lib/finance/types";
 import { PAYMENT_NOTICE_STAYS_PENDING } from "./notice-policy";
 import { BETWEEN_ACCOUNTS } from "./reason-choices";
 
@@ -59,7 +61,7 @@ async function trustsReading(bank: BankStore, ownerId: string, source: string): 
   return confirmed.length >= TRUSTED_AFTER;
 }
 
-const VAGUE = new Set(["Other", "Misc"]);
+export const VAGUE = new Set(["Other", "Misc"]);
 
 export function titleCase(value: string): string {
   return value.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
@@ -87,12 +89,32 @@ function paymentMethod(message: Pick<BankMessage, "source">): string {
   return message.source === "other" ? UNKNOWN_ACCOUNT : sourceName(message.source);
 }
 
+type Owner = Pick<UserProfile, "profileId" | "timezone">;
+
+async function entryOf(ledger: FinanceStore, ownerId: string, message: Pick<BankMessage, "id">, suffix = ""): Promise<TransactionRecord | null> {
+  const rows = await ledger.findTransactionsBySource(ownerId, `bank:${message.id}${suffix}`);
+  return rows.find((row) => row.status === "active") ?? rows.at(-1) ?? null;
+}
+
 async function record(
   deps: IngestDeps,
-  profile: UserProfile,
+  profile: Owner,
   message: BankMessage,
-  input: { type: "income" | "expense"; amount: string; category: string; description: string; suffix?: string; date?: string; notes?: string },
+  input: { type: "income" | "expense"; amount: string; category: string; description?: string; suffix?: string; date?: string; notes?: string },
 ): Promise<string> {
+  const entry = await entryOf(deps.ledger, profile.profileId, message, input.suffix);
+  if (entry) {
+    const kept = entry.status === "active" && entry.type === input.type && input.amount === message.amount;
+    await deps.ledger.updateTransaction(profile.profileId, entry.transactionId, {
+      status: "active",
+      transactionType: input.type,
+      category: input.category,
+      ...(kept ? {} : { amount: input.amount }),
+      ...(input.description || !kept ? { description: (input.description ?? describe(message)).slice(0, 200) } : {}),
+      ...(input.date || !kept ? { date: input.date ?? zonedYmd(new Date(message.occurredAt), profile.timezone) } : {}),
+    });
+    return entry.transactionId;
+  }
   const id = deps.createId();
   const timestamp = deps.now.toISOString();
   const joined = input.suffix === undefined && isPayeeConfirmation(message.raw) ? await joinedDebit(deps, profile, message) : null;
@@ -105,7 +127,7 @@ async function record(
     amount: input.amount,
     currency: message.currency,
     category: input.category,
-    description: input.description.slice(0, 200),
+    description: (input.description ?? describe(message)).slice(0, 200),
     paymentMethod: joined ? sourceName(joined.source) : paymentMethod(message),
     notes: input.notes ?? "",
     status: "active",
@@ -116,7 +138,29 @@ async function record(
   return id;
 }
 
-async function joinedDebit(deps: IngestDeps, profile: UserProfile, confirmation: BankMessage): Promise<BankMessage | null> {
+export async function takeOut(deps: Pick<IngestDeps, "bank" | "ledger">, ownerId: string, message: BankMessage, patch: Partial<Pick<BankMessage, "status" | "kind" | "heldUntil">> = {}): Promise<void> {
+  if (message.transactionId) await deps.ledger.updateTransaction(ownerId, message.transactionId, { status: "deleted" });
+  await deps.bank.updateMessage(ownerId, message.id, { ...patch, transactionId: null });
+}
+
+export const waitsForCategory = (message: Pick<BankMessage, "channel" | "kind" | "status">) =>
+  message.channel === "shortcut" && message.kind === "payment" && message.status === "needs_label";
+
+export async function logWaiting(deps: IngestDeps, profile: Owner, message: BankMessage): Promise<BankMessage> {
+  if (!waitsForCategory(message) || message.transactionId || await findManualMatch(deps, profile, message)) return message;
+  const direction = message.direction === "out" ? "out" : "in";
+  const transactionId = await record(deps, profile, message, { type: direction === "out" ? "expense" : "income", amount: message.amount, category: AUTOMATIC_CATEGORY[direction] });
+  await deps.bank.updateMessage(profile.profileId, message.id, { transactionId });
+  return { ...message, transactionId };
+}
+
+async function renameWaiting(deps: IngestDeps, ownerId: string, message: BankMessage, counterparty: string): Promise<void> {
+  await deps.bank.updateMessage(ownerId, message.id, { counterparty });
+  message.counterparty = counterparty;
+  if (message.transactionId) await deps.ledger.updateTransaction(ownerId, message.transactionId, { description: describe(message) });
+}
+
+async function joinedDebit(deps: IngestDeps, profile: Owner, confirmation: BankMessage): Promise<BankMessage | null> {
   const at = Date.parse(confirmation.occurredAt);
   const around = await deps.bank.listBetween(profile.profileId, new Date(at - PAYEE_JOIN_MS).toISOString(), new Date(at + PAYEE_JOIN_MS).toISOString());
   const debits = around.filter((item) => item.id !== confirmation.id && item.status === "matched" && !item.transactionId && item.direction === "out" &&
@@ -126,7 +170,7 @@ async function joinedDebit(deps: IngestDeps, profile: UserProfile, confirmation:
 
 const TOLD_AHEAD_MS = 3 * 3_600_000;
 
-async function findManualMatch(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<string | null> {
+export async function findManualMatch(deps: IngestDeps, profile: Owner, message: BankMessage): Promise<string | null> {
   const moved = Date.parse(message.occurredAt);
   const day = zonedYmd(new Date(message.occurredAt), profile.timezone);
   const window = new Set([addDays(day, -1), day, addDays(day, 1)]);
@@ -213,6 +257,7 @@ async function settle(
 ): Promise<IngestOutcome> {
   const manual = await findManualMatch(deps, profile, stored);
   if (manual) {
+    if (stored.transactionId) await deps.ledger.updateTransaction(profile.profileId, stored.transactionId, { status: "deleted" });
     await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: manual });
     return { message: { ...stored, status: "matched", transactionId: manual }, outcome: "matched", feeRecorded };
   }
@@ -228,8 +273,8 @@ async function settle(
 
   const rule = learnable(stored.counterparty) ? await deps.bank.getRule(profile.profileId, payeeKey(stored.counterparty)) : null;
   if (rule?.kind === "transfer") {
-    await deps.bank.updateMessage(profile.profileId, stored.id, { status: "transfer", kind: "transfer_own" });
-    return { message: { ...stored, status: "transfer", kind: "transfer_own" }, outcome: "transfer", feeRecorded };
+    await takeOut(deps, profile.profileId, stored, { status: "transfer", kind: "transfer_own" });
+    return { message: { ...stored, status: "transfer", kind: "transfer_own", transactionId: null }, outcome: "transfer", feeRecorded };
   }
   if (rule?.kind === "chip_in") {
     const billCategory = stored.direction === "in" ? normalizeCategory(rule.category, "expense", categories) : null;
@@ -275,6 +320,7 @@ export async function ingestPreparedBankText(
   const outcomes: IngestOutcome[] = [];
   const durableMessageIds: string[] = [];
   let duplicates = 0;
+  const add = async (outcome: IngestOutcome) => { outcomes.push({ ...outcome, message: await logWaiting(deps, profile, outcome.message) }); };
 
   for (const item of parsed) {
     const account = accountOf(item.raw);
@@ -331,42 +377,39 @@ export async function ingestPreparedBankText(
 
     const linked = await linkRelated(deps, profile, stored);
     if (linked) {
-      outcomes.push({ ...linked, feeRecorded });
+      await add({ ...linked, feeRecorded });
       continue;
     }
 
     if (status !== "needs_label") {
-      outcomes.push({ message: stored, outcome: status, feeRecorded });
+      await add({ message: stored, outcome: status, feeRecorded });
       continue;
     }
 
     if (stored.kind === "hold_settle") {
-      outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
+      await add({ message: stored, outcome: "needs_label", feeRecorded });
       continue;
     }
 
     if (stored.readBy === "model" && !(await trustsReading(deps.bank, profile.profileId, stored.source))) {
-      outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
+      await add({ message: stored, outcome: "needs_label", feeRecorded });
       continue;
     }
 
     if (options.channel === "shortcut" && await mayBeTransfer(deps, profile, stored, routes)) {
-      outcomes.push({ message: stored, outcome: "needs_label", feeRecorded });
+      await add({ message: stored, outcome: "needs_label", feeRecorded });
       continue;
     }
 
-    outcomes.push(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded }));
+    await add(await settle(deps, profile, stored, { refund: Boolean(item.refund), categories, feeRecorded }));
   }
 
   return { outcomes, duplicates, found: parsed.length, durableMessageIds };
 }
 
-export const AUTOMATIC_CATEGORY = { in: "Money in", out: "Money out" } as const;
-
 export async function logAutomatically(deps: IngestDeps, profile: UserProfile, message: BankMessage): Promise<IngestOutcome> {
-  const direction = message.direction === "out" ? "out" : "in";
-  const category = AUTOMATIC_CATEGORY[direction];
-  const id = await record(deps, profile, message, { type: direction === "out" ? "expense" : "income", amount: message.amount, category, description: describe(message) });
+  const category = AUTOMATIC_CATEGORY[message.direction === "out" ? "out" : "in"];
+  const id = message.transactionId ?? await record(deps, profile, message, { type: message.direction === "out" ? "expense" : "income", amount: message.amount, category });
   await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
   return { message: { ...message, status: "recorded", transactionId: id }, outcome: "recorded", category, feeRecorded: Boolean(message.feeTransactionId) };
 }
@@ -411,20 +454,15 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
   const hubtelTwin = await hubtelSendTwin(deps.bank, stored);
   if (hubtelTwin) {
     const [notice, credit] = isHubtelSendNotice(stored) ? [stored, hubtelTwin] : [hubtelTwin, stored];
-    await deps.bank.updateMessage(profile.profileId, notice.id, { status: "skipped", transactionId: null });
-    if (notice.transactionId) await deps.ledger.updateTransaction(profile.profileId, notice.transactionId, { status: "deleted" });
-    if (credit.status === "needs_label") await deps.bank.updateMessage(profile.profileId, credit.id, { counterparty: notice.counterparty });
+    await takeOut(deps, profile.profileId, notice, { status: "skipped" });
+    if (credit.status === "needs_label") await renameWaiting(deps, profile.profileId, credit, notice.counterparty);
     if (stored === notice) return { message: { ...stored, status: "skipped" }, outcome: "skipped" };
-    if (credit.status === "needs_label") stored.counterparty = notice.counterparty;
   }
   const billTwin = await billPayTwin(deps.bank, stored);
   if (billTwin) {
     const [receipt, payment] = isBillPay(stored) ? [billTwin, stored] : [stored, billTwin];
     const shop = titleCase(receipt.counterparty.trim() || receipt.source);
-    if (payment.status === "needs_label") {
-      await deps.bank.updateMessage(profile.profileId, payment.id, { counterparty: shop });
-      payment.counterparty = shop;
-    }
+    if (payment.status === "needs_label") await renameWaiting(deps, profile.profileId, payment, shop);
     if (receipt.transactionId && receipt.transactionId !== payment.transactionId) await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { status: "deleted" });
     await deps.bank.updateMessage(profile.profileId, receipt.id, { status: "matched", transactionId: payment.transactionId });
     if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
@@ -452,7 +490,7 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: twin.transactionId });
       return { message: { ...stored, status: "matched", transactionId: twin.transactionId }, outcome: "matched" };
     }
-    if (twin?.status === "needs_label") await deps.bank.updateMessage(profile.profileId, twin.id, { status: "matched" });
+    if (twin?.status === "needs_label") await takeOut(deps, profile.profileId, twin, { status: "matched" });
   }
   for (const fee of feesAround(stored, around)) {
     const id = await record(deps, profile, fee, { type: "expense", amount: fee.amount, category: "Fees", description: feeDescription(fee, stored, titleCase) });
@@ -486,12 +524,9 @@ async function joinPayeeConfirmation(deps: IngestDeps, profile: UserProfile, sto
     return { message: { ...stored, status: "matched", transactionId: other.transactionId }, outcome: "matched" };
   }
 
-  await deps.bank.updateMessage(profile.profileId, other.id, { counterparty: stored.counterparty });
-  let debit: BankMessage = { ...other, counterparty: stored.counterparty };
-  if (debit.transactionId) await deps.ledger.updateTransaction(profile.profileId, debit.transactionId, { description: describe(debit) });
-  else {
-    debit = (await settleHeld(deps, profile, debit)).message;
-  }
+  let debit: BankMessage = { ...other };
+  await renameWaiting(deps, profile.profileId, debit, stored.counterparty);
+  if (debit.status === "needs_label") debit = (await settleHeld(deps, profile, debit)).message;
   await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: debit.transactionId });
   return { message: { ...stored, status: "matched", transactionId: debit.transactionId }, outcome: "matched" };
 }
@@ -546,13 +581,25 @@ async function loanReply(loans: LoanStore, ownerId: string, kind: keyof typeof L
   return kind === "borrowed" ? `Noted: ${person} lent you ${money}. It isn't counted as income. ${owe}` : `Marked ${money} to ${person} as paying them back. It isn't counted as spending. ${owe}`;
 }
 
+function changeOf(message: BankMessage): LabelChange {
+  return { messageId: message.id, previous: { status: message.status, kind: message.kind }, transactionIds: [], ...(message.transactionId ? { released: message.transactionId } : {}) };
+}
+
+async function file(deps: IngestDeps, profile: UserProfile, message: BankMessage, change: LabelChange, input: Parameters<typeof record>[3]): Promise<void> {
+  const entry = message.transactionId ? await entryOf(deps.ledger, profile.profileId, message) : null;
+  const id = await record(deps, profile, message, input);
+  await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
+  if (entry) change.refiled = { transactionId: id, amount: entry.amount, category: entry.category, description: entry.description, date: entry.transactionDate, transactionType: entry.type };
+  else change.transactionIds.push(id);
+}
+
 export async function applyLabel(deps: IngestDeps, profile: UserProfile, messageId: string, label: Label, options: { learn?: boolean } = {}): Promise<LabelResult> {
   const message = await deps.bank.getMessage(profile.profileId, messageId);
   if (!message) return { ok: false, text: "I couldn't find that payment anymore." };
   if (message.status !== "needs_label" && !(label.kind === "transfer" && loggedAutomatically(message))) return { ok: false, text: "That one is already sorted." };
   const categories = await readCategories(deps.ledger, profile.profileId);
   const money = formatAmount(message.amount, message.currency);
-  const change: LabelChange = { messageId: message.id, previous: { status: message.status, kind: message.kind }, transactionIds: [] };
+  const change = changeOf(message);
   if (label.kind === "invest") {
     const named = label.investment?.trim();
     label = { kind: "category", category: investmentCategory(message.direction), description: named ? (message.direction === "out" ? named : `From ${named}`) : null };
@@ -561,8 +608,9 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
   if (label.kind === "skip") {
     const hold = message.kind === "hold_settle" ? await holdFor(deps.bank, message) : null;
     if (hold) {
-      await deps.bank.updateMessage(profile.profileId, message.id, { status: "matched", transactionId: hold.transactionId });
       await deps.bank.updateMessage(profile.profileId, hold.id, { kind: "payment" });
+      const { transactionId } = await logWaiting(deps, profile, { ...hold, kind: "payment" });
+      await deps.bank.updateMessage(profile.profileId, message.id, { status: "matched", transactionId });
       change.heldId = hold.id;
       const what = hold.counterparty ? `the ${titleCase(hold.counterparty)} payment` : "the card payment";
       return { ok: true, text: `Got it: ${money} was ${what} going through, so it's only counted once.`, changes: [change] };
@@ -570,7 +618,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     return { ok: false, text: PAYMENT_NOTICE_STAYS_PENDING };
   }
   if (label.kind === "pass_through") {
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: "skipped" });
+    await takeOut(deps, profile.profileId, message, { status: "skipped" });
     const who = (label.person?.trim() && titleCase(label.person.trim())) || (message.counterparty ? titleCase(message.counterparty) : "someone else");
     const feeNote = Number(message.fee) > 0 ? ` The ${formatAmount(message.fee, message.currency)} fee still counts under Fees.` : "";
     return {
@@ -585,9 +633,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     if (!refundCategory) return { ok: false, text: "Which spending category was the refund for? Pick one from the list." };
     const sender = titleCase(message.counterparty);
     const description = `Refund · ${label.description?.trim() || sender || "Returned purchase"}`.slice(0, 200);
-    const id = await record(deps, profile, message, { type: "expense", amount: `-${message.amount}`, category: refundCategory, description });
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
-    change.transactionIds.push(id);
+    await file(deps, profile, message, change, { type: "expense", amount: `-${message.amount}`, category: refundCategory, description });
     return {
       ok: true,
       text: `Counted ${money}${sender ? ` from ${sender}` : ""} as a refund under ${refundCategory}, so it lowers what you spent there instead of counting as income.`,
@@ -595,11 +641,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     };
   }
   if (label.kind === "transfer") {
-    if (message.transactionId) {
-      await deps.ledger.updateTransaction(profile.profileId, message.transactionId, { status: "deleted" });
-      change.released = message.transactionId;
-    }
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: "transfer", kind: "transfer_own", transactionId: null });
+    await takeOut(deps, profile.profileId, message, { status: "transfer", kind: "transfer_own" });
     const changes = [change];
     const remembers = options.learn !== false && deps.remember !== false && learnable(message.counterparty);
     if (remembers) {
@@ -608,8 +650,8 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
       await deps.bank.saveRule(profile.profileId, { payeeKey: key, category: BETWEEN_ACCOUNTS, description: "", kind: "transfer" });
       for (const item of await deps.bank.listMessages(profile.profileId, "needs_label")) {
         if (item.id === message.id || payeeKey(item.counterparty) !== key || !["payment", "unknown"].includes(item.kind)) continue;
-        await deps.bank.updateMessage(profile.profileId, item.id, { status: "transfer", kind: "transfer_own" });
-        changes.push({ messageId: item.id, previous: { status: item.status, kind: item.kind }, transactionIds: [] });
+        await takeOut(deps, profile.profileId, item, { status: "transfer", kind: "transfer_own" });
+        changes.push(changeOf(item));
       }
     }
     const who = titleCase(message.counterparty);
@@ -648,7 +690,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
       note: label.kind === "lent" || label.kind === "borrowed" ? (label.note ?? "").trim() : "",
       bankMessageId: message.id,
     });
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: label.kind, kind: LOAN_KINDS[label.kind] });
+    await takeOut(deps, profile.profileId, message, { status: label.kind, kind: LOAN_KINDS[label.kind] });
     change.loanId = entry.id;
     return { ok: true, text: await loanReply(deps.loans, profile.profileId, label.kind, person, money), changes: [change] };
   }
@@ -661,9 +703,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
     const owner = label.person?.trim() && !findPerson([{ personKey: personKey(sender) }], label.person) ? titleCase(label.person.trim()).slice(0, 120) : sender;
     const via = owner !== sender && sender ? `, sent by ${sender}` : "";
     const description = `${owner ? `${owner}'s share` : "A share"}${label.description?.trim() ? ` of ${label.description.trim()}` : ""}${via}`.slice(0, 200);
-    const id = await record(deps, profile, message, { type: "expense", amount: `-${message.amount}`, category: billCategory, description });
-    await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
-    change.transactionIds.push(id);
+    await file(deps, profile, message, change, { type: "expense", amount: `-${message.amount}`, category: billCategory, description });
     const remembers = options.learn !== false && deps.remember !== false && !via && learnable(message.counterparty) && !looksLikeOwner(message.counterparty, profile.preferredName);
     if (remembers) {
       const key = payeeKey(message.counterparty);
@@ -693,9 +733,7 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
   const countsIn = monthItsFor(paidOn, label.forMonth, label.description);
   const description = `${label.description?.trim() || describe(message)}${countsIn ? ` (paid ${formatDisplayDate(paidOn).replace(/ \d{4}$/, "")})` : ""}`;
   const dateOverride = countsIn ? `${countsIn}-01` : undefined;
-  const id = await record(deps, profile, message, { type, amount: principalAmount, category, description, date: dateOverride });
-  await deps.bank.updateMessage(profile.profileId, message.id, { status: "recorded", transactionId: id });
-  change.transactionIds.push(id);
+  await file(deps, profile, message, change, { type, amount: principalAmount, category, description: label.description?.trim() || countsIn ? description : undefined, date: dateOverride });
   if (splitFee) {
     const feeId = await record(deps, profile, message, {
       type: "expense",
@@ -719,9 +757,9 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
       (item) => item.direction === message.direction && payeeKey(item.counterparty) === key,
     );
     for (const item of same) {
-      const otherId = await record(deps, profile, item, { type, amount: item.amount, category, description: ruleDescription || describe(item) });
-      await deps.bank.updateMessage(profile.profileId, item.id, { status: "recorded", transactionId: otherId });
-      changes.push({ messageId: item.id, previous: { status: item.status, kind: item.kind }, transactionIds: [otherId] });
+      const other = changeOf(item);
+      await file(deps, profile, item, other, { type, amount: item.amount, category, description: ruleDescription || undefined });
+      changes.push(other);
       alsoFiled += 1;
     }
   }
@@ -735,23 +773,27 @@ export async function applyLabel(deps: IngestDeps, profile: UserProfile, message
   };
 }
 
-export async function ignoreAccount(bank: BankStore, notebook: NotebookStore, ownerId: string, account: string, note: string): Promise<number> {
+export async function ignoreAccount(bank: BankStore, ledger: FinanceStore, notebook: NotebookStore, ownerId: string, account: string, note: string): Promise<number> {
   await notebook.add(ownerId, { note, account });
   let skipped = 0;
   for (const message of await bank.listMessages(ownerId)) {
     if (accountOf(message.raw) !== account) continue;
     const waiting = message.status === "needs_label";
-    if (waiting) skipped += 1;
-    await bank.updateMessage(ownerId, message.id, { ...(waiting ? { status: "skipped" as const } : {}), balance: null });
+    if (waiting) {
+      skipped += 1;
+      await takeOut({ bank, ledger }, ownerId, message, { status: "skipped" });
+    }
+    await bank.updateMessage(ownerId, message.id, { balance: null });
   }
   return skipped;
 }
 
 export function bankAccess(bank: BankStore, notebook: NotebookStore | null | undefined, ownerId: string): BankAccess {
   return {
-    ignoreAccount: notebook ? (account, note) => ignoreAccount(bank, notebook, ownerId, account, note) : null,
+    ignoreAccount: notebook ? (account, note, ledger) => ignoreAccount(bank, ledger, notebook, ownerId, account, note) : null,
     balances: () => bank.latestBalances(ownerId),
-    waiting: async () => (await bank.listMessages(ownerId, "needs_label")).map((item) => ({ direction: item.direction, amount: item.amount, currency: item.currency, occurredAt: item.occurredAt })),
+    linked: () => bank.linkedTransactionIds(ownerId),
+    waiting: async () => (await bank.listMessages(ownerId, "needs_label")).filter((item) => !item.transactionId).map((item) => ({ direction: item.direction, amount: item.amount, currency: item.currency, occurredAt: item.occurredAt })),
   };
 }
 
@@ -790,12 +832,19 @@ export async function undoLabels(deps: IngestDeps, profile: UserProfile, changes
       await deps.ledger.updateTransaction(profile.profileId, id, { status: "deleted" }).catch(() => undefined);
     }
     if (change.loanId && deps.loans) await deps.loans.remove(profile.profileId, change.loanId);
-    if (change.heldId) await deps.bank.updateMessage(profile.profileId, change.heldId, { kind: "card_hold" });
+    if (change.heldId) {
+      const hold = await deps.bank.getMessage(profile.profileId, change.heldId);
+      if (hold?.status === "needs_label") await takeOut(deps, profile.profileId, hold, { kind: "card_hold" });
+      else await deps.bank.updateMessage(profile.profileId, change.heldId, { kind: "card_hold" });
+    }
     if (change.rule) {
       if (change.rule.previous) await deps.bank.saveRule(profile.profileId, change.rule.previous);
       else await deps.bank.deleteRule(profile.profileId, change.rule.payeeKey);
     }
-    if (change.released) await deps.ledger.updateTransaction(profile.profileId, change.released, { status: "active" });
+    if (change.refiled) {
+      const { transactionId, ...before } = change.refiled;
+      await deps.ledger.updateTransaction(profile.profileId, transactionId, { ...before, status: "active" });
+    } else if (change.released) await deps.ledger.updateTransaction(profile.profileId, change.released, { status: "active" });
     await deps.bank.updateMessage(profile.profileId, change.messageId, { status: change.previous.status, kind: change.previous.kind, transactionId: change.released ?? null });
     reopened += 1;
   }

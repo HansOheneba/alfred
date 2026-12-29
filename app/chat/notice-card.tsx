@@ -24,7 +24,7 @@ type Notice = Pick<ThreadMessage, "text" | "createdAt" | "notice" | "moved" | "r
 
 export function noticeStatus(message: Notice): NoticeStatus {
   if (message.receiptsGone) return "removed";
-  if (message.notice?.pending) return "pending";
+  if (message.notice?.pending && !message.receipts?.length) return "pending";
   if (message.paymentNotice?.requiresPurpose) return "needs-reason";
   if (message.notice?.hold) return "pending";
   return "logged";
@@ -49,7 +49,7 @@ export function noticeReason(message: Notice): NoticeReason | null {
 }
 
 export function noticeQuestion(message: Notice): string | null {
-  if (message.paymentNotice?.requiresPurpose) return "What was this for?";
+  if (message.paymentNotice?.requiresPurpose) return "What was it for?";
   const last = message.text.trim().split(/(?<=[.?!])\s+/).at(-1) ?? "";
   return last.endsWith("?") ? last : null;
 }
@@ -80,6 +80,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
   const question = noticeQuestion(message);
   const { moved, notice } = message;
   const receipt = message.receipts?.[0];
+  const shown = status === "needs-reason" && receipt ? "logged" : status;
   return (
     <section className="alfred-notice" aria-label={`Payment from a ${source.replace(/ texts?$/, "")} text`} data-status={status}>
       <header className="alfred-notice-head">
@@ -89,7 +90,7 @@ export function NoticeCard({ message, children }: { message: Notice; children?: 
           <span aria-hidden="true">·</span>
           {Number.isFinite(Date.parse(at)) ? <time dateTime={at}>{clock.format(new Date(at))}</time> : null}
         </span>
-        <span className="alfred-notice-status" data-status={status}><Icon name={STATUS[status].icon} />{STATUS[status].label}</span>
+        <span className="alfred-notice-status" data-status={shown}><Icon name={STATUS[shown].icon} />{STATUS[shown].label}</span>
       </header>
       {moved ? (
         <>

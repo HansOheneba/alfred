@@ -21,7 +21,7 @@ function setup() {
 }
 
 describe("included fee split, pass-through funds, and linked refunds", () => {
-  it("splits an included fee out of an outgoing payment without changing total outflow, and undoes both rows", async () => {
+  it("splits an included fee out of an outgoing payment without changing total outflow, and undo leaves the whole amount logged", async () => {
     const { deps, ledger, owner } = setup();
     const sms =
       "Payment made for GHS 203.00 to KOFI MENSAH Current Balance: GHS 500.00 . Available Balance: GHS 500.00. Reference: Rent. Transaction ID: 90806990001. Fee charged: GHS0.00";
@@ -45,7 +45,7 @@ describe("included fee split, pass-through funds, and linked refunds", () => {
     ]);
 
     await undoLabels(deps, owner, labelled.changes);
-    expect((await ledger.listTransactions("42")).filter((tx) => tx.status === "active")).toHaveLength(0);
+    expect((await ledger.listTransactions("42")).filter((tx) => tx.status === "active").map((tx) => [tx.category, tx.amount])).toEqual([["Money out", "203.00"]]);
   });
 
   it("marks pass-through money handled for someone else without counting it as personal income or spending, while keeping explicit fees", async () => {

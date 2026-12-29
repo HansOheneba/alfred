@@ -3,7 +3,7 @@ import { normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { formatAmount, toMinor } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import { routeOf, transferPartner } from "./automation-transfers";
-import { applyLabel, loggedAutomatically, type IngestDeps } from "./ingest";
+import { applyLabel, loggedAutomatically, logWaiting, type IngestDeps } from "./ingest";
 import { BETWEEN_ACCOUNTS, reasonChoices } from "./reason-choices";
 import type { BankMessage } from "./store";
 
@@ -13,7 +13,7 @@ export type ReasonChange = { ok: true; text: string; redraw: string[] } | { ok: 
 export const NOT_CHANGEABLE = "Only a payment logged from a text can be changed here.";
 
 const fromText = (message: BankMessage) => message.channel === "shortcut" || message.channel === "mac";
-const waiting = (message: BankMessage) => fromText(message) && ["payment", "card_hold"].includes(message.kind) && message.status === "needs_label" && !message.transactionId;
+const waiting = (message: BankMessage) => fromText(message) && ["payment", "card_hold"].includes(message.kind) && message.status === "needs_label";
 const movedFromText = (message: BankMessage) => (message.channel === "shortcut" || message.channel === "mac") && message.kind === "transfer_own" && message.status === "transfer";
 
 async function loggedEntry(ledger: FinanceStore, ownerId: string, message: BankMessage) {
@@ -49,6 +49,7 @@ export async function changeReason(deps: IngestDeps, profile: UserProfile, messa
     const partner = await transferPartner(deps.bank, ownerId, message);
     if (partner) {
       await deps.bank.updateMessage(ownerId, partner.id, { kind: "payment", status: "needs_label", transactionId: null, heldUntil: null });
+      await logWaiting(deps, profile, { ...partner, kind: "payment", status: "needs_label" });
       const [outgoing, incoming] = message.direction === "out" ? [message, partner] : [partner, message];
       if (routeOf(outgoing, incoming)) await deps.bank.rememberRoute(ownerId, outgoing.source, incoming.source, "forget");
     }

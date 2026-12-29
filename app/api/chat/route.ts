@@ -1,4 +1,5 @@
 import { asksSameAs } from "@/lib/bank/lookalikes";
+import { cardActions, type CardActions } from "@/lib/bank/card-actions";
 import { logOvernightTexts, releaseHeldTexts } from "@/lib/bank/service";
 import { recoverPaymentActivityMentions, settlePendingNotices } from "@/lib/bank/notices";
 import { createNotificationStore } from "@/lib/notifications/store";
@@ -72,17 +73,25 @@ async function goneReceipts(settings: Parameters<typeof goneReceiptPayments>[0],
   return chatReadDeadline(goneReceiptPayments(settings, ownerId, history), 2500).catch((error) => (logError("web_chat_receipts", error), new Set<string>()));
 }
 
-function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set(), noticeChoices: ReadonlyMap<string, ChatChoice[][]> = new Map()) {
+function presentAll(history: ChatMessageRecord[], cards: Map<string, string | null>, offersOpen: ReadonlySet<string> = new Set(), gone: ReadonlySet<string> = new Set(), announcementsOpen: ReadonlySet<AnnouncementId> = new Set(), noticeChoices: ReadonlyMap<string, ChatChoice[][]> = new Map(), actions: ReadonlyMap<string, CardActions> = new Map()) {
   return history.map((message) => {
     const card = message.role === "assistant" && message.clientId ? cards.get(message.clientId) : undefined;
     const choices = message.notice && message.paymentNotice ? noticeChoices.get(message.paymentNotice.bankMessageId) : undefined;
-    return { ...present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen), ...(choices ? { choices } : {}) };
+    const action = message.notice && message.paymentNotice ? actions.get(message.paymentNotice.bankMessageId) : undefined;
+    const shown = present(message, card ?? null, card === null, offersOpen, gone, announcementsOpen);
+    return { ...shown, ...(choices ? { choices } : {}), ...(action?.always ? { always: action.always } : {}), ...(action?.restorable && "receiptsGone" in shown ? { canPutBack: true } : {}) };
   });
 }
 
 async function waitingCards(settings: ReturnType<typeof getStudioSettings>, profile: UserProfile | null, history: ChatMessageRecord[]): Promise<Map<string, ChatChoice[][]>> {
   if (!profile) return new Map();
   return chatReadDeadline(waitingNoticeChoices(profile, createStudioDeps(settings), history), 2500).catch((error) => (logError("web_chat_notice_choices", error), new Map<string, ChatChoice[][]>()));
+}
+
+async function noticeActions(settings: ReturnType<typeof getStudioSettings>, profile: UserProfile | null, history: ChatMessageRecord[]): Promise<Map<string, CardActions>> {
+  const ids = [...new Set(history.flatMap((message) => (message.notice && message.paymentNotice ? [message.paymentNotice.bankMessageId] : [])))];
+  if (!profile || !ids.length) return new Map();
+  return chatReadDeadline(cardActions(settings.supabase, profile, ids), 2500).catch((error) => (logError("web_chat_notice_actions", error), new Map<string, CardActions>()));
 }
 
 async function announcementsStillOpen(settings: Parameters<typeof openAnnouncements>[0], ownerId: string, history: ChatMessageRecord[]): Promise<Set<AnnouncementId>> {
@@ -130,11 +139,11 @@ export async function GET(request?: Request): Promise<Response> {
       const [first, { owner, posted }] = await Promise.all([chatReadDeadline(log.listRecent(user.id, 80), 8000), earned]);
       const nudged = await chatReadDeadline(nudgeSetupIfQuiet(log, user.id, first, new Date()), 3000).catch(() => false);
       const history = posted > 0 || nudged ? await chatReadDeadline(log.listRecent(user.id, 80), 8000) : first;
-      const [open, gone, announcements, waiting] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, owner, history)]);
+      const [open, gone, announcements, waiting, actions] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, owner, history), noticeActions(settings, owner, history)]);
       const offers = owner && history.some((message) => message.budgetOffer)
         ? await chatReadDeadline(openBudgetOffers(owner, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>()))
         : new Set<string>();
-      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
+      return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting, actions), choicesNeeded: needsAnswerChoices(history.at(-1)), part }, { headers });
     }
     if (part === "choices") {
       const [entry, recent, profile] = await chatReadDeadline(Promise.all([
@@ -166,9 +175,9 @@ export async function GET(request?: Request): Promise<Response> {
     const choices = profile
       ? await chatReadDeadline(openChoices(profile, createStudioDeps(settings), paymentEntry?.state === "ready" ? paymentEntry.message : requestedPayment.length ? undefined : history.at(-1)), 2500).catch((error) => (logError("web_chat_choices", error), []))
       : [];
-    const [open, gone, announcements, waiting] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, profile, history)]);
+    const [open, gone, announcements, waiting, actions] = await Promise.all([openActions(settings.supabase, user.id, history), goneReceipts(settings.supabase, user.id, history), announcementsStillOpen(settings.supabase, user.id, history), waitingCards(settings, profile, history), noticeActions(settings, profile, history)]);
     const offers = profile ? await chatReadDeadline(openBudgetOffers(profile, settings, history), 2500).catch((error) => (logError("web_chat_offers", error), new Set<string>())) : new Set<string>();
-    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
+    return Response.json({ ok: true, ownerId: user.id, messages: presentAll(history, open, offers, gone, announcements, waiting, actions), choices, ...(requestedPayment.length ? { paymentEntry } : {}) }, { headers });
   } catch (error) {
     logError("web_chat_history", error);
     return Response.json({ ok: false, text: userFacingError(error) }, { status: 500, headers });

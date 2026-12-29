@@ -1,14 +1,18 @@
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { AUTOMATIC_CATEGORY, ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
+import { ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
 import { holdOrWait, logOvernight, releaseDueHolds } from "@/lib/bank/holds";
 import { redrawNotices, separateNotices } from "@/lib/bank/notices";
 import { changeReason, NOT_CHANGEABLE, reasonNow, type ReasonNow } from "@/lib/bank/change-reason";
 import { announceOutcomes } from "@/lib/bank/notify";
+import { cardActions, type CardActions } from "@/lib/bank/card-actions";
+import { maskLongDigits } from "@/lib/bank/sms-filter";
+import { sourceName } from "@/lib/bank/source-name";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
 import { ownerOfIngestKey } from "@/lib/bank/ingest-keys";
 import { createSupabaseBankStore, sentAmount, type BankMessage } from "@/lib/bank/store";
 import type { SupabaseSettings, UserProfile } from "@/lib/config";
+import { AUTOMATIC_CATEGORY } from "@/lib/finance/categories";
 import { newTransactionId } from "@/lib/finance/ids";
 import { createSupabasePeopleStore } from "@/lib/people/store";
 import { createSupabaseLoanStore } from "@/lib/finance/loans";
@@ -46,7 +50,7 @@ export async function ingestBankMessages(
   return withBankIngestTransaction(settings, profile.profileId, async () => {
     if (options.channel === "shortcut") await releaseDueHolds(deps, profile);
     const result = await ingestPreparedBankText(deps, profile, prepared, options);
-    const fresh = result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status) && !outcome.message.transactionId).map((outcome) => outcome.message.id);
+    const fresh = result.outcomes.filter((outcome) => ["payment", "transfer_own"].includes(outcome.message.kind) && ["needs_label", "transfer"].includes(outcome.message.status)).map((outcome) => outcome.message.id);
     const automatic = options.channel === "shortcut";
     const reopened = automatic ? await reopenAutomaticPeers(settings, deps, profile.profileId, fresh) : new Map<string, string>();
     const pairedIds = await reconcileNewOwnTransfers(settings, profile, fresh);
@@ -67,7 +71,7 @@ export async function ingestBankMessages(
       for (const outcome of result.outcomes) {
         if (outcome.outcome !== "needs_label" || outcome.message.kind !== "payment") continue;
         const current = await deps.bank.getMessage(profile.profileId, outcome.message.id);
-        if (current?.status === "needs_label" && current.kind === "payment" && !current.transactionId) Object.assign(outcome, await holdOrWait(deps, profile, current));
+        if (current?.status === "needs_label" && current.kind === "payment") Object.assign(outcome, await holdOrWait(deps, profile, current));
       }
       for (const [messageId, transactionId] of reopened) {
         const current = await deps.bank.getMessage(profile.profileId, messageId);
@@ -90,8 +94,12 @@ export async function releaseHeldTexts(settings: SupabaseSettings, profile: User
 
 const OVERNIGHT_SQL = `from public.bank_messages b join public.profiles p on p.id=b.owner_id
   join pg_timezone_names z on z.name=p.timezone
-  where b.channel='shortcut' and b.kind='payment' and b.status='needs_label' and b.transaction_id is null
-    and (b.created_at at time zone z.name)::date < (now() at time zone z.name)::date`;
+  where b.channel='shortcut' and b.kind='payment' and b.status='needs_label'
+    and ((b.created_at at time zone z.name)::date < (now() at time zone z.name)::date
+      or b.transaction_id is not null and b.held_until is null and exists(select 1 from public.transactions t where t.owner_id=b.owner_id and t.status='active'
+        and t.type=case b.direction when 'out' then 'expense' else 'income' end and t.currency=b.currency and t.amount=b.amount and t.created_at>b.created_at
+        and t.transaction_date between (b.occurred_at at time zone z.name)::date-1 and (b.occurred_at at time zone z.name)::date+1 and t.source_update_id not like 'bank:%'
+        and not exists(select 1 from public.bank_messages other where other.owner_id=b.owner_id and t.transaction_id in (other.transaction_id,other.fee_transaction_id))))`;
 
 export async function logOvernightTexts(settings: SupabaseSettings, profile: UserProfile): Promise<number> {
   const due = await query<{ id: string }>(settings, `select b.id::text ${OVERNIGHT_SQL} and b.owner_id=$1::uuid limit 1`, [profile.profileId]);
@@ -118,7 +126,7 @@ export type TextRef = { bankMessageId: string } | { transactionId: string };
 
 async function textFor(settings: SupabaseSettings, ownerId: string, ref: TextRef): Promise<BankMessage | null> {
   const id = "bankMessageId" in ref ? ref.bankMessageId
-    : (await query<{ id: string }>(settings, "select id::text from public.bank_messages where owner_id=$1::uuid and transaction_id::text=$2 limit 1", [ownerId, ref.transactionId]))[0]?.id;
+    : (await query<{ id: string }>(settings, "select id::text from public.bank_messages where owner_id=$1::uuid and transaction_id::text=$2 order by status='matched' limit 1", [ownerId, ref.transactionId]))[0]?.id;
   return id ? createSupabaseBankStore(settings).getMessage(ownerId, id) : null;
 }
 
@@ -130,10 +138,19 @@ async function linkedToAccounts(settings: SupabaseSettings, ownerId: string, mes
   return rows[0]?.linked === true;
 }
 
-export async function readTextReason(settings: SupabaseSettings, ownerId: string, ref: TextRef): Promise<ReasonNow | null> {
-  const message = await textFor(settings, ownerId, ref);
-  if (!message || await linkedToAccounts(settings, ownerId, message)) return null;
-  return reasonNow(createSupabaseFinanceStore(settings), ownerId, message);
+export type TextStory = { reason: ReasonNow | null; bankMessageId: string | null; always: NonNullable<CardActions["always"]> | null; source: { label: string; text: string } | null };
+export const NO_TEXT: TextStory = { reason: null, bankMessageId: null, always: null, source: null };
+
+export async function readTextStory(settings: SupabaseSettings, profile: UserProfile, ref: TextRef): Promise<TextStory> {
+  const ownerId = profile.profileId, message = await textFor(settings, ownerId, ref);
+  if (!message) return NO_TEXT;
+  const [linked, actions] = await Promise.all([linkedToAccounts(settings, ownerId, message), cardActions(settings, profile, [message.id])]);
+  return {
+    reason: linked ? null : await reasonNow(createSupabaseFinanceStore(settings), ownerId, message),
+    bankMessageId: message.id,
+    always: actions.get(message.id)?.always ?? null,
+    source: { label: sourceName(message.source), text: maskLongDigits(message.raw) },
+  };
 }
 
 export async function changeTextReason(settings: SupabaseSettings, profile: UserProfile, ref: TextRef, choice: string): Promise<{ ok: boolean; text: string }> {

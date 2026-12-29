@@ -28,13 +28,13 @@ const RAIL_NAME = /credit[.\s_-]*inv|\bwallet\b|\bbank\b|^\s*(?:hubtel|absa|momo
 export const railNamed = (message: Pick<BankMessage, "counterparty">) => RAIL_NAME.test(message.counterparty);
 
 export function mightBeTransferSide(message: BankMessage, routes: TransferRoute[]): boolean {
-  if (message.channel !== "shortcut" || message.kind !== "payment" || message.status !== "needs_label" || message.transactionId) return false;
+  if (message.channel !== "shortcut" || message.kind !== "payment" || message.status !== "needs_label") return false;
   if (railNamed(message) || isBank(message.source) && !message.counterparty.trim()) return true;
   return routes.some((route) => route.known && (message.direction === "out" ? route.from : route.to) === message.source);
 }
 
 const open = (message: BankMessage) => message.channel === "shortcut" &&
-  (message.kind === "payment" && message.status === "needs_label" && !message.transactionId || message.kind === "transfer_own" && message.status === "transfer");
+  (message.kind === "payment" && message.status === "needs_label" || message.kind === "transfer_own" && message.status === "transfer");
 
 export const LATE_MS = 24 * 3_600_000;
 const withinLate = (a: BankMessage, b: BankMessage) => Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= LATE_MS;
@@ -88,8 +88,8 @@ export async function pairAutomationTransfers(bank: BankStore, ownerId: string, 
   const routes = knownRoutes(await bank.routes(ownerId));
   for (const pair of automationTransferPairs(fresh, nearby, names, new Set(logged.keys()), routes)) {
     for (const side of [pair.outgoing, pair.incoming]) {
-      const entry = logged.get(side.id);
-      await bank.updateMessage(ownerId, side.id, entry ? { kind: "transfer_own", status: "transfer", transactionId: null, heldUntil: null } : { kind: "transfer_own", status: "transfer", heldUntil: null });
+      const entry = logged.get(side.id) ?? side.transactionId;
+      await bank.updateMessage(ownerId, side.id, { kind: "transfer_own", status: "transfer", transactionId: null, heldUntil: null });
       if (entry) released.push(entry);
       paired.add(side.id);
     }

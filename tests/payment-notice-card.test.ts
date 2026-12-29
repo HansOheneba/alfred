@@ -21,20 +21,22 @@ describe("a payment notice in Chat", () => {
     expect(html).toContain("Shell");
     expect(html).toContain("Transport");
     expect(html).toMatch(/−GH₵\s?45\.00/);
-    expect(html).not.toContain("What was this for?");
+    expect(html).not.toContain("What was it for?");
   });
 
   it("asks what money in was for, with the answers inside the notice", () => {
-    const message = { ...base, text: "I picked up an incoming payment alert for GH₵120.00. What was this for? I'll leave it unlabelled until you tell me.",
+    const message = { ...base, text: "Logged GH₵120.00 from Kwame Asante. What was it for?", receipts: [{ ...receipt, item: "From Kwame Asante", amount: "120.00", category: "Money in" }],
       notice: { ...out, source: "absa", direction: "in" as const, amount: "120.00", party: "Kwame Asante" }, paymentNotice: { bankMessageId: "b1", requiresPurpose: true } };
     expect(noticeStatus(message)).toBe("needs-reason");
     const html = render(message, "ANSWERS");
     expect(html).toContain("Absa text");
-    expect(html).toContain("Needs a reason");
+    expect(html).toContain("Logged");
+    expect(html).not.toContain("Needs a reason");
+    expect(render({ ...message, receipts: undefined })).toContain("Needs a reason");
     expect(html).toContain("Kwame Asante");
     expect(html).toContain("Money in");
     expect(html).toMatch(/\+GH₵\s?120\.00/);
-    expect(html.indexOf("What was this for?")).toBeLessThan(html.indexOf("ANSWERS"));
+    expect(html.indexOf("What was it for?")).toBeLessThan(html.indexOf("ANSWERS"));
   });
 
   it("names both texts of a transfer and shows the route with a chevron and the fee", () => {

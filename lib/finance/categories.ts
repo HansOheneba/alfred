@@ -22,6 +22,12 @@ export const EXPENSE_CATEGORIES = [
 
 export const INCOME_CATEGORIES = ["Salary", "Business", "Gift", "Refund", "Other"] as const;
 
+export const AUTOMATIC_CATEGORY = { in: "Money in", out: "Money out" } as const;
+
+export function isUncategorized(category: string): boolean {
+  return category === AUTOMATIC_CATEGORY.in || category === AUTOMATIC_CATEGORY.out;
+}
+
 const NOT_SPENDING = new Set<string>(["Savings", "Investment"]);
 export function countsAsSpending(category: string): boolean {
   return !NOT_SPENDING.has(category);
@@ -236,6 +242,9 @@ export function validateCategoryName(raw: string, type: TransactionType, custom:
     return { ok: false, message: `That name already belongs to a built-in ${type} category or one of its aliases.` };
   }
   const existing = custom.find((category) => category.type === type && category.name.toLowerCase() === name.toLowerCase());
+  if (!existing && Object.values(AUTOMATIC_CATEGORY).some((reserved) => reserved.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, message: "Alfred uses that name for payments with no category yet. Pick another." };
+  }
   return { ok: true, name: existing?.name ?? name };
 }
 

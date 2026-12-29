@@ -4,7 +4,7 @@ export function isUnresolvedPaymentNotice(message: Pick<BankMessage, "channel" |
   return ["mac", "shortcut"].includes(message.channel) && message.status === "needs_label" && ["in", "out"].includes(message.direction);
 }
 
-export const PAYMENT_NOTICE_STAYS_PENDING = "I'll keep this payment pending until you tell me what it was for.";
+export const PAYMENT_NOTICE_STAYS_PENDING = "This payment still needs a category. Tell me what it was for whenever you like.";
 
 export function isPaymentSkipRequest(text: string): boolean {
   return /^(?:(?:please|just)\s+)*(?:skip|ignore|dismiss)(?:\s+(?:it|this|that|this\s+(?:payment|notice|alert)|that\s+(?:payment|notice|alert)|the\s+(?:payment|notice|alert)|all(?:\s+of\s+them)?|them))?(?:\s+(?:for\s+now|please))?\s*[.!]*$/i.test(text.trim()) ||

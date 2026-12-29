@@ -12,7 +12,7 @@ export type Lookalike = { late: BankMessage; earlier: BankMessage[] };
 const DAY_MS = 24 * 3_600_000;
 const MAX_CHOICES = 3;
 
-const counted = (message: BankMessage) => ["payment", "unknown"].includes(message.kind) && ["recorded", "matched"].includes(message.status) && Boolean(message.transactionId);
+const counted = (message: BankMessage) => ["payment", "unknown"].includes(message.kind) && ["recorded", "matched", "needs_label"].includes(message.status) && Boolean(message.transactionId);
 const isTransfer = (message: BankMessage) => message.kind === "transfer_own" && message.status === "transfer";
 const at = (message: BankMessage) => Date.parse(message.occurredAt);
 const before = (a: BankMessage, b: BankMessage) => at(a) < at(b) || at(a) === at(b) && a.id < b.id;

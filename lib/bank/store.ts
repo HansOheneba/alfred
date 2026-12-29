@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseSettings } from "@/lib/config";
 import { query } from "@/lib/supabase/connection";
 import type { BankSource } from "@/lib/bank/parse";
+import type { TransactionChanges } from "@/lib/finance/types";
 import type { MemoryNotebookStore } from "@/lib/notebook/store";
 
 export type BankStatus = "needs_label" | "recorded" | "matched" | "transfer" | "loan" | "skipped" | "lent" | "repaid" | "borrowed" | "paid_back" | "invested" | "not_completed" | "returned";
@@ -51,6 +52,7 @@ export type LabelChange = {
   filedAs?: string;
   rule?: { payeeKey: string; previous: PayeeRule | null };
   released?: string;
+  refiled?: { transactionId: string } & Required<Omit<TransactionChanges, "paymentMethod">>;
 };
 
 export interface BankStore {
@@ -146,13 +148,13 @@ export async function listBankTransferWindow(settings: SupabaseSettings, ownerId
   if (!newBankIds.length) return { messages: [], complete: true };
   const rows = await query<MessageRow>(settings, `select ${columns} from public.bank_messages b
     where b.owner_id=$1::uuid and (b.id=any($2::uuid[]) or (
-      b.amount>0 and b.kind in ('payment','transfer_own') and b.status in ('needs_label','transfer') and b.transaction_id is null
+      b.amount>0 and b.kind in ('payment','transfer_own') and b.status in ('needs_label','transfer') and (b.transaction_id is null or b.status='needs_label')
       and exists(select 1 from public.bank_messages pivot where pivot.owner_id=$1::uuid and pivot.id=any($2::uuid[])
         and pivot.currency=b.currency
         and ((b.direction<>pivot.direction and ${sentAmount("b", "pivot")} and b.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes')
           or (b.direction=pivot.direction and exists(select 1 from public.bank_messages peer
             where peer.owner_id=$1::uuid and ${sentAmount("peer", "pivot")} and ${sentAmount("peer", "b")} and peer.currency=pivot.currency and peer.direction<>pivot.direction
-              and peer.kind in ('payment','transfer_own') and peer.status in ('needs_label','transfer') and peer.transaction_id is null
+              and peer.kind in ('payment','transfer_own') and peer.status in ('needs_label','transfer') and (peer.transaction_id is null or peer.status='needs_label')
               and peer.occurred_at between pivot.occurred_at-interval '10 minutes' and pivot.occurred_at+interval '10 minutes'
               and b.occurred_at between peer.occurred_at-interval '10 minutes' and peer.occurred_at+interval '10 minutes'))))))
     order by b.occurred_at,b.id limit 401`, [ownerId, newBankIds]);

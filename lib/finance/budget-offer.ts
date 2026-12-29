@@ -1,3 +1,4 @@
+import { AUTOMATIC_CATEGORY } from "@/lib/finance/categories";
 import { exampleAmount } from "@/lib/finance/example-money";
 
 
@@ -10,7 +11,7 @@ export type TrackedCategory = {
 
 export const chosenTracked = <T extends { suggested?: boolean }>(tracked: readonly T[]): T[] => tracked.filter((item) => !item.suggested);
 
-export const NOT_SUGGESTED = ["Investment", "Savings", "Misc", "Fees", "Loan repayment"];
+export const NOT_SUGGESTED = ["Investment", "Savings", "Misc", "Fees", "Loan repayment", AUTOMATIC_CATEGORY.out];
 export const suggestable = (category: string) => !NOT_SUGGESTED.includes(category);
 
 export type OfferRow = { date: string; type: "income" | "expense"; category: string; minor: number; currency: string };

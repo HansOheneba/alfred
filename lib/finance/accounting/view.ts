@@ -1,4 +1,5 @@
 import type { LedgerRow } from "../analytics";
+import { isUncategorized } from "../categories";
 import type { TransactionRecord } from "../types";
 import { accountBalances } from "./accounts";
 import { settlementEffects, validateSettlements } from "./settlements";
@@ -33,7 +34,8 @@ function reportRowsWithEffects(state: AccountingState,effects:ReturnType<typeof 
     if (movement.ownerId !== state.ownerId) continue;
     if((sourceCounts.get(JSON.stringify([movement.sourceKind,movement.sourceId]))??0)>1) continue;
     const status=movement.status==="transfer" && movement.sourceStatus!=="transfer" && linkedTransfers.has(movement.id) && !currentTransfers.has(movement.id) ? movement.sourceStatus ?? "review" : movement.status;
-    if (status !== "confirmed" && status !== "transfer" && status !== "hold") {
+    const logged = status === "review" && movement.sourceStatus === "review" && movement.legacyTransactionId !== null && isUncategorized(movement.sourceCategory ?? "");
+    if (status !== "confirmed" && status !== "transfer" && status !== "hold" && !logged) {
       if (movement.sourceKind === "bank" && movement.feeTransactionId && !movement.sourceMissing && Number.isSafeInteger(movement.confirmedFeeMinor) && (movement.confirmedFeeMinor ?? 0) > 0 && movement.confirmedFeeMinor! <= movement.feeMinor) add(movement,`accounting-fee:${movement.id}`,"expense",movement.confirmedFeeMinor!,"Fees",`${movement.description} · fee`);
       continue;
     }
@@ -41,7 +43,7 @@ function reportRowsWithEffects(state: AccountingState,effects:ReturnType<typeof 
     if (status !== "transfer" && movement.direction !== "internal" && movement.legacyClassification !== "loan") {
       if (movement.legacyClassification === "refund") add(movement,`accounting:${movement.id}`,"expense",-movement.amountMinor,movement.category,movement.description);
       else if (movement.direction === "out") add(movement,`accounting:${movement.id}`,"expense",movement.amountMinor-(effect?.spendingOffsetMinor ?? 0),movement.category,movement.description);
-      else if (status === "confirmed") add(movement,`accounting:${movement.id}`,"income",movement.amountMinor-(effect?.receivedOffsetMinor ?? 0),movement.category,movement.description);
+      else if (status === "confirmed" || logged) add(movement,`accounting:${movement.id}`,"income",movement.amountMinor-(effect?.receivedOffsetMinor ?? 0),movement.category,movement.description);
     }
     add(movement,`accounting-fee:${movement.id}`,"expense",movement.feeMinor,"Fees",`${movement.description} · fee`);
     add(movement,`accounting-tax:${movement.id}`,"expense",movement.taxMinor ?? 0,"Taxes",`${movement.description} · tax`);

@@ -85,12 +85,14 @@ describe("bill-pay purchases texted by MoMo and the shop", () => {
     return { deps, owner };
   }
 
-  it.each(["momo-first", "shop-first"] as const)("waits for a reason under the shop's name, then at midnight counts it once (%s)", async (order) => {
+  it.each(["momo-first", "shop-first"] as const)("logs it once under the shop's name and still asks, before and after midnight (%s)", async (order) => {
     const { deps, owner } = await both(order);
     expect((await deps.bank.listMessages(owner.profileId, "needs_label")).map((item) => [item.amount, item.counterparty])).toEqual([["257.00", "Oraimo"]]);
-    expect(await deps.ledger.listTransactions(owner.profileId)).toEqual([]);
+    const active = async () => (await deps.ledger.listTransactions(owner.profileId)).filter((item) => item.status === "active");
+    const once = [expect.objectContaining({ amount: "257.00", category: "Money out", description: "Phone accessories" })];
+    expect(await active()).toEqual(once);
     await logOvernight({ ...deps, now: new Date("2026-11-25T00:01:00.000Z") }, owner);
     expect((await deps.bank.listMessages(owner.profileId)).filter((item) => item.status === "needs_label")).toEqual([]);
-    expect((await deps.ledger.listTransactions(owner.profileId)).filter((item) => item.status === "active")).toEqual([expect.objectContaining({ amount: "257.00", category: "Money out", description: "Phone accessories" })]);
+    expect(await active()).toEqual(once);
   });
 });
