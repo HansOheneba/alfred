@@ -878,7 +878,10 @@ describe("airtime or data bought through Hubtel", () => {
 describe("What was this? on a payment logged from a text", () => {
   beforeEach(() => hooks.requireOwner.mockResolvedValue({ settings: { supabase: settings }, profile: profile(), store: createSupabaseFinanceStore(settings) }));
   type Ref = { transactionId: string } | { bankMessageId: string };
-  const ask = async (ref: Ref) => (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+  const ask = async (ref: Ref) => {
+    const { ok, reason } = await (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+    return { ok, reason };
+  };
   const change = (ref: Ref, choice: string) => changeReason(new Request("https://alfred.test/api/bank/reason", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...ref, choice }) }));
   const TO_AKUA = "Payment made for GHS 30.00 to AKUA SAMPLE Current Balance: GHS 70.00 Available Balance: GHS 70.00. Reference: . Transaction ID: 52100000991. Fee charged: GHS0.30";
   async function logged() {
@@ -1106,6 +1109,18 @@ describe("Always and Put it back on a payment's card", () => {
     expect(await (await send(setAlways, { bankMessageId: id, on: false })).json()).toEqual({ ok: true });
     expect(await rules()).toEqual([]);
     expect(await actions(id)).toEqual({ always: { payee: "Chop Bar", on: false } });
+  });
+
+  it("tells the payment page which text it came from, only to its owner", async () => {
+    await live(`${TO_SHOP("52100000993")} Call 0241234567`, "2026-12-04T08:00:00Z");
+    const [{ id, transaction_id }] = await texts();
+    await send(changeReason, { bankMessageId: id, choice: "Food" });
+    const story = async (ref: Record<string, string>) => (await readReason(new Request(`https://alfred.test/api/bank/reason?${new URLSearchParams(ref)}`))).json();
+    const told = { ok: true, reason: { direction: "out", current: "Food" }, bankMessageId: id, always: { payee: "Chop Bar", on: false }, source: { label: "MoMo", text: expect.stringMatching(/^Payment made for GHS 30\.00 to CHOP BAR .*Call \*\*\*\*4567$/) } };
+    expect(await story({ transactionId: transaction_id })).toEqual(told);
+    expect(await story({ bankMessageId: id })).toEqual(told);
+    signIn(OTHER);
+    expect(await story({ bankMessageId: id })).toEqual({ ok: true, reason: null, bankMessageId: null, always: null, source: null });
   });
 
   it("puts the same removed payment back once, however often it's asked, and only for its owner", async () => {

@@ -43,6 +43,8 @@ Card actions: `POST /api/bank/reason/always` `{ bankMessageId, on }` saves or
 deletes the payee's rule for the payment's current category, and
 `POST /api/bank/reason/restore` `{ bankMessageId }` puts a removed payment back.
 Chat history shows them as `always: { payee, on }` and `canPutBack: true`.
+`GET /api/bank/reason` also returns `bankMessageId`, `always` and
+`source: { label, text }`, the stored text with long numbers masked.
 
 ## What is implemented
 

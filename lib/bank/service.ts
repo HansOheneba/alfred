@@ -5,6 +5,9 @@ import { holdOrWait, logOvernight, releaseDueHolds } from "@/lib/bank/holds";
 import { redrawNotices, separateNotices } from "@/lib/bank/notices";
 import { changeReason, NOT_CHANGEABLE, reasonNow, type ReasonNow } from "@/lib/bank/change-reason";
 import { announceOutcomes } from "@/lib/bank/notify";
+import { cardActions, type CardActions } from "@/lib/bank/card-actions";
+import { maskLongDigits } from "@/lib/bank/sms-filter";
+import { sourceName } from "@/lib/bank/source-name";
 import { createUnknownTextReader } from "@/lib/bank/read-unknown";
 import { ownerOfIngestKey } from "@/lib/bank/ingest-keys";
 import { createSupabaseBankStore, sentAmount, type BankMessage } from "@/lib/bank/store";
@@ -135,10 +138,19 @@ async function linkedToAccounts(settings: SupabaseSettings, ownerId: string, mes
   return rows[0]?.linked === true;
 }
 
-export async function readTextReason(settings: SupabaseSettings, ownerId: string, ref: TextRef): Promise<ReasonNow | null> {
-  const message = await textFor(settings, ownerId, ref);
-  if (!message || await linkedToAccounts(settings, ownerId, message)) return null;
-  return reasonNow(createSupabaseFinanceStore(settings), ownerId, message);
+export type TextStory = { reason: ReasonNow | null; bankMessageId: string | null; always: NonNullable<CardActions["always"]> | null; source: { label: string; text: string } | null };
+export const NO_TEXT: TextStory = { reason: null, bankMessageId: null, always: null, source: null };
+
+export async function readTextStory(settings: SupabaseSettings, profile: UserProfile, ref: TextRef): Promise<TextStory> {
+  const ownerId = profile.profileId, message = await textFor(settings, ownerId, ref);
+  if (!message) return NO_TEXT;
+  const [linked, actions] = await Promise.all([linkedToAccounts(settings, ownerId, message), cardActions(settings, profile, [message.id])]);
+  return {
+    reason: linked ? null : await reasonNow(createSupabaseFinanceStore(settings), ownerId, message),
+    bankMessageId: message.id,
+    always: actions.get(message.id)?.always ?? null,
+    source: { label: sourceName(message.source), text: maskLongDigits(message.raw) },
+  };
 }
 
 export async function changeTextReason(settings: SupabaseSettings, profile: UserProfile, ref: TextRef, choice: string): Promise<{ ok: boolean; text: string }> {

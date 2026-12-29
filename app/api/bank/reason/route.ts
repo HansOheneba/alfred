@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { changeTextReason, readTextReason, type TextRef } from "@/lib/bank/service";
+import { changeTextReason, NO_TEXT, readTextStory, type TextRef } from "@/lib/bank/service";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { logError } from "@/lib/log";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
@@ -9,18 +9,18 @@ const id = z.string().uuid();
 const ref = z.union([z.object({ bankMessageId: id }), z.object({ transactionId: id })]);
 
 export async function GET(request: Request): Promise<Response> {
-  if (!bankTextsOn()) return Response.json({ ok: true, reason: null });
+  if (!bankTextsOn()) return Response.json({ ok: true, ...NO_TEXT });
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const params = new URL(request.url).searchParams;
   const asked = ref.safeParse(params.has("bankMessageId") ? { bankMessageId: params.get("bankMessageId") } : { transactionId: params.get("transactionId") });
   if (!asked.success) return fail("That payment isn't one Alfred knows.", 400);
   try {
-    const reason = await readTextReason(owner.settings.supabase, owner.profile.profileId, asked.data as TextRef);
-    return Response.json({ ok: true, reason }, { headers: { "Cache-Control": "no-store" } });
+    const story = await readTextStory(owner.settings.supabase, owner.profile, asked.data as TextRef);
+    return Response.json({ ok: true, ...story }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     logError("bank_reason_read", error);
-    return Response.json({ ok: true, reason: null });
+    return Response.json({ ok: true, ...NO_TEXT });
   }
 }
 
