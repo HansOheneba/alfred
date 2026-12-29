@@ -325,9 +325,10 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
     const context = await deps.transferConversations.inspect(ctx.profile.profileId, focus.bankMessageId).catch(() => null);
     if (context?.status === "candidate" || context?.status === "paired") return answerText("Between my accounts", ctx, deps, clientId, ledgerChanged, focus);
   }
-  const chosen = !ingest || focus !== undefined && !focus?.requiresPurpose
+  const settle = async () => !ingest || focus !== undefined && !focus?.requiresPurpose
     ? null
-    : await chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
+    : chooseLabel(ingest, ctx.profile, choice, focus ? { learn: remember, messageId: focus.bankMessageId, next: false } : { learn: remember });
+  const chosen = deps.bankLock ? await deps.bankLock(ctx.profile.profileId, settle) : await settle();
   const focused = focus ? await deps.bank?.getMessage(ctx.profile.profileId, focus.bankMessageId) : null;
   const paymentNotice = focus?.requiresPurpose
     ? { ...focus, requiresPurpose: Boolean(focused?.ownerId === ctx.profile.profileId && focused.status === "needs_label") }
