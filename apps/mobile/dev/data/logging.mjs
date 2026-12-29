@@ -6,6 +6,18 @@ export function seed(scenario) {
   return scenario === 'problem' ? { status: 'on', lastText: at(3, '09:12'), problem: 'old_key' } : { status: 'on', lastText: at(0, '16:05'), problem: null };
 }
 
+function automation(world) {
+  const { logging } = world;
+  const last = logging.status === 'on' ? world.payments.find((row) => row.type !== 'transfer' && row.paymentMethod && !row.uncategorized && !row.receipt) : null;
+  return {
+    ok: true,
+    ownerId: world.ownerId,
+    logging,
+    lastPayment: last ? { id: last.id, description: last.description, category: last.category, paymentMethod: last.paymentMethod, type: last.type, amount: last.amount, currency: last.currency, loggedAt: logging.lastText } : null,
+    banner: logging.status !== 'on' && !world.bannerHidden,
+  };
+}
+
 const HEALTH = { not_set_up: 'not_set_up', not_linked: 'not_linked', on: 'working' };
 
 export function token({ status, lastText = null, problem = null }) {
@@ -26,7 +38,7 @@ const link = (world) => {
 };
 const unlink = ({ world }) => {
   world.logging = { status: 'not_set_up' };
-  return { ok: true };
+  return { ok: true, logging: world.logging };
 };
 
 export const routes = {
@@ -34,9 +46,23 @@ export const routes = {
   'POST /api/bank/token': ({ world }) => link(world),
   'DELETE /api/bank/token': unlink,
   'POST /api/bank/automation/unlink': unlink,
-  'POST /api/bank/automation/banner': () => ({ ok: true }),
-  'GET /api/bank/reason': () => ({ ok: true, reason: null }),
-  'POST /api/bank/reason': () => ({ ok: true, text: 'Changed.' }),
+  'GET /api/bank/automation': ({ world }) => automation(world),
+  'DELETE /api/bank/automation/banner': ({ world }) => {
+    world.bannerHidden = true;
+    return { ok: true };
+  },
+  'GET /api/bank/reason': ({ world, url }) => {
+    const found = world.payments.find((row) => row.id === url.searchParams.get('transactionId'));
+    if (!found?.receipt) return { ok: true, reason: null };
+    return { ok: true, reason: { direction: found.type === 'income' ? 'in' : 'out', current: found.uncategorized ? null : found.category } };
+  },
+  'POST /api/bank/reason': ({ world, body }) => {
+    const found = world.payments.find((row) => row.id === body.transactionId);
+    if (!found) return [409, { ok: false, text: 'Only a payment logged from a text can be changed here.' }];
+    if (body.choice) found.category = body.choice;
+    delete found.uncategorized;
+    return { ok: true, text: 'Changed.' };
+  },
   'POST /api/bank/label': () => ({ ok: true, text: 'Saved.' }),
   'POST /api/bank/review': () => ({ ok: true, text: 'Sorted 1 payment.', sorted: 1 }),
 };

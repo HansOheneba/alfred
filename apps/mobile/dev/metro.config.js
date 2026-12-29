@@ -14,10 +14,12 @@ const SHIMS = {
   'expo-file-system': 'file-system',
   'expo-glass-effect': 'glass-effect',
   'expo-secure-store': 'secure-store',
+  'expo-status-bar': 'status-bar',
   'expo-symbols': 'symbols',
   'react-native-web/dist/exports/Alert': 'alert',
   'react-native-web/dist/exports/Modal': 'modal',
   'react-native-web/dist/exports/RefreshControl': 'refresh-control',
+  'react-native-web/dist/exports/StatusBar': 'status-bar',
   'react-native-web/dist/exports/Switch': 'switch',
 };
 const INSIDE = [

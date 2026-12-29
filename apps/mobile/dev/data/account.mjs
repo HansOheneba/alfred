@@ -13,6 +13,6 @@ export const routes = {
   },
   'POST /api/account/email': () => ({ ok: true }),
   'DELETE /api/account': () => ({ ok: true }),
-  'GET /api/onboarding': ({ world }) => ({ ok: true, onboarded: world.scenario !== 'empty' }),
+  'GET /api/onboarding': ({ world }) => ({ ok: true, onboarded: world.scenario !== 'empty', currency: 'GHS', nearbyCurrencies: ['GHS', 'XOF', 'NGN'], suggestedName: 'Ama' }),
   'POST /api/onboarding': () => ({ ok: true, tracked: [] }),
 };

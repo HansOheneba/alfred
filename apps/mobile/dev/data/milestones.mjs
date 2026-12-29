@@ -1,4 +1,5 @@
 import { dateOf, isNew, START, TODAY } from './clock.mjs';
+import { counted } from './payments.mjs';
 
 /** Same shape as `Milestones` in lib/milestones/progress.ts. */
 export function seed(scenario) {
@@ -25,7 +26,30 @@ export function seed(scenario) {
   };
 }
 
+/** `MilestonesHome` in lib/milestones. Null when the person turned Milestones off. */
+export function milestonesHome(world) {
+  if (!world.settings.milestones) return null;
+  const today = world.logging.status === 'on' ? counted(world.payments).filter((row) => row.date === TODAY).slice(0, 5) : [];
+  return {
+    progress: world.milestones,
+    loggedForYou: today.map(({ id, description, category, type, amount, currency }, index) => ({ id, description, category, type, amount, currency, time: `${6 - index}:14 PM` })),
+  };
+}
+
+export function checkInToday({ milestones }) {
+  const day = milestones.week.find((item) => item.date === TODAY);
+  if (day.done) return;
+  day.done = true;
+  milestones.daysThisWeek += 1;
+  milestones.totalDays += 1;
+  milestones.goalReached = milestones.daysThisWeek >= 3;
+}
+
 export const routes = {
-  'GET /api/milestones': ({ world }) => ({ ok: true, on: world.settings.milestones, milestones: world.milestones }),
-  'POST /api/milestones': () => ({ ok: true }),
+  'GET /api/milestones': ({ world }) => ({ ok: true, ownerId: world.ownerId, milestones: milestonesHome(world) }),
+  'POST /api/milestones': ({ world }) => {
+    checkInToday(world);
+    return { ok: true };
+  },
+  'GET /api/checkins': () => ({ ok: true, pending: null }),
 };
