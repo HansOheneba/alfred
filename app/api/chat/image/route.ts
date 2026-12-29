@@ -1,13 +1,16 @@
 import { isShownImageType, MAX_SHOWN_IMAGE_BYTES, saveChatImage } from "@/lib/accounts/chat-images";
 import { isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
+import { turnPass } from "@/lib/ai/daily-turns";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { LIMITS } from "@/lib/config";
+import { DailyLimitError } from "@/lib/errors";
 import { logError } from "@/lib/log";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, readImageText, screenshotBody } from "@/lib/ocr/read-image";
 import { bankScreenshotReply } from "@/lib/ocr/screenshot-turn";
 import { DbRateLimiter } from "@/lib/security/db-rate-limit";
 import { createStudioDeps, handleProfileTurn } from "@/lib/studio/handle";
+import { userFacingError } from "@/lib/telegram/messages";
 import { fail, requireOwner } from "@/lib/web/api";
 
 export const maxDuration = 60;
@@ -57,7 +60,8 @@ export async function POST(request: Request): Promise<Response> {
     if (shown) await saveChatImage(settings.supabase, profile.profileId, clientId, { mime: shown.type as "image/jpeg", bytes: Buffer.from(await shown.arrayBuffer()) });
     const bytes = Buffer.from(await image.arrayBuffer());
     const picture = shown ? { image: true as const } : {};
-    const read = await readImageText({ bytes, mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot") })
+    const pass = turnPass(settings.supabase);
+    const read = await readImageText({ bytes, mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot", pass) })
       .catch(async (error: unknown) => {
         await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(""), channel: "web", clientId, ...picture });
         throw error;
@@ -74,10 +78,14 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ ok: true, text: bankReply, messages: await thread(), ledgerChanged: true });
     }
 
-    const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true, picture: { mime, base64: bytes.toString("base64") } });
+    const deps = createStudioDeps({ ...settings, confirmTransactions: "always", fromScreenshot: true, picture: { mime, base64: bytes.toString("base64") } }, pass);
     const result = await handleProfileTurn(profile, { text: screenshotBody(read.text).slice(0, LIMITS.maxUserTextChars), clientId }, deps);
     return Response.json({ ok: true, text: result.text, actionId: result.actionId ?? null, messages: (result.messages ?? []).map(present), ledgerChanged: result.ledgerChanged ?? true });
   } catch (error) {
+    if (error instanceof DailyLimitError) {
+      await messages.append({ ownerId: profile.profileId, role: "assistant", body: userFacingError(error), channel: "web", clientId, intent: "chat:limit", ledgerChanged: false });
+      return Response.json({ ok: true, text: userFacingError(error), messages: await thread(), ledgerChanged: false });
+    }
     logError("chat_image", error);
     return fail("Alfred couldn't read that image. Try again in a moment.", 500);
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { TurnPass } from "@/lib/ai/daily-turns";
 import { chatCompletion } from "@/lib/ai/model";
 import { builderFor, personaLines, type Channel } from "@/lib/ai/persona";
 import { modelMeter } from "@/lib/backoffice/model-calls";
@@ -88,9 +89,9 @@ function chatSystem(request: VoiceRequest): string {
   ].join("\n");
 }
 
-export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = fetch, database?: SupabaseSettings | null): Voice {
+export function createVoice(settings: ModelSettings, fetchImpl: typeof fetch = fetch, database?: SupabaseSettings | null, pass?: TurnPass): Voice {
   return async (request) => {
-    const meter = modelMeter(database, request.profile.profileId, "voice");
+    const meter = modelMeter(database, request.profile.profileId, "voice", pass);
     if (request.intent === "chat") {
       const content = await chatCompletion(
         settings,

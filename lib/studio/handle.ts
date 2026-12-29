@@ -7,6 +7,7 @@ import { createSupabasePreferenceManagementStore, type PreferenceManagementStore
 import { createSupabaseLearningLog, type LearningLog } from "@/lib/learning/log";
 import { authorizeUser } from "@/lib/security/authorization";
 import { claimUpdate, completeUpdate } from "@/lib/security/idempotency";
+import { turnPass, type TurnPass } from "@/lib/ai/daily-turns";
 import { interpretMessage, meteredCompletion, type InterpretRequest } from "@/lib/ai/model";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { createVoice, type Voice } from "@/lib/ai/voice";
@@ -36,6 +37,7 @@ import { pendingPayloadSchema, type InterpretedAction } from "@/lib/finance/sche
 import { converse, paymentNoticeFocus, type TurnReply } from "@/lib/conversation/turn";
 import { trackTurnData } from "@/lib/conversation/turn-data";
 import type { FinanceStore } from "@/lib/finance/store";
+import { DailyLimitError } from "@/lib/errors";
 import { userFacingError } from "@/lib/telegram/messages";
 import type { ConversationContext } from "@/lib/finance/conversation";
 import { clientTurnUpdateId, isPaymentNoticeIntent, type ChatMessageRecord, type MessageLog } from "@/lib/accounts/messages";
@@ -235,7 +237,12 @@ async function respond(
       clientId, messages: deps.messages, service: deps.transferConversations });
     if (transfer) return transfer;
   }
-  return converse(text, ctx, deps, { channel: "web", excludeClientId: clientId, replyToPayment, newTopic });
+  try {
+    return await converse(text, ctx, deps, { channel: "web", excludeClientId: clientId, replyToPayment, newTopic });
+  } catch (error) {
+    if (error instanceof DailyLimitError) return { kind: "text", text: userFacingError(error), intent: "chat:limit" };
+    throw error;
+  }
 }
 
 function ordered(rows: ChatMessageRecord[]): ChatMessageRecord[] {
@@ -480,7 +487,7 @@ async function answerDecision(
   return { ...settled, messages, ...(buttons ? { choices: chatChoices(buttons) } : {}) };
 }
 
-export function createStudioDeps(settings: StudioSettings): StudioDeps {
+export function createStudioDeps(settings: StudioSettings, pass: TurnPass = turnPass(settings.supabase)): StudioDeps {
   let sequence = 0;
   return {
     bills: createSupabaseBillStore(settings.supabase),
@@ -488,7 +495,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     preferences: createSupabasePreferenceManagementStore(settings.supabase),
     settings,
     store: createSupabaseFinanceStore(settings.supabase),
-    interpret: (request) => interpretMessage(settings.ai, request, fetch, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat"))),
+    interpret: (request) => interpretMessage(settings.ai, request, fetch, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat", pass))),
     now: () => new Date(),
     createId: newTransactionId,
     createActionId: newActionId,
@@ -498,7 +505,7 @@ export function createStudioDeps(settings: StudioSettings): StudioDeps {
     },
     messages: createSupabaseMessageLog(settings.supabase),
     checkIn: (ownerId, timezone, now, source) => stampToday(settings.supabase, ownerId, timezone, now, source),
-    voice: createVoice(settings.ai, fetch, settings.supabase),
+    voice: createVoice(settings.ai, fetch, settings.supabase, pass),
     bank: bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: createSupabaseLoanStore(settings.supabase),
     people: createSupabasePeopleStore(settings.supabase),

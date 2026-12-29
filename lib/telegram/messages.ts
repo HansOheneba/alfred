@@ -1,5 +1,5 @@
 import { DASHBOARD_URL } from "@/lib/config";
-import { AuthError, AiError, ConfigError, DatabaseError, SheetsError } from "@/lib/errors";
+import { AuthError, AiError, ConfigError, DailyLimitError, DatabaseError, SheetsError } from "@/lib/errors";
 import { categoryList, isPutAside } from "@/lib/finance/categories";
 import { addDays, formatDisplayDate, formatRange, monthRange, type DateRange } from "@/lib/finance/dates";
 import { exampleSpend } from "@/lib/finance/example-money";
@@ -16,6 +16,12 @@ export const UNLINKED_TEXT = `This Telegram account isn't linked yet. Sign in at
 
 export const AI_ACCOUNT_TEXT =
   "I can't think right now: the service I use to understand messages is switched off on my side. It's nothing you did, and it needs fixing on my end. Nothing was saved, so send this again later.";
+
+export const DAILY_LIMIT_TEXT =
+  "That's as many messages as I can think through in a day. I start fresh at midnight. Quick ones like 'lunch 25' still work.";
+
+export const BUSY_DAY_TEXT =
+  "Lots of new people are trying me today, so I can't think this one through. Try again tomorrow. Quick ones like 'lunch 25' still work.";
 
 export function userFacingError(error: unknown): string {
   if (error instanceof SheetsError) {
@@ -39,6 +45,7 @@ export function userFacingError(error: unknown): string {
     }
     return "The spreadsheet is temporarily unavailable. If I didn't confirm a result, it wasn't saved.";
   }
+  if (error instanceof DailyLimitError) return error.reached === "person" ? DAILY_LIMIT_TEXT : BUSY_DAY_TEXT;
   if (error instanceof AiError) {
     if (error.code === "rate_limit") return "The assistant is busy right now. Try again in a minute.";
     if (error.code === "timeout") return "That took too long to understand. Please try again.";

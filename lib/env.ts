@@ -3,6 +3,8 @@ import {
   ALFRED_SUPABASE_HOST,
   ALFRED_SUPABASE_PROJECT_REFS,
   DEFAULT_CURRENCY,
+  DEFAULT_DAILY_TURNS,
+  DEFAULT_NEW_ACCOUNTS_DAILY_TURNS,
   DEFAULT_TIMEZONE,
   DEFAULT_MODEL,
   DEFAULT_STRONG_MODEL,
@@ -65,6 +67,18 @@ export function readModel(): ModelSettings | null {
   if (!MODEL_ID.test(model)) throw new ConfigError("ALFRED_MODEL contains unsupported characters.");
   if (!MODEL_ID.test(strongModel)) throw new ConfigError("ALFRED_STRONG_MODEL contains unsupported characters.");
   return { apiKey, model, strongModel };
+}
+
+function dailyTurns(name: string, fallback: number): number {
+  const value = optional(name);
+  return /^\d{1,6}$/.test(value) ? Number(value) : fallback;
+}
+
+export function readDailyTurnLimits(): { perPerson: number; newAccounts: number } {
+  return {
+    perPerson: dailyTurns("ALFRED_DAILY_TURNS", DEFAULT_DAILY_TURNS),
+    newAccounts: dailyTurns("ALFRED_NEW_ACCOUNTS_DAILY_TURNS", DEFAULT_NEW_ACCOUNTS_DAILY_TURNS),
+  };
 }
 
 function readGoogle(): GoogleSettings | null {

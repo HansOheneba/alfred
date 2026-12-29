@@ -5,6 +5,7 @@ import { createSupabasePreferenceManagementStore, type PreferenceManagementStore
 import { createSupabaseLearningLog, type LearningLog } from "@/lib/learning/log";
 import { ConfigError } from "@/lib/errors";
 import { logError } from "@/lib/log";
+import { turnPass } from "@/lib/ai/daily-turns";
 import { interpretMessage, meteredCompletion, type InterpretRequest } from "@/lib/ai/model";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import { createVoice, intentOf, type Voice } from "@/lib/ai/voice";
@@ -411,6 +412,7 @@ async function deliver(deps: HandlerDeps, actor: Actor, delivery: TelegramDelive
 let sharedLimiter: SlidingWindowRateLimiter | null = null;
 
 export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetch): HandlerDeps {
+  const pass = settings.supabase ? turnPass(settings.supabase) : undefined;
   sharedLimiter ??= new SlidingWindowRateLimiter(LIMITS.rateLimit, LIMITS.rateWindowMs);
   const accounts = settings.supabase
     ? createSupabaseAccountDirectory(settings.supabase)
@@ -434,13 +436,13 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
       if (!settings.ai) {
         throw new ConfigError("Missing required environment variable: ANTHROPIC_API_KEY");
       }
-      return interpretMessage(settings.ai, request, fetchImpl, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat")));
+      return interpretMessage(settings.ai, request, fetchImpl, meteredCompletion(modelMeter(settings.supabase, request.ownerId ?? null, "chat", pass)));
     },
     now: () => new Date(),
     rateLimiter: settings.supabase ? new DbRateLimiter(settings.supabase, LIMITS.rateLimit, LIMITS.rateWindowMs) : sharedLimiter,
     accounts,
     messages: settings.supabase ? createSupabaseMessageLog(settings.supabase) : null,
-    voice: settings.ai ? createVoice(settings.ai, fetchImpl, settings.supabase) : null,
+    voice: settings.ai ? createVoice(settings.ai, fetchImpl, settings.supabase, pass) : null,
     bank: settings.supabase && bankTextsOn() ? createSupabaseBankStore(settings.supabase) : null,
     loans: settings.supabase ? createSupabaseLoanStore(settings.supabase) : null,
     people: settings.supabase ? createSupabasePeopleStore(settings.supabase) : null,
@@ -450,7 +452,7 @@ export function createHandlerDeps(settings: AppSettings, fetchImpl?: typeof fetc
     readPhoto: settings.ai
       ? async (fileId, ownerId) => {
           const bytes = await downloadTelegramFile(settings.telegramBotToken, fileId, fetchImpl);
-          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, ownerId, "screenshot") }, fetchImpl);
+          return readImageText({ bytes, mime: "image/jpeg", ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, ownerId, "screenshot", pass) }, fetchImpl);
         }
       : null,
     bankScreenshot: settings.supabase && bankTextsOn() ? (owner, image) => bankScreenshotReply(settings.supabase!, owner, image) : null,

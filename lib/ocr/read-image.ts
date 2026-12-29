@@ -3,6 +3,7 @@ import { z } from "zod";
 import { chatCompletion } from "@/lib/ai/model";
 import type { ModelSettings, GoogleSettings } from "@/lib/config";
 import type { ModelMeter } from "@/lib/backoffice/model-use";
+import { DailyLimitError } from "@/lib/errors";
 import { getGoogleAccessToken, VISION_SCOPE } from "@/lib/google/auth";
 import { logError } from "@/lib/log";
 
@@ -76,6 +77,7 @@ export async function readImageText(
       const result = await withClaude(input.ai, input.bytes, input.mime, fetchImpl, input.meter);
       if (result.text) return result;
     } catch (error) {
+      if (error instanceof DailyLimitError) throw error;
       errors.push(error);
       logError("ocr_claude", error);
     }
