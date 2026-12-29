@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { openSetup } from '@/components/automation/progress';
+import { readLogging, readPhone } from '@/components/automation/server';
 import { apiFetch } from '@/lib/api';
+import { automationStatus } from '@/lib/automation-view';
 import { useOverviewChanged } from '@/lib/overview';
 import { applyChange, loggingValue, type AppSettings, type Change } from '@/lib/settings-view';
 import { failed, write, type WriteResult } from '@/lib/write';
@@ -75,13 +78,14 @@ export function useSettings() {
 }
 
 /** null until it's known, and on a server that doesn't have it. */
-export function useLoggingValue(): { value: string | null; reread: () => void } {
+export function useLoggingValue(ownerId: string): { value: string | null; reread: () => void } {
   const [value, setValue] = useState<string | null>(null);
   const reread = useCallback(() => {
-    void apiFetch('/api/bank/automation')
-      .then(async (response) => setValue(response.ok ? loggingValue(await response.json()) : null))
-      .catch(() => undefined);
-  }, []);
+    void Promise.all([readLogging(), readPhone()]).then(([logging, phone]) => {
+      if (logging.ok) setValue(loggingValue(automationStatus(logging.body, phone, openSetup(ownerId))));
+      else if (logging.missing) setValue(null);
+    });
+  }, [ownerId]);
   useEffect(() => reread(), [reread]);
   return { value, reread };
 }

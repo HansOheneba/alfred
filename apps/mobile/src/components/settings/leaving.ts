@@ -2,8 +2,11 @@ import { reloadAppAsync } from 'expo';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Share } from 'react-native';
 
+import { forgetSetup } from '@/components/automation/progress';
 import { exportName, type Leaving } from '@/lib/account-view';
 import { apiFetch } from '@/lib/api';
+import { clearKey } from '@/lib/automation';
+import { leavePush } from '@/lib/push';
 import { startScreen } from '@/lib/start-screen';
 import { supabase } from '@/lib/supabase';
 import { deleteQuietly, forgetThread } from '@/lib/thread-cache';
@@ -13,7 +16,10 @@ const exports = () => new Directory(Paths.cache, 'alfred-export');
 
 /** Everything kept here for this person. Appearance stays: it belongs to the phone. */
 async function forgetPerson(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  await Promise.allSettled([data.session && leavePush(data.session.user.id), clearKey()]);
   startScreen.forget();
+  forgetSetup();
   forgetThread();
   deleteQuietly(exports());
 }

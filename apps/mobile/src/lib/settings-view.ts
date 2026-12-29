@@ -1,3 +1,5 @@
+import type { Status as LoggingStatus } from './automation-view';
+
 type CheckIn = { on: boolean; time: string };
 
 export type AppSettings = {
@@ -146,10 +148,7 @@ export function openingPath(path: string, start: StartScreen): string {
   return root && start === 'dashboard' ? '/dashboard' : path;
 }
 
-const LOGGING_VALUE: Record<string, string> = { on: 'On', not_linked: 'Not linked', not_set_up: 'Not set up' };
+const LOGGING_VALUE: Record<LoggingStatus['kind'], string> = { on: 'On', off: 'Off', waiting: 'Waiting', problem: 'Needs a fix' };
 
-/** null hides the row: this server has no automated logging, or not for the app yet. */
-export function loggingValue(body: unknown): string | null {
-  const status = (body as { logging?: { status?: unknown } } | null)?.logging?.status;
-  return typeof status === 'string' && Object.hasOwn(LOGGING_VALUE, status) ? LOGGING_VALUE[status] : null;
-}
+/** In step with the page the row opens. */
+export const loggingValue = ({ kind }: LoggingStatus) => LOGGING_VALUE[kind];

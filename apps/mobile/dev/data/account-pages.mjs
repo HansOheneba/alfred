@@ -18,5 +18,7 @@ export const routes = {
   },
   'DELETE /api/account/data': ({ world }) => (world.scenario === 'problem' ? [500, { ok: false, text: 'Not deleted.' }] : { ok: true }),
   'GET /api/account/export': () => [500, { ok: false, text: 'Your data couldn’t be prepared. Try again.' }],
+  'POST /api/notifications/phone': () => ({ ok: true }),
+  'DELETE /api/notifications/phone': () => ({ ok: true }),
   'POST /api/feedback': ({ world }) => (world.scenario === 'problem' ? [429, { ok: false, text: 'That’s a lot of feedback at once. Try again in an hour.' }] : { ok: true, id: 'made-up' }),
 };

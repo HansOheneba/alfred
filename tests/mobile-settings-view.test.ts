@@ -66,8 +66,8 @@ describe("the app's Settings", () => {
     expect(openingPath("/activity", "dashboard")).toBe("/activity");
   });
 
-  it("hides automated logging when the server doesn't say how it is", () => {
-    expect(loggingValue({ ok: true, logging: { status: "not_linked", lastText: null } })).toBe("Not linked");
-    for (const body of [null, {}, { ok: false, text: "Bank texts are switched off." }, { logging: { status: "new_state" } }]) expect(loggingValue(body)).toBeNull();
+  it("says when automated logging needs a hand", () => {
+    expect(loggingValue({ kind: "on", payment: null })).toBe("On");
+    expect(loggingValue({ kind: "problem", fix: "reconnect" })).toBe("Needs a fix");
   });
 });

@@ -12,6 +12,7 @@ const SHIMS = {
   '@expo/ui/community/segmented-control': 'segmented-control',
   '@expo/ui/swift-ui': 'swift-ui',
   'expo-file-system': 'file-system',
+  'expo-notifications': 'notifications',
   'expo-glass-effect': 'glass-effect',
   'expo-secure-store': 'secure-store',
   'expo-symbols': 'symbols',
