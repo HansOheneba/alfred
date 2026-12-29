@@ -15,6 +15,9 @@ import { createSupabaseBankStore, listBankTransferWindow, type BankMessage } fro
 import { accountOf, isOwnName, maskedEndings, namedAccountSuffixes, parseBankText, withoutRecipient } from "./parse";
 import { importedTransferCandidates,type ImportedTransferProviders } from "./imported-account-providers";
 import { loadStoredOwnTransferNotice } from "./stored-transfer-notice";
+import { logWaiting, takeOut } from "./ingest";
+import { newTransactionId } from "@/lib/finance/ids";
+import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
 
 const WINDOW_MS = 600_000;
 const PROVIDER_WORDS: Partial<Record<BankMessage["source"], RegExp>> = {
@@ -68,7 +71,7 @@ export const pairable = (a: BankMessage, b: BankMessage) => a.direction !== b.di
 export const withinWindow = (a: BankMessage, b: BankMessage) => Number.isFinite(Date.parse(a.occurredAt)) && Number.isFinite(Date.parse(b.occurredAt)) && Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt)) <= WINDOW_MS;
 
 function protectedMovement(state: AccountingState, movement: CashMovement, message: BankMessage): boolean {
-  return movement.sourceMissing === true || movement.legacyClassification !== null || message.transactionId !== null ||
+  return movement.sourceMissing === true || movement.legacyClassification !== null || message.transactionId !== null && message.status !== "needs_label" ||
     !["needs_label", "transfer"].includes(message.status) || !["payment", "transfer_own"].includes(message.kind) ||
     !["review", "confirmed", "transfer"].includes(movement.status) || movement.categoryOrigin === "manual" ||
     movement.sourceStatus !== undefined && movement.status !== movement.sourceStatus ||
@@ -206,7 +209,7 @@ async function persistPair(settings: SupabaseSettings, ownerId: string, pair: Ow
   const automatic: TransferLink["automatic"] = { version: 1, pairedRevision: before.state.revision + 1,
     outgoing: { movementStatus: before.state.movements.find((row) => row.id === `bank:${outgoing.id}`)!.status, bankStatus: outgoing.status as "needs_label" | "transfer", bankKind: outgoing.kind as "payment" | "transfer_own" },
     incoming: { movementStatus: before.state.movements.find((row) => row.id === `bank:${incoming.id}`)!.status, bankStatus: incoming.status as "needs_label" | "transfer", bankKind: incoming.kind as "payment" | "transfer_own" } };
-  for (const id of [pair.outgoingBankMessageId, pair.incomingBankMessageId]) await bank.updateMessage(ownerId, id, { kind: "transfer_own", status: "transfer" });
+  for (const side of [outgoing, incoming]) await takeOut({ bank, ledger: createSupabaseFinanceStore(settings) }, ownerId, side, { kind: "transfer_own", status: "transfer" });
   if (!sameMoney(outgoing, incoming)) await query(settings, "update public.bank_messages set amount = $3::numeric where owner_id = $1::uuid and id = $2::uuid", [ownerId, outgoing.id, incoming.amount]);
   const fresh = await loadAccountingState(settings, ownerId, undefined, pivots);
   if (fresh.availability !== "ready") throw new PairingDeferred("unavailable");
@@ -222,6 +225,16 @@ async function persistPair(settings: SupabaseSettings, ownerId: string, pair: Ow
   if (!["saved", "duplicate"].includes(rows[0]?.result.status)) throw new Error("The transfer store did not confirm its metadata write.");
   const confirmedMessages = [ { ...outgoing, status: "transfer" as const, kind: "transfer_own" as const }, { ...incoming, status: "transfer" as const, kind: "transfer_own" as const } ];
   return savedOwnTransferNotices(next, confirmedMessages).get(pair.outgoingBankMessageId)!;
+}
+
+export async function logAgain(settings: SupabaseSettings, ownerId: string, bankIds: string[]): Promise<void> {
+  const bank = createSupabaseBankStore(settings);
+  const [profile] = await query<{ timezone: string }>(settings, "select timezone from public.profiles where id=$1::uuid", [ownerId]);
+  const deps = { bank, ledger: createSupabaseFinanceStore(settings), now: new Date(), createId: newTransactionId };
+  for (const id of bankIds) {
+    const message = await bank.getMessage(ownerId, id);
+    if (message) await logWaiting(deps, { profileId: ownerId, timezone: profile?.timezone || "Africa/Accra" }, message);
+  }
 }
 
 export async function reconcileNewOwnTransfers(settings: SupabaseSettings, profile: UserProfile, newBankIds: string[]): Promise<Set<string>> {
@@ -336,6 +349,7 @@ export function createTransferConversationDeps(settings: SupabaseSettings): Tran
         const debited = outgoing ? parseBankText(outgoing.raw, { now: new Date(outgoing.occurredAt), timeZone: "UTC", sender: outgoing.source, loose: false }).find((row) => row.direction === "out")?.amount : undefined;
         if (outgoing && debited && toMinor(debited) !== toMinor(outgoing.amount)) await query(settings, "update public.bank_messages set amount = $3::numeric where owner_id = $1::uuid and id = $2::uuid", [ownerId, outgoing.id, debited]);
         await bank.updateMessage(ownerId, pair.incomingBankMessageId, { status: "needs_label", kind: "payment" });
+        await logAgain(settings, ownerId, [pair.outgoingBankMessageId, pair.incomingBankMessageId]);
         const fresh = await loadAccountingState(settings, ownerId);
         if (fresh.availability !== "ready") throw new Error("Account storage became unavailable.");
         const requestId = `chat_transfer_reject_${createHash("sha256").update(input.requestId).digest("hex")}`;

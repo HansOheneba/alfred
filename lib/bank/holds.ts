@@ -1,7 +1,7 @@
 import type { UserProfile } from "@/lib/config";
 import { zonedYmd } from "@/lib/finance/dates";
 import { mightBeTransferSide, pairAutomationTransfers } from "./automation-transfers";
-import { logAutomatically, settleHeld, type IngestDeps, type IngestOutcome } from "./ingest";
+import { findManualMatch, logAutomatically, settleHeld, waitsForCategory, type IngestDeps, type IngestOutcome } from "./ingest";
 import type { BankMessage } from "./store";
 
 export const HOLD_MS = 3 * 60_000;
@@ -20,18 +20,19 @@ export async function releaseDueHolds(deps: IngestDeps, profile: UserProfile): P
   for (const held of await deps.bank.heldMessages(profile.profileId)) {
     if (Date.parse(held.heldUntil ?? "") > deps.now.getTime()) break;
     released += 1;
-    if (held.status !== "needs_label" || held.kind !== "payment" || held.transactionId) {
+    if (held.status !== "needs_label" || held.kind !== "payment") {
       await deps.bank.updateMessage(profile.profileId, held.id, { heldUntil: null });
       continue;
     }
-    const { paired } = await pairAutomationTransfers(deps.bank, profile.profileId, [held.id]);
+    const { paired, released: entries } = await pairAutomationTransfers(deps.bank, profile.profileId, [held.id]);
+    for (const transactionId of entries) await deps.ledger.updateTransaction(profile.profileId, transactionId, { status: "deleted" });
     if (!paired.has(held.id)) await settleHeld(deps, profile, held);
   }
   return released;
 }
 
 export function waitingForReason(message: BankMessage): boolean {
-  return message.channel === "shortcut" && message.kind === "payment" && message.status === "needs_label" && !message.transactionId && !message.heldUntil;
+  return waitsForCategory(message) && !message.heldUntil;
 }
 
 export async function logOvernight(deps: IngestDeps, profile: UserProfile): Promise<BankMessage[]> {
@@ -39,7 +40,11 @@ export async function logOvernight(deps: IngestDeps, profile: UserProfile): Prom
   const logged: BankMessage[] = [];
   for (const message of await deps.bank.listMessages(profile.profileId, "needs_label")) {
     const arrived = message.createdAt ?? message.occurredAt;
-    if (!waitingForReason(message) || zonedYmd(new Date(arrived), profile.timezone) >= today) continue;
+    if (!waitingForReason(message)) continue;
+    if (zonedYmd(new Date(arrived), profile.timezone) >= today) {
+      if (message.transactionId && await findManualMatch(deps, profile, message)) logged.push((await settleHeld(deps, profile, message)).message);
+      continue;
+    }
     const settled = await settleHeld(deps, profile, message);
     logged.push(settled.outcome === "needs_label" ? (await logAutomatically(deps, profile, settled.message)).message : settled.message);
   }

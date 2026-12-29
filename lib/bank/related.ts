@@ -78,8 +78,7 @@ export function feesAround(message: BankMessage, around: BankMessage[]): BankMes
   return around.filter(
     (item) =>
       isBare(item) &&
-      !item.transactionId &&
-      (item.status === "needs_label" || item.status === "skipped") &&
+      (item.status === "needs_label" || item.status === "skipped" && !item.transactionId) &&
       minor(item.amount) <= FEE_MAX * 100 &&
       minor(item.amount) * 5 <= amount,
   );

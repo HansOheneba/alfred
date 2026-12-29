@@ -29,7 +29,7 @@ export function transferMention(source: Source, transfer: OwnTransferNotice | nu
       requiresPurpose: false, ledgerChanged: true,
     };
   }
-  if (transfer.state === "candidate" && ["payment", "unknown"].includes(source.kind) && source.status === "needs_label" && !source.transactionId) {
+  if (transfer.state === "candidate" && ["payment", "unknown"].includes(source.kind) && source.status === "needs_label") {
     return {
       body: `This ${direction} alert for ${amount} could be a transfer from ${from} to ${to}. Was this money moving between your own accounts? You can tell me here.`,
       requiresPurpose: true, ledgerChanged: false,

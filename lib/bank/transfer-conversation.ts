@@ -121,7 +121,7 @@ export async function answerTransferConversation(input: {
   if (context.status === "unavailable") return words.kind === "yes" ? null
     : reply("I can't check the saved accounts and matching alerts right now. I haven't changed anything. Please try that account-to-account explanation again in a moment.");
   if (context.status === "none") return words.kind === "yes" ? null
-    : reply("I haven't found a matching opposite alert to link yet. I'll keep this payment unlabelled rather than invent the other side. Tell me the exact accounts involved, or wait for the other alert.");
+    : reply("I haven't found a matching opposite alert to link yet. This payment stays logged as it is, because I won't invent the other side. Tell me the exact accounts involved, or wait for the other alert.");
   let fromAccountId: string | undefined, toAccountId: string | undefined;
   if (words.kind === "accounts") {
     fromAccountId = namedTransferAccount(words.from, context.accounts) ?? undefined;

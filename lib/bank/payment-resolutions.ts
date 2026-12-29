@@ -7,6 +7,9 @@ import { applySettlementAction, validateSettlements } from "@/lib/finance/accoun
 import { emptyAccountingState, type AccountingState, type CashMovement, type SettlementLink } from "@/lib/finance/accounting/types";
 import { formatAmount } from "@/lib/finance/money";
 import { query, withBankIngestTransaction } from "@/lib/supabase/connection";
+import { createSupabaseFinanceStore } from "@/lib/supabase/finance-store";
+import { takeOut } from "./ingest";
+import { logAgain } from "./own-transfers";
 import { createSupabaseBankStore, type BankMessage } from "./store";
 
 const hash = (value: unknown) => createHash("sha256").update(stableJson(value)).digest("hex");
@@ -31,7 +34,7 @@ function inUse(state: AccountingState, movementId: string): boolean {
     state.settlements.some(row => row.original.movementId === movementId || row.returns.some(item => item.movementId === movementId));
 }
 function pendingSource(state: AccountingState, source: BankMessage | null): CashMovement | null {
-  if (!source || source.ownerId !== state.ownerId || source.status !== "needs_label" || source.transactionId || !["payment", "unknown"].includes(source.kind)) return null;
+  if (!source || source.ownerId !== state.ownerId || source.status !== "needs_label" || !["payment", "unknown"].includes(source.kind)) return null;
   const movement = state.movements.find(row => row.id === `bank:${source.id}` && row.ownerId === state.ownerId && row.sourceId === source.id);
   return movement && !movement.sourceMissing && movement.status === "review" && movement.sourceStatus === "review" &&
     movement.categoryOrigin !== "manual" && !movement.legacyClassification && !inUse(state, movement.id) ? movement : null;
@@ -147,7 +150,7 @@ export function createPaymentResolutionDeps(settings: SupabaseSettings): Payment
         if(context.evidenceFingerprint!==input.evidenceFingerprint)return {status:"stale",changed:false};
         if(!source||!context.noMoneyAllowed)return {status:"protected",changed:false};
         const original=loaded.state.movements.find(row=>row.id===`bank:${bankMessageId}`)!;
-        await createSupabaseBankStore(settings).updateMessage(ownerId,bankMessageId,{status:"not_completed"});
+        await takeOut({bank:createSupabaseBankStore(settings),ledger:createSupabaseFinanceStore(settings)},ownerId,source,{status:"not_completed"});
         const fresh=await loadAccountingState(settings,ownerId,undefined,undefined,false);
         if(fresh.availability!=="ready")throw new Error("Payment storage became unavailable.");
         const requestId=`payment_no_money_${hash(input.requestId)}`;
@@ -173,7 +176,7 @@ export function createPaymentResolutionDeps(settings: SupabaseSettings): Payment
         if(!source||!target||!context.returns.some(row=>row.bankMessageId===returnBankMessageId)||!context.returnAllowed||!original||input.principalMinor!==target.amountMinor||input.principalMinor>original.remainingMinor)return {status:"protected",changed:false};
         const existing=loaded.state.settlements.find(row=>row.kind==="refund"&&row.original.movementId===original.id);
         const settlementId=existing?.id??`payment_return_${hash([ownerId,original.id])}`;
-        await createSupabaseBankStore(settings).updateMessage(ownerId,returnBankMessageId,{status:"returned"});
+        await takeOut({bank:createSupabaseBankStore(settings),ledger:createSupabaseFinanceStore(settings)},ownerId,source,{status:"returned"});
         const fresh=await loadAccountingState(settings,ownerId,undefined,undefined,false);
         if(fresh.availability!=="ready")throw new Error("Payment storage became unavailable.");
         const incoming=fresh.state.movements.find(row=>row.id===target.id)!;
@@ -205,6 +208,7 @@ export function createPaymentResolutionDeps(settings: SupabaseSettings): Payment
         const later=await query<{action:string;action_fingerprint:string}>(settings,"select action,action_fingerprint from public.accounting_events where owner_id=$1::uuid and revision>$2::bigint",[ownerId,record.accounting_revision]);
         if(later.some(event=>["undo","import","undo_import"].includes(event.action)||[...relatedIds].some(id=>event.action_fingerprint.includes(JSON.stringify(id)))||Boolean(record.settlement_id&&event.action_fingerprint.includes(JSON.stringify(record.settlement_id)))))return {status:"stale",changed:false};
         await createSupabaseBankStore(settings).updateMessage(ownerId,bankMessageId,{status:"needs_label"});
+        await logAgain(settings,ownerId,[bankMessageId]);
         const fresh=await loadAccountingState(settings,ownerId,undefined,undefined,false);
         if(fresh.availability!=="ready")throw new Error("Payment storage became unavailable.");
         const requestId=`payment_reopen_${hash(input.requestId)}`;
