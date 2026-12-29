@@ -19,7 +19,7 @@ export const WEEKLY_GOAL = 3;
 const BADGES: Record<BadgeId, { short: string; unit: string; days: number; earned: string }> = {
   first_week: { short: 'First Week', unit: 'day', days: 1, earned: 'You checked in on 3 days in one week.' },
   checkins_7: { short: '7 Check-ins', unit: 'check-in', days: 1, earned: 'You’ve checked in 7 times.' },
-  streak_4: { short: '4 in a Row', unit: 'week', days: 7, earned: 'You reached your weekly goal 4 weeks in a row.' },
+  streak_4: { short: '4 in a Row', unit: 'week', days: 7, earned: 'You’ve hit your goal every week.' },
 };
 
 const count = (n: number, unit: string) => `${n} ${n === 1 ? unit : `${unit}s`}`;

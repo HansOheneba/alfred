@@ -64,7 +64,7 @@ function Month({ overview, month }: { overview: Overview; month: string }) {
               category={row.category}
               type={row.type}
               title={rowTitle(row)}
-              subtitle={row.type === 'income' ? 'Money in' : row.category}
+              subtitle={row.type === 'income' ? 'Money in' : row.category || 'No category yet'}
               amount={paymentAmount(row.type, row.minor, row.currency)}
             />
           ))}

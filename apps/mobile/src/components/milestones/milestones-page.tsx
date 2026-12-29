@@ -1,3 +1,4 @@
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -28,7 +29,9 @@ export function MilestonesPage({ open, progress, onToday, onClose, onDismissed, 
             <View style={[styles.glow, { top: insets.top + 136 }]}>
               <GlowRings look="milestones" />
             </View>
-            <Flame width={135} />
+            <View>
+              <Flame width={135} />
+            </View>
             <View accessible accessibilityRole="header" accessibilityLabel={`${figure.number} ${figure.label}`} style={styles.figure}>
               <Text style={[styles.number, { color: palette.heroInk }]}>{figure.number}</Text>
               <Text style={[styles.label, { color: palette.heroInk }]}>{figure.label}</Text>
@@ -48,7 +51,7 @@ export function MilestonesPage({ open, progress, onToday, onClose, onDismissed, 
           </View>
         </ScrollView>
         <View style={[styles.close, { top: insets.top + 4 }]}>
-          <CloseButton onPress={onClose} color={palette.heroInk} />
+          <CloseButton onPress={onClose} color={isLiquidGlassAvailable() ? palette.heroInk : palette.ink} />
         </View>
       </View>
       {children}
