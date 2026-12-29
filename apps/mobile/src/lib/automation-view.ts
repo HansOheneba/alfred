@@ -162,34 +162,25 @@ export function passIn(paste: string | undefined): string | undefined {
 /** The size the places to tap are measured in. */
 export const SCREEN = { width: 721, height: 1568 };
 
-export type Screen = 'new' | 'automation' | 'sender' | 'menu' | 'text' | 'ghs' | 'search' | 'list' | 'action' | 'message' | 'variable' | 'pick' | 'done';
+export type Screen = 'automation' | 'contains' | 'action' | 'done';
 
-/** One picture of Shortcuts on iOS 27, and where to tap on it: x, y, width and height. */
-export type Tap = { screen: Screen; title: string; note?: string; spot?: readonly [number, number, number, number] };
+/** One picture of Shortcuts on iOS 27, and the part to look at: x, y, width and height. */
+export type Tap = { screen: Screen; title: string; note: string; spot: readonly [number, number, number, number] };
 
-const PICK: Tap[] = [
-  { screen: 'message', title: 'Tap Message', spot: [186, 616, 176, 60] },
-  { screen: 'variable', title: 'Tap Select Variable', spot: [38, 872, 250, 72] },
-  { screen: 'pick', title: 'Tap the blue Message', spot: [260, 652, 202, 56] },
-  { screen: 'done', title: 'Yours should look like this', note: 'It saves by itself.' },
-];
+const FINISH: Tap = { screen: 'done', title: 'Put the blue Message in it', note: 'Tap Message, then Select Variable.', spot: [186, 616, 222, 60] };
 
+/** Each picture covers a few taps, and shows how it looks once they are done. */
 export const SETUP_TAPS: readonly Tap[] = [
-  { screen: 'new', title: 'Tap Automation', spot: [43, 904, 254, 84] },
-  { screen: 'automation', title: 'Tap Message', spot: [32, 1276, 657, 117] },
-  { screen: 'sender', title: 'Tap the first Sender', spot: [46, 481, 151, 61] },
-  { screen: 'menu', title: 'Choose Message', spot: [60, 644, 425, 68] },
-  { screen: 'text', title: 'Tap Text', spot: [380, 481, 101, 61] },
-  { screen: 'ghs', title: 'Type GHS, then tap the tick', spot: [539, 1360, 175, 84] },
-  { screen: 'search', title: 'Tap Search', spot: [68, 1336, 585, 87] },
-  { screen: 'list', title: 'Tap Alfred', note: 'Not in the list? Type Alfred.', spot: [32, 716, 657, 108] },
-  { screen: 'action', title: 'Tap Log with Alfred', note: 'If it asks for your contacts, tap Don’t Allow.', spot: [32, 247, 657, 102] },
-  ...PICK,
+  { screen: 'automation', title: 'Tap Automation, then Message', note: 'See your shortcuts? Tap + first.', spot: [32, 1276, 657, 117] },
+  { screen: 'contains', title: 'Set Message contains GHS', note: 'Tap Sender to change it to Message.', spot: [40, 402, 460, 71] },
+  { screen: 'action', title: 'Add Log with Alfred', note: 'Tap Search and type Alfred.', spot: [32, 495, 657, 102] },
+  FINISH,
 ];
 
 /** For when Log with Alfred runs without its text. */
-export const FIX_TAPS: readonly Tap[] = PICK.map((tap) => (tap.screen === 'message' ? { ...tap, title: 'Tap the word after Log' } : tap));
+export const FIX_TAPS: readonly Tap[] = [FINISH];
 
+/** When Shortcuts was closed, iOS sometimes shows the list of shortcuts instead. */
 export const NEW_SHORTCUT = 'shortcuts://create-shortcut';
 export const YOUR_SHORTCUT = 'shortcuts://open-shortcut?name=Log%20with%20Alfred';
 

@@ -153,13 +153,10 @@ describe("the words", () => {
     expect(JSON.stringify([...SETUP_TAPS, ...FIX_TAPS])).not.toContain("Run Immediately");
   });
 
-  it("lights a place to tap on every picture but the finished one", () => {
+  it("ends on the finished shortcut, with every ring inside its picture", () => {
     for (const taps of [SETUP_TAPS, FIX_TAPS]) {
-      expect(taps.filter((tap) => !tap.spot).map((tap) => tap.screen)).toEqual(["done"]);
       expect(taps.at(-1)?.screen).toBe("done");
-      for (const { spot } of taps) {
-        if (!spot) continue;
-        const [x, y, width, height] = spot;
+      for (const { spot: [x, y, width, height] } of taps) {
         expect(x + width).toBeLessThanOrEqual(SCREEN.width);
         expect(y + height).toBeLessThanOrEqual(SCREEN.height);
       }

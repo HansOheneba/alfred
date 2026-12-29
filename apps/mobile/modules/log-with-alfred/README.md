@@ -23,8 +23,8 @@ You need a second phone to send them.
 1. Install the build, open Alfred, sign in and turn on payment texts.
 2. In Shortcuts, search the actions for "Log with Alfred". It should be there.
 3. Make the automation. On iOS 27, follow the pictures in the
-   app. They are `SETUP_TAPS` in `src/lib/automation-view.ts`, with the places to
-   tap measured on an iPhone 18 Pro on iOS 27.3. Allow Running When Locked is
+   app. They are `SETUP_TAPS` in `src/lib/automation-view.ts`, with the ringed
+   parts measured on an iPhone 18 Pro on iOS 27.3. Allow Running When Locked is
    already on. If a screen looks different, retake its picture in light and dark
    (804 px wide, in `assets/images/shortcuts`) and measure its place again.
    Before iOS 27: Automation, +, Message, contains GHS, Run Immediately, New
