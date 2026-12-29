@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,11 +8,11 @@ const DROP = 10;
 /** Page and form sheets leave the status bar showing, as on iPhone. Nothing slides. */
 export default function Modal({ visible = true, transparent, presentationStyle, onRequestClose, onDismiss, onShow, children }) {
   const insets = useSafeAreaInsets();
-  const [wasOpen, setWasOpen] = useState(visible);
+  const wasOpen = useRef(false);
+  const tell = useEffectEvent(() => (visible ? onShow?.() : wasOpen.current && onDismiss?.()));
   useEffect(() => {
-    if (visible) onShow?.();
-    else if (wasOpen) onDismiss?.();
-    setWasOpen(visible);
+    tell();
+    wasOpen.current = visible;
   }, [visible]);
   if (!visible) return null;
   const sheet = !transparent && (presentationStyle === 'pageSheet' || presentationStyle === 'formSheet');

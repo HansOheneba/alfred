@@ -6,13 +6,14 @@ function Box({ title, message, buttons, prompt, close }) {
   const dark = useColorScheme() === 'dark';
   const [typed, setTyped] = useState(prompt?.start ?? '');
   const ink = { color: dark ? '#ffffff' : '#000000' };
+  const stacked = buttons.length > 2 || buttons.some((button) => button.text.length > 13);
   return (
     <View style={styles.cover} role="alertdialog" aria-label={title}>
       <View style={[styles.box, { backgroundColor: dark ? '#2c2c2e' : '#ffffff' }]}>
         <Text style={[styles.title, ink]}>{title}</Text>
         {message ? <Text style={[styles.message, ink]}>{message}</Text> : null}
         {prompt ? <TextInput autoFocus value={typed} onChangeText={setTyped} secureTextEntry={prompt.type === 'secure-text'} style={[styles.input, ink, { backgroundColor: dark ? '#1c1c1e' : '#f2f2f7' }]} /> : null}
-        <View style={[styles.buttons, buttons.length > 2 && styles.column]}>
+        <View style={[styles.buttons, stacked && styles.column]}>
           {buttons.map((button) => (
             <Pressable
               key={button.text}
@@ -21,7 +22,7 @@ function Box({ title, message, buttons, prompt, close }) {
                 close();
                 button.onPress?.(prompt ? typed : undefined);
               }}
-              style={[styles.button, buttons.length < 3 && styles.half, { backgroundColor: dark ? '#48484a' : '#e9e9eb' }]}>
+              style={[styles.button, !stacked && styles.half, { backgroundColor: dark ? '#48484a' : '#e9e9eb' }]}>
               <Text style={[styles.buttonText, ink, button.style === 'destructive' && styles.red]}>{button.text}</Text>
             </Pressable>
           ))}
