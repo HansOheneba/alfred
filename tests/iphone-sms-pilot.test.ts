@@ -201,6 +201,28 @@ describe("Link to my account", () => {
     expect((await linkPing(key)).status).toBe(401);
   });
 
+  const fromApp = (body: object = {}) => makeKey(new Request("https://alfred.test/api/bank/token", { method: "POST", headers: { authorization: "Bearer fictional.app.token", "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+  it("gives the app its own key once, and the key already in Shortcuts keeps working", async () => {
+    await linkPing(key);
+    const refused = await fromApp();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ ok: false, linked: true, text: "Automated logging is already on." });
+    expect(await linked()).toBe(true);
+
+    const given = await (await fromApp({ replace: true })).json();
+    expect(given).toMatchObject({ ok: true, account: shortcutAccount(OWNER) });
+    expect(await linked()).toBe(false);
+    expect((await linkPing(given.token)).status).toBe(200);
+    expect(await linked()).toBe(true);
+    expect((await linkPing(key)).status).toBe(200);
+    expect(await count("ingest_tokens")).toBe(1);
+  });
+
+  it("gives the app a key without asking when nothing is linked yet", async () => {
+    expect((await fromApp()).status).toBe(200);
+  });
+
   it("is not linked without a key", async () => {
     await db.query("delete from ingest_tokens where owner_id = $1", [OWNER]);
     expect(await linked()).toBe(false);

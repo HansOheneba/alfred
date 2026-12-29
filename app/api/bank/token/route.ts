@@ -3,8 +3,10 @@ import { linkPayload, shortcutLinkUrl, stagingPass } from "@/lib/bank/shortcut-l
 import { shortcutAccount } from "@/lib/bank/shortcut-account";
 import { forgetEarlierKeys, replaceIngestKey } from "@/lib/bank/ingest-keys";
 import { newIngestToken } from "@/lib/bank/store";
+import type { SupabaseSettings } from "@/lib/config";
 import { logError } from "@/lib/log";
 import { query } from "@/lib/supabase/connection";
+import { bearerToken } from "@/lib/supabase/session";
 import { offerSetupAgain } from "@/lib/onboarding/chat-setup";
 import { fail, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
@@ -35,16 +37,27 @@ export async function GET(): Promise<Response> {
   }
 }
 
-export async function POST(): Promise<Response> {
+async function appWouldReplaceWorkingKey(request: Request | undefined, settings: SupabaseSettings, ownerId: string): Promise<boolean> {
+  if (!request || bearerToken(request.headers.get("authorization")) === null) return false;
+  const body = (await request.json().catch(() => null)) as { replace?: unknown } | null;
+  if (body?.replace === true) return false;
+  const rows = await query(settings, "select 1 from public.ingest_tokens where owner_id = $1::uuid and last_used_at is not null", [ownerId]);
+  return rows.length > 0;
+}
+
+export async function POST(request?: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
+    if (await appWouldReplaceWorkingKey(request, owner.settings.supabase, owner.profile.profileId)) {
+      return Response.json({ ok: false, linked: true, text: "Automated logging is already on." }, { status: 409, headers: { "Cache-Control": "no-store" } });
+    }
     const { token, hash } = newIngestToken();
     const account = shortcutAccount(owner.profile.profileId);
     await replaceIngestKey(owner.settings.supabase, owner.profile.profileId, hash, account);
     const paste = linkPayload({ key: token, pass: stagingPass(process.env, owner.settings.supabase.projectRef), account });
-    return Response.json({ ok: true, token, paste, link: shortcutLinkUrl() }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, token, account, paste, link: shortcutLinkUrl() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     logError("ingest_token", error);
     return fail("A forwarding key could not be created.", 500);
