@@ -32,7 +32,7 @@ export default function SettingsScreen() {
   const palette = usePalette();
   const user = useAuth().session?.user;
   const { load, settings, saving, refreshing, refresh, problem, clearProblem, save, reread } = useSettings();
-  const logging = useLoggingValue(user?.id ?? '');
+  const logging = useLoggingValue(user?.id ?? '', settings?.currency);
   const phone = usePhoneAlerts(user?.id ?? '');
   const appearance = useAppearanceChoice();
   const start = useStartScreen();

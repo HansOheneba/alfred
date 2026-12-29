@@ -69,5 +69,7 @@ describe("the app's Settings", () => {
   it("says when automated logging needs a hand", () => {
     expect(loggingValue({ kind: "on", payment: null })).toBe("On");
     expect(loggingValue({ kind: "problem", fix: "reconnect" })).toBe("Needs a fix");
+    expect(loggingValue({ kind: "unfit", on: true })).toBe("On");
+    expect(loggingValue({ kind: "unfit", on: false })).toBeNull();
   });
 });

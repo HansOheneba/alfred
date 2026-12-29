@@ -78,14 +78,15 @@ export function useSettings() {
 }
 
 /** null until it's known, and on a server that doesn't have it. */
-export function useLoggingValue(ownerId: string): { value: string | null; reread: () => void } {
+export function useLoggingValue(ownerId: string, currency: string | undefined): { value: string | null; reread: () => void } {
   const [value, setValue] = useState<string | null>(null);
   const reread = useCallback(() => {
+    if (!currency) return;
     void Promise.all([readLogging(), readPhone()]).then(([logging, phone]) => {
-      if (logging.ok) setValue(loggingValue(automationStatus(logging.body, phone, openSetup(ownerId))));
+      if (logging.ok) setValue(loggingValue(automationStatus(logging.body, phone, openSetup(ownerId), currency)));
       else if (logging.missing) setValue(null);
     });
-  }, [ownerId]);
+  }, [ownerId, currency]);
   useEffect(() => reread(), [reread]);
   return { value, reread };
 }

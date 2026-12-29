@@ -70,7 +70,7 @@ function ThisPhone({ phone, state }: { phone: Phone; state: PhoneAlerts }) {
     <View style={[styles.phone, styles.told, styles.middle, { backgroundColor: palette.surface2 }]}>
       <SymbolView name={on ? 'bell' : 'bell.slash'} size={20} tintColor={on ? palette.accent : palette.muted} style={styles.bell} />
       <View style={styles.words}>
-        <Text style={[styles.strong, { color: palette.ink }]}>Notifications on this iPhone</Text>
+        <Text style={[styles.strong, styles.tight, { color: palette.ink }]}>Notifications on this iPhone</Text>
         <Text style={[styles.detail, { color: palette.muted }]}>{on ? 'Check-ins and payments' : 'Check-ins wait in the app'}</Text>
       </View>
       <Switch value={on} disabled={phone.busy} trackColor={{ true: palette.accent }} accessibilityLabel="Notifications on this iPhone" onValueChange={(next) => void phone.change(next).catch(() => undefined)} />
@@ -83,10 +83,11 @@ const styles = StyleSheet.create({
   words: { flex: 1 },
   label: { fontSize: 17, lineHeight: 22 },
   strong: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  tight: { fontSize: 16 },
   detail: { fontSize: 14, lineHeight: 19 },
   gap: { marginTop: 2 },
-  phone: { marginHorizontal: -6, borderRadius: 20, borderCurve: 'continuous', padding: 16 },
-  told: { flexDirection: 'row', gap: 12 },
+  phone: { marginHorizontal: -6, borderRadius: 20, borderCurve: 'continuous', padding: 14 },
+  told: { flexDirection: 'row', gap: 10 },
   middle: { alignItems: 'center' },
   blocked: { gap: 14 },
   bell: { width: 22, height: 22 },
