@@ -1,18 +1,15 @@
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Card, RowLine } from '@/components/money/parts';
 import { CategoryTile } from '@/components/money/payment-row';
-import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
-import { money, usedShare } from '@/lib/money';
+import { money } from '@/lib/money';
 import { budgetLine, type Budget, type Tracked } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
 export function Meter({ fill, over, thick = false }: { fill: number; over: boolean; thick?: boolean }) {
   const palette = usePalette();
   return (
-    <View style={[styles.meter, thick && styles.meterThick, { backgroundColor: palette.surface2 }]}>
+    <View style={[styles.meter, thick && styles.meterThick, { backgroundColor: palette.line }]}>
       <View style={[styles.meterFill, { width: `${Math.round(fill * 100)}%`, backgroundColor: over ? palette.danger : palette.accent }]} />
     </View>
   );
@@ -23,20 +20,22 @@ export function BudgetRow({ budget, currency, onPress }: { budget: Budget; curre
   const line = budgetLine(budget, currency);
   return (
     <Pressable
+      accessible
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${budget.category}${line.over ? ', over budget' : ''}, ${line.state}, ${line.of}`}
+      accessibilityLabel={`${budget.category}, ${line.state}, ${line.of}`}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.budget, pressed && { backgroundColor: palette.surface2 }]}>
-      <View style={styles.budgetTop}>
-        <Text style={[styles.budgetName, { color: palette.ink }]}>{budget.category}</Text>
-        {line.over ? <Text style={[styles.badge, { color: palette.danger, backgroundColor: palette.dangerSoft }]}>Over budget</Text> : null}
-        <Text style={[styles.budgetState, { color: line.over ? palette.danger : palette.muted }]}>{line.state}</Text>
-      </View>
-      <Meter fill={line.fill} over={line.over} />
-      <View style={styles.budgetTop}>
-        <Text style={[styles.budgetOf, { color: palette.muted }]}>{line.of}</Text>
-        <Text style={[styles.budgetOf, { color: palette.muted }]}>{usedShare(budget.spentMinor, budget.budgetMinor)}</Text>
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <CategoryTile look={categoryLook(budget.category)} round />
+      <View style={styles.details}>
+        <View style={styles.top}>
+          <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
+            {budget.category}
+          </Text>
+          <Text style={[styles.state, line.over ? { color: palette.danger, fontWeight: '600' } : { color: palette.ink }]}>{line.state}</Text>
+        </View>
+        <Meter fill={line.fill} over={line.over} />
+        <Text style={[styles.of, { color: palette.muted }]}>{line.of}</Text>
       </View>
     </Pressable>
   );
@@ -45,46 +44,38 @@ export function BudgetRow({ budget, currency, onPress }: { budget: Budget; curre
 export function TrackedRow({ item, currency }: { item: Tracked; currency: string }) {
   const palette = usePalette();
   return (
-    <View style={styles.tracked}>
-      <CategoryTile look={categoryLook(item.category)} size={34} />
-      <View style={styles.what}>
-        <Text style={[styles.budgetName, { color: palette.ink }]}>{item.category}</Text>
-        <Text style={[styles.budgetOf, { color: palette.muted }]}>{money(item.spentMinor, currency)} spent this month</Text>
-      </View>
+    <View accessible style={[styles.row, styles.tracked]}>
+      <CategoryTile look={categoryLook(item.category)} round />
+      <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
+        {item.category}
+      </Text>
+      <Text style={[styles.state, { color: palette.ink }]}>{money(item.spentMinor, currency)} spent</Text>
     </View>
   );
 }
 
-export function BudgetList({ budgets, tracked, currency, onOpen, offer }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void; offer?: (item: Tracked) => ReactNode }) {
+export function BudgetList({ budgets, tracked, currency, onOpen }: { budgets: Budget[]; tracked: Tracked[]; currency: string; onOpen?: (budget: Budget) => void }) {
   return (
-    <Card>
-      {budgets.map((budget, index) => (
-        <View key={budget.budgetId}>
-          {index ? <RowLine inset={Spacing.three} /> : null}
-          <BudgetRow budget={budget} currency={currency} onPress={onOpen ? () => onOpen(budget) : undefined} />
-        </View>
+    <View>
+      {budgets.map((budget) => (
+        <BudgetRow key={budget.budgetId} budget={budget} currency={currency} onPress={onOpen ? () => onOpen(budget) : undefined} />
       ))}
-      {tracked.map((item, index) => (
-        <View key={`tracked-${item.category}`}>
-          {index || budgets.length ? <RowLine inset={Spacing.three} /> : null}
-          <TrackedRow item={item} currency={currency} />
-          {offer?.(item)}
-        </View>
+      {tracked.map((item) => (
+        <TrackedRow key={`tracked-${item.category}`} item={item} currency={currency} />
       ))}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  what: { flex: 1, gap: 2 },
-  budget: { padding: Spacing.three, gap: 8 },
-  budgetTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  budgetName: { flex: 1, fontSize: 16, fontWeight: '500' },
-  badge: { fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  budgetState: { fontSize: 14, fontVariant: ['tabular-nums'] },
-  budgetOf: { flex: 1, fontSize: 13, fontVariant: ['tabular-nums'] },
-  tracked: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: Spacing.three },
-  meter: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  row: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
+  tracked: { alignItems: 'center' },
+  details: { flex: 1, gap: 7 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '500' },
+  state: { fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  of: { fontSize: 14, lineHeight: 19, fontVariant: ['tabular-nums'] },
+  meter: { height: 8, borderRadius: 4, overflow: 'hidden' },
   meterThick: { height: 10, borderRadius: 5 },
   meterFill: { height: '100%', borderRadius: 999 },
 });
