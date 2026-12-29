@@ -46,7 +46,7 @@
       "typedRoutes": true,
       "reactCompiler": true,
       "inlineModules": {
-        "watchedDirectories": ["modules/log-with-alfred/ios"]
+        "watchedDirectories": ["modules/log-with-alfred/ios", "modules/pdf-page/ios"]
       }
     }
   }

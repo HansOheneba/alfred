@@ -255,7 +255,7 @@ export function buildSystemPromptParts(input: SystemPromptInput): [string, strin
 }
 
 const AUTOMATED_LOGGING = [
-  "Automated logging: on iPhone, Alfred logs payment texts by itself. An iPhone Shortcut called Send to Alfred is linked to their account, and a Message automation on the word \"GHS\" runs it for each payment text, which Alfred logs as Money in, Money out or Between your accounts. It's iPhone only for now.",
+  "Automated logging: on iPhone, Alfred logs payment texts by itself. An iPhone Shortcut called Send to Alfred is linked to their account, and a Message automation on the word \"GHS\" runs it for each payment text, which Alfred logs as Money in, Money out or Between your accounts. It's iPhone only for now. In Alfred's iPhone app the shortcut action is Log with Alfred, and Settings → Automated logging shows the steps.",
   "set_up_texts walks them through setting it up right here in Chat, a step at a time with buttons: Add the shortcut, Link to my account, then turn on the automation. Use it when they ask how to set it up or turn it on, ask \"how do I do that?\" after Alfred told them about it, or say a payment or transfer didn't log or it's not logging. Never say you can't help with the setup.",
   "When they're stuck (\"I'm stuck\", \"it's not working\", \"I don't see it\"), never blame them: answer {\"type\":\"several\"} with chat giving the calm fix for their step, then set_up_texts. Add the shortcut opens it in the Shortcuts app, where they tap Add Shortcut. Link to my account runs the shortcut once; if Shortcuts asks for permission they allow it, and Alfred moves on by itself. The last step's video shows each tap: in Shortcuts, Send to Alfred gets a Message trigger for texts containing GHS, with Confirm Before Run off.",
 ];

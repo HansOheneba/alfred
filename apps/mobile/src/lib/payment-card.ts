@@ -138,10 +138,10 @@ export function questionOf(text: string): string | null {
 
 export type CardQuestion = { text: string; choices: ChatChoice[] };
 
-/** Newest first, with the ones skipped on this visit behind the rest. */
-export function inTurn(cards: PaymentCard[], skipped: readonly string[]): PaymentCard[] {
-  return [...cards].reverse().sort((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id));
-}
-
 const NUMBERS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const stackWords = (count: number) => `I logged ${NUMBERS[count - 2] ?? count} payments. What were they for?`;
+
+/** The pile from the top down: cards not swiped yet, then the swiped ones, oldest swipe first. */
+export function pile(ids: readonly string[], turned: readonly string[]): string[] {
+  return [...ids.filter((id) => !turned.includes(id)), ...turned.filter((id) => ids.includes(id))];
+}

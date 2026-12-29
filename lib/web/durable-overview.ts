@@ -26,6 +26,7 @@ own as materialized (select * from listed where direction in ('in','out')), peri
     and (options.value#>>'{query,category}'='all' or r.category=options.value#>>'{query,category}')
     and (jsonb_array_length(options.value#>'{query,categories}')=0 or r.category in (select jsonb_array_elements_text(options.value#>'{query,categories}')))
     and (jsonb_array_length(options.value#>'{query,paid}')=0 or r.payload->>'paymentLabel' in (select jsonb_array_elements_text(options.value#>'{query,paid}')))
+    and (options.value#>>'{query,day}' is null or r.date=options.value#>>'{query,day}')
     and not exists (select 1 from jsonb_to_recordset(coalesce(options.value#>'{query,terms}','[]'::jsonb)) as term(text text,minor bigint)
       where position(term.text in r.payload->>'descriptionSearch')=0 and position(term.text in r.payload->>'categorySearch')=0 and r.amount_minor is distinct from term.minor)
 ), selected as (
@@ -81,7 +82,7 @@ export type DurableOverviewFacts = {
 export function durableOverviewOptions(today: string, query: OverviewTransactionQuery, offset = 0) {
  const periods = (Object.keys(RANGE_LABELS) as RangePreset[]).map(key => ({ key, ...presetRange(key,today) }));
  const pace = weeklyPace([],today,"GHS");
- return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), terms: searchTerms(query.filters.search), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort, categories: query.categories ?? [], paid: query.paid ?? [] }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
+ return { periods, offset, query: { preset: query.preset, search: query.filters.search.trim().toLowerCase(), terms: searchTerms(query.filters.search), category: query.category ?? query.filters.category, type: query.filters.type, sort: query.filters.sort, categories: query.categories ?? [], paid: query.paid ?? [], day: query.day ?? null }, yearRange: overviewYearRange(today), pace: { weekStart: pace.weekStart, lastStart: addDays(pace.weekStart,-7), lastEnd: addDays(today,-7) } };
 }
 export async function readDurableOverview(settings: SupabaseSettings, profile: UserProfile, today: string, query: OverviewTransactionQuery): Promise<DurableBundle<DurableOverviewFacts> | null> {
  return tryReadDurableBundle<DurableOverviewFacts>(settings,profile.profileId,DURABLE_OVERVIEW_SQL,[profile.currency,today,JSON.stringify(durableOverviewOptions(today,query))]);

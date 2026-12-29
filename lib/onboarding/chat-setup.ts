@@ -32,15 +32,22 @@ const SETUP_AGAIN_OFFER = "I can set it up again with you right here whenever yo
 export const SETUP_NEEDS_NEWER_IOS = `Automated logging needs iOS ${OLDEST_IOS} or later. Once your iPhone is updated, ask me again and I’ll set it up with you.`;
 export const SETUP_SWITCHED_OFF = "Automated logging is switched off for now, so there’s nothing to set up yet.";
 
+/** Alfred's iPhone app sets this up on its own page, and can't show the web's step cards. */
+const inTheApp = (userAgent: string | null | undefined) => /^Alfred\//.test(userAgent ?? "");
+export const SETUP_IN_THE_APP = "Open Settings, then Automated logging. It shows each step, and tells you when a payment text comes through.";
+const SETUP_AGAIN_IN_THE_APP = "You can set it up again in Settings, under Automated logging.";
+
 export function setupOffer(userAgent: string | null | undefined, bankTextsOn: boolean): { text: string; setupGuide?: SetupGuide } {
   if (!bankTextsOn) return { text: SETUP_SWITCHED_OFF };
   if (/\biPhone\b/.test(userAgent ?? "") && iosTooOld(userAgent ?? null)) return { text: SETUP_NEEDS_NEWER_IOS };
   if (!showsBalanceTexts(userAgent ?? null, true)) return { text: SETUP_ON_IPHONE_ONLY };
+  if (inTheApp(userAgent)) return { text: SETUP_IN_THE_APP };
   return { text: SETUP_OFFER, setupGuide: { step: "offer" } };
 }
 
-export async function offerSetupAgain(log: MessageLog, ownerId: string, why: keyof typeof SETUP_AGAIN, now: Date): Promise<void> {
-  await log.append({ ownerId, role: "assistant", channel: "web", body: `${SETUP_AGAIN[why]} ${SETUP_AGAIN_OFFER}`, clientId: `setup_offer_${why}_${now.getTime()}`, intent: SETUP_INTENT, setupGuide: { step: "offer" } });
+export async function offerSetupAgain(log: MessageLog, ownerId: string, why: keyof typeof SETUP_AGAIN, now: Date, userAgent?: string | null): Promise<void> {
+  const how = inTheApp(userAgent) ? { body: `${SETUP_AGAIN[why]} ${SETUP_AGAIN_IN_THE_APP}` } : { body: `${SETUP_AGAIN[why]} ${SETUP_AGAIN_OFFER}`, setupGuide: { step: "offer" as const } };
+  await log.append({ ownerId, role: "assistant", channel: "web", clientId: `setup_offer_${why}_${now.getTime()}`, intent: SETUP_INTENT, ...how });
 }
 
 const RECENT = 40;

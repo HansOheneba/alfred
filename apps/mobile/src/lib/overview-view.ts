@@ -190,17 +190,18 @@ export const ACTIVITY_SHOWS: readonly (readonly [ActivityShow, string])[] = [
   ['income', 'Income'],
   ['transfer', 'Between your accounts'],
 ];
-export type ActivityQuery = { show: ActivityShow; search: string; categories?: string[]; paid?: string[] };
+export type ActivityQuery = { show: ActivityShow; search: string; categories?: string[]; paid?: string[]; day?: string };
 
 const query = (params: Record<string, string>) =>
   Object.entries(params).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
 
-export const isPlainQuery = (activity: ActivityQuery) => activity.show === 'all' && !activity.search.trim() && !activity.categories?.length && !activity.paid?.length;
+export const isPlainQuery = (activity: ActivityQuery) => activity.show === 'all' && !activity.search.trim() && !activity.categories?.length && !activity.paid?.length && !activity.day;
 
 export function activityPath(activity: ActivityQuery, cursor: string | null): string {
   const params: Record<string, string> = { range: 'all', tx_q: activity.search.trim(), tx_type: activity.show, tx_category: 'all', tx_sort: 'date-desc' };
   if (activity.categories?.length) params.tx_cats = JSON.stringify(activity.categories);
   if (activity.paid?.length) params.tx_paid = JSON.stringify(activity.paid);
+  if (activity.day) params.tx_day = activity.day;
   if (cursor) params.cursor = cursor;
   return `/api/overview/transactions?${query(params)}`;
 }

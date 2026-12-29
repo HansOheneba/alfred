@@ -23,8 +23,8 @@ export type Announcement = {
 export const ANNOUNCEMENTS: Record<AnnouncementId, Announcement> = {
   "balance-texts": {
     id: "balance-texts",
-    chat: "Something new: I can log your balance texts for you. Set it up once on your iPhone, and each payment text shows up here for you to confirm.",
-    title: "Alfred can log your balance texts now",
+    chat: "Something new: I can log your payment texts for you. Set it up once on your iPhone, and each payment shows up here.",
+    title: "Alfred can log your payment texts now",
     href: "/onboarding/texts",
     inOnboarding: ({ userAgent, bankTextsOn }) => showsBalanceTexts(userAgent, bankTextsOn),
     shows: (audience) => audience.onboarded && showsBalanceTexts(audience.userAgent, audience.bankTextsOn) && !audience.textsConnected,

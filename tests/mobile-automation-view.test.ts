@@ -134,7 +134,7 @@ it("offers logging only for the currencies the text filter reads", () => {
 
 describe("the words", () => {
   it("types the person's own currency", () => {
-    expect(setupCards(26, "NGN")[1]).toMatchObject({ picture: { typed: "NGN" }, title: "Type NGN" });
+    expect(setupCards(26, "NGN")[1]).toMatchObject({ picture: { typed: "NGN" }, title: "Message contains NGN" });
     expect(JSON.stringify([...setupCards(26, "NGN"), ...setupCards(27, "NGN")])).not.toContain("GHS");
     expect(oneUnit("GHS")).toBe("GH₵1");
     expect(oneUnit("NGN")).toBe("NGN 1");

@@ -1,7 +1,9 @@
 import type { SFSymbol } from 'expo-symbols';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSpring, withTiming, ZoomIn, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AlfredRow, Bubble, Words } from '@/components/chat/bubble';
 import { Answers } from '@/components/chat/chips';
@@ -10,15 +12,15 @@ import { SymbolView } from '@/components/symbol';
 import { motionReduced } from '@/lib/accessibility';
 import { categoryLook, type CategoryTone } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';
-import type { MessageView } from '@/lib/message-view';
-import { cardChoices, choiceLook, stackWords, type PaymentCard } from '@/lib/payment-card';
+import type { MessageView, PaymentView } from '@/lib/message-view';
+import { cardChoices, choiceLook, pile, stackWords, type PaymentCard } from '@/lib/payment-card';
 import { usePalette, useTones } from '@/lib/use-palette';
 
-export type PaymentTarget = { mode: 'answer' | 'change'; id: string } | { mode: 'all'; ids: string[]; id: string | null };
+export type PaymentTarget = { mode: 'answer' | 'change'; id: string };
 
 type Look = { tone: CategoryTone; icon: SFSymbol };
 
-export function lookOf(card: PaymentCard): Look {
+function lookOf(card: PaymentCard): Look {
   if (card.kind === 'between') return { tone: 'invest', icon: 'arrow.left.arrow.right' };
   if (card.kind === 'in') return { tone: 'income', icon: 'arrow.down.to.line' };
   return card.category ? (choiceLook(card.category) ?? categoryLook(card.category)) : { tone: 'other', icon: 'creditcard' };
@@ -48,112 +50,240 @@ function useArrival(id: string, justArrived: boolean): boolean {
   return arrives;
 }
 
+/** What each card last showed, so one that leaves the deck as it's answered still plays its change. */
+const looks = new Map<string, string>();
+
 /** Whether this has been anything else since it came on screen. */
-function useChanged(now: string): boolean {
-  const [last, setLast] = useState(now);
+function useChanged(id: string, now: string): boolean {
+  const [last, setLast] = useState(() => looks.get(id) ?? now);
   const [changed, setChanged] = useState(false);
   if (now !== last) {
     setLast(now);
     setChanged(true);
   }
+  useEffect(() => {
+    looks.set(id, now);
+  }, [id, now]);
   return changed;
 }
 
-export function PaymentRow({ view, chat, locked, onOpen }: { view: Extract<MessageView, { kind: 'payment' }>; chat: Chat; locked: boolean; onOpen: (target: PaymentTarget) => void }) {
+type Handlers = { chat: Chat; locked: boolean; onOpen: (target: PaymentTarget) => void };
+
+export function PaymentRow({ view, ...handlers }: { view: Extract<MessageView, { kind: 'payment' }> } & Handlers) {
   const palette = usePalette();
-  const { card, waiting } = view;
-  const arrives = useArrival(card.id, view.justArrived);
-  const count = waiting.length;
+  const count = view.waiting.length;
   return (
     <View style={styles.row}>
-      {count > 1 ? (
-        <AlfredRow>
-          <Bubble said={stackWords(count)}>
-            <Words text={stackWords(count)} />
-          </Bubble>
-        </AlfredRow>
-      ) : null}
-      <Animated.View entering={arrives ? FadeInDown.duration(320).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] }) : undefined}>
-        <PaymentCardView view={view} arrives={arrives} chat={chat} locked={locked} onOpen={onOpen} />
-        {count > 1 ? <Behind inset={16} /> : null}
-        {count > 2 ? <Behind inset={31} /> : null}
-      </Animated.View>
-      {count > 1 ? (
-        <View style={styles.links}>
-          <TextLink title={`See all ${count}`} onPress={() => onOpen({ mode: 'all', ids: waiting.map((item) => item.id), id: null })} />
-          <TextLink title="Skip this one" onPress={() => chat.skip(card.id)} />
-        </View>
-      ) : null}
+      {count ? (
+        <>
+          <AlfredRow>
+            <Bubble said={stackWords(count)}>
+              <Words text={stackWords(count)} />
+            </Bubble>
+          </AlfredRow>
+          <Deck payments={view.waiting} {...handlers} />
+        </>
+      ) : (
+        <PaymentCardView payment={view} {...handlers} />
+      )}
       {view.question ? (
         <View style={styles.question}>
           <Text style={[styles.questionText, { color: palette.muted }]}>{view.question.text}</Text>
-          <Answers choices={view.question.choices} chat={chat} locked={locked} />
+          <Answers choices={view.question.choices} chat={handlers.chat} locked={handlers.locked} />
         </View>
       ) : null}
     </View>
   );
 }
 
-function PaymentCardView({ view: { card, trouble }, arrives, chat, locked, onOpen }: { view: Extract<MessageView, { kind: 'payment' }>; arrives: boolean; chat: Chat; locked: boolean; onOpen: (target: PaymentTarget) => void }) {
+/** How far each card under the top one shows below it. */
+const PEEK = 13;
+const SHOWN_UNDER = 2;
+const FLICK = 600;
+
+/** A pile of cards. Swiping the top one either way puts it at the back. */
+function Deck({ payments, ...handlers }: { payments: PaymentView[] } & Handlers) {
+  const { width } = useWindowDimensions();
+  const [turned, setTurned] = useState<readonly string[]>([]);
+  const pull = useSharedValue(0);
+  const tall = useSharedValue(-1);
+  const heights = useRef(new Map<string, number>());
+  const count = payments.length;
+  const order = pile(payments.map(({ card }) => card.id), turned);
+  const top = order[0];
+  const size = useAnimatedStyle(() => (tall.get() < 0 ? {} : { height: tall.get() }));
+
+  useEffect(() => {
+    const next = heights.current.get(top);
+    if (next !== undefined) tall.set(motionReduced() ? next : withTiming(next, { duration: SETTLE, easing: Easing.out(Easing.cubic) }));
+  }, [top, tall]);
+
+  const measured = (id: string, height: number) => {
+    heights.current.set(id, height);
+    if (id === top) tall.set(height);
+  };
+  const turn = (id: string) => setTurned((ids) => [...ids.filter((other) => other !== id), id]);
+
+  return (
+    <GestureHandlerRootView style={{ paddingBottom: PEEK * Math.min(count - 1, SHOWN_UNDER) }}>
+      <Animated.View style={size}>
+        {payments.map((payment) => {
+          const { id } = payment.card;
+          const index = order.indexOf(id);
+          // The last two may still be on their way to the back.
+          if (index > SHOWN_UNDER && index < count - 2) return null;
+          return (
+            <Piled key={id} index={index} count={count} width={width} pull={pull} onTurn={() => turn(id)} onHeight={(height) => measured(id, height)}>
+              <PaymentCardView payment={payment} place={`${payments.indexOf(payment) + 1} of ${count}`} onNext={() => turn(id)} {...handlers} />
+            </Piled>
+          );
+        })}
+      </Animated.View>
+    </GestureHandlerRootView>
+  );
+}
+
+const SETTLE = 260;
+
+/** One card in the pile, `index` cards from the top. */
+function Piled({ index, count, width, pull, onTurn, onHeight, children }: { index: number; count: number; width: number; /** How far the top card has been pulled away, from 0 to 1. */ pull: SharedValue<number>; onTurn: () => void; onHeight: (height: number) => void; children: ReactNode }) {
+  const palette = usePalette();
+  const [leaving, setLeaving] = useState(false);
+  const x = useSharedValue(0);
+  const depth = useSharedValue(index);
+  const shown = useSharedValue(1);
+
+  useEffect(() => {
+    if (leaving) return;
+    if (Math.abs(x.get()) > width / 2) {
+      // It has flown off. Slip it in at the back.
+      x.set(0);
+      depth.set(index);
+      shown.set(0);
+      shown.set(withTiming(1, { duration: SETTLE }));
+    } else depth.set(motionReduced() ? index : withTiming(index, { duration: SETTLE, easing: Easing.out(Easing.cubic) }));
+  }, [index, leaving, width, x, depth, shown]);
+
+  const leave = () => {
+    setLeaving(true);
+    onTurn();
+  };
+  const land = () => setLeaving(false);
+
+  const pan = usePanGesture({
+    enabled: index === 0 && !leaving,
+    activeOffsetX: [-12, 12],
+    failOffsetY: [-14, 14],
+    onUpdate: ({ translationX }) => {
+      'worklet';
+      x.set(translationX);
+      pull.set(Math.min(Math.abs(translationX) / (width * 0.6), 1));
+    },
+    onDeactivate: ({ translationX, velocityX, canceled }) => {
+      'worklet';
+      pull.set(withTiming(0, { duration: SETTLE, easing: Easing.out(Easing.cubic) }));
+      const flicked = Math.abs(velocityX) > FLICK && velocityX * translationX > 0;
+      if (canceled || (!flicked && Math.abs(translationX) < width * 0.28)) {
+        x.set(withSpring(0, { damping: 26, stiffness: 240 }));
+        return;
+      }
+      scheduleOnRN(leave);
+      x.set(
+        withTiming(Math.sign(translationX) * width * 1.15, { duration: 220, easing: Easing.out(Easing.quad) }, () => {
+          scheduleOnRN(land);
+        }),
+      );
+    },
+  });
+
+  const placed = useAnimatedStyle(() => {
+    const from = x.get() === 0 ? Math.max(depth.get() - pull.get(), 0) : depth.get();
+    const under = Math.min(from, SHOWN_UNDER);
+    return {
+      opacity: shown.get() * Math.max(0, Math.min(1, SHOWN_UNDER + 1 - from)),
+      transform: [{ translateX: x.get() }, { translateY: under * PEEK }, { rotate: `${(x.get() / width) * 7}deg` }, { scale: 1 - under * 0.05 }],
+    };
+  });
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        accessibilityElementsHidden={index !== 0}
+        importantForAccessibility={index === 0 ? 'auto' : 'no-hide-descendants'}
+        pointerEvents={index === 0 ? 'auto' : 'none'}
+        style={[styles.piled, { zIndex: leaving ? count + 1 : count - index }, leaving ? [styles.off, styles.lifted] : index === 0 ? styles.lifted : [styles.under, { backgroundColor: palette.surface, borderColor: palette.lineStrong }], placed]}>
+        <View onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}>{children}</View>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+
+function PaymentCardView({ payment: { card, trouble, justArrived, day }, place, onNext, chat, locked, onOpen }: { payment: PaymentView; /** Where it is in the pile. */ place?: string; onNext?: () => void } & Handlers) {
   const palette = usePalette();
   const removed = card.status === 'removed';
   const ink = removed ? palette.muted : palette.ink;
   const changes = card.canChange && !card.asks;
-  const pops = useChanged(`${card.kind}:${card.category}`) && !motionReduced();
+  const arrives = useArrival(card.id, justArrived);
+  const detail = day ? `${day} · ${card.detail}` : card.detail;
+  const pops = useChanged(card.id, `${card.kind}:${card.category}`) && !motionReduced();
   return (
-    <Card>
-      <Pressable
-        accessible
-        accessibilityRole={changes ? 'button' : undefined}
-        accessibilityLabel={[card.name, card.amount, STATUS[card.status], card.detail].join(', ')}
-        accessibilityHint={changes ? 'Changes what it was for' : undefined}
-        disabled={!changes || locked}
-        onPress={() => onOpen({ mode: 'change', id: card.id })}
-        style={({ pressed }) => [styles.payment, pressed && { backgroundColor: palette.surface2 }]}>
-        <View style={styles.category}>
-          <Animated.View key={`${card.kind}:${card.category}`} entering={pops ? ZoomIn.springify().damping(14).stiffness(220) : undefined}>
-            <Disc look={lookOf(card)} size={44} faded={removed} />
-          </Animated.View>
-          {card.status === 'logged' ? (
-            <Animated.View
-              key={`tick:${card.category}`}
-              entering={pops || arrives ? ZoomIn.springify().damping(12).stiffness(240).delay(pops ? 90 : 240) : undefined}
-              style={[styles.tick, { backgroundColor: palette.income, borderColor: palette.surface }]}>
-              <SymbolView name="checkmark" size={8} weight="bold" tintColor={palette.surface} />
+    <Animated.View entering={arrives ? FadeInDown.duration(320).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] }) : undefined}>
+      <Card>
+        <Pressable
+          accessible
+          accessibilityRole={changes ? 'button' : undefined}
+          accessibilityLabel={[card.name, card.amount, STATUS[card.status], detail, place].filter(Boolean).join(', ')}
+          accessibilityHint={changes ? 'Changes what it was for' : undefined}
+          accessibilityActions={onNext ? [{ name: 'next', label: 'Next payment' }] : undefined}
+          onAccessibilityAction={onNext}
+          disabled={!changes || locked}
+          onPress={() => onOpen({ mode: 'change', id: card.id })}
+          style={({ pressed }) => [styles.payment, pressed && { backgroundColor: palette.surface2 }]}>
+          <View style={styles.category}>
+            <Animated.View key={`${card.kind}:${card.category}`} entering={pops ? ZoomIn.springify().damping(14).stiffness(220) : undefined}>
+              <Disc look={lookOf(card)} size={44} faded={removed} />
             </Animated.View>
+            {card.status === 'logged' ? (
+              <Animated.View
+                key={`tick:${card.category}`}
+                entering={pops || arrives ? ZoomIn.springify().damping(12).stiffness(240).delay(pops ? 90 : 240) : undefined}
+                style={[styles.tick, { backgroundColor: palette.income, borderColor: palette.surface }]}>
+                <SymbolView name="checkmark" size={8} weight="bold" tintColor={palette.surface} />
+              </Animated.View>
+            ) : null}
+          </View>
+          <View style={styles.lines}>
+            <View style={styles.line}>
+              <Text numberOfLines={card.kind === 'between' ? 2 : 1} style={[styles.name, styles.stretch, { color: ink }]}>
+                {card.name}
+              </Text>
+              <Text style={[styles.name, styles.figure, { color: removed ? palette.muted : card.kind === 'in' ? palette.income : palette.ink }, removed && styles.struck]}>{card.amount}</Text>
+            </View>
+            <View style={styles.line}>
+              <Animated.Text key={detail} numberOfLines={1} entering={pops ? FadeIn.duration(220) : undefined} style={[styles.small, styles.stretch, { color: palette.muted }]}>
+                {detail}
+              </Animated.Text>
+              <Text style={[styles.small, styles.medium, { color: card.status === 'logged' ? palette.income : palette.muted }]}>{STATUS[card.status]}</Text>
+            </View>
+          </View>
+        </Pressable>
+        <Fold color={palette.surface2}>
+          {card.asks ? <Ask card={card} chat={chat} locked={locked} onMore={() => onOpen({ mode: 'answer', id: card.id })} /> : null}
+          {card.fee ? (
+            <Note words="Fee, counted as spending">
+              <Text style={[styles.small, styles.medium, styles.figure, { color: palette.ink }]}>{card.fee}</Text>
+            </Note>
           ) : null}
-        </View>
-        <View style={styles.lines}>
-          <View style={styles.line}>
-            <Text numberOfLines={card.kind === 'between' ? 2 : 1} style={[styles.name, styles.stretch, { color: ink }]}>
-              {card.name}
+          {removed ? <Note words="Not in your totals">{card.canPutBack ? <PutBack disabled={locked} onPress={() => chat.putBack(card.id)} /> : null}</Note> : null}
+          {card.always ? <AlwaysRow small always={card.always} disabled={locked} onChange={(on) => void chat.setAlways(card.id, on)} /> : null}
+          {trouble ? (
+            <Text accessibilityRole="alert" style={[styles.small, styles.medium, styles.trouble, { color: palette.danger }]}>
+              {trouble}
             </Text>
-            <Text style={[styles.name, styles.figure, { color: removed ? palette.muted : card.kind === 'in' ? palette.income : palette.ink }, removed && styles.struck]}>{card.amount}</Text>
-          </View>
-          <View style={styles.line}>
-            <Animated.Text key={card.detail} numberOfLines={1} entering={pops ? FadeIn.duration(220) : undefined} style={[styles.small, styles.stretch, { color: palette.muted }]}>
-              {card.detail}
-            </Animated.Text>
-            <Text style={[styles.small, styles.medium, { color: card.status === 'logged' ? palette.income : palette.muted }]}>{STATUS[card.status]}</Text>
-          </View>
-        </View>
-      </Pressable>
-      <Fold color={palette.surface2}>
-        {card.asks ? <Ask card={card} chat={chat} locked={locked} onMore={() => onOpen({ mode: 'answer', id: card.id })} /> : null}
-        {card.fee ? (
-          <Note words="Fee, counted as spending">
-            <Text style={[styles.small, styles.medium, styles.figure, { color: palette.ink }]}>{card.fee}</Text>
-          </Note>
-        ) : null}
-        {removed ? <Note words="Not in your totals">{card.canPutBack ? <PutBack disabled={locked} onPress={() => chat.putBack(card.id)} /> : null}</Note> : null}
-        {card.always ? <AlwaysRow small always={card.always} disabled={locked} onChange={(on) => void chat.setAlways(card.id, on)} /> : null}
-        {trouble ? (
-          <Text accessibilityRole="alert" style={[styles.small, styles.medium, styles.trouble, { color: palette.danger }]}>
-            {trouble}
-          </Text>
-        ) : null}
-      </Fold>
-    </Card>
+          ) : null}
+        </Fold>
+      </Card>
+    </Animated.View>
   );
 }
 
@@ -256,22 +386,12 @@ function Fold({ color, children }: { color: string; children: ReactNode }) {
   );
 }
 
-function Behind({ inset }: { inset: number }) {
-  const palette = usePalette();
-  return <View style={[styles.behind, { marginHorizontal: inset, backgroundColor: palette.surface, borderColor: palette.line }]} />;
-}
-
-function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
-  const palette = usePalette();
-  return (
-    <Pressable accessibilityRole="button" hitSlop={12} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-      <Text style={[styles.link, styles.stackLink, { color: palette.accent }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { gap: 14 },
+  piled: { transformOrigin: 'bottom' },
+  off: { position: 'absolute', top: 0, left: 0, right: 0 },
+  lifted: { borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)' },
+  under: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
   disc: { alignItems: 'center', justifyContent: 'center' },
   payment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingLeft: 14, paddingRight: 16 },
   category: { width: 44, height: 44 },
@@ -297,10 +417,7 @@ const styles = StyleSheet.create({
   smallSwitch: { width: 40, height: 24, alignItems: 'center', justifyContent: 'center' },
   shrunk: { transform: [{ scale: 0.78 }] },
   trouble: { paddingHorizontal: 14, paddingVertical: 12 },
-  behind: { height: 9, borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  links: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   link: { fontWeight: '600' },
-  stackLink: { fontSize: 15, lineHeight: 20 },
   question: { gap: 10 },
   questionText: { fontSize: 15, lineHeight: 21 },
 });

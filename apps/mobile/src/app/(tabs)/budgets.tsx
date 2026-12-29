@@ -11,12 +11,14 @@ import { useMonthSwipe } from '@/components/budgets/use-month-swipe';
 import { Button } from '@/components/button';
 import { BudgetList } from '@/components/money/budget-rows';
 import { Problem } from '@/components/money/form';
-import { MonthSwitcher, SectionHead } from '@/components/money/parts';
+import { SectionHead } from '@/components/money/parts';
+import { PeriodSwitcher } from '@/components/money/period-switcher';
 import { MoneyScroll } from '@/components/money/screen';
 import { useSheet, type SheetHandle } from '@/components/money/sheet';
 import { usePageSpace } from '@/components/page';
 import { RoundButton } from '@/components/round-button';
 import { daysText, inOrder, leftToCopy, noBudgets, notCopied, splitTracked } from '@/lib/budgets-view';
+import { monthPeriod } from '@/lib/calendar-view';
 import { useOverview } from '@/lib/overview';
 import { firstBudgetMonth, monthBudgets, shiftMonth, watching, type Overview } from '@/lib/overview-view';
 
@@ -34,12 +36,7 @@ export default function BudgetsScreen() {
       refresh={refresh}
       right={(overview) => (
         <View style={styles.controls}>
-          <MonthSwitcher
-            month={monthOf(overview)}
-            first={firstBudgetMonth(overview)}
-            last={overview.today.slice(0, 7)}
-            onChange={(by) => setMonth(shiftMonth(monthOf(overview), by))}
-          />
+          <PeriodSwitcher period={monthPeriod(monthOf(overview))} first={firstBudgetMonth(overview)} today={overview.today} onChange={({ month }) => setMonth(month)} />
           <RoundButton icon="plus" label="Add a budget" shape="square" onPress={() => sheet.show({ budget: null, form: newForm() })} />
         </View>
       )}>

@@ -64,7 +64,7 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
     const connected = own && logging.ok ? await connect() : null;
     setStarting(false);
     if (own && logging.ok && connected?.ok) {
-      const link = howToSetUp(own).kind === 'link';
+      const link = howToSetUp().kind === 'link';
       send({ type: 'begun', currency: own, path: link ? 'one_tap' : 'steps', before: logging.body.lastPayment?.loggedAt ?? null });
       return;
     }
@@ -113,7 +113,7 @@ function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; aga
         </Stage>
       );
     case 'one_tap': {
-      const route = howToSetUp(shown);
+      const route = howToSetUp();
       return (
         <Stage
           onClose={onClose}
@@ -177,7 +177,7 @@ function Intro({ currency }: { currency: string }) {
   const palette = usePalette();
   return (
     <>
-      <StageTitle title="Want Alfred to log your balance texts for you?" />
+      <StageTitle title="Want Alfred to log your payment texts for you?" />
       <View style={[styles.example, { backgroundImage: `linear-gradient(165deg, ${palette.heroTop} 8.5%, ${palette.heroBottom} 70.8%)` }]}>
         <View accessible style={[styles.bubble, { backgroundColor: `${palette.heroInk}29` }]}>
           <Text style={[styles.sender, { color: palette.heroMuted }]}>MoMo</Text>

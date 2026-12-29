@@ -23,14 +23,9 @@ describe("payment texts on the phone", () => {
   });
 
   it("offers the shared link only on iOS 27 or later, and only a real one", () => {
-    expect(setupRoute({ iosVersion: 27, link, currency: "GHS" })).toEqual({ kind: "link", url: link });
+    expect(setupRoute({ iosVersion: 27, link })).toEqual({ kind: "link", url: link });
     for (const [iosVersion, given] of [[26, link], [27, undefined], [27, ""], [28, "https://example.test/shortcut"]] as const) {
-      const route = setupRoute({ iosVersion, link: given, currency: "GHS" });
-      expect(route.kind).toBe("steps");
-      if (route.kind === "steps") {
-        expect(route.steps).toHaveLength(iosVersion === 26 ? 3 : 2);
-        expect(route.steps.join(" ")).toContain("GHS");
-      }
+      expect(setupRoute({ iosVersion, link: given })).toEqual({ kind: "steps" });
     }
   });
 });

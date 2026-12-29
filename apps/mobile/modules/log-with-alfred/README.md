@@ -22,9 +22,11 @@ You need a second phone to send them.
 
 1. Install the build, open Alfred, sign in and turn on payment texts.
 2. In Shortcuts, search the actions for "Log with Alfred". It should be there.
-3. Make the automation. On iOS 27: new shortcut, Automation, Message, change
-   Sender to Message, type GHS, add Log with Alfred, tap its Message, Select
-   Variable, then the blue Message. Allow Running When Locked is already on.
+3. Make the automation. On iOS 27: in a new shortcut tap +, then
+   Automation, and choose Message. Tap Sender and choose Message, then type GHS.
+   Add Log with Alfred, tap Message, choose Select Variable, then Message. Allow
+   Running When Locked is already on. The app's steps say the same, in
+   `setupCards` in `src/lib/automation-view.ts`.
    Before iOS 27: Automation, +, Message, contains GHS, Run Immediately, New
    Blank Automation, add Log with Alfred.
 4. Before iOS 27, look at the action. Its Message should already say Shortcut

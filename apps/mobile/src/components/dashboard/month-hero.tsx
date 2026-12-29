@@ -4,14 +4,16 @@ import { DayBars } from '@/components/money/charts';
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
+import { dayFigures } from '@/lib/calendar-view';
 import { monthMarks } from '@/lib/chart-shape';
 import { figure, money, SHORT_MONTHS } from '@/lib/money';
 import { monthTotals, type Overview } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
-export function MonthHero({ overview, month }: { overview: Overview; month: string }) {
+/** With a `day`, that day's money on its month's chart. */
+export function MonthHero({ overview, month, day = null }: { overview: Overview; month: string; day?: string | null }) {
   const palette = usePalette();
-  const totals = monthTotals(overview, month);
+  const totals = day ? dayFigures(overview.dayTotals, day) : monthTotals(overview, month);
   const chart = monthMarks(month, overview.dayTotals);
   const short = SHORT_MONTHS[Number(month.slice(5, 7)) - 1];
   return (
@@ -22,7 +24,7 @@ export function MonthHero({ overview, month }: { overview: Overview; month: stri
         <Side label="Went out" minor={totals.spent} currency={overview.currency} />
       </View>
       <View style={styles.chart}>
-        <DayBars chart={chart} />
+        <DayBars chart={chart} only={day ? Number(day.slice(8, 10)) : null} />
       </View>
       <View style={styles.axis}>
         <Text style={[styles.axisText, { color: palette.muted }]}>1 {short}</Text>

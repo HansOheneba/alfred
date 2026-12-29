@@ -64,14 +64,14 @@ export async function POST(request?: Request): Promise<Response> {
   }
 }
 
-export async function DELETE(): Promise<Response> {
+export async function DELETE(request?: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {
     const removed = await query(owner.settings.supabase, "delete from public.ingest_tokens where owner_id = $1::uuid returning owner_id", [owner.profile.profileId]);
     await forgetEarlierKeys(owner.settings.supabase, owner.profile.profileId);
-    if (removed.length) await offerSetupAgain(createSupabaseMessageLog(owner.settings.supabase), owner.profile.profileId, "off", new Date()).catch((error) => logError("setup_offer_after_turn_off", error));
+    if (removed.length) await offerSetupAgain(createSupabaseMessageLog(owner.settings.supabase), owner.profile.profileId, "off", new Date(), request?.headers.get("user-agent")).catch((error) => logError("setup_offer_after_turn_off", error));
     return Response.json({ ok: true });
   } catch (error) {
     logError("ingest_token_delete", error);

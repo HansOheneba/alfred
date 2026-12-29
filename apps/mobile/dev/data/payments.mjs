@@ -109,11 +109,13 @@ export function page(rows, params = new URLSearchParams()) {
   const search = (params.get('tx_q') ?? '').toLowerCase();
   const categories = list(params, 'tx_cats');
   const paid = list(params, 'tx_paid');
+  const day = params.get('tx_day');
   const from = Number(params.get('cursor') ?? 0);
   const found = rows.filter(
     (item) =>
       (params.has('removed') || !item.removed) &&
       SHOWS[params.get('tx_type') ?? 'all'](item) &&
+      (!day || item.date === day) &&
       (!categories.length || categories.includes(item.category)) &&
       (!paid.length || paid.includes(item.paymentMethod || 'Manual / cash')) &&
       `${item.description} ${item.category} ${item.amount}`.toLowerCase().includes(search),

@@ -5,7 +5,7 @@ import { WeekDays } from '@/components/art/week-days';
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
-import { openDay, streakWords, type Milestones } from '@/lib/milestones-view';
+import { openDay, streakWords, todayIndex, type Milestones } from '@/lib/milestones-view';
 import { usePalette } from '@/lib/use-palette';
 
 export function StreakCard({ progress, onOpen, onToday }: { progress: Milestones; onOpen: () => void; onToday: () => void }) {
@@ -22,7 +22,7 @@ export function StreakCard({ progress, onOpen, onToday }: { progress: Milestones
         <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={palette.muted} />
       </Pressable>
       <Pressable accessible={false} onPress={onOpen}>
-        <WeekDays days={progress.week} today={openDay(progress)} onToday={onToday} />
+        <WeekDays days={progress.week} now={todayIndex(progress)} open={openDay(progress) !== null} onToday={onToday} />
       </Pressable>
     </Card>
   );

@@ -10,7 +10,7 @@ import { GlowRings } from '@/components/art/glow-rings';
 import { Medal } from '@/components/art/medal';
 import { WeekDays } from '@/components/art/week-days';
 import { CloseButton } from '@/components/round-button';
-import { badgeName, badgeState, daysWords, nextBadgeWords, openDay, streakFigure, type Badge, type Milestones } from '@/lib/milestones-view';
+import { badgeName, badgeState, daysWords, nextBadgeWords, openDay, streakFigure, todayIndex, type Badge, type Milestones } from '@/lib/milestones-view';
 import { usePalette } from '@/lib/use-palette';
 
 type Props = { open: boolean; progress: Milestones; onToday: () => void; onClose: () => void; onDismissed: () => void; children?: ReactNode };
@@ -39,7 +39,7 @@ export function MilestonesPage({ open, progress, onToday, onClose, onDismissed, 
           </View>
           <View style={[styles.sheet, { backgroundColor: palette.bg, paddingBottom: Math.max(insets.bottom, 34) }]}>
             <Section title="This week" note={daysWords(progress)}>
-              <WeekDays days={progress.week} today={openDay(progress)} onToday={onToday} />
+              <WeekDays days={progress.week} now={todayIndex(progress)} open={openDay(progress) !== null} onToday={onToday} />
             </Section>
             <Section title="Badges" note={nextBadgeWords(progress.badges)}>
               <View style={styles.badges}>

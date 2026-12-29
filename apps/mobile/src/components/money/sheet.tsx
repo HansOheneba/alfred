@@ -64,12 +64,14 @@ export function Sheet({ open, title, onClose, onDismissed, leading, trailing, fo
 }
 
 /** A short panel floating at the bottom of the screen. */
-export function BottomSheet({ open, title, onClose, onDismissed, trailing, children }: {
+export function BottomSheet({ open, title, onClose, onDismissed, trailing, right, children }: {
   open: boolean;
   title: string;
   onClose: () => void;
   onDismissed?: () => void;
   trailing?: SheetAction | null;
+  /** Takes the place of `trailing`. */
+  right?: ReactNode;
   children: ReactNode;
 }) {
   const palette = usePalette();
@@ -83,7 +85,7 @@ export function BottomSheet({ open, title, onClose, onDismissed, trailing, child
             <Text accessibilityRole="header" style={[styles.panelTitle, { color: palette.ink }]}>
               {title}
             </Text>
-            {action ? <TextAction action={action} /> : null}
+            {right ?? (action ? <TextAction action={action} /> : null)}
           </View>
           {children}
         </Animated.View>

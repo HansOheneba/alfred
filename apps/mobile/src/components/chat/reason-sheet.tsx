@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { AlwaysRow, Disc, lookOf, type PaymentTarget } from '@/components/chat/payment-card';
+import { AlwaysRow, Disc, type PaymentTarget } from '@/components/chat/payment-card';
 import { BottomSheet, type SheetHandle } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
 import type { Chat, ChatState } from '@/lib/chat-store';
 import { BETWEEN_ACCOUNTS, choiceLook, currentChoice, paymentCard, reasonChoices, type PaymentCard } from '@/lib/payment-card';
 import { usePalette } from '@/lib/use-palette';
 
-/** Every answer to "What was it for?", for one payment or for each one waiting. */
+/** Every answer to "What was it for?" */
 export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<PaymentTarget>; chat: Chat; state: ChatState }) {
   const palette = usePalette();
   const [removing, setRemoving] = useState<'ask' | 'busy' | 'failed' | null>(null);
@@ -18,9 +18,8 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
     const message = state.messages.find((item) => item.id === id);
     return message ? paymentCard(message, state.filing[id]?.choice) : null;
   };
-  const card = target?.id ? cardOf(target.id) : null;
+  const card = target ? cardOf(target.id) : null;
   const trouble = card && state.trouble[card.id]?.text;
-  const waiting = target?.mode === 'all' ? target.ids.flatMap((id) => cardOf(id) ?? []).filter((item) => item.asks) : [];
 
   const { close } = sheet;
   // What's shown stays put while the sheet fades away.
@@ -28,12 +27,10 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
     setRemoving(null);
     sheet.dismissed();
   };
-  const back = () => (target?.mode === 'all' ? sheet.update({ ...target, id: null }) : close());
   const pick = (choice: string) => {
     if (!card || !target) return;
     void chat.file(card.id, choice);
-    if (target.mode === 'answer' || (target.mode === 'all' && waiting.every((item) => item.id === card.id))) close();
-    else if (target.mode === 'all') back();
+    if (target.mode === 'answer') close();
   };
   const remove = async () => {
     if (!card) return;
@@ -52,10 +49,10 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
   return (
     <BottomSheet
       open={sheet.open}
-      title={card ? 'What was it for?' : 'What were these for?'}
+      title="What was it for?"
       onClose={close}
       onDismissed={dismissed}
-      trailing={card && target?.mode !== 'change' ? { title: 'Cancel', onPress: back } : undefined}>
+      trailing={target?.mode === 'answer' ? { title: 'Cancel', onPress: close } : undefined}>
       {card ? (
         <>
           <About words={card.about} />
@@ -73,9 +70,7 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
             </View>
           ) : null}
         </>
-      ) : (
-        <Waiting cards={waiting} onOpen={(id) => target?.mode === 'all' && sheet.update({ ...target, id })} />
-      )}
+      ) : null}
     </BottomSheet>
   );
 }
@@ -109,35 +104,6 @@ function Choices({ card, onPick }: { card: PaymentCard; onPick: (choice: string)
         );
       })}
     </View>
-  );
-}
-
-function Waiting({ cards, onOpen }: { cards: PaymentCard[]; onOpen: (id: string) => void }) {
-  const palette = usePalette();
-  const { height } = useWindowDimensions();
-  return (
-    <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, maxHeight: height * 0.6 }}>
-      {cards.map((card, index) => (
-        <Pressable
-          key={card.id}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.name}, ${card.amount}, ${card.detail}`}
-          onPress={() => onOpen(card.id)}
-          style={({ pressed }) => [styles.waiting, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.sheetLine }, pressed && { opacity: 0.6 }]}>
-          <Disc look={lookOf(card)} size={40} />
-          <View style={styles.what}>
-            <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
-              {card.name}
-            </Text>
-            <Text numberOfLines={1} style={[styles.detail, { color: palette.muted }]}>
-              {card.detail}
-            </Text>
-          </View>
-          <Text style={[styles.amount, { color: card.kind === 'in' ? palette.income : palette.ink }]}>{card.amount}</Text>
-          <SymbolView name="chevron.right" size={12} weight="medium" tintColor={palette.muted} />
-        </Pressable>
-      ))}
-    </ScrollView>
   );
 }
 
@@ -177,11 +143,7 @@ const styles = StyleSheet.create({
   wide: { flexBasis: '100%' },
   choiceName: { flex: 1, fontSize: 16, lineHeight: 22 },
   chosen: { fontWeight: '600' },
-  waiting: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  what: { flex: 1 },
   name: { fontSize: 17, lineHeight: 22 },
-  detail: { fontSize: 14, lineHeight: 19 },
-  amount: { fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] },
   end: { gap: 14, paddingTop: 6 },
   line: { height: StyleSheet.hairlineWidth },
   remove: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: 16 },

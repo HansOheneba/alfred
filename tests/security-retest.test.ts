@@ -166,7 +166,7 @@ describe("asking for a sign-in code", () => {
   const ask = (email: string, ip = "2001:db8:aa:bb::7") =>
     requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode: "sign-in" }) }));
   const accounts = (known: boolean) =>
-    mocks.query.mockImplementation(async (_s: unknown, sql: string) => (/auth\.users/.test(sql) && known ? [{ "?column?": 1 }] : []));
+    mocks.query.mockImplementation(async (_s: unknown, sql: string) => (/auth\.users/.test(sql) && known ? [{ confirmed: true }] : []));
 
   it("answers before anything about the email is looked up, the same for members and strangers", async () => {
     let release = () => {};
@@ -237,7 +237,7 @@ describe("someone filling the hourly cap", () => {
   it("can't stop a member on their own network getting a code", async () => {
     const used = new Map<string, number>();
     mocks.allow.mockImplementation(async (key: string, limit: number) => { const hits = (used.get(key) ?? 0) + 1; used.set(key, hits); return hits <= limit; });
-    mocks.query.mockResolvedValue([{ "?column?": 1 }]);
+    mocks.query.mockResolvedValue([{ confirmed: true }]);
     const ask = (email: string, ip: string) =>
       requestCode(new Request("https://app.example/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, mode: "sign-in" }) }));
     used.set("otp-all", 200);

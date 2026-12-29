@@ -66,7 +66,7 @@ describe("asking for a sign-in code", () => {
     return response;
   };
   const accounts = (known: boolean, invited: boolean) =>
-    mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/auth\.users/.test(sql) ? (known ? [{ "?column?": 1 }] : []) : /invited_at is not null/.test(sql) ? (invited ? [{ "?column?": 1 }] : []) : []));
+    mocks.query.mockImplementation(async (_settings: unknown, sql: string) => (/auth\.users/.test(sql) ? (known ? [{ confirmed: true }] : []) : /invited_at is not null/.test(sql) ? (invited ? [{ "?column?": 1 }] : []) : []));
 
   it("for an email with no account and no invite, sends nothing and answers like a sent code", async () => {
     accounts(false, false);

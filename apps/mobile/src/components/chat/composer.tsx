@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput } from 'react-native';
 
-import { PhotoButton } from '@/components/chat/photo-button';
+import { AttachButton } from '@/components/chat/attach-button';
 import { Glass } from '@/components/glass';
 import { SymbolView } from '@/components/symbol';
 import { usePalette } from '@/lib/use-palette';
@@ -52,7 +52,7 @@ export function Composer({ draft, locked, onSend, onPhoto }: Props) {
   };
   return (
     <Glass style={styles.box}>
-      <PhotoButton locked={locked} onPhoto={onPhoto} />
+      <AttachButton locked={locked} onPhoto={onPhoto} />
       <TextInput
         ref={box}
         style={[styles.input, { color: palette.ink }]}

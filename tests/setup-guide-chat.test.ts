@@ -19,7 +19,7 @@ import type { ActionContext } from "@/lib/finance/action-router";
 import { MemoryFinanceStore } from "@/lib/finance/memory-store";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
 import { MemoryLearningLog } from "@/lib/learning/log";
-import { SETUP_NEEDS_NEWER_IOS, SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
+import { SETUP_IN_THE_APP, SETUP_NEEDS_NEWER_IOS, SETUP_OFFER, SETUP_ON_IPHONE_ONLY, SETUP_QUIET, SETUP_SWITCHED_OFF, SETUP_WORKING, confirmSetupWorking, nudgeSetupIfQuiet, type SetupStep } from "@/lib/onboarding/chat-setup";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { ALFRED_SUPABASE_HOST, ALFRED_SUPABASE_PROJECT_REF, ALFRED_SUPABASE_USER } from "@/lib/config";
 import { handleProfileTurn, type StudioDeps } from "@/lib/studio/handle";
@@ -324,6 +324,12 @@ describe("asking Alfred how to set it up", () => {
     expect(reply).toMatchObject({ kind: "text", text: SETUP_OFFER, setupGuide: { step: "offer" }, intent: "set_up_texts" });
     expect(interpret).toHaveBeenCalledTimes(1);
     expect(voice).not.toHaveBeenCalled();
+  });
+
+  it("points Alfred's iPhone app to its own setup page, with no card", async () => {
+    const app = await turn(() => IPHONE_BANK, "Alfred/1.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X)").said("how do I set up automated logging?");
+    expect(app).toMatchObject({ kind: "text", text: SETUP_IN_THE_APP });
+    expect(app).not.toHaveProperty("setupGuide");
   });
 
   it("says plainly it's iPhone only for now elsewhere, with no card", async () => {

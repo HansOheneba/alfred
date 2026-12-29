@@ -141,6 +141,16 @@ describe("Overview full-history summaries and bounded transaction pages", () => 
     for (const search of ["tx_cats=not-json", `tx_cats=${encodeURIComponent(JSON.stringify(["x".repeat(41)]))}`, `tx_paid=${encodeURIComponent(JSON.stringify(Array(21).fill("a")))}`]) expect(() => parseOverviewTransactionQuery(new URLSearchParams(search))).toThrow();
   });
 
+  it("narrows to one day for the calendar", () => {
+    const { rows, accounting, ledger } = fixture();
+    const day = rows[0].date, parsed = parseOverviewTransactionQuery(new URLSearchParams({ range: "all", tx_day: day }));
+    const page = overviewTransactionPage(profile, accounting, rows, ledger.today, parsed);
+    expect(page.total).toBe(rows.filter(row => row.date === day && row.currency === "GHS").length);
+    expect(page.rows.every(row => row.date === day)).toBe(true);
+    expect(overviewTransactionQueryKey(parsed)).not.toBe(overviewTransactionQueryKey({ ...parsed, day: undefined }));
+    for (const bad of ["2026-13-01", "yesterday", ""]) expect(() => parseOverviewTransactionQuery(new URLSearchParams({ tx_day: bad }))).toThrow();
+  });
+
   it("sends one 15-row page separately from complete summaries and preserves all-time onboarding readiness", async () => {
     const { ledger, accounting } = fixture(); mocks.snapshot.mockResolvedValue({ ledger, accounting });
     const result = await loadOverview(profile, {} as StudioSettings, query);

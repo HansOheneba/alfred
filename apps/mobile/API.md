@@ -38,6 +38,7 @@ Set a `user-agent` containing `iPhone; CPU iPhone OS <major>_<minor> like Mac OS
 | Method and path | Body | Success | Errors |
 | --- | --- | --- | --- |
 | GET `/api/overview` | none | As before, plus `overview.milestones` (`MilestonesHome` or `null`) | 202 `{ updating: true }`, 401, 403, 503 |
+| GET `/api/overview/transactions` | none | As before, plus `tx_day=YYYY-MM-DD` for one day's payments | 400, 401, 403, 409 records changed, 503 |
 | GET `/api/milestones` | none | `{ ok, ownerId, milestones: MilestonesHome \| null }` | 401, 403, 500 |
 | POST `/api/milestones` | `{ answer: "looks_right" }` | `{ ok }`. Today is checked in | 400, 401, 403, 409 no profile, 500 |
 | GET `/api/checkins` | none | `{ ok, pending: null \| { slot, name, time, text, stats: { loggedToday, daysCheckedIn, usual } } }` | 401, 500 |

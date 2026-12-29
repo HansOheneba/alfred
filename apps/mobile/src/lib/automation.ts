@@ -50,8 +50,8 @@ export async function sendWaiting(): Promise<void> {
   await LogWithAlfred?.sendWaiting();
 }
 
-export function howToSetUp(currency: string): SetupRoute {
-  return setupRoute({ iosVersion, link: ONE_TAP_LINK, currency });
+export function howToSetUp(): SetupRoute {
+  return setupRoute({ iosVersion, link: ONE_TAP_LINK });
 }
 
 /** Opens the Shortcuts app, or the one-tap link when given one. False when it could not. */

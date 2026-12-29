@@ -31,9 +31,12 @@ export function milestonesOf(overview: object): MilestonesHome | null {
   return { progress: { ...home.progress, badges: home.progress.badges.filter((badge) => Object.hasOwn(BADGES, badge.id)) }, loggedForYou: home.loggedForYou ?? [] };
 }
 
+export const todayIndex = ({ week, today }: Milestones) => week.findIndex((day) => day.date === today);
+
 /** Today's place in the week while it still needs a check-in. */
-export function openDay({ week, today }: Milestones): number | null {
-  const index = week.findIndex((day) => day.date === today);
+export function openDay(progress: Milestones): number | null {
+  const { week } = progress;
+  const index = todayIndex(progress);
   return index < 0 || week[index].done ? null : index;
 }
 

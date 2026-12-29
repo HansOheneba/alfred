@@ -53,7 +53,7 @@ const lastReply = (messages: ServerMessage[]) => messages.findLast((message) => 
  */
 export function createChat(io: ChatIO, copy: ChatMessage[]) {
   let state: ChatState = {
-    messages: copy, choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, skipped: [], now: Date.now(),
+    messages: copy, choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, now: Date.now(),
     fresh: false, step: null, error: '', readError: '', choicesFailed: false,
   };
   const listeners = new Set<() => void>();
@@ -309,7 +309,6 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
       void readAgain();
       return removed;
     },
-    skip: (id: string) => set({ skipped: [...state.skipped.filter((item) => item !== id), id] }),
     async answerOffer(id: string, accept: boolean, period: string): Promise<boolean> {
       const offer = state.messages.find((message) => message.id === id)?.budgetOffer;
       if (!offer) return false;

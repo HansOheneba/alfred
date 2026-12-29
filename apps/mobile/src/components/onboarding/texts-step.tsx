@@ -26,7 +26,7 @@ export function TextsStep({ onNext }: StepProps) {
       }>
       <Arrive>
         <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>
-          Want Alfred to log your balance texts for you?
+          Want Alfred to log your payment texts for you?
         </Text>
       </Arrive>
       <Arrive after={1}>

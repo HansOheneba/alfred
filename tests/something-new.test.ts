@@ -52,7 +52,7 @@ beforeEach(async () => {
   await db.query("insert into public.conversations (owner_id) values ($1), ($2), ($3)", [AMA, KOFI, ESI]);
 });
 
-const TEXT = "Something new: I can log your balance texts for you. Set it up once on your iPhone, and each payment text shows up here for you to confirm.";
+const TEXT = "Something new: I can log your payment texts for you. Set it up once on your iPhone, and each payment shows up here.";
 
 describe("who hears about balance texts", () => {
   const shows = (audience: Partial<Audience>) => ANNOUNCEMENTS["balance-texts"].shows({ ...onIphone, textsConnected: false, ...audience });
@@ -160,8 +160,8 @@ describe("an answer in one place closes both", () => {
     const card = renderToStaticMarkup(createElement(SomethingNewInChat, { id: "balance-texts", text: TEXT, open: true }));
     expect(card.match(/<section class="alfred-something-new/g)).toHaveLength(1);
     expect(card).toContain(">New<");
-    expect(card).toContain("Alfred can log your balance texts now");
-    expect(card).toContain("I can log your balance texts for you.");
+    expect(card).toContain("Alfred can log your payment texts now");
+    expect(card).toContain("I can log your payment texts for you.");
     expect(card).not.toContain("Something new:");
     expect(card.indexOf("I can log")).toBeLessThan(card.indexOf("Chop Bar"));
   });
@@ -169,7 +169,7 @@ describe("an answer in one place closes both", () => {
   it("the pop-up has the design's pill, title and the same two answers, and its picture has no Cancel or Confirm", () => {
     const sheet = renderToStaticMarkup(createElement(SomethingNewSheet, { id: "balance-texts", onClose: () => undefined }));
     expect(sheet).toContain(">New<");
-    expect(sheet).toContain("Alfred can log your balance texts now");
+    expect(sheet).toContain("Alfred can log your payment texts now");
     expect([...sheet.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1])).toEqual(["Set it up for me", "Set it up in Settings"]);
     expect(sheet).not.toContain("Not now");
     expect(sheet).not.toContain("Cancel");

@@ -4,7 +4,7 @@ import { reasonChoices as webReasonChoices } from "@/lib/bank/reason-choices";
 
 import { promptFor } from "../apps/mobile/src/lib/follow-ups";
 import { rowsOf, viewOf, type ThreadState } from "../apps/mobile/src/lib/message-view";
-import { BETWEEN_ACCOUNTS, cardChoices, choiceLook, currentChoice, paymentCard, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
+import { BETWEEN_ACCOUNTS, cardChoices, choiceLook, currentChoice, paymentCard, pile, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
 import { mergeThread, type ChatMessage, type PaymentNotice, type SaveReceipt } from "../apps/mobile/src/lib/thread";
 
 const AT = "2026-12-11T13:14:00";
@@ -17,7 +17,7 @@ const payment = (over: Partial<ChatMessage> = {}, requiresPurpose = false): Chat
 });
 const waiting = (id: string, minute: number, over: Partial<ChatMessage> = {}) =>
   payment({ id, clientId: `bank_notice_${id}`, createdAt: new Date(2026, 11, 11, 13, minute).toISOString(), receipts: [receipt({ transactionId: id, category: "Money out" })], ...over }, true);
-const thread = (over: Partial<ThreadState>): ThreadState => ({ messages: [], choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, skipped: [], now: NOW, ...over });
+const thread = (over: Partial<ThreadState>): ThreadState => ({ messages: [], choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, now: NOW, ...over });
 
 describe("a payment's card", () => {
   it("offers what the server accepts, and only a few of them on the card", () => {
@@ -81,14 +81,28 @@ describe("payments in the thread", () => {
     expect(promptFor({ ...thread({ messages }), fresh: true }, true)).toBeNull();
   });
 
-  it("stack up while several wait, the newest in front, and skipping moves to the next", () => {
+  it("share a deck while several wait, the newest in front, and leave it one by one", () => {
     const messages = [words, waiting("a", 1), waiting("b", 2), waiting("c", 3), payment({ id: "done", clientId: "bank_notice_done", createdAt: new Date(2026, 11, 11, 13, 9).toISOString() })];
     const shown = (state: Partial<ThreadState>) => rowsOf(thread({ messages, ...state })).map(({ message, view }) => `${message.id}${view.kind === "payment" && view.waiting.length ? `:${view.waiting.length}` : ""}`);
     expect(shown({})).toEqual(["w", "c:3", "done"]);
-    expect(shown({ skipped: ["c"] })).toEqual(["w", "b:3", "done"]);
-    expect(shown({ skipped: ["c", "b", "a"] })).toEqual(["w", "c:3", "done"]);
     expect(shown({ filing: { c: { choice: "Food", saved: false } } })).toEqual(["w", "b:2", "c", "done"]);
+    expect(shown({ filing: { b: { choice: "Food", saved: false } } })).toEqual(["w", "b", "c:2", "done"]);
+    expect(shown({ filing: { a: { choice: "Food", saved: false }, b: { choice: "Food", saved: false } } })).toEqual(["w", "a", "b", "c", "done"]);
+    expect(shown({ trouble: { a: { text: "Try again." } } } as Partial<ThreadState>)).toEqual(["w", "a:3", "done"]);
     expect(stackWords(3)).toBe("I logged three payments. What were they for?");
+  });
+
+  it("puts a swiped card at the back, and comes round to it again", () => {
+    expect(pile(["a", "b", "c"], [])).toEqual(["a", "b", "c"]);
+    expect(pile(["a", "b", "c"], ["a"])).toEqual(["b", "c", "a"]);
+    expect(pile(["a", "b", "c"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+    expect(pile(["new", "a", "b"], ["a", "gone"])).toEqual(["new", "b", "a"]);
+  });
+
+  it("name their day in a deck shown under another one", () => {
+    const [row] = rowsOf(thread({ messages: [waiting("a", 1, { createdAt: new Date(2026, 11, 10, 9).toISOString() }), waiting("b", 2)] }));
+    expect(row.day).toBe("Today");
+    expect(row.view.kind === "payment" && row.view.waiting.map(({ card, day }) => [card.id, day])).toEqual([["b", null], ["a", "Yesterday"]]);
   });
 
   it("say the day once, above its first message", () => {

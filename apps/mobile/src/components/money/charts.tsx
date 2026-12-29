@@ -8,8 +8,8 @@ const LOWEST = 6;
 const HIGHEST = 70;
 const ROOM = { empty: 16, flat: 40, bars: 72 } as const;
 
-/** What went out each day. The figures above say the same to VoiceOver. */
-export function DayBars({ chart: { shape, days } }: { chart: ReturnType<typeof monthMarks> }) {
+/** What went out each day, with one picked out when `only` is given. The figures above say the same to VoiceOver. */
+export function DayBars({ chart: { shape, days }, only = null }: { chart: ReturnType<typeof monthMarks>; only?: number | null }) {
   const palette = usePalette();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.days, { height: ROOM[shape] }]}>
@@ -18,9 +18,9 @@ export function DayBars({ chart: { shape, days } }: { chart: ReturnType<typeof m
           key={day}
           style={[
             styles.day,
-            { backgroundColor: logged ? palette.accent : palette.lineStrong },
+            { backgroundColor: logged || day === only ? palette.accent : palette.lineStrong },
             height ? [styles.bar, { height: Math.max(LOWEST, height * HIGHEST) }] : null,
-            shape === 'bars' && logged && !tall ? styles.pale : null,
+            only ? day !== only && styles.pale : shape === 'bars' && logged && !tall && styles.pale,
           ]}
         />
       ))}
