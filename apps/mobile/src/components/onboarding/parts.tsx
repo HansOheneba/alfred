@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,13 +17,28 @@ export function StepScroll({ children }: { children: ReactNode }) {
   );
 }
 
-/** Under the keyboard there's no home indicator to clear. */
-export function StepPage({ footer, keyboardUp = false, children }: { footer: ReactNode; keyboardUp?: boolean; children: ReactNode }) {
+function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const listeners = [Keyboard.addListener('keyboardWillShow', () => setUp(true)), Keyboard.addListener('keyboardWillHide', () => setUp(false))];
+    return () => listeners.forEach((listener) => listener.remove());
+  }, []);
+  return up;
+}
+
+/** Room under the last button. Above the keyboard there's no home indicator to clear. */
+export function useFoot(): { keyboardUp: boolean; foot: number } {
   const insets = useSafeAreaInsets();
+  const keyboardUp = useKeyboardUp();
+  return { keyboardUp, foot: keyboardUp ? Spacing.three : Math.max(insets.bottom, Spacing.three) };
+}
+
+export function StepPage({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+  const { foot } = useFoot();
   return (
     <View style={styles.page}>
       <StepScroll>{children}</StepScroll>
-      <View style={[styles.footer, { paddingBottom: keyboardUp ? Spacing.three : Math.max(insets.bottom, Spacing.three) }]}>{footer}</View>
+      <View style={[styles.footer, { paddingBottom: foot }]}>{footer}</View>
     </View>
   );
 }

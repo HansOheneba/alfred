@@ -1,14 +1,11 @@
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Alfred } from '@/components/art/alfred';
 import { Button } from '@/components/button';
 import { Composer, useDraft } from '@/components/chat/composer';
 import { Thinking } from '@/components/chat/thinking';
-import { AlfredSays, Arrive, StepScroll, Strong, YouSaid } from '@/components/onboarding/parts';
-import { Spacing } from '@/constants/theme';
+import { AlfredSays, Arrive, StepScroll, Strong, useFoot, YouSaid } from '@/components/onboarding/parts';
 import type { FirstSpend } from '@/lib/onboarding';
 import { firstSpend } from '@/lib/onboarding-view';
 import { usePalette } from '@/lib/use-palette';
@@ -17,15 +14,14 @@ type Props = { currency: string; spend: FirstSpend; onSend: (said: { text: strin
 
 export function SpendStep({ currency, spend, onSend, onAgain }: Props) {
   const palette = usePalette();
-  const insets = useSafeAreaInsets();
+  const { keyboardUp, foot } = useFoot();
   const draft = useDraft();
-  const [typing, setTyping] = useState(false);
   const example = firstSpend(currency);
   const sending = spend.status === 'sending';
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingBottom: foot }]}>
       <StepScroll>
-        <View style={styles.art}>{typing ? null : <Alfred size={150} />}</View>
+        <View style={styles.art}>{keyboardUp ? null : <Alfred size={150} />}</View>
         <Arrive>
           <AlfredSays said="Log your first spend. What was it, and how much?">
             <Strong>Log your first spend.</Strong> What was it, and how much?
@@ -60,14 +56,12 @@ export function SpendStep({ currency, spend, onSend, onAgain }: Props) {
       </StepScroll>
       <Composer
         draft={draft}
-        below={typing ? Spacing.two : Math.max(insets.bottom, Spacing.three)}
         locked={sending}
         onSend={(text) => {
           Keyboard.dismiss();
           onSend({ text });
         }}
         onPhoto={(photo) => onSend({ photo })}
-        onFocus={setTyping}
       />
     </View>
   );

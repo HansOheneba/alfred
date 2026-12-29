@@ -21,7 +21,6 @@ export function NameStep({ answers, onAnswer, onNext }: StepProps) {
   };
   return (
     <StepPage
-      keyboardUp={typing}
       footer={
         <>
           <TextInput
