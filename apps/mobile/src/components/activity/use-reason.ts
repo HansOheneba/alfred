@@ -10,31 +10,34 @@ type Reason = { direction: 'in' | 'out'; current: string | null };
 /** What the server knows about the text a payment came from. Older servers send only `reason`. */
 export type TextStory = {
   reason: Reason | null;
-  source?: { label: string; text: string; at: string | null } | null;
-  shop?: { name: string; always: boolean } | null;
+  bankMessageId?: string;
+  always?: { payee: string; on: boolean };
+  source?: { label: string; text: string };
 };
 
 export function useTextStory(row: ActivityRow | null): TextStory | null {
   const target = row && reasonTarget(row);
   const asked = target ? new URLSearchParams(target).toString() : '';
-  const [read, setRead] = useState<{ asked: string; story: TextStory } | null>(null);
+  const category = row?.category;
+  const [read, setRead] = useState<{ asked: string; category?: string; story: TextStory } | null>(null);
   useEffect(() => {
     if (!asked) return;
     let live = true;
     void apiFetch(`/api/bank/reason?${asked}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((body: Partial<TextStory> | null) => {
-        if (live && body) setRead({ asked, story: { reason: body.reason ?? null, source: body.source, shop: body.shop } });
+        if (live && body) setRead({ asked, category, story: { ...body, reason: body.reason ?? null } });
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [asked]);
-  return read?.asked === asked ? read.story : null;
+  }, [asked, category]);
+  if (read?.asked !== asked) return null;
+  return read.category === category ? read.story : { ...read.story, always: undefined };
 }
 
-export const saveAlways = (row: ActivityRow, always: boolean) => write('/api/bank/reason', 'POST', { ...reasonTarget(row), always }, 'Couldn’t save');
+export const saveAlways = (bankMessageId: string, on: boolean) => write('/api/bank/reason/always', 'POST', { bankMessageId, on }, 'Couldn’t save');
 
 export function saveReason(row: ActivityRow, choice: string, fromText: boolean): Promise<WriteResult<object>> {
   const problem = 'Couldn’t save';

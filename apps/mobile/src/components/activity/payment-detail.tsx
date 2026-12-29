@@ -6,7 +6,7 @@ import { saveAlways, type TextStory } from '@/components/activity/use-reason';
 import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
 import { Spacing } from '@/constants/theme';
-import { activityTitle, ADD_CATEGORY, BETWEEN_ACCOUNTS, isPending, needsCategory, paidLabel, payIcon, whenText } from '@/lib/activity-view';
+import { activityTitle, ADD_CATEGORY, BETWEEN_ACCOUNTS, isNamed, isPending, paidLabel, payIcon, whenText } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK } from '@/lib/category-look';
 import { rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
@@ -68,8 +68,8 @@ function Hero({ row, today }: { row: ActivityRow; today: string }) {
 
 function Reason({ row, story, onPress }: { row: ActivityRow; story: TextStory | null; onPress?: () => void }) {
   const palette = usePalette();
-  const waiting = needsCategory(row);
-  const shop = waiting || row.type === 'transfer' ? null : story?.shop;
+  const waiting = row.type !== 'transfer' && !isNamed(row.category);
+  const always = story?.bankMessageId && story.always ? { ...story.always, id: story.bankMessageId } : null;
   const label = row.type === 'transfer' ? BETWEEN_ACCOUNTS : waiting ? ADD_CATEGORY : row.category;
   return (
     <Section label="What was it for?">
@@ -80,24 +80,23 @@ function Reason({ row, story, onPress }: { row: ActivityRow; story: TextStory | 
         onPress={onPress}
         style={({ pressed }) => [styles.reason, pressed && styles.pressed]}>
         <CategoryTile look={categoryLook(row.category, row.type)} size={32} round />
-        <View style={[styles.rest, styles.reasonRest, shop ? { borderBottomColor: palette.sheetLine, borderBottomWidth: 1 } : null]}>
+        <View style={[styles.rest, styles.reasonRest, always ? { borderBottomColor: palette.sheetLine, borderBottomWidth: 1 } : null]}>
           <Text style={[styles.label, { color: waiting ? palette.accent : palette.ink }]}>{label}</Text>
           {onPress ? <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={palette.muted} /> : null}
         </View>
       </Pressable>
-      {shop ? <Always key={`${row.id} ${row.category}`} row={row} name={shop.name} on={shop.always} /> : null}
+      {always ? <Always key={`${always.id} ${row.category} ${always.on}`} id={always.id} title={`Always ${row.category} for ${always.payee}`} on={always.on} /> : null}
     </Section>
   );
 }
 
-function Always({ row, name, on }: { row: ActivityRow; name: string; on: boolean }) {
+function Always({ id, title, on }: { id: string; title: string; on: boolean }) {
   const palette = usePalette();
   const [always, setAlways] = useState(on);
   const { edit, run } = useEdit();
-  const title = `Always ${row.category} for ${name}`;
   const change = async (next: boolean) => {
     setAlways(next);
-    if (!(await run(() => saveAlways(row, next)))) setAlways(!next);
+    if (!(await run(() => saveAlways(id, next)))) setAlways(!next);
   };
   return (
     <>
