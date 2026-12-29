@@ -85,7 +85,7 @@ function UndoBar({ running, onEnd }: { running: boolean; onEnd: () => void }) {
 
 const styles = StyleSheet.create({
   lines: { maxWidth: '100%', gap: 6 },
-  line: { minWidth: 240, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10, borderRadius: 16 },
+  line: { minWidth: 240, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10 },
   raised: { boxShadow: '0 8px 24px -12px rgba(20, 14, 48, 0.22)' },
   mark: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   settledMark: { opacity: 0.55 },

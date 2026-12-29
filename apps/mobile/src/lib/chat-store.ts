@@ -1,4 +1,5 @@
-import type { LinePhase, ThreadState } from './message-view';
+import type { Filing, LinePhase, ThreadState } from './message-view';
+import { currentChoice, isPaymentCard, paymentCard } from './payment-card';
 import { mergeThread, newClientId, PHOTO_TEXT, withoutRemovedNotices, type ChatChoice, type ChatMessage, type ServerMessage } from './thread';
 import { undoSave, type Send } from './undo';
 
@@ -20,7 +21,7 @@ export type ChatIO = {
   /** Keeps the copy that's shown while the next launch reads the conversation. */
   keep: (messages: ChatMessage[]) => void;
   ledgerChanged: () => void;
-  feel: (moment: 'sent' | 'saved' | 'failed') => void;
+  feel: (moment: 'sent' | 'picked' | 'saved' | 'failed') => void;
   /** False when Reduce Motion is on: replies then appear whole. */
   revealsWords: () => boolean;
   /** Reads words out when VoiceOver is on. */
@@ -37,6 +38,12 @@ export type ChatState = ThreadState & {
 };
 
 const DEBOUNCE_MS = 400;
+const NOT_SAVED = 'That didn’t save. Try again.';
+
+function without<T>(record: Readonly<Record<string, T>>, id: string): Record<string, T> {
+  const { [id]: _gone, ...rest } = record;
+  return rest;
+}
 
 const lastReply = (messages: ServerMessage[]) => messages.findLast((message) => message.role === 'assistant');
 
@@ -46,7 +53,7 @@ const lastReply = (messages: ServerMessage[]) => messages.findLast((message) => 
  */
 export function createChat(io: ChatIO, copy: ChatMessage[]) {
   let state: ChatState = {
-    messages: copy, choices: [], busy: false, revealing: null, lines: {}, now: Date.now(),
+    messages: copy, choices: [], busy: false, revealing: null, lines: {}, filing: {}, trouble: {}, skipped: [], now: Date.now(),
     fresh: false, step: null, error: '', readError: '', choicesFailed: false,
   };
   const listeners = new Set<() => void>();
@@ -56,6 +63,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let readAfterTurn = false;
   let readAt = 0;
+  let waitingForTurn: (() => void)[] = [];
   const unseen = new Set<string>();
 
   function set(patch: Partial<ChatState>) {
@@ -67,6 +75,13 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
   }
   const change = (id: string, patch: Partial<ChatMessage>) => set({ messages: state.messages.map((message) => (message.id === id ? { ...message, ...patch } : message)) });
   const setLine = (id: string, phase: LinePhase) => set({ lines: { ...state.lines, [id]: phase } });
+
+  const find = (id: string) => state.messages.find((message) => message.id === id);
+  /** What the server last said this payment was for. */
+  const filedAs = (id: string) => {
+    const message = find(id);
+    return message && isPaymentCard(message) ? currentChoice(paymentCard(message)) : null;
+  };
 
   function landed(history: History) {
     if (!history.ok) return set({ readError: history.text });
@@ -83,7 +98,10 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     const choices = Array.isArray(history.choices) ? history.choices : kept;
     // A turn that failed here may have been answered after all.
     const error = messages.some((message) => message.status === 'failed') ? state.error : '';
-    set({ fresh: true, messages, choices, choicesFailed: history.choices === 'failed' && !kept.length, readError: '', error });
+    // No read lands from before an answer was saved, so this one has it, or something newer.
+    const filing = Object.fromEntries(Object.entries(state.filing).filter(([, item]) => !item.saved));
+    set({ fresh: true, messages, choices, choicesFailed: history.choices === 'failed' && !kept.length, readError: '', error, filing });
+    set({ trouble: Object.fromEntries(Object.entries(state.trouble).filter(([id, { choice }]) => choice && filedAs(id) !== choice && !find(id)?.receiptsGone)) });
 
     const reply = lastReply(messages);
     if (!before.length || !reply || reply.id === lastReply(before)?.id) return;
@@ -108,6 +126,13 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     if (!state.busy) return reading ?? read();
     readAfterTurn = true;
     return Promise.resolve();
+  }
+
+  /** The server's answer after a change made here. A turn being sent goes first. */
+  function readAgain(): Promise<void> {
+    if (!state.busy) return read();
+    readAfterTurn = true;
+    return new Promise((done) => void waitingForTurn.push(done));
   }
 
   const missing = () => {
@@ -161,13 +186,25 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
       io.announce(turn.text);
       io.feel('failed');
     }
-    if (missing() || readAfterTurn) void read();
+    const waiting = waitingForTurn;
+    waitingForTurn = [];
+    if (missing() || readAfterTurn) void read().then(() => waiting.forEach((done) => done()));
   }
 
   async function save(path: string, method: 'POST' | 'PATCH' | 'DELETE', body: object): Promise<boolean> {
     const result = await io.send(path, method, body).catch(() => ({ ok: false }));
     if (!result.ok) io.feel('failed');
     return result.ok;
+  }
+
+  type Reply = Awaited<ReturnType<Send>>;
+  const reply = (path: string, body: object): Promise<Reply> => io.send(path, 'POST', body).catch(() => ({ ok: false, status: 0 }));
+
+  function complain(id: string, choice: string | null, { status, text }: Reply) {
+    const words = (status >= 400 && status < 500 && text) || NOT_SAVED;
+    set({ trouble: { ...state.trouble, [id]: { choice, text: words } } });
+    io.feel('failed');
+    io.announce(words);
   }
 
   async function answer(path: string, body: object): Promise<boolean> {
@@ -209,6 +246,70 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
       }
       io.ledgerChanged();
     },
+    /** Says what a payment was for. Shown at once; if the answer is lost on the way, the server's own record decides. */
+    async file(id: string, choice: string): Promise<boolean> {
+      const bankMessageId = find(id)?.paymentNotice?.bankMessageId;
+      const underWay = state.filing[id];
+      if (!bankMessageId || !state.fresh || stopped || (underWay && (!underWay.saved || underWay.choice === choice))) return false;
+      const show = (item: Filing) => set({ filing: { ...state.filing, [id]: item } });
+      set({ trouble: without(state.trouble, id) });
+      show({ choice, saved: false });
+      io.feel('picked');
+      const result = await reply('/api/bank/reason', { bankMessageId, choice });
+      if (stopped) return result.ok;
+      if (result.ok) {
+        show({ choice, saved: true });
+        io.ledgerChanged();
+        void readAgain();
+        return true;
+      }
+      await readAgain();
+      if (stopped) return false;
+      set({ filing: without(state.filing, id) });
+      // Saved before the answer was lost, or already answered this way on another device.
+      if (filedAs(id) === choice) {
+        io.ledgerChanged();
+        return true;
+      }
+      if (!find(id)?.receiptsGone) complain(id, choice, result);
+      return false;
+    },
+    async setAlways(id: string, on: boolean): Promise<void> {
+      const message = find(id);
+      if (!message?.always || !message.paymentNotice || !state.fresh || state.filing[id]) return;
+      const { always, paymentNotice } = message;
+      change(id, { always: { ...always, on } });
+      set({ trouble: without(state.trouble, id) });
+      const result = await reply('/api/bank/reason/always', { bankMessageId: paymentNotice.bankMessageId, on });
+      if (!result.ok) change(id, { always });
+      await readAgain();
+      if (!result.ok && find(id)?.always?.on === always.on) complain(id, null, result);
+    },
+    async putBack(id: string): Promise<void> {
+      const bankMessageId = find(id)?.paymentNotice?.bankMessageId;
+      if (!bankMessageId || !state.fresh) return;
+      set({ trouble: without(state.trouble, id) });
+      const result = await reply('/api/bank/reason/restore', { bankMessageId });
+      if (result.ok) {
+        change(id, { receiptsGone: undefined, canPutBack: undefined });
+        io.feel('picked');
+      }
+      io.ledgerChanged();
+      await readAgain();
+      if (!result.ok && find(id)?.receiptsGone) complain(id, null, result);
+    },
+    /** Takes a logged payment out of the records. */
+    async remove(id: string): Promise<boolean> {
+      const receipts = find(id)?.receipts;
+      if (!receipts?.length || !state.fresh) return false;
+      const removed = await undoSave(receipts, io.send).catch(() => false);
+      if (removed) change(id, { receiptsGone: true });
+      else io.feel('failed');
+      io.ledgerChanged();
+      void readAgain();
+      return removed;
+    },
+    skip: (id: string) => set({ skipped: [...state.skipped.filter((item) => item !== id), id] }),
     async answerOffer(id: string, accept: boolean, period: string): Promise<boolean> {
       const offer = state.messages.find((message) => message.id === id)?.budgetOffer;
       if (!offer) return false;

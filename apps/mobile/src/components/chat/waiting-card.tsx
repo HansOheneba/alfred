@@ -8,18 +8,14 @@ import { CategoryTile } from '@/components/money/payment-row';
 import { categoryLook } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';
 import type { LogCard } from '@/lib/log-card';
-import type { MessageView } from '@/lib/message-view';
+import { localDay, type MessageView } from '@/lib/message-view';
 import { dayName } from '@/lib/money';
 import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
-type Answer = { title: string; onPress: () => void };
+const today = () => localDay(Date.now());
 
-/** In the phone's own timezone, YYYY-MM-DD. */
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
+type Answer = { title: string; onPress: () => void };
 
 function WaitingCard({ yes, no, disabled, children, more }: { yes: Answer; no: Answer; disabled: boolean; children: ReactNode; more?: ReactNode }) {
   const palette = usePalette();
@@ -97,7 +93,7 @@ export function BudgetOfferCard({ message, chat, locked }: { message: ChatMessag
 }
 
 const styles = StyleSheet.create({
-  card: { alignSelf: 'stretch', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderRadius: 14 },
+  card: { alignSelf: 'stretch', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderRadius: 20 },
   answers: { flexDirection: 'row', gap: 8 },
   answer: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

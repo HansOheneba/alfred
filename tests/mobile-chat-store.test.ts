@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { undoBudgetSave, undoPaymentSave } from "@/app/chat/chat-panel";
 
 import { createChat, type ChatIO, type History, type Turn, type TurnBody } from "../apps/mobile/src/lib/chat-store";
+import { rowsOf } from "../apps/mobile/src/lib/message-view";
 import type { ChatMessage, SaveReceipt, ServerMessage } from "../apps/mobile/src/lib/thread";
 import { undoSave } from "../apps/mobile/src/lib/undo";
 
@@ -374,5 +375,165 @@ describe("answers that don't need the model", () => {
     expect(io.send.mock.calls).toEqual([["/api/chat/announcement", "POST", { messageId: "m1" }], ["/api/checkins", "POST", { answer: "skip" }]]);
     expect(io.history).toHaveBeenCalledTimes(2);
     expect(io.turn).not.toHaveBeenCalled();
+  });
+});
+
+describe("saying what a payment was for", () => {
+  const card = (category: string, over: Partial<ServerMessage> = {}) => message({
+    id: "p", clientId: "bank_notice_p", text: "Logged GH₵96.00 to Chop Bar.", paymentNotice: { bankMessageId: "b1", requiresPurpose: category === "Money out" },
+    notice: { source: "momo", direction: "out", amount: "96.00", currency: "GHS", party: "Chop Bar", at: at(1) }, receipts: [{ ...receipt, category }], ...over,
+  });
+  const shown = (chat: Awaited<ReturnType<typeof open>>["chat"]) => {
+    const row = rowsOf(chat.getState())[0].view;
+    return row.kind === "payment" ? { category: row.card.category, asks: row.card.asks, status: row.card.status, trouble: row.trouble } : null;
+  };
+  const filed = (category: string) => ({ category, asks: false, status: "logged", trouble: null });
+  const asking = { category: null, asks: true, status: "logged", trouble: null };
+
+  it("shows the answer at once, sends it once however often it's tapped, and keeps what the server says", async () => {
+    const it = await open([card("Money out")]);
+    const answer = pending<{ ok: boolean; status: number }>();
+    it.io.send.mockReturnValueOnce(answer.promise);
+    void it.chat.file("p", "Food");
+    void it.chat.file("p", "Food");
+    void it.chat.file("p", "Transport");
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    expect(it.io.send.mock.calls).toEqual([["/api/bank/reason", "POST", { bankMessageId: "b1", choice: "Food" }]]);
+    expect(it.io.feel.mock.calls).toEqual([["picked"]]);
+    answer.resolve({ ok: true, status: 200 });
+    await it.settle();
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    expect(it.io.ledgerChanged).toHaveBeenCalledOnce();
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    expect(it.chat.getState().filing).toEqual({});
+  });
+
+  it("asks again, and says so, when the answer never got there", async () => {
+    const it = await open([card("Money out")]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.file("p", "Food");
+    await it.settle();
+    await it.landed(1, [card("Money out")]);
+    expect(shown(it.chat)).toEqual({ ...asking, trouble: "That didn’t save. Try again." });
+    expect(it.io.feel).toHaveBeenLastCalledWith("failed");
+    void it.chat.file("p", "Food");
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
+  it("asks again when the network is gone altogether, and rights itself when a later read has the answer", async () => {
+    const it = await open([card("Money out")]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.file("p", "Food");
+    await it.settle();
+    it.reads[1].resolve({ ok: false, text: "Alfred could not reach the server." });
+    await it.settle();
+    expect(shown(it.chat)).toMatchObject({ asks: true, trouble: "That didn’t save. Try again." });
+    void it.chat.refresh();
+    await it.landed(2, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
+  it("counts as answered when it was saved and only the reply was lost", async () => {
+    const it = await open([card("Money out")]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.file("p", "Food");
+    await it.settle();
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    expect(it.io.ledgerChanged).toHaveBeenCalledOnce();
+    expect(it.io.feel).not.toHaveBeenCalledWith("failed");
+  });
+
+  it("agrees with an answer given on another device", async () => {
+    const it = await open([card("Money out")]);
+    it.io.send.mockResolvedValueOnce({ ok: false, status: 409, text: "It's already Food." });
+    void it.chat.file("p", "Food");
+    await it.settle();
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
+  it("shows a payment removed elsewhere as removed, with no error", async () => {
+    const it = await open([card("Money out")]);
+    it.io.send.mockResolvedValueOnce({ ok: false, status: 409, text: "Only a payment logged from a text can be changed here." });
+    void it.chat.file("p", "Food");
+    await it.settle();
+    await it.landed(1, [card("Money out", { receiptsGone: true })]);
+    expect(shown(it.chat)).toMatchObject({ status: "removed", asks: false, trouble: null });
+  });
+
+  it("keeps a second change when the read for the first one lands late", async () => {
+    const it = await open([card("Food")]);
+    void it.chat.file("p", "Transport");
+    await it.settle();
+    const second = pending<{ ok: boolean; status: number }>();
+    it.io.send.mockReturnValueOnce(second.promise);
+    void it.chat.file("p", "People");
+    await it.landed(1, [card("Transport")]);
+    expect(shown(it.chat)).toEqual(filed("People"));
+    second.resolve({ ok: true, status: 200 });
+    await it.settle();
+    await it.landed(2, [card("People")]);
+    expect(shown(it.chat)).toEqual(filed("People"));
+  });
+
+  it("waits for a message being sent before it checks with the server", async () => {
+    const it = await open([card("Money out")]);
+    void it.chat.say("hello");
+    void it.chat.file("p", "Food");
+    await it.settle();
+    expect(it.io.history).toHaveBeenCalledOnce();
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    await it.answered(0, {});
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
+  it("turns Always on and off, and flips back when that didn't save", async () => {
+    const always = (on: boolean) => ({ payee: "Chop Bar", on });
+    const it = await open([card("Food", { always: always(false) })]);
+    const now = () => it.chat.getState().messages[0].always?.on;
+    void it.chat.setAlways("p", true);
+    expect(now()).toBe(true);
+    expect(it.io.send).toHaveBeenLastCalledWith("/api/bank/reason/always", "POST", { bankMessageId: "b1", on: true });
+    await it.settle();
+    await it.landed(1, [card("Food", { always: always(true) })]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.setAlways("p", false);
+    await it.settle();
+    expect(now()).toBe(true);
+    await it.landed(2, [card("Food", { always: always(true) })]);
+    expect(shown(it.chat)).toMatchObject({ trouble: "That didn’t save. Try again." });
+  });
+
+  it("believes the server when Always was saved and only the reply was lost", async () => {
+    const it = await open([card("Food", { always: { payee: "Chop Bar", on: false } })]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.setAlways("p", true);
+    await it.settle();
+    await it.landed(1, [card("Food", { always: { payee: "Chop Bar", on: true } })]);
+    expect(it.chat.getState().messages[0].always?.on).toBe(true);
+    expect(shown(it.chat)).toMatchObject({ trouble: null });
+  });
+
+  it("puts a removed payment back", async () => {
+    const it = await open([card("Food", { receiptsGone: true, canPutBack: true })]);
+    void it.chat.putBack("p");
+    await it.settle();
+    expect(it.io.send).toHaveBeenLastCalledWith("/api/bank/reason/restore", "POST", { bankMessageId: "b1" });
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
+  it("removes a payment, and says so when it couldn't", async () => {
+    const it = await open([card("Food")]);
+    it.io.send.mockResolvedValueOnce({ ok: false, status: 500 });
+    await expect(it.chat.remove("p")).resolves.toBe(false);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    await expect(it.chat.remove("p")).resolves.toBe(true);
+    expect(it.io.send).toHaveBeenLastCalledWith("/api/transactions", "DELETE", { transactionId: "t1" });
+    expect(shown(it.chat)).toMatchObject({ status: "removed" });
   });
 });

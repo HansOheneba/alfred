@@ -1,8 +1,9 @@
 import { SymbolView } from 'expo-symbols';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput } from 'react-native';
 
 import { PhotoButton } from '@/components/chat/photo-button';
+import { Glass } from '@/components/glass';
 import { usePalette } from '@/lib/use-palette';
 
 /** The server's limit. */
@@ -38,38 +39,31 @@ export function useDraft() {
   };
 }
 
-type Props = { draft: ReturnType<typeof useDraft>; below: number; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void; onFocus: (focused: boolean) => void };
+type Props = { draft: ReturnType<typeof useDraft>; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void };
 
-export function Composer({ draft, below, locked, onSend, onPhoto, onFocus }: Props) {
+export function Composer({ draft, locked, onSend, onPhoto }: Props) {
   const palette = usePalette();
-  const [focused, setFocused] = useState(false);
   const { text, start, box } = draft;
   const ready = !locked && text.trim().length > 0;
-  const focus = (on: boolean) => () => {
-    setFocused(on);
-    onFocus(on);
-  };
   const send = () => {
     if (!ready) return;
     draft.clear();
     onSend(text.trim());
   };
   return (
-    <View style={[styles.box, { marginBottom: below, backgroundColor: palette.surface, borderColor: focused ? palette.accent : palette.line, boxShadow: `0 6px 14px -8px rgba(18, 15, 26, 0.2)${focused ? `, 0 0 0 3px ${palette.accentSoft}` : ''}` }]}>
+    <Glass style={styles.box}>
       <PhotoButton locked={locked} onPhoto={onPhoto} />
       <TextInput
         ref={box}
         style={[styles.input, { color: palette.ink }]}
         defaultValue={start}
         onChangeText={draft.typed}
-        onFocus={focus(true)}
-        onBlur={focus(false)}
         onSubmitEditing={send}
         submitBehavior="submit"
         returnKeyType="send"
         enablesReturnKeyAutomatically
         placeholder="Tell Alfred about a payment…"
-        placeholderTextColor={palette.faint}
+        placeholderTextColor={palette.muted}
         multiline
         maxLength={MAX_CHARS}
         accessibilityLabel="Message Alfred"
@@ -80,15 +74,15 @@ export function Composer({ draft, below, locked, onSend, onPhoto, onFocus }: Pro
         accessibilityState={{ disabled: !ready }}
         disabled={!ready}
         onPress={send}
-        style={({ pressed }) => [styles.round, { backgroundColor: palette.accent, opacity: ready ? (pressed ? 0.7 : 1) : 0.45 }]}>
+        style={({ pressed }) => [styles.send, { backgroundColor: palette.accent, opacity: locked ? 0.45 : pressed ? 0.7 : 1 }]}>
         <SymbolView name="paperplane" size={19} tintColor={palette.accentInk} />
       </Pressable>
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginHorizontal: 16, marginTop: 4, padding: 5, borderWidth: 1, borderRadius: 28 },
-  input: { flex: 1, minHeight: 44, maxHeight: 136, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 20 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  box: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: 20, padding: 6, borderRadius: 18 },
+  input: { flex: 1, minHeight: 44, maxHeight: 136, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 2, fontSize: 16, lineHeight: 20 },
+  send: { width: 44, height: 44, marginLeft: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
