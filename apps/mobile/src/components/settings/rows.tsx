@@ -13,7 +13,7 @@ export function Disc({ icon, size = 40, accent = false }: { icon: SFSymbol; size
   const palette = usePalette();
   return (
     <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2, backgroundColor: accent ? palette.accentSoft : palette.surface2 }]}>
-      <SymbolView name={icon} size={size * 0.47} tintColor={accent ? palette.accent : palette.ink} />
+      <SymbolView name={icon} size={size * 0.47} weight="medium" tintColor={accent ? palette.accent : palette.ink} />
     </View>
   );
 }
@@ -68,7 +68,7 @@ export function PlainRow({ icon, label, value, busy = false, onPress }: { icon: 
       onPress={onPress}
       style={({ pressed }) => [styles.plain, pressed && { opacity: 0.6 }]}>
       <View style={styles.plainIcon}>
-        <SymbolView name={icon} size={19} tintColor={palette.ink} />
+        <SymbolView name={icon} size={19} weight="medium" tintColor={palette.ink} />
       </View>
       <Text style={[styles.label, value !== undefined && styles.short, { color: palette.ink }]}>{label}</Text>
       {value !== undefined ? (

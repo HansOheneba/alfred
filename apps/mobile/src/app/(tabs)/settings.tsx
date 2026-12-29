@@ -23,7 +23,7 @@ import { useAppearanceChoice } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { capitalised, currencyName, flagFor } from '@/lib/currency';
 import { alertsValue, APPEARANCES, checkinFields, labelOf, pickCheckinTime, START_SCREENS, type SettingsPatch, type SlotKey } from '@/lib/settings-view';
-import { startScreen } from '@/lib/start-screen';
+import { useStartScreen } from '@/lib/start-screen';
 import { usePalette } from '@/lib/use-palette';
 
 type Page = 'account' | 'currency' | 'categories' | 'logging' | 'alerts' | 'appearance' | 'start' | 'news' | 'help';
@@ -35,7 +35,7 @@ export default function SettingsScreen() {
   const logging = useLoggingValue();
   const phone = usePhoneAlerts(user?.id ?? '');
   const appearance = useAppearanceChoice();
-  const start = startScreen.use();
+  const start = useStartScreen();
   const timeSheet = useSheet<SlotKey>();
   const [page, setPage] = useState<Page | null>(null);
 

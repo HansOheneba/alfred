@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 
 import * as account from './data/account.mjs';
+import * as accountPages from './data/account-pages.mjs';
 import * as budgets from './data/budgets.mjs';
 import * as categories from './data/categories.mjs';
 import * as chat from './data/chat.mjs';
@@ -23,7 +24,7 @@ import { APP, PLACEHOLDER, PORT, serverStamp } from './lib/paths.mjs';
 import { BODY, HEAD } from './lib/phone.mjs';
 import { symbol } from './lib/symbols.mjs';
 
-const AREAS = { account, settings, payments, budgets, overview, categories, milestones, logging, whatsNew, chat };
+const AREAS = { account, settings, payments, budgets, overview, categories, milestones, logging, whatsNew, chat, accountPages };
 const ROUTES = Object.assign({}, ...Object.values(AREAS).map((area) => area.routes));
 const HERE = `http://localhost:${PORT}`;
 const STAMP = serverStamp();

@@ -43,6 +43,6 @@ export function keptChoice<T extends string>(name: string, choices: readonly { v
         // The next choice writes over it.
       }
     },
-    use: () => useSyncExternalStore(subscribe, get),
+    useChoice: () => useSyncExternalStore(subscribe, get),
   };
 }

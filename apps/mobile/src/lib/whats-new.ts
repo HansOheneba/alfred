@@ -8,7 +8,7 @@ const SYMBOLS = {
   budgets: 'chart.pie',
   bell: 'bell',
   bolt: 'bolt',
-  wallet: 'wallet.bifold',
+  wallet: 'creditcard',
   coins: 'banknote',
   'piggy-bank': 'tray.and.arrow.down',
   'chart-up': 'chart.line.uptrend.xyaxis',

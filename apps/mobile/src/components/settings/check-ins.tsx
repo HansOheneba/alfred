@@ -7,7 +7,7 @@ import { Segments } from '@/components/settings/segments';
 import { checkinTimes, clockText, flagsFor, frequencyOf, SETTINGS_FREQUENCIES, zoneName, type AppSettings, type CheckinFrequency, type SettingsPatch, type SlotKey } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';
 
-const SLOT_ICON: Record<SlotKey, SFSymbol> = { morning: 'sunrise', commute: 'sun.max', evening: 'moon' };
+const SLOT_ICON: Record<SlotKey, SFSymbol> = { morning: 'sun.horizon', commute: 'sun.max', evening: 'moon' };
 
 export function CheckInsCard({ settings, onSave, onTime }: { settings: AppSettings; onSave: (patch: SettingsPatch) => void; onTime: (slot: SlotKey) => void }) {
   const palette = usePalette();

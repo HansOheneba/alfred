@@ -7,12 +7,12 @@ import { RowLine } from '@/components/money/parts';
 import { BottomSheet } from '@/components/money/sheet';
 import { Disc } from '@/components/settings/rows';
 import { START_SCREENS } from '@/lib/settings-view';
-import { startScreen } from '@/lib/start-screen';
+import { startScreen, useStartScreen } from '@/lib/start-screen';
 import { usePalette } from '@/lib/use-palette';
 
 export function StartSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const palette = usePalette();
-  const chosen = startScreen.use();
+  const chosen = useStartScreen();
   return (
     <BottomSheet open={open} title="Start screen" onClose={onClose}>
       <View accessibilityRole="radiogroup">

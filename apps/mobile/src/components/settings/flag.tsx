@@ -18,6 +18,6 @@ export function Flag({ code }: { code: string }) {
 
 const styles = StyleSheet.create({
   flag: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  emoji: { position: 'absolute', width: 110, height: 74, left: -34, top: -16, fontSize: 60, lineHeight: 74, textAlign: 'center' },
+  emoji: { position: 'absolute', width: 120, height: 92, left: -39, top: -25, fontSize: 76, lineHeight: 92, textAlign: 'center' },
   code: { fontSize: 12, fontWeight: '600' },
 });
