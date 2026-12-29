@@ -490,6 +490,43 @@ describe("saying what a payment was for", () => {
     expect(shown(it.chat)).toEqual(filed("Food"));
   });
 
+  it("turns Always on and off, and flips back when that didn't save", async () => {
+    const always = (on: boolean) => ({ payee: "Chop Bar", on });
+    const it = await open([card("Food", { always: always(false) })]);
+    const now = () => it.chat.getState().messages[0].always?.on;
+    void it.chat.setAlways("p", true);
+    expect(now()).toBe(true);
+    expect(it.io.send).toHaveBeenLastCalledWith("/api/bank/reason/always", "POST", { bankMessageId: "b1", on: true });
+    await it.settle();
+    await it.landed(1, [card("Food", { always: always(true) })]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.setAlways("p", false);
+    await it.settle();
+    expect(now()).toBe(true);
+    await it.landed(2, [card("Food", { always: always(true) })]);
+    expect(shown(it.chat)).toMatchObject({ trouble: "That didn’t save. Try again." });
+  });
+
+  it("believes the server when Always was saved and only the reply was lost", async () => {
+    const it = await open([card("Food", { always: { payee: "Chop Bar", on: false } })]);
+    it.io.send.mockRejectedValueOnce(new Error("offline"));
+    void it.chat.setAlways("p", true);
+    await it.settle();
+    await it.landed(1, [card("Food", { always: { payee: "Chop Bar", on: true } })]);
+    expect(it.chat.getState().messages[0].always?.on).toBe(true);
+    expect(shown(it.chat)).toMatchObject({ trouble: null });
+  });
+
+  it("puts a removed payment back", async () => {
+    const it = await open([card("Food", { receiptsGone: true, canPutBack: true })]);
+    void it.chat.putBack("p");
+    await it.settle();
+    expect(it.io.send).toHaveBeenLastCalledWith("/api/bank/reason/restore", "POST", { bankMessageId: "b1" });
+    expect(shown(it.chat)).toEqual(filed("Food"));
+    await it.landed(1, [card("Food")]);
+    expect(shown(it.chat)).toEqual(filed("Food"));
+  });
+
   it("removes a payment, and says so when it couldn't", async () => {
     const it = await open([card("Food")]);
     it.io.send.mockResolvedValueOnce({ ok: false, status: 500 });

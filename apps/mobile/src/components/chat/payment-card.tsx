@@ -1,6 +1,6 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { AlfredRow, Bubble, Words } from '@/components/chat/bubble';
@@ -128,8 +128,13 @@ function PaymentCardView({ view: { card, trouble }, arrives, chat, locked, onOpe
       </Pressable>
       <Fold color={palette.surface2}>
         {card.asks ? <Ask card={card} chat={chat} locked={locked} onMore={() => onOpen({ mode: 'answer', id: card.id })} /> : null}
-        {card.fee ? <Note words="Fee, counted as spending" figure={card.fee} /> : null}
-        {removed ? <Note words="Not in your totals" /> : null}
+        {card.fee ? (
+          <Note words="Fee, counted as spending">
+            <Text style={[styles.small, styles.medium, styles.figure, { color: palette.ink }]}>{card.fee}</Text>
+          </Note>
+        ) : null}
+        {removed ? <Note words="Not in your totals">{card.canPutBack ? <PutBack disabled={locked} onPress={() => chat.putBack(card.id)} /> : null}</Note> : null}
+        {card.always ? <AlwaysRow small always={card.always} disabled={locked} onChange={(on) => void chat.setAlways(card.id, on)} /> : null}
         {trouble ? (
           <Text accessibilityRole="alert" style={[styles.small, styles.medium, styles.trouble, { color: palette.danger }]}>
             {trouble}
@@ -174,13 +179,45 @@ function ChoiceChip({ label, look, disabled, onPress }: { label: string; look: L
   );
 }
 
-function Note({ words, figure }: { words: string; figure?: string }) {
+function Note({ words, children }: { words: string; children?: ReactNode }) {
   const palette = usePalette();
   return (
-    <View accessible style={styles.note}>
+    <View style={styles.note}>
       <Text style={[styles.small, styles.medium, styles.noteWords, { color: palette.ink }]}>{words}</Text>
-      {figure ? <Text style={[styles.small, styles.medium, styles.figure, { color: palette.ink }]}>{figure}</Text> : null}
+      {children}
     </View>
+  );
+}
+
+function PutBack({ disabled, onPress }: { disabled: boolean; onPress: () => Promise<void> }) {
+  const palette = usePalette();
+  const [busy, setBusy] = useState(false);
+  const press = async () => {
+    setBusy(true);
+    await onPress();
+    setBusy(false);
+  };
+  const off = disabled || busy;
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} hitSlop={13} onPress={() => void press()} style={({ pressed }) => ({ opacity: off || pressed ? 0.5 : 1 })}>
+      <Text style={[styles.small, styles.link, { color: palette.accent }]}>Put it back</Text>
+    </Pressable>
+  );
+}
+
+/** "Always Food for Chop Bar". The whole row turns the switch. */
+export function AlwaysRow({ always, small = false, disabled = false, onChange }: { always: NonNullable<PaymentCard['always']>; small?: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const palette = usePalette();
+  return (
+    <Pressable accessible accessibilityRole="switch" accessibilityLabel={always.words} accessibilityHint="Next time, no question" accessibilityState={{ checked: always.on, disabled }} disabled={disabled} onPress={() => onChange(!always.on)} style={small ? styles.note : styles.always}>
+      <View style={styles.what}>
+        <Text style={[small ? styles.small : styles.alwaysWords, styles.medium, { color: palette.ink }]}>{always.words}</Text>
+        {small ? null : <Text style={[styles.alwaysNote, { color: palette.muted }]}>Next time, no question</Text>}
+      </View>
+      <View pointerEvents="none" style={small && styles.smallSwitch}>
+        <Switch value={always.on} trackColor={{ true: palette.accent, false: palette.lineStrong }} ios_backgroundColor={palette.lineStrong} style={small && styles.shrunk} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -210,7 +247,7 @@ function TextLink({ title, onPress }: { title: string; onPress: () => void }) {
   const palette = usePalette();
   return (
     <Pressable accessibilityRole="button" hitSlop={12} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}>
-      <Text style={[styles.link, { color: palette.accent }]}>{title}</Text>
+      <Text style={[styles.link, styles.stackLink, { color: palette.accent }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -235,10 +272,16 @@ const styles = StyleSheet.create({
   chipIcon: { width: 15, height: 14 },
   note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   noteWords: { flexShrink: 1 },
+  always: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  alwaysWords: { fontSize: 16, lineHeight: 22 },
+  alwaysNote: { fontSize: 14, lineHeight: 19 },
+  smallSwitch: { width: 40, height: 24, alignItems: 'center', justifyContent: 'center' },
+  shrunk: { transform: [{ scale: 0.78 }] },
   trouble: { paddingHorizontal: 14, paddingVertical: 12 },
   behind: { height: 9, borderWidth: StyleSheet.hairlineWidth, borderTopWidth: 0, borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
   links: { minHeight: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
-  link: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  link: { fontWeight: '600' },
+  stackLink: { fontSize: 15, lineHeight: 20 },
   question: { gap: 10 },
   questionText: { fontSize: 15, lineHeight: 21 },
 });

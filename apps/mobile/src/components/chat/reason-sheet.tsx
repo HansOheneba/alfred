@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Disc, lookOf, type PaymentTarget } from '@/components/chat/payment-card';
+import { AlwaysRow, Disc, lookOf, type PaymentTarget } from '@/components/chat/payment-card';
 import { BottomSheet, type SheetHandle } from '@/components/money/sheet';
 import type { Chat, ChatState } from '@/lib/chat-store';
 import { BETWEEN_ACCOUNTS, choiceLook, currentChoice, paymentCard, reasonChoices, type PaymentCard } from '@/lib/payment-card';
@@ -11,6 +11,7 @@ import { usePalette } from '@/lib/use-palette';
 
 /** Every answer to "What was it for?", for one payment or for each one waiting. */
 export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<PaymentTarget>; chat: Chat; state: ChatState }) {
+  const palette = usePalette();
   const [removing, setRemoving] = useState<'ask' | 'busy' | 'failed' | null>(null);
   const target = sheet.item;
   const cardOf = (id: string): PaymentCard | null => {
@@ -18,6 +19,7 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
     return message ? paymentCard(message, state.filing[id]?.choice) : null;
   };
   const card = target?.id ? cardOf(target.id) : null;
+  const trouble = card && state.trouble[card.id]?.text;
   const waiting = target?.mode === 'all' ? target.ids.flatMap((id) => cardOf(id) ?? []).filter((item) => item.asks) : [];
 
   const close = () => {
@@ -55,8 +57,19 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
       {card ? (
         <>
           <About words={card.about} />
+          {trouble ? (
+            <Text accessibilityRole="alert" style={[styles.trouble, { color: palette.danger }]}>
+              {trouble}
+            </Text>
+          ) : null}
           <Choices card={card} onPick={pick} />
-          {target?.mode === 'change' && card.transactionId ? <Remove onPress={() => setRemoving('ask')} /> : null}
+          {target?.mode === 'change' && (card.always || card.transactionId) ? (
+            <View style={styles.end}>
+              <View style={[styles.line, { backgroundColor: palette.sheetLine }]} />
+              {card.always ? <AlwaysRow always={card.always} onChange={(on) => void chat.setAlways(card.id, on)} /> : null}
+              {card.transactionId ? <Remove onPress={() => setRemoving('ask')} /> : null}
+            </View>
+          ) : null}
         </>
       ) : (
         <Waiting cards={waiting} onOpen={(id) => target?.mode === 'all' && sheet.update({ ...target, id })} />
@@ -129,13 +142,10 @@ function Waiting({ cards, onOpen }: { cards: PaymentCard[]; onOpen: (id: string)
 function Remove({ onPress }: { onPress: () => void }) {
   const palette = usePalette();
   return (
-    <View style={styles.end}>
-      <View style={[styles.line, { backgroundColor: palette.sheetLine }]} />
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.remove, { backgroundColor: palette.surface2, opacity: pressed ? 0.6 : 1 }]}>
-        <SymbolView name="trash" size={18} tintColor={palette.ink} />
-        <Text style={[styles.name, { color: palette.ink }]}>Remove payment</Text>
-      </Pressable>
-    </View>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.remove, { backgroundColor: palette.surface2, opacity: pressed ? 0.6 : 1 }]}>
+      <SymbolView name="trash" size={18} tintColor={palette.ink} />
+      <Text style={[styles.name, { color: palette.ink }]}>Remove payment</Text>
+    </Pressable>
   );
 }
 
@@ -159,6 +169,7 @@ function Confirm({ failed, busy, onRemove, onCancel }: { failed: boolean; busy: 
 
 const styles = StyleSheet.create({
   about: { marginTop: -8, fontSize: 15, lineHeight: 20 },
+  trouble: { fontSize: 15, lineHeight: 20 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 2, marginHorizontal: -8 },
   choice: { flexGrow: 1, flexBasis: '45%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 10, borderRadius: 12 },
   wide: { flexBasis: '100%' },

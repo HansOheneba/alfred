@@ -74,6 +74,10 @@ export type ServerMessage = {
   paymentNotice?: { bankMessageId: string; requiresPurpose: boolean };
   notice?: PaymentNotice;
   moved?: MovedCard;
+  /** Whether the next payment to this payee takes the same category without asking. */
+  always?: { payee: string; on: boolean };
+  /** A removed payment that can go back into the records. */
+  canPutBack?: boolean;
   /** Alfred is waiting for Confirm or Cancel on this message. */
   actionId?: string | null;
   /** The card ran out unanswered, so nothing was saved. */
@@ -118,7 +122,7 @@ export function withoutRemovedNotices(current: ChatMessage[], incoming: ChatMess
 }
 
 /** A payment's card can change after it's sent, and the server leaves out what no longer holds. */
-const redrawn = (message: ChatMessage) => (message.notice || message.moved ? { receipts: undefined, receiptsGone: undefined, moved: undefined } : {});
+const redrawn = (message: ChatMessage) => (message.notice || message.moved ? { receipts: undefined, receiptsGone: undefined, moved: undefined, always: undefined, canPutBack: undefined } : {});
 
 /** Mirrors lib/accounts/thread.ts: what only this phone knows stays. */
 export function mergeThread(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {

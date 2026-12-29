@@ -19,7 +19,7 @@ export type ThreadState = {
   lines: Readonly<Record<string, LinePhase>>;
   /** By message id. */
   filing: Readonly<Record<string, Filing>>;
-  /** Payments whose change didn't go through, by message id. */
+  /** Payments whose change didn't go through, by message id, with the category it was for. */
   trouble: Readonly<Record<string, { choice: string | null; text: string }>>;
   /** Ids of the payments skipped on this visit, the latest last. */
   skipped: readonly string[];
@@ -80,8 +80,7 @@ function paymentView(message: ChatMessage, thread: ThreadState): Extract<Message
   const card = paymentCard(message, thread.filing[message.id]?.choice);
   const asked = !card.asks && message === newest(thread.messages) && !thread.busy ? thread.choices.flat() : [];
   const words = asked.length ? questionOf(message.text) : null;
-  const trouble = card.status === 'removed' ? undefined : thread.trouble[message.id];
-  return { kind: 'payment', card, question: words ? { text: words, choices: asked } : null, trouble: trouble?.text ?? null, justArrived: justArrived(message, thread.now), waiting: [] };
+  return { kind: 'payment', card, question: words ? { text: words, choices: asked } : null, trouble: thread.trouble[message.id]?.text ?? null, justArrived: justArrived(message, thread.now), waiting: [] };
 }
 
 /** In the web's order of precedence (app/chat/chat-panel.tsx). Null while a milestone waits for the words before it. */

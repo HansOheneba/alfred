@@ -46,6 +46,17 @@ describe("a payment's card", () => {
     expect(paymentCard(payment())).toMatchObject({ status: "logged", asks: false, canChange: true, detail: "Food · MoMo · 1:14 PM" });
   });
 
+  it("offers Always and Put it back only when the server can do them", () => {
+    expect(paymentCard(payment())).toMatchObject({ always: null });
+    expect(paymentCard(payment({ always: { payee: "Chop Bar", on: true } }))).toMatchObject({ always: { words: "Always Food for Chop Bar", on: true } });
+    expect(paymentCard(payment({ receiptsGone: true }))).toMatchObject({ canPutBack: false });
+    expect(paymentCard(payment({ receiptsGone: true, canPutBack: true }))).toMatchObject({ canPutBack: true });
+  });
+
+  it("asks at once about one still held in case it's a transfer", () => {
+    expect(paymentCard(payment({ notice: notice({ pending: true }), receipts: [receipt({ category: "Money out" })] }))).toMatchObject({ status: "logged", asks: true });
+  });
+
   it("changes as soon as an answer is tapped", () => {
     const card = paymentCard(waiting("p1", 14), "Transport");
     expect(card).toMatchObject({ status: "logged", asks: false, detail: "Transport · MoMo · 1:14 PM" });

@@ -75,6 +75,8 @@ export type PaymentCard = {
   /** Nobody has said what it was for. */
   asks: boolean;
   canChange: boolean;
+  always: { words: string; on: boolean } | null;
+  canPutBack: boolean;
 };
 
 export const isPaymentCard = (message: Pick<ChatMessage, 'role' | 'notice' | 'moved'>) => message.role === 'assistant' && Boolean(message.notice || message.moved);
@@ -88,11 +90,11 @@ export function paymentCard(message: ChatMessage, picked?: string): PaymentCard 
   const direction = notice?.direction ?? 'out';
   const removed = message.receiptsGone === true;
   const waiting = paymentNotice?.requiresPurpose === true;
-  const pending = !removed && !picked && !between && (notice?.pending === true || (!receipt && (waiting || notice?.hold === true)));
+  const pending = !removed && !picked && !between && !receipt && (notice?.pending === true || waiting || notice?.hold === true);
 
   const said = picked ?? receipt?.category ?? null;
   const category = between || removed || !said || NOT_SAID.has(said) ? null : said;
-  const asks = !removed && !between && !picked && !notice?.pending && (waiting || (receipt !== undefined && NOT_SAID.has(receipt.category)));
+  const asks = !removed && !between && !picked && (waiting || (receipt !== undefined && NOT_SAID.has(receipt.category)));
 
   const time = clockTime(notice?.at ?? message.createdAt);
   const name = moved
@@ -120,6 +122,8 @@ export function paymentCard(message: ChatMessage, picked?: string): PaymentCard 
     fee: feeMinor > 0 && !removed ? signed('−', money(feeMinor, moved?.currency ?? notice?.currency ?? '')) : null,
     asks,
     canChange: bankMessageId !== null && !removed && (asks || between || receipt !== undefined || notice?.pending === true),
+    always: message.always && category ? { words: `Always ${category} for ${message.always.payee}`, on: !picked && message.always.on } : null,
+    canPutBack: removed && message.canPutBack === true && bankMessageId !== null,
   };
 }
 
