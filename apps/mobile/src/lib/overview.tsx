@@ -50,7 +50,7 @@ export function OverviewProvider({ children }: { children: ReactNode }) {
     const run = readOverview()
       .then((next) => {
         if (next.status !== 'ready') stale.current = true;
-        setLoad(next.status === 'ready' ? { ...next, refreshing: false } : next);
+        setLoad((current) => (next.status === 'ready' ? { ...next, refreshing: false } : current.status === 'ready' ? { ...current, refreshing: false } : next));
       })
       .finally(() => {
         running.current = null;

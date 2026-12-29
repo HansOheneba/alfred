@@ -91,7 +91,7 @@ export function BottomSheet({ open, title, onClose, onDismissed, trailing, child
   );
 }
 
-export function ConfirmSheet({ open, title, text, confirm, cancel = 'Cancel', onConfirm, onClose, busy = false, problem }: {
+export function ConfirmSheet({ open, title, text, confirm, cancel = 'Cancel', onConfirm, onClose, onDismissed, busy = false, problem }: {
   open: boolean;
   title: string;
   text: string;
@@ -99,12 +99,13 @@ export function ConfirmSheet({ open, title, text, confirm, cancel = 'Cancel', on
   cancel?: string;
   onConfirm: () => void;
   onClose: () => void;
+  onDismissed?: () => void;
   busy?: boolean;
   problem?: string | null;
 }) {
   const palette = usePalette();
   return (
-    <BottomSheet open={open} title={title} onClose={onClose} trailing={null}>
+    <BottomSheet open={open} title={title} onClose={onClose} onDismissed={onDismissed} trailing={null}>
       <Text style={[styles.text, { color: palette.muted }]}>{text}</Text>
       {problem ? (
         <Text accessibilityRole="alert" style={[styles.text, { color: palette.danger }]}>
