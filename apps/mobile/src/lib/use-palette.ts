@@ -1,3 +1,5 @@
+import '@/lib/appearance';
+
 import { useColorScheme } from 'react-native';
 
 import { Colors, Tones, type Palette } from '@/constants/theme';
