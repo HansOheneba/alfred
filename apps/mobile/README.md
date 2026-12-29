@@ -27,7 +27,7 @@ EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_X_lwApjQR95fRNkSLVGebw_sX96taRM \
 npx expo run:ios
 ```
 
-To try chat with made-up data and no cost, run `node dev/mock-api.mjs` and start the app with `EXPO_PUBLIC_API_URL=http://localhost:3011`; the file's first lines say what you can ask it for.
+To see any screen with made-up data and no cost, or take pictures of it, see `dev/README.md`.
 
 The EAS `development` and `preview` builds use staging; `production` uses the live app.
 
