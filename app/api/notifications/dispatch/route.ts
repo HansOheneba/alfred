@@ -7,6 +7,7 @@ import { logError } from "@/lib/log";
 import { recoveryConfiguration,recordRecoveryCompletion,recordRecoveryFailure } from "@/lib/notifications/recovery";
 import type { SupabaseSettings } from "@/lib/config";
 import { dispatchMessageNotifications } from "@/lib/notifications/messages";
+import { deliverBadgeNews } from "@/lib/notifications/badges";
 import { deliverCheckins } from "@/lib/reminders/checkin-delivery";
 import { checkinSenders } from "@/lib/reminders/checkin-senders";
 import { deliverBudgetAlerts } from "@/lib/reminders/budget-alerts";
@@ -46,10 +47,14 @@ export async function POST(request:Request):Promise<Response> {
       logError("weekly_letters",new Error("Weekly letters could not complete."));
       return {sent:0};
     });
+    const badges=await deliverBadgeNews({settings,now:new Date(),deadlineAt:Math.min(Date.now()+5_000,deadlineAt-25_000)}).catch(()=>{
+      logError("badge_news",new Error("Badge news could not complete."));
+      return {sent:0};
+    });
     const messages=await dispatchMessageNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,Math.min(20_000,deadlineAt-Date.now()-20_000))});
     const result=await dispatchScheduledNotifications(settings,new Date(),{timeBudgetMs:Math.max(0,deadlineAt-Date.now())});
     await recordRecoveryCompletion(settings);
-    return privateJSON({ok:true,mentionsRecovered,overnight,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,weeklyLetters:weeklyLetters.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
+    return privateJSON({ok:true,mentionsRecovered,overnight,checkins:checkins.sent,budgetAlerts:budgetAlerts.sent,weeklyLetters:weeklyLetters.sent,badges:badges.sent,messageNotifications:messages,recoveryCheckedIn:true,...result});
   }
   catch{
     if(settings)await recordRecoveryFailure(settings).catch(()=>undefined);
