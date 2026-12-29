@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireOwner } from "@/lib/web/api";
-import { createNotificationStore } from "@/lib/notifications/store";
+import { AppAlreadyNotifies, createNotificationStore } from "@/lib/notifications/store";
 import { pushConfiguration } from "@/lib/notifications/push";
 import { pushPlatform } from "@/lib/notifications/platform";
 import { notificationJSON, privateJSON, sameOrigin, displayedOwnerMatches } from "@/lib/notifications/http";
@@ -13,7 +13,10 @@ export async function POST(request:Request):Promise<Response> {
     if(!pushConfiguration().ready)return privateJSON({ok:false,text:"Web push has not been configured on the server."},503);
     const deviceId=await createNotificationStore(owner.settings.supabase).subscribe(owner.profile.profileId,await notificationJSON(request),pushPlatform(request.headers.get("user-agent")));
     return privateJSON({ok:true,deviceId});
-  }catch{return privateJSON({ok:false,text:"This browser could not be registered. Check notification permission and try again."},400);}
+  }catch(error){
+    if(error instanceof AppAlreadyNotifies)return privateJSON({ok:false,text:"Your iPhone already gets these from the Alfred app."},409);
+    return privateJSON({ok:false,text:"This browser could not be registered. Check notification permission and try again."},400);
+  }
 }
 export async function DELETE(request:Request):Promise<Response> {
   if(!sameOrigin(request))return privateJSON({ok:false,text:"Use the signed-in Alfred page to remove this browser."},403);
