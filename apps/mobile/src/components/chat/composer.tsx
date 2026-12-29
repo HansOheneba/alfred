@@ -74,7 +74,7 @@ export function Composer({ draft, locked, onSend, onPhoto }: Props) {
         accessibilityState={{ disabled: !ready }}
         disabled={!ready}
         onPress={send}
-        style={({ pressed }) => [styles.send, { backgroundColor: palette.accent, opacity: ready ? (pressed ? 0.7 : 1) : 0.45 }]}>
+        style={({ pressed }) => [styles.send, { backgroundColor: palette.accent, opacity: locked ? 0.45 : pressed ? 0.7 : 1 }]}>
         <SymbolView name="paperplane" size={19} tintColor={palette.accentInk} />
       </Pressable>
     </Glass>

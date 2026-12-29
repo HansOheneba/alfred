@@ -47,13 +47,13 @@ export function Bubble({ said, children }: { said: string; children: ReactNode }
 export function Words({ text }: { text: string }) {
   const palette = usePalette();
   return (
-    <View style={styles.words}>
+    <View>
       {textBlocks(text).map((block, index) =>
         block.list ? (
-          <View key={index} style={styles.list}>
+          <View key={index}>
             {block.lines.map((line, item) => (
               <View key={item} style={styles.item}>
-                <Text style={[styles.text, { color: palette.accent }]}>•</Text>
+                <Text style={[styles.text, { color: palette.ink }]}>•</Text>
                 <Text selectable style={[styles.text, styles.itemText, { color: palette.ink }]}>
                   {line}
                 </Text>
@@ -96,9 +96,7 @@ const styles = StyleSheet.create({
   telegram: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   telegramText: { fontSize: 12, fontWeight: '500' },
   bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, gap: 8, borderWidth: 1, borderRadius: 20, borderBottomLeftRadius: 6 },
-  words: { gap: 8 },
-  list: { gap: 6 },
-  item: { flexDirection: 'row', gap: 8 },
+  item: { flexDirection: 'row', gap: 5 },
   itemText: { flexShrink: 1 },
   text: { fontSize: 16, lineHeight: 22 },
 });

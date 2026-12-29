@@ -1,7 +1,7 @@
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { AlfredRow, Bubble, Words } from '@/components/chat/bubble';
 import { Answers } from '@/components/chat/chips';
@@ -47,6 +47,17 @@ function useArrival(id: string, justArrived: boolean): boolean {
   return arrives;
 }
 
+/** Whether this has been anything else since it came on screen. */
+function useChanged(now: string): boolean {
+  const [last, setLast] = useState(now);
+  const [changed, setChanged] = useState(false);
+  if (now !== last) {
+    setLast(now);
+    setChanged(true);
+  }
+  return changed;
+}
+
 export function PaymentRow({ view, chat, locked, onOpen }: { view: Extract<MessageView, { kind: 'payment' }>; chat: Chat; locked: boolean; onOpen: (target: PaymentTarget) => void }) {
   const palette = usePalette();
   const { card, waiting } = view;
@@ -87,7 +98,7 @@ function PaymentCardView({ view: { card, trouble }, arrives, chat, locked, onOpe
   const removed = card.status === 'removed';
   const ink = removed ? palette.muted : palette.ink;
   const changes = card.canChange && !card.asks;
-  const still = motionReduced();
+  const pops = useChanged(`${card.kind}:${card.category}`) && !motionReduced();
   return (
     <Card>
       <Pressable
@@ -98,32 +109,32 @@ function PaymentCardView({ view: { card, trouble }, arrives, chat, locked, onOpe
         disabled={!changes || locked}
         onPress={() => onOpen({ mode: 'change', id: card.id })}
         style={({ pressed }) => [styles.payment, pressed && { backgroundColor: palette.surface2 }]}>
-        <LayoutAnimationConfig skipEntering={!arrives}>
-          <View style={styles.category}>
-            <Animated.View key={`${card.kind}:${card.category}`} entering={still || arrives ? undefined : ZoomIn.springify().damping(14).stiffness(220)}>
-              <Disc look={lookOf(card)} size={44} faded={removed} />
+        <View style={styles.category}>
+          <Animated.View key={`${card.kind}:${card.category}`} entering={pops ? ZoomIn.springify().damping(14).stiffness(220) : undefined}>
+            <Disc look={lookOf(card)} size={44} faded={removed} />
+          </Animated.View>
+          {card.status === 'logged' ? (
+            <Animated.View
+              key={`tick:${card.category}`}
+              entering={pops || arrives ? ZoomIn.springify().damping(12).stiffness(240).delay(pops ? 90 : 240) : undefined}
+              style={[styles.tick, { backgroundColor: palette.income, borderColor: palette.surface }]}>
+              <SymbolView name="checkmark" size={8} weight="bold" tintColor={palette.surface} />
             </Animated.View>
-            {card.status === 'logged' ? (
-              <Animated.View
-                key={`tick:${card.category}`}
-                entering={still ? undefined : ZoomIn.springify().damping(12).stiffness(240).delay(arrives ? 240 : 90)}
-                style={[styles.tick, { backgroundColor: palette.income, borderColor: palette.surface }]}>
-                <SymbolView name="checkmark" size={8} weight="bold" tintColor={palette.surface} />
-              </Animated.View>
-            ) : null}
-          </View>
-          <View style={styles.what}>
-            <Text numberOfLines={1} style={[styles.name, { color: ink }]}>
+          ) : null}
+        </View>
+        <View style={styles.lines}>
+          <View style={styles.line}>
+            <Text numberOfLines={card.kind === 'between' ? 2 : 1} style={[styles.name, styles.stretch, { color: ink }]}>
               {card.name}
             </Text>
-            <Animated.Text key={card.detail} numberOfLines={1} entering={still || arrives ? undefined : FadeIn.duration(220)} style={[styles.small, { color: palette.muted }]}>
+            <Text style={[styles.name, styles.figure, { color: removed ? palette.muted : card.kind === 'in' ? palette.income : palette.ink }, removed && styles.struck]}>{card.amount}</Text>
+          </View>
+          <View style={styles.line}>
+            <Animated.Text key={card.detail} numberOfLines={1} entering={pops ? FadeIn.duration(220) : undefined} style={[styles.small, styles.stretch, { color: palette.muted }]}>
               {card.detail}
             </Animated.Text>
+            <Text style={[styles.small, styles.medium, { color: card.status === 'logged' ? palette.income : palette.muted }]}>{STATUS[card.status]}</Text>
           </View>
-        </LayoutAnimationConfig>
-        <View style={styles.amount}>
-          <Text style={[styles.name, styles.figure, { color: removed ? palette.muted : card.kind === 'in' ? palette.income : palette.ink }, removed && styles.struck]}>{card.amount}</Text>
-          <Text style={[styles.small, styles.medium, { color: card.status === 'logged' ? palette.income : palette.muted }]}>{STATUS[card.status]}</Text>
         </View>
       </Pressable>
       <Fold color={palette.surface2}>
@@ -153,12 +164,18 @@ function Ask({ card, chat, locked, onMore }: { card: PaymentCard; chat: Chat; lo
       <Text style={[styles.small, styles.medium, { color: palette.muted }]}>What was it for?</Text>
       <View style={styles.choices}>
         {shown.map((choice) => (
-          <ChoiceChip key={choice} label={choice} look={choiceLook(choice)} disabled={locked} onPress={() => void chat.file(card.id, choice)} />
+          <ChoiceChip key={choice} label={choice} look={chipLook(choice, card)} disabled={locked} onPress={() => void chat.file(card.id, choice)} />
         ))}
         {more ? <ChoiceChip label="More" look={{ tone: 'other', icon: 'ellipsis' }} disabled={locked} onPress={onMore} /> : null}
       </View>
     </Animated.View>
   );
+}
+
+/** Kinds of money in are told apart by their icons, not by colour. */
+function chipLook(choice: string, { direction }: PaymentCard): Look | null {
+  const look = choiceLook(choice);
+  return look && direction === 'in' ? { ...look, tone: 'other' } : look;
 }
 
 function ChoiceChip({ label, look, disabled, onPress }: { label: string; look: Look | null; disabled: boolean; onPress: () => void }) {
@@ -210,7 +227,7 @@ export function AlwaysRow({ always, small = false, disabled = false, onChange }:
   const palette = usePalette();
   return (
     <Pressable accessible accessibilityRole="switch" accessibilityLabel={always.words} accessibilityHint="Next time, no question" accessibilityState={{ checked: always.on, disabled }} disabled={disabled} onPress={() => onChange(!always.on)} style={small ? styles.note : styles.always}>
-      <View style={styles.what}>
+      <View style={styles.stretch}>
         <Text style={[small ? styles.small : styles.alwaysWords, styles.medium, { color: palette.ink }]}>{always.words}</Text>
         {small ? null : <Text style={[styles.alwaysNote, { color: palette.muted }]}>Next time, no question</Text>}
       </View>
@@ -258,8 +275,9 @@ const styles = StyleSheet.create({
   payment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingLeft: 14, paddingRight: 16 },
   category: { width: 44, height: 44 },
   tick: { position: 'absolute', left: 28, top: 28, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
-  what: { flex: 1, gap: 1 },
-  amount: { alignItems: 'flex-end', gap: 1 },
+  lines: { flex: 1, gap: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stretch: { flex: 1 },
   name: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   figure: { fontVariant: ['tabular-nums'] },
   struck: { textDecorationLine: 'line-through' },
