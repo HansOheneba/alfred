@@ -13,6 +13,7 @@ const SHIMS = {
   '@expo/ui/swift-ui': 'swift-ui',
   'expo-file-system': 'file-system',
   'expo-glass-effect': 'glass-effect',
+  'expo-notifications': 'notifications',
   'expo-secure-store': 'secure-store',
   'expo-status-bar': 'status-bar',
   'expo-symbols': 'symbols',

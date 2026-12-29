@@ -1,10 +1,14 @@
 import { fetch } from 'expo/fetch';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import { codeProblem, saveProblem, sessionIn, signInProblem, type Problem, type Provider } from '@/lib/auth-view';
 import { API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
+
+/** Alfred offers automated logging only to iPhones, and tells by this, as it does for a browser. */
+const PHONE = Platform.OS === 'ios' ? `Alfred/1.0 (iPhone; CPU iPhone OS ${String(Platform.Version).replaceAll('.', '_')} like Mac OS X)` : null;
 
 /**
  * Calls Alfred's API as the signed-in person: their access token goes in the
@@ -16,6 +20,7 @@ export async function apiFetch(path: string, init: { method?: string; headers?: 
   const { data } = await supabase.auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set('authorization', `Bearer ${data.session.access_token}`);
+  if (PHONE) headers.set('user-agent', PHONE);
   // fetch sets a form's content type itself, with the boundary between its parts.
   if (typeof init.body === 'string' && !headers.has('content-type')) headers.set('content-type', 'application/json');
   return fetch(`${API_URL}${path}`, { ...init, headers });
