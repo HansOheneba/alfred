@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  automationStatus, cameEmpty, fixCards, nextSetup, oneUnit, packSetup, passIn, paymentWords, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
+  automationFits, automationStatus, cameEmpty, fixCards, nextSetup, oneUnit, packSetup, passIn, paymentWords, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
   type LoggedPayment, type ServerSide, type Setup, type SetupEvent,
 } from "../apps/mobile/src/lib/automation-view";
+import { screenSmsText } from "@/lib/bank/sms-filter";
 import { linkPayload } from "@/lib/bank/shortcut-link";
 
 const OWNER = "owner-ama";
@@ -86,26 +87,33 @@ describe("the status page", () => {
   const intro: Setup = { step: "intro" };
 
   it("is on when texts arrive, off when never set up or only half done", () => {
-    expect(automationStatus(server(on, payment), ran("sent"), intro)).toEqual({ kind: "on", payment });
-    expect(automationStatus(server({ status: "not_set_up" }), phone, intro)).toEqual({ kind: "off" });
-    expect(automationStatus(server(notLinked), phone, go([begun("steps")]))).toEqual({ kind: "off" });
+    expect(automationStatus(server(on, payment), ran("sent"), intro, "GHS")).toEqual({ kind: "on", payment });
+    expect(automationStatus(server({ status: "not_set_up" }), phone, intro, "GHS")).toEqual({ kind: "off" });
+    expect(automationStatus(server(notLinked), phone, go([begun("steps")]), "GHS")).toEqual({ kind: "off" });
   });
 
   it("is waiting, not off, after I’ll check later and after a reconnect", () => {
-    expect(automationStatus(server(notLinked), phone, trying())).toEqual({ kind: "waiting" });
-    expect(automationStatus(server(notLinked), ran("waiting"), intro)).toEqual({ kind: "waiting" });
+    expect(automationStatus(server(notLinked), phone, trying(), "GHS")).toEqual({ kind: "waiting" });
+    expect(automationStatus(server(notLinked), ran("waiting"), intro, "GHS")).toEqual({ kind: "waiting" });
   });
 
   it("names the fix each problem needs", () => {
-    expect(automationStatus(server({ ...on, problem: "no_text" }), null, intro)).toEqual({ kind: "problem", fix: "shortcuts" });
-    expect(automationStatus(server(on), ran("empty"), intro)).toEqual({ kind: "problem", fix: "shortcuts" });
-    expect(automationStatus(server(on), ran("key_rejected"), intro)).toEqual({ kind: "problem", fix: "reconnect" });
-    expect(automationStatus(server(on), { ...ran("sent"), hasKey: false, lastRun: null }, intro)).toEqual({ kind: "problem", fix: "reconnect" });
-    expect(automationStatus(server({ ...on, problem: "old_key" }), null, intro)).toEqual({ kind: "problem", fix: "again" });
+    expect(automationStatus(server({ ...on, problem: "no_text" }), null, intro, "GHS")).toEqual({ kind: "problem", fix: "shortcuts" });
+    expect(automationStatus(server(on), ran("empty"), intro, "GHS")).toEqual({ kind: "problem", fix: "shortcuts" });
+    expect(automationStatus(server(on), ran("key_rejected"), intro, "GHS")).toEqual({ kind: "problem", fix: "reconnect" });
+    expect(automationStatus(server(on), { ...ran("sent"), hasKey: false, lastRun: null }, intro, "GHS")).toEqual({ kind: "problem", fix: "reconnect" });
+    expect(automationStatus(server({ ...on, problem: "old_key" }), null, intro, "GHS")).toEqual({ kind: "problem", fix: "again" });
   });
 
   it("stays on when only an older shortcut on the phone is failing", () => {
-    expect(automationStatus(server({ ...on, problem: "old_key" }, payment), ran("sent"), intro)).toEqual({ kind: "on", payment });
+    expect(automationStatus(server({ ...on, problem: "old_key" }, payment), ran("sent"), intro, "GHS")).toEqual({ kind: "on", payment });
+  });
+
+  it("says it isn't ready for other currencies, and still lets someone turn it off", () => {
+    const off = automationStatus(server({ status: "not_set_up" }), phone, intro, "NGN");
+    expect(off).toEqual({ kind: "unfit", on: false });
+    expect(statusWords(off, new Date())).toMatchObject({ picture: "off", line: "For now, Alfred can only read payment texts from Ghana." });
+    expect(automationStatus(server(on, payment), ran("sent"), intro, "USD")).toEqual({ kind: "unfit", on: true });
   });
 
   it("says when the last payment came, in the phone's own time", () => {
@@ -115,6 +123,13 @@ describe("the status page", () => {
     expect(line("2026-12-29T08:00:00Z")).toBe("Last payment Sat 26 Dec, 1:14 PM");
     expect(line("2026-12-26T18:00:00Z", "Asia/Tokyo")).toBe("Last payment yesterday, 10:14 PM");
   });
+});
+
+it("offers logging only for the currencies the text filter reads", () => {
+  for (const currency of ["GHS", "NGN", "KES", "USD", "GBP"]) {
+    const text = `Payment made for ${currency} 45.00 to CHOP BAR Current Balance: ${currency} 312.40. Transaction ID: 52100000101.`;
+    expect([currency, automationFits(currency)]).toEqual([currency, screenSmsText(text).kind === "payment"]);
+  }
 });
 
 describe("the words", () => {

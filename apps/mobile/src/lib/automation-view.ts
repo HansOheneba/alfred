@@ -6,6 +6,10 @@ export type LoggedPayment = { id: string; description: string; category: string;
 export type Logging = { status: 'not_set_up' } | { status: 'on' | 'not_linked'; lastText: string | null; problem?: 'old_key' | 'no_text' | null };
 export type ServerSide = { logging: Logging; lastPayment: LoggedPayment | null };
 
+/** The currencies whose payment texts the filter in lib/bank/sms-filter.ts can read. */
+const READABLE = new Set(['GHS']);
+export const automationFits = (currency: string) => READABLE.has(currency);
+
 export type Path = 'one_tap' | 'steps';
 
 /** `before` is when the server logged the payment that was already last, so the two clocks never mix. */
@@ -76,12 +80,14 @@ export function unpackSetup(kept: string, ownerId: string): Setup {
 }
 
 export type Status =
+  | { kind: 'unfit'; on: boolean }
   | { kind: 'off' }
   | { kind: 'waiting' }
   | { kind: 'on'; payment: LoggedPayment | null }
   | { kind: 'problem'; fix: 'shortcuts' | 'reconnect' | 'again' };
 
-export function automationStatus({ logging, lastPayment }: ServerSide, phone: AutomationStatus | null, setup: Setup): Status {
+export function automationStatus({ logging, lastPayment }: ServerSide, phone: AutomationStatus | null, setup: Setup, currency: string): Status {
+  if (!automationFits(currency)) return { kind: 'unfit', on: logging.status !== 'not_set_up' };
   if (logging.status === 'not_set_up') return { kind: 'off' };
   const last = phone?.lastRun?.result;
   if (phone?.hasRun && (!phone.hasKey || last === 'key_rejected')) return { kind: 'problem', fix: 'reconnect' };
@@ -93,10 +99,14 @@ export function automationStatus({ logging, lastPayment }: ServerSide, phone: Au
   return phone?.hasKey && (phone.hasRun || setup.step === 'try' || setup.step === 'fix') ? { kind: 'waiting' } : { kind: 'off' };
 }
 
+export const UNFIT = { title: 'Not in your currency yet', line: 'For now, Alfred can only read payment texts from Ghana.' };
+
 export type StatusWords = { picture: 'on' | 'off' | 'problem'; title: string; line: string };
 
 export function statusWords(status: Status, now: Date, timeZone?: string): StatusWords {
   switch (status.kind) {
+    case 'unfit':
+      return { picture: 'off', ...UNFIT };
     case 'off':
       return { picture: 'off', title: 'Let Alfred log for you', line: 'Payment texts go straight to Alfred' };
     case 'waiting':
