@@ -167,18 +167,18 @@ export type Screen = 'automation' | 'contains' | 'action' | 'done';
 /** One picture of Shortcuts on iOS 27, and the part to look at: x, y, width and height. */
 export type Tap = { screen: Screen; title: string; note: string; spot: readonly [number, number, number, number] };
 
-const FINISH: Tap = { screen: 'done', title: 'Put the blue Message in it', note: 'Tap Message, then Select Variable.', spot: [186, 616, 222, 60] };
+const FINISH: Tap = { screen: 'done', title: 'Put the blue Message in it', note: 'Tap the faded Message, then Select Variable.', spot: [186, 616, 222, 60] };
 
 /** Each picture covers a few taps, and shows how it looks once they are done. */
 export const SETUP_TAPS: readonly Tap[] = [
   { screen: 'automation', title: 'Tap Automation, then Message', note: 'See your shortcuts? Tap + first.', spot: [32, 1276, 657, 117] },
-  { screen: 'contains', title: 'Set Message contains GHS', note: 'Tap Sender to change it to Message.', spot: [40, 402, 460, 71] },
+  { screen: 'contains', title: 'Set Message contains GHS', note: 'Tap the first Sender and pick Message.', spot: [40, 402, 460, 71] },
   { screen: 'action', title: 'Add Log with Alfred', note: 'Tap Search and type Alfred.', spot: [32, 495, 657, 102] },
   FINISH,
 ];
 
 /** For when Log with Alfred runs without its text. */
-export const FIX_TAPS: readonly Tap[] = [FINISH];
+export const FIX_TAPS: readonly Tap[] = [{ ...FINISH, note: 'Tap the word after Log, then Select Variable.' }];
 
 /** When Shortcuts was closed, iOS sometimes shows the list of shortcuts instead. */
 export const NEW_SHORTCUT = 'shortcuts://create-shortcut';

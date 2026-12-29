@@ -21,6 +21,8 @@ import { usePalette } from '@/lib/use-palette';
 /** This close to the newest message counts as looking at it. */
 const NEAR_END = 60;
 const GAP = 14;
+/** Extra room above and below a payment card, so a run of them doesn't read as one block. */
+const CARD_ROOM = 5;
 
 /** How much of the screen the keyboard covers. The change glides with the keyboard. */
 function useKeyboardHeight(): number {
@@ -95,7 +97,7 @@ export default function ChatScreen() {
           data={rows}
           keyExtractor={(row) => threadKey(row.message)}
           renderItem={({ item }) => (
-            <View style={styles.row}>
+            <View style={[styles.row, item.view.kind === 'payment' && styles.card]}>
               {item.day ? <Text style={[styles.day, { color: palette.muted }]}>{item.day}</Text> : null}
               <MessageRow row={item} chat={chat} locked={locked} onOpen={sheet.show} />
             </View>
@@ -158,6 +160,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', padding: 16 },
   row: { paddingTop: GAP, gap: GAP },
+  card: { paddingTop: GAP + CARD_ROOM, paddingBottom: CARD_ROOM },
   day: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
