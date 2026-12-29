@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { SigningIn } from '@/components/auth/signing-in';
 import { CodeStep, EntryStep, ForgotStep, NewPasswordStep } from '@/components/auth/steps';
+import { Welcome } from '@/components/onboarding/welcome';
 import { requestCode, saveNewPassword, signInWithCode, signInWithPassword, signInWithProvider } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cleanEmail, emailOk, nextFlow, passwordProblem, RESEND_WAIT_MS, START, wordsFor, type Problem, type Provider } from '@/lib/auth-view';
@@ -13,6 +14,7 @@ const CALM = new Set<Problem>(['closed', 'cannot-save']);
 export default function SignInScreen() {
   const { hold } = useAuth();
   const [flow, dispatch] = useReducer(nextFlow, START);
+  const [welcomed, setWelcomed] = useState(false);
   const { step, sending, problem } = flow;
   const email = cleanEmail(flow.email);
   const resent = step.at === 'code' && step.resend === 'waiting' ? step.round : 0;
@@ -87,6 +89,12 @@ export default function SignInScreen() {
     if (failed) stop(failed === 'cancelled' ? null : failed);
   }
 
+  const begin = (to: 'create' | 'return') => {
+    dispatch({ type: 'go', to });
+    setWelcomed(true);
+  };
+
+  if (!welcomed) return <Welcome onStart={() => begin('create')} onSignIn={() => begin('return')} />;
   if (sending === 'finish') return <SigningIn />;
   if (step.at === 'new-password') return <NewPasswordStep flow={flow} onEdited={() => dispatch({ type: 'edited' })} onSave={savePassword} onClose={() => hold(false)} />;
 

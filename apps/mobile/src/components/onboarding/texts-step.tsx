@@ -59,7 +59,7 @@ export function TextsStep({ onNext }: StepProps) {
           </View>
         </View>
       </Arrive>
-      <AutomationSetup open={open} onClose={closed} />
+      <AutomationSetup offered open={open} onClose={closed} />
     </StepPage>
   );
 }

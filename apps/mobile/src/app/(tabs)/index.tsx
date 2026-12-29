@@ -1,5 +1,5 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -52,6 +52,17 @@ export default function ChatScreen() {
   const locked = busy || !fresh;
   const prompt = promptFor(state, !draft.text.trim());
   const rows = rowsOf(state).reverse();
+
+  // Another page can put words in the box. Only the person sends them.
+  const { question } = useLocalSearchParams<{ question?: string }>();
+  const { fill } = draft;
+  const asked = useEffectEvent((words: string) => {
+    fill(words);
+    router.setParams({ question: undefined });
+  });
+  useEffect(() => {
+    if (question) asked(question);
+  }, [question]);
 
   useEffect(() => {
     if (busy) list.current?.scrollToOffset({ offset: 0, animated: true });

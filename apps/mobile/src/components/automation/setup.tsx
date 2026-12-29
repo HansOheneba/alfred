@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, Text, View } from 'react-native';
 
 import { Alfred } from '@/components/art/alfred';
@@ -24,17 +24,17 @@ const EXAMPLE_CURRENCY = 'GHS';
 const VIDEO = videoLink(process.env.EXPO_PUBLIC_LOGGING_VIDEO_URL);
 const NOT_OPENED = 'Shortcuts didn’t open. Open it from your Home Screen, then come back here.';
 
-/** `again` starts over instead of picking up where the person left off. */
-export function AutomationSetup({ open, onClose, again = false }: { open: boolean; onClose: () => void; again?: boolean }) {
+/** `again` starts over instead of picking up where the person left off. `offered` skips the first page for someone who just said yes to it. */
+export function AutomationSetup({ open, onClose, again = false, offered = false }: { open: boolean; onClose: () => void; again?: boolean; offered?: boolean }) {
   const ownerId = useAuth().session?.user.id;
   return (
     <FullPage open={open && !!ownerId} onClose={onClose}>
-      {ownerId ? <SetupSteps key={ownerId} ownerId={ownerId} again={again} onClose={onClose} /> : null}
+      {ownerId ? <SetupSteps key={ownerId} ownerId={ownerId} again={again} offered={offered} onClose={onClose} /> : null}
     </FullPage>
   );
 }
 
-function SetupSteps({ ownerId, again, onClose }: { ownerId: string; again: boolean; onClose: () => void }) {
+function SetupSteps({ ownerId, again, offered, onClose }: { ownerId: string; again: boolean; offered: boolean; onClose: () => void }) {
   const [setup, setSetup] = useState<Setup>(() => (again ? { step: 'intro' } : openSetup(ownerId)));
   const [currency, setCurrency] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -71,6 +71,14 @@ function SetupSteps({ ownerId, again, onClose }: { ownerId: string; again: boole
     failed();
     setProblem(!logging.ok ? logging.text : connected && !connected.ok ? connected.text : 'Alfred could not reach the server.');
   }
+
+  const beginOffered = useEffectEvent(() => {
+    if (offered && setup.step === 'intro') void begin();
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => beginOffered(), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function leave(url?: string) {
     if (await openShortcuts(url)) send({ type: 'left', at: Date.now() });
