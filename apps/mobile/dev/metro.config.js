@@ -12,6 +12,7 @@ const SHIMS = {
   '@expo/ui/community/segmented-control': 'segmented-control',
   '@expo/ui/swift-ui': 'swift-ui',
   'expo-file-system': 'file-system',
+  'expo-glass-effect': 'glass-effect',
   'expo-secure-store': 'secure-store',
   'expo-symbols': 'symbols',
   'react-native-web/dist/exports/Alert': 'alert',

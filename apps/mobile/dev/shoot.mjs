@@ -1,4 +1,5 @@
 /** Takes pictures of the iPhone app with made-up data. How to use it: dev/README.md. */
+import { Buffer } from 'node:buffer';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -9,6 +10,8 @@ import { PHONE } from './lib/phone.mjs';
 import { ensureServer, HERE, stopServer } from './lib/server.mjs';
 
 const SETTLE_MS = 350;
+/** A caret or spinner drawn by the app never stops, so style changes alone hold a picture back only this long. */
+const STYLE_MS = 2500;
 const GIVE_UP_MS = 15_000;
 const AT_ONCE = 4;
 const STEPS = ['tap', 'type', 'scroll', 'wait'];
@@ -51,32 +54,34 @@ function shots({ route, scenario, scheme, out }) {
 
 /** Runs in the page before the app: counts requests and notes the last change, to tell when it has settled. */
 const WATCH = `(() => {
-  const state = (window.__settle = { changed: performance.now(), open: 0 });
+  const state = (window.__settle = { changed: performance.now(), styled: 0, open: 0 });
   const real = window.fetch;
   window.fetch = async (...given) => {
     state.open += 1;
     try { return await real(...given); } finally { state.open -= 1; state.changed = performance.now(); }
   };
-  new MutationObserver(() => { state.changed = performance.now(); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  new MutationObserver((changes) => { state[changes.every((item) => item.attributeName === 'style') ? 'styled' : 'changed'] = performance.now(); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 })();`;
 const SETTLED = `(() => {
-  const { changed, open } = window.__settle;
+  const { changed, styled, open } = window.__settle, since = performance.now() - changed;
   const moving = document.getAnimations().some((item) => item.playState === 'running' && item.effect.getTiming().iterations !== Infinity);
-  const loading = document.fonts.status !== 'loaded' || [...document.images].some((image) => !image.complete && image.checkVisibility());
+  const loading = document.fonts.status !== 'loaded' || [...document.images].some((image) => { const { top, bottom } = image.getBoundingClientRect(); return !image.complete && image.checkVisibility() && bottom > 0 && top < innerHeight; });
   if (!document.querySelector('#root')?.childElementCount) return 'nothing drawn yet';
   if (open) return open + ' requests open';
   if (moving) return 'an animation running';
   if (loading) return 'a picture or font loading';
-  return performance.now() - changed > ${SETTLE_MS} ? 'settled' : 'the page still changing';
+  return since > ${SETTLE_MS} && (performance.now() - styled > ${SETTLE_MS} || since > ${STYLE_MS}) ? 'settled' : 'the page still changing';
 })()`;
 
-/** The middle of the frontmost thing with this label or text. */
+/** The middle of the first thing in front with this label or text. Things made to be tapped win. */
 const FIND = (label) => `(() => {
   const wanted = ${JSON.stringify(label.toLowerCase())};
   const said = (item) => [item.getAttribute('aria-label'), item.getAttribute('placeholder'), item.childElementCount ? '' : item.textContent].filter(Boolean).map((text) => text.trim().toLowerCase());
-  const all = [...document.querySelectorAll('body *')].filter((item) => !item.closest('#phone'));
+  const front = [...document.querySelectorAll('[role=dialog], [role=alertdialog]')].at(-1) ?? document.querySelector('#root');
+  const tappable = (item) => Boolean(item.closest('a, button, input, textarea, [tabindex="0"]'));
+  const all = [...front.querySelectorAll('*')].sort((a, b) => tappable(b) - tappable(a));
   for (const fits of [(text) => text === wanted, (text) => text.startsWith(wanted), (text) => text.includes(wanted)]) {
-    for (const item of all.filter((one) => said(one).some(fits)).reverse()) {
+    for (const item of all.filter((one) => said(one).some(fits))) {
       let box = item.getBoundingClientRect();
       if (!box.width) continue;
       if (box.top < 60 || box.bottom > innerHeight - 90) { item.scrollIntoView({ block: 'center' }); box = item.getBoundingClientRect(); }

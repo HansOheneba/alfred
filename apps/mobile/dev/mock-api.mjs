@@ -2,6 +2,7 @@
  * Alfred's API, Supabase sign-in and the app itself, all made up, on one local port. `node dev/shoot.mjs` starts it
  * for you; to look around by hand, run `node dev/mock-api.mjs` and open the address it prints. See dev/README.md.
  */
+import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
@@ -43,7 +44,8 @@ function worldFor(who) {
   return worlds.get(who.visit);
 }
 
-const OPEN = ['/api/auth/otp', '/push'];
+/** These come without a sign-in token: they go to whoever used the app last. */
+const OPEN = ['/api/auth/otp', '/api/ingest/sms', '/push'];
 let lastVisit = null;
 
 async function answer(request, response, url) {
