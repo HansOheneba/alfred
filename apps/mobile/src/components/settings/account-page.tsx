@@ -47,7 +47,7 @@ export function AccountPage({ open, settings, email, problem, onName, onChanged,
   const { title, leading, footer, content } = { account: home, email: emailPage, password: passwordPage }[page];
   return (
     <Sheet open={open} title={title} leading={leading} footer={footer} onClose={onClose} onDismissed={back}>
-      {content}
+      {page === 'account' ? content : <View style={styles.form}>{content}</View>}
     </Sheet>
   );
 }
@@ -129,6 +129,7 @@ function Home({ settings, email, problem, onName, onShow }: Pick<Props, 'setting
 }
 
 const styles = StyleSheet.create({
+  form: { gap: 20, paddingTop: 6 },
   who: { alignItems: 'center' },
   name: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingLeft: 24, marginTop: 4 },
   nameText: { flexShrink: 1, fontSize: 26, lineHeight: 32, fontWeight: '700', textAlign: 'center' },

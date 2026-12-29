@@ -73,7 +73,7 @@ export function usePasswordPage({ adding, email, onBack, onSaved }: { adding: bo
       ),
       footer: (
         <AboveKeyboard>
-          <Button title="Save password" busy={busy} disabled={code.length < CODE_LENGTH} onPress={() => void save(code)} />
+          <Button title="Save password" kind={code.length < CODE_LENGTH ? 'secondary' : 'primary'} busy={busy} disabled={code.length < CODE_LENGTH} onPress={() => void save(code)} />
         </AboveKeyboard>
       ),
     };
@@ -100,7 +100,7 @@ export function usePasswordPage({ adding, email, onBack, onSaved }: { adding: bo
     ),
     footer: (
       <AboveKeyboard>
-        <Button title="Save password" busy={busy} disabled={!password || !again} onPress={() => void save()} />
+        <Button title="Save password" kind={password && again ? 'primary' : 'secondary'} busy={busy} disabled={!password || !again} onPress={() => void save()} />
       </AboveKeyboard>
     ),
   };

@@ -83,7 +83,7 @@ export function useEmailPage({ current, onBack, onChanged }: { current: string; 
       ),
       footer: (
         <AboveKeyboard>
-          <Button title="Send code" busy={busy} disabled={!ready} onPress={() => void send()} />
+          <Button title="Send code" kind={ready ? 'primary' : 'secondary'} busy={busy} disabled={!ready} onPress={() => void send()} />
         </AboveKeyboard>
       ),
     };
@@ -112,7 +112,7 @@ export function useEmailPage({ current, onBack, onChanged }: { current: string; 
     ),
     footer: (
       <AboveKeyboard>
-        <Button title={step === 'current' ? 'Continue' : 'Change email'} busy={busy} disabled={code.length < CODE_LENGTH} onPress={() => void go(code)} />
+        <Button title={step === 'current' ? 'Continue' : 'Change email'} kind={code.length < CODE_LENGTH ? 'secondary' : 'primary'} busy={busy} disabled={code.length < CODE_LENGTH} onPress={() => void go(code)} />
       </AboveKeyboard>
     ),
   };

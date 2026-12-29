@@ -179,4 +179,15 @@ describe("Settings in the app", () => {
     expect(currencyChoices("naira", "GHS")).toEqual(["NGN"]);
     expect(currencyChoices("usd", "GHS")).toContain("USD");
   });
+
+  it("knows every currency without the iPhone's help, which has no list of them", () => {
+    const { DisplayNames, supportedValuesOf } = Intl;
+    Object.assign(Intl, { DisplayNames: undefined, supportedValuesOf: undefined });
+    try {
+      expect([currencyName("ZAR"), currencyName("CAD")]).toEqual(["South African rand", "Canadian dollar"]);
+      expect(currencyChoices("yen", "GHS")).toEqual(["JPY"]);
+    } finally {
+      Object.assign(Intl, { DisplayNames, supportedValuesOf });
+    }
+  });
 });

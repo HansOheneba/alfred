@@ -60,7 +60,7 @@ export function FeedbackPage({ open, onClose }: { open: boolean; onClose: () => 
       {sent ? (
         <Done title="Sent. Thank you." />
       ) : (
-        <>
+        <View style={styles.form}>
           <View style={styles.block}>
             <Text style={label}>What’s it about</Text>
             <View style={styles.kinds}>
@@ -125,13 +125,14 @@ export function FeedbackPage({ open, onClose }: { open: boolean; onClose: () => 
             </View>
           </View>
           {edit.status === 'failed' ? <Problem text={edit.text} /> : unreadable ? <Problem text="That picture couldn’t be added. Try another." /> : null}
-        </>
+        </View>
       )}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
+  form: { gap: 20, paddingTop: 6 },
   block: { gap: 8 },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500', paddingHorizontal: 4 },
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
