@@ -61,6 +61,7 @@ export async function saveNewPassword(password: string): Promise<Problem | null>
     const response = await apiFetch('/api/account/password', { method: 'POST', body: JSON.stringify({ password }) });
     const problem = saveProblem(response.status, await bodyOf(response));
     if (problem === 'too-slow') await supabase.auth.signOut({ scope: 'local' });
+    if (!problem) await supabase.auth.refreshSession();
     return problem;
   } catch {
     return 'offline';
