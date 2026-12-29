@@ -1,20 +1,19 @@
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/button';
+import { askNewCategory } from '@/components/activity/new-category';
+import { PaymentDetail } from '@/components/activity/payment-detail';
+import { ReasonSheet } from '@/components/activity/reason-sheet';
+import { useTextStory } from '@/components/activity/use-reason';
 import { AmountInput, ChipButton, Chips, DateField, Field, Problem, TextField } from '@/components/money/form';
-import { Card } from '@/components/money/parts';
-import { CategoryTile } from '@/components/money/payment-row';
-import { Sheet, type SheetAction, type SheetHandle } from '@/components/money/sheet';
+import { ConfirmSheet, Sheet, type SheetAction, type SheetHandle } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
-import { categoryLook } from '@/lib/category-look';
-import { matchingName, paymentCategories, type CustomCategory } from '@/lib/categories';
+import { BETWEEN_ACCOUNTS, isNamed, withCategory } from '@/lib/activity-view';
+import { paymentCategories, type CustomCategory } from '@/lib/categories';
 import { useCustomCategories } from '@/lib/custom-categories';
-import { dayName } from '@/lib/money';
 import { useOverviewChanged } from '@/lib/overview';
-import { rowAmount, rowDetail, rowTitle, type ActivityRow, type LedgerRow, type Overview } from '@/lib/overview-view';
+import { rowTitle, type ActivityRow, type LedgerRow, type Overview } from '@/lib/overview-view';
 import { draftReady, editedRow, isEditable, paymentChanges, paymentStart, paymentWays, REMOVE_NOTE, removeQuestion, type PaymentDraft } from '@/lib/payment-edit';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit, write } from '@/lib/write';
@@ -23,16 +22,25 @@ type Editing = { draft: PaymentDraft; made: string[] };
 export type PaymentOpen = { row: ActivityRow; editing: Editing | null };
 
 const SHOWN = 6;
-const MAX_CATEGORY = 40;
 const KINDS = ['Spent', 'Received'] as const;
+/** iOS ignores a request to close a page while a panel over it is still closing. */
+const CONFIRM_CLOSES_MS = 450;
 
-export function PaymentSheet({ sheet, overview }: { sheet: SheetHandle<PaymentOpen>; overview: Overview }) {
+type Props = { sheet: SheetHandle<PaymentOpen>; overview: Overview; onChanged?: (id: string, next: ActivityRow | null) => void };
+
+export function PaymentSheet({ sheet, overview, onChanged }: Props) {
   const changed = useOverviewChanged();
   const categories = useCustomCategories({ later: true });
   const { edit, run, reset } = useEdit();
+  const [asking, setAsking] = useState<'reason' | 'remove' | null>(null);
   const open = sheet.item;
   const saving = edit.status === 'saving';
+  const story = useTextStory(open?.row ?? null);
 
+  const update = (id: string, next: ActivityRow | null) => {
+    onChanged?.(id, next);
+    void changed();
+  };
   const startEditing = (row: LedgerRow) => {
     reset();
     categories.reload();
@@ -47,23 +55,22 @@ export function PaymentSheet({ sheet, overview }: { sheet: SheetHandle<PaymentOp
     if (!changes) return stopEditing(row);
     const saved = await run(() => write('/api/transactions', 'PATCH', { transactionId: row.id, changes }, 'Couldn’t save'));
     if (!saved) return;
-    sheet.update({ row: editedRow(row, changes), editing: null });
-    void changed();
+    const next = editedRow(row, changes);
+    sheet.update({ row: next, editing: null });
+    update(row.id, next);
   };
-  const remove = (row: LedgerRow) => {
-    Alert.alert(removeQuestion(rowTitle(row)), REMOVE_NOTE, [
-      { text: 'Keep it', style: 'cancel' },
-      {
-        text: 'Remove payment',
-        style: 'destructive',
-        onPress: async () => {
-          const removed = await run(() => write('/api/transactions', 'DELETE', { transactionId: row.id }, 'That payment couldn’t be removed.'));
-          if (!removed) return;
-          sheet.close();
-          void changed();
-        },
-      },
-    ]);
+  const remove = async (row: LedgerRow) => {
+    const removed = await run(() => write('/api/transactions', 'DELETE', { transactionId: row.id }, 'That payment couldn’t be removed.'));
+    if (!removed) return;
+    setAsking(null);
+    setTimeout(sheet.close, CONFIRM_CLOSES_MS);
+    update(row.id, null);
+  };
+  const filed = (row: ActivityRow, choice: string) => {
+    setAsking(null);
+    if (row.type === 'transfer' || choice === BETWEEN_ACCOUNTS) setTimeout(sheet.close, CONFIRM_CLOSES_MS);
+    else sheet.update({ row: withCategory(row, choice), editing: null });
+    update(row.id, row.type === 'transfer' ? row : withCategory(row, choice));
   };
 
   let title = open?.row.type === 'transfer' ? 'Transfer' : 'Payment';
@@ -73,10 +80,9 @@ export function PaymentSheet({ sheet, overview }: { sheet: SheetHandle<PaymentOp
   if (row && open?.editing) {
     const editing = open.editing;
     title = 'Edit payment';
-    leading = { title: 'Cancel', onPress: () => stopEditing(row), disabled: saving };
+    leading = { title: 'Back', onPress: () => stopEditing(row), disabled: saving };
     trailing = { title: 'Save', onPress: () => void save(row, editing), disabled: !draftReady(editing.draft), busy: saving };
   } else if (row) {
-    leading = { title: 'Done', onPress: sheet.close };
     trailing = { title: 'Edit', onPress: () => startEditing(row), disabled: saving };
   }
 
@@ -87,59 +93,72 @@ export function PaymentSheet({ sheet, overview }: { sheet: SheetHandle<PaymentOp
       onClose={sheet.close}
       onDismissed={() => {
         reset();
+        setAsking(null);
         sheet.dismissed();
       }}
       leading={leading}
       trailing={trailing}>
       {row && open?.editing ? (
-        <PaymentForm
-          key={row.id}
-          row={row}
-          editing={open.editing}
-          overview={overview}
-          custom={categories.custom}
-          onChange={(editing) => sheet.update({ row, editing })}
-        />
+        <>
+          <PaymentForm
+            key={row.id}
+            row={row}
+            editing={open.editing}
+            overview={overview}
+            custom={categories.custom}
+            onChange={(editing) => sheet.update({ row, editing })}
+          />
+          {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
+        </>
       ) : open ? (
-        <PaymentDetail row={open.row} today={overview.today} onEdit={row ? () => startEditing(row) : undefined} />
+        <PaymentDetail
+          row={open.row}
+          today={overview.today}
+          story={story}
+          onReason={
+            row || story?.reason
+              ? () => {
+                  categories.reload();
+                  setAsking('reason');
+                }
+              : undefined
+          }
+          onEdit={row ? () => startEditing(row) : undefined}
+          onRemove={
+            row
+              ? () => {
+                  reset();
+                  setAsking('remove');
+                }
+              : undefined
+          }
+        />
       ) : null}
-      {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
-      {row && !open?.editing ? <Button title="Remove payment" kind="remove" busy={saving} onPress={() => remove(row)} /> : null}
+      {open ? (
+        <ReasonSheet
+          row={open.row}
+          open={asking === 'reason'}
+          kind={open.row.type === 'transfer' ? (story?.reason?.direction === 'in' ? 'income' : 'expense') : open.row.type}
+          fromText={!!story?.reason}
+          custom={categories.custom}
+          today={overview.today}
+          onSaved={filed}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
+      {row ? (
+        <ConfirmSheet
+          open={asking === 'remove'}
+          title={removeQuestion(rowTitle(row))}
+          text={REMOVE_NOTE}
+          confirm="Remove payment"
+          busy={saving}
+          problem={edit.status === 'failed' ? edit.text : null}
+          onConfirm={() => void remove(row)}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
     </Sheet>
-  );
-}
-
-function PaymentDetail({ row, today, onEdit }: { row: ActivityRow; today: string; onEdit?: () => void }) {
-  const palette = usePalette();
-  const amount = rowAmount(row);
-  const color = { in: palette.income, out: palette.outgoing, moved: palette.transfer, aside: palette.ink }[amount.tone];
-  return (
-    <>
-      <View style={styles.hero}>
-        <CategoryTile look={categoryLook(row.category, row.type)} size={64} />
-        <Text style={[styles.heroTitle, { color: palette.ink }]}>{rowTitle(row)}</Text>
-        <Text style={[styles.heroAmount, { color }]}>{amount.text}</Text>
-        {amount.tone === 'aside' ? <Text style={[styles.note, { color: palette.muted }]}>Not spending</Text> : null}
-        <Text style={[styles.note, { color: palette.muted }]}>{dayName(row.date, today)}</Text>
-      </View>
-      <Card>
-        {rowDetail(row, today).map(([label, value], index) => (
-          <Pressable
-            key={label}
-            disabled={!onEdit}
-            accessibilityRole={onEdit ? 'button' : undefined}
-            accessibilityHint={onEdit ? 'Edits this payment' : undefined}
-            onPress={onEdit}
-            style={({ pressed }) => [styles.line, index > 0 && { borderTopColor: palette.line, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { backgroundColor: palette.surface2 }]}>
-            <Text style={[styles.lineLabel, { color: palette.muted }]}>{label}</Text>
-            <Text style={[styles.lineValue, { color: palette.ink }]} selectable={!onEdit}>
-              {value}
-            </Text>
-            {onEdit ? <SymbolView name="chevron.right" size={12} weight="semibold" tintColor={palette.muted} /> : null}
-          </Pressable>
-        ))}
-      </Card>
-    </>
   );
 }
 
@@ -149,23 +168,11 @@ function PaymentForm({ row, editing, overview, custom, onChange }: { row: Ledger
   const { draft, made } = editing;
   const start = paymentStart(row);
   const set = (change: Partial<PaymentDraft>) => onChange({ draft: { ...draft, ...change }, made });
-  const choices = paymentCategories({ type: draft.type, start, used: overview.firstPage.categories, custom, made });
+  const choices = paymentCategories({ type: draft.type, start, used: overview.firstPage.categories, custom, made }).filter(isNamed);
   const shown = more ? choices : choices.slice(0, Math.max(SHOWN, choices.indexOf(draft.category) + 1));
-  const kindName = draft.type === 'expense' ? 'spending' : 'money in';
 
   const newCategory = () =>
-    Alert.prompt('New category', `Name a ${kindName} category for this payment.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Add',
-        onPress: (typed?: string) => {
-          const name = matchingName(typed ?? '', choices);
-          if (!name) return;
-          if (name.length > MAX_CATEGORY) return Alert.alert('That name is too long', 'Use a category name of up to 40 letters, numbers, spaces or simple punctuation.');
-          onChange({ draft: { ...draft, category: name }, made: choices.includes(name) ? made : [name, ...made] });
-        },
-      },
-    ]);
+    askNewCategory(draft.type, choices, (name) => onChange({ draft: { ...draft, category: name }, made: choices.includes(name) ? made : [name, ...made] }));
 
   return (
     <>
@@ -205,13 +212,6 @@ function PaymentForm({ row, editing, overview, custom, onChange }: { row: Ledger
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: 6, paddingTop: Spacing.two },
-  heroTitle: { fontSize: 22, fontWeight: '600', textAlign: 'center', marginTop: Spacing.two },
-  heroAmount: { fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  note: { fontSize: 13 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: 14 },
-  lineLabel: { fontSize: 15 },
-  lineValue: { flex: 1, fontSize: 15, textAlign: 'right' },
   when: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   whenLabel: { fontSize: 17 },
 });

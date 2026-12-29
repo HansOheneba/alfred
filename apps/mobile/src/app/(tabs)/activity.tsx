@@ -1,21 +1,27 @@
+import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { FilterChips } from '@/components/activity/filter-chips';
+import { FilterSheet } from '@/components/activity/filter-sheet';
+import { Nothing } from '@/components/activity/nothing';
+import { ReasonSheet } from '@/components/activity/reason-sheet';
 import { Button } from '@/components/button';
-import { Card, EmptyCard } from '@/components/money/parts';
+import { Glass } from '@/components/glass';
 import { PaymentRow } from '@/components/money/payment-row';
 import { PaymentSheet, type PaymentOpen } from '@/components/money/payment-sheet';
-import { PageHeader, usePageSpace } from '@/components/page';
 import { MoneyScroll, Screen } from '@/components/money/screen';
 import { useSheet } from '@/components/money/sheet';
+import { PageHeader, usePageSpace } from '@/components/page';
+import { RoundButton } from '@/components/round-button';
 import { Spacing } from '@/constants/theme';
+import { activityQuery, activitySubtitle, filterChips, needsCategory, NO_FILTERS, nothingText, shownDays, withCategory } from '@/lib/activity-view';
+import { useCustomCategories } from '@/lib/custom-categories';
+import { useLive } from '@/lib/live';
+import { useOverview, useOverviewChanged } from '@/lib/overview';
+import { isPlainQuery, type LedgerRow, type Overview } from '@/lib/overview-view';
 import { useActivityPages } from '@/lib/transaction-pages';
-import { useOverview } from '@/lib/overview';
-import {
-  ACTIVITY_SHOWS, activityDays, activityMonth, isPlainQuery, rowSubtitle,
-  type ActivityDay, type ActivityShow, type Overview,
-} from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 
 const SEARCH_WAIT_MS = 250;
@@ -41,72 +47,54 @@ function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
+/** A payment that logs itself shows up while the page is open, and on coming back to the app. */
+function useFreshWhileOpen() {
+  const changed = useOverviewChanged();
+  const { listen } = useLive();
+  useFocusEffect(
+    useCallback(() => {
+      let away = false;
+      const stop = listen(() => void changed());
+      const back = AppState.addEventListener('change', (state) => {
+        if (state === 'active' && away) void changed();
+        if (state !== 'inactive') away = state === 'background';
+      });
+      return () => {
+        stop();
+        back.remove();
+      };
+    }, [listen, changed]),
+  );
+}
+
 function Payments({ overview, refreshing, refresh }: { overview: Overview; refreshing: boolean; refresh: () => Promise<void> }) {
   const palette = usePalette();
   const space = usePageSpace();
-  const [show, setShow] = useState<ActivityShow>('all');
+  const changed = useOverviewChanged();
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [choosing, setChoosing] = useState(false);
   const [text, setText] = useState('');
   const [field, setField] = useState(0);
   const search = useDebounced(text, SEARCH_WAIT_MS);
-  const query = { show, search };
-  const { listing, more, retry } = useActivityPages(overview.firstPage, query, () => void refresh());
-  const sheet = useSheet<PaymentOpen>();
+  const { categories, methods = [] } = overview.firstPage;
+  const query = activityQuery(filters, search, methods);
+  const { listing, more, retry, replace } = useActivityPages(overview.firstPage, query, () => void refresh());
+  const custom = useCustomCategories({ later: true });
+  const payment = useSheet<PaymentOpen>();
+  const reason = useSheet<LedgerRow>();
+  useFreshWhileOpen();
 
+  const chips = filterChips(filters).length;
   const clear = () => {
-    setShow('all');
+    setFilters(NO_FILTERS);
     setText('');
     setField((key) => key + 1);
   };
-  const nothingYet = isPlainQuery(query) && listing.status === 'ready' && listing.page.total === 0;
-  const days = listing.status === 'ready' ? activityDays(listing.page.rows, overview.today, overview.currency) : [];
-  const month = activityMonth(overview);
-
-  const header = (
-    <View style={styles.header}>
-      <View style={[styles.search, { backgroundColor: palette.surface2 }]}>
-        <SymbolView name="magnifyingglass" size={16} tintColor={palette.muted} />
-        <TextInput
-          key={field}
-          style={[styles.searchInput, { color: palette.ink }]}
-          placeholder="Search payments"
-          placeholderTextColor={palette.muted}
-          onChangeText={setText}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          autoCorrect={false}
-          accessibilityLabel="Search payments"
-        />
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
-        {ACTIVITY_SHOWS.map(([value, label]) => {
-          const on = show === value;
-          return (
-            <Pressable
-              key={value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => setShow(value)}
-              style={[styles.chip, { backgroundColor: on ? palette.accent : palette.surface2 }]}>
-              <Text style={[styles.chipText, { color: on ? '#ffffff' : palette.ink }]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      {nothingYet ? null : (
-        <Card style={styles.month}>
-          <View style={styles.monthSide} accessible accessibilityLabel={`In this month ${month.income}`}>
-            <Text style={[styles.monthLabel, { color: palette.muted }]}>In this month</Text>
-            <Text style={[styles.monthAmount, { color: palette.income }]}>{month.income}</Text>
-          </View>
-          <View style={[styles.monthLine, { backgroundColor: palette.line }]} />
-          <View style={styles.monthSide} accessible accessibilityLabel={`Out this month ${month.spent}`}>
-            <Text style={[styles.monthLabel, { color: palette.muted }]}>Out this month</Text>
-            <Text style={[styles.monthAmount, { color: palette.outgoing }]}>{month.spent}</Text>
-          </View>
-        </Card>
-      )}
-    </View>
-  );
+  const addCategory = (row: LedgerRow) => {
+    custom.reload();
+    reason.show(row);
+  };
+  const days = listing.status === 'ready' ? shownDays(listing.page.rows, overview.today, overview.currency, !!listing.page.nextCursor) : [];
 
   const empty =
     listing.status === 'loading' ? (
@@ -118,12 +106,14 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         </Text>
         <Button title="Try again" kind="plain" onPress={retry} />
       </View>
-    ) : nothingYet ? (
-      <EmptyCard icon="list.bullet.rectangle" title="No payments yet" text="Tell Alfred about a payment in the Alfred tab, and it shows up here." />
+    ) : isPlainQuery(query) ? (
+      <Nothing icon="list.bullet.rectangle" title="No payments yet" text="Tell Alfred about one and it shows up here." />
     ) : (
-      <EmptyCard icon="magnifyingglass" title="Nothing matches">
-        <Button title="Clear filters" kind="plain" onPress={clear} />
-      </EmptyCard>
+      <Nothing icon="magnifyingglass" title="Nothing matches" text={nothingText(chips, search)}>
+        <View style={styles.clear}>
+          <Button title={chips ? 'Clear filters' : 'Clear search'} kind="secondary" onPress={clear} />
+        </View>
+      </Nothing>
     );
 
   const footer =
@@ -136,27 +126,25 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
   return (
     <Screen>
       <SectionList
-        sections={days.map((day) => ({ key: day.date, day, data: day.rows }))}
+        sections={days.map((day) => ({ key: day.date, name: day.name, net: day.net, data: day.rows }))}
         keyExtractor={(row) => row.id}
         stickySectionHeadersEnabled={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.list, { paddingTop: space.top, paddingBottom: space.bottom }]}
-        ListHeaderComponent={header}
+        scrollIndicatorInsets={{ top: space.top, bottom: space.bottom }}
+        ListHeaderComponent={<FilterChips filters={filters} onChange={setFilters} />}
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
-        renderSectionHeader={({ section }) => <DayHeader day={section.day} />}
-        renderItem={({ item, index, section }) => (
-          <View
-            style={[
-              styles.cell,
-              { backgroundColor: palette.surface, borderColor: palette.line },
-              index === 0 && styles.cellFirst,
-              index === section.data.length - 1 && styles.cellLast,
-            ]}>
-            {index ? <View style={[styles.rowLine, { backgroundColor: palette.line }]} /> : null}
-            <PaymentRow row={item} subtitle={rowSubtitle(item)} onPress={() => sheet.show({ row: item, editing: null })} />
-          </View>
+        renderSectionHeader={({ section }) => <DayHeader name={section.name} net={section.net} first={section.key === days[0]?.date} />}
+        renderItem={({ item }) => (
+          <PaymentRow
+            plain
+            row={item}
+            subtitle={activitySubtitle(item)}
+            onPress={() => payment.show({ row: item, editing: null })}
+            onAddCategory={item.type !== 'transfer' && needsCategory(item) ? () => addCategory(item) : undefined}
+          />
         )}
         onEndReached={() => {
           if (listing.status === 'ready' && listing.more === 'idle') more();
@@ -164,48 +152,67 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         onEndReachedThreshold={0.6}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} progressViewOffset={space.top} tintColor={palette.muted} />}
       />
-      <PageHeader title="Activity" />
-      <PaymentSheet sheet={sheet} overview={overview} />
+      <PageHeader title="Activity">
+        <Glass style={styles.search}>
+          <SymbolView name="magnifyingglass" size={17} tintColor={palette.muted} />
+          <TextInput
+            key={field}
+            style={[styles.searchInput, { color: palette.ink }]}
+            placeholder="Search"
+            placeholderTextColor={palette.muted}
+            onChangeText={setText}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            autoCorrect={false}
+            accessibilityLabel="Search payments"
+          />
+        </Glass>
+        <RoundButton icon="slider.horizontal.3" label={chips ? `Filters, ${chips} on` : 'Filters'} shape="square" on={chips > 0} onPress={() => setChoosing(true)} />
+      </PageHeader>
+      <FilterSheet open={choosing} filters={filters} categories={categories} methods={methods} onApply={setFilters} onClose={() => setChoosing(false)} />
+      <PaymentSheet sheet={payment} overview={overview} onChanged={replace} />
+      <ReasonSheet
+        row={reason.item}
+        open={reason.open}
+        kind={reason.item?.type ?? 'expense'}
+        fromText
+        custom={custom.custom}
+        today={overview.today}
+        onSaved={(row, choice) => {
+          reason.close();
+          if (row.type !== 'transfer') replace(row.id, withCategory(row, choice));
+          void changed();
+        }}
+        onClose={reason.close}
+        onDismissed={reason.dismissed}
+      />
     </Screen>
   );
 }
 
-function DayHeader({ day }: { day: ActivityDay }) {
+function DayHeader({ name, net, first }: { name: string; net: string | null; first: boolean }) {
   const palette = usePalette();
   return (
-    <View style={styles.day}>
+    <View style={[styles.day, first && styles.firstDay]}>
       <Text accessibilityRole="header" style={[styles.dayName, { color: palette.ink }]}>
-        {day.name}
+        {name}
       </Text>
-      {day.shortDate ? <Text style={[styles.dayNote, { color: palette.muted }]}>{day.shortDate}</Text> : null}
-      <Text style={[styles.dayNet, { color: palette.muted }]}>{day.net}</Text>
+      {net ? <Text style={[styles.dayNet, { color: palette.muted }]}>{net}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: Spacing.three },
-  header: { gap: Spacing.three, paddingBottom: Spacing.two },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, paddingHorizontal: 12, height: 40 },
-  searchInput: { flex: 1, fontSize: 17, height: 40 },
-  chips: { gap: Spacing.two },
-  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipText: { fontSize: 14, fontWeight: '500' },
-  month: { flexDirection: 'row', padding: Spacing.three },
-  monthSide: { flex: 1, gap: 4 },
-  monthLine: { width: StyleSheet.hairlineWidth, marginHorizontal: Spacing.three },
-  monthLabel: { fontSize: 13 },
-  monthAmount: { fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  list: { flexGrow: 1, paddingHorizontal: Spacing.three },
+  search: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 14, paddingLeft: 14, paddingRight: 10 },
+  searchInput: { flex: 1, minWidth: 0, height: 44, padding: 0, fontSize: 16 },
   waiting: { paddingVertical: 80 },
-  problem: { alignItems: 'center', gap: Spacing.three, paddingVertical: 60 },
+  problem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingBottom: 40 },
   problemText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  clear: { minWidth: 168 },
   more: { paddingVertical: Spacing.four },
-  day: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, paddingTop: Spacing.four, paddingBottom: Spacing.two },
-  dayName: { fontSize: 17, fontWeight: '600' },
-  dayNote: { fontSize: 13 },
-  dayNet: { marginLeft: 'auto', fontSize: 13, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  cell: { borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  cellFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  cellLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
-  rowLine: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
+  day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, paddingTop: 18, paddingBottom: 4 },
+  firstDay: { paddingTop: 0 },
+  dayName: { flexShrink: 1, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  dayNet: { fontSize: 14, lineHeight: 19, fontVariant: ['tabular-nums'] },
 });

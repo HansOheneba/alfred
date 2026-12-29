@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react';
 
+import { readDownTo, swapRow, type ListPage, type PageResult } from '@/lib/activity-view';
 import { apiFetch } from '@/lib/api';
 import {
   activityPath, budgetPage, budgetPaymentsPath, isPlainQuery, type ActivityQuery, type ActivityRow, type LedgerRow, type TransactionPage,
 } from '@/lib/overview-view';
 
-type Page = { rows: ActivityRow[]; total: number; nextCursor: string | null };
-
 export type Listing =
   | { status: 'loading' }
-  | { status: 'ready'; page: Page; more: 'idle' | 'loading' | 'failed' }
+  | { status: 'ready'; page: ListPage; more: 'idle' | 'loading' | 'failed' }
   | { status: 'error'; text: string };
-
-type PageResult = { ok: true; page: Page } | { ok: false; stale: boolean; text: string };
 
 export async function readPage(path: string): Promise<PageResult> {
   try {
@@ -25,44 +22,67 @@ export async function readPage(path: string): Promise<PageResult> {
   }
 }
 
+const PAGE_ROWS = 15;
+
+type Read = { key: string; first: TransactionPage; version: string; listing: Listing };
+
+const ready = (page: ListPage, more: 'idle' | 'loading' | 'failed' = 'idle'): Listing => ({ status: 'ready', page, more });
+const longer = (listing: Listing) => listing.status === 'ready' && listing.page.rows.length > PAGE_ROWS;
+
 export function useActivityPages(firstPage: TransactionPage, query: ActivityQuery, onRecordsChanged: () => void) {
-  const { show } = query;
   const search = query.search.trim();
   const plain = isPlainQuery(query);
-  const key = `${show}\n${search}\n${firstPage.version}`;
-  const [read, setRead] = useState<{ key: string; listing: Listing } | null>(null);
-  const listing: Listing = read?.key === key ? read.listing : plain ? { status: 'ready', page: firstPage, more: 'idle' } : { status: 'loading' };
-  const needsFirst = !plain && read?.key !== key;
+  const key = activityPath({ ...query, search }, null);
+  const [read, setRead] = useState<Read | null>(null);
+  const kept = read?.key === key && (!plain || read.first === firstPage || longer(read.listing)) ? read : null;
+  const listing: Listing = kept?.listing ?? (plain ? ready(firstPage) : { status: 'loading' });
+  const needsFirst = !plain && !kept;
+  const outdated = kept?.listing.status === 'ready' && kept.version !== firstPage.version;
+  const count = outdated && kept.listing.status === 'ready' ? kept.listing.page.rows.length : 0;
 
   useEffect(() => {
-    if (!needsFirst) return;
+    if (!needsFirst && !outdated) return;
     let live = true;
-    void readPage(activityPath({ show, search }, null)).then((result) => {
-      if (live) setRead({ key, listing: result.ok ? { status: 'ready', page: result.page, more: 'idle' } : { status: 'error', text: result.text } });
+    void readDownTo((cursor) => readPage(cursor ? `${key}&cursor=${encodeURIComponent(cursor)}` : key), count).then((result) => {
+      if (!live) return;
+      setRead((current) => {
+        if (result.ok) return { key, first: firstPage, version: firstPage.version, listing: ready(result.page) };
+        if (outdated && current?.key === key) return { ...current, version: firstPage.version };
+        return { key, first: firstPage, version: firstPage.version, listing: { status: 'error', text: result.text } };
+      });
     });
     return () => {
       live = false;
     };
-  }, [needsFirst, key, show, search]);
+  }, [needsFirst, outdated, count, key, firstPage]);
+
+  const put = (next: Listing) => setRead({ key, first: firstPage, version: kept?.version ?? firstPage.version, listing: next });
 
   const more = () => {
     if (listing.status !== 'ready' || listing.more === 'loading' || !listing.page.nextCursor) return;
     const page = listing.page;
-    setRead({ key, listing: { status: 'ready', page, more: 'loading' } });
-    void readPage(activityPath({ show, search }, page.nextCursor)).then((result) => {
+    put(ready(page, 'loading'));
+    void readPage(activityPath({ ...query, search }, page.nextCursor)).then((result) => {
       if (!result.ok && result.stale && plain) onRecordsChanged();
       setRead((current) => {
-        if (current?.key !== key) return current;
-        if (result.ok) return { key, listing: { status: 'ready', page: { rows: [...page.rows, ...result.page.rows], total: result.page.total, nextCursor: result.page.nextCursor }, more: 'idle' } };
+        if (current?.key !== key || current.listing.status !== 'ready' || current.listing.more !== 'loading') return current;
+        const shown = current.listing.page;
+        if (result.ok) return { ...current, listing: ready({ rows: [...shown.rows, ...result.page.rows], total: result.page.total, nextCursor: result.page.nextCursor }) };
         if (result.stale) return null;
-        return { key, listing: { status: 'ready', page, more: 'failed' } };
+        return { ...current, listing: ready(shown, 'failed') };
       });
     });
   };
 
+  const replace = (id: string, next: ActivityRow | null) => {
+    if (listing.status !== 'ready') return;
+    const { page } = listing;
+    put(ready({ ...page, rows: swapRow(page.rows, id, next), total: page.total - (next ? 0 : 1) }, listing.more));
+  };
+
   const retry = () => setRead(null);
 
-  return { listing, more, retry };
+  return { listing, more, retry, replace };
 }
 
 const BUDGET_PAGES = 6;
