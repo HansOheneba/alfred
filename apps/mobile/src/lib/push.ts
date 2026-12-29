@@ -15,8 +15,11 @@ const SERVER_WAIT_MS = 10_000;
 
 const allowed = ({ ios, granted, canAskAgain }: Notifications.NotificationPermissionsStatus): PushPermission => {
   const status = ios?.status;
-  if (granted || status === Notifications.IosAuthorizationStatus.PROVISIONAL || status === Notifications.IosAuthorizationStatus.EPHEMERAL) return 'granted';
-  return status === Notifications.IosAuthorizationStatus.DENIED || !canAskAgain ? 'denied' : 'undetermined';
+  // The linter can't see this export, but it is there.
+  // eslint-disable-next-line import/namespace
+  const { PROVISIONAL, EPHEMERAL, DENIED } = Notifications.IosAuthorizationStatus;
+  if (granted || status === PROVISIONAL || status === EPHEMERAL) return 'granted';
+  return status === DENIED || !canAskAgain ? 'denied' : 'undetermined';
 };
 
 /** Apple never answers while the phone is offline. */
