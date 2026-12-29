@@ -1,5 +1,8 @@
 import { fetch } from 'expo/fetch';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 
+import { codeProblem, saveProblem, sessionIn, signInProblem, type Problem, type Provider } from '@/lib/auth-view';
 import { API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
 
@@ -18,18 +21,64 @@ export async function apiFetch(path: string, init: { method?: string; headers?: 
   return fetch(`${API_URL}${path}`, { ...init, headers });
 }
 
-/** Asks Alfred to email a sign-in code. Alfred's own route sends it, as on the web. */
-export async function requestSignInCode(email: string): Promise<{ ok: true } | { ok: false; text: string }> {
+type JsonBody = { ok?: unknown; step?: unknown };
+const bodyOf = async (response: { json(): Promise<unknown> }) => ((await response.json().catch(() => null)) ?? {}) as JsonBody;
+
+/** Asks Alfred to email a code. Alfred's own route sends it, as on the web. Each call here gives back what went wrong, or null. */
+export async function requestCode(email: string, mode: 'sign-in' | 'sign-up'): Promise<Problem | null> {
   try {
     const response = await fetch(`${API_URL}/api/auth/otp`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, mode: 'sign-in' }),
+      body: JSON.stringify({ email, mode }),
     });
-    const body = (await response.json().catch(() => ({}))) as { ok?: boolean; text?: string };
-    if (response.ok && body.ok) return { ok: true };
-    return { ok: false, text: body.text || 'Alfred could not send that code.' };
+    return codeProblem(mode, response.status, await bodyOf(response));
   } catch {
-    return { ok: false, text: 'Alfred could not reach the sign-in service.' };
+    return 'offline';
+  }
+}
+
+export async function signInWithCode(email: string, code: string): Promise<Problem | null> {
+  try {
+    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+    return signInProblem(error, 'wrong-code');
+  } catch {
+    return 'not-signed-in';
+  }
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<Problem | null> {
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return signInProblem(error, 'wrong-password');
+  } catch {
+    return 'not-signed-in';
+  }
+}
+
+export async function saveNewPassword(password: string): Promise<Problem | null> {
+  try {
+    const response = await apiFetch('/api/account/password', { method: 'POST', body: JSON.stringify({ password }) });
+    const problem = saveProblem(response.status, await bodyOf(response));
+    if (problem === 'too-slow') await supabase.auth.signOut({ scope: 'local' });
+    return problem;
+  } catch {
+    return 'offline';
+  }
+}
+
+export async function signInWithProvider(provider: Provider, onReturn: () => void): Promise<Problem | 'cancelled' | null> {
+  try {
+    const redirectTo = Linking.createURL('sign-in');
+    const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true } });
+    if (error || !data.url) return 'provider';
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success') return 'cancelled';
+    onReturn();
+    const session = sessionIn(result.url);
+    if (!session) return 'provider';
+    return signInProblem((await supabase.auth.setSession(session)).error, 'wrong-code') ? 'provider' : null;
+  } catch {
+    return 'provider';
   }
 }
