@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/web/api";
 import { createNotificationStore } from "@/lib/notifications/store";
 import { pushConfiguration } from "@/lib/notifications/push";
-import { notificationJSON, privateJSON, sameOrigin, displayedOwnerMatches } from "@/lib/notifications/http";
+import { notificationJSON, privateJSON, fromAlfred, displayedOwnerMatches } from "@/lib/notifications/http";
 import { loadRecoveryStatus } from "@/lib/notifications/recovery";
 import { notificationPolicyAvailable } from "@/lib/notifications/schema-ready";
 
@@ -19,7 +19,7 @@ export async function GET():Promise<Response> {
   }catch{return privateJSON({ok:false,text:"Notification settings are unavailable. The reviewed notification schema and server configuration must be installed first."},503);}
 }
 export async function PATCH(request:Request):Promise<Response> {
-  if(!sameOrigin(request))return privateJSON({ok:false,text:"Use the signed-in Alfred page to change notifications."},403);
+  if(!fromAlfred(request))return privateJSON({ok:false,text:"Use the signed-in Alfred page to change notifications."},403);
   try {
     const owner=await requireOwner();if(owner instanceof Response)return owner;
     if(!displayedOwnerMatches(request,owner.profile.profileId))return privateJSON({ok:false,text:"Your account changed. Reload Alfred before changing notifications."},409);
