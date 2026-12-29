@@ -65,7 +65,7 @@ const WATCH = `(() => {
 const SETTLED = `(() => {
   const { changed, styled, open } = window.__settle, since = performance.now() - changed;
   const moving = document.getAnimations().some((item) => item.playState === 'running' && item.effect.getTiming().iterations !== Infinity);
-  const loading = document.fonts.status !== 'loaded' || [...document.images].some((image) => !image.complete && image.checkVisibility());
+  const loading = document.fonts.status !== 'loaded' || [...document.images].some((image) => { const { top, bottom } = image.getBoundingClientRect(); return !image.complete && image.checkVisibility() && bottom > 0 && top < innerHeight; });
   if (!document.querySelector('#root')?.childElementCount) return 'nothing drawn yet';
   if (open) return open + ' requests open';
   if (moving) return 'an animation running';
