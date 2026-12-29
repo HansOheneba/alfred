@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NumberPad } from '@/components/budgets/number-pad';
@@ -20,15 +20,21 @@ export const changeForm = (budget: Budget): BudgetForm => ({ category: budget.ca
 export const offerForm = (category: string, offerMinor: number): BudgetForm => ({ category, amount: startAmount({ offerMinor }), pick: false, fromMinor: offerMinor, typing: true });
 
 const PAD = 241;
+const AROUND = 196;
+const REMOVE = 48;
+const CATEGORIES = 176;
+const WITH_TILE = 166;
 
-/** Leaves the rest of the page for what's above: the header, the quick amounts and buttons, and the categories. */
-function amountHeight(page: number, form: BudgetForm, pad: boolean): number {
-  if (form.pick) return pad ? 150 : Math.max(120, page - 500);
-  return Math.max(166, page - 296 - (pad ? PAD : 0));
+/** The page's height, less what's around the amount: header, quick amounts, buttons, number pad and categories. */
+function amountHeight(page: number, form: BudgetForm, pad: boolean, removable: boolean): number {
+  const free = page - AROUND - (pad ? PAD : 0) - (removable ? REMOVE : 0);
+  if (!form.pick) return Math.max(100, free);
+  return Math.max(100, pad ? Math.min(150, free - CATEGORIES) : free - CATEGORIES - 40);
 }
 
-export function LimitFooter({ form, pad, caption, overview, saving, problem, onChange, onSave, onRemove }: {
+export function LimitFooter({ form, page, pad, caption, overview, saving, problem, onChange, onSave, onRemove }: {
   form: BudgetForm;
+  page: number;
   pad: boolean;
   caption: string;
   overview: Overview;
@@ -40,12 +46,12 @@ export function LimitFooter({ form, pad, caption, overview, saving, problem, onC
 }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const { currency } = overview;
   const below = Math.max(insets.bottom, Spacing.three);
   const ready = !!form.category && amountReady(form.amount);
   const minor = typedMinor(form.amount);
   const shown = shownAmount(form.amount);
+  const room = amountHeight(page, form, pad, !!onRemove);
   return (
     <View>
       <Pressable
@@ -53,8 +59,8 @@ export function LimitFooter({ form, pad, caption, overview, saving, problem, onC
         accessibilityLabel={`${currency} ${shown} ${caption}`}
         accessibilityHint={pad ? undefined : 'Opens the number pad'}
         onPress={() => onChange({ ...form, typing: true })}
-        style={[styles.amount, { height: amountHeight(height, form, pad) }]}>
-        {form.pick ? null : <CategoryTile look={categoryLook(form.category)} size={64} round />}
+        style={[styles.amount, { height: room }]}>
+        {form.pick || room < WITH_TILE ? null : <CategoryTile look={categoryLook(form.category)} size={64} round />}
         <View style={styles.typed}>
           <Text maxFontSizeMultiplier={1.2} style={[styles.currency, { color: palette.muted }]}>
             {currency}

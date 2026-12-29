@@ -121,6 +121,9 @@ describe("quick amounts", () => {
 
   it("steps up from the limit being changed", () => {
     expect(quickAmounts(spending({}), { category: "Food", fromMinor: 180_000 })).toEqual([1800, 1900, 2000, 2100]);
+    expect(quickAmounts(spending({}), { category: "Food", fromMinor: 35_000 })).toEqual([350, 400, 450, 500]);
+    expect(quickAmounts(spending({}), { category: "Food", fromMinor: 102_000 })).toEqual([1020, 1040, 1060, 1080]);
+    expect(quickAmounts(spending({}), { category: "Food", fromMinor: 24_049 })).toEqual([240, 250, 260, 270]);
     expect(quickAmounts(spending({}, "USD"), { category: "Food", fromMinor: 4_000 })).toEqual([40, 42, 44, 46]);
     expect(quickAmounts(spending({}, "NGN"), { category: "Food", fromMinor: 25_000_000 })).toEqual([250_000, 260_000, 270_000, 280_000]);
   });

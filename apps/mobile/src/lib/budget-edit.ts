@@ -37,10 +37,10 @@ const roundNumber = (index: number) => ROUND[index % 3] * 10 ** Math.floor(index
 
 function stepsFrom(minor: number): number[] {
   const units = minor / 100;
-  const twentieth = Math.max(1, units / 20);
-  const size = 10 ** Math.floor(Math.log10(twentieth));
-  const lead = twentieth / size;
-  const step = size * (lead < 1.5 ? 1 : lead < 3.5 ? 2 : lead < 7.5 ? 5 : 10);
+  const away = (index: number) => Math.abs(Math.log(roundNumber(index) / (units / 20)));
+  let near = 0;
+  while (away(near + 1) < away(near)) near += 1;
+  const step = roundNumber([near, near + 1, near - 1].find((index) => index >= 0 && units % roundNumber(index) === 0) ?? near);
   const start = Math.max(1, Math.round(units / step)) * step;
   return [0, 1, 2, 3].map((by) => start + by * step);
 }
@@ -68,8 +68,8 @@ function usualSpending(spending: Spending): Map<string, number> {
 }
 
 /**
- * Four whole amounts to tap. Changing a limit steps up from it. A new one steps up from what they usually spend on
- * that category; without any, it's round numbers the size of their other categories, or of their currency.
+ * Four whole amounts to tap. Changing a limit steps up from it, and a new one from what they usually spend on that
+ * category. Without any, it's round numbers the size of their other categories, or of their currency.
  */
 export function quickAmounts(spending: Spending, { category, fromMinor }: { category: string; fromMinor: number }): number[] {
   if (fromMinor > 0) return stepsFrom(fromMinor);

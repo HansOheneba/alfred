@@ -18,7 +18,7 @@ export function NumberPad({ value, decimals, below, onChange }: { value: string;
     const next = pressKey(value, key, decimals);
     if (next === value) return;
     onChange(next);
-    AccessibilityInfo.announceForAccessibilityWithOptions(shownAmount(next), { queue: true });
+    AccessibilityInfo.announceForAccessibility(shownAmount(next));
   };
   return (
     <View style={[styles.pad, { backgroundColor: palette.surface2, paddingBottom: Math.max(below, 8) }]}>
