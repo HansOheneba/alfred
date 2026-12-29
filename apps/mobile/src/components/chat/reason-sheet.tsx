@@ -22,9 +22,11 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
   const trouble = card && state.trouble[card.id]?.text;
   const waiting = target?.mode === 'all' ? target.ids.flatMap((id) => cardOf(id) ?? []).filter((item) => item.asks) : [];
 
-  const close = () => {
-    sheet.close();
+  const { close } = sheet;
+  // What's shown stays put while the sheet fades away.
+  const dismissed = () => {
     setRemoving(null);
+    sheet.dismissed();
   };
   const back = () => (target?.mode === 'all' ? sheet.update({ ...target, id: null }) : close());
   const pick = (choice: string) => {
@@ -42,7 +44,7 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
 
   if (removing && card) {
     return (
-      <BottomSheet open={sheet.open} title={`Remove ${card.name}?`} onClose={close} onDismissed={sheet.dismissed} trailing={null}>
+      <BottomSheet open={sheet.open} title={`Remove ${card.name}?`} onClose={close} onDismissed={dismissed} trailing={null}>
         <Confirm failed={removing === 'failed'} busy={removing === 'busy'} onRemove={() => void remove()} onCancel={() => setRemoving(null)} />
       </BottomSheet>
     );
@@ -52,7 +54,7 @@ export function ReasonSheet({ sheet, chat, state }: { sheet: SheetHandle<Payment
       open={sheet.open}
       title={card ? 'What was it for?' : 'What were these for?'}
       onClose={close}
-      onDismissed={sheet.dismissed}
+      onDismissed={dismissed}
       trailing={card && target?.mode !== 'change' ? { title: 'Cancel', onPress: back } : undefined}>
       {card ? (
         <>
