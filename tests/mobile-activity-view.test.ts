@@ -124,9 +124,12 @@ describe("what it was for", () => {
     expect(reasonList("expense", custom, "Money out").first).not.toContain("Money out");
   });
 
-  it("points at the payment, or at the text behind a transfer", () => {
-    expect(reasonTarget(row({ id: "payment-1" }))).toEqual({ transactionId: "payment-1" });
+  it("points at the payment, or at the text behind a transfer or a payment still settling", () => {
+    const id = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+    expect(reasonTarget(row({ id }))).toEqual({ transactionId: id });
     expect(reasonTarget(transfer)).toEqual({ bankMessageId: "text-1" });
+    expect(reasonTarget(row({ id: `accounting:bank:${id}` }))).toEqual({ bankMessageId: id });
+    expect(reasonTarget(row({ id: `accounting-fee:bank:${id}` }))).toBeNull();
   });
 
   it("draws how it was paid", () => {

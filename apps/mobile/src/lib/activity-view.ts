@@ -1,5 +1,6 @@
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type CustomCategory, type Kind } from './categories';
 import { dayName } from './money';
+import { isEditable } from './payment-edit';
 import { activityDays, paidWith, type ActivityDay, type ActivityQuery, type ActivityRow, type ActivityShow, type LedgerRow } from './overview-view';
 
 const NO_CATEGORY = ['Money out', 'Money in'];
@@ -98,8 +99,11 @@ export function reasonList(kind: Kind, custom: readonly CustomCategory[], curren
 
 export type ReasonTarget = { transactionId: string } | { bankMessageId: string };
 
-export function reasonTarget(row: ActivityRow): ReasonTarget {
-  return row.type === 'transfer' ? { bankMessageId: row.id.replace(/^transfer:/, '') } : { transactionId: row.id };
+/** Null for a row the server worked out itself, like a fee, which nobody can file. */
+export function reasonTarget(row: ActivityRow): ReasonTarget | null {
+  if (isEditable(row)) return { transactionId: row.id };
+  const bankMessageId = /^(?:transfer|accounting:bank):([^:]+)$/.exec(row.id)?.[1];
+  return bankMessageId ? { bankMessageId } : null;
 }
 
 export const withCategory = (row: LedgerRow, category: string): LedgerRow => ({ ...row, category, uncategorized: undefined });

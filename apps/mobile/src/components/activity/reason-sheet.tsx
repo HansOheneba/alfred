@@ -11,6 +11,7 @@ import type { CustomCategory, Kind } from '@/lib/categories';
 import { categoryLook, TRANSFER_LOOK, type CategoryLook } from '@/lib/category-look';
 import { money } from '@/lib/money';
 import type { ActivityRow } from '@/lib/overview-view';
+import { isEditable } from '@/lib/payment-edit';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';
 
@@ -63,7 +64,7 @@ function Choices({ row, kind, fromText, custom, today, saving, onChoose }: Omit<
   const [all, setAll] = useState(false);
   const current = currentOf(row);
   const { first, more } = reasonList(kind, custom, current);
-  const own = row.type !== 'transfer';
+  const own = isEditable(row);
   const shown = all ? [...first, ...more] : first;
   const choice = (label: string, look: CategoryLook, onPress: () => void, wide = false) => (
     <Pressable

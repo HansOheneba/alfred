@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { isTextReason, reasonTarget } from '@/lib/activity-view';
 import { apiFetch } from '@/lib/api';
 import type { ActivityRow } from '@/lib/overview-view';
+import { isEditable } from '@/lib/payment-edit';
 import { write, type WriteResult } from '@/lib/write';
 
 type Reason = { direction: 'in' | 'out'; current: string | null };
@@ -14,7 +15,8 @@ export type TextStory = {
 };
 
 export function useTextStory(row: ActivityRow | null): TextStory | null {
-  const asked = row ? new URLSearchParams(reasonTarget(row)).toString() : '';
+  const target = row && reasonTarget(row);
+  const asked = target ? new URLSearchParams(target).toString() : '';
   const [read, setRead] = useState<{ asked: string; story: TextStory } | null>(null);
   useEffect(() => {
     if (!asked) return;
@@ -36,6 +38,6 @@ export const saveAlways = (row: ActivityRow, always: boolean) => write('/api/ban
 
 export function saveReason(row: ActivityRow, choice: string, fromText: boolean): Promise<WriteResult<object>> {
   const problem = 'Couldn’t save';
-  if (row.type === 'transfer' || (fromText && isTextReason(row.type, choice))) return write('/api/bank/reason', 'POST', { ...reasonTarget(row), choice }, problem);
+  if (!isEditable(row) || (fromText && isTextReason(row.type, choice))) return write('/api/bank/reason', 'POST', { ...reasonTarget(row), choice }, problem);
   return write('/api/transactions', 'PATCH', { transactionId: row.id, changes: { category: choice } }, problem);
 }
