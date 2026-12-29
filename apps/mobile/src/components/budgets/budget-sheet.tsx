@@ -18,9 +18,6 @@ import { useEdit, write } from '@/lib/write';
 
 export type BudgetOpen = { budget: Budget; form: null } | { budget: Budget | null; form: BudgetForm };
 
-/** iOS drops the page's own close while the question over it is still going away. */
-const QUESTION_GONE_MS = 500;
-
 export function BudgetSheet({ sheet, overview, month, taken }: { sheet: SheetHandle<BudgetOpen>; overview: Overview; month: string; taken: string[] }) {
   const changed = useOverviewChanged();
   const { edit, run, reset } = useEdit();
@@ -57,7 +54,6 @@ export function BudgetSheet({ sheet, overview, month, taken }: { sheet: SheetHan
     if (!removed) return;
     setRemoval('done');
     void changed();
-    setTimeout(sheet.close, QUESTION_GONE_MS);
   };
 
   return (
@@ -100,6 +96,10 @@ export function BudgetSheet({ sheet, overview, month, taken }: { sheet: SheetHan
           problem={problem}
           onConfirm={() => void remove(budget)}
           onClose={keep}
+          // iOS drops the page's own close while this is still over it.
+          onDismissed={() => {
+            if (removal === 'done') sheet.close();
+          }}
         />
       ) : null}
     </Sheet>
