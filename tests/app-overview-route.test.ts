@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ owner: vi.fn(), overview: vi.fn() }));
+const mocks = vi.hoisted(() => ({ owner: vi.fn(), overview: vi.fn(), milestones: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/web/api", () => ({ requireOwner: mocks.owner }));
 vi.mock("@/lib/web/overview", () => ({ loadOverview: mocks.overview }));
+vi.mock("@/lib/milestones/home", () => ({ loadMilestonesHome: mocks.milestones }));
 vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 
 import { GET } from "@/app/api/overview/route";
@@ -34,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.owner.mockResolvedValue({ profile: { profileId: OWNER, currency: "GHS" }, settings: { supabase: {} } });
   mocks.overview.mockResolvedValue(loaded);
+  mocks.milestones.mockResolvedValue(null);
 });
 
 describe("the app's overview", () => {
@@ -59,6 +61,16 @@ describe("GET /api/overview", () => {
     expect(body).toMatchObject({ ok: true, ownerId: OWNER, overview: { today: "2026-12-10", hasPayments: true, firstPage } });
     expect(body.overview.bank).toBeUndefined();
     expect(mocks.overview).toHaveBeenCalledWith({ profileId: OWNER, currency: "GHS" }, { supabase: {} }, expect.objectContaining({ preset: "all", category: null }));
+  });
+
+  it("carries milestones for Home, and still answers when they can't be read", async () => {
+    const milestones = { progress: { daysThisWeek: 2 }, loggedForYou: [] };
+    mocks.milestones.mockResolvedValue(milestones);
+    expect((await (await GET()).json()).overview.milestones).toEqual(milestones);
+    mocks.milestones.mockRejectedValue(new Error("fictional database detail"));
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).overview.milestones).toBeNull();
   });
 
   it("asks someone signed out to sign in, before reading anything", async () => {

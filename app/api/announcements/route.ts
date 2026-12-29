@@ -2,11 +2,11 @@ import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { announceOnHome } from "@/lib/announcements/store";
 import { bankTextsOn } from "@/lib/bank/switch";
 import { logError } from "@/lib/log";
-import { privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, privateJSON } from "@/lib/notifications/http";
 import { requireOwner } from "@/lib/web/api";
 
 export async function POST(request: Request): Promise<Response> {
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   try {

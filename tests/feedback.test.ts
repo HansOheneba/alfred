@@ -25,7 +25,7 @@ vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { allow = 
 vi.mock("@/lib/web/api", () => ({ requireOwner: mocks.requireOwner }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.createClient }));
 vi.mock("next/server", () => ({ after: mocks.after }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: mocks.authUser }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: mocks.authUser }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/settings/actions", () => ({ setHomeScreen: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({ createSupabaseBrowserClient: vi.fn() }));

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { DurableDisplayUpdating } from "@/lib/finance/accounting/durable-read";
 import { logError } from "@/lib/log";
+import { loadMilestonesHome } from "@/lib/milestones/home";
 import { parseOverviewTransactionFilters } from "@/lib/web/activity-handoff";
 import { requireOwner } from "@/lib/web/api";
 import { appOverview } from "@/lib/web/app-overview";
@@ -18,8 +19,15 @@ export async function GET(): Promise<Response> {
       for (const [name, value] of Object.entries(headers)) responseHeaders.set(name, value);
       return new Response(owner.body, { status: owner.status, headers: responseHeaders });
     }
-    const overview = await loadOverview(owner.profile, owner.settings, { preset: "all", category: null, filters: parseOverviewTransactionFilters("") });
-    return Response.json({ ok: true, ownerId: owner.profile.profileId, overview: appOverview(overview) }, { headers });
+    const { profile, settings } = owner;
+    const [overview, milestones] = await Promise.all([
+      loadOverview(profile, settings, { preset: "all", category: null, filters: parseOverviewTransactionFilters("") }),
+      loadMilestonesHome(settings.supabase, profile.profileId, profile.timezone, new Date()).catch((error) => {
+        logError("milestones_overview", error);
+        return null;
+      }),
+    ]);
+    return Response.json({ ok: true, ownerId: profile.profileId, overview: { ...appOverview(overview), milestones } }, { headers });
   } catch (error) {
     if (error instanceof DurableDisplayUpdating) return Response.json({ ok: false, updating: true, text: error.message }, { status: 202, headers });
     logError("app_overview", error);
