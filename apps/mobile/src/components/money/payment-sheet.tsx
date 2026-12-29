@@ -5,7 +5,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { AmountInput, ChipButton, Chips, DateField, Field, Problem, TextField } from '@/components/money/form';
-import { Card, CategoryTile } from '@/components/money/parts';
+import { Card } from '@/components/money/parts';
+import { CategoryTile } from '@/components/money/payment-row';
 import { Sheet, type SheetAction, type SheetHandle } from '@/components/money/sheet';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';

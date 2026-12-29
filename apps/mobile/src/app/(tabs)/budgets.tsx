@@ -3,7 +3,9 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 import { Button } from '@/components/button';
 import { AmountInput, Chips, Problem } from '@/components/money/form';
-import { BudgetList, Card, CategoryTile, EmptyCard, Meter, MonthSwitcher, PaymentRow, RowLine, SectionHead } from '@/components/money/parts';
+import { BudgetList, Meter } from '@/components/money/budget-rows';
+import { Card, EmptyCard, MonthSwitcher, RowLine, SectionHead } from '@/components/money/parts';
+import { CategoryTile, PaymentRow } from '@/components/money/payment-row';
 import { MoneyScroll } from '@/components/money/screen';
 import { RoundButton } from '@/components/round-button';
 import { Sheet, useSheet, type SheetAction, type SheetHandle } from '@/components/money/sheet';

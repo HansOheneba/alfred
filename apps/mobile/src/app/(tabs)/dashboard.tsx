@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DayBarsChart, MonthsChart } from '@/components/money/charts';
-import { BudgetList, Card, EmptyCard, MonthSwitcher, PaymentRow, RowLine, SectionHead } from '@/components/money/parts';
+import { BudgetList } from '@/components/money/budget-rows';
+import { Card, EmptyCard, MonthSwitcher, RowLine, SectionHead } from '@/components/money/parts';
+import { PaymentRow } from '@/components/money/payment-row';
 import { MoneyScroll } from '@/components/money/screen';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';

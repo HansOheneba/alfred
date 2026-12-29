@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chat/chips';
 import { Words } from '@/components/chat/bubble';
-import { CategoryTile } from '@/components/money/parts';
+import { CategoryTile } from '@/components/money/payment-row';
 import { categoryLook } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';
 import type { LogCard } from '@/lib/log-card';

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Card, EmptyCard, PaymentRow } from '@/components/money/parts';
+import { Card, EmptyCard } from '@/components/money/parts';
+import { PaymentRow } from '@/components/money/payment-row';
 import { PaymentSheet, type PaymentOpen } from '@/components/money/payment-sheet';
 import { PageHeader, usePageSpace } from '@/components/page';
 import { MoneyScroll, Screen } from '@/components/money/screen';
