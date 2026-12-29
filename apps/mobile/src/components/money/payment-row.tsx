@@ -2,7 +2,8 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { categoryLook, type CategoryLook } from '@/lib/category-look';
+import { activityTitle, ADD_CATEGORY, isPending } from '@/lib/activity-view';
+import { categoryLook, UNKNOWN_LOOK, type CategoryLook } from '@/lib/category-look';
 import { rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
@@ -15,29 +16,50 @@ export function CategoryTile({ look, size = 40, round = false }: { look: Categor
   );
 }
 
-export function PaymentRow({ row, subtitle, onPress }: { row: ActivityRow; subtitle: string; onPress?: () => void }) {
+/** `plain` drops the side padding, for a list that isn't in a card. `onAddCategory` shows the Add category tag. */
+export function PaymentRow({ row, subtitle, onPress, plain = false, onAddCategory }: {
+  row: ActivityRow;
+  subtitle: string;
+  onPress?: () => void;
+  plain?: boolean;
+  onAddCategory?: () => void;
+}) {
   const palette = usePalette();
   const amount = rowAmount(row);
-  const color = { in: palette.income, out: palette.outgoing, moved: palette.transfer, aside: palette.ink }[amount.tone];
-  const title = row.description || row.category;
+  const title = activityTitle(row);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${title}, ${subtitle}, ${amount.text}${amount.tone === 'aside' ? ', not spending' : ''}`}
+      accessibilityLabel={`${title}, ${subtitle}, ${amount.text}${amount.tone === 'aside' ? ', not spending' : ''}${onAddCategory ? ', no category yet' : ''}`}
+      accessibilityActions={onAddCategory ? [{ name: 'category', label: ADD_CATEGORY }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'category') onAddCategory?.();
+      }}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.payment, pressed && { backgroundColor: palette.surface2 }]}>
-      <CategoryTile look={categoryLook(row.category, row.type)} />
+      style={({ pressed }) => [styles.payment, plain && styles.plain, pressed && (plain ? styles.pressed : { backgroundColor: palette.surface2 })]}>
+      <CategoryTile look={isPending(row) ? UNKNOWN_LOOK : categoryLook(row.category, row.type)} round />
       <View style={styles.what}>
-        <Text numberOfLines={1} style={[styles.paymentTitle, { color: palette.ink }]}>
+        <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
           {title}
         </Text>
-        <Text numberOfLines={1} style={[styles.paymentSub, { color: palette.muted }]}>
-          {subtitle}
-        </Text>
+        <View style={styles.detail}>
+          <Text numberOfLines={1} style={[styles.sub, { color: palette.muted }]}>
+            {subtitle}
+          </Text>
+          {onAddCategory ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 14, left: 8, right: 24 }}
+              onPress={onAddCategory}
+              style={({ pressed }) => [styles.tag, { backgroundColor: palette.accentSoft }, pressed && styles.pressed]}>
+              <Text style={[styles.tagText, { color: palette.accent }]}>{ADD_CATEGORY}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
       <View style={styles.amount}>
-        <Text style={[styles.amountText, { color }]}>{amount.text}</Text>
+        <Text style={[styles.amountText, amount.tone === 'in' && styles.amountIn, { color: amount.tone === 'in' ? palette.income : palette.ink }]}>{amount.text}</Text>
         {amount.tone === 'aside' ? <Text style={[styles.notSpending, { color: palette.muted }]}>Not spending</Text> : null}
       </View>
     </Pressable>
@@ -46,11 +68,17 @@ export function PaymentRow({ row, subtitle, onPress }: { row: ActivityRow; subti
 
 const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center' },
-  payment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing.three, paddingVertical: 12 },
-  what: { flex: 1, gap: 2 },
-  paymentTitle: { fontSize: 16, fontWeight: '500' },
-  paymentSub: { fontSize: 13 },
-  amount: { alignItems: 'flex-end', gap: 2 },
-  amountText: { fontSize: 16, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  notSpending: { fontSize: 12 },
+  payment: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: Spacing.three, paddingVertical: 8 },
+  plain: { paddingHorizontal: 0 },
+  pressed: { opacity: 0.6 },
+  what: { flex: 1 },
+  title: { fontSize: 17, lineHeight: 22 },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sub: { flexShrink: 1, fontSize: 14, lineHeight: 19 },
+  tag: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 },
+  tagText: { fontSize: 12, lineHeight: 18, fontWeight: '500' },
+  amount: { alignItems: 'flex-end' },
+  amountText: { fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  amountIn: { fontWeight: '500' },
+  notSpending: { fontSize: 12, lineHeight: 16 },
 });
