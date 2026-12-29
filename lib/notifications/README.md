@@ -163,3 +163,20 @@ production validation or registration has occurred in this local work.
 The dispatcher uses bounded batches and fair owner paging. Its configured
 cadence and capacity must be sufficient to drain those batches. End-to-end push
 remains best-effort; immediate eligibility does not promise instantaneous receipt.
+
+## iPhone app
+
+An app phone is a `push_subscriptions` row holding `{"apns":{"token","environment"}}`, so check-ins,
+budget alerts, payments, reminders, messages and team news reach it through the same queries,
+claims and wording as browser push. `apns.ts` sends to Apple directly over HTTP/2.
+
+- `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_PRIVATE_KEY` (the whole .p8 file) turn it on. With any
+  missing, phones can't register and nothing is sent. Delivery still needs the browser push keys
+  and `ALFRED_PUSH_DELIVERY_ENABLED=true`, because the senders check those first.
+- `POST` and `DELETE /api/notifications/phone` add and remove a phone. `install_id` is one copy of
+  the app; whoever registered it last owns it.
+- Registering removes that person's iPhone browser subscription, and one can't be added while the
+  app is registered, so one phone never shows the same notification twice.
+- Apple's 410, or `BadDeviceToken` from both of its servers, removes the phone.
+- `badges.ts` tells app phones about a new badge once, unless it was read, Milestones is off, or
+  message notifications already cover it.

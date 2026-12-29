@@ -5,6 +5,7 @@ import { validateSubscription, type QueuedPushKind, type PushSubscriptionRecord 
 import { paymentPushDetails, type PaymentPushContext } from "./payment-copy";
 import { paymentTargetId } from "./payment-target";
 import type { PushPlatform } from "./platform";
+import type { AppPhone } from "./apns";
 import { loadOwnTransferNotice } from "@/lib/bank/own-transfers";
 import { sourceName } from "@/lib/bank/source-name";
 
@@ -23,6 +24,7 @@ type PreferenceRow = {
   payment_mentions_since:Date|string|null;outgoing_mentions_since:Date|string|null;payment_push_since:Date|string|null;
   bill_reminders_since:Date|string|null;weekly_overview_since:Date|string|null;
 };
+export class AppAlreadyNotifies extends Error {}
 export type Execute = <T extends Record<string,unknown>>(settings:SupabaseSettings,sql:string,values?:unknown[])=>Promise<T[]>;
 const date = (value: Date|string|null) => value instanceof Date ? value.toISOString() : value;
 const preferences = (row?:PreferenceRow):NotificationPreferences => row ? {
@@ -119,6 +121,7 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
     },
     async subscribe(ownerId:string,input:unknown,platform:PushPlatform="other"):Promise<string> {
       const subscription=await validateSubscription(input);
+      if(platform==="iphone"&&(await execute(settings,`select 1 from public.push_subscriptions where owner_id=$1::uuid and jsonb_exists(subscription,'apns')`,[ownerId])).length)throw new AppAlreadyNotifies();
       const hash=createHash("sha256").update(subscription.endpoint).digest("hex");
       const rows=await execute<{id:string}>(settings,`insert into public.push_subscriptions as s(owner_id,endpoint_hash,subscription,expires_at,platform)
         values($1::uuid,$2,$3::jsonb,$4::timestamptz,$5)
@@ -126,6 +129,20 @@ export function createNotificationStore(settings:SupabaseSettings,execute:Execut
         where s.owner_id=excluded.owner_id returning id::text`,[ownerId,hash,JSON.stringify(subscription),subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,platform]);
       if(!rows[0]) throw Error("This browser subscription cannot be reassigned. Unsubscribe in the browser and enable it again.");
       return rows[0].id;
+    },
+    async savePhone(ownerId:string,installId:string,phone:AppPhone):Promise<string> {
+      const hash=createHash("sha256").update(`apns:${phone.apns.token}`).digest("hex");
+      await execute(settings,`delete from public.push_subscriptions where (endpoint_hash=$2 and (owner_id<>$1::uuid or install_id is distinct from $3::uuid)) or (install_id=$3::uuid and owner_id<>$1::uuid)`,[ownerId,hash,installId]);
+      const rows=await execute<{id:string}>(settings,`insert into public.push_subscriptions as s(owner_id,endpoint_hash,subscription,platform,install_id)
+        values($1::uuid,$2,$3::jsonb,'iphone',$4::uuid)
+        on conflict(install_id) do update set endpoint_hash=excluded.endpoint_hash,subscription=excluded.subscription,updated_at=now()
+        where s.owner_id=excluded.owner_id returning id::text`,[ownerId,hash,JSON.stringify(phone),installId]);
+      if(!rows[0])throw Error("This iPhone could not be registered.");
+      await execute(settings,`delete from public.push_subscriptions where owner_id=$1::uuid and platform='iphone' and install_id is null`,[ownerId]);
+      return rows[0].id;
+    },
+    async forgetPhone(ownerId:string,installId:string):Promise<void> {
+      await execute(settings,`delete from public.push_subscriptions where owner_id=$1::uuid and install_id=$2::uuid`,[ownerId,installId]);
     },
     async deviceForEndpoint(ownerId:string,endpoint:string):Promise<{id:string;createdAt:string}|null> {
       const hash=createHash("sha256").update(endpoint).digest("hex");

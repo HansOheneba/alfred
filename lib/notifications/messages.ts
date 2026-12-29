@@ -23,7 +23,7 @@ const coveredByPayment = `exists(select 1 from public.bank_notice_receipts br
     and (b.kind not in ('card_hold','hold_settle') or (b.created_at>=pp.card_activity_push_since and b.occurred_at>=pp.card_activity_push_since))
     and b.created_at>=pp.payment_push_since and b.occurred_at>=pp.payment_push_since and b.occurred_at>=s.created_at
     and exists(select 1 from public.alfred_bank_notice_readiness(b.owner_id,b.id,$2::timestamptz) n where n.state='ready'))))`;
-const unread = `(r.owner_id is null or (m.created_at,m.id)>(r.read_created_at,coalesce(r.read_message_id,'${zeroId}'::uuid)))`;
+export const unread = `(r.owner_id is null or (m.created_at,m.id)>(r.read_created_at,coalesce(r.read_message_id,'${zeroId}'::uuid)))`;
 const sourceReady = `((coalesce(m.intent,'') not in ('automation:incoming-payment','automation:outgoing-payment')
     and not exists(select 1 from public.bank_notice_receipts receipt where receipt.owner_id=m.owner_id and receipt.message_id=m.id)) or exists(
   select 1 from public.bank_notice_receipts source_receipt

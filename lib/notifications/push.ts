@@ -2,6 +2,7 @@ import { DASHBOARD_URL } from "@/lib/config";
 import { paymentTargetId } from './payment-target';
 import { paymentPushBody, paymentPushDetails, type PaymentPushDetails } from './payment-copy';
 import { messagePushDetails, type MessagePush } from './message-copy';
+import { ApnsUnconfirmed, appPhone, sendApns, type AppPhone } from './apns';
 
 export type PushSubscriptionRecord = {
   endpoint: string;
@@ -144,6 +145,8 @@ export type PushFetcher = (input: string | URL | Request, init?: RequestInit) =>
 export async function sendWebPush(
   subscription: PushSubscriptionRecord, config: PushConfiguration, kind: PushKind, fetcher: PushFetcher = fetch, targetId?: string, details?: PaymentPushDetails, message?: MessagePush,
 ): Promise<Response> {
+  const phone = appPhone(subscription);
+  if (phone) return sendToPhone(phone, () => notificationPayload(kind, targetId, details, message), 43_200);
   let auth: string, body: Bytes;
   try { auth = await authorization(subscription.endpoint, config); } catch { throw new PushFailure("authorization"); }
   try { body = await encryptedBody(subscription, notificationPayload(kind, targetId, details, message)); } catch { throw new PushFailure("encryption"); }
@@ -157,6 +160,17 @@ export async function sendWebPush(
     });
   } catch { throw new PushFailure("connection"); }
   finally { clearTimeout(timer); }
+}
+
+type Payload = { kind: string; targetId?: string; notification: { title: string; body: string; navigate: string; tag?: string } };
+
+async function sendToPhone(phone: AppPhone, payload: () => Payload, ttlSeconds: number): Promise<Response> {
+  let notice: Payload;
+  try { notice = payload(); } catch { throw new PushFailure("encryption"); }
+  const { title, body, navigate, tag } = notice.notification, url = new URL(navigate);
+  try {
+    return await sendApns(phone, { title, body, kind: notice.kind, path: url.pathname + url.search, tag: tag ?? `alfred-${notice.kind}${notice.targetId ? `-${notice.targetId}` : ""}` }, ttlSeconds);
+  } catch (error) { throw new PushFailure(error instanceof ApnsUnconfirmed ? "connection" : "authorization"); }
 }
 
 export type CheckinExtras = { actions: { action: string; title: string }[]; say?: string; gentle?: boolean; letter?: boolean };
@@ -203,6 +217,12 @@ export async function sendBudgetAlertPush(subscription: PushSubscriptionRecord, 
   return sendPlainPush(subscription, config, () => budgetAlertPayload(text, budgetId), { TTL: "43200", Urgency: "normal" }, fetcher);
 }
 
+export async function sendBadgePush(phone: AppPhone, id: string, text: string): Promise<Response> {
+  const clean = text.trim();
+  if (!clean || clean.length > 180 || CONTROL_CHARACTERS.test(clean)) throw new Error("Invalid badge text.");
+  return sendOnce(phone, () => ({ kind: "badge", notification: { title: "New badge", body: clean, navigate: DASHBOARD_URL + "/dashboard", tag: `alfred-badge-${id}` } }), 43_200);
+}
+
 export type AnnouncementPush = { id: string; title: string; text: string };
 
 export function announcementPayload({ id, title, text }: AnnouncementPush) {
@@ -224,7 +244,18 @@ export async function sendAnnouncementPush(subscription: PushSubscriptionRecord,
   return sendPlainPush(subscription, config, () => announcementPayload(announcement), { TTL: "86400", Urgency: "normal" }, fetcher);
 }
 
-async function sendPlainPush(subscription: PushSubscriptionRecord, config: PushConfiguration, payload: () => object, headers: Record<string, string>, fetcher: PushFetcher): Promise<Response> {
+/** The senders behind this try again after anything but a 2xx, so a notification Apple may already have shown counts as sent. */
+async function sendOnce(phone: AppPhone, payload: () => Payload, ttlSeconds: number): Promise<Response> {
+  try { return await sendToPhone(phone, payload, ttlSeconds); }
+  catch (error) {
+    if (error instanceof PushFailure && error.stage === "connection") return new Response(null, { status: 202 });
+    throw error;
+  }
+}
+
+async function sendPlainPush(subscription: PushSubscriptionRecord, config: PushConfiguration, payload: () => Payload, headers: Record<string, string> & { TTL: string }, fetcher: PushFetcher): Promise<Response> {
+  const phone = appPhone(subscription);
+  if (phone) return sendOnce(phone, payload, Number(headers.TTL));
   let auth: string, body: Bytes;
   try { auth = await authorization(subscription.endpoint, config); } catch { throw new PushFailure("authorization"); }
   try { body = await encryptedBody(subscription, payload()); } catch { throw new PushFailure("encryption"); }
