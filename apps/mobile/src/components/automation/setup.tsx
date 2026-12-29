@@ -15,7 +15,7 @@ import { Problem } from '@/components/money/form';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { howToSetUp, iosVersion, linkKey, openShortcuts } from '@/lib/automation';
-import { cameEmpty, fixCards, nextSetup, oneUnit, setupCards, videoLink, whatArrived, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
+import { automationFits, cameEmpty, fixCards, nextSetup, oneUnit, setupCards, UNFIT, videoLink, whatArrived, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 import { failed, succeeded } from '@/lib/write';
 
@@ -56,6 +56,11 @@ function SetupSteps({ ownerId, again, onClose }: { ownerId: string; again: boole
     setStarting(true);
     setProblem(null);
     const [own, logging] = await Promise.all([currency ?? readCurrency(), readLogging()]);
+    if (own && !automationFits(own)) {
+      setStarting(false);
+      setCurrency(own);
+      return;
+    }
     const connected = own && logging.ok ? await connect() : null;
     setStarting(false);
     if (own && logging.ok && connected?.ok) {
@@ -74,6 +79,15 @@ function SetupSteps({ ownerId, again, onClose }: { ownerId: string; again: boole
 
   const problemNote = problem ? <Problem text={problem} /> : null;
   const shown = currency ?? ('currency' in setup ? setup.currency : EXAMPLE_CURRENCY);
+
+  if (setup.step !== 'done' && !automationFits(shown)) {
+    return (
+      <Stage onClose={onClose} footer={<Button title="Done" onPress={onClose} />}>
+        <StageTitle title={UNFIT.title} text={UNFIT.line} />
+        <TextsToAlfred state="off" />
+      </Stage>
+    );
+  }
 
   switch (setup.step) {
     case 'intro':

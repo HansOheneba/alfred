@@ -5,7 +5,7 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from '
 import { TextsToAlfred } from '@/components/art/texts-to-alfred';
 import { LastPayment } from '@/components/automation/logged-cards';
 import { forgetSetup, openSetup } from '@/components/automation/progress';
-import { connect, readLogging, readPhone, turnOff } from '@/components/automation/server';
+import { connect, readCurrency, readLogging, readPhone, turnOff } from '@/components/automation/server';
 import { AutomationSetup } from '@/components/automation/setup';
 import { StageTitle } from '@/components/automation/stage';
 import { StepCards } from '@/components/automation/step-cards';
@@ -21,8 +21,10 @@ import { useEdit } from '@/lib/write';
 type Load = { status: 'loading' } | { status: 'ready'; shows: Status } | { status: 'error'; text: string };
 
 async function readStatus(ownerId: string): Promise<Load> {
-  const [logging, phone] = await Promise.all([readLogging(), readPhone()]);
-  return logging.ok ? { status: 'ready', shows: automationStatus(logging.body, phone, openSetup(ownerId)) } : { status: 'error', text: logging.text };
+  const [logging, phone, currency] = await Promise.all([readLogging(), readPhone(), readCurrency()]);
+  if (!logging.ok) return { status: 'error', text: logging.text };
+  if (!currency) return { status: 'error', text: 'Automated logging could not be loaded.' };
+  return { status: 'ready', shows: automationStatus(logging.body, phone, openSetup(ownerId), currency) };
 }
 
 export function AutomationStatus({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -89,6 +91,8 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
   }
 
   const { shows } = load;
+  const unfit = shows.kind === 'unfit';
+  const isSetUp = unfit ? shows.on : shows.kind !== 'off';
   const { picture, title, line } = statusWords(shows, new Date());
 
   function closeSetup() {
@@ -108,7 +112,7 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
     if (!done) return;
     forgetSetup();
     setTurningOff(false);
-    setLoad({ status: 'ready', shows: { kind: 'off' } });
+    setLoad({ status: 'ready', shows: unfit ? { kind: 'unfit', on: false } : { kind: 'off' } });
   }
 
   return (
@@ -121,12 +125,15 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
       {shows.kind === 'on' && shows.payment ? <LastPayment payment={shows.payment} /> : null}
       {edit.status === 'failed' && !turningOff ? <Problem text={edit.text} /> : null}
       {shows.kind === 'problem' ? <Button title="Fix it" busy={edit.status === 'saving' && !turningOff} onPress={fix} /> : null}
-      {shows.kind === 'off' ? (
-        <Button title="Set it up" onPress={() => setSetup('open')} />
-      ) : (
+      {shows.kind === 'off' ? <Button title="Set it up" onPress={() => setSetup('open')} /> : null}
+      {isSetUp ? (
         <View style={[styles.rows, { backgroundColor: palette.surface2 }]}>
-          <Row icon="arrow.clockwise" label="Set up again" onPress={() => setSetup('again')} />
-          <View style={[styles.rule, { backgroundColor: palette.sheetLine }]} />
+          {unfit ? null : (
+            <>
+              <Row icon="arrow.clockwise" label="Set up again" onPress={() => setSetup('again')} />
+              <View style={[styles.rule, { backgroundColor: palette.sheetLine }]} />
+            </>
+          )}
           <Row
             icon="power"
             label="Turn off"
@@ -136,7 +143,7 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
             }}
           />
         </View>
-      )}
+      ) : null}
       <AutomationSetup open={setup !== 'closed'} again={setup === 'again'} onClose={closeSetup} />
       <ConfirmSheet
         open={turningOff}
