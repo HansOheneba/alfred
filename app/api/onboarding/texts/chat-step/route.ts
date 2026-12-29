@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { logError } from "@/lib/log";
-import { privateJSON, sameOrigin } from "@/lib/notifications/http";
+import { fromAlfred, privateJSON } from "@/lib/notifications/http";
 import { moveSetup, SETUP_IN_CHAT_COOKIE, SETUP_MOVES } from "@/lib/onboarding/chat-setup";
 import { readBody, requireOwner } from "@/lib/web/api";
 
@@ -13,7 +13,7 @@ const LINKING_SECONDS = 30 * 60;
 
 export async function POST(request: Request): Promise<Response> {
   if (!bankTextsOn()) return bankTextsOff();
-  if (!sameOrigin(request)) return privateJSON({ ok: false }, 403);
+  if (!fromAlfred(request)) return privateJSON({ ok: false }, 403);
   const owner = await requireOwner();
   if (owner instanceof Response) return owner;
   const body = await readBody(request, stepBody);

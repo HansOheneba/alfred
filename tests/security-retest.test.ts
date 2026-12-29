@@ -27,7 +27,7 @@ vi.mock("@/lib/log", () => ({ logError: vi.fn() }));
 vi.mock("next/server", async (actual) => ({ ...(await actual<object>()), connection: async () => undefined, after: (task: () => Promise<void>) => { mocks.later.push(task); } }));
 vi.mock("@/lib/security/db-rate-limit", () => ({ DbRateLimiter: class { constructor(_s: unknown, public limit: number, public windowMs: number) {} allow = (key: string) => mocks.allow(key, this.limit, this.windowMs); } }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { admin: { generateLink: mocks.generateLink, updateUserById: mocks.updateUserById } } }) }));
-vi.mock("@/lib/supabase/session", () => ({ getAuthUser: async () => mocks.user }));
+vi.mock("@/lib/supabase/session", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/supabase/session")>()), getAuthUser: async () => mocks.user }));
 vi.mock("@/lib/web/invited", () => ({ notInvitedResponse: async () => null }));
 vi.mock("@/lib/email/resend", async (actual) => ({
   ...(await actual<object>()),
