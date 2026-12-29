@@ -123,7 +123,6 @@ export function PaymentSheet({ sheet, overview, onChanged }: Props) {
                 }
               : undefined
           }
-          onEdit={row ? () => startEditing(row) : undefined}
           onRemove={
             row
               ? () => {

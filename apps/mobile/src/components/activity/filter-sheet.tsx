@@ -37,7 +37,7 @@ function Choices({ categories, methods, draft, onChange }: { categories: readonl
   const names = filterCategories([...categories, ...draft.categories.filter((item) => !categories.includes(item))]);
   const ways = filterWays([...methods, ...draft.paid]);
   return (
-    <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={styles.groups} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
+    <ScrollView style={[styles.scroll, { maxHeight: height * 0.55 }]} contentContainerStyle={styles.groups} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
       <Group label="Show">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.across} contentContainerStyle={styles.acrossRow} accessibilityRole="radiogroup">
           {SHOW_CHOICES.map(([value, label]) => (
@@ -96,7 +96,8 @@ function Choice({ label, on, one = false, onPress }: { label: string; on: boolea
 }
 
 const styles = StyleSheet.create({
-  groups: { gap: 20 },
+  scroll: { marginHorizontal: -22 },
+  groups: { gap: 20, paddingHorizontal: 22 },
   group: { gap: Spacing.two },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
   across: { marginHorizontal: -22 },

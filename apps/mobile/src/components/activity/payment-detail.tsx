@@ -12,9 +12,9 @@ import { rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';
 
-type Props = { row: ActivityRow; today: string; story: TextStory | null; onReason?: () => void; onEdit?: () => void; onRemove?: () => void };
+type Props = { row: ActivityRow; today: string; story: TextStory | null; onReason?: () => void; onRemove?: () => void };
 
-export function PaymentDetail({ row, today, story, onReason, onEdit, onRemove }: Props) {
+export function PaymentDetail({ row, today, story, onReason, onRemove }: Props) {
   const source = story?.source;
   const transfer = row.type === 'transfer';
   const from: Line[] = transfer
@@ -22,7 +22,7 @@ export function PaymentDetail({ row, today, story, onReason, onEdit, onRemove }:
         { icon: 'arrow.up.right', label: 'From', value: row.from },
         { icon: 'arrow.down.left', label: 'To', value: row.to },
       ]
-    : [{ icon: payIcon(paidLabel(row)), label: row.type === 'income' ? 'Paid into' : 'Paid with', value: paidLabel(row), onPress: onEdit }];
+    : [{ icon: payIcon(paidLabel(row)), label: row.type === 'income' ? 'Paid into' : 'Paid with', value: paidLabel(row) }];
   if (source?.label) from.push({ icon: 'text.bubble', label: 'Came from', value: source.label });
 
   return (
@@ -37,7 +37,7 @@ export function PaymentDetail({ row, today, story, onReason, onEdit, onRemove }:
       </Section>
       {onRemove ? (
         <Section>
-          <LineRow icon="trash" label="Remove payment" onPress={onRemove} last arrow={false} />
+          <LineRow icon="trash" label="Remove payment" onPress={onRemove} last />
         </Section>
       ) : null}
     </>
@@ -141,14 +141,13 @@ function Section({ label, children }: { label?: string; children: ReactNode }) {
 
 type Line = { icon: SFSymbol; label: string; value?: string; onPress?: () => void };
 
-function LineRow({ icon, label, value, onPress, last, arrow = true }: Line & { last: boolean; arrow?: boolean }) {
+function LineRow({ icon, label, value, onPress, last }: Line & { last: boolean }) {
   const palette = usePalette();
   return (
     <Pressable
       accessible
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={value ? `${label}, ${value}` : label}
-      accessibilityHint={onPress && value ? 'Edits this payment' : undefined}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
@@ -162,7 +161,6 @@ function LineRow({ icon, label, value, onPress, last, arrow = true }: Line & { l
             {value}
           </Text>
         ) : null}
-        {onPress && arrow ? <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={palette.muted} /> : null}
       </View>
     </Pressable>
   );
