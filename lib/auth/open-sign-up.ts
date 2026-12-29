@@ -18,6 +18,3 @@ const LEAVE_TICKET = `with expired as (delete from public.sign_up_tickets where 
 export async function leaveSignUpTicket(settings: SupabaseSettings, email: string): Promise<void> {
   await query(settings, LEAVE_TICKET, [email]);
 }
-
-export const NAME_UNCONFIRMED = `update public.profiles p set preferred_name = $2
-  from auth.users u where u.id = p.id and lower(u.email) = $1 and u.email_confirmed_at is null`;

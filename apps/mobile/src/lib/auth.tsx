@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { clearKey } from '@/lib/automation';
+import { leaveLastPerson } from '@/lib/last-person';
 import { forgetPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { forgetThread } from '@/lib/thread-cache';
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void clearKey().catch(() => undefined);
         void forgetPush().catch(() => undefined);
       }
+      if (session) void leaveLastPerson(session.user.id).catch(() => undefined);
       if (live) setState({ session, loading: false });
     });
     return () => {

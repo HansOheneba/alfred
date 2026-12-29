@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { findInvite, NOT_INVITED } from "@/lib/auth/invites";
 import { createEmailOtp } from "@/lib/auth/issue-otp";
-import { leaveSignUpTicket, NAME_UNCONFIRMED, signUpOpen } from "@/lib/auth/open-sign-up";
+import { leaveSignUpTicket, signUpOpen } from "@/lib/auth/open-sign-up";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import type { SupabaseSettings } from "@/lib/config";
@@ -92,6 +92,8 @@ export async function POST(request: Request): Promise<Response> {
           isInvited(settings, email),
         ]);
         if (!account && !open && !(invited && mode !== "reset")) return;
+        // Someone who never confirmed their email while sign-up was open waits until it opens again.
+        if (account && !account.confirmed && !open && !invited) return;
         const sent = await sendCode(settings, {
           mode: mode === "sign-up" ? "sign-up" : "sign-in",
           email,
@@ -140,7 +142,6 @@ async function sendCode(settings: SupabaseSettings, { mode, email, name, reserve
   try {
     if (ticket) await leaveSignUpTicket(settings, email);
     issued = await createEmailOtp(mode, email, (params) => admin.auth.admin.generateLink(params), name);
-    if (issued.ok && issued.verifyType === "signup" && name) await query(settings, NAME_UNCONFIRMED, [email, name]);
   } catch (error) {
     logError("otp_generate", error);
     return { ok: false, text: FAILED, status: 500 };

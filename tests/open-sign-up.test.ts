@@ -109,9 +109,9 @@ describe("with sign-up open", () => {
     expect((await names())["ama@example.com"]).toBe("Ama");
   });
 
-  it("takes a corrected name until the email is confirmed", async () => {
-    await ask({ mode: "sign-up", email: "ama@example.com", name: "Amma" });
+  it("doesn't let a second request rename an account waiting for its email", async () => {
     await ask({ mode: "sign-up", email: "ama@example.com", name: "Ama" });
+    await ask({ mode: "sign-up", email: "ama@example.com", name: "Someone Else" });
     expect(await names()).toEqual({ "ama@example.com": "Ama" });
     expect(await ask({ mode: "sign-up", email: "ama@example.com", name: "a".repeat(81) })).toMatchObject({ status: 400, body: { text: "Use a shorter name." } });
   });
@@ -151,6 +151,17 @@ describe("with sign-up open", () => {
     await ask({ mode: "reset", email: "stranger@example.com" });
     expect(sentTo()).toEqual([]);
     expect(await names()).toEqual({});
+  });
+
+  it("sends no code to someone who never confirmed their email while it was open", async () => {
+    vi.stubEnv("ALFRED_OPEN_SIGN_UP", "on");
+    await ask({ mode: "sign-up", email: "waiting@example.com" });
+    vi.stubEnv("ALFRED_OPEN_SIGN_UP", "");
+    mocks.send.mockClear();
+    await member("ama@example.com");
+    expect((await ask({ mode: "sign-in", email: "waiting@example.com" })).status).toBe(200);
+    await ask({ mode: "sign-in", email: "ama@example.com" });
+    expect(sentTo()).toEqual(["ama@example.com"]);
   });
 
   it("sends the website's visitors to sign up instead of the waitlist", () => {

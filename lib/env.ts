@@ -4,7 +4,7 @@ import {
   ALFRED_SUPABASE_PROJECT_REFS,
   DEFAULT_CURRENCY,
   DEFAULT_DAILY_TURNS,
-  DEFAULT_NEW_ACCOUNTS_DAILY_TURNS,
+  DEFAULT_ALL_DAILY_TURNS, DEFAULT_NEW_ACCOUNTS_DAILY_TURNS,
   DEFAULT_TIMEZONE,
   DEFAULT_MODEL,
   DEFAULT_STRONG_MODEL,
@@ -74,10 +74,11 @@ function dailyTurns(name: string, fallback: number): number {
   return /^\d{1,6}$/.test(value) ? Number(value) : fallback;
 }
 
-export function readDailyTurnLimits(): { perPerson: number; newAccounts: number } {
+export function readDailyTurnLimits(): { perPerson: number; newAccounts: number; everyone: number } {
   return {
     perPerson: dailyTurns("ALFRED_DAILY_TURNS", DEFAULT_DAILY_TURNS),
     newAccounts: dailyTurns("ALFRED_NEW_ACCOUNTS_DAILY_TURNS", DEFAULT_NEW_ACCOUNTS_DAILY_TURNS),
+    everyone: dailyTurns("ALFRED_ALL_DAILY_TURNS", DEFAULT_ALL_DAILY_TURNS),
   };
 }
 

@@ -18,10 +18,10 @@ export const AI_ACCOUNT_TEXT =
   "I can't think right now: the service I use to understand messages is switched off on my side. It's nothing you did, and it needs fixing on my end. Nothing was saved, so send this again later.";
 
 export const DAILY_LIMIT_TEXT =
-  "That's as many messages as I can think through in a day. I start fresh at midnight. Quick ones like 'lunch 25' still work.";
+  "That's as many messages as I can think through in a day. I start fresh tomorrow. Quick ones like 'lunch 25' still work.";
 
 export const BUSY_DAY_TEXT =
-  "Lots of new people are trying me today, so I can't think this one through. Try again tomorrow. Quick ones like 'lunch 25' still work.";
+  "Lots of people are talking to me today, so I can't think this one through. Try again tomorrow. Quick ones like 'lunch 25' still work.";
 
 export function userFacingError(error: unknown): string {
   if (error instanceof SheetsError) {

@@ -41,7 +41,9 @@ const join = (owner: string, joined: string, timezone = "Africa/Accra") =>
 const take = (owner: string, now = NOW) => turnPass(settings, () => now)(owner);
 
 beforeAll(async () => {
-  await db.exec(`create table public.profiles (id uuid primary key, timezone text not null, created_at timestamptz not null);
+  await db.exec(`create schema auth; create table auth.users (id uuid primary key, email text);
+    create table public.waitlist (email text primary key, invited_at timestamptz);
+    create table public.profiles (id uuid primary key, timezone text not null, created_at timestamptz not null);
     create table public.api_rate_limits (bucket text primary key, window_start timestamptz not null, hits integer not null, updated_at timestamptz not null default now());
     create table public.model_calls (owner_id uuid, purpose text, model text, input_tokens int, output_tokens int, cache_write_tokens int, cache_read_tokens int, latency_ms int, outcome text);`);
 });
@@ -53,29 +55,31 @@ beforeEach(async () => {
   log.rows.length = 0;
   vi.stubGlobal("fetch", claude);
   mocks.query.mockImplementation(async (_s: unknown, sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows);
-  await db.exec("truncate public.profiles, public.api_rate_limits, public.model_calls");
+  await db.exec("truncate auth.users, public.waitlist, public.profiles, public.api_rate_limits, public.model_calls");
   vi.stubEnv("ALFRED_DAILY_TURNS", "2");
   await join(AMA, "2026-01-01T00:00:00Z");
 });
 
 describe("one person's day", () => {
-  it("stops after the day's turns, and starts again at midnight where they live", async () => {
-    const kiritimati = id(2);
-    await join(kiritimati, "2026-01-01T00:00:00Z", "Pacific/Kiritimati");
-    for (const owner of [AMA, kiritimati]) {
-      await take(owner);
-      await take(owner);
-      await expect(take(owner)).rejects.toMatchObject({ reached: "person" });
-    }
-    await expect(take(kiritimati, new Date("2026-12-29T09:59:00Z"))).resolves.toBeUndefined();
+  it("stops after the day's turns, and starts again the next day", async () => {
+    await take(AMA);
+    await take(AMA);
+    await expect(take(AMA)).rejects.toMatchObject({ reached: "person" });
     await expect(take(AMA, new Date("2026-12-29T23:59:00Z"))).rejects.toBeInstanceOf(DailyLimitError);
     await expect(take(AMA, new Date("2026-12-30T00:01:00Z"))).resolves.toBeUndefined();
+  });
+
+  it("doesn't start again when they change their timezone", async () => {
+    await take(AMA);
+    await take(AMA);
+    await db.query("update public.profiles set timezone = 'Pacific/Kiritimati' where id = $1", [AMA]);
+    await expect(take(AMA)).rejects.toMatchObject({ reached: "person" });
   });
 
   it("counts one turn however many times Claude is asked during it", async () => {
     const pass = turnPass(settings, () => NOW);
     await Promise.all([pass(AMA), pass(AMA), pass(AMA)]);
-    expect((await db.query("select hits from public.api_rate_limits")).rows).toEqual([{ hits: 1 }]);
+    expect((await db.query("select hits from public.api_rate_limits")).rows).toEqual([{ hits: 1 }, { hits: 1 }]);
   });
 
   it("lets only the day's turns through when messages arrive at once on several servers", async () => {
@@ -86,7 +90,7 @@ describe("one person's day", () => {
   it("uses the standard limits when the settings are missing or unreadable", () => {
     vi.stubEnv("ALFRED_DAILY_TURNS", "lots");
     vi.stubEnv("ALFRED_NEW_ACCOUNTS_DAILY_TURNS", "");
-    expect(readDailyTurnLimits()).toEqual({ perPerson: 100, newAccounts: 300 });
+    expect(readDailyTurnLimits()).toEqual({ perPerson: 100, newAccounts: 300, everyone: 1000 });
   });
 });
 
@@ -98,6 +102,25 @@ describe("many new accounts together", () => {
     await expect(take(id(13))).rejects.toMatchObject({ reached: "new-accounts" });
     await expect(take(AMA)).resolves.toBeUndefined();
     await expect(take(id(13), new Date("2026-12-30T08:00:00Z"))).resolves.toBeUndefined();
+  });
+});
+
+describe("strangers", () => {
+  it("can't use up the turns of someone who was invited", async () => {
+    vi.stubEnv("ALFRED_NEW_ACCOUNTS_DAILY_TURNS", "0");
+    await join(id(20), "2026-12-28T00:00:00Z");
+    await db.query("insert into auth.users (id, email) values ($1, 'Ama.Mensah@example.com')", [id(20)]);
+    await db.query("insert into public.waitlist (email, invited_at) values ('ama.mensah@example.com', now())");
+    await expect(take(id(20))).resolves.toBeUndefined();
+    await join(id(21), "2026-12-28T00:00:00Z");
+    await expect(take(id(21))).rejects.toMatchObject({ reached: "new-accounts" });
+  });
+
+  it("can't go past everyone's ceiling by waiting until their accounts are old", async () => {
+    vi.stubEnv("ALFRED_ALL_DAILY_TURNS", "3");
+    for (let n = 30; n < 34; n++) await join(id(n), "2026-01-01T00:00:00Z");
+    for (let n = 30; n < 33; n++) await take(id(n));
+    await expect(take(id(33))).rejects.toMatchObject({ reached: "everyone" });
   });
 });
 

@@ -37,7 +37,7 @@ export class AiError extends Error {
 }
 
 export class DailyLimitError extends Error {
-  constructor(readonly reached: "person" | "new-accounts") {
+  constructor(readonly reached: "person" | "new-accounts" | "everyone") {
     super("The daily limit on model turns was reached.");
     this.name = "DailyLimitError";
   }
