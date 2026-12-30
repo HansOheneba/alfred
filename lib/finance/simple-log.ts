@@ -28,6 +28,8 @@ const EMOJI: Record<string, [string, string]> = {
 
 const NOT_A_SPEND = /\b(?:budgets?|goals?|targets?|limits?|income|salary|wages?|paid me|got paid|received|refund(?:ed)?|loan|lent|lend|borrow(?:ed)?|owes?|owed|invest\w*|savings?|save|balance|total|left|remaining|last|first|top|show|list|undo|delete|remove|change|edit|fix|make|set|how|what|when|where|why|who|which|is|are|was|were|did|do|does|can|could|should|would|will|today|yesterday|tomorrow|week|month|year|days?|times?|items?|people|persons?|each|every|per|and|or|but|also|then|not|no|yes|ok|okay|spent|spend|paid|pay|bought|money|cash|something|ghs|ghc|gh₵|cedis?|usd|dollars?|eur|euros?|gbp|pounds?|ngn|naira|kes|ksh)\b/i;
 
+const HANDED_OVER = /\b(?:gave|give|sent|send|transfer(?:red)?)\b/i;
+
 const COMMANDS = /\b(?:undo|delete|remove|change|edit|fix)\b/gi;
 
 const AMOUNT = String.raw`(?:(gh₵|₵|us\$|\$|€|£|₦|ghs|ghc|usd|eur|gbp|ngn|kes|ksh)\s*)?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(ghs|ghc|cedis?|usd|dollars?|eur|euros?|gbp|pounds?|ngn|naira|kes|ksh)\b)?`;
@@ -50,6 +52,10 @@ function currencyOf(prefix: string | undefined, suffix: string | undefined, own:
   const before = currencyCode(prefix), after = currencyCode(suffix);
   if (before && after && before !== after) return null;
   return before ?? after ?? own;
+}
+
+function handedOver(item: string, category: string | null): boolean {
+  return HANDED_OVER.test(item) && (!category || /\b(?:me|us)\b/i.test(item));
 }
 
 function categoryFor(item: string, custom: readonly CategoryRecord[]): string | null {
@@ -93,7 +99,8 @@ export function simpleLog(text: string, ownCurrency: string, custom: readonly Ca
     const stated = emoji ? null : categoryPhrase(rawItem, "expense", custom);
     const name = stated?.item ?? rawItem;
     const item = emoji ? emoji[0] : name.charAt(0).toUpperCase() + name.slice(1);
-    return { item, amount, currency, category: emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom), named: false, ...day };
+    const category = emoji ? emoji[1] : stated?.category ?? categoryFor(rawItem, custom);
+    return handedOver(rawItem, category) ? null : { item, amount, currency, category, named: false, ...day };
   }
   return null;
 }

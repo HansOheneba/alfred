@@ -137,7 +137,8 @@ export async function interpretWithContext(input: {
     let lookups: { query: string; lines: string[] }[] = [];
     log = input.waiting?.current || input.plainLogs === false ? null : simpleLog(input.text, input.profile.currency, categories);
     const newAmount = input.waiting?.current || input.plainLogs === false ? null : amountFix(input.text, context);
-    const question = newAmount || input.waiting?.current ? null : basicQuestion(input.text);
+    const asked = newAmount || input.waiting?.current ? null : basicQuestion(input.text, categories);
+    const question = asked?.type === "look_up" && !input.lookup ? null : asked;
     const ruled = !newAmount && !question && log?.category ? simpleLogAction(log, log.category, today) : null;
     const budget = input.waiting?.current || newAmount || question || ruled ? null : budgetCommand(input.text, input.now, input.profile.timezone, categories);
     const budgeted = budget ? { type: "set_budget" as const, category: budget.category, amount: budget.amount, currency: input.profile.currency, period: budget.period } : null;
