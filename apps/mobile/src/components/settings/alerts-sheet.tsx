@@ -5,6 +5,7 @@ import { Problem } from '@/components/money/form';
 import { RowLine } from '@/components/money/parts';
 import { BottomSheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { alertRows, type AppSettings, type PhoneAlerts, type Switch as SwitchKey } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
   tight: { fontSize: 16 },
   detail: { fontSize: 14, lineHeight: 19 },
   gap: { marginTop: 2 },
-  phone: { marginHorizontal: -6, borderRadius: 20, borderCurve: 'continuous', padding: 14 },
+  phone: { marginHorizontal: -6, borderRadius: Corners.card, borderCurve: 'continuous', padding: 14 },
   told: { flexDirection: 'row', gap: 10 },
   middle: { alignItems: 'center' },
   blocked: { gap: 14 },

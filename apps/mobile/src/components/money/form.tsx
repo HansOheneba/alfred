@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from 're
 
 import { CategoryTile } from '@/components/money/payment-row';
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { usePalette } from '@/lib/use-palette';
 
@@ -155,12 +155,12 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.two },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
   problem: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  amount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: 12 },
+  amount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: Spacing.three, paddingVertical: 12 },
   currency: { fontSize: 20, fontWeight: '600' },
   amountInput: { flex: 1, fontSize: 34, fontWeight: '600', fontVariant: ['tabular-nums'], padding: 0 },
-  text: { fontSize: 17, borderRadius: 12, paddingHorizontal: 12, height: 44 },
+  text: { fontSize: 17, borderRadius: Corners.pill, paddingHorizontal: 12, height: 44 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: Corners.pill, paddingHorizontal: 14, paddingVertical: 9 },
   chipOutline: { borderWidth: StyleSheet.hairlineWidth },
   chipText: { fontSize: 15, fontWeight: '500' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: Spacing.three, minHeight: 48, paddingVertical: 12 },

@@ -1,4 +1,4 @@
-import { readLogCard, type LogCard } from './log-card';
+import { readSaveCard, type SaveCard } from './log-card';
 import { dayName } from './money';
 import { isPaymentCard, paymentCard, questionOf, type CardQuestion, type PaymentCard } from './payment-card';
 import { cardAnswers, PHOTO_TEXT, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
@@ -39,10 +39,10 @@ export type MessageView =
   | ({ kind: 'payment'; question: CardQuestion | null; /** Two or more waiting for a category, this one first. */ waiting: PaymentView[] } & PaymentView)
   | { kind: 'arriving' }
   | { kind: 'teamAnnouncement'; note: TeamAnnouncement; extras: Extras }
-  | { kind: 'decision'; actionId: string; card: LogCard | null; answers: { confirm: string; cancel: string }; choices: TapChoice[]; extras: Extras }
+  | { kind: 'decision'; actionId: string; card: SaveCard | null; answers: { confirm: string; cancel: string }; choices: TapChoice[]; extras: Extras }
   | { kind: 'budgetOffer'; offer: BudgetOffer; extras: Extras }
   | { kind: 'receiptOnly'; extras: Extras }
-  | { kind: 'text'; note: 'notSaved' | 'budgetSet' | null; extras: Extras };
+  | { kind: 'text'; /** Payments it asked to save, now answered or run out. */ card: SaveCard | null; note: 'notSaved' | 'budgetSet' | null; extras: Extras };
 
 const newest = <T>(items: T[]): T | undefined => items[items.length - 1];
 
@@ -100,11 +100,11 @@ export function viewOf(message: ChatMessage, thread: ThreadState): MessageView |
   const open = actionId && !message.settled ? actionId : null;
   const live = open !== null && open === liveActionId(thread.messages);
   if (message.teamAnnouncement) return { kind: 'teamAnnouncement', note: message.teamAnnouncement, extras };
-  if (live) return { kind: 'decision', actionId: open, card: readLogCard(message.text), answers: cardAnswers(message.text), choices: cardChoices(thread.choices, open), extras };
+  if (live) return { kind: 'decision', actionId: open, card: readSaveCard(message.text), answers: cardAnswers(message.text), choices: cardChoices(thread.choices, open), extras };
   if (message.budgetOffer?.open) return { kind: 'budgetOffer', offer: message.budgetOffer, extras };
   if (message.receipts?.some((receipt) => receipt.budget)) return { kind: 'receiptOnly', extras };
   const notSaved = (message.cardExpired && !message.settled) || (open !== null && !cardChoices(thread.choices, open).length);
-  return { kind: 'text', note: notSaved ? 'notSaved' : message.budgetSet ? 'budgetSet' : null, extras };
+  return { kind: 'text', card: readSaveCard(message.text), note: notSaved ? 'notSaved' : message.budgetSet ? 'budgetSet' : null, extras };
 }
 
 export type Row = { message: ChatMessage; view: MessageView; /** On the first row of each day. */ day: string | null };
@@ -150,10 +150,17 @@ export function localDay(at: string | number): string {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
 
+/** Once a card's payments are saved, the lines right after it say so with Undo. Saying them twice is clutter. */
+function savedBelow(card: SaveCard, next: ChatMessage | undefined): boolean {
+  const saved = next?.receipts?.map(({ item }) => item.toLowerCase()) ?? [];
+  return saved.length === card.items.length && card.items.every(({ description, category }) => saved.includes((description ?? category).toLowerCase()));
+}
+
 export function rowsOf(thread: ThreadState): Row[] {
-  const rows = thread.messages.flatMap((message) => {
+  const rows = thread.messages.flatMap((message, index) => {
     const view = viewOf(message, thread);
-    return view ? [{ message, view }] : [];
+    if (!view || (view.kind === 'text' && view.card && savedBelow(view.card, thread.messages[index + 1]))) return [];
+    return [{ message, view }];
   });
   let last = '';
   return stacked(rows, thread.now).map(({ message, view, at }) => {

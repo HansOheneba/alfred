@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Card } from '@/components/money/parts';
-import { ChartColors } from '@/constants/theme';
+import { ChartColors, Corners } from '@/constants/theme';
 import { axisLabel, axisTicks, slicePath } from '@/lib/chart-shape';
 import { money } from '@/lib/money';
 import type { CategoryChart, ChartRow, DrawnChart } from '@/lib/thread';
@@ -266,8 +266,8 @@ function OverTime({ chart, onAsk }: { chart: DrawnChart; onAsk: Ask }) {
 }
 
 const styles = StyleSheet.create({
-  categories: { alignSelf: 'stretch', padding: 12, borderRadius: 12 },
-  drawn: { alignSelf: 'stretch', gap: 10, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, borderRadius: 14 },
+  categories: { alignSelf: 'stretch', padding: 12, borderRadius: Corners.inner, borderCurve: 'continuous' },
+  drawn: { alignSelf: 'stretch', gap: 10, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, borderRadius: Corners.inner, borderCurve: 'continuous' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', columnGap: 12 },
   headWords: { flexShrink: 1, gap: 2 },
   title: { fontSize: 15, fontWeight: '600' },

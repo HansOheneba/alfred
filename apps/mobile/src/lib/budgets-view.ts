@@ -37,12 +37,13 @@ export function noBudgets({ month, today, before, ever }: { month: string; today
   const title = ever ? `No budgets for ${monthOnly(month)}` : 'No budgets yet';
   if (month < today.slice(0, 7)) return { title: `No budgets for ${monthOnly(month)}`, text: null, copyFrom: null };
   if (before.length) return { title, text: `Keep ${monthOnly(before[0].period)}’s, or start again.`, copyFrom: monthOnly(before[0].period) };
-  return { title, text: 'Pick a category and a limit for the month. Alfred tells you when it’s nearly used up.', copyFrom: null };
+  return { title, text: 'Alfred tells you when one is nearly used up.', copyFrom: null };
 }
 
-export function splitTracked(tracked: readonly Tracked[]): { offers: (Tracked & { offerMinor: number })[]; rest: Tracked[] } {
-  const hasOffer = (item: Tracked): item is Tracked & { offerMinor: number } => !!item.offerMinor;
-  return { offers: tracked.filter(hasOffer), rest: tracked.filter((item) => !hasOffer(item)) };
+/** One suggestion at a time; the next comes up once it's answered. */
+export function splitTracked(tracked: readonly Tracked[]): { offer: (Tracked & { offerMinor: number }) | null; rest: Tracked[] } {
+  const offer = tracked.find((item): item is Tracked & { offerMinor: number } => !!item.offerMinor) ?? null;
+  return { offer, rest: tracked.filter((item) => item !== offer) };
 }
 
 const SWIPE = 50;

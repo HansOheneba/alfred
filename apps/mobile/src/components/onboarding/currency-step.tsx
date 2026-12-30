@@ -7,6 +7,7 @@ import { Sheet } from '@/components/money/sheet';
 import { Asked, type StepProps } from '@/components/onboarding/asked';
 import { Card, Disc, Row, StepPage, Strong } from '@/components/onboarding/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { flagFor } from '@/lib/currency';
 import { findCurrencies, nameOf } from '@/lib/onboarding-currencies';
 import { currencyRows } from '@/lib/onboarding-view';
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
   flag: { width: 42, height: 42, borderRadius: 21, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   emoji: { position: 'absolute', width: 120, height: 92, left: -39.5, top: -25.5, fontSize: 76, lineHeight: 92, textAlign: 'center' },
   code: { fontSize: 13, fontWeight: '600' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: Corners.pill, paddingHorizontal: 14 },
   searchInput: { flex: 1, height: 44, fontSize: 17 },
   none: { fontSize: 15, textAlign: 'center', paddingVertical: 24 },
 });

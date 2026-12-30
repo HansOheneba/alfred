@@ -6,6 +6,7 @@ import { saveReason } from '@/components/activity/use-reason';
 import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
 import { BottomSheet } from '@/components/money/sheet';
+import { Corners } from '@/constants/theme';
 import { activityTitle, BETWEEN_ACCOUNTS, needsCategory, reasonList, whenText } from '@/lib/activity-view';
 import type { CustomCategory, Kind } from '@/lib/categories';
 import { categoryLook, TRANSFER_LOOK, type CategoryLook } from '@/lib/category-look';
@@ -79,7 +80,7 @@ function Choices({ row, kind, fromText, custom, today, saving, onChoose }: Omit<
           <ActivityIndicator color={palette.accent} />
         </View>
       ) : (
-        <CategoryTile look={look} round />
+        <CategoryTile look={look} />
       )}
       <Text numberOfLines={1} style={[styles.label, { color: palette.ink }]}>
         {label}
@@ -106,7 +107,7 @@ const styles = StyleSheet.create({
   what: { fontSize: 15, lineHeight: 20, marginTop: -8 },
   scroll: { marginHorizontal: -8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 2 },
-  choice: { width: '50%', height: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, paddingLeft: 8, paddingRight: 10 },
+  choice: { width: '50%', height: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: Corners.pill, paddingLeft: 8, paddingRight: 10 },
   wide: { width: '100%' },
   spinner: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   label: { flexShrink: 1, fontSize: 16, lineHeight: 22 },

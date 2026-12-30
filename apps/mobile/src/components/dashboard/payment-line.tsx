@@ -8,7 +8,7 @@ export function PaymentLine({ category, type, title, subtitle, amount }: { categ
   const palette = usePalette();
   return (
     <View accessible accessibilityLabel={`${title}, ${subtitle}, ${amount}`} style={styles.row}>
-      <CategoryTile round look={categoryLook(category, type)} />
+      <CategoryTile look={categoryLook(category, type)} />
       <View style={styles.what}>
         <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
           {title}

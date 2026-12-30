@@ -6,7 +6,7 @@ import { saveAlways, type TextStory } from '@/components/activity/use-reason';
 import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { activityTitle, ADD_CATEGORY, BETWEEN_ACCOUNTS, isNamed, isPending, paidLabel, payIcon, whenText } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK } from '@/lib/category-look';
 import { rowAmount, type ActivityRow } from '@/lib/overview-view';
@@ -51,7 +51,7 @@ function Hero({ row, today }: { row: ActivityRow; today: string }) {
   const pending = isPending(row);
   return (
     <View style={styles.hero}>
-      <CategoryTile look={pending ? UNKNOWN_LOOK : categoryLook(row.category, row.type)} size={64} round />
+      <CategoryTile look={pending ? UNKNOWN_LOOK : categoryLook(row.category, row.type)} size={64} />
       <Text accessibilityRole="header" style={[styles.name, { color: palette.ink }]}>
         {activityTitle(row)}
       </Text>
@@ -80,7 +80,7 @@ function Reason({ row, story, onPress }: { row: ActivityRow; story: TextStory | 
         disabled={!onPress}
         onPress={onPress}
         style={({ pressed }) => [styles.reason, pressed && styles.pressed]}>
-        <CategoryTile look={categoryLook(row.category, row.type)} size={32} round />
+        <CategoryTile look={categoryLook(row.category, row.type)} size={32} />
         <View style={[styles.rest, styles.reasonRest, always ? { borderBottomColor: palette.sheetLine, borderBottomWidth: 1 } : null]}>
           <Text style={[styles.label, { color: waiting ? palette.accent : palette.ink }]}>{label}</Text>
           {onPress ? <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={palette.muted} /> : null}
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 15, lineHeight: 20 },
   section: { gap: Spacing.two },
   sectionLabel: { fontSize: 14, lineHeight: 19, fontWeight: '500', paddingLeft: Spacing.three },
-  box: { borderRadius: 20, overflow: 'hidden' },
+  box: { borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden' },
   pressed: { opacity: 0.6 },
   reason: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: Spacing.three },
   rest: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14 },

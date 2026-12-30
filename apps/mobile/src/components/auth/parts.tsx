@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Svg, { Path } from 'react-native-svg';
 
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import type { Provider, Words } from '@/lib/auth-view';
 import { API_URL } from '@/lib/config';
 import { usePalette } from '@/lib/use-palette';
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   linkText: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   strong: { fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 19 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: Spacing.three, paddingVertical: 14 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: Spacing.three, paddingVertical: 14 },
   noticeIcon: { width: 24, height: 24 },
   noticeWords: { flex: 1 },
   tick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Composer, useDraft } from '@/components/chat/composer';
@@ -12,6 +12,7 @@ import { Thinking } from '@/components/chat/thinking';
 import { Screen } from '@/components/money/screen';
 import { useSheet } from '@/components/money/sheet';
 import { usePageSpace } from '@/components/page';
+import { Corners } from '@/constants/theme';
 import { promptFor, type Suggestion } from '@/lib/follow-ups';
 import { rowsOf, type Row } from '@/lib/message-view';
 import { threadKey } from '@/lib/thread';
@@ -23,6 +24,10 @@ const NEAR_END = 60;
 const GAP = 14;
 /** Extra room above and below a payment card, so a run of them doesn't read as one block. */
 const CARD_ROOM = 5;
+
+const HOLD_FIRST = { minIndexForVisible: 0 };
+/** FlatList can only hold a message still, which leaves the newest one under the keyboard. At the end of the thread this holds the list's header instead. */
+const renderThreadHoldingEnd = (props: ScrollViewProps) => <ScrollView {...props} maintainVisibleContentPosition={props.maintainVisibleContentPosition ?? HOLD_FIRST} />;
 
 /** How much of the screen the keyboard covers. The change glides with the keyboard. */
 function useKeyboardHeight(): number {
@@ -104,7 +109,7 @@ export default function ChatScreen() {
           )}
           // Inverted, so this is the end of the thread.
           ListHeaderComponent={
-            <View>
+            <View style={{ paddingTop: under }}>
               {busy ? <View style={styles.row}><Thinking step={state.step} /></View> : null}
               {error ? (
                 <Text accessibilityRole="alert" style={[styles.error, { color: palette.danger, borderColor: palette.danger }]}>
@@ -115,9 +120,9 @@ export default function ChatScreen() {
               {!fresh && readError ? <Problem text={readError} onRetry={tryAgain} /> : null}
             </View>
           }
-          // Inverted, so the top padding sits under the newest message.
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: under, paddingBottom: space.row }}
-          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_END }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: space.row }}
+          maintainVisibleContentPosition={atEnd ? undefined : HOLD_FIRST}
+          renderScrollComponent={renderThreadHoldingEnd}
           onScroll={({ nativeEvent }) => {
             end.current = nativeEvent.contentOffset.y < NEAR_END;
             setAtEnd(end.current);
@@ -164,7 +169,7 @@ const styles = StyleSheet.create({
   day: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  error: { marginTop: GAP, padding: 12, borderWidth: 1, borderRadius: 12, fontSize: 15, lineHeight: 22 },
+  error: { marginTop: GAP, padding: 12, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', fontSize: 15, lineHeight: 22 },
   problem: { alignItems: 'center', gap: 4, paddingTop: 16 },
   problemText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
 });

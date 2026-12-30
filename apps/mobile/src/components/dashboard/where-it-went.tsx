@@ -7,6 +7,12 @@ import { money } from '@/lib/money';
 import { whereItWent, type Overview, type Slice } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
+const SAMPLE = [
+  { tone: 'groceries', share: 5 },
+  { tone: 'transport', share: 3 },
+  { tone: 'utilities', share: 2 },
+] as const;
+
 export function WhereItWent({ overview, month, starting }: { overview: Overview; month: string; starting: boolean }) {
   const palette = usePalette();
   const tones = useTones();
@@ -17,12 +23,12 @@ export function WhereItWent({ overview, month, starting }: { overview: Overview;
     <View>
       <SectionHead title="Where it went" />
       <Card style={styles.card}>
-        <View style={[styles.bar, { backgroundColor: slices.length ? undefined : palette.surface2 }]}>
-          {slices.map((slice) => (
-            <View key={slice.label} style={{ flexGrow: slice.minor, backgroundColor: color(slice) }} />
-          ))}
+        <View style={styles.bar}>
+          {slices.length
+            ? slices.map((slice) => <View key={slice.label} style={{ flexGrow: slice.minor, backgroundColor: color(slice) }} />)
+            : SAMPLE.map(({ tone, share }) => <View key={tone} style={{ flexGrow: share, backgroundColor: tones[tone].fg, opacity: 0.35 }} />)}
         </View>
-        {slices.length ? null : <Text style={[styles.empty, { color: palette.muted }]}>Where your money goes shows here after your first spend.</Text>}
+        {slices.length ? null : <Text style={[styles.empty, { color: palette.muted }]}>Shows after your first spend</Text>}
         {slices.map((slice) => (
           <View key={slice.label} accessible style={styles.slice}>
             <View style={[styles.dot, { backgroundColor: color(slice) }]} />
@@ -38,7 +44,7 @@ export function WhereItWent({ overview, month, starting }: { overview: Overview;
 const styles = StyleSheet.create({
   card: { padding: Spacing.three, gap: 12 },
   bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', gap: 2 },
-  empty: { fontSize: 15, lineHeight: 20 },
+  empty: { fontSize: 15, lineHeight: 20, textAlign: 'center' },
   slice: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   label: { flex: 1, fontSize: 16, lineHeight: 22 },

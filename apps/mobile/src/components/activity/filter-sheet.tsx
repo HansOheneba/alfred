@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 
 import { Button } from '@/components/button';
 import { BottomSheet } from '@/components/money/sheet';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { filterCategories, filterWays, NO_FILTERS, SHOW_CHOICES, toggled, type ActivityFilters } from '@/lib/activity-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   across: { marginHorizontal: -22 },
   acrossRow: { gap: Spacing.two, paddingHorizontal: 22 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  choice: { height: 40, maxWidth: '100%', borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  choice: { height: 40, maxWidth: '100%', borderRadius: Corners.pill, paddingHorizontal: 14, justifyContent: 'center' },
   choiceText: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   pressed: { opacity: 0.7 },
   apply: { paddingTop: 12 },

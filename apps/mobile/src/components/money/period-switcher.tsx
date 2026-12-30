@@ -60,7 +60,7 @@ export function PeriodSwitcher({ period, first, today, onChange, days }: Props) 
 }
 
 const styles = StyleSheet.create({
-  switcher: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 14 },
+  switcher: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 22 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   name: { minWidth: 76, height: 44, alignItems: 'center', justifyContent: 'center' },
   nameText: { fontSize: 16, fontWeight: '600', textAlign: 'center' },

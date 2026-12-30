@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { filterChips, NO_FILTERS, type ActivityFilters } from '@/lib/activity-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -39,7 +39,7 @@ export function FilterChips({ filters, onChange }: { filters: ActivityFilters; o
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.two, paddingBottom: 18 },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, maxWidth: '100%', borderRadius: 12, paddingLeft: 12, paddingRight: 11 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, maxWidth: '100%', borderRadius: Corners.pill, paddingLeft: 12, paddingRight: 11 },
   text: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },
   clear: { height: 36, justifyContent: 'center' },
   pressed: { opacity: 0.6 },

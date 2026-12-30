@@ -7,6 +7,7 @@ import { CategoryTile } from '@/components/money/payment-row';
 import { Sheet } from '@/components/money/sheet';
 import { Segments } from '@/components/settings/segments';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { builtInCategories, fallbackCategory, KIND_LABEL, mergeTargets, type CustomCategory, type Kind } from '@/lib/categories';
 import { categoryLook } from '@/lib/category-look';
 import { useCustomCategories } from '@/lib/custom-categories';
@@ -159,8 +160,8 @@ const styles = StyleSheet.create({
   close: { marginTop: -6 },
   heading: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54 },
-  own: { width: 36, height: 36, borderRadius: 11, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  add: { width: 36, height: 36, borderRadius: 11, borderCurve: 'continuous', borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  own: { width: 36, height: 36, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
+  add: { width: 36, height: 36, borderRadius: Corners.pill, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontSize: 17, lineHeight: 22 },
   trash: { width: 44, height: 44, marginRight: -11, alignItems: 'center', justifyContent: 'center' },
   loading: { alignSelf: 'flex-start', paddingVertical: 14 },

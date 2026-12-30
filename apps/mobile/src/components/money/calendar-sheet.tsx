@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { BottomSheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { dayFigures, dayPeriod, monthGrid, monthPeriod, yearMonths, type Period } from '@/lib/calendar-view';
 import { MONTHS, shortDate } from '@/lib/money';
 import { monthName, shiftMonth, type DayTotal } from '@/lib/overview-view';
@@ -141,11 +141,11 @@ function Months({ year, chosen, first, last, onPick }: { year: string; chosen: s
 
 const styles = StyleSheet.create({
   arrows: { flexDirection: 'row', gap: Spacing.two },
-  arrow: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 44, height: 44, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   letter: { width: `${100 / 7}%`, fontSize: 13, lineHeight: 28, fontWeight: '500', textAlign: 'center' },
   cell: { width: `${100 / 7}%`, height: 50, alignItems: 'center', justifyContent: 'center' },
-  day: { width: 44, height: 46, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  day: { width: 44, height: 46, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center', gap: 3 },
   number: { fontSize: 17, lineHeight: 22 },
   strong: { fontWeight: '700' },
   dots: { flexDirection: 'row', gap: 3, height: 5 },
@@ -155,6 +155,6 @@ const styles = StyleSheet.create({
   whole: { paddingTop: Spacing.two },
   months: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
   monthCell: { width: '25%', padding: 4 },
-  month: { height: 52, borderRadius: 12, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  month: { height: 52, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
   monthText: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
 });

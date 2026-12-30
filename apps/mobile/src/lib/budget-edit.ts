@@ -83,7 +83,6 @@ export function quickAmounts(spending: Spending, { category, fromMinor }: { cate
 export const startAmount = (start: { budgetMinor: number } | { offerMinor: number } | null) =>
   start === null ? '' : 'budgetMinor' in start ? plain(start.budgetMinor).replace(/,|\.00$/g, '') : String(Math.round(start.offerMinor / 100));
 
-export const offerText = (category: string, minor: number, currency: string) =>
-  `You spend about ${currency} ${whole(minor)} a month on ${category}. Make that your budget?`;
+export const offerTitle = (category: string, minor: number, currency: string) => `${currency} ${whole(minor)} a month\nfor ${category}`;
 
 export const offerAmount = (minor: number) => (minor / 100).toFixed(2);

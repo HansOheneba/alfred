@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { AlwaysRow, Disc, type PaymentTarget } from '@/components/chat/payment-card';
 import { BottomSheet, type SheetHandle } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import type { Chat, ChatState } from '@/lib/chat-store';
 import { BETWEEN_ACCOUNTS, choiceLook, currentChoice, paymentCard, reasonChoices, type PaymentCard } from '@/lib/payment-card';
 import { usePalette } from '@/lib/use-palette';
@@ -139,13 +140,13 @@ const styles = StyleSheet.create({
   about: { marginTop: -8, fontSize: 15, lineHeight: 20 },
   trouble: { fontSize: 15, lineHeight: 20 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 2, marginHorizontal: -8 },
-  choice: { flexGrow: 1, flexBasis: '45%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 10, borderRadius: 12 },
+  choice: { flexGrow: 1, flexBasis: '45%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8, paddingRight: 10, borderRadius: Corners.pill },
   wide: { flexBasis: '100%' },
   choiceName: { flex: 1, fontSize: 16, lineHeight: 22 },
   chosen: { fontWeight: '600' },
   name: { fontSize: 17, lineHeight: 22 },
   end: { gap: 14, paddingTop: 6 },
   line: { height: StyleSheet.hairlineWidth },
-  remove: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: 16 },
+  remove: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, borderRadius: Corners.pill },
   confirm: { gap: 8, paddingTop: 8 },
 });

@@ -105,6 +105,11 @@ export function timeChoice(checkins: AppSettings['checkins'], slot: SlotKey): Ti
 export const clockText = (time: string, locale?: string) =>
   new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, 0, minuteOf(time)));
 
+export function checkinsValue(checkins: AppSettings['checkins'], locale?: string): string {
+  const times = checkinTimes(checkins);
+  return times.length > 1 ? `${times.length} a day` : times.length ? clockText(times[0].time, locale) : 'Off';
+}
+
 /** Africa/Accra reads as Accra time. */
 export const zoneName = (timezone: string) => (timezone.includes('/') ? `${timezone.slice(timezone.lastIndexOf('/') + 1).replace(/_/g, ' ')} time` : timezone);
 

@@ -9,6 +9,7 @@ import { AboveKeyboard } from '@/components/settings/above-keyboard';
 import { Done } from '@/components/settings/done';
 import { pickShots, sendFeedback } from '@/components/settings/shots';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { FEEDBACK_KINDS, MAX_FEEDBACK_CHARS, MAX_SHOTS, type FeedbackKind } from '@/lib/account-view';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';
@@ -136,13 +137,13 @@ const styles = StyleSheet.create({
   block: { gap: 8 },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500', paddingHorizontal: 4 },
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kind: { minHeight: 40, borderRadius: 12, borderCurve: 'continuous', paddingHorizontal: 14, justifyContent: 'center' },
+  kind: { minHeight: 40, borderRadius: Corners.pill, paddingHorizontal: 14, justifyContent: 'center' },
   kindText: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
-  text: { height: 148, borderRadius: 14, borderCurve: 'continuous', padding: 14, paddingTop: 14, fontSize: 17, lineHeight: 22, textAlignVertical: 'top' },
+  text: { height: 148, borderRadius: Corners.card, borderCurve: 'continuous', padding: 14, paddingTop: 14, fontSize: 17, lineHeight: 22, textAlignVertical: 'top' },
   head: { flexDirection: 'row', justifyContent: 'space-between' },
   limit: { fontSize: 14, lineHeight: 19, paddingRight: 4 },
   shots: { flexDirection: 'row', gap: 10 },
-  shot: { width: 92, height: 150, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1 },
+  shot: { width: 92, height: 150, borderRadius: Corners.inner, borderCurve: 'continuous', borderWidth: 1 },
   add: { borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 8 },
   remove: { position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

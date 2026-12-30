@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { RoundButton } from '@/components/round-button';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 export function useSheet<T>() {
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.three, gap: 20 },
   footer: { paddingHorizontal: Spacing.three, paddingTop: 12, gap: Spacing.two },
   over: { flex: 1, justifyContent: 'flex-end', padding: Spacing.two },
-  panel: { borderRadius: 36, borderCurve: 'continuous', paddingHorizontal: 22, paddingTop: Spacing.three, paddingBottom: 22, gap: Spacing.two },
+  panel: { borderRadius: Corners.sheet, borderCurve: 'continuous', paddingHorizontal: 22, paddingTop: Spacing.three, paddingBottom: 22, gap: Spacing.two },
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   panelTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '700' },
   text: { fontSize: 15, lineHeight: 21 },

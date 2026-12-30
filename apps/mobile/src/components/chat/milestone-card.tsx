@@ -4,6 +4,7 @@ import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimat
 
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import type { MilestoneNote } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
 
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   card: { alignItems: 'center', gap: 4, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 20 },
   top: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   small: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 10, paddingVertical: 4, borderRadius: 999 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingRight: 10, paddingVertical: 4, borderRadius: Corners.pill },
   days: { flexDirection: 'row', gap: GAP - STAMP },
   track: { position: 'absolute', top: STAMP / 2 - 1.5, left: STAMP / 2, height: 3, borderRadius: 2 },
   day: { width: STAMP, alignItems: 'center', gap: 6 },
@@ -115,8 +116,8 @@ const styles = StyleSheet.create({
   title: { marginTop: 4, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' },
   sub: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   medalSpace: { width: 112, height: 96, marginTop: 8, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
-  glow: { position: 'absolute', top: 6, bottom: 6, left: 14, right: 14, borderRadius: 999 },
-  spark: { position: 'absolute', borderRadius: 999 },
+  glow: { position: 'absolute', top: 6, bottom: 6, left: 14, right: 14, borderRadius: Corners.pill },
+  spark: { position: 'absolute', borderRadius: Corners.pill },
   medal: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   pips: { flexDirection: 'row', gap: 4, marginTop: 8 },
   pip: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },

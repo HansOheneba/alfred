@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -47,14 +47,14 @@ export function EmptyCard({ icon, title, text, children }: { icon: 'chart.bar' |
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  card: { borderRadius: Corners.card, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: Spacing.two },
   sectionTitle: { fontSize: 20, fontWeight: '600' },
   note: { fontSize: 14 },
   headAction: { fontSize: 16, fontWeight: '500' },
   line: { height: StyleSheet.hairlineWidth },
   empty: { alignItems: 'center', padding: Spacing.four, gap: Spacing.two },
-  emptyTile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
+  emptyTile: { width: 48, height: 48, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
   emptyTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   emptyText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
 });

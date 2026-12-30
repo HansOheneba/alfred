@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 type Note = { text: string; tone: 'good' | 'bad' | 'plain' };
@@ -69,7 +70,7 @@ export function SecretField(props: TextInputProps & { label: string; note?: Note
 const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 19, fontWeight: '500', paddingHorizontal: 4 },
-  box: { minHeight: 52, borderRadius: 14, borderCurve: 'continuous', borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  box: { minHeight: 52, borderRadius: Corners.pill, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   input: { flex: 1, minHeight: 48, fontSize: 17 },
   show: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },

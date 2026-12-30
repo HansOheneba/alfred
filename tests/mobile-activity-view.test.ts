@@ -97,8 +97,8 @@ describe("filters", () => {
   });
 
   it("says why nothing matches", () => {
-    expect([nothingText(1, ""), nothingText(2, ""), nothingText(3, "")]).toEqual(["No payments fit this filter.", "No payments fit both filters.", "No payments fit these filters."]);
-    expect(nothingText(0, " kofi ")).toBe("No payments match “kofi”.");
+    expect([nothingText(1, ""), nothingText(2, ""), nothingText(3, "")]).toEqual(["No payments fit this filter", "No payments fit both filters", "No payments fit these filters"]);
+    expect(nothingText(0, " kofi ")).toBe("No payments match “kofi”");
   });
 });
 

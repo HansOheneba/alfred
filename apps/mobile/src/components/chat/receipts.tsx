@@ -5,6 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { voiceOverOn } from '@/lib/accessibility';
 import type { Chat } from '@/lib/chat-store';
 import { useLive } from '@/lib/live';
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   what: { flexShrink: 1, flexGrow: 1 },
   item: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   detail: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
-  undo: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999 },
+  undo: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 14, borderRadius: Corners.pill },
   undoText: { fontSize: 14, fontWeight: '600' },
   state: { paddingHorizontal: 6, fontSize: 14 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, transformOrigin: 'left' },

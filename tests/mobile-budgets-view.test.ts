@@ -41,8 +41,8 @@ describe("the list of budgets", () => {
 
   it("gives Alfred's suggestions their own card", () => {
     const tracked = [{ category: "Hair", spentMinor: 100, offerMinor: 30000, offerShown: true }, { category: "Church", spentMinor: 100, offerMinor: null, offerShown: false }];
-    const { offers, rest } = splitTracked(tracked);
-    expect(offers.map((item) => item.category)).toEqual(["Hair"]);
+    const { offer, rest } = splitTracked(tracked);
+    expect(offer?.category).toBe("Hair");
     expect(rest.map((item) => item.category)).toEqual(["Church"]);
   });
 

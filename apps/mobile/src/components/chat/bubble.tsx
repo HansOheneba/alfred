@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import type { Chat } from '@/lib/chat-store';
 import type { ChatMessage } from '@/lib/thread';
 import { usePalette } from '@/lib/use-palette';
@@ -93,9 +94,9 @@ export function ArrivingWords({ message: { id, text }, chat }: { message: ChatMe
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   column: { flex: 1, alignItems: 'flex-start', gap: 12 },
-  telegram: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  telegram: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: Corners.pill },
   telegramText: { fontSize: 12, fontWeight: '500' },
-  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, gap: 8, borderWidth: 1, borderRadius: 20, borderBottomLeftRadius: 6 },
+  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, gap: 8, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', borderBottomLeftRadius: Corners.tail },
   item: { flexDirection: 'row', gap: 5 },
   itemText: { flexShrink: 1 },
   text: { fontSize: 16, lineHeight: 22 },

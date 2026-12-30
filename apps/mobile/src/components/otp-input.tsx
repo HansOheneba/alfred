@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
 import { Animated, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Corners } from '@/constants/theme';
 import { motionReduced } from '@/lib/accessibility';
 import { CODE_LENGTH, nextCode } from '@/lib/auth-view';
 import { usePalette } from '@/lib/use-palette';
@@ -65,7 +66,7 @@ export function OtpInput({ ref, value, onChange, refused }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
-  box: { flex: 1, height: 60, borderRadius: 14, borderCurve: 'continuous', borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  box: { flex: 1, height: 60, borderRadius: Corners.inner, borderCurve: 'continuous', borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   digit: { fontSize: 24, lineHeight: 30, fontWeight: '700', fontVariant: ['tabular-nums'] },
   caret: { width: 2, height: 26, borderRadius: 1 },
   field: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.015, color: 'transparent' },

@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AttachButton } from '@/components/chat/attach-button';
 import { Glass } from '@/components/glass';
@@ -53,21 +53,27 @@ export function Composer({ draft, locked, onSend, onPhoto }: Props) {
   return (
     <Glass style={styles.box}>
       <AttachButton locked={locked} onPhoto={onPhoto} />
-      <TextInput
-        ref={box}
-        style={[styles.input, { color: palette.ink }]}
-        defaultValue={start}
-        onChangeText={draft.typed}
-        onSubmitEditing={send}
-        submitBehavior="submit"
-        returnKeyType="send"
-        enablesReturnKeyAutomatically
-        placeholder="Tell Alfred about a payment…"
-        placeholderTextColor={palette.muted}
-        multiline
-        maxLength={MAX_CHARS}
-        accessibilityLabel="Message Alfred"
-      />
+      {/* On iPhone a multiline TextInput doesn't grow as words are typed, so an unseen copy of them sets the height. */}
+      <View style={styles.words}>
+        <Text accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.type, styles.copy]}>
+          {`${text}\u200B`}
+        </Text>
+        <TextInput
+          ref={box}
+          style={[styles.type, StyleSheet.absoluteFill, { color: palette.ink }]}
+          defaultValue={start}
+          onChangeText={draft.typed}
+          onSubmitEditing={send}
+          submitBehavior="submit"
+          returnKeyType="send"
+          enablesReturnKeyAutomatically
+          placeholder="Tell Alfred about a payment…"
+          placeholderTextColor={palette.muted}
+          multiline
+          maxLength={MAX_CHARS}
+          accessibilityLabel="Message Alfred"
+        />
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Send"
@@ -82,7 +88,9 @@ export function Composer({ draft, locked, onSend, onPhoto }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: 20, padding: 6, borderRadius: 18 },
-  input: { flex: 1, minHeight: 44, maxHeight: 136, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 2, fontSize: 16, lineHeight: 20 },
-  send: { width: 44, height: 44, marginLeft: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  box: { flexDirection: 'row', alignItems: 'flex-end', minHeight: 56, marginHorizontal: 20, padding: 6, borderRadius: 28 },
+  words: { flex: 1, minHeight: 44, maxHeight: 164, overflow: 'hidden' },
+  type: { paddingTop: 12, paddingBottom: 12, paddingHorizontal: 2, fontSize: 16, lineHeight: 20 },
+  copy: { opacity: 0 },
+  send: { width: 44, height: 44, marginLeft: 6, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

@@ -110,6 +110,15 @@ describe("which view a message gets", () => {
     expect(html).not.toContain("Alfred is waiting for your answer");
   });
 
+  it("leaves out an answered card once the lines right after it say it's saved", () => {
+    const card = message({ text: CARD, actionId: "a1", settled: true });
+    const after = (item: string, over: Partial<ChatMessage> = {}) => rowsOf(thread({ messages: [card, message({ id: "m2", clientId: "turn-0002", text: "Saved.", createdAt: new Date(NOW).toISOString(), receipts: [{ ...receipt, item }], ...over })] })).map((row) => row.message.id);
+    expect(after("Dinner")).toEqual(["m2"]);
+    expect(after("Dinner", { receiptsGone: true })).toEqual(["m2"]);
+    expect(after("Okada")).toEqual(["m1", "m2"]);
+    expect(after("Dinner", { receipts: undefined })).toEqual(["m1", "m2"]);
+  });
+
   it("holds back everything but the words while a reply appears, and a new milestone until after it", () => {
     const reply = message({ chart, receipts: [receipt] });
     const milestone = message({ id: "m2", createdAt: new Date(NOW).toISOString(), milestone: { kind: "goal", badge: null, title: "Weekly goal reached", sub: "", streak: 1 } });
@@ -128,7 +137,7 @@ describe("which view a message gets", () => {
   it("offers no answers, retries or suggestions while a turn is on its way", () => {
     const question = message({});
     const busy = thread({ messages: [question], choices: another, busy: true });
-    expect(viewOf(question, busy)).toEqual({ kind: "text", note: null, extras: {} });
+    expect(viewOf(question, busy)).toEqual({ kind: "text", card: null, note: null, extras: {} });
     expect(promptFor({ ...busy, fresh: true }, true)).toBeNull();
     const failed = mine({ status: "failed" });
     expect(viewOf(failed, thread({ messages: [failed], busy: true }))).toEqual({ kind: "user", canRetry: false });

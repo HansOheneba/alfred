@@ -5,6 +5,7 @@ import { Problem } from '@/components/money/form';
 import { Sheet } from '@/components/money/sheet';
 import { Flag } from '@/components/settings/flag';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { capitalised, currencyChoices, currencyName, CURRENCY_CHANGE_NOTE } from '@/lib/currency';
 import { usePalette } from '@/lib/use-palette';
 
@@ -67,7 +68,7 @@ export function CurrencyPage({ open, current, saving, problem, onSave, onClose }
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, borderRadius: Corners.pill, paddingHorizontal: 14 },
   input: { flex: 1, height: 44, fontSize: 17 },
   list: { marginTop: -6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, paddingVertical: 10 },

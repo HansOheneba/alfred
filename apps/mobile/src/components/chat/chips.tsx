@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Corners } from '@/constants/theme';
 import { tabFor } from '@/lib/app-link';
 import type { Chat } from '@/lib/chat-store';
 import { API_URL } from '@/lib/config';
@@ -41,6 +42,6 @@ export function Answers({ choices, chat, locked }: { choices: ChatChoice[]; chat
 
 const styles = StyleSheet.create({
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 34, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1, borderRadius: 999 },
+  chip: { minHeight: 34, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1, borderRadius: Corners.pill },
   label: { fontSize: 14, lineHeight: 18, fontWeight: '500' },
 });

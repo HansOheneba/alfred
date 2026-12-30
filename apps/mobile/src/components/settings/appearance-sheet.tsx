@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/money/sheet';
-import { Colors } from '@/constants/theme';
+import { Colors, Corners } from '@/constants/theme';
 import { pickAppearance, useAppearanceChoice } from '@/lib/appearance';
 import { APPEARANCES } from '@/lib/settings-view';
 import { usePalette } from '@/lib/use-palette';
@@ -66,8 +66,8 @@ const WIDTH = 76;
 const styles = StyleSheet.create({
   choices: { flexDirection: 'row', paddingTop: 6 },
   choice: { flex: 1, alignItems: 'center', gap: 10 },
-  ring: { borderWidth: 2, borderRadius: 20, borderCurve: 'continuous', padding: 4 },
-  frame: { width: WIDTH, height: 120, borderRadius: 14, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
+  ring: { borderWidth: 2, borderRadius: Corners.inner + 6, borderCurve: 'continuous', padding: 4 },
+  frame: { width: WIDTH, height: 120, borderRadius: Corners.inner, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
   whole: { flex: 1 },
   half: { left: '50%', overflow: 'hidden' },
   shifted: { position: 'absolute', top: 0, bottom: 0, right: 0, width: WIDTH - 2 },

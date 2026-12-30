@@ -5,7 +5,7 @@ import { NumberPad } from '@/components/budgets/number-pad';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { amountReady, decimalsFor, quickAmounts, shownAmount, startAmount } from '@/lib/budget-edit';
 import { categoryLook } from '@/lib/category-look';
 import { typedMinor, whole } from '@/lib/money';
@@ -60,7 +60,7 @@ export function LimitFooter({ form, page, pad, caption, overview, saving, proble
         accessibilityHint={pad ? undefined : 'Opens the number pad'}
         onPress={() => onChange({ ...form, typing: true })}
         style={[styles.amount, { height: room }]}>
-        {form.pick || room < WITH_TILE ? null : <CategoryTile look={categoryLook(form.category)} size={64} round />}
+        {form.pick || room < WITH_TILE ? null : <CategoryTile look={categoryLook(form.category)} size={64} />}
         <View style={styles.typed}>
           <Text maxFontSizeMultiplier={1.2} style={[styles.currency, { color: palette.muted }]}>
             {currency}
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   cursor: { width: 2, height: 42, borderRadius: 1 },
   caption: { fontSize: 16, lineHeight: 22 },
   quick: { flexDirection: 'row', gap: Spacing.two },
-  choice: { flex: 1, minHeight: 40, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  choice: { flex: 1, minHeight: 40, borderRadius: Corners.pill, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   choiceText: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   problem: { paddingTop: 12 },
   actions: { paddingTop: 14, gap: Spacing.one },

@@ -6,7 +6,7 @@ import { cardAnswers as serverCardAnswers } from "@/lib/finance/said-day";
 import { readLogCard as webReadLogCard } from "@/lib/web/log-card";
 
 import { tabFor } from "../apps/mobile/src/lib/app-link";
-import { readLogCard } from "../apps/mobile/src/lib/log-card";
+import { readSaveCard } from "../apps/mobile/src/lib/log-card";
 import { cardAnswers, mergeThread, newClientId, withoutRemovedNotices, type ChatMessage } from "../apps/mobile/src/lib/thread";
 
 const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: "m1", role: "assistant", text: "Hi", channel: "web", createdAt: "2026-12-10T10:00:00.000Z", clientId: null, ...over });
@@ -81,11 +81,31 @@ describe("a payment waiting on Confirm", () => {
     "Set a Food budget of GH₵300?",
     "",
   ])("reads %j as the web does", (text) => {
-    expect(readLogCard(text)).toEqual(webReadLogCard(text));
+    const web = webReadLogCard(text);
+    const card = readSaveCard(text);
+    expect(card?.items.map(({ paid, ...item }) => item)).toEqual(web ? [{ kind: web.kind, amount: web.amount, category: web.category, description: web.description, date: web.date }] : undefined);
   });
 
-  it("reads the amount, category, description and day", () => {
-    expect(readLogCard("Save this?\nSpent: GH₵60.00 · Food · Dinner · 3 Dec 2026")).toEqual({ question: "Save this?", kind: "spent", amount: "GH₵60.00", category: "Food", description: "Dinner", date: "2026-12-03" });
+  const spent = (amount: string, over = {}) => ({ kind: "spent", amount, paid: null, category: "Food", description: null, date: "2026-12-03", ...over });
+
+  it("reads several, with what was paid in another currency", () => {
+    expect(readSaveCard("Save these 3 transactions?\n1. Spent: GH₵60.00 · Food · Dinner · 3 Dec 2026\n2. Spent: GH₵164.20 (paid USD 15.00) · Food · 3 Dec 2026\n3. Money in: GH₵1,200.00 · Salary · 1 Dec 2026")).toEqual({
+      question: null,
+      items: [spent("GH₵60.00", { description: "Dinner" }), spent("GH₵164.20", { paid: "USD 15.00" }), spent("GH₵1,200.00", { kind: "in", category: "Salary", date: "2026-12-01" })],
+    });
+  });
+
+  it.each([
+    ["Save this?", null],
+    ["That's far more than you usually record. Is the amount right?", "That's far more than you usually record. Is the amount right?"],
+    ["Chop Bar → Food?", null],
+    ["Already saved:\n- GH₵60.00 · Food · Dinner · 3 Dec 2026\n\nSave these 2 transactions?", "Already saved:\n- GH₵60.00 · Food · Dinner · 3 Dec 2026"],
+  ])("keeps only a question that says more than Save: %j", (asked, question) => {
+    expect(readSaveCard(`${asked}\nSpent: GH₵60.00 · Food · 3 Dec 2026`)?.question).toBe(question);
+  });
+
+  it.each(["1. Spent: GH₵6.00 · Food · 3 Dec 2026", "2. Spent: GH₵6.00 · Food · 3 Dec 2026\n1. Spent: GH₵7.00 · Food · 3 Dec 2026", "Spent: GH₵6.00 · Food · 3 Dec 2026\nAnything else?"])("leaves %j as words", (listed) => {
+    expect(readSaveCard(`Save these?\n${listed}`)).toBeNull();
   });
 });
 

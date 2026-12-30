@@ -75,8 +75,8 @@ export function filterChips(filters: ActivityFilters): FilterChip[] {
 
 export function nothingText(filters: number, search: string): string {
   const typed = search.trim();
-  if (typed) return filters ? `No “${typed}” with ${filters === 1 ? 'this filter' : 'these filters'}.` : `No payments match “${typed}”.`;
-  return `No payments fit ${filters === 1 ? 'this filter' : filters === 2 ? 'both filters' : 'these filters'}.`;
+  if (typed) return filters ? `No “${typed}” with ${filters === 1 ? 'this filter' : 'these filters'}` : `No payments match “${typed}”`;
+  return `No payments fit ${filters === 1 ? 'this filter' : filters === 2 ? 'both filters' : 'these filters'}`;
 }
 
 export const BETWEEN_ACCOUNTS = 'Between my accounts';
