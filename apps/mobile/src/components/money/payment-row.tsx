@@ -1,16 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { activityTitle, ADD_CATEGORY, isPending } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK, type CategoryLook } from '@/lib/category-look';
 import { rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
-export function CategoryTile({ look, size = 40, round = false }: { look: CategoryLook; size?: number; round?: boolean }) {
+export function CategoryTile({ look, size = 40 }: { look: CategoryLook; size?: number }) {
   const tone = useTones()[look.tone];
   return (
-    <View style={[styles.tile, { width: size, height: size, borderRadius: size * (round ? 0.5 : 0.3), backgroundColor: tone.bg }]}>
+    <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.bg }]}>
       <SymbolView name={look.icon} size={size * 0.48} tintColor={tone.fg} />
     </View>
   );
@@ -38,7 +38,7 @@ export function PaymentRow({ row, subtitle, onPress, plain = false, onAddCategor
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.payment, plain && styles.plain, pressed && (plain ? styles.pressed : { backgroundColor: palette.surface2 })]}>
-      <CategoryTile look={isPending(row) ? UNKNOWN_LOOK : categoryLook(row.category, row.type)} round />
+      <CategoryTile look={isPending(row) ? UNKNOWN_LOOK : categoryLook(row.category, row.type)} />
       <View style={styles.what}>
         <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
           {title}
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, lineHeight: 22 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sub: { flexShrink: 1, fontSize: 14, lineHeight: 19 },
-  tag: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 },
+  tag: { borderRadius: Corners.pill, paddingHorizontal: 8, paddingVertical: 1 },
   tagText: { fontSize: 12, lineHeight: 18, fontWeight: '500' },
   amount: { alignItems: 'flex-end' },
   amountText: { fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] },

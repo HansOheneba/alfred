@@ -44,9 +44,11 @@ export function wordsForCurrency(text: string, history: { role: string; body: st
 }
 
 
+const usesDollarSign = (currency: string) => new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay: "narrowSymbol" }).format(0).includes("$");
+
 export function keepToStatedCurrency(action: InterpretedAction, texts: string[], own: string): InterpretedAction {
   const stated = statedCurrencies(texts);
-  if (stated.size) return action;
+  if (stated.size || texts.some((text) => /(?<![A-Za-z])\$/.test(text)) && !usesDollarSign(own)) return action;
   const changed: { amount: string; from: string }[] = [];
   const fix = (value: unknown, skip: boolean): unknown => {
     if (Array.isArray(value)) return value.map((item) => fix(item, skip));

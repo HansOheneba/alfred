@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Corners } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 export function Segments<T extends string>({ label, choices, value, onPick }: { label: string; choices: readonly { value: T; label: string }[]; value: T; onPick: (value: T) => void }) {
@@ -31,7 +32,7 @@ export function Segments<T extends string>({ label, choices, value, onPick }: { 
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 14, borderCurve: 'continuous' },
-  choice: { flex: 1, minHeight: 44, borderRadius: 11, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  bar: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: Corners.pill, borderCurve: 'continuous' },
+  choice: { flex: 1, minHeight: 44, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
 });

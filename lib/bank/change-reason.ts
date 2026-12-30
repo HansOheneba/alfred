@@ -1,10 +1,11 @@
 import type { UserProfile } from "@/lib/config";
-import { normalizeCategory, readCategories } from "@/lib/finance/categories";
+import { isUncategorized, normalizeCategory, readCategories } from "@/lib/finance/categories";
 import { formatAmount, toMinor } from "@/lib/finance/money";
 import type { FinanceStore } from "@/lib/finance/store";
 import { routeOf, transferPartner } from "./automation-transfers";
 import { applyLabel, loggedAutomatically, logWaiting, type IngestDeps } from "./ingest";
 import { BETWEEN_ACCOUNTS, reasonChoices } from "./reason-choices";
+import { answeredCategory } from "./reply";
 import type { BankMessage } from "./store";
 
 export type ReasonNow = { direction: "in" | "out"; current: string | null };
@@ -29,6 +30,16 @@ export async function reasonNow(ledger: FinanceStore, ownerId: string, message: 
   const entry = await loggedEntry(ledger, ownerId, message);
   if (!entry) return null;
   return { direction, current: reasonChoices(direction).includes(entry.category) ? entry.category : null };
+}
+
+export async function fileAsSaid(deps: Pick<IngestDeps, "bank" | "ledger">, ownerId: string, message: BankMessage, text: string): Promise<string | null> {
+  if (message.ownerId !== ownerId || !loggedAutomatically(message)) return null;
+  const custom = (await readCategories(deps.ledger, ownerId)).filter((category) => category.userId === ownerId);
+  const answer = answeredCategory(text, message, custom);
+  const entry = answer && await loggedEntry(deps.ledger, ownerId, message);
+  if (!entry || entry.type !== (message.direction === "out" ? "expense" : "income") || toMinor(entry.amount) <= 0 || !isUncategorized(entry.category) && !answer.corrects) return null;
+  if (answer.category !== entry.category) await deps.ledger.updateTransaction(ownerId, entry.transactionId, { category: answer.category });
+  return `Filed ${formatAmount(message.amount, message.currency)} under ${answer.category}.`;
 }
 
 export async function changeReason(deps: IngestDeps, profile: UserProfile, messageId: string, choice: string): Promise<ReasonChange> {

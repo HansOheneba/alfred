@@ -9,6 +9,7 @@ import { Done } from '@/components/settings/done';
 import { Field } from '@/components/settings/fields';
 import type { SheetPage } from '@/components/settings/sheet-page';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { newEmailReady } from '@/lib/account-view';
 import { cleanEmail, CODE_LENGTH } from '@/lib/auth-view';
 import { supabase } from '@/lib/supabase';
@@ -158,7 +159,7 @@ function Changed({ email }: { email: string }) {
 }
 
 const styles = StyleSheet.create({
-  steps: { borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden' },
+  steps: { borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden' },
   step: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
   number: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   digit: { fontSize: 14, lineHeight: 19, fontWeight: '600' },

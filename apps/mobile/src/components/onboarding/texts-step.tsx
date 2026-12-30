@@ -5,6 +5,7 @@ import { AutomationSetup } from '@/components/automation/setup';
 import { Button } from '@/components/button';
 import type { StepProps } from '@/components/onboarding/asked';
 import { Arrive, Disc, StepPage } from '@/components/onboarding/parts';
+import { Corners } from '@/constants/theme';
 import { balanceTextsLinked } from '@/lib/onboarding';
 import { usePalette, useTones } from '@/lib/use-palette';
 
@@ -68,10 +69,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, lineHeight: 32, fontWeight: '700', paddingTop: 14, paddingHorizontal: 4 },
   example: { gap: 14, paddingTop: 18, paddingBottom: 14 },
   from: { fontSize: 13, lineHeight: 18, fontWeight: '500', paddingLeft: 14, paddingBottom: 6 },
-  text: { maxWidth: 290, alignSelf: 'flex-start', borderRadius: 20, borderCurve: 'continuous', borderBottomLeftRadius: 6, paddingHorizontal: 15, paddingVertical: 11 },
+  text: { maxWidth: 290, alignSelf: 'flex-start', borderRadius: Corners.card, borderCurve: 'continuous', borderBottomLeftRadius: Corners.tail, paddingHorizontal: 15, paddingVertical: 11 },
   words: { fontSize: 16, lineHeight: 22 },
   arrow: { alignItems: 'center' },
-  payment: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderWidth: 1, borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 10 },
+  payment: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 10 },
   grow: { flex: 1 },
   party: { fontSize: 17, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 19 },

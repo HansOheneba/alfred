@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { QuietEmpty } from '@/components/empty-state';
 import { Meter } from '@/components/money/budget-rows';
 import { SectionHead } from '@/components/money/parts';
 import { CategoryTile } from '@/components/money/payment-row';
@@ -35,7 +36,7 @@ export function BudgetDetail({ budget, month, today }: { budget: Budget; month: 
   return (
     <>
       <View style={styles.summary}>
-        <CategoryTile look={categoryLook(budget.category)} size={64} round />
+        <CategoryTile look={categoryLook(budget.category)} size={64} />
         <View accessible accessibilityLabel={hero.label} style={styles.left}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.number, { color: hero.over ? palette.danger : palette.ink }]}>
             <Text style={small}>{budget.currency} </Text>
@@ -63,7 +64,7 @@ export function BudgetDetail({ budget, month, today }: { budget: Budget; month: 
         ) : payments.rows.length ? (
           payments.rows.map((row) => <Spent key={row.id} row={row} day={dayName(row.date, today)} />)
         ) : (
-          <Text style={[styles.empty, { color: palette.muted }]}>{thisMonth ? 'Nothing spent yet.' : 'Nothing spent.'}</Text>
+          <QuietEmpty icon="checkmark" text={thisMonth ? 'Nothing spent yet' : 'Nothing spent'} />
         )}
       </View>
     </>
@@ -74,7 +75,7 @@ function Spent({ row, day }: { row: LedgerRow; day: string }) {
   const palette = usePalette();
   return (
     <View accessible style={styles.payment}>
-      <CategoryTile look={categoryLook(row.category, row.type)} round />
+      <CategoryTile look={categoryLook(row.category, row.type)} />
       <View style={styles.what}>
         <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
           {rowTitle(row)}

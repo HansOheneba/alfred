@@ -26,7 +26,7 @@ export function LoggedText({ from, title, category, amount, type }: TextCard) {
           </View>
         </View>
         <View style={styles.row}>
-          <CategoryTile look={categoryLook(category, type)} round />
+          <CategoryTile look={categoryLook(category, type)} />
           <View style={styles.what}>
             <Text numberOfLines={1} style={[styles.title, { color: palette.ink }]}>
               {title}
@@ -53,7 +53,7 @@ export function LastPayment({ payment }: { payment: LoggedPayment }) {
     <View accessible accessibilityLabel={`${title}, ${detail}, ${signedAmount}. Logged`}>
       <Card style={styles.last}>
         <View>
-          <CategoryTile look={categoryLook(payment.category, payment.type)} size={44} round />
+          <CategoryTile look={categoryLook(payment.category, payment.type)} size={44} />
           <View style={[styles.badge, { backgroundColor: palette.income, borderColor: palette.surface }]}>
             <SymbolView name="checkmark" size={9} weight="bold" tintColor={palette.surface} />
           </View>

@@ -10,6 +10,7 @@ import { GlowRings } from '@/components/art/glow-rings';
 import { Medal } from '@/components/art/medal';
 import { WeekDays } from '@/components/art/week-days';
 import { CloseButton } from '@/components/round-button';
+import { Corners } from '@/constants/theme';
 import { badgeName, badgeState, daysWords, nextBadgeWords, openDay, streakFigure, todayIndex, type Badge, type Milestones } from '@/lib/milestones-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   figure: { alignItems: 'center' },
   number: { fontSize: 76, lineHeight: 80, fontWeight: '800' },
   label: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
-  sheet: { flexGrow: 1, gap: 26, marginTop: -OVERLAP, paddingTop: 26, paddingHorizontal: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderCurve: 'continuous' },
+  sheet: { flexGrow: 1, gap: 26, marginTop: -OVERLAP, paddingTop: 26, paddingHorizontal: 20, borderTopLeftRadius: Corners.sheet, borderTopRightRadius: Corners.sheet, borderCurve: 'continuous' },
   section: { gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },

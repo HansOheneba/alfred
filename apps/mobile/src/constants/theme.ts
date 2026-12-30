@@ -80,6 +80,9 @@ export const ChartColors = ['#6941c6', '#0f8584', '#c77493', '#c9a15f', '#6194dd
 
 export const Spacing = { one: 4, two: 8, three: 16, four: 24, five: 32 } as const;
 
+/** `pill` is any control one line tall, `card` a card or bubble, `inner` something inside a card. Glass needs half its height instead of `pill`. */
+export const Corners = { pill: 999, sheet: 36, card: 24, inner: 16, tail: 6 } as const;
+
 export const Tones = {
   light: {
     groceries: { fg: '#d2621b', bg: '#fff0e3' },

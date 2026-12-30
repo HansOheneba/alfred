@@ -13,6 +13,7 @@ import {
   groundedPaymentLabel,
   proposableLabel,
   explicitExpenseCategory,
+  hedgesPurpose,
   labelShortcut,
   paymentPurposeUnclear,
   paymentPurposeNeedsClassification,
@@ -24,6 +25,8 @@ import {
 import type { BankMessage, BankStore } from "@/lib/bank/store";
 import { disputesPayment, isPaymentSkipRequest, isUnresolvedPaymentNotice, PAYMENT_NOTICE_STAYS_PENDING } from "@/lib/bank/notice-policy";
 import { questionFor } from "@/lib/bank/notify";
+import { fileAsSaid } from "@/lib/bank/change-reason";
+import { asksForAnotherChange, namesMoney, newSpends, repeatsCaptured, type Captured } from "@/lib/conversation/new-spends";
 import { openThread } from "@/lib/conversation/thread";
 import { welcomeFor } from "@/lib/conversation/welcome";
 import { decidePaymentAnswer, nearbyIds, nearbyPayments, openLabelProposal, proposeLabels, type Proposal } from "@/lib/conversation/proposals";
@@ -129,7 +132,13 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     const reply = nothingReply({ transactions, userId: ctx.profile.profileId, currency: ctx.profile.currency, today: zonedYmd(ctx.now, ctx.profile.timezone) });
     return { kind: "text", text: reply.text, intent: "checkin:nothing", ...(reply.chart ? { chart: reply.chart } : {}), ...(milestone ? { milestone } : {}) };
   }
-  const noticeFocus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, options);
+  const lastFocus = await paymentNoticeFocus(deps.messages, ctx.profile.profileId, options);
+  if (lastFocus && !lastFocus.requiresPurpose && deps.bank) {
+    const source = await deps.bank.getMessage(ctx.profile.profileId, lastFocus.bankMessageId);
+    const filed = source && await fileAsSaid({ bank: deps.bank, ledger: ctx.store }, ctx.profile.profileId, source, text);
+    if (filed) return { kind: "text", text: filed, intent: "bank:label", paymentNotice: lastFocus };
+  }
+  const noticeFocus = lastFocus && await sentAgain(text, deps, ctx, options, lastFocus) ? undefined : lastFocus;
   const closedNotice = Boolean(noticeFocus && !noticeFocus.requiresPurpose);
   const closedSource = closedNotice && noticeFocus ? await deps.bank?.getMessage(ctx.profile.profileId, noticeFocus.bankMessageId) : null;
   const independentExpenseAllowed = closedSource?.ownerId === ctx.profile.profileId && closedSource.direction === "in" && closedSource.status !== "needs_label";
@@ -211,7 +220,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     return keepNoticeFocus({ kind: "text", text: acknowledgement, intent: "chat:other" }, true);
   }
   const asksSomethingElse = text.includes("?") && (text.trim().match(/\S+/g) ?? []).length >= 3;
-  if (noticeFocus !== undefined && !asksSomethingElse && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
+  const namesAnotherAmount = !hedgesPurpose(text) && namesMoney(text, zonedYmd(ctx.now, ctx.profile.timezone), waiting?.current?.amount);
+  if (noticeFocus !== undefined && !asksSomethingElse && !namesAnotherAmount && paymentPurposeUnclear(text, waiting?.current?.direction ?? "in", categories)) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I'll leave this uncategorised until you tell me what it was for."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
@@ -261,7 +271,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
               "If the purpose is unclear, ask; never invent a person or purpose they didn't give, or log the same payment again.",
               "If the message is about something else, like a question about their money or a different payment to log, answer that instead and leave this payment waiting.",
             ].filter(Boolean).join(" ")
-          : "The last private payment notice did not leave an open purpose question. A bare reply does not answer an older payment question or confirmation. Ask which payment they mean if needed.");
+          : "The last private payment notice did not leave an open purpose question. A bare reply does not answer an older payment question or confirmation. A payment they describe with its own amount is a new one: log it with create_transaction. Ask which payment they mean if needed.");
       }
       return open;
     },
@@ -319,6 +329,8 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
   }
 
+  const spends = noticeFocus !== undefined && !options.newTopic
+    ? newSpends({ actions: actionsOf(action), text, today: zonedYmd(ctx.now, ctx.profile.timezone), currency: ctx.profile.currency, categories }) : null;
   const actions = actionsOf(action);
   const mutations = actions.filter((item) => NOTICE_FINANCIAL_MUTATIONS.has(item.type) || closedNotice && item.type === "label_payments");
   const independent = closedNotice ? await Promise.all(mutations.map(async (item) => {
@@ -328,14 +340,21 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   })) : [];
   const allowedIndependent = closedNotice && actions.length === 1 && mutations.length === 1 && independent.every(Boolean);
   const current = waiting?.current;
-  const separateLog = Boolean(noticeFocus?.requiresPurpose && current && actions.length === 1 && mutations.length === 1 && mutations[0].type === "create_transaction"
-    && groundedIndependentMutation(mutations[0], text, ctx, categories) && mutations[0].transactions.every((item) => toMinor(item.amount) !== toMinor(current.amount)));
-  if (noticeFocus !== undefined && mutations.length > 0 && !allowedIndependent && !separateLog) {
+  const source = noticeFocus?.requiresPurpose ? current : ownedOutgoing;
+  const captured = source && mutations.some((item) => item.type === "create_transaction") ? await capturedPayment(source, ctx) : null;
+  const repeated = Boolean(spends && captured && repeatsCaptured(spends, captured));
+  if (spends && !repeated && (noticeFocus?.requiresPurpose ? current : independentExpenseAllowed || ownedOutgoing)) {
+    return { ...(await handleAction(spends.log, ctx)), intent: "create_transaction", newTopic: true };
+  }
+  const separateLog = Boolean(noticeFocus?.requiresPurpose && captured && actions.length === 1 && mutations.length === 1 && mutations[0].type === "create_transaction"
+    && groundedIndependentMutation(mutations[0], text, ctx, categories) && mutations[0].transactions.every((item) => !captured.amounts.has(toMinor(item.amount))));
+  const anotherChange = closedNotice && asksForAnotherChange(actions, text);
+  if (noticeFocus !== undefined && mutations.length > 0 && (repeated || !allowedIndependent && !separateLog && !anotherChange)) {
     if (ingest && waiting?.current) {
       const again = await askAgain(ingest, ctx.profile, waiting.current, purposeQuestionIntro(waiting.current, "I couldn't safely match that answer to the captured payment. Tell me its purpose again or choose below."));
       return keepNoticeFocus({ kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons });
     }
-    return keepNoticeFocus({ kind: "text", text: "Nothing was changed, in case that's the same payment as the text that just came in. If it's a different one, tell me its amount and date.", intent: "chat:other" }, true);
+    return keepNoticeFocus({ kind: "text", text: notSureWhichPayment(closedSource?.ownerId === ctx.profile.profileId ? closedSource : null, repeated), intent: WHICH_PAYMENT }, true);
   }
   if (actions.some(item => SERVICE_MANAGEMENT_WRITES.has(item.type)) && actions.filter(item => NOTICE_FINANCIAL_MUTATIONS.has(item.type) || item.type === "label_payments"
     || item.type === "remember_person" || item.type === "forget_person" || item.type === "remember_about_me"
@@ -503,6 +522,34 @@ async function confirmationAfterBoundary(deps: TurnDeps, ctx: ActionContext, opt
     } catch { return false; }
   });
   return { fenced, onlyShown: true, pending: matching.length === 1 ? matching[0] : null };
+}
+
+const WHICH_PAYMENT = "chat:which-payment";
+
+async function sentAgain(text: string, deps: TurnDeps, ctx: ActionContext, options: TurnOptions, focus: NonNullable<ChatMessageRecord["paymentNotice"]>): Promise<boolean> {
+  const [before, last] = ((await deps.messages?.listRecent(ctx.profile.profileId, 4)) ?? []).filter((item) => !options.excludeClientId || item.clientId !== options.excludeClientId).slice(-2);
+  return last?.intent === WHICH_PAYMENT && last.paymentNotice?.bankMessageId === focus.bankMessageId
+    && (before.body.trim() === text.trim() || namesMoney(text, zonedYmd(ctx.now, ctx.profile.timezone)));
+}
+
+function notSureWhichPayment(source: BankMessage | null, repeated: boolean): string {
+  const payment = source ? `the ${formatMoneyAmount(source.amount, source.currency)} payment I just logged from your text` : "the payment that just came in";
+  return repeated
+    ? `Nothing was changed, because that looks like ${payment}. If it's another one, send it again and I'll log it.`
+    : `Nothing was changed. I couldn't tell if that's about ${payment}. If it's something new, send it again and I'll take it on its own.`;
+}
+
+async function capturedPayment(source: BankMessage, ctx: ActionContext): Promise<Captured> {
+  const amount = toMinor(source.amount), fee = toMinor(source.fee);
+  const amounts = [amount, amount + fee, amount - fee, fee];
+  const dates = new Set([zonedYmd(new Date(source.occurredAt), ctx.profile.timezone)]);
+  const linked = (await ctx.store.listTransactions(ctx.profile.profileId)).filter((row) => row.status === "active" && [source.transactionId, source.feeTransactionId].includes(row.transactionId));
+  for (const row of linked) {
+    const own = toMinor(row.amount);
+    amounts.push(own, amount + own, Math.abs(amount - own), ...linked.filter((other) => other !== row).map((other) => own + toMinor(other.amount)));
+    dates.add(row.transactionDate);
+  }
+  return { amounts: new Set(amounts.filter((value) => value > 0)), dates: source.status === "needs_label" ? null : dates, currency: source.currency };
 }
 
 async function separateOutgoingExpense(action: Extract<FinanceAction, { type: "create_transaction" }>, source: BankMessage, text: string, ctx: ActionContext): Promise<boolean> {

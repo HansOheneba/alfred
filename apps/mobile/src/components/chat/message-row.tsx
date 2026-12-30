@@ -8,7 +8,9 @@ import { MilestoneCard } from '@/components/chat/milestone-card';
 import { MonthCardView } from '@/components/chat/month-card';
 import { PaymentRow, type PaymentTarget } from '@/components/chat/payment-card';
 import { Receipts } from '@/components/chat/receipts';
-import { BudgetOfferCard, DecisionCard } from '@/components/chat/waiting-card';
+import { BudgetOffered, Question } from '@/components/chat/question';
+import { SaveCardView } from '@/components/chat/save-card';
+import { Corners } from '@/constants/theme';
 import type { Chat } from '@/lib/chat-store';
 import type { MessageView, Row } from '@/lib/message-view';
 import type { ChatMessage } from '@/lib/thread';
@@ -21,6 +23,15 @@ export function MessageRow({ row: { message, view }, chat, locked, onOpen }: { r
   if (view.kind === 'payment') return <PaymentRow view={view} chat={chat} locked={locked} onOpen={onOpen} />;
   if (view.kind === 'milestone') return <MilestoneCard note={view.note} justArrived={view.justArrived} />;
   if (view.kind === 'month') return <MonthCardView card={view.card} disabled={locked} onAsk={(text) => void chat.say(text)} />;
+  if ((view.kind === 'decision' || view.kind === 'text') && view.card) {
+    return (
+      <View style={styles.save}>
+        {message.channel === 'telegram' ? <TelegramLabel /> : null}
+        <SaveCardView card={view.card} view={view} chat={chat} locked={locked} />
+        <WithIt message={message} extras={view.extras} chat={chat} locked={locked} />
+      </View>
+    );
+  }
   return (
     <AlfredRow telegram={message.channel === 'telegram'}>
       <Said message={message} view={view} chat={chat} locked={locked} />
@@ -43,9 +54,9 @@ function Said({ message, view, chat, locked }: Props & { view: Spoken }) {
     case 'teamAnnouncement':
       return <AnnouncementCard message={message} note={view.note} chat={chat} locked={locked} />;
     case 'decision':
-      return <DecisionCard text={message.text} view={view} chat={chat} locked={locked} />;
+      return <Question text={message.text} view={view} chat={chat} locked={locked} />;
     case 'budgetOffer':
-      return <BudgetOfferCard message={message} chat={chat} locked={locked} />;
+      return <BudgetOffered message={message} chat={chat} locked={locked} />;
     case 'receiptOnly':
       return null;
     case 'text': {
@@ -91,9 +102,10 @@ function Mine({ message, canRetry, chat, locked }: Props & { canRetry: boolean }
 }
 
 const styles = StyleSheet.create({
+  save: { alignItems: 'flex-start', gap: 12 },
   note: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   mine: { alignItems: 'flex-end', gap: 8 },
-  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, borderRadius: 20, borderBottomRightRadius: 6 },
+  bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, borderRadius: Corners.card, borderCurve: 'continuous', borderBottomRightRadius: Corners.tail },
   sending: { opacity: 0.65 },
   text: { fontSize: 16, lineHeight: 22 },
   retry: { fontSize: 14, lineHeight: 20, fontWeight: '500' },

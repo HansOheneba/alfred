@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/money/parts';
 import { CategoryTile } from '@/components/money/payment-row';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { money } from '@/lib/money';
 import type { MonthCard, MonthCardRow } from '@/lib/thread';
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   small: { fontSize: 13, fontWeight: '500' },
   total: { alignItems: 'flex-start', gap: 4 },
   out: { fontSize: 30, lineHeight: 35, fontWeight: '700', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
-  cameIn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, paddingLeft: 6, paddingRight: 10, paddingVertical: 5, borderWidth: 1, borderRadius: 999 },
+  cameIn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, paddingLeft: 6, paddingRight: 10, paddingVertical: 5, borderWidth: 1, borderRadius: Corners.pill },
   up: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   cameInText: { fontSize: 13, fontVariant: ['tabular-nums'] },
   split: { flexDirection: 'row', gap: 2, height: 6 },

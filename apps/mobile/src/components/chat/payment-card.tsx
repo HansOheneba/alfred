@@ -9,6 +9,7 @@ import { AlfredRow, Bubble, Words } from '@/components/chat/bubble';
 import { Answers } from '@/components/chat/chips';
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { motionReduced } from '@/lib/accessibility';
 import { categoryLook, type CategoryTone } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';
@@ -390,8 +391,8 @@ const styles = StyleSheet.create({
   row: { gap: 14 },
   piled: { transformOrigin: 'bottom' },
   off: { position: 'absolute', top: 0, left: 0, right: 0 },
-  lifted: { borderRadius: 20, borderCurve: 'continuous', boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)' },
-  under: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
+  lifted: { borderRadius: Corners.card, borderCurve: 'continuous', boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)' },
+  under: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: Corners.card, borderCurve: 'continuous', borderWidth: 1, overflow: 'hidden' },
   disc: { alignItems: 'center', justifyContent: 'center' },
   payment: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingLeft: 14, paddingRight: 16 },
   category: { width: 44, height: 44 },

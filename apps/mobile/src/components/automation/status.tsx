@@ -14,6 +14,7 @@ import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { ConfirmSheet, Sheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { hasPictures, openShortcuts } from '@/lib/automation';
 import { automationStatus, FIX_TAPS, fixCards, statusWords, YOUR_SHORTCUT, type Status } from '@/lib/automation-view';
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   words: { gap: 4 },
   title: { fontSize: 20, lineHeight: 26, fontWeight: '700', textAlign: 'center' },
   line: { fontSize: 15, lineHeight: 20, textAlign: 'center' },
-  rows: { borderRadius: 20, overflow: 'hidden' },
+  rows: { borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden' },
   rule: { height: StyleSheet.hairlineWidth, marginLeft: 51 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54, paddingLeft: 16, paddingRight: 14 },
   icon: { width: 21, alignItems: 'center' },

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { QuietEmpty } from '@/components/empty-state';
 import { Sheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { apiFetch } from '@/lib/api';
 import { usePalette } from '@/lib/use-palette';
 import { postDate, readPosts, updateSymbol, type Post, type Update } from '@/lib/whats-new';
@@ -39,7 +41,7 @@ export function WhatsNewPage({ open, onClose }: { open: boolean; onClose: () => 
       ) : load.length ? (
         <Posts posts={load} />
       ) : (
-        <View style={styles.wait}>{quiet('Nothing new yet.')}</View>
+        <View style={styles.wait}><QuietEmpty icon="bolt" text="Nothing new yet" /></View>
       )}
     </Sheet>
   );
@@ -110,22 +112,22 @@ function UpdateRow({ update, hero = false }: { update: Update; hero?: boolean })
 const styles = StyleSheet.create({
   wait: { paddingVertical: 80, gap: 8 },
   quiet: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
-  latest: { borderRadius: 24, borderCurve: 'continuous', padding: 20 },
+  latest: { borderRadius: Corners.card, borderCurve: 'continuous', padding: 20 },
   when: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tag: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  tag: { borderRadius: Corners.pill, paddingHorizontal: 10, paddingVertical: 4 },
   tagText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   small: { fontSize: 14, lineHeight: 19 },
   strong: { fontWeight: '600' },
   lead: { fontSize: 24, lineHeight: 30, fontWeight: '700', marginTop: 11 },
   leadLine: { fontSize: 16, lineHeight: 22, marginTop: 6 },
-  more: { borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', padding: 12, gap: 16, marginTop: 16 },
+  more: { borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden', padding: 12, gap: 16, marginTop: 16 },
   veil: { opacity: 0.12 },
   older: { gap: 26, marginTop: 6 },
   line: { position: 'absolute', left: 5, top: 10, bottom: 0, width: 2, borderRadius: 1 },
   post: { paddingLeft: 24, gap: 14 },
   dot: { position: 'absolute', left: 0, top: 4, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   update: { flexDirection: 'row', gap: 12 },
-  tile: { width: 36, height: 36, borderRadius: 11, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 36, height: 36, borderRadius: Corners.pill, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, gap: 2 },
   heading: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
 });

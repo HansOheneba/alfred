@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Alfred } from '@/components/art/alfred';
+import { Corners } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 type State = 'on' | 'off' | 'problem';
@@ -61,9 +62,9 @@ export function TextsToAlfred({ state }: { state: State }) {
 }
 
 const styles = StyleSheet.create({
-  box: { alignSelf: 'stretch', height: 176, borderRadius: 24, overflow: 'hidden', alignItems: 'center' },
+  box: { alignSelf: 'stretch', height: 176, borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center' },
   art: { width: 358, height: 176 },
-  ring: { position: 'absolute', borderWidth: 1, borderRadius: 999 },
+  ring: { position: 'absolute', borderWidth: 1, borderRadius: Corners.pill },
   line: { position: 'absolute', left: 120, top: 85.5 },
   tile: { position: 'absolute', top: 52, width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   texts: { left: 48, backgroundImage: 'linear-gradient(180deg, #61e380 0%, #21b84f 100%)' },

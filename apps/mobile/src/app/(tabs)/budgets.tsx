@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { GhostBudgets } from '@/components/art/ghosts';
 import { BudgetSheet, type BudgetOpen } from '@/components/budgets/budget-sheet';
 import { newForm, offerForm } from '@/components/budgets/limit-form';
-import { NothingHere } from '@/components/budgets/nothing-here';
 import { Suggestion } from '@/components/budgets/suggestion';
 import { useCopyBudgets } from '@/components/budgets/use-copy-budgets';
 import { useMonthSwipe } from '@/components/budgets/use-month-swipe';
 import { Button } from '@/components/button';
+import { EmptyState } from '@/components/empty-state';
 import { BudgetList } from '@/components/money/budget-rows';
 import { Problem } from '@/components/money/form';
 import { SectionHead } from '@/components/money/parts';
@@ -37,7 +38,7 @@ export default function BudgetsScreen() {
       right={(overview) => (
         <View style={styles.controls}>
           <PeriodSwitcher period={monthPeriod(monthOf(overview))} first={firstBudgetMonth(overview)} today={overview.today} onChange={({ month }) => setMonth(month)} />
-          <RoundButton icon="plus" label="Add a budget" shape="square" onPress={() => sheet.show({ budget: null, form: newForm() })} />
+          <RoundButton icon="plus" label="Add a budget" onPress={() => sheet.show({ budget: null, form: newForm() })} />
         </View>
       )}>
       {(overview) => <Month key={monthOf(overview)} overview={overview} month={monthOf(overview)} onMonth={setMonth} sheet={sheet} />}
@@ -54,7 +55,7 @@ function Month({ overview, month, onMonth, sheet }: { overview: Overview; month:
   const copied = useCopyBudgets(month);
 
   const budgets = inOrder(monthBudgets(overview, month), month < thisMonth);
-  const { offers, rest } = splitTracked(watching(overview, month));
+  const { offer, rest } = splitTracked(watching(overview, month));
   const before = monthBudgets(overview, shiftMonth(month, -1));
   const empty = budgets.length ? null : noBudgets({ month, today, before, ever: overview.budgets.length > 0 });
   const missed = leftToCopy(copied.missed, budgets);
@@ -76,18 +77,18 @@ function Month({ overview, month, onMonth, sheet }: { overview: Overview; month:
             <Button title="Try again" kind="plain" onPress={() => void copied.copy(missed)} />
           </View>
         ) : null}
-        {offers.map((item) => (
+        {offer ? (
           <Suggestion
-            key={`${item.category}-${item.offerMinor}`}
-            category={item.category}
-            offerMinor={item.offerMinor}
+            key={`${offer.category}-${offer.offerMinor}`}
+            category={offer.category}
+            offerMinor={offer.offerMinor}
             currency={currency}
             month={thisMonth}
-            onChange={() => sheet.show({ budget: null, form: offerForm(item.category, item.offerMinor) })}
+            onChange={() => sheet.show({ budget: null, form: offerForm(offer.category, offer.offerMinor) })}
           />
-        ))}
+        ) : null}
         {empty ? (
-          <NothingHere title={empty.title} text={empty.text}>
+          <EmptyState art={<GhostBudgets />} title={empty.title} text={empty.text}>
             {empty.copyFrom ? (
               <>
                 <Button title={`Use ${empty.copyFrom}’s budgets`} busy={copied.copying} onPress={() => void copied.copy(before)} />
@@ -100,7 +101,7 @@ function Month({ overview, month, onMonth, sheet }: { overview: Overview; month:
                 <Button title="Add it myself" kind="secondary" onPress={add} />
               </>
             ) : null}
-          </NothingHere>
+          </EmptyState>
         ) : null}
       </View>
       <BudgetSheet sheet={sheet} overview={overview} month={month} taken={budgets.map((budget) => budget.category)} />

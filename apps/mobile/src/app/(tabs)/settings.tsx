@@ -5,28 +5,27 @@ import { AutomationStatus } from '@/components/automation/status';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { PageScroll } from '@/components/money/screen';
-import { useSheet } from '@/components/money/sheet';
 import { AccountPage } from '@/components/settings/account-page';
 import { AlertsSheet } from '@/components/settings/alerts-sheet';
 import { AppearanceSheet } from '@/components/settings/appearance-sheet';
 import { CategoriesPage } from '@/components/settings/categories-page';
-import { CheckInsCard } from '@/components/settings/check-ins';
+import { CheckInsSheet } from '@/components/settings/check-ins';
 import { CurrencyPage } from '@/components/settings/currency-page';
 import { FeedbackPage } from '@/components/settings/feedback-page';
-import { Chevron, Disc, SettingsRow } from '@/components/settings/rows';
+import { Chevron, Disc, PlainGroup, PlainRow } from '@/components/settings/rows';
 import { StartSheet } from '@/components/settings/start-sheet';
-import { TimeSheet } from '@/components/settings/time-sheet';
 import { usePhoneAlerts } from '@/components/settings/use-phone-alerts';
 import { useLoggingValue, useSettings } from '@/components/settings/use-settings';
 import { WhatsNewPage } from '@/components/settings/whats-new-page';
+import { Corners } from '@/constants/theme';
 import { useAppearanceChoice } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { capitalised, currencyName, flagFor } from '@/lib/currency';
-import { alertsValue, APPEARANCES, checkinFields, labelOf, pickCheckinTime, START_SCREENS, type SettingsPatch, type SlotKey } from '@/lib/settings-view';
+import { alertsValue, APPEARANCES, checkinsValue, labelOf, START_SCREENS, type SettingsPatch } from '@/lib/settings-view';
 import { useStartScreen } from '@/lib/start-screen';
 import { usePalette } from '@/lib/use-palette';
 
-type Page = 'account' | 'currency' | 'categories' | 'logging' | 'alerts' | 'appearance' | 'start' | 'news' | 'help';
+type Page = 'account' | 'currency' | 'categories' | 'logging' | 'checkins' | 'alerts' | 'appearance' | 'start' | 'news' | 'help';
 
 export default function SettingsScreen() {
   const palette = usePalette();
@@ -36,7 +35,6 @@ export default function SettingsScreen() {
   const phone = usePhoneAlerts(user?.id ?? '');
   const appearance = useAppearanceChoice();
   const start = useStartScreen();
-  const timeSheet = useSheet<SlotKey>();
   const [page, setPage] = useState<Page | null>(null);
 
   const show = (next: Page) => () => {
@@ -45,8 +43,8 @@ export default function SettingsScreen() {
   };
   const close = () => setPage(null);
   const patch = (change: SettingsPatch) => save({ kind: 'patch', patch: change });
-  const covered = page !== null || timeSheet.open;
   const email = settings?.email || user?.email || '';
+  const initial = Array.from(settings?.name.trim() ?? '')[0]?.toUpperCase();
   const flag = settings && flagFor(settings.currency);
   const money = settings && capitalised(currencyName(settings.currency));
 
@@ -63,8 +61,16 @@ export default function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Account, ${settings?.name || email}`}
           onPress={show('account')}
-          style={({ pressed }) => [styles.profile, pressed && { backgroundColor: palette.surface2 }]}>
-          <Disc icon="person" size={44} accent />
+          style={({ pressed }) => [styles.profile, { backgroundColor: palette.surface2 }, pressed && { opacity: 0.6 }]}>
+          {initial ? (
+            <View style={[styles.face, { backgroundImage: `linear-gradient(160deg, ${palette.heroTop} 10%, ${palette.heroBottom} 80%)` }]}>
+              <Text allowFontScaling={false} style={[styles.initial, { color: palette.heroInk }]}>
+                {initial}
+              </Text>
+            </View>
+          ) : (
+            <Disc icon="person" size={52} accent />
+          )}
           <View style={styles.who}>
             {settings ? <Text style={[styles.name, { color: settings.name ? palette.ink : palette.accent }]}>{settings.name || 'Add your name'}</Text> : null}
             <Text numberOfLines={1} style={[styles.email, { color: palette.muted }]}>
@@ -73,16 +79,7 @@ export default function SettingsScreen() {
           </View>
           <Chevron />
         </Pressable>
-        {settings ? (
-          <CheckInsCard
-            settings={settings}
-            onSave={(change) => void patch(change)}
-            onTime={(slot) => {
-              clearProblem();
-              timeSheet.show(slot);
-            }}
-          />
-        ) : load.status === 'error' ? (
+        {settings ? null : load.status === 'error' ? (
           <View style={styles.failed}>
             <Problem text={load.text} />
             <Button title="Try again" kind="plain" busy={refreshing} onPress={() => void refresh()} />
@@ -90,34 +87,32 @@ export default function SettingsScreen() {
         ) : (
           <ActivityIndicator style={styles.waiting} color={palette.accent} accessibilityLabel="Loading" />
         )}
-        {settings && problem && !covered ? <Problem text={problem} /> : null}
-        <View>
-          {settings ? (
-            <>
-              <SettingsRow icon="banknote" label="Currency" value={flag ? `${flag} ${money}` : money} spoken={money ?? undefined} onPress={show('currency')} />
-              <SettingsRow icon="tag" label="Categories" onPress={show('categories')} />
-            </>
-          ) : null}
-          {logging.value !== null ? <SettingsRow icon="text.bubble" label="Automated logging" value={logging.value} onPress={show('logging')} /> : null}
-          {settings ? <SettingsRow icon="bell" label="Alerts" value={alertsValue(settings, phone?.state ?? null)} onPress={show('alerts')} /> : null}
-          <SettingsRow icon="moon" label="Appearance" value={labelOf(APPEARANCES, appearance)} onPress={show('appearance')} />
-          <SettingsRow icon="house" label="Start screen" value={labelOf(START_SCREENS, start)} onPress={show('start')} />
-          <SettingsRow icon="bolt" label="What’s new" onPress={show('news')} />
-          <SettingsRow icon="info.circle" label="Help and feedback" onPress={show('help')} />
-        </View>
+        {settings && problem && page === null ? <Problem text={problem} /> : null}
+        {settings ? (
+          <PlainGroup title="Money" inset={62}>
+            <PlainRow icon="banknote" tone="income" label="Currency" value={flag ? `${flag} ${money}` : (money ?? '')} spoken={money ?? undefined} onPress={show('currency')} />
+            <PlainRow icon="tag" tone="groceries" label="Categories" onPress={show('categories')} />
+          </PlainGroup>
+        ) : null}
+        {settings || logging.value !== null ? (
+          <PlainGroup title="Alfred" inset={62}>
+            {logging.value !== null ? <PlainRow icon="text.bubble" tone="data" label="Automated logging" value={logging.value} onPress={show('logging')} /> : null}
+            {settings ? <PlainRow icon="clock" tone="invest" label="Check-ins" value={checkinsValue(settings.checkins)} onPress={show('checkins')} /> : null}
+            {settings ? <PlainRow icon="bell" tone="eating" label="Alerts" value={alertsValue(settings, phone?.state ?? null)} onPress={show('alerts')} /> : null}
+          </PlainGroup>
+        ) : null}
+        <PlainGroup title="App" inset={62}>
+          <PlainRow icon="moon" tone="rent" label="Appearance" value={labelOf(APPEARANCES, appearance)} onPress={show('appearance')} />
+          <PlainRow icon="house" tone="transport" label="Start screen" value={labelOf(START_SCREENS, start)} onPress={show('start')} />
+        </PlainGroup>
+        <PlainGroup title="About" inset={62}>
+          <PlainRow icon="bolt" tone="utilities" label="What’s new" onPress={show('news')} />
+          <PlainRow icon="info.circle" tone="other" label="Help and feedback" onPress={show('help')} />
+        </PlainGroup>
       </View>
       {settings ? (
         <>
-          <TimeSheet
-            open={timeSheet.open}
-            slot={timeSheet.item ?? 'morning'}
-            checkins={settings.checkins}
-            saving={saving}
-            problem={problem}
-            onSave={(time) => patch(pickCheckinTime(checkinFields(settings.checkins), timeSheet.item ?? 'morning', time))}
-            onClose={timeSheet.close}
-            onDismissed={timeSheet.dismissed}
-          />
+          <CheckInsSheet open={page === 'checkins'} settings={settings} saving={saving} problem={problem} onSave={patch} onTimeOpen={clearProblem} onClose={close} />
           <CurrencyPage open={page === 'currency'} current={settings.currency} saving={saving} problem={problem} onSave={(currency) => patch({ currency })} onClose={close} />
           <AlertsSheet open={page === 'alerts'} settings={settings} phone={phone} problem={problem} onSwitch={(key, on) => void save({ kind: 'switch', key, on })} onClose={close} />
         </>
@@ -140,8 +135,10 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 14 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderRadius: 12 },
+  page: { gap: 22 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 16, borderRadius: Corners.card, borderCurve: 'continuous' },
+  face: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   who: { flex: 1 },
   name: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   email: { fontSize: 14, lineHeight: 19 },

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CategoryTile } from '@/components/money/payment-row';
+import { Corners } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
 import { money } from '@/lib/money';
 import { budgetLine, type Budget, type Tracked } from '@/lib/overview-view';
@@ -26,7 +27,7 @@ export function BudgetRow({ budget, currency, onPress }: { budget: Budget; curre
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <CategoryTile look={categoryLook(budget.category)} round />
+      <CategoryTile look={categoryLook(budget.category)} />
       <View style={styles.details}>
         <View style={styles.top}>
           <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
@@ -45,7 +46,7 @@ export function TrackedRow({ item, currency }: { item: Tracked; currency: string
   const palette = usePalette();
   return (
     <View accessible style={[styles.row, styles.tracked]}>
-      <CategoryTile look={categoryLook(item.category)} round />
+      <CategoryTile look={categoryLook(item.category)} />
       <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
         {item.category}
       </Text>
@@ -77,5 +78,5 @@ const styles = StyleSheet.create({
   of: { fontSize: 14, lineHeight: 19, fontVariant: ['tabular-nums'] },
   meter: { height: 8, borderRadius: 4, overflow: 'hidden' },
   meterThick: { height: 10, borderRadius: 5 },
-  meterFill: { height: '100%', borderRadius: 999 },
+  meterFill: { height: '100%', borderRadius: Corners.pill },
 });

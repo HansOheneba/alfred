@@ -22,6 +22,8 @@ export const KINDS = {
   list: () => ({ text: 'Here’s today so far:\n• Lunch at Auntie Muni, GHS 45.00\n• Okada to Osu, GHS 12.00\n• Airtime, GHS 20.00\nAnything else?' }),
   telegram: () => ({ text: 'Good evening. Did you spend anything today?', channel: 'telegram' }),
   confirm: () => ({ text: `Save this?\nSpent: GHS 45.00 · Eating out · Lunch at Auntie Muni · ${spoken()}`, actionId: randomUUID() }),
+  several: () => ({ text: `Save these 3 transactions?\n1. Spent: GHS 45.00 · Eating out · Lunch at Auntie Muni · ${spoken()}\n2. Spent: GHS 164.20 (paid USD 15.00) · Subscriptions · Music and video streaming for the whole family · ${spoken(1)}\n3. Money in: GHS 1,200.00 · Salary · ${spoken(1)}`, actionId: randomUUID() }),
+  big: () => ({ text: `That's far more than you usually record. Is the amount right?\nSpent: GHS 4,500.00 · Rent · ${spoken()}`, actionId: randomUUID() }),
   category: () => {
     const actionId = randomUUID();
     return { text: `Bolt → Transport?\nSpent: GHS 32.00 · Transport · Bolt · ${spoken(1)}`, actionId, choices: [[{ label: 'Another category', choice: `m:${actionId}:c` }]] };
@@ -201,7 +203,11 @@ function reply(thread, { text = '', decision, actionId, choice, photoSize }) {
   if (decision) {
     const card = thread.find((message) => message.actionId === actionId);
     if (card) delete card.actionId;
-    return decision === 'confirm' ? KINDS.saved() : { text: 'Okay, I won’t save it.', ledgerChanged: false };
+    const lines = [...(card?.text ?? '').matchAll(/(?:Spent|Money in): GHS ([\d,.]+)[^·\n]* · (.+)/g)].map(([, amount, rest]) => {
+      const [category, description] = rest.split(' · ').slice(0, -1);
+      return saved(description ?? category, amount.replace(/,/g, ''), category);
+    });
+    return decision === 'confirm' ? { text: 'Saved.', receipts: lines, ledgerChanged: true } : { text: 'Okay, I won’t save it.', ledgerChanged: false };
   }
   if (photoSize) return { text: `Read your photo, ${photoSize} KB.`, receipts: [saved('Groceries at Makola', '86.00', 'Food')], ledgerChanged: true };
   if (choice) return { text: 'Got it.', receipts: [saved('Airtime', '20.00', 'Utilities')], ledgerChanged: true };

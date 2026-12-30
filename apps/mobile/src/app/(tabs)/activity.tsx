@@ -1,12 +1,13 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilterChips } from '@/components/activity/filter-chips';
 import { FilterSheet } from '@/components/activity/filter-sheet';
-import { Nothing } from '@/components/activity/nothing';
 import { ReasonSheet } from '@/components/activity/reason-sheet';
+import { GhostPayments } from '@/components/art/ghosts';
 import { Button } from '@/components/button';
+import { EmptyState } from '@/components/empty-state';
 import { Glass } from '@/components/glass';
 import { PaymentRow } from '@/components/money/payment-row';
 import { PaymentSheet, type PaymentOpen } from '@/components/money/payment-sheet';
@@ -107,13 +108,13 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         <Button title="Try again" kind="plain" onPress={retry} />
       </View>
     ) : isPlainQuery(query) ? (
-      <Nothing icon="list.bullet.rectangle" title="No payments yet" text="Tell Alfred about one and it shows up here." />
+      <EmptyState art={<GhostPayments />} title="No payments yet">
+        <Button title="Tell Alfred about one" onPress={() => router.navigate('/')} />
+      </EmptyState>
     ) : (
-      <Nothing icon="magnifyingglass" title="Nothing matches" text={nothingText(chips, search)}>
-        <View style={styles.clear}>
-          <Button title={chips ? 'Clear filters' : 'Clear search'} kind="secondary" onPress={clear} />
-        </View>
-      </Nothing>
+      <EmptyState art={<GhostPayments searching />} title={nothingText(chips, search)}>
+        <Button title={chips ? 'Clear filters' : 'Clear search'} kind="secondary" onPress={clear} />
+      </EmptyState>
     );
 
   const footer =
@@ -167,7 +168,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
             accessibilityLabel="Search payments"
           />
         </Glass>
-        <RoundButton icon="slider.horizontal.3" label={chips ? `Filters, ${chips} on` : 'Filters'} shape="square" on={chips > 0} onPress={() => setChoosing(true)} />
+        <RoundButton icon="slider.horizontal.3" label={chips ? `Filters, ${chips} on` : 'Filters'} on={chips > 0} onPress={() => setChoosing(true)} />
       </PageHeader>
       <FilterSheet open={choosing} filters={filters} categories={categories} methods={methods} onApply={setFilters} onClose={() => setChoosing(false)} />
       <PaymentSheet sheet={payment} overview={overview} onChanged={replace} />
@@ -204,12 +205,11 @@ function DayHeader({ name, net, first }: { name: string; net: string | null; fir
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingHorizontal: Spacing.three },
-  search: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 14, paddingLeft: 14, paddingRight: 10 },
+  search: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 22, paddingLeft: 14, paddingRight: 10 },
   searchInput: { flex: 1, minWidth: 0, height: 44, padding: 0, fontSize: 16 },
   waiting: { paddingVertical: 80 },
   problem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingBottom: 40 },
   problemText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
-  clear: { minWidth: 168 },
   more: { paddingVertical: Spacing.four },
   day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, paddingTop: 18, paddingBottom: 4 },
   firstDay: { paddingTop: 0 },

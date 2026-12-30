@@ -10,7 +10,8 @@ import type { CategoryRecord } from "@/lib/finance/types";
 import { zonedYmd } from "@/lib/finance/dates";
 import { findPerson, loanBalances } from "@/lib/finance/loans";
 import type { LabelAnswer } from "@/lib/finance/schemas";
-import { formatAmount } from "@/lib/finance/money";
+import { formatAmount, toMinor } from "@/lib/finance/money";
+import { currencyCode } from "@/lib/finance/simple-log";
 import { logError } from "@/lib/log";
 import type { InlineButton } from "@/lib/telegram/client";
 import { PAYMENT_NOTICE_STAYS_PENDING } from "./notice-policy";
@@ -406,17 +407,55 @@ export function explicitExpenseCategory(text: string, custom: readonly CategoryR
   return !paymentPurposeUnclear(text, "out", custom) && evidence.purposes.size === 1 && evidence.categories.size === 1 ? [...evidence.categories][0] : null;
 }
 
+const SAID_AMOUNT = String.raw`(?:(gh₵|₵|us\$|[$€£₦]|[a-z]{3})\s*)?(\d[\d,]*(?:\.\d+)?)(?:\s*([a-z]{3,7}))?`;
+const CORRECTS = /^(?:no\s*[,.!;:-]+\s*|no\s+(?=(?:it|that|this|put|file|change|make|move)\b)|(?:actually|sorry|oops)\b[\s,.!-]*)/i;
+const POINTS = /^(?:(?:(?:it|that|this)(?:\s+one)?|(?:the\s+)?(?:payment|money))(?:['’]?s|\s+(?:was|is|should be))(?:\s+just)?(?:\s+(?:for|on))?|(?:please\s+)?(?:file|put|log|record|change|move|make|mark|label)\s+(?:it|this|that)(?:\s+(?:under|as|to|in|into|for))?)\s+/i;
+const OPENS = /^(?:(?:was\s+)?for|on|under|(?:i\s+)?(?:just\s+)?(?:bought|got|paid(?:\s+for)?|spent\s+it\s+on))\s+/i;
+const CLOSES = /[\s,.!]+(?:please|thanks|thank you)$/i;
+const COMPANY = /\s+(?:with|at|from)\s+(?:(?:[Mm]y|[Tt]he|[Oo]ur|[Aa]|[Ss]ome)\s+)?(?:friends?|family|colleagues?|mum|mom|dad|parents|work|office|market|shop|\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)?)$/u;
+const BETWEEN = new Set(["and", "of", "for", "a", "an", "the", "my", "our", "some", "payment", "money"]);
+
+export function answeredCategory(text: string, payment: Pick<BankMessage, "direction" | "amount" | "fee" | "currency">, custom: readonly CategoryRecord[] = []): { category: string; corrects: boolean } | null {
+  if (hedgesPurpose(text)) return null;
+  const { direction } = payment;
+  const paid = toMinor(payment.amount);
+  const isIts = (before: string | undefined, amount: string, after: string | undefined) => [paid, paid + toMinor(payment.fee)].includes(Math.round(Number(amount.replaceAll(",", "")) * 100))
+    && [before, after].every((code) => !code || currencyCode(code) === payment.currency);
+  const said = text.trim().replace(/[\s.!]+$/g, "").replace(CLOSES, "");
+  const pointed = said.replace(CORRECTS, "")
+    .replace(new RegExp(String.raw`^(?:the\s+)?${SAID_AMOUNT}(?=\s+(?:was|is)\s)`, "i"), (whole, ...[before, amount, after]) => isIts(before, amount, after) ? "it" : whole)
+    .replace(new RegExp(String.raw`^((?:it|that|this)\s+(?:was|is))\s+${SAID_AMOUNT}(?=\s+(?:for|on)\s)`, "i"), (whole, ...[lead, before, amount, after]) => isIts(before, amount, after) ? lead : whole);
+  const purpose = pointed.replace(POINTS, "").replace(OPENS, "").replace(COMPANY, "").toLowerCase();
+  const type = direction === "in" ? "income" : "expense";
+  const { categories, kinds } = purposeEvidence(purpose, direction, custom);
+  const [category] = categories;
+  if (categories.size !== 1 || kinds.size > 0 || category === "Refund") return null;
+  const named = custom.find((item) => item.type === type && item.name === category)?.name.toLowerCase();
+  const words = purposeWords((named ? purpose.replaceAll(named, " ") : purpose).replace(new RegExp(SUBSCRIPTION_SERVICES, "g"), " "));
+  if (words[0] === "and" || words.includes("save")) return null;
+  for (let index = 0; index < words.length;) {
+    const length = [3, 2, 1].find((size) => index + size <= words.length && normalizeCategory(words.slice(index, index + size).join(" "), type)) ?? (BETWEEN.has(words[index]) ? 1 : 0);
+    if (!length) return null;
+    index += length;
+  }
+  return { category, corrects: pointed !== said || POINTS.test(pointed) };
+}
+
 export function paymentPurposeNeedsClassification(text: string, direction: BankMessage["direction"], custom: readonly CategoryRecord[] = []): boolean {
   return !paymentPurposeUnclear(text, direction, custom) && purposeEvidence(text, direction, custom).purposes.size === 0;
 }
 
-export function paymentPurposeUnclear(text: string, direction: BankMessage["direction"], custom: readonly CategoryRecord[] = []): boolean {
+export function hedgesPurpose(text: string): boolean {
   const said = text.trim().toLowerCase().replace(/[’]/g, "'").replace(/[.!?,;:]+$/g, "").trim();
   if (/^(?:y|yes|yeah|yep|yup|n|no|nope|nah|ok|okay|sure|thanks|thank you|hmm|what|something|stuff|whatever|other|misc(?:ellaneous)?)$/.test(said)) return true;
   if (text.includes("?") || /\b(?:maybe|perhaps|not sure|unsure|no idea|not certain|can't remember|cannot remember|could be|i guess|i (?:do not|don't|dont) know|whether|or)\b/.test(said)) return true;
-  if (/\b(?:not|isn't|wasn't|never)\s+(?:a |an |my )?(?:birthday|gift|present|rent|loan|repayment)\b/.test(said)) return true;
+  return /\b(?:not|isn't|wasn't|never)\s+(?:a |an |my )?(?:birthday|gift|present|rent|loan|repayment)\b/.test(said);
+}
+
+export function paymentPurposeUnclear(text: string, direction: BankMessage["direction"], custom: readonly CategoryRecord[] = []): boolean {
+  if (hedgesPurpose(text)) return true;
   const evidence = purposeEvidence(text, direction, custom);
-  return evidence.purposes.size > 1 || /\b(?:probably|i think)\b/.test(said) && evidence.purposes.size !== 1;
+  return evidence.purposes.size > 1 || /\b(?:probably|i think)\b/i.test(text) && evidence.purposes.size !== 1;
 }
 
 const LOAN_KINDS: ReadonlySet<Label["kind"]> = new Set(["lent", "borrowed", "repaid", "paid_back"]);

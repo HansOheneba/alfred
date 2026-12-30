@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Alfred } from '@/components/art/alfred';
+import { Corners } from '@/constants/theme';
 import type { StepCard } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -85,7 +86,7 @@ const SwitchedOn = () => (
 
 const styles = StyleSheet.create({
   cards: { gap: 12 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 96, paddingRight: 16, borderRadius: 20, overflow: 'hidden' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 96, paddingRight: 16, borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden' },
   picture: { width: 116, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, gap: 2, paddingVertical: 12 },
   title: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
@@ -97,7 +98,7 @@ const styles = StyleSheet.create({
   switch: { width: 56, height: 34, borderRadius: 17, padding: 3, alignItems: 'flex-end', backgroundColor: '#34c759' },
   knob: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ffffff' },
   taps: { flexDirection: 'row', gap: 12 },
-  tap: { flex: 1, alignItems: 'center', gap: 14, paddingTop: 22, paddingBottom: 16, paddingHorizontal: 8, borderRadius: 20 },
+  tap: { flex: 1, alignItems: 'center', gap: 14, paddingTop: 22, paddingBottom: 16, paddingHorizontal: 8, borderRadius: Corners.card, borderCurve: 'continuous' },
   tapPicture: { height: 40, justifyContent: 'center' },
   tapTitle: { fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center' },
   add: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },

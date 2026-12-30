@@ -4,7 +4,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 
 import { CURRENCY_CHANGE_NOTE as chatCurrencyNote } from "@/lib/accounts/preference-management";
 import { budgetCategory } from "@/lib/finance/budget-save";
-import { offerText as webOfferText } from "@/lib/finance/budget-offer";
 import { EXPENSE_CATEGORIES as WEB_EXPENSE, INCOME_CATEGORIES as WEB_INCOME } from "@/lib/finance/categories";
 import { fallbackCategory as webFallback, mergeTargets as webMergeTargets } from "@/lib/finance/category-remove";
 import { currencyName as webCurrencyName, flagFor as webFlagFor } from "@/lib/finance/currency-names";
@@ -15,7 +14,7 @@ import { SLOT_RANGE as WEB_SLOT_RANGE } from "@/lib/reminders/slot-range";
 import { appSettings } from "@/lib/web/app-settings";
 
 import { budgetCategories, EXPENSE_CATEGORIES, fallbackCategory, INCOME_CATEGORIES, matchingName, mergeTargets, paymentCategories, type CustomCategory } from "../apps/mobile/src/lib/categories";
-import { offerAmount, offerText, startAmount } from "../apps/mobile/src/lib/budget-edit";
+import { offerAmount, offerTitle, startAmount } from "../apps/mobile/src/lib/budget-edit";
 import { CURRENCIES, CURRENCY_CHANGE_NOTE, currencyChoices, currencyName, flagFor } from "../apps/mobile/src/lib/currency";
 import type { LedgerRow } from "../apps/mobile/src/lib/overview-view";
 import { draftReady, editedRow, isEditable, paymentChanges, paymentStart, paymentWays, REMOVE_NOTE, removeQuestion, type PaymentDraft } from "../apps/mobile/src/lib/payment-edit";
@@ -119,9 +118,9 @@ describe("editing a payment in the app", () => {
 });
 
 describe("budgets in the app", () => {
-  it("offers a limit in the web's words, and sets it in the amount the web sends", () => {
-    expect(offerText("Food", 24_049, "GHS")).toBe(webOfferText("Food", 24_049, "GHS"));
-    expect(offerText("Rent & home", 1_234_567_00, "NGN")).toBe(webOfferText("Rent & home", 1_234_567_00, "NGN"));
+  it("offers a limit, and sets it in the amount the web sends", () => {
+    expect(offerTitle("Food", 24_049, "GHS")).toBe("GHS 240 a month\nfor Food");
+    expect(offerTitle("Rent & home", 1_234_567_00, "NGN")).toBe("NGN 1,234,567 a month\nfor Rent & home");
     expect(offerAmount(24_049)).toBe("240.49");
   });
 

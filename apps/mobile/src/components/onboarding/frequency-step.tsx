@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Asked, type StepProps } from '@/components/onboarding/asked';
 import { Arrive, Notice, StepPage } from '@/components/onboarding/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import { checkInText, clock, FREQUENCIES, slotsOn, timesSaid, type Frequency } from '@/lib/onboarding-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -74,13 +75,13 @@ function Choice({ label, detail, on, disabled, onPress }: { label: string; detai
 const styles = StyleSheet.create({
   problem: { fontSize: 15, lineHeight: 20, textAlign: 'center' },
   choices: { gap: 10, marginTop: 6 },
-  choice: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, margin: 0.5, borderWidth: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12 },
+  choice: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, margin: 0.5, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: 16, paddingVertical: 12 },
   chosen: { margin: 0, borderWidth: 2, paddingHorizontal: 15.5, paddingVertical: 11.5 },
   words: { flex: 1 },
   label: { fontSize: 17, lineHeight: 22 },
   strong: { fontWeight: '600' },
   detail: { fontSize: 14, lineHeight: 19 },
   mark: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  phone: { gap: 8, marginTop: 10, borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden', paddingTop: 18, paddingHorizontal: 14, paddingBottom: 14 },
+  phone: { gap: 8, marginTop: 10, borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden', paddingTop: 18, paddingHorizontal: 14, paddingBottom: 14 },
   today: { fontSize: 14, lineHeight: 19, fontWeight: '500', textAlign: 'center', paddingBottom: 6 },
 });

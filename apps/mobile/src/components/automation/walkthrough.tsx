@@ -15,7 +15,15 @@ const PICTURES: Record<Screen, { light: number; dark: number }> = {
   automation: { light: require('@/assets/images/shortcuts/automation-light.webp'), dark: require('@/assets/images/shortcuts/automation-dark.webp') },
   contains: { light: require('@/assets/images/shortcuts/contains-light.webp'), dark: require('@/assets/images/shortcuts/contains-dark.webp') },
   action: { light: require('@/assets/images/shortcuts/action-light.webp'), dark: require('@/assets/images/shortcuts/action-dark.webp') },
+  pick: { light: require('@/assets/images/shortcuts/pick-light.webp'), dark: require('@/assets/images/shortcuts/pick-dark.webp') },
   done: { light: require('@/assets/images/shortcuts/done-light.webp'), dark: require('@/assets/images/shortcuts/done-dark.webp') },
+};
+
+const CLIPS: Partial<typeof PICTURES> = {
+  automation: { light: require('@/assets/images/shortcuts/automation-clip-light.webp'), dark: require('@/assets/images/shortcuts/automation-clip-dark.webp') },
+  contains: { light: require('@/assets/images/shortcuts/contains-clip-light.webp'), dark: require('@/assets/images/shortcuts/contains-clip-dark.webp') },
+  action: { light: require('@/assets/images/shortcuts/action-clip-light.webp'), dark: require('@/assets/images/shortcuts/action-clip-dark.webp') },
+  pick: { light: require('@/assets/images/shortcuts/pick-clip-light.webp'), dark: require('@/assets/images/shortcuts/pick-clip-dark.webp') },
 };
 
 type Props = {
@@ -30,13 +38,13 @@ type Props = {
   onClose: () => void;
 };
 
-/** What Shortcuts looks like after each part of the setup, with the part to look at ringed. */
 export function Walkthrough({ taps, problem, started = false, onOpen, onMatches, onBack, onClose }: Props) {
   const palette = usePalette();
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState(started);
   const tap = taps[at];
   const last = at === taps.length - 1;
+  const still = motionReduced();
   const next = () => setAt((index) => Math.min(index + 1, taps.length - 1));
 
   const matches = <Button title="Mine looks like this" kind={opened ? 'primary' : 'plain'} onPress={onMatches} />;
@@ -56,13 +64,13 @@ export function Walkthrough({ taps, problem, started = false, onOpen, onMatches,
           {problem}
           {taps.length > 1 ? (
             <View style={styles.steps}>
-              <RoundButton icon="chevron.left" label="Previous picture" disabled={at === 0} onPress={() => setAt(at - 1)} />
+              <RoundButton icon="chevron.left" label="Previous step" disabled={at === 0} onPress={() => setAt(at - 1)} />
               <View accessibilityElementsHidden style={styles.bar}>
                 {taps.map(({ screen }, index) => (
                   <View key={screen} style={[styles.part, { backgroundColor: index <= at ? palette.accent : palette.lineStrong }]} />
                 ))}
               </View>
-              <RoundButton icon="chevron.right" label="Next picture" disabled={last} onPress={next} />
+              <RoundButton icon="chevron.right" label="Next step" disabled={last} onPress={next} />
             </View>
           ) : null}
           {last && opened ? matches : null}
@@ -76,20 +84,21 @@ export function Walkthrough({ taps, problem, started = false, onOpen, onMatches,
         </Text>
         <Text style={[styles.note, { color: palette.muted }]}>{tap.note}</Text>
       </View>
-      <View style={[styles.room, tap.spot[1] > SCREEN.height / 2 && styles.lower]}>
-        <Phone tap={tap} label={`Picture ${at + 1} of ${taps.length}. ${tap.title}`} onPress={last ? undefined : next} />
+      <View style={[styles.room, still && tap.spot[1] > SCREEN.height / 2 && styles.lower]}>
+        <Phone tap={tap} still={still} label={`Step ${at + 1} of ${taps.length}. ${tap.title}`} onPress={last ? undefined : next} />
       </View>
     </FilledStage>
   );
 }
 
-function Phone({ tap, label, onPress }: { tap: Tap; label: string; onPress?: () => void }) {
+function Phone({ tap, still, label, onPress }: { tap: Tap; still: boolean; label: string; onPress?: () => void }) {
   const palette = usePalette();
   const dark = useDark();
+  const clip = still ? undefined : CLIPS[tap.screen];
   return (
-    <Pressable accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.phone, { borderColor: dark ? palette.lineStrong : palette.ink }]}>
-      <Image source={PICTURES[tap.screen][dark ? 'dark' : 'light']} transition={motionReduced() ? 0 : 200} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
-      <Spot key={tap.screen} spot={tap.spot} dim={tap.screen !== 'done'} />
+    <Pressable accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.phone, still && styles.close, { borderColor: dark ? palette.lineStrong : palette.ink }]}>
+      <Image source={(clip ?? PICTURES[tap.screen])[dark ? 'dark' : 'light']} transition={still ? 0 : 200} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
+      {clip ? null : <Spot key={tap.screen} spot={tap.spot} dim={tap.screen !== 'done'} />}
     </Pressable>
   );
 }
@@ -117,10 +126,10 @@ const styles = StyleSheet.create({
   words: { gap: 2, alignItems: 'center' },
   title: { fontSize: 24, lineHeight: 30, fontWeight: '700', textAlign: 'center' },
   note: { fontSize: 15, lineHeight: 20, textAlign: 'center' },
-  /** The phone is taller than its room, so its words are big enough to read. The end with the place to tap shows. */
   room: { flex: 1, alignItems: 'center', overflow: 'hidden' },
   lower: { justifyContent: 'flex-end' },
-  phone: { height: '133%', flexShrink: 0, aspectRatio: SCREEN.width / SCREEN.height, borderWidth: 4, borderRadius: 44, borderCurve: 'continuous', overflow: 'hidden' },
+  phone: { height: '100%', flexShrink: 0, aspectRatio: SCREEN.width / SCREEN.height, borderWidth: 4, borderRadius: 44, borderCurve: 'continuous', overflow: 'hidden' },
+  close: { height: '133%' },
   spot: { position: 'absolute', borderRadius: 12, borderWidth: 2.5 },
   dim: { boxShadow: '0 0 0 1200px rgba(0, 0, 0, 0.42)' },
   ring: { position: 'absolute', borderRadius: 12, borderWidth: 2.5 },

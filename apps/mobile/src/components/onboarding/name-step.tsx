@@ -4,6 +4,7 @@ import { StyleSheet, TextInput } from 'react-native';
 import { Button } from '@/components/button';
 import type { StepProps } from '@/components/onboarding/asked';
 import { AlfredSays, Arrive, StepPage, Strong } from '@/components/onboarding/parts';
+import { Corners } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 /** The server's limit. */
@@ -62,5 +63,5 @@ export function NameStep({ answers, onAnswer, onNext }: StepProps) {
 }
 
 const styles = StyleSheet.create({
-  input: { height: 52, borderWidth: 2, borderRadius: 14, borderCurve: 'continuous', paddingHorizontal: 14, fontSize: 17 },
+  input: { height: 52, borderWidth: 2, borderRadius: Corners.pill, paddingHorizontal: 14, fontSize: 17 },
 });

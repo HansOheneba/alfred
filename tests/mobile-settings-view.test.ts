@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { frequencyOf as webFrequencyOf } from "@/lib/reminders/frequency";
 import { appSettings } from "@/lib/web/app-settings";
 
-import { alertRows, alertsValue, applyChange, checkinTimes, clockText, frequencyOf, loggingValue, openingPath, timeChoice, zoneName } from "../apps/mobile/src/lib/settings-view";
+import { alertRows, alertsValue, applyChange, checkinsValue, checkinTimes, clockText, frequencyOf, loggingValue, openingPath, timeChoice, zoneName } from "../apps/mobile/src/lib/settings-view";
 
 const account = {
   preferredName: "Ama", currency: "GHS", timezone: "Africa/Accra", communicationPreference: "concise" as const, financialGoals: "",
@@ -24,6 +24,14 @@ describe("the app's Settings", () => {
     expect(checkinTimes(settings.checkins)).toEqual([
       { slot: "morning", label: "Morning", time: "07:30" }, { slot: "commute", label: "Afternoon", time: "13:00" }, { slot: "evening", label: "Evening", time: "19:00" },
     ]);
+  });
+
+  it("sums up check-ins for their row: how many a day, the time of a single one, or Off", () => {
+    const row = (on: Partial<typeof account>) => checkinsValue(appSettings({ ...account, ...on }, { email: "ama@example.com", hasPassword: true }, flags).checkins, "en-GB");
+    expect(row({ commuteEnabled: true })).toBe("3 a day");
+    expect(row({})).toBe("2 a day");
+    expect(row({ morningEnabled: false })).toBe("19:00");
+    expect(row({ morningEnabled: false, eveningEnabled: false })).toBe("Off");
   });
 
   it("offers a check-in only its own part of the day, and any hour when there is one a day", () => {

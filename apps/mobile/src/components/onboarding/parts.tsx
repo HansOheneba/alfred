@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/round-button';
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { usePalette } from '@/lib/use-palette';
 
 export function StepScroll({ children }: { children: ReactNode }) {
@@ -160,18 +160,18 @@ const styles = StyleSheet.create({
   dot: { height: 6, borderRadius: 3 },
   says: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   face: { width: 32 },
-  bubble: { maxWidth: 280, flexShrink: 1, paddingHorizontal: 15, paddingVertical: 11, borderWidth: 1, borderRadius: 20, borderCurve: 'continuous' },
-  theirs: { borderBottomLeftRadius: 6 },
-  yours: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
+  bubble: { maxWidth: 280, flexShrink: 1, paddingHorizontal: 15, paddingVertical: 11, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous' },
+  theirs: { borderBottomLeftRadius: Corners.tail },
+  yours: { alignSelf: 'flex-end', borderBottomRightRadius: Corners.tail },
   words: { fontSize: 16, lineHeight: 22 },
   strong: { fontWeight: '600' },
-  card: { marginTop: 6, borderWidth: 1, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 2 },
+  card: { marginTop: 6, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', overflow: 'hidden', paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: Spacing.three },
   rowText: { flex: 1, minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: Spacing.three, paddingVertical: 10 },
   rowWords: { flex: 1 },
   rowTitle: { fontSize: 17, lineHeight: 22 },
   rowDetail: { fontSize: 14, lineHeight: 19 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 20, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 12 },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 12 },
   noticeText: { flex: 1 },
   noticeTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   noticeName: { fontSize: 15, lineHeight: 20, fontWeight: '600' },

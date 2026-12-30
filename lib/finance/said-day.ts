@@ -47,6 +47,49 @@ export function dateOf(day: SaidDay, today: string): string {
   return isRealDate(date) ? date : toIso(Number(today.slice(0, 4)), day.month, day.day - 1);
 }
 
+export type DayInText = { date: string; start: number; end: number; firm: boolean };
+
+const DAY_NUMBER = String.raw`(?<![\d.,])(0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?`;
+const FEW = ["two", "three", "four", "five", "six"];
+
+const ANYWHERE: { pattern: RegExp; firm?: true; read: (match: string[], today: string) => string | null }[] = [
+  { pattern: /\b(\d{4}-\d{2}-\d{2})\b/g, firm: true, read: ([, date]) => (isRealDate(date) ? date : null) },
+  { pattern: /\bday before yesterday\b/gi, firm: true, read: (_, today) => addDays(today, -2) },
+  { pattern: new RegExp(String.raw`\b(\d{1,2}|${FEW.join("|")}) days ago\b`, "gi"), firm: true, read: ([, count], today) => addDays(today, -(Number(count) || FEW.indexOf(count.toLowerCase()) + 2)) },
+  { pattern: /\b(?:yesterday|last night)\b/gi, firm: true, read: (_, today) => addDays(today, -1) },
+  { pattern: /\b(?:today|tonight|just now|this (?:morning|afternoon|evening))\b/gi, firm: true, read: (_, today) => today },
+  { pattern: new RegExp(String.raw`\b(on|last)\s+(${WEEKDAYS.join("|")})\b`, "gi"), read: ([, lead, name], today) => {
+    const date = dateOf({ kind: "weekday", weekday: WEEKDAYS.indexOf(name.toLowerCase()) }, today);
+    return date === today && /last/i.test(lead) ? addDays(today, -7) : date;
+  } },
+  { pattern: new RegExp(String.raw`${DAY_NUMBER}(?:\s+of)?\s+${MONTH}\b`, "gi"), read: ([, day, month], today) => onDate(month, day, today) },
+  { pattern: new RegExp(String.raw`\b${MONTH}\s+${DAY_NUMBER}\b(?![.,]?\d)`, "gi"), read: ([, month, day], today) => onDate(month, day, today) },
+];
+
+function onDate(month: string, day: string, today: string): string | null {
+  const said = dayOfMonth(month, day);
+  return said && dateOf(said, today);
+}
+
+export function daysIn(text: string, today: string): DayInText[] | null {
+  const days: DayInText[] = [];
+  let rest = text;
+  for (const { pattern, firm, read } of ANYWHERE) {
+    for (const match of rest.matchAll(pattern)) {
+      const date = read(match, today);
+      if (!date) return null;
+      const end = match.index + match[0].length;
+      days.push({ date, start: match.index, end, firm: Boolean(firm) && !/^['’]s\b/i.test(rest.slice(end)) });
+    }
+    rest = rest.replace(pattern, (whole) => " ".repeat(whole.length));
+  }
+  return days;
+}
+
+const SOME_DAY = new RegExp(String.raw`\b(?:${WEEKDAYS.join("|")}|${MONTH}|weeks?|weekend|months?|years?|ago|earlier|last|previous|other day|christmas|easter|eid)\b|\b\d{1,2}(?:st|nd|rd|th)\b`, "i");
+
+export const talksOfADay = (text: string): boolean => SOME_DAY.test(text);
+
 type Save = Extract<FinanceAction, { type: "create_transaction" }>;
 
 export function withSaidDays(action: Save, today: string): { action: Save; ahead: string | null } {

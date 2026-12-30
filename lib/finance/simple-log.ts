@@ -44,9 +44,10 @@ const SHAPES: { pattern: RegExp; item: number; amount: number }[] = [
   { pattern: new RegExp(String.raw`^(?:${LEAD})?${AMOUNT}\s*(?:on\s+|for\s+)?${ITEM}$`, "iu"), item: 4, amount: 1 },
 ];
 
+export const currencyCode = (value: string | undefined): string | undefined => (value ? SYMBOLS[value.toLowerCase()] ?? value.toUpperCase() : undefined);
+
 function currencyOf(prefix: string | undefined, suffix: string | undefined, own: string): string | null {
-  const read = (value: string | undefined) => (value ? SYMBOLS[value.toLowerCase()] ?? value.toUpperCase() : undefined);
-  const before = read(prefix), after = read(suffix);
+  const before = currencyCode(prefix), after = currencyCode(suffix);
   if (before && after && before !== after) return null;
   return before ?? after ?? own;
 }

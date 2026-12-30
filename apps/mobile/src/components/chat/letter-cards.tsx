@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
+import { Corners } from '@/constants/theme';
 import type { Chat } from '@/lib/chat-store';
 import type { Extras } from '@/lib/message-view';
 import type { ChatMessage, TeamAnnouncement, UpdateIcon } from '@/lib/thread';
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   announcement: { alignSelf: 'stretch', maxWidth: 360 },
   picture: { height: 120, alignItems: 'center', justifyContent: 'center' },
   body: { alignItems: 'flex-start', gap: 8, padding: 16 },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Corners.pill, overflow: 'hidden', fontSize: 12, lineHeight: 16, fontWeight: '600' },
   title: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.1 },
   text: { fontSize: 15, lineHeight: 21 },
   updates: { alignSelf: 'stretch', gap: 12, marginTop: 4 },

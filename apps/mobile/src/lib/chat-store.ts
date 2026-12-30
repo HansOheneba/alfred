@@ -1,3 +1,4 @@
+import { readSaveCard } from './log-card';
 import type { Filing, LinePhase, ThreadState } from './message-view';
 import { currentChoice, isPaymentCard, paymentCard } from './payment-card';
 import { mergeThread, newClientId, PHOTO_TEXT, withoutRemovedNotices, type ChatChoice, type ChatMessage, type ServerMessage } from './thread';
@@ -174,7 +175,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
         busy: false, step: null, choices: turn.choices, choicesFailed: false,
         messages: mergeThread(state.messages.map((message) => (isAnswered(message.actionId) ? { ...message, settled: true } : message)), turn.messages),
         lines: { ...state.lines, ...Object.fromEntries(saves.map((message) => [message.id, 'counting' as const])) },
-        revealing: reply && reply.chart?.kind !== 'month' && io.revealsWords() ? reply.id : null,
+        revealing: reply && reply.chart?.kind !== 'month' && !readSaveCard(reply.text) && io.revealsWords() ? reply.id : null,
       });
       if (reply) io.announce(reply.text);
       if (turn.ledgerChanged) io.ledgerChanged();

@@ -29,6 +29,12 @@ describe("keeping money in their own currency", () => {
     expect(keepToStatedCurrency(income("EUR"), ["it was in euros", "Received 100"], "USD")).toEqual(income("EUR"));
   });
 
+  it("reads a bare $ as US dollars, unless their own money is a dollar too", () => {
+    expect(keepToStatedCurrency(income("USD"), ["Yesterday I paid $20 for starlink"], "GHS")).toEqual(income("USD"));
+    expect(keepToStatedCurrency(income("USD"), ["Paid $20 for lunch"], "CAD")).toEqual(income("CAD"));
+    expect(keepToStatedCurrency(income("USD"), ["Paid 20 for lunch"], "GHS")).toEqual(income("GHS"));
+  });
+
   it("fixes the amount in a question about it, and what a yes would save", () => {
     const asked: InterpretedAction = { type: "clarify", question: "Was the GH₵100.00 income, and where did it come from?", offer: [income("GHS") as unknown as Record<string, unknown>] };
     const fixed = keepToStatedCurrency(asked, ["Received 100"], "USD");

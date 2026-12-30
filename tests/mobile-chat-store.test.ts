@@ -137,7 +137,7 @@ describe("sending", () => {
     expect(io.turn).toHaveBeenCalledOnce();
   });
 
-  it("holds the words back only when motion is allowed, and never for a month card", async () => {
+  it("holds the words back only when motion is allowed, and never for a card", async () => {
     const { chat, io, answered } = await open();
     io.revealsWords.mockReturnValue(true);
     void chat.say("hi");
@@ -147,6 +147,9 @@ describe("sending", () => {
     expect(chat.getState().revealing).toBeNull();
     void chat.say("how's my month");
     await answered(1, { messages: [message({ id: "r2", createdAt: at(33), chart: { kind: "month", currency: "GHS", title: "", span: "", inMinor: 0, outMinor: 0, rows: [] } })] });
+    expect(chat.getState().revealing).toBeNull();
+    void chat.say("lunch 60");
+    await answered(2, { messages: [message({ id: "r3", createdAt: at(34), text: "Save this?\nSpent: GH₵60.00 · Food · 3 Dec 2026", actionId: "a9" })] });
     expect(chat.getState().revealing).toBeNull();
   });
 });

@@ -69,6 +69,10 @@ describe.runIf(swift)("Log with Alfred in Swift", () => {
     expect(screenSmsText(texts[0]).kind).toBe("dropped");
   });
 
+  it("takes the word Message, typed instead of picked, as no text", () => {
+    expect(screen(["Message", " message\n", "Message: Payment made for GHS 25.00 to CHOP BAR."]).map(({ kind }) => kind)).toEqual(["empty", "empty", "payment"]);
+  });
+
   it("knows an empty message, and leaves out one longer than Alfred reads", () => {
     expect(screen(["", " \n", `Payment made for GHS 25.00 to CHOP BAR. ${"a".repeat(4000)}`])).toEqual([{ kind: "empty" }, { kind: "empty" }, { kind: "skipped", reason: "not_payment" }]);
   });

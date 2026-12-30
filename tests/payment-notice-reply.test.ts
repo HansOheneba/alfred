@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { clientTurnUpdateId, MemoryMessageLog, type ChatMessageRecord } from "@/lib/accounts/messages";
+import { paymentReplyContext, toThreadMessage } from "@/lib/accounts/thread";
 import { chatChoiceSchema, chatTextSchema } from "@/lib/accounts/chat-request";
 import type { InterpretRequest } from "@/lib/ai/model";
 import { applyResolved, chooseLabel, currentQuestion, waitingPayments } from "@/lib/bank/reply";
@@ -929,15 +930,13 @@ describe("separate requests after a closed outgoing notice", () => {
     return { message, notice: await state.notice(message, false) };
   }
 
-  it("keeps repeated possible duplicates blocked, then confirms a different expense without reviving an older action", async () => {
+  it("blocks a possible duplicate, then confirms a different expense without reviving an older action", async () => {
     const state = setup(request => request.text === "yes" ? { type: "answer_confirmation", decision: "confirm" } : draft("expense", request.text.includes("50") ? "50.00" : "30.00", request.text.includes("50") ? "Transport" : "Food", request.text.includes("50") ? "transport" : "lunch"));
     const { notice } = await captured(state); await olderConfirmation(state);
     const before = await state.store.listTransactions(state.owner.profileId);
-    for (const clientId of ["closed-out-duplicate-one", "closed-out-duplicate-two"]) {
-      const refused = await handleProfileTurn(state.owner, { text: "I spent 30 on lunch", clientId, replyToPayment: notice.paymentNotice }, state.deps);
-      expect(refused.text).toContain("Nothing was changed"); expect(refused.text).not.toContain("Ask something else");
-      expect(refused.messages?.find(row => row.role === "assistant")?.paymentNotice).toEqual(notice.paymentNotice);
-    }
+    const refused = await handleProfileTurn(state.owner, { text: "I spent 30 on lunch", clientId: "closed-out-duplicate-one", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(refused.text).toContain("Nothing was changed"); expect(refused.text).not.toContain("Ask something else");
+    expect(refused.messages?.find(row => row.role === "assistant")?.paymentNotice).toEqual(notice.paymentNotice);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual(before);
     const separate = await handleProfileTurn(state.owner, { text: "I spent 50 on transport", clientId: "closed-out-different-expense", replyToPayment: notice.paymentNotice }, state.deps);
     expect(separate.actionId).toBe("synthetic-payment-reply"); expect(separate.ledgerChanged).toBe(false);
@@ -1051,22 +1050,35 @@ describe("separate requests after a closed outgoing notice", () => {
     expect(lookup).toHaveBeenCalledExactlyOnceWith(state.owner.profileId, `bank:${message.id}`);
   });
 
-  it("conservatively retains an unresolved external match without listing history", async () => {
-    const state = setup(() => draft("expense", "50.00", "Transport", "transport"));
+  it.each([["I spent 50 on transport", "50.00", true], ["I spent 30 on lunch", "30.00", false], ["I spent 42 on lunch", "42.00", false]] as const)("checks a new expense against the entry a captured payment was matched to (%s)", async (text, amount, offered) => {
+    const state = setup(() => draft("expense", amount, offered ? "Transport" : "Food", offered ? "transport" : "lunch"));
     const source = await state.payment(1, { direction: "out", status: "matched", amount: "30.00" });
-    const manual = await state.store.appendTransaction(expense());
+    const manual = await state.store.appendTransaction(expense({ amount: "42.00", transactionDate: "2026-11-03" }));
     await state.bank.updateMessage(state.owner.profileId, source.id, { transactionId: manual.transactionId });
-    const notice = await state.notice(source, false), lookup = vi.spyOn(state.store, "findTransactionsBySource");
-    const reply = await handleProfileTurn(state.owner, { text: "I spent 50 on transport", clientId: "closed-out-external-match", replyToPayment: notice.paymentNotice }, state.deps);
-    expect(reply.actionId).toBeUndefined(); expect(reply.text).not.toContain("Ask something else");
-    expect(lookup).toHaveBeenCalledExactlyOnceWith(state.owner.profileId, `bank:${source.id}`);
+    const notice = await state.notice(source, false);
+    const reply = await handleProfileTurn(state.owner, { text, clientId: "closed-out-external-match", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(Boolean(reply.actionId)).toBe(offered);
+    expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
   });
 
-  it.each(["I spent -50 on transport", "I spent -GHS50 on transport", "I spent −50 on transport", "I spent 50 on transport yesterday", "I spent 50 on transport on 2026-11-02", "I spent 50 on transport on 2026-11-31"])("does not turn signed or mismatched-date prose into a separate expense (%s)", async text => {
+  it.each(["I spent -50 on transport", "I spent -GHS50 on transport", "I spent −50 on transport", "I spent 50 on transport on 2026-11-31"])("does not turn signed prose or an impossible date into a separate expense (%s)", async text => {
     const state = setup(() => draft("expense", "50.00", "Transport", "transport"));
     const { notice } = await captured(state), lookup = vi.spyOn(state.store, "findTransactionsBySource");
     const result = await handleProfileTurn(state.owner, { text, clientId: "closed-out-unsafe-expense-prose", replyToPayment: notice.paymentNotice }, state.deps);
     expect(result.actionId).toBeUndefined(); expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1); expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["I spent 50 on transport yesterday", "2026-11-02"], ["I spent 50 on transport on 2026-11-02", "2026-11-02"], ["Yesterday I spent 50 on transport", "2026-11-02"],
+    ["I spent 50 on transport last night", "2026-11-02"], ["I spent 50 on transport 2 days ago", "2026-11-01"], ["On Sunday I spent 50 on transport", "2026-11-01"],
+    ["I spent 50 on transport on 28 October", "2026-10-28"],
+  ])("puts a new expense on the day the person said, even when the model misses it (%s)", async (text, date) => {
+    const state = setup(() => draft("expense", "50.00", "Transport", "transport"));
+    const { notice } = await captured(state);
+    const reply = await handleProfileTurn(state.owner, { text, clientId: "closed-out-said-day", replyToPayment: notice.paymentNotice }, state.deps);
+    expect(reply.actionId).toBe("synthetic-payment-reply");
+    expect((await state.store.getPendingAction(reply.actionId!))?.payloadJson).toContain(`"date":"${date}"`);
+    expect(await state.store.listTransactions(state.owner.profileId)).toHaveLength(1);
   });
 
   it.each(["two-expenses", "two-incomes", "extra-note"])("rejects multiple model actions for one independent request (%s)", async kind => {
@@ -1228,5 +1240,302 @@ describe("captured payment notices cannot be skipped", () => {
     expect(reply.text).toContain("still needs a category");
     expect(await state.bank.getMessage(state.owner.profileId, source.id)).toEqual(before);
     expect(await state.store.listTransactions(state.owner.profileId)).toEqual([]);
+  });
+});
+
+describe("talking to Alfred right after a payment is logged from a text", () => {
+  type Item = { amount: string; category: string; description: string; date?: string; currency?: string; notes?: string; payment_method?: string };
+  const log = (...items: Item[]): FinanceAction => ({ type: "create_transaction", explicit: true, transactions: items.map((item) => ({ transaction_type: "expense", currency: "GHS", payment_method: "", notes: "", ...item })) });
+  const bills = [{ amount: "500.00", category: "Utilities", description: "Electricity bill", date: "2026-11-02" }, { amount: "500.10", category: "Subscriptions", description: "Starlink subscription", date: "2026-11-02" }];
+  const BILLS = "Spent 1,000.1 yesterday. 500 on electricity bills and 500.1 on starlink subscription";
+
+  async function logged(state: ReturnType<typeof setup>, category = "Money out", overrides: Partial<NewBankMessage> = {}) {
+    const direction = overrides.direction ?? "out";
+    const message = await state.payment(1, { channel: "shortcut", direction, status: "recorded", amount: "12.00", counterparty: "FICTIONAL KOJO", ...overrides });
+    const entry = await state.store.appendTransaction(expense({ type: direction === "in" ? "income" : "expense", amount: "12.00", category, description: "Fictional Kojo", transactionDate: message.occurredAt.slice(0, 10), sourceUpdateId: `bank:${message.id}` }));
+    await state.bank.updateMessage(state.owner.profileId, message.id, { transactionId: entry.transactionId });
+    await state.notice(message, false);
+    return message;
+  }
+  const say = (state: ReturnType<typeof setup>, text: string, clientId = "after-a-card-one") => handleProfileTurn(state.owner, { text, clientId }, state.deps);
+  const rows = (state: ReturnType<typeof setup>) => state.store.listTransactions(state.owner.profileId);
+
+  it.each([
+    ["one action", log(...bills)],
+    ["two actions", { type: "several", actions: [log(bills[0]), log(bills[1])] } as InterpretedAction],
+    ["no dates", log(...bills.map(({ amount, category, description }) => ({ amount, category, description })))],
+    ["today by mistake", log(...bills.map((item) => ({ ...item, date: "2026-11-03" })))],
+  ])("offers two payments from yesterday on one card, then saves both (%s)", async (_, action) => {
+    const state = setup(() => action);
+    await logged(state);
+    const card = await say(state, BILLS);
+    expect(card.text).toContain("Save these 2 transactions?");
+    expect(card.actionId).toBeTruthy();
+    expect(await rows(state)).toHaveLength(1);
+    const saved = await say(state, "yes", "after-a-card-two");
+    expect(saved.ledgerChanged).toBe(true);
+    expect((await rows(state)).filter((row) => row.transactionDate === "2026-11-02").map((row) => row.amount).sort()).toEqual(["500.00", "500.10"]);
+  });
+
+  it("does the same while the card's own question is still open, and keeps that payment waiting", async () => {
+    const state = setup(() => log(...bills));
+    const source = await state.payment(1, { channel: "shortcut", direction: "out", amount: "12.00" });
+    await state.notice(source, true);
+    expect((await say(state, BILLS)).text).toContain("Save these 2 transactions?");
+    expect((await say(state, "yes", "after-a-card-two")).ledgerChanged).toBe(true);
+    expect(await rows(state)).toHaveLength(2);
+    expect((await state.bank.getMessage(state.owner.profileId, source.id))?.status).toBe("needs_label");
+  });
+
+  it("refuses an amount nobody said, or one said once and logged twice", async () => {
+    for (const action of [log(bills[0], { ...bills[1], amount: "700.00" }), log(bills[0], bills[0])]) {
+      const state = setup(() => action);
+      await logged(state);
+      const reply = await say(state, BILLS);
+      expect(reply.actionId).toBeUndefined();
+      expect(await rows(state)).toHaveLength(1);
+    }
+  });
+
+  it("names the payment it might repeat, and takes the message on its own the second time", async () => {
+    const state = setup(() => log({ amount: "12.00", category: "Food", description: "lunch", date: "2026-11-03" }));
+    await logged(state);
+    const first = await say(state, "I spent 12 on lunch");
+    expect(first.actionId).toBeUndefined();
+    expect(first.text).toContain("GH₵12.00 payment I just logged");
+    const second = await say(state, "I spent 12 on lunch", "after-a-card-two");
+    expect(second.actionId).toBeTruthy();
+    expect(await rows(state)).toHaveLength(1);
+  });
+
+  it("takes \"another\" at its word", async () => {
+    const state = setup(() => log({ amount: "12.00", category: "Food", description: "lunch", date: "2026-11-03" }));
+    await logged(state);
+    expect((await say(state, "I spent another 12 on lunch")).actionId).toBeTruthy();
+  });
+
+  it.each([["Food", "Food"], ["It was for lunch", "Food"], ["lunch with friends", "Food"], ["airtime", "Utilities"], ["netflix", "Subscriptions"]])("files the payment when its question is answered in words (%s)", async (text, category) => {
+    const state = setup();
+    await logged(state);
+    const reply = await say(state, text);
+    expect(reply.text).toBe(`Filed GH₵12.00 under ${category}.`);
+    expect(reply.ledgerChanged).toBe(true);
+    expect(await rows(state)).toMatchObject([{ category, amount: "12.00" }]);
+    expect(state.interpret).not.toHaveBeenCalled();
+  });
+
+  it("files money in, and redraws the card", async () => {
+    const state = setup();
+    const redraw = vi.fn(async () => 1);
+    state.deps.redrawNotices = redraw;
+    const message = await logged(state, "Money in", { direction: "in" });
+    expect((await say(state, "salary")).text).toContain("under Salary");
+    expect(await rows(state)).toMatchObject([{ category: "Salary", type: "income" }]);
+    expect(redraw).toHaveBeenCalledExactlyOnceWith(state.owner.profileId, [message.id]);
+  });
+
+  it("changes a filed payment only when told to", async () => {
+    const state = setup(() => ({ type: "chat", message: "Fictional chat." }));
+    await logged(state, "Transport");
+    await say(state, "lunch");
+    expect(await rows(state)).toMatchObject([{ category: "Transport" }]);
+    await handleProfileTurn(state.owner, { text: "no, it was food", clientId: "after-a-card-two", replyToPayment: { bankMessageId: (await state.bank.listMessages(state.owner.profileId))[0].id, requiresPurpose: false } }, state.deps);
+    expect(await rows(state)).toMatchObject([{ category: "Food" }]);
+  });
+
+  it.each(["how much on food?", "set my food budget to 200", "food or transport", "not food", "I split food with Ama"])("doesn't take something else for an answer (%s)", async (text) => {
+    const state = setup(() => ({ type: "chat", message: "Fictional chat." }));
+    await logged(state);
+    await say(state, text);
+    expect(await rows(state)).toMatchObject([{ category: "Money out" }]);
+  });
+
+  const chat = (): InterpretedAction => ({ type: "chat", message: "Fictional chat." });
+  const lunch = (amount: string, date?: string): Item => ({ amount, category: "Food", description: "lunch", ...(date ? { date } : {}) });
+  const taxi = (amount: string, date?: string): Item => ({ amount, category: "Transport", description: "taxi", ...(date ? { date } : {}) });
+  const TODAY = "2026-11-03", YESTERDAY = "2026-11-02";
+  async function offered(state: ReturnType<typeof setup>, reply: { actionId?: string }) {
+    if (!reply.actionId) return null;
+    return JSON.parse((await state.store.getPendingAction(reply.actionId))!.payloadJson).transactions as { amount: string; category: string; description: string; date: string; notes: string; paymentMethod: string }[];
+  }
+  const asWeb = async (state: ReturnType<typeof setup>) => paymentReplyContext((await state.messages.listRecent(state.owner.profileId, 10)).map(toThreadMessage)) ?? null;
+
+  it.each([
+    "I didn't buy food", "don't file it as food", "what did I spend on food this week", "why is transport so high", "cancel my netflix subscription", "my rent is due tomorrow",
+    "I need to buy fuel", "thanks, off to lunch", "and on transport", "add a category called groceries", "no worries, I'm home", "lunch is ready", "is it food", "save it", "it was $12 for lunch", "it was 50 for lunch",
+  ])("leaves the payment alone and asks the model when the message is not an answer (%s)", async (text) => {
+    for (const category of ["Money out", "Transport"]) {
+      const state = setup(chat);
+      await logged(state, category);
+      expect((await say(state, text)).text).toBe("Fictional chat.");
+      expect(await rows(state)).toMatchObject([{ category, amount: "12.00" }]);
+      expect(state.interpret).toHaveBeenCalledOnce();
+    }
+  });
+
+  it.each(["my salary is late this month", "thanks for the gift idea", "I need a gift for my mum"])("leaves money in alone too (%s)", async (text) => {
+    const state = setup(chat);
+    await logged(state, "Money in", { direction: "in" });
+    await say(state, text);
+    expect(await rows(state)).toMatchObject([{ category: "Money in" }]);
+  });
+
+  it.each(["I already logged this lunch", "I didn't pay for food", "It's a late text, the fuel was last week"])("offers to remove a payment the person disputes, whatever it was for (%s)", async (text) => {
+    const state = setup();
+    await logged(state);
+    expect((await say(state, text)).text).toMatch(/^Remove Fictional Kojo/);
+    expect(await rows(state)).toMatchObject([{ category: "Money out" }]);
+  });
+
+  it.each(["It was 12 for lunch", "it was GHS 12.00 for lunch", "The 12 was for lunch", "that was 12.50 for lunch"])("files the payment when the answer states its own amount (%s)", async (text) => {
+    const state = setup();
+    await logged(state, "Money out", { fee: "0.50" });
+    expect((await say(state, text)).text).toBe("Filed GH₵12.00 under Food.");
+    await say(state, text, "after-a-card-two");
+    expect(await rows(state)).toMatchObject([{ category: "Food", amount: "12.00" }]);
+    expect(state.interpret).not.toHaveBeenCalled();
+  });
+
+  it.each(["web", "iPhone"])("logs a refused message when it is sent again from the %s", async (client) => {
+    const state = setup(() => log(lunch("12.00", TODAY)));
+    await logged(state);
+    const send = async (clientId: string) => handleProfileTurn(state.owner, { text: "I spent 12 on lunch", clientId, ...(client === "web" ? { replyToPayment: await asWeb(state) } : {}) }, state.deps);
+    expect((await send("sent-again-one")).text).toContain("send it again and I'll log it");
+    const card = await send("sent-again-two");
+    expect(await offered(state, card)).toMatchObject([{ amount: "12.00", category: "Food" }]);
+    expect(await rows(state)).toMatchObject([{ category: "Money out" }]);
+  });
+
+  it("still files the card's payment, and no older one, when an answer follows a refusal", async () => {
+    const state = setup((request) => request.text === "I spent 12 on lunch" ? log(lunch("12.00", TODAY))
+      : { type: "label_payments", answers: [{ items: [1], action: "category", category: "Transport", description: "transport" }] });
+    const older = await state.payment(5, { direction: "out", amount: "40.00" });
+    await logged(state);
+    const send = async (text: string, clientId: string) => handleProfileTurn(state.owner, { text, clientId, replyToPayment: await asWeb(state) }, state.deps);
+    await send("I spent 12 on lunch", "refused-then-one");
+    await send("it was transport to a far place", "refused-then-two");
+    expect(await rows(state)).toMatchObject([{ category: "Money out" }]);
+    expect((await send("It was for lunch", "refused-then-three")).text).toBe("Filed GH₵12.00 under Food.");
+    expect((await state.bank.getMessage(state.owner.profileId, older.id))?.status).toBe("needs_label");
+  });
+
+  it("takes an answer typed after a button tap for the tapped payment, not an older one", async () => {
+    const state = setup((request) => ({ type: "label_payments", answers: [{ items: [request.waiting!.current], action: "category", category: "Transport", description: "transport" }] }));
+    const older = await state.payment(1, { direction: "out", amount: "40.00" });
+    const target = await state.payment(2, { direction: "out", amount: "125.00", counterparty: "" });
+    await state.bank.updateMessage(state.owner.profileId, older.id, { askedAt: NOW.toISOString() });
+    await state.notice(target);
+    await handleProfileTurn(state.owner, { choice: `b:${target.id}:s`, clientId: "tapped-then-typed-one" }, state.deps);
+    await say(state, "It was for transport", "tapped-then-typed-two");
+    const status = async (id: string) => (await state.bank.getMessage(state.owner.profileId, id))?.status;
+    expect([await status(older.id), await status(target.id)]).toEqual(["needs_label", "recorded"]);
+  });
+
+  it.each([
+    ["10 on lunch and 2 on water", [lunch("10.00"), { ...lunch("2.00"), description: "water" }]],
+    ["Spent 12 today. 10 on lunch and 2 on taxi", [lunch("10.00"), taxi("2.00")]],
+    ["I spent 12 today, 5 of it on taxi", [taxi("5.00")]],
+    ["12.50 for lunch", [lunch("12.50")]],
+    ["lunch, 12.5 with the fee", [lunch("12.50")]],
+    ["I spent 12 on lunch and also 30 on taxi", [lunch("12.00"), taxi("30.00")]],
+    ["I spent 12 on lunch", [lunch("12.00", "2026-10-20")]],
+    ["I spent 12 on lunch for the trip on Sunday", [lunch("12.00", "2026-11-01")]],
+  ])("doesn't offer the card's own payment as a new one (%s)", async (text, items) => {
+    for (const open of [false, true]) {
+      const state = setup(() => log(...items));
+      if (open) await state.notice(await state.payment(1, { channel: "shortcut", direction: "out", amount: "12.00", fee: "0.50" }), true);
+      else await logged(state, "Money out", { fee: "0.50" });
+      const reply = await say(state, text);
+      expect(reply.actionId).toBeUndefined();
+      expect(reply.text).toContain(open ? "What was that for?" : "Nothing was changed");
+      expect(await rows(state)).toHaveLength(open ? 0 : 1);
+    }
+  });
+
+  it.each([undefined, TODAY])("asks before repeating yesterday's payment when no day is named (model date %s)", async (date) => {
+    const state = setup(() => log(lunch("12.00", date)));
+    await logged(state, "Money out", { occurredAt: "2026-11-02T20:00:00.000Z" });
+    expect((await say(state, "I spent 12 on lunch")).actionId).toBeUndefined();
+  });
+
+  it.each(["Spent 12 on lunch yesterday", "Also, I spent 12 on lunch", "I spent 12 on lunch again"])("offers a payment of the same amount that the person sets apart (%s)", async (text) => {
+    const state = setup(() => log(lunch("12.00")));
+    await logged(state);
+    expect(await offered(state, await say(state, text))).toHaveLength(1);
+  });
+
+  it.each([
+    ["Paid 50 on taxi for the trip on Saturday", [taxi("50.00", TODAY)], [TODAY]],
+    ["Paid 50 for a taxi to mum's birthday on 12 December", [taxi("50.00", "2026-12-12")], [TODAY]],
+    ["Yesterday was rough. Spent 50 on lunch", [lunch("50.00")], [TODAY]],
+    ["Spent 50 on lunch yesterday and 20 on taxi today", [lunch("50.00"), taxi("20.00")], [YESTERDAY, TODAY]],
+    ["Spent 50 on lunch yesterday and 20 on taxi on Sunday", [lunch("50.00"), taxi("20.00")], [YESTERDAY, "2026-11-01"]],
+    ["Spent 50 on lunch yesterday. Also 20 on taxi just now", [lunch("50.00", YESTERDAY), taxi("20.00")], [YESTERDAY, TODAY]],
+    ["Spent 70 yesterday. 50 on lunch and 20 on taxi", [lunch("50.00", YESTERDAY), taxi("20.00", TODAY)], [YESTERDAY, YESTERDAY]],
+    ["Yesterday:\n- 50 on lunch\n- 20 on taxi", [lunch("50.00"), taxi("20.00")], [YESTERDAY, YESTERDAY]],
+    ["I spent 50 on lunch", [lunch("50.00", "2026-09-14")], [TODAY]],
+    ["I spent 50 on lunch last week", [lunch("50.00", "2026-10-27")], ["2026-10-27"]],
+    ["I spent 50 on lunch on the 28th", [lunch("50.00", "2026-10-28")], ["2026-10-28"]],
+  ])("dates each payment on the day said for it (%s)", async (text, items, dates) => {
+    const state = setup(() => log(...items));
+    await logged(state);
+    expect((await offered(state, await say(state, text)))?.map((item) => item.date)).toEqual(dates);
+  });
+
+  it("leaves the stated total off the card, but not a payment that happens to equal the others", async () => {
+    for (const [text, items, amounts] of [
+      [BILLS, [{ amount: "1000.10", category: "Utilities", description: "Bills" }, ...bills], ["500.00", "500.10"]],
+      ["30 on groceries: 10 on lunch, 20 on taxi", [{ ...lunch("30.00"), description: "groceries" }, lunch("10.00"), taxi("20.00")], ["10.00", "20.00"]],
+      ["10 on lunch, 20 on bread and 30 on taxi", [lunch("10.00"), { ...lunch("20.00"), description: "bread" }, taxi("30.00")], ["10.00", "20.00", "30.00"]],
+    ] as [string, Item[], string[]][]) {
+      const state = setup(() => log(...items));
+      await logged(state);
+      expect((await offered(state, await say(state, text)))?.map((item) => item.amount)).toEqual(amounts);
+    }
+  });
+
+  it("puts only what the person said on the card", async () => {
+    const state = setup(() => log({ amount: "50.00", category: "Rent", description: "Electricity for a fictional shop", notes: "paid by a fictional friend", payment_method: "Visa" }));
+    await logged(state);
+    expect(await offered(state, await say(state, "I spent 50 on electricity yesterday"))).toEqual([
+      expect.objectContaining({ amount: "50.00", category: "Utilities", description: "electricity", date: YESTERDAY, notes: "", paymentMethod: "" }),
+    ]);
+  });
+
+  it.each(["I spent $20 on taxi", "I spent 20 dollars on taxi", "I spent 20 USD on taxi"])("reads the currency the person said (%s)", async (text) => {
+    const state = setup(() => log(taxi("20.00")));
+    await logged(state);
+    expect(await offered(state, await say(state, text))).toMatchObject([{ amount: "240.00", currency: "GHS", notes: "Paid USD 20.00" }]);
+  });
+
+  it.each([
+    "Spent 70 yesterday - 50 on lunch and 20 on taxi", "Yesterday: lunch - 50, taxi - 20", "Yesterday: lunch -50, taxi -20", "Yesterday I paid 50 for lunch + 20 for taxi", "+50 lunch, +20 taxi yesterday",
+    "lunch 50 taxi 20 yesterday", "Spent 50 on lunch and 20 on taxi yesterday. Can you log both?", "Can you log 50 on lunch and 20 on taxi yesterday?",
+  ])("offers plainly written payments (%s)", async (text) => {
+    const state = setup(() => log(lunch("50.00"), taxi("20.00")));
+    await logged(state);
+    expect((await offered(state, await say(state, text)))?.map((item) => `${item.amount} ${item.date}`)).toEqual([`50.00 ${YESTERDAY}`, `20.00 ${YESTERDAY}`]);
+  });
+
+  it("doesn't read the start of an item as a month", async () => {
+    const state = setup(() => log({ amount: "40.00", category: "Food", description: "market" }, { amount: "85.00", category: "Subscriptions", description: "decoder" }));
+    await logged(state);
+    expect((await offered(state, await say(state, "Yesterday: market 40, decoder 85")))?.map((item) => item.amount)).toEqual(["40.00", "85.00"]);
+  });
+
+  it.each(["Did I spend 50 on lunch?", "10-50 on lunch", "I'll spend 50 on lunch tomorrow", "50 or so on lunch, I think"])("changes nothing when the payment isn't certain (%s)", async (text) => {
+    const state = setup(() => log(lunch("50.00")));
+    await logged(state);
+    expect((await say(state, text)).actionId).toBeUndefined();
+    expect(await rows(state)).toMatchObject([{ category: "Money out" }]);
+  });
+
+  it.each(["maybe 50 on food", "no idea, ask me in 5 minutes", "not sure, 2 things", "maybe 50 of it was a gift", "100 on food and 25 on taxi"])("doesn't spend a model call on a reply that can't settle the payment (%s)", async (text) => {
+    const state = setup();
+    const source = await state.payment(1, { direction: "out" });
+    await state.notice(source);
+    expect((await say(state, text)).text).toContain("leave this uncategorised");
+    expect(state.interpret).not.toHaveBeenCalled();
+    expect((await state.bank.getMessage(state.owner.profileId, source.id))?.status).toBe("needs_label");
   });
 });

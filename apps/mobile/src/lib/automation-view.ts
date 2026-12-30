@@ -1,4 +1,4 @@
-import type { AutomationStatus } from '../../modules/log-with-alfred/state';
+import type { AutomationStatus, RunResult } from '../../modules/log-with-alfred/state';
 
 import { dayName, money, signed, typedMinor } from './money';
 
@@ -73,7 +73,7 @@ export function whatArrived(setup: Trying, server: ServerSide | null, phone: Aut
   return run?.result === 'sent' && run.at >= setup.since && now - run.at > PAYMENT_WAIT_MS ? { type: 'heard', payment: null } : null;
 }
 
-export const cameEmpty = (setup: Trying, phone: AutomationStatus | null) => phone?.lastRun?.result === 'empty' && phone.lastRun.at >= setup.since;
+export const lastTry = (setup: Trying, phone: AutomationStatus | null): RunResult | null => (phone?.lastRun && phone.lastRun.at >= setup.since ? phone.lastRun.result : null);
 
 export const packSetup = (ownerId: string, setup: Setup) => JSON.stringify({ ownerId, setup });
 
@@ -145,6 +145,8 @@ export function paymentWords(payment: LoggedPayment, timeZone?: string) {
   };
 }
 
+export const exampleText = (currency: string) => `Payment made for ${currency} 45.00 to CHOP BAR. Current Balance: ${currency} 312.40`;
+
 /** The smallest amount worth sending to try it, as people write it. */
 export const oneUnit = (currency: string) => (currency === 'GHS' ? 'GH₵1' : `${currency} 1`);
 
@@ -162,23 +164,23 @@ export function passIn(paste: string | undefined): string | undefined {
 /** The size the places to tap are measured in. */
 export const SCREEN = { width: 721, height: 1568 };
 
-export type Screen = 'automation' | 'contains' | 'action' | 'done';
+export type Screen = 'automation' | 'contains' | 'action' | 'pick' | 'done';
 
-/** One picture of Shortcuts on iOS 27, and the part to look at: x, y, width and height. */
 export type Tap = { screen: Screen; title: string; note: string; spot: readonly [number, number, number, number] };
 
-const FINISH: Tap = { screen: 'done', title: 'Put the blue Message in it', note: 'Tap the faded Message, then Select Variable.', spot: [186, 616, 222, 60] };
+const PICK: Tap = { screen: 'pick', title: 'Pick Message, don’t type it', note: 'Tap the faded Message, then swipe the row left.', spot: [360, 872, 212, 72] };
+const DONE: Tap = { screen: 'done', title: 'Message turns blue', note: 'Not blue? Clear it and pick it from the row.', spot: [186, 616, 222, 60] };
 
-/** Each picture covers a few taps, and shows how it looks once they are done. */
 export const SETUP_TAPS: readonly Tap[] = [
-  { screen: 'automation', title: 'Tap Automation, then Message', note: 'See your shortcuts? Tap + first.', spot: [32, 1276, 657, 117] },
-  { screen: 'contains', title: 'Set Message contains GHS', note: 'Tap the first Sender and pick Message.', spot: [40, 402, 460, 71] },
-  { screen: 'action', title: 'Add Log with Alfred', note: 'Tap Search and type Alfred.', spot: [32, 495, 657, 102] },
-  FINISH,
+  { screen: 'automation', title: 'Tap Automation, then Message', note: 'It’s under Search. See your shortcuts? Tap + first.', spot: [32, 1276, 657, 117] },
+  { screen: 'contains', title: 'Set Message contains GHS', note: 'Tap the first Sender, pick Message, then type GHS.', spot: [40, 402, 460, 71] },
+  { screen: 'action', title: 'Add Log with Alfred', note: 'Tap Search at the bottom and type Alfred.', spot: [32, 495, 657, 102] },
+  PICK,
+  DONE,
 ];
 
 /** For when Log with Alfred runs without its text. */
-export const FIX_TAPS: readonly Tap[] = [{ ...FINISH, note: 'Tap the word after Log, then Select Variable.' }];
+export const FIX_TAPS: readonly Tap[] = [{ ...PICK, note: 'Clear the word after Log, then swipe the row left.' }, DONE];
 
 /** When Shortcuts was closed, iOS sometimes shows the list of shortcuts instead. */
 export const NEW_SHORTCUT = 'shortcuts://create-shortcut';

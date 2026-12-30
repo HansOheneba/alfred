@@ -7,6 +7,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Glass } from '@/components/glass';
 import { usePageSpace } from '@/components/page';
 import { TAB_ICONS } from '@/constants/tab-icons';
+import { Corners } from '@/constants/theme';
 import { useLive } from '@/lib/live';
 import { badgeText } from '@/lib/unread';
 import { usePalette } from '@/lib/use-palette';
@@ -88,13 +89,13 @@ export function NavBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', gap: 10 },
-  alfred: { width: 62, height: 62, borderRadius: 18, padding: 6 },
-  face: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  picture: { width: 48, height: 48 },
-  badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  alfred: { width: 62, height: 62, borderRadius: 31, padding: 6 },
+  face: { flex: 1, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
+  picture: { width: 44, height: 44 },
+  badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, fontWeight: '700' },
-  tabs: { flex: 1, height: 62, flexDirection: 'row', borderRadius: 18, padding: 6 },
-  tab: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flex: 1, height: 62, flexDirection: 'row', borderRadius: 31, padding: 6 },
+  tab: { flex: 1, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 26, height: 26 },
   pressed: { opacity: 0.6 },
 });
