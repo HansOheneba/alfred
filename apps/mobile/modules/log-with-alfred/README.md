@@ -22,16 +22,22 @@ You need a second phone to send them.
 
 1. Install the build, open Alfred, sign in and turn on payment texts.
 2. In Shortcuts, search the actions for "Log with Alfred". It should be there.
-3. Make the automation. On iOS 27, follow the pictures in the
-   app. They are `SETUP_TAPS` in `src/lib/automation-view.ts`, with the ringed
-   parts measured on an iPhone 18 Pro on iOS 27.3. Allow Running When Locked is
-   already on. If a screen looks different, retake its picture in light and dark
-   (804 px wide, in `assets/images/shortcuts`) and measure its place again.
+3. Make the automation. On iOS 27, follow the clips in the app. Their words are
+   `SETUP_TAPS` in `src/lib/automation-view.ts`. Allow Running When Locked is
+   already on. If a screen looks different, retake its clip and its picture, in
+   light and dark, in `assets/images/shortcuts`:
+   - The clips (`*-clip-*.webp`, 720 px wide) are recorded in the simulator on an
+     iPhone 18 Pro on iOS 27.3, with a mark drawn on each tap. Start each one on
+     the screen people land on. Use `img2webp -lossy -q 80` or higher: below that,
+     faint leftovers of the last screen stay behind.
+   - The pictures (804 px wide) are for people with Reduce Motion on. Measure the
+     ringed part again after retaking one.
    Before iOS 27: Automation, +, Message, contains GHS, Run Immediately, New
    Blank Automation, add Log with Alfred.
 4. Before iOS 27, look at the action. Its Message should already say Shortcut
    Input. If it is empty, note that down and set it by hand. On iOS 27.3 it
-   starts empty.
+   starts empty. Pick the message from the row above the keyboard; a typed
+   "Message" counts as no text.
 5. Lock the phone. From the other one, send: `Payment made for GHS 1.00 to CHOP
    BAR Current Balance: GHS 9.00. Reference: test. Transaction ID: 52100000101.`
    Alfred should log it once, without the phone being unlocked or Alfred opening.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  automationFits, automationStatus, cameEmpty, FIX_TAPS, fixCards, nextSetup, oneUnit, packSetup, passIn, paymentWords, SCREEN, SETUP_TAPS, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
+  automationFits, automationStatus, exampleText, FIX_TAPS, fixCards, lastTry, nextSetup, oneUnit, packSetup, passIn, paymentWords, SCREEN, SETUP_TAPS, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
   type LoggedPayment, type ServerSide, type Setup, type SetupEvent,
 } from "../apps/mobile/src/lib/automation-view";
 import { screenSmsText } from "@/lib/bank/sms-filter";
@@ -74,12 +74,18 @@ describe("waiting for the first payment text", () => {
   });
 
   it("offers the fix when the automation sent no text, until the person goes back to Shortcuts", () => {
-    expect(cameEmpty(trying(), ran("empty"))).toBe(true);
+    expect(lastTry(trying(), ran("empty"))).toBe("empty");
     const fixing = nextSetup(trying(), { type: "fix" });
     expect(fixing.step).toBe("fix");
     const again = nextSetup(fixing, { type: "left", at: LEFT + 9_000 }) as Extract<Setup, { step: "try" | "fix" }>;
     expect(again.step).toBe("try");
-    expect(cameEmpty(again, ran("empty"))).toBe(false);
+    expect(lastTry(again, ran("empty"))).toBeNull();
+  });
+
+  it("knows when a text arrived but wasn't a payment", () => {
+    expect(lastTry(trying(), ran("skipped"))).toBe("skipped");
+    expect(lastTry(trying(), ran("skipped", LEFT - 1000))).toBeNull();
+    expect(lastTry(trying(), null)).toBeNull();
   });
 });
 
@@ -133,6 +139,14 @@ it("offers logging only for the currencies the text filter reads", () => {
 });
 
 describe("the words", () => {
+  it("shows an example Alfred would log", () => {
+    expect(screenSmsText(exampleText("GHS")).kind).toBe("payment");
+  });
+
+  it("shows where to pick the message right before the finished shortcut", () => {
+    for (const taps of [SETUP_TAPS, FIX_TAPS]) expect(taps.slice(-2).map(({ screen }) => screen)).toEqual(["pick", "done"]);
+  });
+
   it("never starts a second shortcut after the first was opened", () => {
     const opened = go([begun("steps"), { type: "opened" }]);
     expect(opened).toMatchObject({ step: "steps", opened: true });

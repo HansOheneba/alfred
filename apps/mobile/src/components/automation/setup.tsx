@@ -13,10 +13,10 @@ import { Walkthrough } from '@/components/automation/walkthrough';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
+import { Corners, Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { hasPictures, howToSetUp, linkKey, openShortcuts } from '@/lib/automation';
-import { automationFits, cameEmpty, FIX_TAPS, fixCards, NEW_SHORTCUT, nextSetup, oneUnit, SETUP_TAPS, setupCards, UNFIT, videoLink, whatArrived, YOUR_SHORTCUT, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
+import { automationFits, exampleText, FIX_TAPS, fixCards, lastTry, NEW_SHORTCUT, nextSetup, oneUnit, SETUP_TAPS, setupCards, UNFIT, videoLink, whatArrived, YOUR_SHORTCUT, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 import { failed, succeeded } from '@/lib/write';
 
@@ -210,7 +210,7 @@ function Intro({ currency }: { currency: string }) {
       <View style={[styles.example, { backgroundImage: `linear-gradient(165deg, ${palette.heroTop} 8.5%, ${palette.heroBottom} 70.8%)` }]}>
         <View accessible style={[styles.bubble, { backgroundColor: `${palette.heroInk}29` }]}>
           <Text style={[styles.sender, { color: palette.heroMuted }]}>MoMo</Text>
-          <Text style={[styles.message, { color: palette.heroInk }]}>{`Payment of ${currency} 45.00 to CHOP BAR. Balance ${currency} 312.40`}</Text>
+          <Text style={[styles.message, { color: palette.heroInk }]}>{exampleText(currency)}</Text>
         </View>
         <View style={styles.arrow}>
           <SymbolView name="arrow.down" size={18} weight="semibold" tintColor={palette.heroInk} />
@@ -230,9 +230,15 @@ function Intro({ currency }: { currency: string }) {
   );
 }
 
+function tryWords(ran: ReturnType<typeof lastTry>) {
+  if (ran === 'empty') return { title: 'No text came with it', line: 'The automation ran. One setting needs a change.' };
+  if (ran === 'skipped') return { title: 'That text wasn’t a payment', line: 'It stayed on your phone. Try a real MoMo or bank text.' };
+  return { title: 'Waiting for your payment text', line: 'Keep this screen open, or come back to it after paying.' };
+}
+
 function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { step: 'try' | 'fix' }>; currency: string; send: (event: SetupEvent) => void; onClose: () => void }) {
   const palette = usePalette();
-  const [empty, setEmpty] = useState(false);
+  const [ran, setRan] = useState<ReturnType<typeof lastTry>>(null);
 
   useEffect(() => {
     let live = true;
@@ -243,7 +249,7 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
       const [logging, phone] = await Promise.all([readLogging(), readPhone()]);
       checking = false;
       if (!live) return;
-      setEmpty(cameEmpty(setup, phone));
+      setRan(lastTry(setup, phone));
       const found = whatArrived(setup, logging.ok ? logging.body : null, phone, Date.now());
       if (!found) return;
       live = false;
@@ -264,6 +270,8 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
     };
   }, [setup, send]);
 
+  const words = tryWords(ran);
+
   function later() {
     void linkKey();
     onClose();
@@ -275,7 +283,7 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
       onBack={() => send({ type: 'back' })}
       footer={
         <>
-          {empty ? <Button title="Fix it" onPress={() => send({ type: 'fix' })} /> : <Button title="See the steps again" kind="secondary" onPress={() => send({ type: 'steps_again' })} />}
+          {ran === 'empty' ? <Button title="Fix it" onPress={() => send({ type: 'fix' })} /> : <Button title="See the steps again" kind="secondary" onPress={() => send({ type: 'steps_again' })} />}
           <Button title="I’ll check later" kind="plain" onPress={later} />
         </>
       }>
@@ -287,9 +295,9 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
           </View>
         </View>
         <View accessible style={styles.waitingWords}>
-          <Text style={[styles.waitingTitle, { color: palette.ink }]}>{empty ? 'No text came with it' : 'Waiting for your payment text'}</Text>
+          <Text style={[styles.waitingTitle, { color: palette.ink }]}>{words.title}</Text>
           <Text style={[styles.small, styles.waitingText, { color: palette.muted }]}>
-            {empty ? 'The automation ran. One setting needs a change.' : 'Keep this screen open, or come back to it after paying.'}
+            {words.line}
           </Text>
         </View>
       </View>
@@ -325,8 +333,8 @@ function AllSet({ payment }: { payment: LoggedPayment | null }) {
 }
 
 const styles = StyleSheet.create({
-  example: { borderRadius: 20, borderCurve: 'continuous', padding: Spacing.three, gap: 12, marginTop: Spacing.one },
-  bubble: { borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: Spacing.three, paddingTop: 12, paddingBottom: 14, gap: 2 },
+  example: { borderRadius: Corners.card, borderCurve: 'continuous', padding: Spacing.three, gap: 12, marginTop: Spacing.one },
+  bubble: { borderRadius: Corners.card, borderCurve: 'continuous', borderBottomLeftRadius: Corners.tail, paddingHorizontal: Spacing.three, paddingTop: 12, paddingBottom: 14, gap: 2 },
   sender: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   message: { fontSize: 16, lineHeight: 22 },
   arrow: { height: 22, alignItems: 'center', justifyContent: 'center' },
@@ -335,7 +343,7 @@ const styles = StyleSheet.create({
   promiseWords: { flex: 1, gap: 2 },
   promiseTitle: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 19 },
-  waiting: { minHeight: 300, borderRadius: 20, padding: 20, gap: 20, alignItems: 'center', justifyContent: 'center' },
+  waiting: { minHeight: 300, borderRadius: Corners.card, borderCurve: 'continuous', padding: 20, gap: 20, alignItems: 'center', justifyContent: 'center' },
   outer: { width: 136, height: 136, borderRadius: 68, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   inner: { width: 104, height: 104, borderRadius: 52, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   waitingWords: { gap: Spacing.one, alignItems: 'center' },

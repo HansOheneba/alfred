@@ -16,7 +16,8 @@ enum PaymentTextFilter {
 
   static func screen(_ message: String) -> ScreenedText {
     let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty { return .empty }
+    // Typing the faded word in Shortcuts, instead of picking the message, sends the word itself.
+    if text.isEmpty || text.lowercased() == "message" { return .empty }
     guard
       let credential = regex(PaymentFilterPatterns.credential),
       let payment = regex(PaymentFilterPatterns.payment),
