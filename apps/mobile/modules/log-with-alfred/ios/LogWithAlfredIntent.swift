@@ -2,7 +2,7 @@ import AppIntents
 
 struct LogWithAlfredIntent: AppIntent {
   static let title: LocalizedStringResource = "Log with Alfred"
-  static let description = IntentDescription("Sends a payment text to Alfred. Codes and private messages stay on your iPhone.")
+  static let description = IntentDescription("Sends a payment text to Alfred. Codes and private messages are left out.")
   static let openAppWhenRun = false
   static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
