@@ -298,8 +298,11 @@ async function answerText(
     });
   }
   const milestone = await milestoneCard(deps, ctx, delivery.milestone);
+  const filed = delivery.intent === "bank:label" && ledgerChanged() ? boundPayment?.bankMessageId : undefined;
+  if (filed) await deps.redrawNotices?.(ctx.profile.profileId, [filed])?.catch((error) => logError("bank_notice_redraw", error));
+  const card = filed && clientId && deps.messages ? await deps.messages.listByClientId(ctx.profile.profileId, noticeKey(ctx.profile.profileId, filed)) : [];
   const messages =
-    clientId && deps.messages ? [...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...milestone] : undefined;
+    clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...milestone] : undefined;
   return delivery.kind === "confirm"
     ? { text: delivery.text, actionId: delivery.actionId, context: delivery.context, messages, ...(delivery.buttons ? { choices: chatChoices(delivery.buttons) } : {}) }
     : { text: delivery.text, context: delivery.context, messages, choices: chatChoices(delivery.buttons), ...(delivery.settledActionId ? { settledActionId: delivery.settledActionId } : {}) };
