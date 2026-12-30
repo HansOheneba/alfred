@@ -1,6 +1,6 @@
 /** Takes pictures of the iPhone app with made-up data. How to use it: dev/README.md. */
 import { Buffer } from 'node:buffer';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { SCENARIOS } from './data/clock.mjs';
@@ -9,13 +9,14 @@ import { bundle } from './lib/bundle.mjs';
 import { PHONE } from './lib/phone.mjs';
 import { ensureServer, HERE, stopServer } from './lib/server.mjs';
 
+const AI_PERMISSION = readFileSync(new URL('../src/lib/ai-view.ts', import.meta.url), 'utf8').match(/AI_PERMISSION = '([^']+)'/)[1];
 const SETTLE_MS = 350;
 /** A caret or spinner drawn by the app never stops, so style changes alone hold a picture back only this long. */
 const STYLE_MS = 2500;
 const GIVE_UP_MS = 15_000;
 const AT_ONCE = 4;
 const STEPS = ['tap', 'type', 'scroll', 'wait'];
-const FLAGS = ['bare', 'motion', 'stop', 'signed-out'];
+const FLAGS = ['bare', 'motion', 'stop', 'signed-out', 'ask-ai'];
 
 function options(args) {
   const read = { route: [], scenario: [], scheme: [], steps: [], out: null, height: PHONE.height };
@@ -99,19 +100,21 @@ const SCROLL = (by) => `(() => {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function signIn(scenario) {
+async function signIn(scenario, askAi) {
   const response = await fetch(`${HERE}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: `ama.mensah+${scenario}@example.com`, password: 'made-up' }),
   });
-  const kept = JSON.stringify(await response.json());
+  const session = await response.json();
+  const kept = JSON.stringify(session);
+  const permission = askAi ? '' : ` localStorage.setItem('ai-permission.${session.user.id}', '${AI_PERMISSION}');`;
   const parts = kept.match(/[\s\S]{1,1800}/g);
   // How src/lib/secure-storage.ts keeps a session: numbered parts and a count.
-  return `if (!localStorage.length) { ${JSON.stringify(parts)}.forEach((part, index) => localStorage.setItem('sb-localhost-auth-token.' + index, part)); localStorage.setItem('sb-localhost-auth-token.n', '${parts.length}'); }`;
+  return `if (!localStorage.length) { ${JSON.stringify(parts)}.forEach((part, index) => localStorage.setItem('sb-localhost-auth-token.' + index, part)); localStorage.setItem('sb-localhost-auth-token.n', '${parts.length}');${permission} }`;
 }
 
-async function take(browser, shot, { steps, height, bare, motion, 'signed-out': signedOut }) {
+async function take(browser, shot, { steps, height, bare, motion, 'signed-out': signedOut, 'ask-ai': askAi }) {
   const problems = [];
   const { call, close } = await browser.page((method, params) => {
     if (method === 'Runtime.exceptionThrown') problems.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
@@ -145,7 +148,7 @@ async function take(browser, shot, { steps, height, bare, motion, 'signed-out': 
     await call('Emulation.setDeviceMetricsOverride', { width: PHONE.width, height, deviceScaleFactor: 2, mobile: false });
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: shot.scheme }, { name: 'prefers-reduced-motion', value: motion ? 'no-preference' : 'reduce' }] });
     await Promise.all([call('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Accra' }), call('Emulation.setLocaleOverride', { locale: 'en-GH' })]);
-    const session = signedOut || shot.route.startsWith('/sign-in') ? '' : await signIn(shot.scenario);
+    const session = signedOut || shot.route.startsWith('/sign-in') ? '' : await signIn(shot.scenario, askAi);
     await call('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + session });
     await call('Page.navigate', { url: `${HERE}${shot.route}` });
     await settle();

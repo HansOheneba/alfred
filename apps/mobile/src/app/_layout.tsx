@@ -3,7 +3,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { AiPermissionPage } from '@/components/ai/permission';
 import { SigningIn } from '@/components/auth/signing-in';
+import { useAiPermission } from '@/lib/ai-permission';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useOnboarding } from '@/lib/onboarding';
 import { OverviewProvider } from '@/lib/overview';
@@ -13,7 +15,8 @@ SplashScreen.preventAutoHideAsync();
 function Routes() {
   const { session, loading } = useAuth();
   const onboarding = useOnboarding(session?.user.id ?? null).status;
-  const waiting = loading || onboarding === 'checking';
+  const permission = useAiPermission(session?.user.id ?? null);
+  const waiting = loading || permission === 'checking' || (permission === 'given' && onboarding === 'checking');
 
   useEffect(() => {
     if (!waiting) SplashScreen.hideAsync();
@@ -21,6 +24,7 @@ function Routes() {
 
   if (loading) return null;
   if (waiting) return <SigningIn />;
+  if (session && permission === 'needed') return <AiPermissionPage ownerId={session.user.id} />;
   return (
     <OverviewProvider key={session?.user.id ?? 'signed-out'}>
       <Stack screenOptions={{ headerShown: false }}>

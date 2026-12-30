@@ -9,7 +9,7 @@ import { LEGAL_UPDATED, LEGAL_VERSION } from "@/app/beta/legal";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
-const MIGRATION = "supabase/migrations/20261203120000_terms_acceptance.sql";
+const MIGRATION = "supabase/migrations/20261230220000_privacy_payment_texts.sql";
 
 describe("agreeing to the Terms and Privacy", () => {
   it("says so on Create an account, with both pages a tap away", () => {
@@ -27,8 +27,8 @@ describe("agreeing to the Terms and Privacy", () => {
   });
 
   it("shows the version's day as the pages' Last updated date", () => {
-    expect(LEGAL_VERSION).toBe("2026-12-03");
-    expect(LEGAL_UPDATED).toBe("3 December 2026");
+    expect(LEGAL_VERSION).toBe("2026-12-30");
+    expect(LEGAL_UPDATED).toBe("30 December 2026");
   });
 
   it("records the version and time on every new profile, and nothing on older ones", async () => {
@@ -44,6 +44,7 @@ describe("agreeing to the Terms and Privacy", () => {
       insert into auth.users (id) values ('00000000-0000-0000-0000-000000000001');
       insert into public.profiles (id) values ('00000000-0000-0000-0000-000000000001');
     `);
+    await db.exec("alter table public.profiles add column terms_version text, add column terms_accepted_at timestamptz; create table public.waitlist (email text, account_created_at timestamptz);");
     await db.exec(readFileSync(MIGRATION, "utf8"));
     await db.exec("create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();");
     await db.exec(`insert into auth.users (id, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000002', '{"preferred_name":"Ama"}')`);

@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { PageScroll } from '@/components/money/screen';
 import { AccountPage } from '@/components/settings/account-page';
+import { AiPage } from '@/components/settings/ai-page';
 import { AlertsSheet } from '@/components/settings/alerts-sheet';
 import { AppearanceSheet } from '@/components/settings/appearance-sheet';
 import { CategoriesPage } from '@/components/settings/categories-page';
@@ -24,8 +25,9 @@ import { capitalised, currencyName, flagFor } from '@/lib/currency';
 import { alertsValue, APPEARANCES, checkinsValue, labelOf, START_SCREENS, type SettingsPatch } from '@/lib/settings-view';
 import { useStartScreen } from '@/lib/start-screen';
 import { usePalette } from '@/lib/use-palette';
+import { openWebPage } from '@/lib/web-pages';
 
-type Page = 'account' | 'currency' | 'categories' | 'logging' | 'checkins' | 'alerts' | 'appearance' | 'start' | 'news' | 'help';
+type Page = 'account' | 'currency' | 'categories' | 'logging' | 'checkins' | 'alerts' | 'appearance' | 'start' | 'news' | 'help' | 'ai';
 
 export default function SettingsScreen() {
   const palette = usePalette();
@@ -108,6 +110,12 @@ export default function SettingsScreen() {
         <PlainGroup title="About" inset={62}>
           <PlainRow icon="bolt" tone="utilities" label="What’s new" onPress={show('news')} />
           <PlainRow icon="info.circle" tone="other" label="Help and feedback" onPress={show('help')} />
+          <PlainRow icon="questionmark.circle" tone="transport" label="Support" onPress={() => openWebPage('support')} />
+        </PlainGroup>
+        <PlainGroup title="Privacy" inset={62}>
+          <PlainRow icon="hand.raised" tone="data" label="AI and your data" onPress={show('ai')} />
+          <PlainRow icon="lock" tone="rent" label="Privacy" onPress={() => openWebPage('privacy')} />
+          <PlainRow icon="doc.text" tone="other" label="Terms" onPress={() => openWebPage('terms')} />
         </PlainGroup>
       </View>
       {settings ? (
@@ -128,6 +136,7 @@ export default function SettingsScreen() {
       <AppearanceSheet open={page === 'appearance'} onClose={close} />
       <StartSheet open={page === 'start'} onClose={close} />
       <WhatsNewPage open={page === 'news'} onClose={close} />
+      <AiPage open={page === 'ai'} ownerId={user?.id ?? ''} onClose={close} />
       <FeedbackPage open={page === 'help'} onClose={close} />
       <AccountPage open={page === 'account'} settings={settings} email={email} problem={problem} onName={(preferredName) => void patch({ preferredName })} onChanged={() => void reread()} onClose={close} />
     </PageScroll>
