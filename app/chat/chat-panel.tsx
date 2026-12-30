@@ -49,6 +49,8 @@ import type { Ledger } from "@/lib/web/ledger";
 import { buildChatContext, type ChatContext } from "@/lib/web/chat-context";
 import { onLedgerChange } from "@/app/components/ledger-events";
 
+import { keepPicture } from "@/app/chat/kept-pictures";
+import { SentPicture } from "@/app/chat/sent-picture";
 import { SomethingNewInChat } from "@/app/components/something-new";
 import { SetupGuideCard } from "@/app/chat/setup-guide-card";
 import { SCREENSHOT_LABEL, shownUserText } from "@/lib/ocr/screenshot-body";
@@ -688,10 +690,13 @@ export function ChatPanel({
     sentFiles.current.set(turnId, file);
     const [read, shown] = await Promise.all([shrinkImage(file, 1800, 0.88), shrinkImage(file, 720, 0.8)]);
     const preview = shown.type === "image/jpeg" ? shown : null;
-    if (preview && !sentImages.current.has(turnId)) sentImages.current.set(turnId, URL.createObjectURL(preview));
+    if (preview && !sentImages.current.has(turnId)) {
+      sentImages.current.set(turnId, URL.createObjectURL(preview));
+      void keepPicture(ownerId, turnId, preview);
+    }
     setMessages((current) =>
       mergeThread(current, [
-        { id: turnId, role: "user", text: SCREENSHOT_LABEL, channel: "web", createdAt: new Date().toISOString(), clientId: turnId, status: "sending", ...(preview ? { image: true as const } : {}) },
+        { id: turnId, role: "user", text: SCREENSHOT_LABEL, channel: "web", createdAt: new Date().toISOString(), clientId: turnId, status: "sending", image: true },
       ]),
     );
     stickToBottom.current = true;
@@ -699,7 +704,6 @@ export function ChatPanel({
       const form = new FormData();
       form.set("clientId", turnId);
       form.set("image", read);
-      if (preview) form.set("preview", preview);
       const response = await requestData("/api/chat/image", { method: "POST", body: form });
       const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -855,7 +859,7 @@ export function ChatPanel({
               ) : (
                 <article key={threadKey(message)} className="alfred-production-chat-user" data-sending={message.status === "sending"} data-failed={message.status === "failed" || undefined}>
                   {message.channel === "telegram" ? <TelegramBadge /> : null}
-                  <div className="alfred-production-chat-userRow"><div>{message.image && message.clientId ? <img className="alfred-production-chat-picture" src={sentImages.current.get(message.clientId) ?? `/api/chat/image/${encodeURIComponent(message.clientId)}`} alt="Picture you sent" /> : <p>{shownUserText(message.text)}</p>}</div><span className="alfred-production-chat-userAvatar" aria-label={name || "You"}>{name.trim().charAt(0).toUpperCase() || "Y"}</span></div>
+                  <div className="alfred-production-chat-userRow"><div>{message.image && message.clientId ? <SentPicture ownerId={ownerId} clientId={message.clientId} justSent={sentImages.current.get(message.clientId)} /> : <p>{shownUserText(message.text)}</p>}</div><span className="alfred-production-chat-userAvatar" aria-label={name || "You"}>{name.trim().charAt(0).toUpperCase() || "Y"}</span></div>
                   {canRetry(message, index) ? <button type="button" className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-production-chat-retry" })} onClick={() => { const file = message.clientId ? sentFiles.current.get(message.clientId) : undefined; if (message.image && file) void uploadImage(file, message.clientId ?? undefined); else submitText(message.text, message.clientId ?? undefined); }}>Not sent · <span className="alfred-production-chat-retryPhone">Retry</span><span className="alfred-production-chat-retryWeb">Click to try again</span></button> : <MessageTime at={message.createdAt} />}
                 </article>
               )])}

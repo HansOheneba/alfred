@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { forgetPictures } from "@/app/chat/kept-pictures";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
@@ -360,6 +361,7 @@ function DeleteDataPage({ onBack }: { onBack: () => void }) {
       onBack={onBack}
       onConfirm={async () => {
         const { problem } = await callApi("/api/account/data", "DELETE", "Your data could not be deleted. Nothing was changed, so try again.");
+        if (!problem) await forgetPictures();
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above.
         if (!problem) window.location.assign("/dashboard");
         return problem;

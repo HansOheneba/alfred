@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AlfredRow, ArrivingWords, Bubble, TelegramLabel, Words } from '@/components/chat/bubble';
@@ -13,7 +15,8 @@ import { SaveCardView } from '@/components/chat/save-card';
 import { Corners } from '@/constants/theme';
 import type { Chat } from '@/lib/chat-store';
 import type { MessageView, Row } from '@/lib/message-view';
-import type { ChatMessage } from '@/lib/thread';
+import { isPhoto, PHOTO_TEXT, type ChatMessage } from '@/lib/thread';
+import { keptPhoto } from '@/lib/thread-cache';
 import { usePalette } from '@/lib/use-palette';
 
 type Props = { message: ChatMessage; chat: Chat; /** Nothing can be sent right now: Alfred is busy, or the thread is last visit's copy. */ locked: boolean };
@@ -82,16 +85,44 @@ function WithIt({ message, extras: { receipts, weekly, chart, choices }, chat, l
   );
 }
 
+function MyWords({ text, sending }: { text: string; sending: boolean }) {
+  const palette = usePalette();
+  return (
+    <View accessible accessibilityLabel={`You: ${text}`} style={[styles.bubble, { backgroundColor: palette.accent }, sending && styles.sending]}>
+      <Text selectable style={[styles.text, { color: palette.accentInk }]}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** The photo itself, or the label on a phone that doesn't have it. */
+function Photo({ message: { clientId, photo, status } }: { message: ChatMessage }) {
+  const palette = usePalette();
+  const [ratio, setRatio] = useState(3 / 4);
+  const [missing, setMissing] = useState<string | null>(null);
+  const sending = status === 'sending';
+  const uri = (clientId && keptPhoto(clientId)) || photo;
+  if (!uri || missing === uri) return <MyWords text={PHOTO_TEXT} sending={sending} />;
+  return (
+    <Image
+      source={{ uri }}
+      accessible
+      accessibilityLabel="Photo you sent"
+      contentFit="cover"
+      onLoad={({ source }) => setRatio(source.width / source.height)}
+      onError={() => setMissing(uri)}
+      style={[styles.photo, { width: Math.min(PHOTO.width, PHOTO.height * ratio), aspectRatio: ratio, backgroundColor: palette.surface, borderColor: palette.line }, sending && styles.sending]}
+    />
+  );
+}
+
 function Mine({ message, canRetry, chat, locked }: Props & { canRetry: boolean }) {
   const palette = usePalette();
   return (
     <View style={styles.mine}>
       {message.channel === 'telegram' ? <TelegramLabel /> : null}
-      <View accessible accessibilityLabel={`You: ${message.text}`} style={[styles.bubble, { backgroundColor: palette.accent }, message.status === 'sending' && styles.sending]}>
-        <Text selectable style={[styles.text, { color: palette.accentInk }]}>
-          {message.text}
-        </Text>
-      </View>
+      {isPhoto(message.text) ? <Photo message={message} /> : <MyWords text={message.text} sending={message.status === 'sending'} />}
       {canRetry ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Not sent. Retry" disabled={locked} hitSlop={{ top: 4, bottom: 12, left: 16, right: 16 }} onPress={() => void chat.retry(message)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
           <Text style={[styles.retry, { color: palette.danger }]}>Not sent · Retry</Text>
@@ -101,11 +132,15 @@ function Mine({ message, canRetry, chat, locked }: Props & { canRetry: boolean }
   );
 }
 
+/** The most room a photo takes, as on the web. */
+const PHOTO = { width: 240, height: 320 };
+
 const styles = StyleSheet.create({
   save: { alignItems: 'flex-start', gap: 12 },
   note: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   mine: { alignItems: 'flex-end', gap: 8 },
   bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, borderRadius: Corners.card, borderCurve: 'continuous', borderBottomRightRadius: Corners.tail },
+  photo: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Corners.card, borderCurve: 'continuous', borderBottomRightRadius: Corners.tail },
   sending: { opacity: 0.65 },
   text: { fontSize: 16, lineHeight: 22 },
   retry: { fontSize: 14, lineHeight: 20, fontWeight: '500' },

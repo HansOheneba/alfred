@@ -132,6 +132,8 @@ describe("which view a message gets", () => {
     expect(viewOf(failed, thread({ messages: [failed] }))).toEqual({ kind: "user", canRetry: false });
     const kept = { ...failed, photo: "file:///photo.jpg" };
     expect(viewOf(kept, thread({ messages: [kept] }))).toEqual({ kind: "user", canRetry: true });
+    const read = { ...failed, text: "📷 Screenshot\nTotal GHS 84.50" };
+    expect(viewOf(read, thread({ messages: [read] }))).toEqual({ kind: "user", canRetry: false });
   });
 
   it("offers no answers, retries or suggestions while a turn is on its way", () => {

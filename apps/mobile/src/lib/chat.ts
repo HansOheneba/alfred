@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import { apiFetch } from '@/lib/api';
 import type { History, Turn, TurnBody } from '@/lib/chat-store';
 import type { ChatChoice, ServerMessage } from '@/lib/thread';
-import { deleteQuietly } from '@/lib/thread-cache';
+import { keepPhoto } from '@/lib/thread-cache';
 import { readTurnResponse, TURN_STREAM } from '@/lib/turn-stream';
 import type { Send } from '@/lib/undo';
 
@@ -65,7 +65,7 @@ async function sendPhoto({ photo, clientId }: { photo: string; clientId: string 
   form.append('image', image);
   const response = await apiFetch('/api/chat/image', { method: 'POST', body: form, signal });
   const payload = (await response.json().catch(() => ({}))) as TurnReply;
-  if (response.ok && payload.ok) deleteQuietly(image);
+  if (response.ok && payload.ok) keepPhoto(image, clientId);
   return { ok: response.ok, payload: { ...payload, text: payload.text || "Alfred couldn't read that image." } };
 }
 
