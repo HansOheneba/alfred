@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -23,6 +23,15 @@ enum PaymentFilterPatterns {
   static let maskReplacement = ${raw(mask.replacement)}
 }
 `).toMatchFileSnapshot(join(MODULE, "ios/PaymentFilterPatterns.swift"));
+  });
+});
+
+describe("Log with Alfred's words", () => {
+  // Apple turned away build 14.1 after the upload (error 90626) because the description said "iPhone".
+  it("never name Apple or its products", () => {
+    const words = readFileSync(join(MODULE, "ios/LogWithAlfredIntent.swift"), "utf8").match(/"[^"]*"/g) ?? [];
+    expect(words).toContain('"Log with Alfred"');
+    expect(words.filter((text) => /apple|iphone|ipad|\bios\b|siri/i.test(text))).toEqual([]);
   });
 });
 
