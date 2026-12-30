@@ -15,7 +15,7 @@ const SECTIONS: LegalSection[] = [
         <li><b>Your account.</b> Your email address, and your password if you set one. If you sign in with Google, the name and email on your Google account.</li>
         <li><b>What you tell Alfred when you start.</b> Your name, currency and time zone, roughly what you earn, where you keep your money and what you’re saving for.</li>
         <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, investments, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
-        <li><b>Photos you send in chat.</b> A small copy, so you can see it in the chat. It goes when you clear the chat, delete your data or close your account.</li>
+        <li><b>Photos you send in chat on the web.</b> A small copy, so you can still see it in the chat later. It goes when you clear the chat, delete your data or close your account.</li>
         <li><b>Your payment texts, only if you turn on automated logging.</b> The bank and mobile money texts that record a payment, and what Alfred reads from them. Your iPhone checks each text first and leaves out codes and private messages.</li>
         <li><b>Your reminders and notifications.</b> When you want check-ins, the devices you turn notifications on for, and whether you get news emails. Now and then the team sends news about Alfred, in Chat, by email, or as a notification if you’ve turned those on.</li>
         <li><b>Feedback you send.</b> What you write, up to three screenshots, and which browser you used.</li>
@@ -29,6 +29,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <ul>
         <li>It never asks for your bank login and doesn’t connect to your bank or mobile money accounts. It only knows what you tell it, and the payment texts you choose to share.</li>
+        <li>Photos you send in the iPhone app are read once to pull out the details. The photo itself isn’t saved.</li>
         <li>There are no ads, no tracking cookies and no analytics tools, and your data is never sold.</li>
         <li>Your IP address isn’t stored. To stop people flooding the waitlist, Alfred keeps a short scrambled piece of it that can’t be turned back into the address.</li>
       </ul>
