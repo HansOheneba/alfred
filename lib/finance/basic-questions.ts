@@ -1,5 +1,8 @@
+import { normalizeCategory } from "@/lib/finance/categories";
 import type { RelativePeriod } from "@/lib/finance/dates";
+import { talksOfADay } from "@/lib/finance/said-day";
 import { parseModelOutput, type InterpretedAction } from "@/lib/finance/schemas";
+import type { CategoryRecord } from "@/lib/finance/types";
 
 
 const PERIODS: Record<string, RelativePeriod> = {
@@ -23,9 +26,22 @@ function action(value: unknown): InterpretedAction | null {
   return parsed.success ? parsed.data : null;
 }
 
-export function basicQuestion(text: string): InterpretedAction | null {
+const PAID_FOR = /^(?:so )?(?:how much|what) (?:(?:have|did) i|i(?:'ve| have)?) (?:paid|pay|spent|spend) (?:for|on|at) (.+?)(?: (?:so far|in total|altogether|overall|to date))?$/;
+const BRANDS = /^(?:netflix|spotify|dstv|icloud|uber|yango)$/;
+const NOT_A_NAME = /\b(?:it|that|this|them|these|those|everything|anything|myself|me|average|and|or|vs|than|since|between|from|until|before|after|today|tonight|yesterday|now|day|year|\d{4})\b/;
+
+function paidForName(said: string, categories: readonly CategoryRecord[]): string | null {
+  const name = PAID_FOR.exec(said)?.[1];
+  if (!name || name.split(" ").length > 3 || NOT_A_NAME.test(name) || talksOfADay(name)) return null;
+  return BRANDS.test(name) || !normalizeCategory(name, "expense", categories) ? name : null;
+}
+
+export function basicQuestion(text: string, categories: readonly CategoryRecord[] = []): InterpretedAction | null {
   const said = clean(text);
   if (said.length > 60) return null;
+
+  const name = paidForName(said, categories);
+  if (name) return action({ type: "look_up", queries: [{ tool: "transactions", text: name, type: "expense" }] });
 
   const spend = /^(?:so )?(?:how much (?:did|have) i (?:spend|spent)|how much i(?:'ve| have)? spent|what did i spend|what have i spent|how much have i spent so far)(?: (?:in total|altogether|so far))? (.+)$/.exec(said);
   if (spend) {
