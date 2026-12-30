@@ -1,9 +1,11 @@
 name: Deploy collaborator merges
 
-# Vercel's Hobby plan refuses Git deploys of commits whose author isn't on the
-# Vercel team, and a Deploy Hook is refused the same way. So a commit not
-# authored by Hans is uploaded with the Vercel CLI, using Hans's token, and
-# Vercel builds it. Hans's own commits deploy through the Git integration as usual.
+# Vercel's Git integration builds every merge, and each build is paid for, so
+# this waits for that build and then checks the live site. Vercel has refused
+# commits whose author isn't on its team before (the Hobby plan does, and a
+# Deploy Hook is refused the same way). If its build fails or never reports, the
+# commit is uploaded with the Vercel CLI, using Hans's token, so a merge still
+# goes live. Hans's own commits skip all this.
 on:
   push:
     branches: [main]
@@ -17,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  statuses: read
 
 concurrency:
   group: deploy-main
@@ -33,9 +36,27 @@ jobs:
     # someone else's PR is still theirs. A manual run always deploys.
     if: github.event_name == 'workflow_dispatch' || github.event.head_commit.author.username != 'HansOheneba'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
+      # A manual run goes straight to the CLI deploy.
+      - name: Wait for Vercel's own build
+        id: vercel
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "Vercel") | .state] | first // empty' || true)
+            case "$state" in
+              success) echo "Vercel built ${GITHUB_SHA::7} itself."; echo "built=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              failure | error) break ;;
+            esac
+            sleep 15
+          done
+          echo "::warning::Vercel's own build of ${GITHUB_SHA::7} says '${state:-nothing}', so it's being deployed with the CLI."
+
       - name: Check the Vercel token
+        if: steps.vercel.outputs.built != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -45,15 +66,19 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
+        if: steps.vercel.outputs.built != 'true'
 
       - uses: actions/setup-node@v7
+        if: steps.vercel.outputs.built != 'true'
         with:
           node-version: "24"
 
       - name: Install the Vercel CLI
+        if: steps.vercel.outputs.built != 'true'
         run: npm install --global vercel@68.0.0
 
       - name: Link the project
+        if: steps.vercel.outputs.built != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel link --yes --project "$VERCEL_PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
@@ -63,6 +88,7 @@ jobs:
       # ones and ship a site that errors on every request. The CLI reads the
       # commit author from .git, which would bring back the Hobby author check.
       - name: Deploy
+        if: steps.vercel.outputs.built != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
