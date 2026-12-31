@@ -17,7 +17,7 @@ export type SmsIngestResponse =
   | { ok: true; outcome: "skipped" }
   | { ok: true; outcome: "test"; receipt: SmsTestReceipt }
   | { ok: false; error: "dropped"; reason: DropReason; text: string }
-  | { ok: false; error: "empty" | "bad_request" | "missing_key" | "invalid_key" | "too_large" | "rate_limited" | "failed"; text: string };
+  | { ok: false; error: "empty" | "bad_request" | "missing_key" | "invalid_key" | "too_large" | "rate_limited" | "needs_ai" | "failed"; text: string };
 
 export const MAX_TEXT = 4000;
 const KEYS = new Set(["text", "receivedAt", "test"]);

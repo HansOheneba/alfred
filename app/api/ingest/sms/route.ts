@@ -141,7 +141,12 @@ export async function POST(request: Request): Promise<Response> {
       heardFromAutomation(false);
       return reply({ ok: false, error: "dropped", reason: screened.reason, text: "That isn't a payment text, so Alfred didn't keep it." }, 422);
     }
-    const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt });
+    const result = await ingestBankMessages(settings, profile, screened.text, { channel: "shortcut", receivedAt: input.receivedAt, withoutAI: request.headers.get("x-alfred-ai") === "no" });
+    if (result.needsAI) {
+      logRejected(request, "needs_ai");
+      heardFromAutomation(false);
+      return reply({ ok: false, error: "needs_ai", text: "Alfred needs AI to read that text." }, 422);
+    }
     after(() => deliverBankAutomation(settings, profile, Math.min(startedAt + 55_000, Date.now() + 25_000)));
     heardFromAutomation(true);
     if (result.outcomes.length > 0) after(() => announceWhenQuiet(settings, profile).catch((error) => logError("sms_announce", error)));

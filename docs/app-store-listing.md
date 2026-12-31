@@ -36,7 +36,7 @@ holder steps are done there by the account owner.
 > • No ads, and your data is never sold
 > • Download your data, delete it or close your account in Settings
 >
-> Alfred uses Claude, an AI made by Anthropic, to understand your messages. The app asks before sharing anything with it.
+> Alfred uses AI from Anthropic to understand you and reply. The app asks before sharing anything with it.
 >
 > Alfred helps you keep track of money. It isn't a bank and doesn't give financial advice. It can make mistakes, so check anything important.
 
@@ -65,11 +65,11 @@ publishing. Check again whenever that page changes.
 >
 > Sign in: tap "Already have an account?", choose the password option, and use the details in the Sign-In Information section.
 >
-> AI: messages are processed by Claude (Anthropic). The app asks for permission before anything else opens, and people can stop sharing in Settings > AI and your data.
+> AI: chats, photos, payment texts and money records are shared with Anthropic, our AI provider. To see the app ask first, sign in, open the Alfred tab and send a message. A sheet appears before anything is sent, and nothing is sent until the person taps Agree. They can stop in Settings > AI and your data.
 >
 > Try: type "lunch 45", then "what did I spend this month?".
 >
-> Automated logging is optional. It uses a Shortcuts automation the person sets up. The app can't read messages by itself, and filters out codes and private messages on the phone.
+> Automated logging is optional. It uses a Shortcuts automation the person sets up. The app can't read messages by itself, and filters out codes and private messages on the phone. Payment texts Alfred can't read without AI wait on the phone until the person agrees.
 >
 > Account deletion: Settings > tap the name at the top > Close my account.
 

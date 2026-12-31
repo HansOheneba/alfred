@@ -93,7 +93,7 @@ The web's Today sheet offers "Looks right" (`POST /api/milestones`) when `logged
 | --- | --- | --- | --- |
 | GET `/api/bank/automation` | none | `{ ok, ownerId, logging, lastPayment, banner }` | 401, 403, 410 texts off, 500 |
 | DELETE `/api/bank/automation/banner` | none | `{ ok }`. Hides Home's banner for good | 401, 403, 500 |
-| GET `/api/bank/token` | none | `{ ok, linked, rejected, signals, health }`. `health` is `not_set_up`, `old_key`, `not_linked`, `no_text`, `waiting` or `working`. For watching setup live | 401, 403, 410, 500 |
+| GET `/api/bank/token` | none | `{ ok, linked, rejected, signals, health }`. `health` is `not_set_up`, `old_key`, `not_linked`, `no_text`, `waiting` or `working`. For watching setup live, and for when a payment text failed, which Chat shows | 401, 403, 410, 500 |
 | POST `/api/bank/token` | `{}` or `{ replace: true }` | `{ ok, token, account, paste, link }` | 401, 403, 409 `{ linked: true }`, 410, 500 |
 | POST `/api/bank/automation/unlink` | none | `{ ok, logging }`. Every key stops working | 401, 403, 404 not set up, 410, 500 |
 | DELETE `/api/bank/token` | none | `{ ok }`. Off. Every key stops working | 401, 403, 410, 500 |
@@ -118,7 +118,9 @@ An account has one current key. Making a new one retires the old key, but a reti
 
 | Method and path | Headers | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| POST `/api/ingest/sms` | `Authorization: Bearer <forwarding key>`, not the sign-in token. `x-alfred-account: <account>` | `{ text, receivedAt?, test? }`. `text` is 4,000 characters or fewer, `receivedAt` an ISO time. Other keys are refused | `{ ok, outcome: "logged", found, duplicates, needsLabel }` or `{ ok, outcome: "test", receipt }` | 400 `empty` or `bad_request`, 401 `missing_key` or `invalid_key`, 413 `too_large`, 422 `dropped` (not a payment text), 429 `rate_limited`, 500 `failed`, 410 texts off. The code is in `error` |
+| POST `/api/ingest/sms` | `Authorization: Bearer <forwarding key>`, not the sign-in token. `x-alfred-account: <account>`. `x-alfred-ai: no` until the person lets AI read their texts | `{ text, receivedAt?, test? }`. `text` is 4,000 characters or fewer, `receivedAt` an ISO time. Other keys are refused | `{ ok, outcome: "logged", found, duplicates, needsLabel }` or `{ ok, outcome: "test", receipt }` | 400 `empty` or `bad_request`, 401 `missing_key` or `invalid_key`, 413 `too_large`, 422 `dropped` (not a payment text) or `needs_ai`, 429 `rate_limited`, 500 `failed`, 410 texts off. The code is in `error` |
 | POST `/api/ingest/sms` | As above, plus `x-alfred-link: 1` | empty | `{ ok, outcome: "linked" }`. Also turns on chat's mentions of logged payments | As above |
+
+`needs_ai` only answers a text sent with `x-alfred-ai: no` that Alfred can't read without AI. Nothing was kept or shared, so hold it on the phone and send it again, without the header, once they agree. Every other text is logged as usual. Sent with no header, or any other value, AI may read it.
 
 Do not call this one through `apiFetch`, which would replace the key with the sign-in token. A key the server does not know, sent with `x-alfred-account`, is what makes the status show `old_key`.

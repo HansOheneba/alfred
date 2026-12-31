@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Share } from 'react-native';
 
 import { forgetSetup } from '@/components/automation/progress';
+import { forgetTrouble } from '@/components/automation/trouble';
 import { exportName, type Leaving } from '@/lib/account-view';
 import { apiFetch } from '@/lib/api';
 import { clearKey } from '@/lib/automation';
@@ -20,6 +21,7 @@ async function forgetPerson(): Promise<void> {
   await Promise.allSettled([data.session && leavePush(data.session.user.id), clearKey()]);
   startScreen.forget();
   forgetSetup();
+  if (data.session) forgetTrouble(data.session.user.id);
   forgetThread();
   deleteQuietly(exports());
 }

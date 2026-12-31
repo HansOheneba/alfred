@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  automationFits, automationStatus, exampleText, FIX_TAPS, fixCards, lastTry, nextSetup, oneUnit, packSetup, passIn, paymentWords, SCREEN, SETUP_TAPS, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
+  automationFits, automationStatus, exampleText, FIX_TAPS, fixCards, lastTry, letAiRead, nextSetup, oneUnit, packSetup, passIn, paymentWords, SCREEN, SETUP_TAPS, setupCards, statusWords, unpackSetup, videoLink, whatArrived,
   type LoggedPayment, type ServerSide, type Setup, type SetupEvent,
 } from "../apps/mobile/src/lib/automation-view";
 import { screenSmsText } from "@/lib/bank/sms-filter";
@@ -16,8 +16,8 @@ const older: LoggedPayment = { ...payment, id: "p0", loggedAt: BEFORE };
 const server = (logging: ServerSide["logging"], lastPayment: LoggedPayment | null = null): ServerSide => ({ logging, lastPayment });
 const on = { status: "on", lastText: payment.loggedAt, problem: null } as const;
 const notLinked = { status: "not_linked", lastText: null } as const;
-const phone = { hasKey: true, hasRun: false, lastRun: null, pending: 0 };
-const ran = (result: "sent" | "skipped" | "waiting" | "empty" | "key_rejected", at = LEFT + 1000) => ({ ...phone, hasRun: true, lastRun: { at, result } });
+const phone = { hasKey: true, hasRun: false, lastRun: null, pending: 0, needsAi: 0 };
+const ran = (result: "sent" | "skipped" | "waiting" | "empty" | "needs_ai" | "key_rejected", at = LEFT + 1000) => ({ ...phone, hasRun: true, lastRun: { at, result } });
 
 const go = (events: SetupEvent[], from: Setup = { step: "intro" }) => events.reduce(nextSetup, from);
 const begun = (path: "one_tap" | "steps", before: string | null = BEFORE): SetupEvent => ({ type: "begun", currency: "GHS", path, before });
@@ -87,6 +87,14 @@ describe("waiting for the first payment text", () => {
     expect(lastTry(trying(), ran("skipped", LEFT - 1000))).toBeNull();
     expect(lastTry(trying(), null)).toBeNull();
   });
+
+  it("says when a text came through but needs AI, and goes back to waiting once they agree", () => {
+    const held = { ...ran("needs_ai"), pending: 1, needsAi: 1 };
+    expect(lastTry(trying(), held)).toBe("needs_ai");
+    expect(whatArrived(trying(), server(on, older), held, LEFT + 60_000)).toBeNull();
+    expect(lastTry(trying(), { ...held, needsAi: 0 })).toBe("waiting");
+    expect(whatArrived(trying(), server(on, payment), ran("sent"), soon)).toEqual({ type: "heard", payment });
+  });
 });
 
 describe("the status page", () => {
@@ -113,6 +121,27 @@ describe("the status page", () => {
 
   it("stays on when only an older shortcut on the phone is failing", () => {
     expect(automationStatus(server({ ...on, problem: "old_key" }, payment), ran("sent"), intro, "GHS")).toEqual({ kind: "on", payment });
+  });
+
+  it("shows texts waiting for AI as their own state, not a fault", () => {
+    const held = (texts: number) => ({ ...ran("needs_ai"), pending: texts, needsAi: texts });
+    const one = automationStatus(server(on, payment), held(1), intro, "GHS");
+    expect(one).toEqual({ kind: "needs_ai", texts: 1 });
+    expect(statusWords(one, new Date())).toEqual({ picture: "on", title: "1 text is waiting", line: "Alfred needs AI to read it" });
+    expect(letAiRead(1)).toBe("Let AI read it");
+    const three = automationStatus(server(on, payment), held(3), intro, "GHS");
+    expect(statusWords(three, new Date())).toEqual({ picture: "on", title: "3 texts are waiting", line: "Alfred needs AI to read them" });
+    expect(letAiRead(3)).toBe("Let AI read them");
+    expect(automationStatus(server(on, payment), held(0), intro, "GHS")).toEqual({ kind: "on", payment });
+    // A text the server turned back still shows the phone's key works.
+    expect(automationStatus(server({ ...on, problem: "old_key" }, payment), held(1), intro, "GHS")).toEqual({ kind: "needs_ai", texts: 1 });
+  });
+
+  it("puts a real fault, or logging that's off, ahead of texts waiting for AI", () => {
+    const waiting = { pending: 2, needsAi: 2 };
+    expect(automationStatus(server(on), { ...ran("key_rejected"), ...waiting }, intro, "GHS")).toEqual({ kind: "problem", fix: "reconnect" });
+    expect(automationStatus(server(on), { ...ran("empty"), ...waiting }, intro, "GHS")).toEqual({ kind: "problem", fix: "shortcuts" });
+    expect(automationStatus(server({ status: "not_set_up" }), { ...ran("needs_ai"), ...waiting }, intro, "GHS")).toEqual({ kind: "off" });
   });
 
   it("says it isn't ready for other currencies, and still lets someone turn it off", () => {

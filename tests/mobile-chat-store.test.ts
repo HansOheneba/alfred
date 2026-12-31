@@ -21,6 +21,7 @@ function setup(copy: ChatMessage[] = []) {
   const reads: ReturnType<typeof pending<History>>[] = [];
   const turns: (ReturnType<typeof pending<Turn>> & { body: TurnBody; onStep: (step: string) => void })[] = [];
   const io = {
+    allowed: vi.fn<ChatIO["allowed"]>(() => true),
     history: vi.fn(() => { const read = pending<History>(); reads.push(read); return read.promise; }),
     turn: vi.fn((body: TurnBody, onStep: (step: string) => void) => { const turn = { ...pending<Turn>(), body, onStep }; turns.push(turn); return turn.promise; }),
     send: vi.fn<ChatIO["send"]>(async () => ({ ok: true, status: 200 })),
@@ -71,6 +72,72 @@ describe("opening the conversation", () => {
     await settle();
     expect(texts()).toEqual(["From last time"]);
     expect(chat.getState()).toMatchObject({ fresh: false, readError: "Your conversation couldn't load." });
+  });
+});
+
+describe("someone who hasn't let AI have their data", () => {
+  async function asked() {
+    const it = await open([message({ id: "q", text: "Save it?", actionId: "a1" })]);
+    const question = pending<boolean>();
+    it.io.allowed.mockReturnValue(question.promise);
+    const answer = async (yes: boolean) => { question.resolve(yes); await it.settle(); };
+    return { ...it, answer };
+  }
+  type Asked = Awaited<ReturnType<typeof asked>>;
+  const ways: [string, (chat: Asked["chat"]) => Promise<void>][] = [
+    ["a message", (chat) => chat.say("lunch 45")],
+    ["a photo", (chat) => chat.sendPhoto("file:///receipt.jpg")],
+    ["Save", (chat) => chat.decide("confirm", "a1")],
+    ["an answer button", (chat) => chat.choose("d:1", "Food")],
+    ["Retry", (chat) => chat.retry({ ...message({ id: "u", role: "user", text: "okada 7", clientId: "c1" }), status: "failed" })],
+  ];
+
+  it.each(ways)("sends nothing for %s before a yes, and nothing changes after Not now", async (_what, send) => {
+    const { chat, io, answer } = await asked();
+    const before = chat.getState();
+    let done = false;
+    void send(chat).then(() => { done = true; });
+    expect(chat.getState()).toBe(before);
+    await answer(false);
+    expect(done).toBe(true);
+    expect(chat.getState()).toBe(before);
+    expect(io.turn).not.toHaveBeenCalled();
+    expect(io.feel).not.toHaveBeenCalled();
+  });
+
+  it.each(ways)("sends %s, once, after Agree", async (_what, send) => {
+    const { chat, io, answer } = await asked();
+    void send(chat);
+    void send(chat);
+    expect(io.turn).not.toHaveBeenCalled();
+    await answer(true);
+    expect(io.turn).toHaveBeenCalledOnce();
+    expect(chat.getState().busy).toBe(true);
+  });
+
+  it("tells the box to let go of the words only once they're sent", async () => {
+    const sent = vi.fn();
+    const no = await asked();
+    void no.chat.say("lunch 45", sent);
+    await no.answer(false);
+    expect(sent).not.toHaveBeenCalled();
+    const yes = await asked();
+    void yes.chat.say("lunch 45", sent);
+    expect(sent).not.toHaveBeenCalled();
+    await yes.answer(true);
+    expect(sent).toHaveBeenCalledOnce();
+    const agreed = await open();
+    void agreed.chat.say("lunch 45", sent);
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing if the conversation closed while they were deciding", async () => {
+    const { chat, io, answer } = await asked();
+    const stop = chat.start();
+    void chat.say("lunch 45");
+    stop();
+    await answer(true);
+    expect(io.turn).not.toHaveBeenCalled();
   });
 });
 

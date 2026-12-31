@@ -63,6 +63,26 @@ describe("bank parsing finishes before transactional disposition", () => {
     expect(deps.readUnknown).toHaveBeenCalledOnce();
   });
 
+  it("holds a text only the model could read when AI isn't allowed, without guessing at it", async () => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    const unfamiliar = "You have received GHS 20.00 from ABENA SAMPLE. Your new balance: GHS 80.00";
+    expect(parseBankText(unfamiliar, { now, timeZone: owner.timezone, loose: true })).toHaveLength(1);
+    expect(await prepareBankText(deps, owner, unfamiliar, { channel: "shortcut", withoutAI: true })).toEqual({ parsed: [], readBy: "rules", needsAI: true });
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it("holds nothing else when AI isn't allowed: known formats are read, and texts the model never sees are let go", async () => {
+    const { deps } = dependencies();
+    deps.readUnknown = vi.fn();
+    const options = { channel: "shortcut" as const, withoutAI: true };
+    expect(await prepareBankText(deps, owner, text, options)).toMatchObject({ parsed: [{ amount: "2.00" }], readBy: "rules" });
+    for (const other of [text, "Hubtel: Your Hubtel wallet balance is GHS 6,719.65. Thank you for using Hubtel.", "Your statement is ready."]) {
+      expect((await prepareBankText(deps, owner, other, options)).needsAI).toBeUndefined();
+    }
+    expect(deps.readUnknown).not.toHaveBeenCalled();
+  });
+
   it.each([
     "Payment from: Hubtel LTD User Experience\nAmount: GHS 8,799.00\nDescription: End of Month Salary Payroll\nGo to https://payslip.example.test and withdraw",
     "Payment from: Hubtel LTD User Experience\nAmount: GHS 600.00\nDescription: Weekly Allowance\nGo to https://payslip.example.test and withdraw",

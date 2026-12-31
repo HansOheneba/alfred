@@ -110,11 +110,10 @@ export default function SettingsScreen() {
         <PlainGroup title="About" inset={62}>
           <PlainRow icon="bolt" tone="utilities" label="What’s new" onPress={show('news')} />
           <PlainRow icon="info.circle" tone="other" label="Help and feedback" onPress={show('help')} />
-          <PlainRow icon="questionmark.circle" tone="transport" label="Support" onPress={() => openWebPage('support')} />
         </PlainGroup>
         <PlainGroup title="Privacy" inset={62}>
           <PlainRow icon="hand.raised" tone="data" label="AI and your data" onPress={show('ai')} />
-          <PlainRow icon="lock" tone="rent" label="Privacy" onPress={() => openWebPage('privacy')} />
+          <PlainRow icon="lock" tone="rent" label="Privacy policy" onPress={() => openWebPage('privacy')} />
           <PlainRow icon="doc.text" tone="other" label="Terms" onPress={() => openWebPage('terms')} />
         </PlainGroup>
       </View>
@@ -136,7 +135,7 @@ export default function SettingsScreen() {
       <AppearanceSheet open={page === 'appearance'} onClose={close} />
       <StartSheet open={page === 'start'} onClose={close} />
       <WhatsNewPage open={page === 'news'} onClose={close} />
-      <AiPage open={page === 'ai'} ownerId={user?.id ?? ''} onClose={close} />
+      <AiPage open={page === 'ai'} onClose={close} />
       <FeedbackPage open={page === 'help'} onClose={close} />
       <AccountPage open={page === 'account'} settings={settings} email={email} problem={problem} onName={(preferredName) => void patch({ preferredName })} onChanged={() => void reread()} onClose={close} />
     </PageScroll>

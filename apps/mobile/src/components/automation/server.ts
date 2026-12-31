@@ -1,9 +1,9 @@
+import { aiAllowed } from '@/lib/ai-permission';
 import { apiFetch } from '@/lib/api';
 import { automationStatus, clearKey, saveKey } from '@/lib/automation';
-import { passIn, type ServerSide } from '@/lib/automation-view';
+import { passIn, type Read } from '@/lib/automation-view';
+import type { Answer } from '@/lib/logging-trouble';
 import { write, type WriteResult } from '@/lib/write';
-
-type Read<T> = { ok: true; body: T } | { ok: false; missing: boolean; text: string };
 
 async function read<T extends object>(path: string, fallback: string): Promise<Read<T>> {
   try {
@@ -17,10 +17,14 @@ async function read<T extends object>(path: string, fallback: string): Promise<R
   }
 }
 
-export const readLogging = () => read<ServerSide>('/api/bank/automation', 'Automated logging could not be loaded.');
+export const readLogging = () => read<Answer>('/api/bank/automation', 'Automated logging could not be loaded.');
 export const readCurrency = async (): Promise<string | null> => {
   const settings = await read<{ settings: { currency: string } }>('/api/settings', '');
   return settings.ok ? settings.body.settings.currency : null;
+};
+export const readFailedAt = async (): Promise<{ empty: string | null; rejected: string | null }> => {
+  const key = await read<{ signals: { lastEmptyAt: string | null; lastRejectedAt: string | null } }>('/api/bank/token', '');
+  return key.ok ? { empty: key.body.signals.lastEmptyAt, rejected: key.body.signals.lastRejectedAt } : { empty: null, rejected: null };
 };
 export const readPhone = () => automationStatus().catch(() => null);
 
@@ -31,7 +35,7 @@ export async function connect(): Promise<WriteResult<object>> {
   const made = await write<{ token: string; account: string; paste?: string }>('/api/bank/token', 'POST', { replace: true }, NOT_CONNECTED);
   if (!made.ok) return made;
   try {
-    await saveKey({ key: made.body.token, account: made.body.account, pass: passIn(made.body.paste) });
+    await saveKey({ key: made.body.token, account: made.body.account, pass: passIn(made.body.paste), ai: aiAllowed() });
     return { ok: true, body: {} };
   } catch {
     return { ok: false, text: NOT_CONNECTED };

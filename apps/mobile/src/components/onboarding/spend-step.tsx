@@ -11,7 +11,7 @@ import type { FirstSpend } from '@/lib/onboarding';
 import { firstSpend } from '@/lib/onboarding-view';
 import { usePalette } from '@/lib/use-palette';
 
-type Props = { currency: string; spend: FirstSpend; onSend: (said: { text: string } | { photo: string }) => void; onAgain: () => void };
+type Props = { currency: string; spend: FirstSpend; onSend: (said: { text: string } | { photo: string }, sent?: () => void) => void; onAgain: () => void };
 
 export function SpendStep({ currency, spend, onSend, onAgain }: Props) {
   const palette = usePalette();
@@ -58,9 +58,9 @@ export function SpendStep({ currency, spend, onSend, onAgain }: Props) {
       <Composer
         draft={draft}
         locked={sending}
-        onSend={(text) => {
+        onSend={(text, sent) => {
           Keyboard.dismiss();
-          onSend({ text });
+          onSend({ text }, sent);
         }}
         onPhoto={(photo) => onSend({ photo })}
       />

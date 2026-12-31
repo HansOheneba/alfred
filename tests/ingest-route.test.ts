@@ -98,7 +98,7 @@ describe("SMS ingest", () => {
     const response = await send(JSON.stringify({ text: PAYMENT, receivedAt: at }), { "content-type": "application/json" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, outcome: "logged", found: 1, duplicates: 0, needsLabel: 0 });
-    expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), PAYMENT, { channel: "shortcut", receivedAt: new Date(at) });
+    expect(mocks.ingestBankMessages).toHaveBeenCalledWith(expect.anything(), expect.anything(), PAYMENT, { channel: "shortcut", receivedAt: new Date(at), withoutAI: false });
   });
 
   it("ignores a received time in the future", async () => {

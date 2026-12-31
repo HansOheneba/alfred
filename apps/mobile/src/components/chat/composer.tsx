@@ -39,16 +39,15 @@ export function useDraft() {
   };
 }
 
-type Props = { draft: ReturnType<typeof useDraft>; locked: boolean; onSend: (text: string) => void; onPhoto: (uri: string) => void };
+/** `onSend` calls `sent` once the words are on their way. Until then they stay in the box. */
+type Props = { draft: ReturnType<typeof useDraft>; locked: boolean; onSend: (text: string, sent: () => void) => void; onPhoto: (uri: string) => void };
 
 export function Composer({ draft, locked, onSend, onPhoto }: Props) {
   const palette = usePalette();
   const { text, start, box } = draft;
   const ready = !locked && text.trim().length > 0;
   const send = () => {
-    if (!ready) return;
-    draft.clear();
-    onSend(text.trim());
+    if (ready) onSend(text.trim(), draft.clear);
   };
   return (
     <Glass style={styles.box}>

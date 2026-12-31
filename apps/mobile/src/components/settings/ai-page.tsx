@@ -1,34 +1,41 @@
-import { useRef } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
 
-import { WhatClaudeGets } from '@/components/ai/what-claude-gets';
+import { AiChoices, AiNote, AiSheet, AskChoices } from '@/components/ai/permission-sheet';
 import { Button } from '@/components/button';
-import { Sheet } from '@/components/money/sheet';
-import { stopAiPermission } from '@/lib/ai-permission';
-import { AI_TEXT } from '@/lib/ai-view';
-import { usePalette } from '@/lib/use-palette';
+import { Problem } from '@/components/money/form';
+import { giveAiPermission, stopAiPermission, useAiState } from '@/lib/ai-permission';
+import { useEdit } from '@/lib/write';
 
-export function AiPage({ open, ownerId, onClose }: { open: boolean; ownerId: string; onClose: () => void }) {
-  const palette = usePalette();
-  const stopping = useRef(false);
-  const text = [styles.text, { color: palette.muted }];
-  const stop = () => {
-    stopping.current = true;
-    onClose();
-  };
-  /** The page behind goes away once sharing stops, so this one has to be gone first. */
-  const dismissed = () => {
-    if (!stopping.current) return;
-    stopping.current = false;
-    void stopAiPermission(ownerId);
-  };
+export function AiPage({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Sheet open={open} title="AI and your data" onClose={onClose} onDismissed={dismissed} footer={<Button title="Stop sharing with Claude" kind="remove" onPress={stop} />}>
-      <Text style={text}>{AI_TEXT}</Text>
-      <WhatClaudeGets />
-      <Text style={text}>You agreed to this on this phone. If you stop, automated logging turns off here, and Alfred asks again before you can carry on.</Text>
-    </Sheet>
+    <AiSheet open={open} onClose={onClose}>
+      <Choices onClose={onClose} />
+    </AiSheet>
   );
 }
 
-const styles = StyleSheet.create({ text: { fontSize: 16, lineHeight: 22 } });
+function Choices({ onClose }: { onClose: () => void }) {
+  const { permission } = useAiState();
+  // As it was when this opened, so it doesn't change while it closes.
+  const [given] = useState(permission === 'given');
+  const { edit, run } = useEdit();
+  const agree = () => {
+    void giveAiPermission();
+    onClose();
+  };
+  const stop = async () => {
+    const stopped = await run(async () => ((await stopAiPermission()) ? { ok: true, body: {} } : { ok: false, text: 'That didn’t save, so Alfred is still sharing. Try again.' }));
+    if (stopped) onClose();
+  };
+  if (!given) return <AskChoices onAgree={agree} onClose={onClose} />;
+  return (
+    <>
+      {edit.status === 'failed' ? <Problem text={edit.text} /> : null}
+      <AiChoices>
+        <Button title="Keep sharing" onPress={onClose} />
+        <Button title="Stop sharing" kind="remove" busy={edit.status === 'saving'} onPress={() => void stop()} />
+      </AiChoices>
+      <AiNote text="If you stop, Alfred can’t reply." />
+    </>
+  );
+}

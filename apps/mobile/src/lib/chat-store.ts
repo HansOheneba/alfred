@@ -16,6 +16,8 @@ export type TurnBody =
 export type Turn = { ok: true; messages: ServerMessage[]; choices: ChatChoice[][]; settledActionId?: string; ledgerChanged: boolean } | { ok: false; text: string };
 
 export type ChatIO = {
+  /** True when this person lets the AI have their data. Otherwise asks them, before anything is sent. */
+  allowed: () => true | Promise<boolean>;
   history: () => Promise<History>;
   turn: (body: TurnBody, onStep: (step: string) => void) => Promise<Turn>;
   send: Send;
@@ -152,8 +154,14 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     }, DEBOUNCE_MS);
   }
 
-  async function run(body: TurnBody, said?: string) {
-    if (state.busy || !state.fresh || stopped) return;
+  const canSend = () => !state.busy && state.fresh && !stopped;
+
+  /** `onSend` runs once it's really going, so words that weren't sent stay where they are. */
+  async function run(body: TurnBody, said?: string, onSend?: () => void) {
+    if (!canSend()) return;
+    const allowed = io.allowed();
+    if (allowed !== true && (!(await allowed) || !canSend())) return;
+    onSend?.();
     readAfterTurn = reading !== null;
     version += 1;
     reading = null;
@@ -223,7 +231,7 @@ export function createChat(io: ChatIO, copy: ChatMessage[]) {
     refresh,
     refreshIfOlderThan: (ms: number) => (Date.now() - readAt > ms ? refresh() : undefined),
     inserted,
-    say: (text: string) => run({ text, clientId: newClientId() }, text),
+    say: (text: string, onSend?: () => void) => run({ text, clientId: newClientId() }, text, onSend),
     sendPhoto: (photo: string) => run({ photo, clientId: newClientId() }, PHOTO_TEXT),
     decide: (decision: 'confirm' | 'cancel', actionId: string) => run({ decision, actionId, clientId: `${decision}-${actionId}` }),
     choose: (choice: string, label: string) => run({ choice, clientId: newClientId() }, label),

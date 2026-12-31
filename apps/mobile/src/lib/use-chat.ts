@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { motionReduced } from '@/lib/accessibility';
+import { askForAi } from '@/lib/ai-permission';
 import { useAuth } from '@/lib/auth';
 import { loadHistory, send, sendTurn } from '@/lib/chat';
 import { createChat, type Chat, type ChatState } from '@/lib/chat-store';
@@ -13,7 +14,7 @@ import { keepThreadCopy, openThreadCopy } from '@/lib/thread-cache';
 import { failed, succeeded } from '@/lib/write';
 
 /** Returning to the tab reads again only after this long; the live connection covers the rest. */
-const STALE_MS = 30_000;
+export const STALE_MS = 30_000;
 
 const tap = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 /** The tap for a category goes with the card's own motion, so Reduce Motion turns off both. */
@@ -27,6 +28,7 @@ export function useChat(atBottom: boolean): { chat: Chat; state: ChatState } {
   const [chat] = useState(() =>
     createChat(
       {
+        allowed: askForAi,
         history: loadHistory,
         turn: sendTurn,
         send,

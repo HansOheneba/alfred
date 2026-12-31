@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { automationState, setupRoute, type AutomationStatus } from "../apps/mobile/modules/log-with-alfred/state";
 
-const status = (over: Partial<AutomationStatus>): AutomationStatus => ({ hasKey: true, hasRun: true, lastRun: { at: 1, result: "sent" }, pending: 0, ...over });
+const status = (over: Partial<AutomationStatus>): AutomationStatus => ({ hasKey: true, hasRun: true, lastRun: { at: 1, result: "sent" }, pending: 0, needsAi: 0, ...over });
 const link = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef";
 
 describe("payment texts on the phone", () => {
@@ -15,6 +15,7 @@ describe("payment texts on the phone", () => {
     expect(automationState(status({ lastRun: { at: 1, result: "waiting" }, pending: 2 }))).toEqual({ state: "on", lastRun: { at: 1, result: "waiting" }, pending: 2 });
     expect(automationState(status({ lastRun: null })).state).toBe("on");
     expect(automationState(status({ lastRun: { at: 1, result: "skipped" } })).state).toBe("on");
+    expect(automationState(status({ lastRun: { at: 1, result: "needs_ai" }, pending: 1, needsAi: 1 })).state).toBe("on");
   });
 
   it("says which problem it has", () => {

@@ -68,8 +68,8 @@ beforeEach(async () => {
   await db.query("insert into ingest_tokens(owner_id, token_hash) values($1, $2)", [OWNER, token.hash]);
 });
 
-function forward(body: Record<string, unknown>): Promise<Response> {
-  return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
+function forward(body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Response> {
+  return POST(new Request("https://alfred.test/api/ingest/sms", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...headers }, body: JSON.stringify(body) }));
 }
 
 function phoneSends(text: string): string | null {
@@ -139,6 +139,41 @@ describe("test mode", () => {
   it("keeps the latest twenty receipts", async () => {
     for (let index = 0; index < 22; index += 1) await forward({ text: SMS_FILTER_TEXTS[index % 5].text, test: true });
     expect(await count("sms_test_receipts")).toBe(20);
+  });
+});
+
+describe("a phone where AI may not read texts", () => {
+  const unfamiliar = "Credit Alert! Acct: ****5678 Amt: GHS 300.00 Desc: SALARY Bal: GHS 1,300.00";
+  const withoutAI = { "x-alfred-ai": "no" };
+
+  it("gets back a text only AI could read: nothing asks the model, and nothing is kept or put in the log", async () => {
+    const before = await ledgerCounts();
+    const response = await forward({ text: unfamiliar }, withoutAI);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ ok: false, error: "needs_ai", text: expect.any(String) });
+    for (const [run] of hooks.after.mock.calls) await (run as () => Promise<unknown>)();
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await ledgerCounts()).toEqual(before);
+    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toMatch(/SALARY|300\.00/);
+  });
+
+  it("still counts as the automation working, so Settings doesn't call it broken", async () => {
+    await forward({ text: unfamiliar }, withoutAI);
+    for (const [run] of hooks.after.mock.calls) await (run as () => Promise<unknown>)();
+    const [heard] = (await db.query<{ last_text_at: Date | null; last_empty_at: Date | null; last_text_kept: boolean }>("select last_text_at, last_empty_at, last_text_kept from ingest_tokens where owner_id = $1", [OWNER])).rows;
+    expect(heard).toEqual({ last_text_at: expect.any(Date), last_empty_at: null, last_text_kept: false });
+  });
+
+  it("still logs what Alfred's own rules can read", async () => {
+    expect(await (await forward({ text: SMS_FILTER_TEXTS[0].text }, withoutAI)).json()).toMatchObject({ ok: true, outcome: "logged", found: 1 });
+    expect(hooks.readUnknown).not.toHaveBeenCalled();
+  });
+
+  it.each([["the shortcut and older apps, which say nothing", {}], ["anything but a plain no", { "x-alfred-ai": "yes" }]])("reads the same text with AI for %s", async (_who, headers) => {
+    hooks.readUnknown.mockResolvedValue([]);
+    expect((await forward({ text: unfamiliar }, headers)).status).toBe(200);
+    expect(hooks.readUnknown).toHaveBeenCalledOnce();
   });
 });
 

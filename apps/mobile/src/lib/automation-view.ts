@@ -5,6 +5,7 @@ import { dayName, money, signed, typedMinor } from './money';
 export type LoggedPayment = { id: string; description: string; category: string; type: 'income' | 'expense'; amount: string; currency: string; loggedAt: string; paymentMethod?: string | null };
 export type Logging = { status: 'not_set_up' } | { status: 'on' | 'not_linked'; lastText: string | null; problem?: 'old_key' | 'no_text' | null };
 export type ServerSide = { logging: Logging; lastPayment: LoggedPayment | null };
+export type Read<T> = { ok: true; body: T } | { ok: false; missing: boolean; text: string };
 
 /** The currencies whose payment texts the filter in lib/bank/sms-filter.ts can read. */
 const READABLE = new Set(['GHS']);
@@ -73,7 +74,12 @@ export function whatArrived(setup: Trying, server: ServerSide | null, phone: Aut
   return run?.result === 'sent' && run.at >= setup.since && now - run.at > PAYMENT_WAIT_MS ? { type: 'heard', payment: null } : null;
 }
 
-export const lastTry = (setup: Trying, phone: AutomationStatus | null): RunResult | null => (phone?.lastRun && phone.lastRun.at >= setup.since ? phone.lastRun.result : null);
+export function lastTry(setup: Trying, phone: AutomationStatus | null): RunResult | null {
+  const run = phone?.lastRun;
+  if (!run || run.at < setup.since) return null;
+  // After a yes it's on its way again.
+  return run.result === 'needs_ai' && !phone.needsAi ? 'waiting' : run.result;
+}
 
 export const packSetup = (ownerId: string, setup: Setup) => JSON.stringify({ ownerId, setup });
 
@@ -87,6 +93,7 @@ export type Status =
   | { kind: 'off' }
   | { kind: 'waiting' }
   | { kind: 'on'; payment: LoggedPayment | null }
+  | { kind: 'needs_ai'; texts: number }
   | { kind: 'problem'; fix: 'shortcuts' | 'reconnect' | 'again' };
 
 export function automationStatus({ logging, lastPayment }: ServerSide, phone: AutomationStatus | null, setup: Setup, currency: string): Status {
@@ -95,14 +102,17 @@ export function automationStatus({ logging, lastPayment }: ServerSide, phone: Au
   const last = phone?.lastRun?.result;
   if (phone?.hasRun && (!phone.hasKey || last === 'key_rejected')) return { kind: 'problem', fix: 'reconnect' };
   if (last === 'empty') return { kind: 'problem', fix: 'shortcuts' };
-  const phoneWorks = last === 'sent' || last === 'skipped';
+  const phoneWorks = last === 'sent' || last === 'skipped' || last === 'needs_ai';
   if (logging.problem === 'no_text' && !phoneWorks) return { kind: 'problem', fix: 'shortcuts' };
   if (logging.problem === 'old_key' && !phoneWorks) return { kind: 'problem', fix: phone?.hasRun ? 'reconnect' : 'again' };
-  if (logging.status === 'on') return { kind: 'on', payment: lastPayment };
+  if (logging.status === 'on') return phone?.needsAi ? { kind: 'needs_ai', texts: phone.needsAi } : { kind: 'on', payment: lastPayment };
   return phone?.hasKey && (phone.hasRun || setup.step === 'try' || setup.step === 'fix') ? { kind: 'waiting' } : { kind: 'off' };
 }
 
 export const UNFIT = { title: 'Not in your currency yet', line: 'For now, Alfred can only read payment texts from Ghana.' };
+
+const them = (texts: number) => (texts === 1 ? 'it' : 'them');
+export const letAiRead = (texts: number) => `Let AI read ${them(texts)}`;
 
 export type StatusWords = { picture: 'on' | 'off' | 'problem'; title: string; line: string };
 
@@ -116,6 +126,8 @@ export function statusWords(status: Status, now: Date, timeZone?: string): Statu
       return { picture: 'on', title: 'Alfred is ready', line: 'Waiting for your next payment text' };
     case 'on':
       return { picture: 'on', title: 'Alfred is logging for you', line: status.payment ? lastPaymentLine(status.payment, now, timeZone) : 'Waiting for your next payment text' };
+    case 'needs_ai':
+      return { picture: 'on', title: status.texts === 1 ? '1 text is waiting' : `${status.texts} texts are waiting`, line: `Alfred needs AI to read ${them(status.texts)}` };
     case 'problem':
       return { picture: 'problem', title: 'Texts aren’t coming through', line: status.fix === 'shortcuts' ? 'One setting needs a change' : 'Alfred lost touch with your texts' };
   }

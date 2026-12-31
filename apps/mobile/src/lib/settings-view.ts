@@ -153,7 +153,7 @@ export function openingPath(path: string, start: StartScreen): string {
   return root && start === 'dashboard' ? '/dashboard' : path;
 }
 
-const LOGGING_VALUE: Record<Exclude<LoggingStatus['kind'], 'unfit'>, string> = { on: 'On', off: 'Off', waiting: 'Waiting', problem: 'Needs a fix' };
+const LOGGING_VALUE: Record<Exclude<LoggingStatus['kind'], 'unfit'>, string> = { on: 'On', off: 'Off', waiting: 'Waiting', needs_ai: 'Waiting', problem: 'Needs a fix' };
 
 /** In step with the page the row opens. null hides the row: Alfred can't read this currency's texts, and nothing is on. */
 export const loggingValue = (status: LoggingStatus): string | null => (status.kind === 'unfit' ? (status.on ? 'On' : null) : LOGGING_VALUE[status.kind]);

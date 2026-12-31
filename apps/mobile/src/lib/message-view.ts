@@ -107,9 +107,9 @@ export function viewOf(message: ChatMessage, thread: ThreadState): MessageView |
   return { kind: 'text', card: readSaveCard(message.text), note: notSaved ? 'notSaved' : message.budgetSet ? 'budgetSet' : null, extras };
 }
 
-export type Row = { message: ChatMessage; view: MessageView; /** On the first row of each day. */ day: string | null };
+export type Row = { message: ChatMessage; view: MessageView; /** When it happened, which for a deck is its newest payment. */ at: string; /** On the first row of each day. */ day: string | null };
 
-type Undated = Omit<Row, 'day'>;
+type Undated = Omit<Row, 'at' | 'day'>;
 type PaymentRow = { message: ChatMessage; view: Extract<MessageView, { kind: 'payment' }> };
 
 const isPayment = (row: Undated): row is PaymentRow => row.view.kind === 'payment';
@@ -156,17 +156,22 @@ function savedBelow(card: SaveCard, next: ChatMessage | undefined): boolean {
   return saved.length === card.items.length && card.items.every(({ description, category }) => saved.includes((description ?? category).toLowerCase()));
 }
 
+/** Says the day on the first row of each. */
+export function dayed<T extends { at: string | number }>(rows: T[], now: number): (T & { day: string | null })[] {
+  let last = '';
+  return rows.map((row) => {
+    const day = localDay(row.at);
+    const first = day !== last;
+    last = day;
+    return { ...row, day: first ? dayName(day, localDay(now)) : null };
+  });
+}
+
 export function rowsOf(thread: ThreadState): Row[] {
   const rows = thread.messages.flatMap((message, index) => {
     const view = viewOf(message, thread);
     if (!view || (view.kind === 'text' && view.card && savedBelow(view.card, thread.messages[index + 1]))) return [];
     return [{ message, view }];
   });
-  let last = '';
-  return stacked(rows, thread.now).map(({ message, view, at }) => {
-    const day = localDay(at);
-    const first = day !== last;
-    last = day;
-    return { message, view, day: first ? dayName(day, localDay(thread.now)) : null };
-  });
+  return dayed(stacked(rows, thread.now), thread.now);
 }

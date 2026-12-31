@@ -5,6 +5,7 @@ enum RunResult: String, Codable, Sendable {
   case skipped
   case waiting
   case empty
+  case needsAI = "needs_ai"
   case keyRejected = "key_rejected"
   case signedOut = "signed_out"
 }
@@ -19,6 +20,7 @@ struct OutboxStatus: Equatable, Sendable {
   let hasRun: Bool
   let lastRun: LastRun?
   let pending: Int
+  let needsAI: Int
 }
 
 actor PaymentOutbox {
@@ -77,9 +79,9 @@ actor PaymentOutbox {
       sending.insert(item.id)
       result = try settle(item, await server.send(.payment(item), with: key, timeout: 18))
     }
-    guard try keys.read() == key else { return result }
+    guard try holds(key) else { return result }
     try change { $0.note(result, at: now) }
-    if result == .sent || result == .skipped { try? await sendWaiting(until: deadline) }
+    if result == .sent || result == .skipped || result == .needsAI { try? await sendWaiting(until: deadline) }
     return result
   }
 
@@ -87,15 +89,19 @@ actor PaymentOutbox {
     var tried: Set<UUID> = []
     while let key = try keys.read() {
       let timeout = min(deadline.timeIntervalSinceNow, 18)
-      guard timeout > 1, let item = try load().texts.first(where: { !tried.contains($0.id) && !sending.contains($0.id) }) else { return }
+      let waiting = try load().texts.filter { !tried.contains($0.id) && !sending.contains($0.id) }
+      guard timeout > 1, let item = waiting.first(where: { key.ai == true || $0.needsAI != true }) else { return }
       tried.insert(item.id)
       sending.insert(item.id)
       let answer = await server.send(.payment(item), with: key, timeout: timeout)
       let result = try settle(item, answer)
-      guard try keys.read() == key else { continue }
+      guard try holds(key) else { continue }
+      // They said yes while this one was on its way, so it goes again.
+      if answer == .needsAI, key.ai != true { tried.remove(item.id) }
       if result != .waiting {
         try change { box in
-          if box.lastRun?.result == .waiting || box.lastRun?.result == .keyRejected { box.lastRun?.result = result }
+          let old = box.lastRun?.result
+          if old == .waiting || old == .keyRejected || (old == .needsAI && key.ai == true) { box.lastRun?.result = result }
         }
       }
       if answer == .keyRejected || answer == .later { return }
@@ -112,11 +118,19 @@ actor PaymentOutbox {
     }
   }
 
+  // True when texts that waited for a yes can go.
+  func allowAI(_ allowed: Bool) throws -> Bool {
+    guard var key = try keys.read(), (key.ai == true) != allowed else { return false }
+    key.ai = allowed
+    try keys.save(key)
+    return allowed
+  }
+
   // Alfred also turns on its chat mentions when it hears this, so a second one would undo someone turning them off.
   func link() async throws {
     guard let key = try keys.read(), try !load().linked else { return }
     let answer = await server.send(.link, with: key, timeout: 10)
-    if answer == .taken, try keys.read() == key { try change { $0.linked = true } }
+    if answer == .taken, try holds(key) { try change { $0.linked = true } }
   }
 
   func clear() throws {
@@ -126,8 +140,13 @@ actor PaymentOutbox {
 
   func status() throws -> OutboxStatus {
     let box = try load()
-    return OutboxStatus(hasKey: try keys.read() != nil, hasRun: box.hasRun, lastRun: box.lastRun, pending: box.texts.count)
+    let key = try keys.read()
+    let needsAI = key?.ai == true ? 0 : box.texts.filter { $0.needsAI == true }.count
+    return OutboxStatus(hasKey: key != nil, hasRun: box.hasRun, lastRun: box.lastRun, pending: box.texts.count, needsAI: needsAI)
   }
+
+  // Whether AI is allowed can change while a text is on its way. That isn't a sign-out.
+  private func holds(_ key: AlfredKey) throws -> Bool { try keys.read()?.key == key.key }
 
   private func tell(_ note: AlfredNote, _ key: AlfredKey, otherwise result: RunResult) async -> RunResult {
     await server.send(note, with: key, timeout: 10) == .keyRejected ? .keyRejected : result
@@ -136,10 +155,16 @@ actor PaymentOutbox {
   private func settle(_ item: PaymentText, _ answer: AlfredAnswer) throws -> RunResult {
     sending.remove(item.id)
     if answer == .taken || answer == .refused { try change { $0.texts.removeAll { $0.id == item.id } } }
+    if answer == .needsAI {
+      try change { box in
+        if let index = box.texts.firstIndex(where: { $0.id == item.id }) { box.texts[index].needsAI = true }
+      }
+    }
     switch answer {
     case .taken: return .sent
     case .refused: return .skipped
     case .keyRejected: return .keyRejected
+    case .needsAI: return .needsAI
     case .failed, .later: return .waiting
     }
   }

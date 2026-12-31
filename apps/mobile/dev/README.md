@@ -19,7 +19,8 @@ node dev/shoot.mjs --route /,/dashboard,/budgets --scheme both --out pictures/
 | `--height 2400` | A taller phone, to see a whole screen at once |
 | `--bare` | No status bar or home indicator |
 | `--motion` | Lets things animate. Reduce Motion is on otherwise. |
-| `--ask-ai` | Shows the page that asks to share data with Claude, which is skipped otherwise |
+| `--ask-ai` | Signs in as someone who hasn't let AI have their data, so sending anything opens the sheet that asks |
+| `--phone empty` | What the shortcut on the phone last did with a payment text: `empty`, `key_rejected`, `signed_out`, or `needs_ai:3` for three that wait for AI |
 | `--signed-out` | Any route, without signing in |
 | `--stop` | Stops the server. It also stops after 20 quiet minutes. |
 
@@ -46,5 +47,5 @@ Alfred answers with it; the kinds are in `dev/data/chat.mjs`. "fail" fails once,
 ## What isn't the real thing
 
 `dev/shims/` stands in for native parts browsers lack: the tab bar, sheets, alerts, switches, date pickers, charts and
-secure storage. Glass is a plain blur. Icons are real SF Symbols, drawn by macOS. Something new from `@expo/ui/swift-ui` needs a stand-in in
+secure storage. The part that sends payment texts is there only with `--phone`. Glass is a plain blur. Icons are real SF Symbols, drawn by macOS. Something new from `@expo/ui/swift-ui` needs a stand-in in
 `dev/shims/swift-ui.jsx`. Haptics and the camera can't be tried here. The iPhone build never sees `dev/`.

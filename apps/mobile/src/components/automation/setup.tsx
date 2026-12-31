@@ -2,6 +2,7 @@ import { openBrowserAsync } from 'expo-web-browser';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, AppState, StyleSheet, Text, View } from 'react-native';
 
+import { AiPermissionSheet } from '@/components/ai/permission-sheet';
 import { Alfred } from '@/components/art/alfred';
 import { TextsToAlfred } from '@/components/art/texts-to-alfred';
 import { LoggedPaymentText, LoggedText } from '@/components/automation/logged-cards';
@@ -14,9 +15,10 @@ import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { SymbolView } from '@/components/symbol';
 import { Corners, Spacing } from '@/constants/theme';
+import { giveAiPermission } from '@/lib/ai-permission';
 import { useAuth } from '@/lib/auth';
 import { hasPictures, howToSetUp, linkKey, openShortcuts } from '@/lib/automation';
-import { automationFits, exampleText, FIX_TAPS, fixCards, lastTry, NEW_SHORTCUT, nextSetup, oneUnit, SETUP_TAPS, setupCards, UNFIT, videoLink, whatArrived, YOUR_SHORTCUT, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
+import { automationFits, exampleText, FIX_TAPS, fixCards, lastTry, letAiRead, NEW_SHORTCUT, nextSetup, oneUnit, SETUP_TAPS, setupCards, UNFIT, videoLink, whatArrived, YOUR_SHORTCUT, type LoggedPayment, type Setup, type SetupEvent } from '@/lib/automation-view';
 import { usePalette } from '@/lib/use-palette';
 import { failed, succeeded } from '@/lib/write';
 
@@ -233,12 +235,14 @@ function Intro({ currency }: { currency: string }) {
 function tryWords(ran: ReturnType<typeof lastTry>) {
   if (ran === 'empty') return { title: 'No text came with it', line: 'The automation ran. One setting needs a change.' };
   if (ran === 'skipped') return { title: 'That text wasn’t a payment', line: 'It stayed on your phone. Try a real MoMo or bank text.' };
+  if (ran === 'needs_ai') return { title: 'Your text came through', line: 'Alfred needs AI to read it.' };
   return { title: 'Waiting for your payment text', line: 'Keep this screen open, or come back to it after paying.' };
 }
 
 function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { step: 'try' | 'fix' }>; currency: string; send: (event: SetupEvent) => void; onClose: () => void }) {
   const palette = usePalette();
   const [ran, setRan] = useState<ReturnType<typeof lastTry>>(null);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -283,7 +287,9 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
       onBack={() => send({ type: 'back' })}
       footer={
         <>
-          {ran === 'empty' ? <Button title="Fix it" onPress={() => send({ type: 'fix' })} /> : <Button title="See the steps again" kind="secondary" onPress={() => send({ type: 'steps_again' })} />}
+          {ran === 'empty' ? <Button title="Fix it" onPress={() => send({ type: 'fix' })} /> : null}
+          {ran === 'needs_ai' ? <Button title={letAiRead(1)} onPress={() => setAsking(true)} /> : null}
+          {ran === 'empty' || ran === 'needs_ai' ? null : <Button title="See the steps again" kind="secondary" onPress={() => send({ type: 'steps_again' })} />}
           <Button title="I’ll check later" kind="plain" onPress={later} />
         </>
       }>
@@ -301,6 +307,15 @@ function TryIt({ setup, currency, send, onClose }: { setup: Extract<Setup, { ste
           </Text>
         </View>
       </View>
+      <AiPermissionSheet
+        open={asking}
+        onAgree={() => {
+          setAsking(false);
+          setRan(null);
+          void giveAiPermission();
+        }}
+        onClose={() => setAsking(false)}
+      />
     </Stage>
   );
 }

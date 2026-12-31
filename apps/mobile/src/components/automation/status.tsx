@@ -2,34 +2,34 @@ import type { SFSymbol } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AiPermissionSheet } from '@/components/ai/permission-sheet';
 import { TextsToAlfred } from '@/components/art/texts-to-alfred';
+import { FixSteps, OpenShortcuts, ShortcutsFix } from '@/components/automation/fix';
 import { LastPayment } from '@/components/automation/logged-cards';
 import { forgetSetup, openSetup } from '@/components/automation/progress';
-import { connect, readCurrency, readLogging, readPhone, turnOff } from '@/components/automation/server';
+import { connect, readCurrency, turnOff } from '@/components/automation/server';
 import { AutomationSetup } from '@/components/automation/setup';
-import { FullPage, StageTitle } from '@/components/automation/stage';
-import { StepCards } from '@/components/automation/step-cards';
-import { Walkthrough } from '@/components/automation/walkthrough';
+import { useLoggingTrouble } from '@/components/automation/trouble';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { ConfirmSheet, Sheet } from '@/components/money/sheet';
 import { SymbolView } from '@/components/symbol';
 import { Corners } from '@/constants/theme';
+import { giveAiPermission } from '@/lib/ai-permission';
 import { useAuth } from '@/lib/auth';
-import { hasPictures, openShortcuts } from '@/lib/automation';
-import { automationStatus, FIX_TAPS, fixCards, statusWords, YOUR_SHORTCUT, type Status } from '@/lib/automation-view';
+import { hasPictures } from '@/lib/automation';
+import { automationStatus, letAiRead, statusWords, type Status } from '@/lib/automation-view';
+import type { LoggingTrouble } from '@/lib/logging-trouble';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit } from '@/lib/write';
 
-const STUCK = 'Shortcuts didn’t open. Open it from your Home Screen.';
-
 type Load = { status: 'loading' } | { status: 'ready'; shows: Status } | { status: 'error'; text: string };
 
-async function readStatus(ownerId: string): Promise<Load> {
-  const [logging, phone, currency] = await Promise.all([readLogging(), readPhone(), readCurrency()]);
-  if (!logging.ok) return { status: 'error', text: logging.text };
+async function readStatus(ownerId: string, { read }: LoggingTrouble): Promise<Load> {
+  const [{ server, phone }, currency] = await Promise.all([read(), readCurrency()]);
+  if (!server.ok) return { status: 'error', text: server.text };
   if (!currency) return { status: 'error', text: 'Automated logging could not be loaded.' };
-  return { status: 'ready', shows: automationStatus(logging.body, phone, openSetup(ownerId), currency) };
+  return { status: 'ready', shows: automationStatus(server.body, phone, openSetup(ownerId), currency) };
 }
 
 export function AutomationStatus({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -47,36 +47,13 @@ export function AutomationStatus({ open, onClose }: { open: boolean; onClose: ()
       footer={cards ? <OpenShortcuts /> : undefined}>
       {cards ? (
         <View style={styles.fix}>
-          <StageTitle title="Fix it in Shortcuts" text="The automation ran, but sent no text." />
-          <StepCards cards={fixCards} />
+          <FixSteps />
         </View>
       ) : ownerId ? (
         <Overview key={ownerId} ownerId={ownerId} onFix={() => setFixing(true)} />
       ) : null}
-      <FullPage open={fixing && hasPictures} onClose={stop}>
-        <FixInPictures onClose={stop} />
-      </FullPage>
+      <ShortcutsFix open={fixing && hasPictures} onClose={stop} />
     </Sheet>
-  );
-}
-
-function FixInPictures({ onClose }: { onClose: () => void }) {
-  const [stuck, setStuck] = useState(false);
-  async function open(first: boolean) {
-    const opened = await openShortcuts(first ? YOUR_SHORTCUT : undefined);
-    setStuck(!opened);
-    return opened;
-  }
-  return <Walkthrough taps={FIX_TAPS} problem={stuck ? <Problem text={STUCK} /> : null} onOpen={open} onMatches={onClose} onBack={onClose} onClose={onClose} />;
-}
-
-function OpenShortcuts() {
-  const [stuck, setStuck] = useState(false);
-  return (
-    <>
-      {stuck ? <Problem text={STUCK} /> : null}
-      <Button title="Open Shortcuts" onPress={() => void openShortcuts().then((opened) => setStuck(!opened))} />
-    </>
   );
 }
 
@@ -85,20 +62,22 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [setup, setSetup] = useState<'closed' | 'open' | 'again'>('closed');
   const [turningOff, setTurningOff] = useState(false);
+  const [asking, setAsking] = useState(false);
   const { edit, run, reset } = useEdit();
+  const trouble = useLoggingTrouble();
 
   useEffect(() => {
     let live = true;
-    const read = () => void readStatus(ownerId).then((next) => live && setLoad((shown) => (next.status === 'error' && shown.status === 'ready' ? shown : next)));
+    const read = () => void readStatus(ownerId, trouble).then((next) => live && setLoad((shown) => (next.status === 'error' && shown.status === 'ready' ? shown : next)));
     read();
     const back = AppState.addEventListener('change', (state) => state === 'active' && read());
     return () => {
       live = false;
       back.remove();
     };
-  }, [ownerId]);
+  }, [ownerId, trouble]);
 
-  const refresh = () => readStatus(ownerId).then(setLoad);
+  const refresh = () => readStatus(ownerId, trouble).then(setLoad);
 
   if (load.status === 'loading') return <ActivityIndicator style={styles.loading} color={palette.accent} accessibilityLabel="Loading" />;
   if (load.status === 'error') {
@@ -127,6 +106,11 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
     else void run(connect).then((done) => done && refresh());
   }
 
+  function agree() {
+    setAsking(false);
+    void giveAiPermission().then(refresh);
+  }
+
   async function off() {
     const done = await run(turnOff);
     if (!done) return;
@@ -145,6 +129,7 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
       {shows.kind === 'on' && shows.payment ? <LastPayment payment={shows.payment} /> : null}
       {edit.status === 'failed' && !turningOff ? <Problem text={edit.text} /> : null}
       {shows.kind === 'problem' ? <Button title="Fix it" busy={edit.status === 'saving' && !turningOff} onPress={fix} /> : null}
+      {shows.kind === 'needs_ai' ? <Button title={letAiRead(shows.texts)} onPress={() => setAsking(true)} /> : null}
       {shows.kind === 'off' ? <Button title="Set it up" onPress={() => setSetup('open')} /> : null}
       {isSetUp ? (
         <View style={[styles.rows, { backgroundColor: palette.surface2 }]}>
@@ -165,6 +150,7 @@ function Overview({ ownerId, onFix }: { ownerId: string; onFix: () => void }) {
         </View>
       ) : null}
       <AutomationSetup open={setup !== 'closed'} again={setup === 'again'} onClose={closeSetup} />
+      <AiPermissionSheet open={asking} onAgree={agree} onClose={() => setAsking(false)} />
       <ConfirmSheet
         open={turningOff}
         title="Turn off automated logging?"

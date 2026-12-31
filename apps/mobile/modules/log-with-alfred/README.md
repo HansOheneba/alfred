@@ -13,6 +13,13 @@ skipped, and why.
   `lib/bank/sms-filter.ts`, run
   `npx vitest run tests/mobile-log-with-alfred.test.ts -u`.
 - `tests/main.swift` is run by that same test on a Mac with Swift.
+- A text Alfred can't read without AI waits on the phone until the person lets AI
+  read their texts. Their answer is kept with the key, and `allowAi` changes it.
+- When logging breaks, Alfred says so in Chat, with a button that fixes it.
+  `automationStatus` in `src/lib/automation-view.ts` decides what's wrong, and
+  `src/lib/logging-trouble.ts` when to bring it up.
+- Anything new kept with the key or a waiting text has to be optional. Otherwise an
+  update can't read what the last version kept, and people lose their waiting texts.
 - It builds for iOS 16.4 and later, the same as the rest of the app.
 
 ## Try it on an iPhone
@@ -48,7 +55,19 @@ You need a second phone to send them.
    online and open Alfred. The payment should appear once.
 8. Swipe Alfred away in the app switcher, then repeat step 5 with a new ID.
 9. Restart the phone, unlock it once, lock it, then repeat step 5 with a new ID.
-10. Sign out and repeat step 5 with a new ID. Nothing should be logged.
+10. In Settings > AI and your data, tap Stop sharing. Send: `Credit Alert!
+    Acct: ****5678 Amt: GHS 3.00 Desc: TEST Bal: GHS 13.00`. Nothing should be logged,
+    and Settings > Automated logging should say 1 text is waiting. Go to the
+    Dashboard: Alfred's tab should have a badge. In Chat he should say so too, and
+    the badge should go. Tap Let AI read it there, then Agree. The payment should be
+    logged once.
+11. Sign out and repeat step 5 with a new ID. Nothing should be logged. Sign in
+    again. In Chat, Alfred should say he's lost touch with your payment texts. Tap
+    Fix it, then repeat step 5 with a new ID. It should be logged.
+12. In the automation, clear the action's Message and repeat step 5 with a new ID.
+    In Chat, Alfred should say the text reached him empty. Tap Fix it and follow it
+    to the end. He should stop asking, also after a restart, until another text
+    comes empty.
 
 The iOS 27 one-tap link (`EXPO_PUBLIC_SHORTCUT_LINK`) needs its own check: share
 the finished shortcut as an iCloud link, open it on another iPhone on iOS 27, and

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { openSetup } from '@/components/automation/progress';
-import { readLogging, readPhone } from '@/components/automation/server';
+import { useLoggingTrouble } from '@/components/automation/trouble';
 import { apiFetch } from '@/lib/api';
 import { automationFits, automationStatus } from '@/lib/automation-view';
 import { useOverviewChanged } from '@/lib/overview';
@@ -79,14 +79,15 @@ export function useSettings() {
 
 /** null hides the row. It's empty until it's known, so the rows under it don't move. */
 export function useLoggingValue(ownerId: string, currency: string | undefined): { value: string | null; reread: () => void } {
+  const { read } = useLoggingTrouble();
   const [value, setValue] = useState<string | null | undefined>();
   const reread = useCallback(() => {
     if (!currency) return;
-    void Promise.all([readLogging(), readPhone()]).then(([logging, phone]) => {
-      if (logging.ok) setValue(loggingValue(automationStatus(logging.body, phone, openSetup(ownerId), currency)));
-      else if (logging.missing) setValue(null);
+    void read(currency).then(({ server, phone }) => {
+      if (server.ok) setValue(loggingValue(automationStatus(server.body, phone, openSetup(ownerId), currency)));
+      else if (server.missing) setValue(null);
     });
-  }, [ownerId, currency]);
+  }, [ownerId, currency, read]);
   useEffect(() => reread(), [reread]);
   return { value: value === undefined ? (currency && automationFits(currency) ? '' : null) : value, reread };
 }
