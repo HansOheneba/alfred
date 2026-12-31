@@ -1,23 +1,27 @@
 import * as Haptics from 'expo-haptics';
-import { Image, type ImageSource } from 'expo-image';
+import { Image } from 'expo-image';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Glass } from '@/components/glass';
+import { Glass, LIQUID } from '@/components/glass';
+import { GlassTabs } from '@/components/glass-tabs';
 import { usePageSpace } from '@/components/page';
+import { TabSlider, type SliderTab } from '@/components/tab-slider';
 import { TAB_ICONS } from '@/constants/tab-icons';
 import { Corners } from '@/constants/theme';
 import { useLive } from '@/lib/live';
 import { badgeText } from '@/lib/unread';
 import { usePalette } from '@/lib/use-palette';
 
-const TABS: Record<string, { label: string; icon: { default: ImageSource; selected: ImageSource } }> = {
-  dashboard: { label: 'Dashboard', icon: TAB_ICONS.dashboard },
-  activity: { label: 'Activity', icon: TAB_ICONS.activity },
-  budgets: { label: 'Budgets', icon: TAB_ICONS.budgets },
-  settings: { label: 'Settings', icon: TAB_ICONS.settings },
-};
+const TABS: readonly SliderTab[] = [
+  { name: 'dashboard', label: 'Dashboard', icon: TAB_ICONS.dashboard },
+  { name: 'activity', label: 'Activity', icon: TAB_ICONS.activity },
+  { name: 'budgets', label: 'Budgets', icon: TAB_ICONS.budgets },
+  { name: 'settings', label: 'Settings', icon: TAB_ICONS.settings },
+];
+
+const FourTabs = LIQUID ? GlassTabs : TabSlider;
 
 function useKeyboardUp(): boolean {
   const [up, setUp] = useState(false);
@@ -40,12 +44,11 @@ export function NavBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const current = state.routes[state.index]?.name;
   if (keyboardUp) return null;
 
-  const open = (name: string) => () => {
+  const open = (name: string) => {
     const route = state.routes.find((item) => item.name === name);
     if (!route) return;
     const press = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
     if (current === name || press.defaultPrevented) return;
-    void Haptics.selectionAsync();
     navigateToTab(route.key);
   };
 
@@ -55,7 +58,10 @@ export function NavBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         accessibilityRole="tab"
         accessibilityLabel={count ? `Alfred, ${count} unread` : 'Alfred'}
         accessibilityState={{ selected: current === 'index' }}
-        onPress={open('index')}>
+        onPress={() => {
+          if (current !== 'index') void Haptics.selectionAsync();
+          open('index');
+        }}>
         <Glass interactive style={styles.alfred}>
           <View style={[styles.face, current === 'index' && { backgroundColor: palette.navSelected }]}>
             <Image source={require('@/assets/images/alfred.png')} style={styles.picture} />
@@ -67,22 +73,7 @@ export function NavBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           </View>
         ) : null}
       </Pressable>
-      <Glass style={styles.tabs}>
-        {Object.entries(TABS).map(([name, tab]) => {
-          const on = current === name;
-          return (
-            <Pressable
-              key={name}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: on }}
-              onPress={open(name)}
-              style={({ pressed }) => [styles.tab, on && { backgroundColor: palette.navSelected }, pressed && styles.pressed]}>
-              <Image source={on ? tab.icon.selected : tab.icon.default} tintColor={on ? palette.accent : palette.ink} style={styles.icon} />
-            </Pressable>
-          );
-        })}
-      </Glass>
+      <FourTabs tabs={TABS} current={TABS.findIndex(({ name }) => name === current)} onOpen={open} />
     </View>
   );
 }
@@ -94,8 +85,4 @@ const styles = StyleSheet.create({
   picture: { width: 44, height: 44 },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, fontWeight: '700' },
-  tabs: { flex: 1, height: 62, flexDirection: 'row', borderRadius: 31, padding: 6 },
-  tab: { flex: 1, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 26, height: 26 },
-  pressed: { opacity: 0.6 },
 });

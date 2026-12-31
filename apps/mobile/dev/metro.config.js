@@ -24,6 +24,7 @@ const SHIMS = {
   'react-native-web/dist/exports/Switch': 'switch',
 };
 const INSIDE = [
+  { from: `${path.sep}src${path.sep}components`, ends: '/glass-tabs', shim: 'glass-tabs' },
   { from: `${path.sep}native-tabs${path.sep}`, ends: '/NativeTabsView', shim: 'tabs' },
   { from: `expo-router${path.sep}build`, ends: './SafeAreaProvider', shim: 'router-safe-area' },
   { from: 'react-native-safe-area-context', ends: '/NativeSafeAreaProvider', shim: 'safe-area' },
