@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewProps } from 'react-native';
 
 import { usePalette } from '@/lib/use-palette';
 
-const LIQUID = isLiquidGlassAvailable();
+export const LIQUID = isLiquidGlassAvailable();
 
 export function Glass({ style, interactive = false, ...rest }: ViewProps & { interactive?: boolean }) {
   const palette = usePalette();
