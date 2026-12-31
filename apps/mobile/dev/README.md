@@ -19,6 +19,7 @@ node dev/shoot.mjs --route /,/dashboard,/budgets --scheme both --out pictures/
 | `--height 2400` | A taller phone, to see a whole screen at once |
 | `--bare` | No status bar or home indicator |
 | `--motion` | Lets things animate. Reduce Motion is on otherwise. |
+| `--ask-ai` | Shows the page that asks to share data with Claude, which is skipped otherwise |
 | `--signed-out` | Any route, without signing in |
 | `--stop` | Stops the server. It also stops after 20 quiet minutes. |
 

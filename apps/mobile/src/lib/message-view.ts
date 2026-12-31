@@ -1,7 +1,7 @@
 import { readSaveCard, type SaveCard } from './log-card';
 import { dayName } from './money';
 import { isPaymentCard, paymentCard, questionOf, type CardQuestion, type PaymentCard } from './payment-card';
-import { cardAnswers, PHOTO_TEXT, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
+import { cardAnswers, isPhoto, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
 
 export type LinePhase = 'counting' | 'undoing' | 'undone' | 'saved';
 
@@ -63,7 +63,7 @@ export const isSuggested = (item: ChatChoice) => item.choice !== undefined && (/
 function canRetry(message: ChatMessage, thread: ThreadState): boolean {
   if (thread.busy || !message.clientId || message.status === 'sending') return false;
   // Without the photo, a retry would send the words "📷 Screenshot".
-  if (message.text === PHOTO_TEXT && !message.photo) return false;
+  if (isPhoto(message.text) && !message.photo) return false;
   return message.status === 'failed' || message === newest(thread.messages);
 }
 

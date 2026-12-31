@@ -12,6 +12,7 @@ import { Icon } from "@/app/onboarding/parts";
 import { EMAIL_OTP_LENGTH, emailOtpDigits } from "@/lib/auth/email-otp";
 import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { forgetPictures } from "@/app/chat/kept-pictures";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -59,6 +60,12 @@ export function AuthForm({ mode, returnTo, preview }: {
   const passwordRef = useRef<HTMLInputElement>(null);
   const seen = useRef(`${screen}:${method}`);
   const fieldId = useId();
+  const previewing = Boolean(preview);
+
+  // Signed out, so the next person at this browser finds none of the last one's pictures.
+  useEffect(() => {
+    if (!previewing) void forgetPictures();
+  }, [previewing]);
 
   useEffect(() => {
     const now = `${screen}:${method}`;

@@ -6,7 +6,7 @@ import { isTeamTab } from "@/lib/web/team-paths";
 
 export { authCookieDomain } from "@/lib/web/cookie-domain";
 
-const SITE_PAGES = new Set(["/privacy", "/terms", "/joined"]);
+const SITE_PAGES = new Set(["/privacy", "/terms", "/support", "/joined"]);
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
 const isSessionCookie = (name: string) => name.startsWith("sb-") && name.includes("-auth-token");

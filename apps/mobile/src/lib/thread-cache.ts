@@ -38,8 +38,31 @@ export function deleteQuietly(kept: File | Directory): void {
   }
 }
 
-/** On signing out. The two folders are where the photo picker and shrinking leave their files. */
+/** Photos sent in Chat, kept only on this phone so they still show in their bubbles. Alfred's servers don't store them. */
+const photos = () => new Directory(Paths.cache, 'alfred-chat-photos');
+
+export function keepPhoto(photo: File, clientId: string): void {
+  try {
+    if (!openFor) return deleteQuietly(photo);
+    photos().create({ intermediates: true, idempotent: true });
+    photo.moveSync(new File(photos(), `${clientId}.jpg`));
+  } catch {
+    // The bubble shows words instead.
+    deleteQuietly(photo);
+  }
+}
+
+export function keptPhoto(clientId: string): string | null {
+  try {
+    const photo = new File(photos(), `${clientId}.jpg`);
+    return photo.exists ? photo.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/** On signing out. The last two folders are where the photo picker and shrinking leave their files. */
 export function forgetThread(): void {
   openFor = null;
-  [file(), new Directory(Paths.cache, 'ImagePicker'), new Directory(Paths.cache, 'ImageManipulator')].forEach(deleteQuietly);
+  [file(), photos(), new Directory(Paths.cache, 'ImagePicker'), new Directory(Paths.cache, 'ImageManipulator')].forEach(deleteQuietly);
 }

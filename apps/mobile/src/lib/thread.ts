@@ -96,6 +96,9 @@ export type ChatMessage = ServerMessage & {
 
 export const PHOTO_TEXT = '📷 Screenshot';
 
+/** The server adds the words it read from a photo under the label. */
+export const isPhoto = (text: string) => text === PHOTO_TEXT || text.startsWith(`${PHOTO_TEXT}\n`);
+
 /** Same shape the server checks: 8 to 80 letters, digits, - or _. */
 export function newClientId(): string {
   const random = () => Math.random().toString(36).slice(2, 10);

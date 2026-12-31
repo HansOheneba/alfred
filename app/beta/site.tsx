@@ -222,6 +222,7 @@ export function BetaSite({ member, open = openSignUpOn() }: { member: boolean; o
           <nav className="beta-bottom-links" aria-label="Legal">
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="/support">Support</a>
           </nav>
         </div>
       </footer>

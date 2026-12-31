@@ -1,4 +1,3 @@
-import { isShownImageType, MAX_SHOWN_IMAGE_BYTES, saveChatImage } from "@/lib/accounts/chat-images";
 import { isClientMessageId, type ChatMessageRecord } from "@/lib/accounts/messages";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
 import { turnPass } from "@/lib/ai/daily-turns";
@@ -45,8 +44,6 @@ export async function POST(request: Request): Promise<Response> {
   if (image.size === 0 || image.size > MAX_IMAGE_BYTES) return fail("That image is too large. Try a screenshot under 4 MB.", 413);
   const mime = image.type || "image/jpeg";
   if (!IMAGE_TYPES.includes(mime)) return fail("Send a screenshot or photo as PNG, JPEG or WebP.", 415);
-  const preview = form.get("preview");
-  const shown = preview instanceof Blob && preview.size > 0 && preview.size <= MAX_SHOWN_IMAGE_BYTES && isShownImageType(preview.type) ? preview : null;
 
   const { settings, profile } = owner;
   const allowed = await new DbRateLimiter(settings.supabase, LIMITS.rateLimit, LIMITS.rateWindowMs).allow(profile.profileId, Date.now());
@@ -57,16 +54,14 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const existing = await messages.listByClientId(profile.profileId, clientId);
     if (existing.some((item) => item.role === "assistant")) return Response.json({ ok: true, messages: existing.map(present), ledgerChanged: existing.find((item) => item.role === "assistant")?.ledgerChanged ?? true });
-    if (shown) await saveChatImage(settings.supabase, profile.profileId, clientId, { mime: shown.type as "image/jpeg", bytes: Buffer.from(await shown.arrayBuffer()) });
     const bytes = Buffer.from(await image.arrayBuffer());
-    const picture = shown ? { image: true as const } : {};
     const pass = turnPass(settings.supabase);
     const read = await readImageText({ bytes, mime, ai: settings.ai, google: settings.google, meter: modelMeter(settings.supabase, profile.profileId, "screenshot", pass) })
       .catch(async (error: unknown) => {
-        await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(""), channel: "web", clientId, ...picture });
+        await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(""), channel: "web", clientId, image: true });
         throw error;
       });
-    await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(read.text), channel: "web", clientId, ...picture });
+    await messages.append({ ownerId: profile.profileId, role: "user", body: screenshotBody(read.text), channel: "web", clientId, image: true });
     if (!read.text) {
       await messages.append({ ownerId: profile.profileId, role: "assistant", body: "I couldn't make out any text in that image. A sharper screenshot usually does it.", channel: "web", clientId, ledgerChanged: false });
       return Response.json({ ok: true, messages: await thread(), ledgerChanged: false });

@@ -15,6 +15,7 @@ const SECTIONS: LegalSection[] = [
         <li><b>Your account.</b> Your email address, and your password if you set one. If you sign in with Google, the name and email on your Google account.</li>
         <li><b>What you tell Alfred when you start.</b> Your name, currency and time zone, roughly what you earn, where you keep your money and what you’re saving for.</li>
         <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, investments, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
+        <li><b>Your payment texts, only if you turn on automated logging.</b> The bank and mobile money texts that record a payment, and what Alfred reads from them. Your iPhone checks each text first and leaves out codes and private messages.</li>
         <li><b>Your reminders and notifications.</b> When you want check-ins, the devices you turn notifications on for, and whether you get news emails. Now and then the team sends news about Alfred, in Chat, by email, or as a notification if you’ve turned those on.</li>
         <li><b>Feedback you send.</b> What you write, up to three screenshots, and which browser you used.</li>
         <li><b>When you agreed to these pages.</b> The day you made your account and which version of this page and the Terms you agreed to.</li>
@@ -26,8 +27,8 @@ const SECTIONS: LegalSection[] = [
     title: "What Alfred doesn’t do",
     body: (
       <ul>
-        <li>It never asks for your bank login and doesn’t connect to your bank or mobile money accounts. It only knows what you tell it.</li>
-        <li>Photos you send in chat are read once to pull out the details, then thrown away. The photo itself isn’t saved.</li>
+        <li>It never asks for your bank login and doesn’t connect to your bank or mobile money accounts. It only knows what you tell it, and the payment texts you choose to share.</li>
+        <li>Photos you send in chat are read once to pull out the details. Alfred keeps those details, but not the photo. A copy stays on the phone or browser you sent it from, so you can still see it in the chat. Signing out there removes it.</li>
         <li>There are no ads, no tracking cookies and no analytics tools, and your data is never sold.</li>
         <li>Your IP address isn’t stored. To stop people flooding the waitlist, Alfred keeps a short scrambled piece of it that can’t be turned back into the address.</li>
       </ul>
@@ -41,10 +42,10 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li><b>Supabase</b> stores your account and everything in it, in Ireland.</li>
           <li><b>Vercel</b> runs the app, in Ireland.</li>
-          <li><b>Anthropic</b>, in the USA. Its AI model, Claude, reads your messages and photos to write Alfred’s replies.</li>
+          <li><b>Anthropic</b>, in the USA. Its AI model, Claude, reads your messages and photos to write Alfred’s replies. It also gets records that help it answer, like your name, payments, budgets, goals and people you mention. If you turn on automated logging, it reads the payment texts Alfred can’t read by itself. The iPhone app asks before sharing anything with Claude, and you can stop in Settings.</li>
           <li><b>Resend</b>, a US company, sends Alfred’s emails: sign-in codes, invites, news about Alfred, and your feedback to our team.</li>
           <li><b>Google</b>, only if you sign in with Google. It tells us your name and email.</li>
-          <li><b>Your phone or browser’s notification service</b>, only if you turn notifications on. Notifications never include amounts or what you bought.</li>
+          <li><b>Your phone or browser’s notification service</b>, only if you turn notifications on. Notifications can include amounts and what Alfred says to you.</li>
         </ul>
         <p>Because Anthropic and Resend are in the USA, some of your data is handled there.</p>
       </>

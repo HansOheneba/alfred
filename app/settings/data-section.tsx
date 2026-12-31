@@ -7,6 +7,7 @@ import { BusyLabel } from "@/app/components/status";
 import { Button, Card, ConfirmDialog, inputClass, sendJson } from "@/app/components/ui";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { PortabilitySection } from "@/app/settings/portability-section";
+import { forgetPictures } from "@/app/chat/kept-pictures";
 import "./password-card.css";
 
 export function DataSection() {
@@ -18,6 +19,7 @@ export function DataSection() {
     setClearing(true);
     try {
       await sendJson("/api/chat/history", "DELETE", { confirm: "clear" });
+      await forgetPictures();
       setClearStatus({ ok: true, text: "Chat history cleared ✓" });
     } catch (error) {
       setClearStatus({ ok: false, text: error instanceof Error ? error.message : "The conversation could not be cleared." });

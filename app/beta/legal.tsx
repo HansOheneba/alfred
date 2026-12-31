@@ -6,7 +6,7 @@ import "./beta.css";
 export const OPERATOR = "DesignTech";
 export const CONTACT_EMAIL = "designtechie.co@gmail.com";
 
-export const LEGAL_VERSION = "2026-12-03";
+export const LEGAL_VERSION = "2026-12-30";
 
 export const LEGAL_UPDATED = new Date(`${LEGAL_VERSION}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -16,7 +16,7 @@ export function ContactLink() {
 
 export type LegalSection = { title: string; body: ReactNode };
 
-export function LegalPage({ title, updated, intro, sections }: { title: string; updated: string; intro: ReactNode; sections: LegalSection[] }) {
+export function LegalPage({ title, updated, intro, sections }: { title: string; updated?: string; intro: ReactNode; sections: LegalSection[] }) {
   return (
     <div className="beta">
       <header className="beta-nav beta-wrap">
@@ -27,7 +27,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
       <main className="beta-legal beta-wrap">
         <article>
           <h1 className="beta-h2">{title}</h1>
-          <p className="beta-legal-updated">Last updated {updated}</p>
+          {updated ? <p className="beta-legal-updated">Last updated {updated}</p> : null}
           <div className="beta-legal-intro">{intro}</div>
           {sections.map((section) => (
             <section key={section.title}>
@@ -44,6 +44,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
           <nav className="beta-bottom-links" aria-label="Legal">
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="/support">Support</a>
           </nav>
         </div>
       </footer>

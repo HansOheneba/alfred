@@ -23,6 +23,11 @@ export class File {
   create() {
     files.set(this.uri, '');
   }
+  moveSync(to) {
+    files.set(to.uri, files.get(this.uri));
+    files.delete(this.uri);
+    this.uri = to.uri;
+  }
   delete() {
     files.delete(this.uri);
   }

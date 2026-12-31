@@ -1,12 +1,11 @@
-import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { SymbolView } from '@/components/symbol';
 import { Corners, Spacing } from '@/constants/theme';
 import type { Provider, Words } from '@/lib/auth-view';
-import { API_URL } from '@/lib/config';
 import { usePalette } from '@/lib/use-palette';
+import { openWebPage } from '@/lib/web-pages';
 
 export function TextLink({ title, onPress, disabled, side = 'center' }: { title: string; onPress: () => void; disabled: boolean; side?: 'flex-start' | 'center' | 'flex-end' }) {
   const palette = usePalette();
@@ -76,13 +75,11 @@ export function ProviderButtons({ providers, sending, disabled, onPress }: { pro
   );
 }
 
-const open = (page: 'terms' | 'privacy') => void WebBrowser.openBrowserAsync(`${API_URL}/${page}`).catch(() => undefined);
-
 export function EntryFooter({ making, onSwitch, disabled }: { making: boolean; onSwitch: () => void; disabled: boolean }) {
   const palette = usePalette();
   const legal = [styles.legal, { color: palette.muted }];
   const page = (name: 'terms' | 'privacy', title: string) => (
-    <Pressable accessibilityRole="link" onPress={() => open(name)} hitSlop={{ top: 7, bottom: 19, left: 4, right: 4 }}>
+    <Pressable accessibilityRole="link" onPress={() => openWebPage(name)} hitSlop={{ top: 7, bottom: 19, left: 4, right: 4 }}>
       <Text style={[styles.legal, styles.strong, { color: palette.accent }]}>{title}</Text>
     </Pressable>
   );
