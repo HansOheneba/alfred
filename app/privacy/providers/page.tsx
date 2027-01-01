@@ -16,6 +16,7 @@ const SECTIONS: LegalSection[] = [
         <li><b>Vercel</b>: application hosting. Ireland.</li>
         <li><b>Anthropic</b>: artificial intelligence processing. United States.</li>
         <li><b>Resend</b>: email delivery. United States.</li>
+        <li><b>GitHub</b>: encrypted backup storage. United States.</li>
       </ul>
     ),
   },
