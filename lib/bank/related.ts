@@ -58,12 +58,15 @@ export async function billPayTwin(bank: BankStore, message: BankMessage): Promis
   return twinOf(bank, message, (item) => (payment ? isShopReceipt(item) : isBillPay(item)));
 }
 
-export function namedTwin(message: BankMessage, around: BankMessage[]): BankMessage | null {
-  return around.find((item) => item.counterparty && minor(item.amount) === minor(message.amount) && item.kind !== "hold_settle") ?? null;
-}
-
-export function bareTwin(message: BankMessage, around: BankMessage[]): BankMessage | null {
-  return around.find((item) => isBare(item) && minor(item.amount) === minor(message.amount)) ?? null;
+export function otherText(message: BankMessage, around: BankMessage[]): BankMessage | null {
+  const same = around.filter((item) => minor(item.amount) === minor(message.amount) && item.currency === message.currency);
+  const bare = same.filter((item) => !item.counterparty);
+  const named = same.filter((item) => item.counterparty && item.kind !== "hold_settle");
+  const [partners, rivals] = message.counterparty ? [bare, named] : [named, bare];
+  if (rivals.length >= partners.length) return null;
+  const taken = new Set(rivals.map((item) => item.transactionId).filter(Boolean));
+  const rank = (item: BankMessage) => item.status === message.status ? 0 : item.status === "needs_label" ? 1 : item.transactionId && taken.has(item.transactionId) ? 3 : 2;
+  return [...partners].sort((left, right) => rank(left) - rank(right))[0];
 }
 
 export function feeFor(message: BankMessage, around: BankMessage[]): BankMessage | null {

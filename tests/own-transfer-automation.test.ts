@@ -13,6 +13,7 @@ import { createTransferConversationDeps, loadOwnTransferNotices } from "@/lib/ba
 import { listBankTransferWindow } from "@/lib/bank/store";
 import { loadAccountingState } from "@/lib/finance/accounting/persisted-store";
 import { buildAccountingView, projectAccountingTransactions } from "@/lib/finance/accounting/view";
+import { transferRows } from "@/lib/finance/accounting/transfer-rows";
 import { parseBankText } from "@/lib/bank/parse";
 import { createArchive, readArchive } from "@/portability/archive.mjs";
 import { planImport, type ImportArchive } from "@/lib/portability/model";
@@ -398,6 +399,19 @@ describe("deterministic owner-account transfers through durable ingest", () => {
     expect((await db.query<{ status: string; kind: string }>("select status,kind from bank_messages")).rows.every((row) => row.status === "needs_label" && row.kind === "payment")).toBe(true);
     expect((await saved()).movements.every((row) => row.status === "review")).toBe(true);
     expect(buildAccountingView(await saved(), "GHS").totals).toEqual({ incomeMinor: 0, spentMinor: 38 });
+  });
+});
+
+describe("a bank that texts twice about one transfer", () => {
+  const debit = "GHS 3,000.00 has been debited to your account ending 4821 as of 04 Nov 2026 11:08. Your available balance is 5,210.40 Credit transactions may not yet have cleared";
+  const sent = "Dear Customer, Transfer of GHS3000 from your account ending 4821 to 233241234567 ADWOA BOATENG on 04/11/26 11:07 was successful. WALLET TxnID 17917435599999";
+  const arrived = incoming("3000.00");
+  it.each([["sent last", [debit, arrived, sent]], ["sent in the middle", [debit, sent, arrived]], ["sent first", [sent, arrived, debit]], ["MoMo first", [arrived, debit, sent]]])("lists one transfer and no spending: %s", async (_, texts) => {
+    for (const text of texts) await ingestBankMessages(settings, profile, text, { channel: "shortcut", receivedAt: NOW });
+    const { state, bankMessages } = await loadAccountingState(settings, OWNER);
+    expect(transferRows(bankMessages, state).map((row) => [row.amount, row.description])).toEqual([["3000.00", "Absa to MoMo"]]);
+    expect(buildAccountingView(state, "GHS").totals).toEqual({ incomeMinor: 0, spentMinor: 0 });
+    expect((await db.query("select 1 from transactions where owner_id=$1 and status='active'", [OWNER])).rows).toEqual([]);
   });
 });
 

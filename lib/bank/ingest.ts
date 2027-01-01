@@ -2,7 +2,7 @@ import { accountOf, isDeclined, isOwnName, isWaitingPayout, isPayeeConfirmation,
 import { classifyPayee } from "@/lib/bank/payees";
 import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
-import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
+import { billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, nearby, otherText } from "@/lib/bank/related";
 import type { BankMessage, BankStore, LabelChange, NewBankMessage, TransferRoute } from "@/lib/bank/store";
 import { automationTransferPairs, knownRoutes, LATE_MS, mightBeTransferSide } from "@/lib/bank/automation-transfers";
 import type { UserProfile } from "@/lib/config";
@@ -476,12 +476,14 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
     if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
   }
   const around = await nearby(deps.bank, stored);
+  const twin = otherText(stored, around);
+  if (twin && (isBare(stored) || twin.status !== "needs_label")) {
+    const same = { kind: stored.kind === "transfer_own" ? "payment" : stored.kind, status: "matched", transactionId: twin.transactionId } as const;
+    await deps.bank.updateMessage(profile.profileId, stored.id, same);
+    return { message: { ...stored, ...same }, outcome: "matched" };
+  }
+  if (twin) await takeOut(deps, profile.profileId, twin, { status: "matched" });
   if (isBare(stored)) {
-    const twin = namedTwin(stored, around);
-    if (twin) {
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: twin.transactionId });
-      return { message: { ...stored, status: "matched", transactionId: twin.transactionId }, outcome: "matched" };
-    }
     const payment = feeFor(stored, around);
     if (payment) {
       const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: "Fees", description: feeDescription(stored, payment, titleCase) });
@@ -492,13 +494,6 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await deps.bank.updateMessage(profile.profileId, stored.id, { kind: "hold_settle" });
       stored.kind = "hold_settle";
     }
-  } else {
-    const twin = bareTwin(stored, around);
-    if (twin?.status === "recorded" && twin.transactionId) {
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: twin.transactionId });
-      return { message: { ...stored, status: "matched", transactionId: twin.transactionId }, outcome: "matched" };
-    }
-    if (twin?.status === "needs_label") await takeOut(deps, profile.profileId, twin, { status: "matched" });
   }
   for (const fee of feesAround(stored, around)) {
     const id = await record(deps, profile, fee, { type: "expense", amount: fee.amount, category: "Fees", description: feeDescription(fee, stored, titleCase) });

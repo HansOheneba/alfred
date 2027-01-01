@@ -33,7 +33,7 @@ export function sourceMovements(ownerId:string,transactions:TransactionRecord[],
     let status:MovementStatus = message.status === "needs_label" ? "review" : message.status === "skipped" || message.status === "not_completed" ? "excluded" : message.status === "transfer" || message.status === "invested" ? "transfer" : "confirmed";
     if (message.kind === "card_hold" && status === "confirmed") status = "hold";
     if (transaction?.status === "deleted") status = "excluded";
-    if (duplicate) status = "duplicate";
+    if (duplicate || message.status === "matched" && message.transactionId === null) status = "duplicate";
     const category = transaction?.category ?? "Uncategorized";
     rows.push({
       id:`bank:${message.id}`,ownerId,accountId:null,direction:message.direction,status,sourceStatus:status,
