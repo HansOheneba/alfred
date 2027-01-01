@@ -1,5 +1,4 @@
-import { money, signed, typedMinor } from './money';
-import type { LoggedForYou } from './milestones-view';
+import { money, signed } from './money';
 import type { LedgerRow, Overview } from './overview-view';
 
 export type FirstStep = { key: 'record' | 'budget'; title: string; text: string; done: boolean };
@@ -15,6 +14,5 @@ export function firstSteps({ hasPayments, budgets, tracked, dayTotals }: Pick<Ov
   return steps.every((step) => step.done) || dayTotals.length >= SETTLED_DAYS ? null : steps;
 }
 
-export const paymentAmount = (type: LedgerRow['type'], minor: number, currency: string) => (type === 'income' ? signed('+', money(minor, currency)) : money(minor, currency));
-
-export const loggedAmount = ({ type, amount, currency }: LoggedForYou) => paymentAmount(type, typedMinor(amount), currency);
+export const paymentAmount = ({ type, minor, currency }: Pick<LedgerRow, 'type' | 'minor' | 'currency'>) =>
+  type === 'income' ? signed('+', money(minor, currency)) : money(minor, currency);

@@ -4,14 +4,14 @@ import { SymbolView } from '@/components/symbol';
 import { Corners, Spacing } from '@/constants/theme';
 import { activityTitle, ADD_CATEGORY, isPending } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK, type CategoryLook } from '@/lib/category-look';
-import { rowAmount, type ActivityRow } from '@/lib/overview-view';
+import { listAmount, rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
 export function CategoryTile({ look, size = 40 }: { look: CategoryLook; size?: number }) {
   const tone = useTones()[look.tone];
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.bg }]}>
-      <SymbolView name={look.icon} size={size * 0.48} tintColor={tone.fg} />
+      <SymbolView name={look.icon} size={size * 0.5} tintColor={tone.fg} />
     </View>
   );
 }
@@ -59,7 +59,7 @@ export function PaymentRow({ row, subtitle, onPress, plain = false, onAddCategor
         </View>
       </View>
       <View style={styles.amount}>
-        <Text style={[styles.amountText, amount.tone === 'in' && styles.amountIn, { color: amount.tone === 'in' ? palette.income : palette.ink }]}>{amount.text}</Text>
+        <Text style={[styles.amountText, amount.tone === 'in' && styles.amountIn, { color: amount.tone === 'in' ? palette.income : amount.tone === 'out' ? palette.outgoing : palette.muted }]}>{listAmount(row)}</Text>
         {amount.tone === 'aside' ? <Text style={[styles.notSpending, { color: palette.muted }]}>Not spending</Text> : null}
       </View>
     </Pressable>

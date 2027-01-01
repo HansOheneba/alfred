@@ -13,7 +13,7 @@ import { SectionHead } from '@/components/money/parts';
 import { PeriodSwitcher } from '@/components/money/period-switcher';
 import { MoneyScroll } from '@/components/money/screen';
 import { monthPeriod, type Period } from '@/lib/calendar-view';
-import { firstSteps, paymentAmount } from '@/lib/dashboard-view';
+import { firstSteps } from '@/lib/dashboard-view';
 import { milestonesOf } from '@/lib/milestones-view';
 import { useOverview } from '@/lib/overview';
 import { firstDashboardMonth, recentPayments, rowTitle, type Overview } from '@/lib/overview-view';
@@ -68,11 +68,9 @@ function Month({ overview, month }: { overview: Overview; month: string }) {
           {latest.map((row) => (
             <PaymentLine
               key={row.id}
-              category={row.category}
-              type={row.type}
+              payment={row}
               title={rowTitle(row)}
               subtitle={row.type === 'income' ? 'Money in' : row.category || 'No category yet'}
-              amount={paymentAmount(row.type, row.minor, row.currency)}
             />
           ))}
         </View>

@@ -1,4 +1,4 @@
-import type { CategoryTone } from './category-look';
+import { categoryLook, TRANSFER_LOOK, type CategoryLook } from './category-look';
 import { money, signed, typedMinor } from './money';
 import type { ChatChoice, ChatMessage } from './thread';
 
@@ -20,27 +20,12 @@ export function cardChoices(direction: Direction): { shown: string[]; more: bool
   return all.length > ON_CARD ? { shown: all.slice(0, ON_CARD), more: true } : { shown: all, more: false };
 }
 
-export type ChoiceLook = {
-  tone: CategoryTone;
-  icon: 'cart' | 'car' | 'person.2' | 'person' | 'bolt' | 'wineglass' | 'wifi' | 'ellipsis' | 'arrow.left.arrow.right' | 'creditcard' | 'gift' | 'arrow.uturn.backward' | 'arrow.down.to.line';
-};
+/** The same icons as everywhere else in the app. */
+export const choiceLook = (choice: string, direction: Direction): CategoryLook =>
+  choice === BETWEEN_ACCOUNTS ? TRANSFER_LOOK : categoryLook(choice, direction === 'in' ? 'income' : 'expense');
 
-const LOOKS: Record<string, ChoiceLook> = {
-  Food: { tone: 'groceries', icon: 'cart' },
-  Transport: { tone: 'transport', icon: 'car' },
-  People: { tone: 'eating', icon: 'person.2' },
-  Personal: { tone: 'rent', icon: 'person' },
-  Utilities: { tone: 'utilities', icon: 'bolt' },
-  Social: { tone: 'invest', icon: 'wineglass' },
-  Subscriptions: { tone: 'data', icon: 'wifi' },
-  Misc: { tone: 'other', icon: 'ellipsis' },
-  Salary: { tone: 'other', icon: 'creditcard' },
-  Gift: { tone: 'other', icon: 'gift' },
-  Refund: { tone: 'other', icon: 'arrow.uturn.backward' },
-  Other: { tone: 'other', icon: 'ellipsis' },
-  [BETWEEN_ACCOUNTS]: { tone: 'invest', icon: 'arrow.left.arrow.right' },
-};
-export const choiceLook = (choice: string): ChoiceLook | null => LOOKS[choice] ?? null;
+export const cardLook = (card: Pick<PaymentCard, 'kind' | 'category'>): CategoryLook =>
+  card.kind === 'between' ? TRANSFER_LOOK : categoryLook(card.category ?? '', card.kind === 'in' ? 'income' : 'expense');
 
 const SOURCES: Record<string, string> = { momo: 'MoMo', gcb: 'GCB card', absa: 'Absa', hubtel: 'Hubtel', other: 'Bank' };
 const sourceName = (source: string) => SOURCES[source] ?? source.replace(/[-_]+/g, ' ').replace(/\b[a-z]/g, (letter) => letter.toUpperCase());

@@ -17,11 +17,11 @@ import { PageHeader, usePageSpace } from '@/components/page';
 import { RoundButton } from '@/components/round-button';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
-import { activityQuery, activitySubtitle, filterChips, needsCategory, NO_FILTERS, nothingText, shownDays, withCategory } from '@/lib/activity-view';
+import { activityQuery, activitySubtitle, filterChips, needsCategory, NO_FILTERS, nothingText, withCategory } from '@/lib/activity-view';
 import { useCustomCategories } from '@/lib/custom-categories';
 import { useLive } from '@/lib/live';
 import { useOverview, useOverviewChanged } from '@/lib/overview';
-import { isPlainQuery, type LedgerRow, type Overview } from '@/lib/overview-view';
+import { activityDays, isPlainQuery, type LedgerRow, type Overview } from '@/lib/overview-view';
 import { useActivityPages } from '@/lib/transaction-pages';
 import { usePalette } from '@/lib/use-palette';
 
@@ -95,7 +95,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
     custom.reload();
     reason.show(row);
   };
-  const days = listing.status === 'ready' ? shownDays(listing.page.rows, overview.today, overview.currency, !!listing.page.nextCursor) : [];
+  const days = listing.status === 'ready' ? activityDays(listing.page.rows, overview.today) : [];
 
   const empty =
     listing.status === 'loading' ? (
@@ -127,7 +127,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
   return (
     <Screen>
       <SectionList
-        sections={days.map((day) => ({ key: day.date, name: day.name, net: day.net, data: day.rows }))}
+        sections={days.map((day) => ({ key: day.date, name: day.name, data: day.rows }))}
         keyExtractor={(row) => row.id}
         stickySectionHeadersEnabled={false}
         keyboardDismissMode="on-drag"
@@ -137,7 +137,7 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
         ListHeaderComponent={<FilterChips filters={filters} onChange={setFilters} />}
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
-        renderSectionHeader={({ section }) => <DayHeader name={section.name} net={section.net} first={section.key === days[0]?.date} />}
+        renderSectionHeader={({ section }) => <DayHeader name={section.name} first={section.key === days[0]?.date} />}
         renderItem={({ item }) => (
           <PaymentRow
             plain
@@ -191,15 +191,12 @@ function Payments({ overview, refreshing, refresh }: { overview: Overview; refre
   );
 }
 
-function DayHeader({ name, net, first }: { name: string; net: string | null; first: boolean }) {
+function DayHeader({ name, first }: { name: string; first: boolean }) {
   const palette = usePalette();
   return (
-    <View style={[styles.day, first && styles.firstDay]}>
-      <Text accessibilityRole="header" style={[styles.dayName, { color: palette.ink }]}>
-        {name}
-      </Text>
-      {net ? <Text style={[styles.dayNet, { color: palette.muted }]}>{net}</Text> : null}
-    </View>
+    <Text accessibilityRole="header" style={[styles.day, first && styles.firstDay, { color: palette.ink }]}>
+      {name}
+    </Text>
   );
 }
 
@@ -211,8 +208,6 @@ const styles = StyleSheet.create({
   problem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three, paddingBottom: 40 },
   problemText: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
   more: { paddingVertical: Spacing.four },
-  day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, paddingTop: 18, paddingBottom: 4 },
+  day: { paddingTop: 18, paddingBottom: 4, fontSize: 17, lineHeight: 22, fontWeight: '600' },
   firstDay: { paddingTop: 0 },
-  dayName: { flexShrink: 1, fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  dayNet: { fontSize: 14, lineHeight: 19, fontVariant: ['tabular-nums'] },
 });

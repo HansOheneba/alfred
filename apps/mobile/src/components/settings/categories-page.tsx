@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Problem } from '@/components/money/form';
+import { Chips, Problem } from '@/components/money/form';
 import { CategoryTile } from '@/components/money/payment-row';
 import { Sheet } from '@/components/money/sheet';
 import { Segments } from '@/components/settings/segments';
@@ -68,55 +68,51 @@ export function CategoriesPage({ open, onClose }: { open: boolean; onClose: () =
         setKind('expense');
       }}>
       {removing ? (
-        <View accessibilityRole="radiogroup">
+        <View style={styles.part}>
           <Heading title="Move its payments to" />
-          {mergeTargets(removing.category, custom).map((name) => (
-            <Row
-              key={name}
-              name={name}
-              kind={removing.category.type}
-              own={custom.some((item) => item.name === name)}
-              picked={removing.moveTo === name}
-              onPress={() => setRemoving({ ...removing, moveTo: name })}
-            />
-          ))}
+          <Chips items={mergeTargets(removing.category, custom)} picked={removing.moveTo} kind={removing.category.type} onPick={(moveTo) => setRemoving({ ...removing, moveTo })} />
           {problem}
         </View>
       ) : (
         <>
           <Segments label="Kind" choices={KINDS} value={kind} onPick={setKind} />
-          <View style={styles.close}>
+          <View style={styles.part}>
             <Heading title="Yours" />
             {load.status === 'error' ? <Problem text={load.text} /> : null}
             {load.status === 'loading' ? <ActivityIndicator color={palette.accent} accessibilityLabel="Loading" style={styles.loading} /> : null}
-            {mine.map((item) => (
-              <Row key={item.categoryId} name={item.name} kind={kind} own>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${item.name}`}
+            <View style={styles.chips}>
+              {mine.map((item) => (
+                <CategoryChip
+                  key={item.categoryId}
+                  name={item.name}
+                  kind={kind}
                   disabled={busy}
-                  onPress={() => {
+                  onRemove={() => {
                     reset();
                     setRemoving({ category: item, moveTo: fallbackCategory(item.type) });
                   }}
-                  style={({ pressed }) => [styles.trash, { opacity: pressed ? 0.5 : 1 }]}>
-                  <SymbolView name="trash" size={18} tintColor={palette.muted} />
-                </Pressable>
-              </Row>
-            ))}
-            <Pressable accessibilityRole="button" accessibilityState={{ busy }} disabled={busy} onPress={add} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-              <View style={[styles.add, { borderColor: palette.accent }]}>
-                <SymbolView name="plus" size={16} weight="medium" tintColor={palette.accent} />
-              </View>
-              <Text style={[styles.name, { color: palette.accent }]}>Add a category</Text>
-            </Pressable>
+                />
+              ))}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add a category"
+                accessibilityState={{ busy }}
+                disabled={busy}
+                onPress={add}
+                style={({ pressed }) => [styles.chip, styles.add, { backgroundColor: palette.accentSoft, opacity: pressed ? 0.6 : 1 }]}>
+                <SymbolView name="plus" size={14} weight="semibold" tintColor={palette.accent} />
+                <Text style={[styles.name, { color: palette.accent }]}>Add</Text>
+              </Pressable>
+            </View>
             {problem}
           </View>
-          <View>
-            <Heading title="Built in" />
-            {builtInCategories(kind).map((name) => (
-              <Row key={name} name={name} kind={kind} />
-            ))}
+          <View style={styles.part}>
+            <Heading title="Alfred’s" />
+            <View style={styles.chips}>
+              {builtInCategories(kind).map((name) => (
+                <CategoryChip key={name} name={name} kind={kind} />
+              ))}
+            </View>
           </View>
         </>
       )}
@@ -133,36 +129,31 @@ function Heading({ title }: { title: string }) {
   );
 }
 
-function Row({ name, kind, own = false, picked, onPress, children }: { name: string; kind: Kind; own?: boolean; picked?: boolean; onPress?: () => void; children?: ReactNode }) {
+function CategoryChip({ name, kind, disabled, onRemove }: { name: string; kind: Kind; disabled?: boolean; onRemove?: () => void }) {
   const palette = usePalette();
-  const inside = (
-    <>
-      {own ? (
-        <View style={[styles.own, { backgroundColor: palette.accentSoft }]}>
-          <SymbolView name="tag" size={17} tintColor={palette.accent} />
-        </View>
-      ) : (
-        <CategoryTile look={categoryLook(name, kind)} size={36} />
-      )}
-      <Text style={[styles.name, { color: palette.ink }]}>{name}</Text>
-      {picked ? <SymbolView name="checkmark" size={17} weight="medium" tintColor={palette.accent} /> : children}
-    </>
-  );
-  if (!onPress) return <View style={styles.row}>{inside}</View>;
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: picked }} onPress={onPress} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      {inside}
-    </Pressable>
+    <View style={[styles.chip, { backgroundColor: palette.surface2 }, onRemove && styles.removable]}>
+      <CategoryTile look={categoryLook(name, kind)} size={30} />
+      <Text numberOfLines={1} style={[styles.name, { color: palette.ink }]}>
+        {name}
+      </Text>
+      {onRemove ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${name}`} disabled={disabled} hitSlop={{ top: 1, bottom: 1, right: 4 }} onPress={onRemove} style={({ pressed }) => [styles.remove, { opacity: pressed ? 0.5 : 1 }]}>
+          <SymbolView name="xmark" size={11} weight="semibold" tintColor={palette.muted} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  close: { marginTop: -6 },
+  part: { gap: 10 },
   heading: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54 },
-  own: { width: 36, height: 36, borderRadius: Corners.pill, alignItems: 'center', justifyContent: 'center' },
-  add: { width: 36, height: 36, borderRadius: Corners.pill, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  name: { flex: 1, fontSize: 17, lineHeight: 22 },
-  trash: { width: 44, height: 44, marginRight: -11, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { maxWidth: '100%', minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 14, borderRadius: Corners.pill },
+  removable: { paddingRight: 0 },
+  add: { paddingLeft: 14 },
+  name: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  remove: { width: 36, height: 42, marginLeft: -8, alignItems: 'center', justifyContent: 'center' },
   loading: { alignSelf: 'flex-start', paddingVertical: 14 },
 });

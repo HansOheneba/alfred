@@ -49,7 +49,7 @@ function Side({ label, minor, currency, inward = false }: { label: string; minor
       </View>
       <Text style={[styles.small, { color: palette.muted }]} numberOfLines={1} adjustsFontSizeToFit>
         {currency} <Text style={[styles.figure, minor ? { color: palette.ink } : null]}>{shown.number}</Text>
-        {shown.cents}
+        {shown.cents === '.00' ? '' : shown.cents}
       </Text>
     </View>
   );

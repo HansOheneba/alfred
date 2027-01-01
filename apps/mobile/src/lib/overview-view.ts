@@ -206,11 +206,9 @@ export function activityPath(activity: ActivityQuery, cursor: string | null): st
   return `/api/overview/transactions?${query(params)}`;
 }
 
-export const dayNet = (rows: ActivityRow[]) => rows.reduce((net, row) => net + (row.type === 'income' ? row.minor : isSpending(row) ? -row.minor : 0), 0);
+export type ActivityDay = { date: string; name: string; shortDate: string | null; rows: ActivityRow[] };
 
-export type ActivityDay = { date: string; name: string; shortDate: string | null; net: string; rows: ActivityRow[] };
-
-export function activityDays(rows: ActivityRow[], today: string, currency: string): ActivityDay[] {
+export function activityDays(rows: ActivityRow[], today: string): ActivityDay[] {
   const days: { date: string; rows: ActivityRow[] }[] = [];
   for (const row of rows) {
     const last = days.at(-1);
@@ -219,8 +217,7 @@ export function activityDays(rows: ActivityRow[], today: string, currency: strin
   }
   return days.map((day) => {
     const name = dayName(day.date, today);
-    const net = dayNet(day.rows);
-    return { ...day, name, shortDate: name === 'Today' || name === 'Yesterday' ? shortDate(day.date) : null, net: signed(net >= 0 ? '+' : '−', brief(Math.abs(net), currency)) };
+    return { ...day, name, shortDate: name === 'Today' || name === 'Yesterday' ? shortDate(day.date) : null };
   });
 }
 
@@ -232,6 +229,9 @@ export function rowAmount(row: ActivityRow): { text: string; tone: 'in' | 'out' 
   if (isPutAside(row)) return { text: money(row.minor, row.currency), tone: 'aside' };
   return row.type === 'income' ? { text: signed('+', money(row.minor, row.currency)), tone: 'in' } : { text: signed('−', money(row.minor, row.currency)), tone: 'out' };
 }
+
+/** For a list, where money out is told by its colour: only money in is signed. */
+export const listAmount = (row: ActivityRow) => (rowAmount(row).tone === 'in' ? rowAmount(row).text : money(row.minor, row.currency));
 
 export function rowDetail(row: ActivityRow, today: string): [string, string][] {
   if (row.type === 'transfer') return [['From', row.from], ['To', row.to], ['When', dayName(row.date, today)]];

@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { categoryLook as webLook } from "@/app/components/category-look";
-import { dayNet as serverDayNet, type ActivityRow as ServerRow } from "@/lib/finance/analytics";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, isPutAside as serverPutAside } from "@/lib/finance/categories";
 import { appOverview } from "@/lib/web/app-overview";
 import { parseOverviewTransactionQuery } from "@/lib/web/overview";
 
 import { categoryLook } from "../apps/mobile/src/lib/category-look";
 import {
-  activityDays, activityMonth, activityPath, budgetLine, budgetPage, budgetPaymentsPath, budgetsReady, compared, dayBars, dayNet, daysLeft,
-  isPutAside, lastMonths, monthBudgets, recentPayments, rowAmount, rowDetail, whereItWent, type ActivityRow, type Budget, type Overview,
+  activityDays, activityMonth, activityPath, budgetLine, budgetPage, budgetPaymentsPath, budgetsReady, compared, dayBars, daysLeft,
+  isPutAside, lastMonths, listAmount, monthBudgets, recentPayments, rowAmount, rowDetail, whereItWent, type ActivityRow, type Budget, type Overview,
 } from "../apps/mobile/src/lib/overview-view";
 
 const row = (over: Partial<ActivityRow> & Pick<ActivityRow, "id">): ActivityRow =>
@@ -29,14 +28,13 @@ function overview(over: Partial<Overview> = {}): Overview {
 }
 
 describe("the app's money rules match the server's", () => {
-  it("counts money put aside and day totals the way the server does", () => {
+  it("counts money put aside the way the server does", () => {
     const rows = [...EXPENSE_CATEGORIES.map((category, i) => row({ id: `e${i}`, category, minor: 100 * (i + 1) })), ...INCOME_CATEGORIES.map((category, i) => row({ id: `i${i}`, type: "income", category, minor: 70 * (i + 1) })), transfer("t", "2026-12-10")];
     for (const item of rows) expect(isPutAside(item)).toBe(serverPutAside(item));
-    expect(dayNet(rows)).toBe(serverDayNet(rows as ServerRow[]));
   });
 
   it("colours each category as the web does, except the ones the iPhone design recoloured", () => {
-    const recoloured = { Personal: "rent", Social: "invest", Emergencies: "invest", "Something new": "invest" };
+    const recoloured = { Personal: "personal", Social: "invest", Emergencies: "urgent", Savings: "income", Investment: "growth", "Loan repayment": "loan", "Something new": "invest" };
     for (const category of [...EXPENSE_CATEGORIES, "Lunch at work", "Groceries", "Uber", "Electricity", "Airtime", "Barber", "Family", "Bank fees"]) {
       if (!(category in recoloured)) expect(categoryLook(category).tone).toBe(webLook(category).tone);
     }
@@ -127,16 +125,16 @@ describe("the Dashboard", () => {
 });
 
 describe("Activity", () => {
-  it("groups payments by day with each day's net, ignoring money put aside and transfers", () => {
+  it("groups payments by day", () => {
     const days = activityDays([
       row({ id: "a", date: "2026-12-10", type: "income", minor: 10_000, category: "Salary" }),
       row({ id: "b", date: "2026-12-10", minor: 2_500 }),
       row({ id: "c", date: "2026-12-10", minor: 50_000, category: "Savings" }),
       transfer("d", "2026-12-09"),
       row({ id: "e", date: "2026-12-01", minor: 300 }),
-    ], "2026-12-10", "GHS");
-    expect(days.map(({ name, shortDate, net, rows }) => [name, shortDate, net, rows.length])).toEqual([
-      ["Today", "Thu 10 Dec", "+GHS 75.00", 3], ["Yesterday", "Wed 9 Dec", "GHS 0.00", 1], ["Tue 1 Dec", null, "−GHS 3.00", 1],
+    ], "2026-12-10");
+    expect(days.map(({ name, shortDate, rows }) => [name, shortDate, rows.length])).toEqual([
+      ["Today", "Thu 10 Dec", 3], ["Yesterday", "Wed 9 Dec", 1], ["Tue 1 Dec", null, 1],
     ]);
   });
 
@@ -145,6 +143,13 @@ describe("Activity", () => {
     expect(rowAmount(row({ id: "b", minor: 4_500 }))).toEqual({ text: "−GHS 45.00", tone: "out" });
     expect(rowAmount(row({ id: "c", minor: 4_500, category: "Investment" }))).toEqual({ text: "GHS 45.00", tone: "aside" });
     expect(rowAmount(transfer("d", "2026-12-10"))).toEqual({ text: "GHS 500.00", tone: "moved" });
+  });
+
+  it("signs only money in on a list, where money out is told by its colour", () => {
+    expect(listAmount(row({ id: "a", minor: 300_000 }))).toBe("GHS 3,000.00");
+    expect(listAmount(row({ id: "b", type: "income", minor: 1_543_845, category: "Salary" }))).toBe("+GHS 15,438.45");
+    expect(listAmount(row({ id: "c", minor: 4_500, category: "Investment" }))).toBe("GHS 45.00");
+    expect(listAmount(transfer("d", "2026-12-10"))).toBe("GHS 500.00");
   });
 
   it("opens a payment to its category, how it was paid, when and what, and a transfer to its accounts", () => {

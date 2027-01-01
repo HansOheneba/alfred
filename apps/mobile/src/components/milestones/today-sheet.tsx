@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { PaymentLine } from '@/components/dashboard/payment-line';
 import { BottomSheet } from '@/components/money/sheet';
-import { loggedAmount } from '@/lib/dashboard-view';
 import type { LoggedForYou } from '@/lib/milestones-view';
+import { typedMinor } from '@/lib/money';
 import { useOverviewChanged } from '@/lib/overview';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit, write } from '@/lib/write';
@@ -49,7 +49,12 @@ export function TodaySheet({ open, logged, onClose, onDismissed, onLeave }: Prop
           <View>
             <Text style={[styles.label, { color: palette.muted }]}>Logged for you</Text>
             {logged.map((item) => (
-              <PaymentLine key={item.id} category={item.category} type={item.type} title={item.description || item.category} subtitle={`${item.category} · ${item.time}`} amount={loggedAmount(item)} />
+              <PaymentLine
+                key={item.id}
+                payment={{ ...item, minor: typedMinor(item.amount) }}
+                title={item.description || item.category}
+                subtitle={`${item.category} · ${item.time}`}
+              />
             ))}
           </View>
           {problem}

@@ -46,7 +46,6 @@ export default function SettingsScreen() {
   const close = () => setPage(null);
   const patch = (change: SettingsPatch) => save({ kind: 'patch', patch: change });
   const email = settings?.email || user?.email || '';
-  const initial = Array.from(settings?.name.trim() ?? '')[0]?.toUpperCase();
   const flag = settings && flagFor(settings.currency);
   const money = settings && capitalised(currencyName(settings.currency));
 
@@ -64,15 +63,7 @@ export default function SettingsScreen() {
           accessibilityLabel={`Account, ${settings?.name || email}`}
           onPress={show('account')}
           style={({ pressed }) => [styles.profile, { backgroundColor: palette.surface2 }, pressed && { opacity: 0.6 }]}>
-          {initial ? (
-            <View style={[styles.face, { backgroundImage: `linear-gradient(160deg, ${palette.heroTop} 10%, ${palette.heroBottom} 80%)` }]}>
-              <Text allowFontScaling={false} style={[styles.initial, { color: palette.heroInk }]}>
-                {initial}
-              </Text>
-            </View>
-          ) : (
-            <Disc icon="person" size={52} accent />
-          )}
+          <Disc icon="person" size={52} accent />
           <View style={styles.who}>
             {settings ? <Text style={[styles.name, { color: settings.name ? palette.ink : palette.accent }]}>{settings.name || 'Add your name'}</Text> : null}
             <Text numberOfLines={1} style={[styles.email, { color: palette.muted }]}>
@@ -145,8 +136,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   page: { gap: 22 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 16, borderRadius: Corners.card, borderCurve: 'continuous' },
-  face: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   who: { flex: 1 },
   name: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   email: { fontSize: 14, lineHeight: 19 },

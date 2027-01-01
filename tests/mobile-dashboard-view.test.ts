@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { monthMarks } from "../apps/mobile/src/lib/chart-shape";
-import { firstSteps, loggedAmount, paymentAmount } from "../apps/mobile/src/lib/dashboard-view";
+import { firstSteps, paymentAmount } from "../apps/mobile/src/lib/dashboard-view";
 
 const spent = (day: number, minor: number, income = 0) => ({ date: `2026-11-${String(day).padStart(2, "0")}`, spent: minor, income });
 
@@ -50,8 +50,7 @@ describe("Get Started", () => {
 
 describe("amounts", () => {
   it("mark only money coming in, in the person's own currency", () => {
-    expect(paymentAmount("expense", 9600, "NGN")).toBe("NGN 96.00");
-    expect(paymentAmount("income", 490000, "NGN")).toBe("+NGN 4,900.00");
-    expect(loggedAmount({ id: "1", description: "Chop Bar", category: "Food", type: "expense", amount: "1296.5", currency: "NGN", time: "1:14 PM" })).toBe("NGN 1,296.50");
+    expect(paymentAmount({ type: "expense", minor: 9600, currency: "NGN" })).toBe("NGN 96.00");
+    expect(paymentAmount({ type: "income", minor: 490000, currency: "NGN" })).toBe("+NGN 4,900.00");
   });
 });

@@ -1,4 +1,3 @@
-import type { SFSymbol } from 'expo-symbols';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -11,23 +10,15 @@ import { Card } from '@/components/money/parts';
 import { SymbolView } from '@/components/symbol';
 import { Corners } from '@/constants/theme';
 import { motionReduced } from '@/lib/accessibility';
-import { categoryLook, type CategoryTone } from '@/lib/category-look';
+import type { CategoryLook } from '@/lib/category-look';
 import type { Chat } from '@/lib/chat-store';
 import type { MessageView, PaymentView } from '@/lib/message-view';
-import { cardChoices, choiceLook, pile, stackWords, type PaymentCard } from '@/lib/payment-card';
+import { cardChoices, cardLook, choiceLook, pile, stackWords, type PaymentCard } from '@/lib/payment-card';
 import { usePalette, useTones } from '@/lib/use-palette';
 
 export type PaymentTarget = { mode: 'answer' | 'change'; id: string };
 
-type Look = { tone: CategoryTone; icon: SFSymbol };
-
-function lookOf(card: PaymentCard): Look {
-  if (card.kind === 'between') return { tone: 'invest', icon: 'arrow.left.arrow.right' };
-  if (card.kind === 'in') return { tone: 'income', icon: 'arrow.down.to.line' };
-  return card.category ? (choiceLook(card.category) ?? categoryLook(card.category)) : { tone: 'other', icon: 'creditcard' };
-}
-
-export function Disc({ look, size, faded = false }: { look: Look; size: number; faded?: boolean }) {
+export function Disc({ look, size, faded = false }: { look: CategoryLook; size: number; faded?: boolean }) {
   const tone = useTones()[look.tone];
   const palette = usePalette();
   return (
@@ -242,7 +233,7 @@ function PaymentCardView({ payment: { card, trouble, justArrived, day }, place, 
           style={({ pressed }) => [styles.payment, pressed && { backgroundColor: palette.surface2 }]}>
           <View style={styles.category}>
             <Animated.View key={`${card.kind}:${card.category}`} entering={pops ? ZoomIn.springify().damping(14).stiffness(220) : undefined}>
-              <Disc look={lookOf(card)} size={44} faded={removed} />
+              <Disc look={cardLook(card)} size={44} faded={removed} />
             </Animated.View>
             {card.status === 'logged' ? (
               <Animated.View
@@ -296,7 +287,7 @@ function Ask({ card, chat, locked, onMore }: { card: PaymentCard; chat: Chat; lo
       <Text style={[styles.small, styles.medium, { color: palette.muted }]}>What was it for?</Text>
       <View style={styles.choices}>
         {shown.map((choice) => (
-          <ChoiceChip key={choice} label={choice} look={chipLook(choice, card)} disabled={locked} onPress={() => void chat.file(card.id, choice)} />
+          <ChoiceChip key={choice} label={choice} look={choiceLook(choice, card.direction)} disabled={locked} onPress={() => void chat.file(card.id, choice)} />
         ))}
         {more ? <ChoiceChip label="More" look={{ tone: 'other', icon: 'ellipsis' }} disabled={locked} onPress={onMore} /> : null}
       </View>
@@ -304,13 +295,7 @@ function Ask({ card, chat, locked, onMore }: { card: PaymentCard; chat: Chat; lo
   );
 }
 
-/** Kinds of money in are told apart by their icons, not by colour. */
-function chipLook(choice: string, { direction }: PaymentCard): Look | null {
-  const look = choiceLook(choice);
-  return look && direction === 'in' ? { ...look, tone: 'other' } : look;
-}
-
-function ChoiceChip({ label, look, disabled, onPress }: { label: string; look: Look | null; disabled: boolean; onPress: () => void }) {
+function ChoiceChip({ label, look, disabled, onPress }: { label: string; look: CategoryLook; disabled: boolean; onPress: () => void }) {
   const palette = usePalette();
   const tones = useTones();
   return (
@@ -322,7 +307,7 @@ function ChoiceChip({ label, look, disabled, onPress }: { label: string; look: L
       onPress={onPress}
       hitSlop={{ top: 7, bottom: 7, left: 3, right: 3 }}
       style={({ pressed }) => [styles.chip, { backgroundColor: pressed ? palette.accentSoft : palette.surface, borderColor: pressed ? palette.accentLine : palette.line, opacity: disabled ? 0.45 : 1 }]}>
-      {look ? <SymbolView name={look.icon} size={13} weight="medium" tintColor={tones[look.tone].fg} style={styles.chipIcon} /> : null}
+      <SymbolView name={look.icon} size={13} weight="medium" tintColor={tones[look.tone].fg} style={styles.chipIcon} />
       <Text style={[styles.small, styles.medium, { color: palette.ink }]}>{label}</Text>
     </Pressable>
   );

@@ -96,7 +96,7 @@ function Choices({ row, kind, fromText, custom, today, saving, onChoose }: Omit<
       <ScrollView style={[styles.scroll, { maxHeight: height * 0.55 }]} contentContainerStyle={styles.grid} alwaysBounceVertical={false}>
         {shown.map((item) => choice(item, categoryLook(item, kind), () => onChoose(item)))}
         {fromText ? choice(BETWEEN_ACCOUNTS, TRANSFER_LOOK, () => onChoose(BETWEEN_ACCOUNTS), true) : null}
-        {own && !all && more.length ? choice('More', { tone: 'other', icon: 'square.grid.2x2' }, () => setAll(true), true) : null}
+        {own && !all && more.length ? choice('More', { tone: 'other', icon: 'ellipsis' }, () => setAll(true), true) : null}
         {own && all ? choice('New category', { tone: 'other', icon: 'plus' }, () => askNewCategory(kind, [...first, ...more], onChoose), true) : null}
       </ScrollView>
     </>
