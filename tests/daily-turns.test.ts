@@ -129,7 +129,7 @@ describe("at the limit, nothing is sent to Claude", () => {
 
   it("for any metered call, a bank text or a reply's wording", async () => {
     await expect(chatCompletion(ai, [{ role: "user", content: "hi" }], { meter: modelMeter(settings, AMA, "chat") }, claude as unknown as typeof fetch)).rejects.toBeInstanceOf(DailyLimitError);
-    expect(await createUnknownTextReader(ai, claude as unknown as typeof fetch, settings)("Ecobank: GHS 50.00 debited", { sender: "Ecobank", now: NOW, ownerId: AMA })).toEqual([]);
+    await expect(createUnknownTextReader(ai, claude as unknown as typeof fetch, settings)("Ecobank: GHS 50.00 debited", { sender: "Ecobank", now: NOW, ownerId: AMA })).rejects.toBeInstanceOf(DailyLimitError);
     await expect(createVoice(ai, claude as unknown as typeof fetch, settings)({ draft: "Saved.", userText: "hi", intent: "chat", profile: { ...profile(), profileId: AMA }, channel: "web" })).rejects.toBeInstanceOf(DailyLimitError);
     expect(claude).not.toHaveBeenCalled();
   });

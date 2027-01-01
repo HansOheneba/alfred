@@ -1,9 +1,11 @@
-import { sourceName } from "@/lib/bank/parse";
+import { parseBankText, sourceName } from "@/lib/bank/parse";
 import type { BankMessage, BankStore } from "@/lib/bank/store";
 
 
 export const SAME_PAYMENT_MS = 3 * 60_000;
+export const SECOND_TEXT_MS = 15 * 60_000;
 export const FEE_MAX = 10;
+const BIG_FEE_MAX = 50;
 export const LATE_TEXT_MS = 24 * 3_600_000;
 export const HOLD_DAYS = 10;
 
@@ -13,9 +15,12 @@ export function isBare(message: Pick<BankMessage, "counterparty" | "kind">): boo
   return !message.counterparty && (message.kind === "payment" || message.kind === "hold_settle");
 }
 
+const apart = (a: BankMessage, b: BankMessage) => Math.abs(Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
+export const closeTo = (message: BankMessage) => (item: BankMessage) => apart(message, item) <= SAME_PAYMENT_MS;
+
 export async function nearby(bank: BankStore, message: BankMessage): Promise<BankMessage[]> {
   const at = Date.parse(message.occurredAt);
-  const around = await bank.listBetween(message.ownerId, new Date(at - SAME_PAYMENT_MS).toISOString(), new Date(at + SAME_PAYMENT_MS).toISOString());
+  const around = await bank.listBetween(message.ownerId, new Date(at - SECOND_TEXT_MS).toISOString(), new Date(at + SECOND_TEXT_MS).toISOString());
   return around.filter((item) => item.id !== message.id && item.source === message.source && item.direction === message.direction);
 }
 
@@ -48,42 +53,78 @@ export function isBillPay(message: Pick<BankMessage, "source" | "direction" | "c
   return message.source === "momo" && message.direction === "out" && /^bills[.\s_-]*inv\.?$/i.test(message.counterparty.trim());
 }
 
-function isShopReceipt(message: Pick<BankMessage, "readBy" | "source">): boolean {
-  return message.readBy === "model" && !["momo", "gcb", "hubtel"].includes(message.source);
+const ACCOUNT_SOURCES = new Set(["momo", "gcb", "hubtel", "absa"]);
+const accountProof = (message: Pick<BankMessage, "source" | "balance">) => ACCOUNT_SOURCES.has(message.source) ? 2 : message.balance !== null ? 1 : 0;
+const letters = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, "");
+
+function sharesName(payment: BankMessage, receipt: BankMessage): boolean {
+  const payee = letters(payment.counterparty);
+  const shop = [receipt.counterparty, receipt.source === "other" ? "" : receipt.source].map(letters).filter((name) => name.length >= 3);
+  return payee.length >= 3 && shop.some((name) => payee.includes(name) || name.includes(payee));
 }
 
-export async function billPayTwin(bank: BankStore, message: BankMessage): Promise<BankMessage | null> {
-  const payment = isBillPay(message);
-  if (!payment && !isShopReceipt(message)) return null;
-  return twinOf(bank, message, (item) => (payment ? isShopReceipt(item) : isBillPay(item)));
+export function receiptAndPayment(a: BankMessage, b: BankMessage): { receipt: BankMessage; payment: BankMessage } | null {
+  if (a.source === b.source || a.direction !== b.direction || accountProof(a) === accountProof(b)) return null;
+  const [receipt, payment] = accountProof(a) < accountProof(b) ? [a, b] : [b, a];
+  return receipt.readBy === "model" && receipt.kind !== "loan_in" && payment.kind !== "loan_in" ? { receipt, payment } : null;
+}
+
+export async function receiptTwin(bank: BankStore, message: BankMessage): Promise<{ receipt: BankMessage; payment: BankMessage } | null> {
+  const twin = await twinOf(bank, message, (item) => {
+    const pair = receiptAndPayment(message, item);
+    if (!pair) return false;
+    if (isBillPay(pair.payment) || sharesName(pair.payment, pair.receipt)) return true;
+    return !pair.payment.counterparty && accountProof(pair.receipt) === 0 && closeTo(message)(item);
+  });
+  return twin && receiptAndPayment(message, twin);
+}
+
+export const differentIds = (a: BankMessage, b: BankMessage) => a.source === b.source && Boolean(a.externalId && b.externalId) && a.externalId !== b.externalId;
+export const differentBalances = (a: BankMessage, b: BankMessage) => a.source === b.source && a.balance !== null && b.balance !== null && a.balance !== b.balance;
+
+const samePrincipal = (message: BankMessage) => (item: BankMessage) => minor(item.amount) === minor(message.amount) && item.currency === message.currency;
+
+export function repeatedText(message: BankMessage, around: BankMessage[]): BankMessage | null {
+  if (message.kind === "card_hold") return null;
+  return around.filter(samePrincipal(message)).filter(closeTo(message)).find((item) => item.kind !== "card_hold" && !differentIds(item, message) &&
+    (item.balance !== null && item.balance === message.balance || item.raw === message.raw)) ?? null;
+}
+
+function namesNobody(message: BankMessage): boolean {
+  if (!message.counterparty) return true;
+  if (message.readBy === "model") return false;
+  const [parsed] = parseBankText(message.raw, { now: new Date(message.occurredAt), timeZone: "UTC", sender: message.source, loose: true });
+  return parsed !== undefined && !parsed.counterparty;
 }
 
 export function otherText(message: BankMessage, around: BankMessage[]): BankMessage | null {
-  const same = around.filter((item) => minor(item.amount) === minor(message.amount) && item.currency === message.currency);
-  const bare = same.filter((item) => !item.counterparty);
-  const named = same.filter((item) => item.counterparty && item.kind !== "hold_settle");
+  const same = around.filter(samePrincipal(message)).filter((item) => closeTo(message)(item) || !differentBalances(item, message));
+  const bare = same.filter(namesNobody);
+  const named = same.filter((item) => !namesNobody(item) && item.kind !== "hold_settle");
   const [partners, rivals] = message.counterparty ? [bare, named] : [named, bare];
   if (rivals.length >= partners.length) return null;
   const taken = new Set(rivals.map((item) => item.transactionId).filter(Boolean));
   const rank = (item: BankMessage) => item.status === message.status ? 0 : item.status === "needs_label" ? 1 : item.transactionId && taken.has(item.transactionId) ? 3 : 2;
-  return [...partners].sort((left, right) => rank(left) - rank(right))[0];
+  return [...partners].sort((left, right) => rank(left) - rank(right) || apart(message, left) - apart(message, right))[0];
 }
 
+const feeSized = (fee: BankMessage, payment: BankMessage) => {
+  const charge = minor(fee.amount), paid = minor(payment.amount);
+  return charge <= FEE_MAX * 100 ? charge * 5 <= paid : charge <= BIG_FEE_MAX * 100 && charge * 100 <= paid;
+};
+
 export function feeFor(message: BankMessage, around: BankMessage[]): BankMessage | null {
-  const fee = minor(message.amount);
-  if (message.direction !== "out" || !isBare(message) || fee > FEE_MAX * 100) return null;
-  return around.find((item) => minor(item.amount) >= fee * 5) ?? null;
+  if (message.direction !== "out" || !isBare(message)) return null;
+  return around.find((item) => feeSized(message, item)) ?? null;
 }
 
 export function feesAround(message: BankMessage, around: BankMessage[]): BankMessage[] {
   if (message.direction !== "out") return [];
-  const amount = minor(message.amount);
   return around.filter(
     (item) =>
       isBare(item) &&
       (item.status === "needs_label" || item.status === "skipped" && !item.transactionId) &&
-      minor(item.amount) <= FEE_MAX * 100 &&
-      minor(item.amount) * 5 <= amount,
+      feeSized(item, message),
   );
 }
 

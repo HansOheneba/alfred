@@ -271,6 +271,13 @@ function parseOne(body: string, hint: BankSource | null, generic: boolean): Pars
     };
   }
 
+  const cash = text.match(new RegExp(`Cash (Out made|In received) for GHS\\s*${MONEY}\\s+(?:to|from)\\s+(.+?)\\s*[.,]?\\s*Current Balance`, "i"));
+  if (cash) {
+    const amount = amountOf(cash[2]);
+    if (!amount) return null;
+    return { source: "momo", externalId, direction: /^out/i.test(cash[1]) ? "out" : "in", amount, fee: feeOf(text), counterparty: clean(cash[3]).slice(0, 120), reference, balance: momoBalance, raw: text };
+  }
+
   const payee = text.match(PAYEE_PAYMENT);
   if (payee) {
     const amount = amountOf(payee[3]);
