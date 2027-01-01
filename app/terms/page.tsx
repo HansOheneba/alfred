@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 
-import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
+import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, OPERATOR_BRAND, type LegalSection } from "@/app/beta/legal";
 
 export const metadata: Metadata = {
   title: "Alfred · Terms",
-  description: "The terms for using Alfred during its closed beta.",
+  description: "The terms for using Alfred.",
 };
 
 const SECTIONS: LegalSection[] = [
   {
-    title: "The beta",
+    title: "The service",
     body: (
       <>
-        <p>Alfred is in a closed beta. You need an invite to make an account, and it’s free while the beta lasts.</p>
-        <p>Because it’s a beta, things will change. Features may be added, changed or taken away, and Alfred may sometimes be slow or unavailable. We may end the beta. If we do, we’ll tell you first and give you time to download your data.</p>
-        <p>We won’t charge you for anything without asking you first.</p>
+        <p>Alfred is free to use. You may need an invite to make an account. We won’t charge you for anything without asking you first.</p>
+        <p>Features may be added, changed or taken away, and Alfred may sometimes be slow or unavailable. If we ever close Alfred, we’ll tell you first and give you time to download your data.</p>
       </>
     ),
   },
@@ -40,7 +39,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Your data",
-    body: <p>What you log is yours. You let {OPERATOR} store it and process it only to run Alfred for you, as the <a href="/privacy">Privacy page</a> explains. You can download your data, delete it, or close your account from Settings at any time.</p>,
+    body: <p>What you log is yours. You let us store it and process it only to run Alfred for you, as the <a href="/privacy">Privacy Policy</a> explains. You can download your data, delete it, or close your account from Settings at any time.</p>,
   },
   {
     title: "Using Alfred fairly",
@@ -69,8 +68,8 @@ const SECTIONS: LegalSection[] = [
     title: "Our responsibility",
     body: (
       <>
-        <p>We work hard to keep Alfred accurate and running, but during the beta it’s offered as it is, without promises that it will always work or always be right.</p>
-        <p>As far as the law allows, {OPERATOR} isn’t responsible for losses that come from relying on Alfred’s numbers or suggestions, or from Alfred being unavailable. Nothing here takes away rights you have by law.</p>
+        <p>We work hard to keep Alfred accurate and running, but it’s offered as it is, without promises that it will always work or always be right.</p>
+        <p>As far as the law allows, {OPERATOR_BRAND} isn’t responsible for losses that come from relying on Alfred’s numbers or suggestions, or from Alfred being unavailable. Nothing here takes away rights you have by law.</p>
       </>
     ),
   },
@@ -89,7 +88,7 @@ export default function TermsPage() {
     <LegalPage
       title="Terms"
       updated={LEGAL_UPDATED}
-      intro={<p>These terms are the agreement between you and {OPERATOR}, who run Alfred. By using Alfred, you accept them.</p>}
+      intro={<p>These terms are the agreement between you and {OPERATOR} (“{OPERATOR_BRAND}”, “we”, “us”), who runs Alfred. By using Alfred, you accept them.</p>}
       sections={SECTIONS}
     />
   );

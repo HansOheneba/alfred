@@ -33,7 +33,7 @@ const TRUST: { icon: SiteIconName; tone: string; title: string; body: string }[]
 ];
 
 const BETA_FAQ = [
-  { q: "Who can join the beta?", a: "Anyone can join the waitlist. We let people in a small batch at a time so we can listen closely to everyone using Alfred." },
+  { q: "Who can use Alfred?", a: "Anyone can join the waitlist. We let people in a small batch at a time so we can listen closely to everyone using Alfred." },
   { q: "When will I get my invite?", a: "Invites go out in small groups, in the order people joined. When it’s your turn, we’ll email you a link to make your account." },
 ];
 
@@ -60,7 +60,7 @@ export function BetaSite({ member, open = openSignUpOn() }: { member: boolean; o
 
       <header className="beta-nav beta-wrap">
         <a href="#top" aria-label="Alfred"><Logo /></a>
-        {member ? <OpenAlfred /> : <a className="beta-button" href={open ? `${APP_URL}/signup` : "#join"}>{open ? "Create account" : "Join the beta"}</a>}
+        {member ? <OpenAlfred /> : <a className="beta-button" href={open ? `${APP_URL}/signup` : "#join"}>{open ? "Create account" : "Join the waitlist"}</a>}
       </header>
 
       <main id="top">

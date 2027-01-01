@@ -44,7 +44,7 @@ const SECTIONS: LegalSection[] = [
     title: "Download or delete my data",
     body: (
       <p>
-        In the iPhone app, open Settings and tap your name. You can download your data, delete it, or close your account for good. The <a href="/privacy">Privacy page</a> explains what Alfred keeps.
+        In the iPhone app, open Settings and tap your name. You can download your data, delete it, or close your account for good. The <a href="/privacy">Privacy Policy</a> explains what Alfred keeps.
       </p>
     ),
   },

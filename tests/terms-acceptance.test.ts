@@ -9,7 +9,7 @@ import { LEGAL_UPDATED, LEGAL_VERSION } from "@/app/beta/legal";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
 
-const MIGRATION = "supabase/migrations/20261230220000_privacy_payment_texts.sql";
+const MIGRATION = "supabase/migrations/20270101090000_formal_privacy_policy.sql";
 
 describe("agreeing to the Terms and Privacy", () => {
   it("says so on Create an account, with both pages a tap away", () => {
@@ -27,8 +27,8 @@ describe("agreeing to the Terms and Privacy", () => {
   });
 
   it("shows the version's day as the pages' Last updated date", () => {
-    expect(LEGAL_VERSION).toBe("2026-12-30");
-    expect(LEGAL_UPDATED).toBe("30 December 2026");
+    expect(LEGAL_VERSION).toBe("2027-01-01");
+    expect(LEGAL_UPDATED).toBe("1 January 2027");
   });
 
   it("records the version and time on every new profile, and nothing on older ones", async () => {
