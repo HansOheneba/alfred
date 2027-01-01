@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { EMAIL_OTP_LENGTH } from "@/lib/auth/email-otp";
 
-import { CODE_LENGTH, codeProblem, nextCode, nextFlow, passwordProblem, PROVIDERS, saveProblem, sessionIn, signInProblem, START, wordsFor, type Flow, type FlowEvent, type Problem } from "../apps/mobile/src/lib/auth-view";
+import { PASSWORD_RULES as SERVER_RULES, passwordProblem as serverProblem } from "@/lib/auth/password-rules";
+import { CODE_LENGTH, codeProblem, nextCode, nextFlow, PASSWORD_RULES, passwordProblem, PROVIDERS, saveProblem, sessionIn, signInProblem, START, wordsFor, type Flow, type FlowEvent, type Problem } from "../apps/mobile/src/lib/auth-view";
 
 const EMAIL = "ama.mensah@example.com";
 const after = (...events: FlowEvent[]): Flow => events.reduce(nextFlow, START);
@@ -103,13 +104,17 @@ describe("what went wrong", () => {
   });
 
   it("never says whether an email has an account", () => {
-    const all: Problem[] = ["offline", "closed", "bad-email", "wrong-code", "no-password", "wrong-password", "short-password", "long-password", "too-many", "too-slow", "not-sent", "not-signed-in", "not-saved", "cannot-save", "provider"];
+    const all: Problem[] = ["offline", "closed", "bad-email", "wrong-code", "no-password", "wrong-password", "weak-password", "long-password", "too-many", "too-slow", "not-sent", "not-signed-in", "not-saved", "cannot-save", "provider"];
     for (const problem of all) expect(JSON.stringify(wordsFor(problem))).not.toMatch(/account|registered|exist|\u2014/i);
   });
 
   it("holds a new password to what the server takes", () => {
-    expect(passwordProblem("short")).toBe("short-password");
-    expect(passwordProblem("long enough")).toBeNull();
+    expect(passwordProblem("Ab1-")).toBe("weak-password");
+    expect(passwordProblem("Mango-tree-42")).toBeNull();
+    for (const password of ["", "Ab1-", "mango-tree-42", "MANGO-TREE-42", "Mango-tree", "Mangotree42", "Mango tree 42", "Mango-tree-42", "é".repeat(40)]) {
+      expect(PASSWORD_RULES.map((rule) => [rule.text, rule.met(password)])).toEqual(SERVER_RULES.map((rule) => [rule.text, rule.met(password)]));
+      expect(passwordProblem(password) === null).toBe(serverProblem(password) === null);
+    }
     expect(passwordProblem("é".repeat(40))).toBe("long-password");
   });
 

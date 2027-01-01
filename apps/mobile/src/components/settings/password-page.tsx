@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
+import { PasswordTicks } from '@/components/auth/parts';
 import { Button } from '@/components/button';
 import { Problem } from '@/components/money/form';
 import { AboveKeyboard } from '@/components/settings/above-keyboard';
@@ -8,16 +9,15 @@ import { CodeStep } from '@/components/settings/code-step';
 import { SecretField } from '@/components/settings/fields';
 import type { SheetPage } from '@/components/settings/sheet-page';
 import { passwordNotes, passwordReady } from '@/lib/account-view';
-import { CODE_LENGTH, SHORTEST_PASSWORD } from '@/lib/auth-view';
+import { CODE_LENGTH } from '@/lib/auth-view';
 import { supabase } from '@/lib/supabase';
 import { usePalette } from '@/lib/use-palette';
 import { useEdit, write } from '@/lib/write';
 
 const START = { password: '', again: '', tried: false, code: '', round: 0 };
-const LENGTH = {
+const FIT = {
   none: null,
-  good: { text: `At least ${SHORTEST_PASSWORD} characters`, tone: 'good' },
-  short: { text: `Use at least ${SHORTEST_PASSWORD} characters`, tone: 'bad' },
+  weak: { text: 'Your password needs everything below', tone: 'bad' },
   long: { text: 'Use at most 72 characters', tone: 'bad' },
 } as const;
 
@@ -85,7 +85,8 @@ export function usePasswordPage({ adding, email, onBack, onSaved }: { adding: bo
     leading: { title: 'Back', disabled: busy, onPress: onBack },
     content: (
       <>
-        <SecretField label="New password" value={password} onChangeText={(typed) => type({ password: typed })} autoFocus returnKeyType="next" note={LENGTH[notes.length]} />
+        <SecretField label="New password" value={password} onChangeText={(typed) => type({ password: typed })} autoFocus returnKeyType="next" note={FIT[notes.fit]} />
+        <PasswordTicks password={password} />
         <SecretField
           label="Type it again"
           value={again}

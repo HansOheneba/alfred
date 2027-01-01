@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EmailField, PasswordField } from '@/components/auth/fields';
 import { AuthPage } from '@/components/auth/page';
-import { EntryFooter, Notice, ProviderButtons, TextLink, Tick } from '@/components/auth/parts';
+import { EntryFooter, Notice, PasswordTicks, ProviderButtons, TextLink, Tick } from '@/components/auth/parts';
 import { Button } from '@/components/button';
 import { OtpInput } from '@/components/otp-input';
 import { BackButton, CloseButton } from '@/components/round-button';
-import { cleanEmail, CODE_LENGTH, emailOk, PROVIDERS, SHORTEST_PASSWORD, wordsFor, type Entry, type Flow, type Provider, type Step } from '@/lib/auth-view';
+import { cleanEmail, CODE_LENGTH, emailOk, PROVIDERS, wordsFor, type Entry, type Flow, type Provider, type Step } from '@/lib/auth-view';
 import { usePalette } from '@/lib/use-palette';
 
 type Props = {
@@ -152,12 +152,10 @@ export function NewPasswordStep({ flow, onEdited, onSave, onClose }: Pick<Props,
           }}
           onSubmitEditing={save}
           autoFocus
-          wrong={flow.problem === 'short-password' || flow.problem === 'long-password'}
+          wrong={flow.problem === 'weak-password' || flow.problem === 'long-password'}
           problem={line}
         />
-        <View style={styles.rule}>
-          <Tick title={`At least ${SHORTEST_PASSWORD} characters`} done={password.length >= SHORTEST_PASSWORD} />
-        </View>
+        <PasswordTicks password={password} />
       </View>
       {card}
     </AuthPage>
@@ -173,5 +171,4 @@ const styles = StyleSheet.create({
   waiting: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   waitingText: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
   fresh: { gap: 10 },
-  rule: { paddingLeft: 4 },
 });

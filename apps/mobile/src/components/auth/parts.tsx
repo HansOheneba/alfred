@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { SymbolView } from '@/components/symbol';
 import { Corners, Spacing } from '@/constants/theme';
-import type { Provider, Words } from '@/lib/auth-view';
+import { PASSWORD_RULES, type Provider, type Words } from '@/lib/auth-view';
 import { usePalette } from '@/lib/use-palette';
 import { openWebPage } from '@/lib/web-pages';
 
@@ -41,6 +41,16 @@ export function Tick({ title, done = true }: { title: string; done?: boolean }) 
     <View accessible accessibilityLabel={title} accessibilityState={{ checked: done }} style={styles.tick}>
       <SymbolView name={done ? 'checkmark' : 'circle'} size={done ? 15 : 13} weight="medium" tintColor={color} style={styles.tickIcon} />
       <Text style={[styles.tickText, { color }]}>{title}</Text>
+    </View>
+  );
+}
+
+export function PasswordTicks({ password }: { password: string }) {
+  return (
+    <View style={styles.ticks}>
+      {PASSWORD_RULES.map((rule) => (
+        <Tick key={rule.text} title={rule.text} done={rule.met(password)} />
+      ))}
     </View>
   );
 }
@@ -121,6 +131,7 @@ const styles = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: Corners.card, borderCurve: 'continuous', paddingHorizontal: Spacing.three, paddingVertical: 14 },
   noticeIcon: { width: 24, height: 24 },
   noticeWords: { flex: 1 },
+  ticks: { gap: 6, paddingLeft: 4 },
   tick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   tickIcon: { width: 18, height: 18 },
   tickText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },

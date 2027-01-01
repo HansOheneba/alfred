@@ -10,16 +10,16 @@ describe("Account in the app", () => {
   });
 
   it("turns password boxes red only after a try, and praises a long enough one at once", () => {
-    expect(passwordNotes("mango", "", false)).toEqual({ length: "none", again: "none" });
-    expect(passwordNotes("mango", "mango", true)).toEqual({ length: "short", again: "none" });
-    expect(passwordNotes("mango-tree-42", "mango", false)).toEqual({ length: "good", again: "none" });
-    expect(passwordNotes("mango-tree-42", "mango-tree-4", true)).toEqual({ length: "good", again: "different" });
-    expect(passwordNotes("é".repeat(37), "", false).length).toBe("long");
+    expect(passwordNotes("mango", "", false)).toEqual({ fit: "none", again: "none" });
+    expect(passwordNotes("mango", "mango", true)).toEqual({ fit: "weak", again: "none" });
+    expect(passwordNotes("Mango-tree-42", "mango", false)).toEqual({ fit: "none", again: "none" });
+    expect(passwordNotes("Mango-tree-42", "Mango-tree-4", true)).toEqual({ fit: "none", again: "different" });
+    expect(passwordNotes("é".repeat(37), "", false).fit).toBe("long");
   });
 
   it("saves only a password typed the same twice", () => {
-    expect(passwordReady("mango-tree-42", "mango-tree-42")).toBe(true);
-    expect(passwordReady("mango-tree-42", "mango-tree-43")).toBe(false);
+    expect(passwordReady("Mango-tree-42", "Mango-tree-42")).toBe(true);
+    expect(passwordReady("Mango-tree-42", "Mango-tree-43")).toBe(false);
     expect(passwordReady("mango", "mango")).toBe(false);
   });
 
