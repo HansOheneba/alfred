@@ -11,7 +11,7 @@ describe("the website for someone who already has Alfred", () => {
     expect(html).toContain(`href="${APP_URL}/"`);
     expect(html.match(/Open Alfred/g)?.length).toBe(3);
     expect(html).not.toContain('type="email"');
-    expect(html).not.toContain("Join the beta");
+    expect(html).not.toContain("Join the waitlist");
     expect(html).not.toContain("Get your invite");
     expect(html.match(/Add another email/g)?.length).toBe(2);
     expect(html.indexOf("Open Alfred", html.indexOf('id="join"'))).toBeLessThan(html.indexOf("Add another email"));
@@ -20,7 +20,7 @@ describe("the website for someone who already has Alfred", () => {
   it("still asks everyone else for an email", () => {
     const html = renderToStaticMarkup(createElement(BetaSite, { member: false }));
     expect(html).toContain('type="email"');
-    expect(html).toContain("Join the beta");
+    expect(html).toContain("Join the waitlist");
     expect(html).not.toContain("Open Alfred");
   });
 });

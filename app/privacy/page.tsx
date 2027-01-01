@@ -1,109 +1,103 @@
 import type { Metadata } from "next";
 
-import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, type LegalSection } from "@/app/beta/legal";
+import { ContactLink, LEGAL_UPDATED, LegalPage, OPERATOR, OPERATOR_BRAND, type LegalSection } from "@/app/beta/legal";
 
 export const metadata: Metadata = {
-  title: "Alfred · Privacy",
-  description: "What Alfred keeps and how to download or delete your data.",
+  title: "Alfred · Privacy Policy",
+  description: "How Alfred collects, uses and protects personal data.",
 };
 
 const SECTIONS: LegalSection[] = [
   {
-    title: "What Alfred keeps",
-    body: (
-      <ul>
-        <li><b>Your account.</b> Your email address, and your password if you set one. If you sign in with Google, the name and email on your Google account.</li>
-        <li><b>What you tell Alfred when you start.</b> Your name, currency and time zone, roughly what you earn, where you keep your money and what you’re saving for.</li>
-        <li><b>Your chats with Alfred, and what they become.</b> Payments, money in, budgets, categories, goals, bills, investments, the people you mention, and short notes Alfred keeps about you so its answers fit.</li>
-        <li><b>Your payment texts, only if you turn on automated logging.</b> The bank and mobile money texts that record a payment, and what Alfred reads from them. Your iPhone checks each text first and leaves out codes and private messages.</li>
-        <li><b>Your reminders and notifications.</b> When you want check-ins, the devices you turn notifications on for, and whether you get news emails. Now and then the team sends news about Alfred, in Chat, by email, or as a notification if you’ve turned those on.</li>
-        <li><b>Feedback you send.</b> What you write, up to three screenshots, and which browser you used.</li>
-        <li><b>When you agreed to these pages.</b> The day you made your account and which version of this page and the Terms you agreed to.</li>
-        <li><b>The waitlist.</b> If you join it, your email and the day you joined.</li>
-      </ul>
-    ),
-  },
-  {
-    title: "What Alfred doesn’t do",
-    body: (
-      <ul>
-        <li>It never asks for your bank login and doesn’t connect to your bank or mobile money accounts. It only knows what you tell it, and the payment texts you choose to share.</li>
-        <li>Photos you send in chat are read once to pull out the details. Alfred keeps those details, but not the photo. A copy stays on the phone or browser you sent it from, so you can still see it in the chat. Signing out there removes it.</li>
-        <li>There are no ads, no tracking cookies and no analytics tools, and your data is never sold.</li>
-        <li>Your IP address isn’t stored. To stop people flooding the waitlist, Alfred keeps a short scrambled piece of it that can’t be turned back into the address.</li>
-      </ul>
-    ),
-  },
-  {
-    title: "Who helps run Alfred",
+    title: "1. Personal Data We Collect",
     body: (
       <>
-        <p>These companies handle your data for us, each only for its own job:</p>
-        <ul>
-          <li><b>Supabase</b> stores your account and everything in it, in Ireland.</li>
-          <li><b>Vercel</b> runs the app, in Ireland.</li>
-          <li><b>Anthropic</b>, in the USA. Its AI model, Claude, reads your messages and photos to write Alfred’s replies. It also gets records that help it answer, like your name, payments, budgets, goals and people you mention. If you turn on automated logging, it reads the payment texts Alfred can’t read by itself. The iPhone app asks before sharing anything with Claude, and you can stop in Settings.</li>
-          <li><b>Resend</b>, a US company, sends Alfred’s emails: sign-in codes, invites, news about Alfred, and your feedback to our team.</li>
-          <li><b>Google</b>, only if you sign in with Google. It tells us your name and email.</li>
-          <li><b>Your phone or browser’s notification service</b>, only if you turn notifications on. Notifications can include amounts and what Alfred says to you.</li>
-        </ul>
-        <p>Because Anthropic and Resend are in the USA, some of your data is handled there.</p>
+        <p>We collect the following categories of personal data:</p>
+        <ol>
+          <li><b>Account Data</b>: identifiers and contact details, sign-in credentials, and records of your acceptance of our terms;</li>
+          <li><b>Financial Records</b>: income, spending, budgets, goals and other financial information that you provide, or that is derived from what you provide;</li>
+          <li><b>Content</b>: messages, images and feedback you submit, including information about other people that you choose to include;</li>
+          <li><b>Payment Messages</b>: where you enable automated logging, bank and mobile money messages that record a transaction; and</li>
+          <li><b>Device and Usage Data</b>: preferences, notification identifiers, and limited technical and usage information.</li>
+        </ol>
+        <p>We do not request your bank sign-in details. Images submitted in chat are processed to extract information and are not retained on our servers. A copy may remain on your device until you sign out.</p>
       </>
     ),
   },
   {
-    title: "What our team sees",
-    body: <p>A small team at {OPERATOR} can see the waitlist, feedback you send with its screenshots, and how often each account uses Alfred’s AI model. We don’t read your chats or records unless you ask us to help with something or the law requires it.</p>,
-  },
-  {
-    title: "How long it’s kept",
+    title: "2. How We Use Personal Data",
     body: (
-      <ul>
-        <li>Your records, chats and feedback stay until you delete them or close your account.</li>
-        <li>When you close your account, everything goes, including your feedback and screenshots. We keep only a count of how much the AI model was used, with nothing to link it back to you.</li>
-        <li>Sign-in codes stop working after an hour.</li>
-        <li>If you join the waitlist, your email stays on it until you ask us to remove it.</li>
-        <li>The companies above can keep short-lived copies, like backups and error logs, for a little while before they’re wiped.</li>
-      </ul>
+      <>
+        <p>We process personal data to:</p>
+        <ol>
+          <li>provide, maintain and support the Service;</li>
+          <li>interpret your Content and Payment Messages and generate responses by automated means, as described in Section 3;</li>
+          <li>send service communications and, subject to your preferences, news about the Service;</li>
+          <li>protect the security and integrity of the Service; and</li>
+          <li>comply with legal obligations.</li>
+        </ol>
+        <p>We do so where necessary to perform our agreement with you, with your consent, for our legitimate interests in operating and securing the Service, or as required by law. Where we rely on consent, you may withdraw it at any time.</p>
+      </>
     ),
   },
   {
-    title: "What you can do",
+    title: "3. Artificial Intelligence",
+    body: <p>The Service relies on Claude, an artificial intelligence model supplied by Anthropic. Your Content, relevant Account Data and Financial Records and, where automated logging is enabled, certain Payment Messages are transmitted to Anthropic to generate responses. The iPhone application requests your permission beforehand, and you may withdraw it in Settings. Output may be inaccurate and should be verified.</p>,
+  },
+  {
+    title: "4. Disclosure of Personal Data",
     body: (
-      <ul>
-        <li><b>Download your data</b> from Settings: everything above, as spreadsheets.</li>
-        <li><b>Change your details</b>, like your name, email, password or currency, in Settings.</li>
-        <li><b>Stop news emails</b> with the link at the bottom of any of them, or in Settings under Notifications.</li>
-        <li><b>Delete your data</b> from Settings. Every payment, budget, investment and chat goes for good. Your account and settings stay, so you can start fresh.</li>
-        <li><b>Close your account</b> from your profile in Settings. Your account and everything in it go for good.</li>
-        <li><b>Ask us anything</b> about your data, or come off the waitlist, by emailing <ContactLink />. We’ll reply within 30 days.</li>
-      </ul>
+      <>
+        <p>We do not sell personal data or use it for third-party advertising. We disclose it only:</p>
+        <ol>
+          <li>to service providers that process it on our behalf, as identified in our <a href="/privacy/providers">Service Provider List</a>;</li>
+          <li>to sign-in and notification services that you choose to use; and</li>
+          <li>where required by law, or to establish, exercise or defend legal claims.</li>
+        </ol>
+        <p>Authorised personnel may access personal data where necessary to provide support you request, administer the Service or comply with the law.</p>
+      </>
     ),
   },
   {
-    title: "Cookies",
-    body: <p>Alfred only uses cookies and browser storage it needs to work: keeping you signed in, and remembering choices like dark mode and the screen you start on.</p>,
+    title: "5. International Transfers",
+    body: <p>Personal data may be processed outside your country of residence, including in Ireland and the United States, subject to the safeguards required by applicable law.</p>,
   },
   {
-    title: "Age",
-    body: <p>Alfred is for people 16 and over. If you think someone younger has an account, email us and we’ll delete it.</p>,
+    title: "6. Retention",
+    body: <p>We retain personal data until you delete it or close your account, unless the law requires a longer period. Waitlist details are retained until you ask us to remove them. Residual copies may persist for a limited period in backups and logs. We may retain usage statistics that do not identify you.</p>,
   },
   {
-    title: "Changes to this page",
-    body: <p>If we change what Alfred keeps, we’ll update this page and the date at the top. For bigger changes, we’ll tell you in the app or by email first.</p>,
+    title: "7. Your Rights",
+    body: <p>You may access, correct, export or delete your data, or close your account, in Settings. Subject to applicable law, you may also object to or restrict processing, withdraw consent, and complain to your data protection authority, which in Ghana is the Data Protection Commission. We respond to requests within 30 days.</p>,
   },
   {
-    title: "Questions",
-    body: <p>Email <ContactLink />.</p>,
+    title: "8. Security",
+    body: <p>We apply technical and organisational measures designed to protect personal data. No system is completely secure. We will notify you and the relevant authority of a breach where the law requires it.</p>,
+  },
+  {
+    title: "9. Cookies",
+    body: <p>We use only cookies and similar storage that are necessary to operate the Service and remember your preferences.</p>,
+  },
+  {
+    title: "10. Children",
+    body: <p>The Service is not directed to persons under 16, and we delete data that we learn relates to them.</p>,
+  },
+  {
+    title: "11. Changes",
+    body: <p>We may amend this Policy by posting a revised version with a new date. We will give prior notice of material changes in the Service or by email.</p>,
+  },
+  {
+    title: "12. Contact",
+    body: <p>{OPERATOR}, <ContactLink />.</p>,
   },
 ];
 
 export default function PrivacyPage() {
   return (
     <LegalPage
-      title="Privacy"
+      title="Privacy Policy"
       updated={LEGAL_UPDATED}
-      intro={<p>Alfred is a money tracker you talk to, run by {OPERATOR}. This page explains what Alfred keeps and what you can do about it.</p>}
+      intro={<p>This Privacy Policy explains how {OPERATOR} (“{OPERATOR_BRAND}”, “we”, “us”) collects, uses, discloses and retains personal data in connection with the Alfred website, applications and related services (the “Service”). It should be read together with our <a href="/terms">Terms</a>.</p>}
       sections={SECTIONS}
     />
   );

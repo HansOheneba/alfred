@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import { Logo } from "./parts";
 import "./beta.css";
 
-export const OPERATOR = "DesignTech";
+export const OPERATOR_BRAND = "DesignTech";
+export const OPERATOR = `Hans Opoku, trading as ${OPERATOR_BRAND}`;
 export const CONTACT_EMAIL = "designtechie.co@gmail.com";
 
-export const LEGAL_VERSION = "2026-12-30";
+export const LEGAL_VERSION = "2027-01-01";
 
 export const LEGAL_UPDATED = new Date(`${LEGAL_VERSION}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -21,7 +22,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
     <div className="beta">
       <header className="beta-nav beta-wrap">
         <a href="/beta" aria-label="Alfred home"><Logo /></a>
-        <a className="beta-button" href="/beta#join">Join the beta</a>
+        <a className="beta-button" href="/beta#join">Get Alfred</a>
       </header>
 
       <main className="beta-legal beta-wrap">
@@ -40,7 +41,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
 
       <footer className="beta-footer beta-wrap">
         <div className="beta-bottom">
-          <p className="beta-bottom-brand"><Logo /><span>© 2026 Alfred</span></p>
+          <p className="beta-bottom-brand"><Logo /><span>© 2027 Alfred</span></p>
           <nav className="beta-bottom-links" aria-label="Legal">
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>

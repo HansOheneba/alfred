@@ -79,7 +79,7 @@ export function WaitlistForm({ id }: { id?: string }) {
           aria-describedby={error ? errorId : undefined}
         />
         <button type="submit" className="beta-button" disabled={state.kind === "sending"} aria-busy={state.kind === "sending"}>
-          <BusyLabel busy={state.kind === "sending"}>Join the beta</BusyLabel>
+          <BusyLabel busy={state.kind === "sending"}>Join the waitlist</BusyLabel>
         </button>
       </div>
       {error ? (
