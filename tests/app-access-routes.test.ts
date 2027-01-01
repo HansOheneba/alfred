@@ -96,7 +96,7 @@ const writes = [
   { name: "DELETE /api/account", handler: closeAccount, method: "DELETE", body: {}, effect: mocks.close },
   { name: "DELETE /api/account/data", handler: deleteData, method: "DELETE", body: {}, effect: mocks.deleteData },
   { name: "POST /api/account/email", handler: changeEmail, method: "POST", body: { email: "new@example.com" }, effect: mocks.startEmail },
-  { name: "POST /api/account/password", handler: changePassword, method: "POST", body: { password: "fictional words" }, effect: mocks.savePassword },
+  { name: "POST /api/account/password", handler: changePassword, method: "POST", body: { password: "Fictional-words-1" }, effect: mocks.savePassword },
   { name: "POST /api/feedback", handler: sendFeedback, method: "POST", body: feedbackForm, effect: mocks.feedback },
   { name: "POST /api/milestones", handler: looksRight, method: "POST", body: { answer: "looks_right" }, effect: mocks.checkIn },
   { name: "POST /api/announcements", handler: announce, method: "POST", body: {}, effect: mocks.announce },
@@ -140,7 +140,7 @@ describe("routes with no origin check of their own", () => {
 describe("changing the password from the app", () => {
   it("asks for an emailed code when the sign-in is older than ten minutes", async () => {
     mocks.signedInAt -= 11 * 60;
-    const response = await send(changePassword, "POST", { password: "fictional words" }, app);
+    const response = await send(changePassword, "POST", { password: "Fictional-words-1" }, app);
     expect(await response.json()).toEqual({ ok: true, step: "code" });
     expect(mocks.savePassword).not.toHaveBeenCalled();
   });

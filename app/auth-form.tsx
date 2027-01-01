@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 
 import { AuthScreen } from "@/app/components/auth-screen";
 import { BusyLabel, Spinner } from "@/app/components/status";
+import { PasswordRules } from "@/app/components/password-rules";
 import { buttonClassName } from "@/app/components/button-styles";
 import { Field, inputClass } from "@/app/components/ui";
 import { Icon } from "@/app/onboarding/parts";
 import { EMAIL_OTP_LENGTH, emailOtpDigits } from "@/lib/auth/email-otp";
 import { googleSignInError, googleSignInOn } from "@/lib/auth/google";
+import { passwordProblem } from "@/lib/auth/password-rules";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { forgetPictures } from "@/app/chat/kept-pictures";
 import { paymentSignInReturn } from "@/app/chat/payment-link";
@@ -184,8 +186,10 @@ export function AuthForm({ mode, returnTo, preview }: {
 
   async function onNewPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy("save");
     clearFeedback();
+    const unfit = passwordProblem(password);
+    if (unfit) return setError(unfit);
+    setBusy("save");
     try {
       const response = await fetch("/api/account/password", {
         method: "POST",
@@ -310,7 +314,7 @@ export function AuthForm({ mode, returnTo, preview }: {
           type={showPassword ? "text" : "password"}
           autoComplete={autoComplete}
           required
-          minLength={8}
+          aria-describedby={autoComplete === "new-password" ? "password-rules" : undefined}
           value={password}
           aria-invalid={invalid}
           onChange={(event) => setPassword(event.target.value)}
@@ -337,6 +341,7 @@ export function AuthForm({ mode, returnTo, preview }: {
           </header>
           <form className="auth-form" onSubmit={onNewPassword} aria-busy={working}>
             {passwordField("new-password")}
+            <PasswordRules password={password} />
             <Feedback error={error} notice={notice} />
             <button type="submit" disabled={working} aria-busy={spins("save")} className={`${primaryButtonClass} auth-submit`}>
               <BusyLabel busy={spins("save")}>Save password</BusyLabel>

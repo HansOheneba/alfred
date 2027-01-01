@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAppearanceChoice, type AppearanceChoice } from "@/app/components/app-shell";
 import { Page } from "@/app/components/form-kit";
+import { PasswordRules } from "@/app/components/password-rules";
 import { UpdateIcon } from "@/app/components/update-icon";
 import type { WhatsNewPost } from "@/lib/accounts/whats-new";
 import type { Update } from "@/lib/whats-new";
@@ -17,6 +18,7 @@ import { useDeviceNotifications, type DeviceNotifications } from "@/app/settings
 import { SettingsIcon, type SettingsIconName } from "@/app/settings/settings-icons";
 import type { AccountSettings } from "@/lib/accounts/settings-store";
 import { EMAIL_OTP_LENGTH, emailOtpDigits, isEmailOtp } from "@/lib/auth/email-otp";
+import { passwordProblem } from "@/lib/auth/password-rules";
 import { AUTOMATED_LOGGING_STATUS, lastTextLabel, type AutomatedLogging } from "@/lib/bank/automated-logging";
 import { HEALTH_FIX } from "@/lib/bank/automation-health";
 import { useCustomCategories, useRefreshCategories } from "@/app/components/category-catalog";
@@ -825,7 +827,8 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
 
   const save = async (withCode: boolean) => {
     setError("");
-    if (password.length < 8) return setError("Use at least 8 characters");
+    const unfit = passwordProblem(password);
+    if (unfit) return setError(unfit);
     if (password !== again) return setError("Those don’t match");
     setBusy(true);
     try {
@@ -861,21 +864,6 @@ function PasswordPage({ adding, email, onBack, onSaved }: { adding: boolean; ema
       <Problem text={error} />
       <button type="button" className="btn" disabled={busy || !password || !again || (needsCode && !isEmailOtp(code))} aria-busy={busy} onClick={() => void save(needsCode)}><BusyLabel busy={busy}>Save password</BusyLabel></button>
     </Page>
-  );
-}
-
-export const PASSWORD_RULES: { text: string; met: (password: string) => boolean }[] = [
-  { text: "At least 8 characters", met: (password) => password.length >= 8 },
-];
-
-export function PasswordRules({ password }: { password: string }) {
-  return (
-    <ul className="password-rules" id="password-rules">
-      {PASSWORD_RULES.map((rule) => {
-        const met = rule.met(password);
-        return <li key={rule.text} className={met ? "met" : undefined}><Icon name={met ? "check" : "info"} />{rule.text}</li>;
-      })}
-    </ul>
   );
 }
 

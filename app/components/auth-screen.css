@@ -47,6 +47,7 @@
 .auth-screen .auth-code .alfred-input,.auth-screen .auth-code .alfred-input:focus{position:relative;z-index:1;min-block-size:56px;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;letter-spacing:0}
 .auth-screen .auth-code .alfred-input::selection{background:transparent}
 .auth-screen .auth-code .alfred-input[aria-invalid="true"]{background-image:none;animation:none}
+.auth-screen .auth-password .alfred-input[aria-invalid="true"]{background-image:none}
 .auth-digits{position:absolute;inset:0;display:flex;gap:8px}
 .auth-digits span{flex:1 1 0;min-width:0;display:grid;place-items:center;height:56px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-sizing:border-box;color:var(--ink);font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.2px}
 .auth-digits span.on{border:2px solid var(--accent)}

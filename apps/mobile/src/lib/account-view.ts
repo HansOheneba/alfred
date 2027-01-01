@@ -4,14 +4,13 @@ export type AccountPage = 'account' | 'email' | 'password';
 
 export const newEmailReady = (typed: string, current: string) => emailOk(typed) && cleanEmail(typed) !== current.trim().toLowerCase();
 
-export type PasswordNotes = { length: 'none' | 'good' | 'short' | 'long'; again: 'none' | 'different' };
+export type PasswordNotes = { fit: 'none' | 'weak' | 'long'; again: 'none' | 'different' };
 
 /** What each password box says. Nothing turns red before the first try at saving. */
 export function passwordNotes(password: string, again: string, tried: boolean): PasswordNotes {
   const problem = passwordProblem(password);
-  const wrong = problem === 'long-password' ? 'long' : 'short';
   return {
-    length: problem === null ? 'good' : tried || wrong === 'long' ? wrong : 'none',
+    fit: problem === 'long-password' ? 'long' : problem && tried ? 'weak' : 'none',
     again: tried && problem === null && password !== again ? 'different' : 'none',
   };
 }

@@ -1,4 +1,5 @@
 import { checkPasswordCode, savePassword, signedInRecently, startPasswordCode } from "@/lib/accounts/password-change";
+import { passwordProblem } from "@/lib/auth/password-rules";
 import { otpEmail, readResendConfig, sendResendEmail } from "@/lib/email/resend";
 import { getDatabaseSettings } from "@/lib/env";
 import { logError } from "@/lib/log";
@@ -24,8 +25,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = json as { password?: unknown; code?: unknown } | null;
   const password = typeof body?.password === "string" ? body.password : "";
-  if (password.length < 8) return privateJSON({ ok: false, text: "Use at least 8 characters" }, 400);
-  if (Buffer.byteLength(password, "utf8") > 72) return privateJSON({ ok: false, text: "Use at most 72 characters" }, 400);
+  const unfit = passwordProblem(password);
+  if (unfit) return privateJSON({ ok: false, text: unfit }, 400);
   const code = typeof body?.code === "string" && /^\d{6}$/.test(body.code.trim()) ? body.code.trim() : null;
   if (body?.code !== undefined && !code) return privateJSON({ ok: false, text: WRONG_CODE }, 400);
 
