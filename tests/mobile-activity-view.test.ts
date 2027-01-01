@@ -6,7 +6,7 @@ import { parseOverviewTransactionQuery } from "@/lib/web/overview";
 
 import {
   activityQuery, activitySubtitle, activityTitle, BETWEEN_ACCOUNTS, filterCategories, filterChips, filterWays, isTextReason, needsCategory, NO_FILTERS, nothingText,
-  payIcon, readDownTo, reasonList, reasonTarget, shownDays, swapRow, toggled, whenText, withCategory, type ActivityFilters, type PageResult,
+  payIcon, readDownTo, reasonList, reasonTarget, swapRow, toggled, whenText, withCategory, type ActivityFilters, type PageResult,
 } from "../apps/mobile/src/lib/activity-view";
 import { UNKNOWN_LOOK, categoryLook } from "../apps/mobile/src/lib/category-look";
 import { activityPath, isPlainQuery, type ActivityRow, type LedgerRow } from "../apps/mobile/src/lib/overview-view";
@@ -51,12 +51,6 @@ describe("a row in Activity", () => {
     expect(whenText(row({ receipt: { occurredAt: new Date(2026, 11, 10, 0, 5).toISOString(), status: "confirmed", sourceLabel: "" } }), "2026-12-11")).toBe("Yesterday, 12:05 AM");
     expect(whenText(row(), "2026-12-10")).toBe("Today");
     expect(whenText(transfer, "2026-12-10")).toBe("Today");
-  });
-
-  it("holds back the last day's total while more of that day may still load", () => {
-    const rows = [row(), row({ id: "b", date: "2026-12-09" })];
-    expect(shownDays(rows, "2026-12-10", "GHS", true).map((day) => day.net)).toEqual(["−GHS 96.00", null]);
-    expect(shownDays(rows, "2026-12-10", "GHS", false).map((day) => day.net)).toEqual(["−GHS 96.00", "−GHS 96.00"]);
   });
 });
 

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { reasonChoices as webReasonChoices } from "@/lib/bank/reason-choices";
 
+import { categoryLook, TRANSFER_LOOK, UNKNOWN_LOOK } from "../apps/mobile/src/lib/category-look";
 import { promptFor } from "../apps/mobile/src/lib/follow-ups";
 import { rowsOf, viewOf, type ThreadState } from "../apps/mobile/src/lib/message-view";
-import { BETWEEN_ACCOUNTS, cardChoices, choiceLook, currentChoice, paymentCard, pile, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
+import { BETWEEN_ACCOUNTS, cardChoices, cardLook, choiceLook, currentChoice, paymentCard, pile, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
 import { mergeThread, type ChatMessage, type PaymentNotice, type SaveReceipt } from "../apps/mobile/src/lib/thread";
 
 const AT = "2026-12-11T13:14:00";
@@ -23,10 +24,17 @@ describe("a payment's card", () => {
   it("offers what the server accepts, and only a few of them on the card", () => {
     for (const direction of ["in", "out"] as const) {
       expect(reasonChoices(direction)).toEqual(webReasonChoices(direction));
-      expect(reasonChoices(direction).filter((choice) => !choiceLook(choice))).toEqual([]);
     }
     expect(cardChoices("out")).toEqual({ shown: ["Food", "Transport", "People", "Personal", "Utilities"], more: true });
     expect(cardChoices("in")).toEqual({ shown: ["Salary", "Gift", "Refund", BETWEEN_ACCOUNTS, "Other"], more: false });
+  });
+
+  it("wears the same icon as in Activity, whichever way the money went", () => {
+    expect(cardLook({ kind: "in", category: "Salary" })).toEqual(categoryLook("Salary", "income"));
+    expect(choiceLook("Salary", "in")).toEqual({ tone: "income", icon: "briefcase.fill" });
+    expect(cardLook({ kind: "out", category: "Food" })).toEqual(categoryLook("Food"));
+    expect(cardLook({ kind: "out", category: null })).toEqual(UNKNOWN_LOOK);
+    expect([cardLook({ kind: "between", category: null }), choiceLook(BETWEEN_ACCOUNTS, "in")]).toEqual([TRANSFER_LOOK, TRANSFER_LOOK]);
   });
 
   it("is already logged while it still asks for a category", () => {

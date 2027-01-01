@@ -35,12 +35,14 @@ export function TelegramLabel() {
   );
 }
 
-/** One VoiceOver element: who said it, then the words. */
-export function Bubble({ said, children }: { said: string; children: ReactNode }) {
+/** One VoiceOver element: who said it, then the words. A button in it, the `action`, is another. */
+export function Bubble({ said, action, children }: { said: string; action?: ReactNode; children: ReactNode }) {
   const palette = usePalette();
+  const words = { accessible: true, accessibilityLabel: `Alfred: ${said}` };
   return (
-    <View accessible accessibilityLabel={`Alfred: ${said}`} style={[styles.bubble, { backgroundColor: palette.surface, borderColor: palette.line }]}>
-      {children}
+    <View {...(action ? null : words)} style={[styles.bubble, action ? styles.acting : null, { backgroundColor: palette.surface, borderColor: palette.line }]}>
+      {action ? <View {...words}>{children}</View> : children}
+      {action}
     </View>
   );
 }
@@ -97,6 +99,7 @@ const styles = StyleSheet.create({
   telegram: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: Corners.pill },
   telegramText: { fontSize: 12, fontWeight: '500' },
   bubble: { maxWidth: 280, paddingHorizontal: 15, paddingVertical: 11, gap: 8, borderWidth: 1, borderRadius: Corners.card, borderCurve: 'continuous', borderBottomLeftRadius: Corners.tail },
+  acting: { gap: 12, paddingBottom: 15 },
   item: { flexDirection: 'row', gap: 5 },
   itemText: { flexShrink: 1 },
   text: { fontSize: 16, lineHeight: 22 },

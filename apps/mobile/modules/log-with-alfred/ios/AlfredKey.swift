@@ -6,8 +6,10 @@ struct AlfredKey: Codable, Equatable, Sendable {
   let account: String
   let pass: String?
   let host: URL
+  // Whether AI may read this person's texts. Keys saved before anyone was asked don't have it, which means no.
+  var ai: Bool?
 
-  init?(key: String, account: String, pass: String?, host: String) {
+  init?(key: String, account: String, pass: String?, host: String, ai: Bool = false) {
     guard
       key.range(of: "^alf_[A-Za-z0-9_-]{20,64}$", options: .regularExpression) != nil,
       account.range(of: "^[0-9a-f]{16}$", options: .regularExpression) != nil,
@@ -18,6 +20,7 @@ struct AlfredKey: Codable, Equatable, Sendable {
     self.account = account
     self.pass = pass
     self.host = url
+    self.ai = ai
   }
 }
 

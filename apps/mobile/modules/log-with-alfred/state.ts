@@ -1,13 +1,14 @@
-export type RunResult = 'sent' | 'skipped' | 'waiting' | 'empty' | 'key_rejected';
+export type RunResult = 'sent' | 'skipped' | 'waiting' | 'empty' | 'needs_ai' | 'key_rejected';
 export type LastRun = { at: number; result: RunResult };
-export type AutomationStatus = { hasKey: boolean; hasRun: boolean; lastRun: LastRun | null; pending: number };
+/** `needsAi` counts the waiting texts that only go once AI may read them. */
+export type AutomationStatus = { hasKey: boolean; hasRun: boolean; lastRun: LastRun | null; pending: number; needsAi: number };
 
 export type AutomationState =
   | { state: 'not-set-up' }
   | { state: 'on'; lastRun: LastRun | null; pending: number }
   | { state: 'problem'; problem: 'old-key' | 'no-message'; lastRun: LastRun; pending: number };
 
-export const NOT_SET_UP: AutomationStatus = { hasKey: false, hasRun: false, lastRun: null, pending: 0 };
+export const NOT_SET_UP: AutomationStatus = { hasKey: false, hasRun: false, lastRun: null, pending: 0, needsAi: 0 };
 
 export function automationState({ hasKey, hasRun, lastRun, pending }: AutomationStatus): AutomationState {
   if (!hasKey || !hasRun) return { state: 'not-set-up' };

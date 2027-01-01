@@ -29,6 +29,7 @@ extension RunResult {
     case .skipped: "Not a payment"
     case .waiting: "Saved. Alfred will send it later"
     case .empty: "No message to read"
+    case .needsAI: "Saved. Open Alfred to let AI read it"
     case .keyRejected: "Saved. Open Alfred to reconnect"
     case .signedOut: "Open Alfred and sign in"
     }

@@ -4,6 +4,8 @@ struct PaymentText: Codable, Equatable, Sendable {
   let id: UUID
   let text: String
   let receivedAt: Date
+  // Optional, like anything added here: one text that can't be decoded empties the whole outbox.
+  var needsAI: Bool?
 }
 
 enum AlfredNote: Equatable, Sendable {
@@ -18,6 +20,7 @@ enum AlfredAnswer: Equatable, Sendable {
   case refused
   case keyRejected
   case failed
+  case needsAI
   case later
 }
 
@@ -52,6 +55,7 @@ final class AlfredServer: NSObject, AlfredSending, URLSessionTaskDelegate {
       let time = ISO8601DateFormatter()
       time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      if key.ai != true { request.setValue("no", forHTTPHeaderField: "x-alfred-ai") }
       request.httpBody = try JSONEncoder().encode(["text": item.text, "receivedAt": time.string(from: item.receivedAt)])
     case .skipped(let reason):
       request.setValue(reason.rawValue, forHTTPHeaderField: "x-alfred-skipped")
@@ -75,6 +79,7 @@ final class AlfredServer: NSObject, AlfredSending, URLSessionTaskDelegate {
     case "invalid_key", "missing_key": return .keyRejected
     case "dropped", "empty", "bad_request", "too_large": return .refused
     case "failed": return .failed
+    case "needs_ai": return .needsAI
     default: return .later
     }
   }

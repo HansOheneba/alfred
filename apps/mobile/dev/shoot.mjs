@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { SCENARIOS } from './data/clock.mjs';
+import { SCENARIOS, START } from './data/clock.mjs';
 import { openBrowser } from './lib/browser.mjs';
 import { bundle } from './lib/bundle.mjs';
 import { PHONE } from './lib/phone.mjs';
@@ -16,10 +16,12 @@ const STYLE_MS = 2500;
 const GIVE_UP_MS = 15_000;
 const AT_ONCE = 4;
 const STEPS = ['tap', 'type', 'scroll', 'wait'];
+/** What the shortcut on the phone last did with a payment text. `needs_ai:3` holds three. */
+const RUNS = ['empty', 'key_rejected', 'signed_out', 'needs_ai'];
 const FLAGS = ['bare', 'motion', 'stop', 'signed-out', 'ask-ai'];
 
 function options(args) {
-  const read = { route: [], scenario: [], scheme: [], steps: [], out: null, height: PHONE.height };
+  const read = { route: [], scenario: [], scheme: [], steps: [], out: null, phone: null, height: PHONE.height };
   for (let index = 0; index < args.length; index++) {
     const name = args[index].replace(/^--/, '');
     if (FLAGS.includes(name)) {
@@ -39,6 +41,7 @@ function options(args) {
   if (read.scheme.includes('both')) read.scheme = ['light', 'dark'];
   const wrong = read.scenario.find((name) => !SCENARIOS.includes(name));
   if (wrong) throw new Error(`No scenario called ${wrong}. There are: ${SCENARIOS.join(', ')}.`);
+  if (read.phone && !RUNS.includes(read.phone.split(':')[0])) throw new Error(`--phone takes ${RUNS.join(', ')}.`);
   if (!read.out && !read.stop) throw new Error('Say where to save with --out.');
   return read;
 }
@@ -100,7 +103,14 @@ const SCROLL = (by) => `(() => {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function signIn(scenario, askAi) {
+function phoneAfter(run) {
+  const [result, texts = '1'] = run.split(':');
+  const waiting = result === 'needs_ai' ? Number(texts) : 0;
+  const signedOut = result === 'signed_out';
+  return { hasKey: !signedOut, hasRun: true, lastRun: signedOut ? null : { at: START - 120_000, result }, pending: waiting, needsAi: waiting };
+}
+
+async function signIn(scenario, askAi, phone) {
   const response = await fetch(`${HERE}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -109,12 +119,13 @@ async function signIn(scenario, askAi) {
   const session = await response.json();
   const kept = JSON.stringify(session);
   const permission = askAi ? '' : ` localStorage.setItem('ai-permission.${session.user.id}', '${AI_PERMISSION}');`;
+  const ran = phone ? ` localStorage.setItem('made-up-phone', '${JSON.stringify(phoneAfter(phone))}');` : '';
   const parts = kept.match(/[\s\S]{1,1800}/g);
   // How src/lib/secure-storage.ts keeps a session: numbered parts and a count.
-  return `if (!localStorage.length) { ${JSON.stringify(parts)}.forEach((part, index) => localStorage.setItem('sb-localhost-auth-token.' + index, part)); localStorage.setItem('sb-localhost-auth-token.n', '${parts.length}');${permission} }`;
+  return `if (!localStorage.length) { ${JSON.stringify(parts)}.forEach((part, index) => localStorage.setItem('sb-localhost-auth-token.' + index, part)); localStorage.setItem('sb-localhost-auth-token.n', '${parts.length}');${permission}${ran} }`;
 }
 
-async function take(browser, shot, { steps, height, bare, motion, 'signed-out': signedOut, 'ask-ai': askAi }) {
+async function take(browser, shot, { steps, height, bare, motion, phone, 'signed-out': signedOut, 'ask-ai': askAi }) {
   const problems = [];
   const { call, close } = await browser.page((method, params) => {
     if (method === 'Runtime.exceptionThrown') problems.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
@@ -148,7 +159,7 @@ async function take(browser, shot, { steps, height, bare, motion, 'signed-out': 
     await call('Emulation.setDeviceMetricsOverride', { width: PHONE.width, height, deviceScaleFactor: 2, mobile: false });
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: shot.scheme }, { name: 'prefers-reduced-motion', value: motion ? 'no-preference' : 'reduce' }] });
     await Promise.all([call('Emulation.setTimezoneOverride', { timezoneId: 'Africa/Accra' }), call('Emulation.setLocaleOverride', { locale: 'en-GH' })]);
-    const session = signedOut || shot.route.startsWith('/sign-in') ? '' : await signIn(shot.scenario, askAi);
+    const session = signedOut || shot.route.startsWith('/sign-in') ? '' : await signIn(shot.scenario, askAi, phone);
     await call('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + session });
     await call('Page.navigate', { url: `${HERE}${shot.route}` });
     await settle();

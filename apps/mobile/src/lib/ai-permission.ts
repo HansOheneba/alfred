@@ -1,49 +1,40 @@
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useSyncExternalStore } from 'react';
+import { Keyboard } from 'react-native';
 
-import { agreed, AI_PERMISSION } from '@/lib/ai-view';
-import { clearKey } from '@/lib/automation';
-
-export type AiPermission = 'checking' | 'given' | 'needed';
+import { createAiPermission, type AiPermission } from '@/lib/ai-store';
+import { AI_PERMISSION } from '@/lib/ai-view';
+import { allowAi } from '@/lib/automation';
+import { leaveLastPerson } from '@/lib/last-person';
 
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 const keyFor = (ownerId: string) => `ai-permission.${ownerId}`;
 
-let current: { ownerId: string; permission: AiPermission } | null = null;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-function show(ownerId: string, permission: AiPermission) {
-  current = { ownerId, permission };
-  listeners.forEach((listener) => listener());
-}
+const store = createAiPermission({
+  read: (ownerId) => SecureStore.getItemAsync(keyFor(ownerId), options),
+  save: (ownerId) => SecureStore.setItemAsync(keyFor(ownerId), AI_PERMISSION, options),
+  forget: (ownerId) => SecureStore.deleteItemAsync(keyFor(ownerId), options),
+  allowTexts: async (ownerId, allowed) => {
+    // The key may still be the last person's, and this yes isn't theirs.
+    await leaveLastPerson(ownerId);
+    await allowAi(allowed);
+  },
+  hideKeyboard: () => Keyboard.dismiss(),
+});
 
-/** Whether this person has agreed, on this phone, to share their data with Claude. */
+/** Whether this person has agreed, on this phone, to share their data with the AI. Used once, in the layout: it also follows who is signed in. */
 export function useAiPermission(ownerId: string | null): AiPermission {
-  const shown = useSyncExternalStore(subscribe, () => current);
-  useEffect(() => {
-    if (!ownerId) current = null;
-    if (!ownerId || current?.ownerId === ownerId) return;
-    show(ownerId, 'checking');
-    void SecureStore.getItemAsync(keyFor(ownerId), options)
-      .catch(() => null)
-      .then((kept) => {
-        if (current?.ownerId === ownerId && current.permission === 'checking') show(ownerId, agreed(kept) ? 'given' : 'needed');
-      });
-  }, [ownerId]);
-  if (!ownerId) return 'given';
-  return shown?.ownerId === ownerId ? shown.permission : 'checking';
+  const state = useAiState();
+  useEffect(() => void store.follow(ownerId), [ownerId]);
+  if (!ownerId) return 'needed';
+  return state.ownerId === ownerId ? state.permission : 'checking';
 }
 
-export function giveAiPermission(ownerId: string): void {
-  void SecureStore.setItemAsync(keyFor(ownerId), AI_PERMISSION, options).catch(() => undefined);
-  show(ownerId, 'given');
-}
+export const useAiState = () => useSyncExternalStore(store.subscribe, store.getState);
+export const aiAllowed = () => store.getState().permission === 'given';
 
-/** Also stops this phone sending payment texts, since Claude reads some of them. */
-export async function stopAiPermission(ownerId: string): Promise<void> {
-  await Promise.allSettled([SecureStore.deleteItemAsync(keyFor(ownerId), options), clearKey()]);
-  show(ownerId, 'needed');
-}
+/** Call before anything goes to the AI. Only from a screen with nothing open over it: iOS can't show two sheets from one place. */
+export const askForAi = store.ask;
+export const giveAiPermission = store.give;
+export const notNowAi = store.notNow;
+export const stopAiPermission = store.stop;

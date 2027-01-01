@@ -6,7 +6,7 @@ import LogWithAlfred, { automationState, NOT_SET_UP, setupRoute, type Automation
 import { ONE_TAP_IOS } from '../../modules/log-with-alfred/state';
 
 export type { AutomationState, AutomationStatus, LastRun, SetupRoute };
-export type AutomationKey = { key: string; account: string; pass?: string };
+export type AutomationKey = { key: string; account: string; pass?: string; ai: boolean };
 
 /** False on the web, in Expo Go and in builds made before the action existed. */
 export const automationSupported = LogWithAlfred !== null;
@@ -19,8 +19,13 @@ export const hasPictures = iosVersion >= ONE_TAP_IOS;
 /** An iCloud link to a shortcut that carries its own automation. Not yet proven to work for messages. */
 const ONE_TAP_LINK = process.env.EXPO_PUBLIC_SHORTCUT_LINK;
 
-export async function saveKey({ key, account, pass }: AutomationKey): Promise<void> {
-  await LogWithAlfred?.saveKey(key, account, pass ?? null, API_URL);
+export async function saveKey({ key, account, pass, ai }: AutomationKey): Promise<void> {
+  await LogWithAlfred?.saveKey(key, account, pass ?? null, API_URL, ai);
+}
+
+/** Whether AI may read the payment texts Alfred can't read by itself. A yes sends the ones that waited for it. */
+export async function allowAi(allowed: boolean): Promise<void> {
+  await LogWithAlfred?.allowAi?.(allowed);
 }
 
 /** Tells Alfred this phone has the key, once per key, and turns on its chat mentions. Fails quietly and is not a run. */

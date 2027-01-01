@@ -1,6 +1,6 @@
 import { createSupabaseAccountDirectory } from "@/lib/accounts/supabase-directory";
 import { createSupabaseMessageLog } from "@/lib/accounts/supabase-messages";
-import { ingestPreparedBankText, prepareBankText, type IngestOutcome } from "@/lib/bank/ingest";
+import { ingestPreparedBankText, prepareBankText, type IngestOptions, type IngestOutcome } from "@/lib/bank/ingest";
 import { holdOrWait, logOvernight, releaseDueHolds } from "@/lib/bank/holds";
 import { redrawNotices, separateNotices } from "@/lib/bank/notices";
 import { changeReason, NOT_CHANGEABLE, reasonNow, type ReasonNow } from "@/lib/bank/change-reason";
@@ -35,8 +35,8 @@ export async function ingestBankMessages(
   settings: SupabaseSettings,
   profile: UserProfile,
   text: string,
-  options: { channel: BankMessage["channel"]; sender?: string | null; receivedAt?: Date },
-): Promise<{ outcomes: IngestOutcome[]; duplicates: number; found: number; durableMessageIds: string[] }> {
+  options: IngestOptions,
+): Promise<{ outcomes: IngestOutcome[]; duplicates: number; found: number; durableMessageIds: string[]; needsAI?: true }> {
   const deps = {
     bank: createSupabaseBankStore(settings),
     ledger: createSupabaseFinanceStore(settings),
@@ -46,7 +46,7 @@ export async function ingestBankMessages(
     readUnknown: unknownReader(settings),
   };
   const prepared = await prepareBankText(deps, profile, text, options);
-  if (prepared.parsed.length === 0) return { outcomes: [], duplicates: 0, found: 0, durableMessageIds: [] };
+  if (prepared.parsed.length === 0) return { outcomes: [], duplicates: 0, found: 0, durableMessageIds: [], needsAI: prepared.needsAI };
   return withBankIngestTransaction(settings, profile.profileId, async () => {
     if (options.channel === "shortcut") await releaseDueHolds(deps, profile);
     const result = await ingestPreparedBankText(deps, profile, prepared, options);

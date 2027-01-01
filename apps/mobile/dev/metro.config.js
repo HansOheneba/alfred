@@ -7,6 +7,7 @@ const path = require('node:path');
 const config = getDefaultConfig(path.join(__dirname, '..'));
 const shims = path.join(__dirname, 'shims');
 const SHIMS = {
+  '../../modules/log-with-alfred': 'log-with-alfred',
   '@expo/ui/community/datetime-picker': 'datetime-picker',
   '@expo/ui/community/menu': 'menu',
   '@expo/ui/community/segmented-control': 'segmented-control',

@@ -1,7 +1,7 @@
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type CustomCategory, type Kind } from './categories';
 import { dayName } from './money';
 import { isEditable } from './payment-edit';
-import { activityDays, paidWith, type ActivityDay, type ActivityQuery, type ActivityRow, type ActivityShow, type LedgerRow } from './overview-view';
+import { paidWith, type ActivityQuery, type ActivityRow, type ActivityShow, type LedgerRow } from './overview-view';
 
 const NO_CATEGORY = ['Money out', 'Money in'];
 export const ADD_CATEGORY = 'Add category';
@@ -20,12 +20,6 @@ export function activitySubtitle(row: ActivityRow): string {
   if (row.type === 'transfer') return `${row.from} to ${row.to}`;
   if (isPending(row)) return 'Pending';
   return needsCategory(row) ? paidLabel(row) : `${row.category} · ${paidLabel(row)}`;
-}
-
-/** While more pages wait, the last day may be cut short, so it has no total yet. */
-export function shownDays(rows: ActivityRow[], today: string, currency: string, more: boolean): (Omit<ActivityDay, 'net'> & { net: string | null })[] {
-  const days = activityDays(rows, today, currency);
-  return days.map((day, index) => (more && index === days.length - 1 ? { ...day, net: null } : day));
 }
 
 export type ActivityFilters = { show: ActivityShow; categories: string[]; paid: string[] };

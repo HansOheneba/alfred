@@ -1,7 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { askForAi } from '@/lib/ai-permission';
 import { apiFetch } from '@/lib/api';
 import { sendTurn } from '@/lib/chat';
 import { answersBody, firstProgress, needsOnboarding, readKept, readStatus, type Answers, type Kept, type Offers, type Progress } from '@/lib/onboarding-view';
@@ -104,8 +105,15 @@ export type FirstSpend = { status: 'waiting' } | { status: 'sending'; said: stri
 export function useFirstSpend(ownerId: string, progress: Progress) {
   const [spend, setSpend] = useState<FirstSpend>({ status: 'waiting' });
   const [turn, setTurn] = useState<(Spend & { clientId: string }) | null>(null);
+  const asking = useRef(false);
 
-  async function run(body: Spend & { clientId: string }) {
+  async function run(body: Spend & { clientId: string }, onSend?: () => void) {
+    if (asking.current) return;
+    asking.current = true;
+    const allowed = await askForAi();
+    asking.current = false;
+    if (!allowed) return;
+    onSend?.();
     const said = 'text' in body ? body.text : PHOTO_TEXT;
     setTurn(body);
     setSpend({ status: 'sending', said, step: null });
@@ -124,5 +132,5 @@ export function useFirstSpend(ownerId: string, progress: Progress) {
     finishOnboarding(ownerId);
   }
 
-  return { spend, send: (said: Spend) => void run({ ...said, clientId: newClientId() }), again: () => turn && void run(turn) };
+  return { spend, send: (said: Spend, onSend?: () => void) => void run({ ...said, clientId: newClientId() }, onSend), again: () => turn && void run(turn) };
 }

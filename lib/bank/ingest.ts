@@ -38,10 +38,10 @@ export type IngestOutcome = {
   refund?: boolean;
   feeRecorded: boolean;
 };
-export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessage["readBy"] };
+export type PreparedBankText = { parsed: ParsedBankMessage[]; readBy: BankMessage["readBy"]; needsAI?: true };
 export const REPEAT_WINDOW_MS = 10 * 60_000;
 
-type IngestOptions = { channel: BankMessage["channel"]; sender?: string | null; receivedAt?: Date };
+export type IngestOptions = { channel: BankMessage["channel"]; sender?: string | null; receivedAt?: Date; withoutAI?: boolean };
 
 export function learnable(counterparty: string): boolean {
   return Boolean(counterparty) && !/^gcb prepaid card/i.test(counterparty) && classifyPayee(counterparty).kind !== "channel";
@@ -213,6 +213,7 @@ export async function prepareBankText(
   let parsed = parseBankText(text, { now, timeZone: profile.timezone, sender: options.sender, loose: !modelReads });
   let readBy: BankMessage["readBy"] = "rules";
   if (parsed.length === 0 && deps.readUnknown && modelReads && looksLikeMoney(text)) {
+    if (options.withoutAI) return { parsed, readBy, needsAI: true };
     parsed = await deps.readUnknown(text, { sender: options.sender ?? null, now, ownerId: profile.profileId });
     readBy = "model";
   }

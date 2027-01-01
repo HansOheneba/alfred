@@ -42,7 +42,7 @@ export function TextsStep({ onNext }: StepProps) {
             <Disc icon="arrow.down" size={36} color={palette.accent} background={palette.accentSoft} />
           </View>
           <View style={[styles.payment, { backgroundColor: palette.surface, borderColor: palette.line }]}>
-            <Disc icon="cart" color={tones.groceries.fg} background={tones.groceries.bg} />
+            <Disc icon="fork.knife" color={tones.groceries.fg} background={tones.groceries.bg} />
             <View style={styles.grow}>
               <Text style={[styles.party, { color: palette.ink }]}>Chop Bar</Text>
               <Text style={[styles.small, { color: palette.muted }]}>Food · 1:14 PM</Text>

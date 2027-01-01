@@ -21,13 +21,14 @@ function automation(world) {
 const HEALTH = { not_set_up: 'not_set_up', not_linked: 'not_linked', on: 'working' };
 
 export function token({ status, lastText = null, problem = null }) {
-  const rejected = problem === 'old_key' ? { at: at(0, '10:30'), reason: 'old_key' } : null;
+  const failed = at(0, '18:35');
+  const rejected = problem === 'old_key' ? { at: failed, reason: 'old_key' } : null;
   const linked = status === 'on';
   return {
     ok: true,
     linked,
     rejected,
-    signals: { hasKey: status !== 'not_set_up', lastUsedAt: linked ? lastText : null, lastEmptyAt: problem === 'no_text' ? at(0, '10:30') : null, lastRejectedAt: rejected?.at ?? null, lastTextAt: lastText },
+    signals: { hasKey: status !== 'not_set_up', lastUsedAt: linked ? lastText : null, lastEmptyAt: problem === 'no_text' ? failed : null, lastRejectedAt: rejected?.at ?? null, lastTextAt: lastText },
     health: problem ?? HEALTH[status],
   };
 }

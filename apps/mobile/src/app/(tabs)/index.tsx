@@ -1,9 +1,13 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, RefreshControl, ScrollView, StyleSheet, Text, View, type ListViewToken, type ScrollViewProps } from 'react-native';
 
+import { ShortcutsFix } from '@/components/automation/fix';
+import { AutomationSetup } from '@/components/automation/setup';
+import { useLoggingState, useLoggingTrouble } from '@/components/automation/trouble';
 import { Button } from '@/components/button';
 import { Composer, useDraft } from '@/components/chat/composer';
+import { LoggingRow, type FixPage } from '@/components/chat/logging-row';
 import { MessageRow } from '@/components/chat/message-row';
 import type { PaymentTarget } from '@/components/chat/payment-card';
 import { PromptRow } from '@/components/chat/prompts';
@@ -14,9 +18,11 @@ import { useSheet } from '@/components/money/sheet';
 import { usePageSpace } from '@/components/page';
 import { Corners } from '@/constants/theme';
 import { promptFor, type Suggestion } from '@/lib/follow-ups';
-import { rowsOf, type Row } from '@/lib/message-view';
+import { useLive } from '@/lib/live';
+import { threadRows, type SaidRow, type ThreadRow } from '@/lib/logging-trouble';
+import { rowsOf } from '@/lib/message-view';
 import { threadKey } from '@/lib/thread';
-import { useChat } from '@/lib/use-chat';
+import { STALE_MS, useChat } from '@/lib/use-chat';
 import { usePalette } from '@/lib/use-palette';
 
 /** This close to the newest message counts as looking at it. */
@@ -44,10 +50,55 @@ function useKeyboardHeight(): number {
   return height;
 }
 
+const HALF_SEEN = { itemVisiblePercentThreshold: 50 };
+
+/** What Alfred says about payment texts he can't log, and the pages that fix it. */
+function useLoggingRow() {
+  const trouble = useLoggingTrouble();
+  const { said, unseen } = useLoggingState();
+  const { onScreen } = useLive();
+  const focused = useIsFocused();
+  const [page, setPage] = useState<FixPage | null>(null);
+  const [inView, setInView] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (focused) void trouble.checkIfOlderThan(STALE_MS);
+  }, [focused, trouble]);
+  const seeing = focused && onScreen && unseen && inView === said?.at;
+  useEffect(() => {
+    if (seeing) trouble.seen();
+  }, [seeing, trouble]);
+
+  // The list keeps the first one it's given.
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    const row: SaidRow | undefined = viewableItems.find(({ item }) => 'said' in item)?.item;
+    setInView(row ? row.at : null);
+  }, []);
+  const open = (next: FixPage) => {
+    Keyboard.dismiss();
+    setPage(next);
+  };
+  const close = () => setPage(null);
+  const pages = (
+    <>
+      <ShortcutsFix open={page === 'shortcuts'} onClose={close} />
+      <AutomationSetup
+        open={page === 'again'}
+        again
+        onClose={() => {
+          close();
+          void trouble.check();
+        }}
+      />
+    </>
+  );
+  return { said, open, pages, onViewableItemsChanged };
+}
+
 export default function ChatScreen() {
   const palette = usePalette();
   const space = usePageSpace();
-  const list = useRef<FlatList<Row>>(null);
+  const list = useRef<FlatList<ThreadRow>>(null);
   const [atEnd, setAtEnd] = useState(true);
   const [pulled, setPulled] = useState(false);
   const [dock, setDock] = useState(56);
@@ -58,7 +109,9 @@ export default function ChatScreen() {
   const { busy, fresh, readError, error } = state;
   const locked = busy || !fresh;
   const prompt = promptFor(state, !draft.text.trim());
-  const rows = rowsOf(state).reverse();
+  const logging = useLoggingRow();
+  const messages = rowsOf(state);
+  const rows = threadRows(messages, logging.said, state.now).reverse();
 
   // Another page can put words in the box. Only the person sends them.
   const { question } = useLocalSearchParams<{ question?: string }>();
@@ -95,18 +148,20 @@ export default function ChatScreen() {
 
   return (
     <Screen>
-      {rows.length || fresh ? (
+      {messages.length || fresh ? (
         <FlatList
           ref={list}
           inverted
           data={rows}
-          keyExtractor={(row) => threadKey(row.message)}
+          keyExtractor={(row) => ('said' in row ? `logging:${row.at}` : threadKey(row.message))}
           renderItem={({ item }) => (
-            <View style={[styles.row, item.view.kind === 'payment' && styles.card]}>
+            <View style={[styles.row, 'view' in item && item.view.kind === 'payment' && styles.card]}>
               {item.day ? <Text style={[styles.day, { color: palette.muted }]}>{item.day}</Text> : null}
-              <MessageRow row={item} chat={chat} locked={locked} onOpen={sheet.show} />
+              {'said' in item ? <LoggingRow said={item.said} onOpen={logging.open} /> : <MessageRow row={item} chat={chat} locked={locked} onOpen={sheet.show} />}
             </View>
           )}
+          viewabilityConfig={HALF_SEEN}
+          onViewableItemsChanged={logging.onViewableItemsChanged}
           // Inverted, so this is the end of the thread.
           ListHeaderComponent={
             <View style={{ paddingTop: under }}>
@@ -142,9 +197,10 @@ export default function ChatScreen() {
       <View pointerEvents="box-none" onLayout={({ nativeEvent }) => setDock(nativeEvent.layout.height)} style={[styles.bottom, { bottom: below }]}>
         {/* With the keyboard up there's no room for follow-ups. */}
         {prompt && !(keyboard && prompt.kind === 'followUps') ? <PromptRow key={prompt.kind} prompt={prompt} chat={chat} onPick={pick} /> : null}
-        <Composer draft={draft} locked={locked} onSend={(text) => void chat.say(text)} onPhoto={(uri) => void chat.sendPhoto(uri)} />
+        <Composer draft={draft} locked={locked} onSend={(text, sent) => void chat.say(text, sent)} onPhoto={(uri) => void chat.sendPhoto(uri)} />
       </View>
       <ReasonSheet sheet={sheet} chat={chat} state={state} />
+      {logging.pages}
     </Screen>
   );
 }

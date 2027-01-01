@@ -88,7 +88,6 @@ function Choices({ card, onPick }: { card: PaymentCard; onPick: (choice: string)
     <View style={styles.choices}>
       {[...reasonChoices(card.direction).filter((choice) => choice !== BETWEEN_ACCOUNTS), BETWEEN_ACCOUNTS].map((choice) => {
         const on = choice === current;
-        const look = choiceLook(choice);
         return (
           <Pressable
             key={choice}
@@ -98,7 +97,7 @@ function Choices({ card, onPick }: { card: PaymentCard; onPick: (choice: string)
             disabled={on}
             onPress={() => onPick(choice)}
             style={({ pressed }) => [styles.choice, choice === BETWEEN_ACCOUNTS && styles.wide, on && { backgroundColor: palette.accentSoft }, pressed && { backgroundColor: palette.surface2 }]}>
-            {look ? <Disc look={look} size={40} /> : null}
+            <Disc look={choiceLook(choice, card.direction)} size={40} />
             <Text style={[styles.choiceName, on && styles.chosen, { color: palette.ink }]}>{choice}</Text>
             {on ? <SymbolView name="checkmark" size={16} weight="semibold" tintColor={palette.accent} /> : null}
           </Pressable>

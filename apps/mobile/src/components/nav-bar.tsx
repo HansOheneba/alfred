@@ -4,13 +4,13 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useBadge } from '@/components/automation/trouble';
 import { Glass, LIQUID } from '@/components/glass';
 import { GlassTabs } from '@/components/glass-tabs';
 import { usePageSpace } from '@/components/page';
 import { TabSlider, type SliderTab } from '@/components/tab-slider';
 import { TAB_ICONS } from '@/constants/tab-icons';
 import { Corners } from '@/constants/theme';
-import { useLive } from '@/lib/live';
 import { badgeText } from '@/lib/unread';
 import { usePalette } from '@/lib/use-palette';
 
@@ -39,7 +39,7 @@ function useKeyboardUp(): boolean {
 export function NavBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const palette = usePalette();
   const { nav } = usePageSpace();
-  const { count } = useLive();
+  const count = useBadge();
   const keyboardUp = useKeyboardUp();
   const current = state.routes[state.index]?.name;
   if (keyboardUp) return null;
