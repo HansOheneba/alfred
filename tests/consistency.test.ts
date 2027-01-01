@@ -18,7 +18,7 @@ vi.mock("@/app/components/app-shell", () => ({ AppShell: ({ children }: { childr
 const { PaymentForm, paymentWays } = await import("@/app/components/add-payment");
 const { RemoveChoice } = await import("@/app/activity/activity");
 const { money } = await import("@/app/components/money-format");
-const { PasswordRules } = await import("@/app/settings/settings-screen");
+const { PasswordRules } = await import("@/app/components/password-rules");
 const NotFound = (await import("@/app/not-found")).default;
 
 const form = (editing?: Parameters<typeof PaymentForm>[0]["editing"]) => renderToStaticMarkup(createElement(PaymentForm, {
@@ -94,8 +94,9 @@ describe("removing a payment", () => {
 
 describe("adding a password", () => {
   it("shows what it needs from the start, and ticks it off", () => {
-    expect(renderToStaticMarkup(createElement(PasswordRules, { password: "" }))).toMatch(/<li>.*At least 8 characters<\/li>/);
-    expect(renderToStaticMarkup(createElement(PasswordRules, { password: "long enough" }))).toMatch(/<li class="met">.*At least 8 characters<\/li>/);
+    expect(renderToStaticMarkup(createElement(PasswordRules, { password: "" }))).toMatch(/<li>.*At least 8 characters</);
+    expect(renderToStaticMarkup(createElement(PasswordRules, { password: "long enough" }))).toMatch(/<li class="met">.*At least 8 characters</);
+    expect(renderToStaticMarkup(createElement(PasswordRules, { password: "Mango-tree-42" })).match(/class="met"/g)).toHaveLength(5);
   });
 });
 

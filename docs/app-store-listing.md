@@ -76,7 +76,7 @@ publishing. Check again whenever that page changes.
 ## Before submitting
 
 - [ ] Sign-up is open to everyone, with a daily limit on AI cost
-- [ ] Terms no longer say "closed beta", and the website no longer says "Join the beta"
+- [x] Terms no longer say "closed beta", and the website no longer says "Join the beta"
 - [ ] Test account exists, with a password and sample data
 - [ ] Notifications and a real payment text tried on an iPhone
 - [ ] Screenshots: at least one at 1206 × 2622 or 1179 × 2556, up to 10. iPhone only, no iPad.

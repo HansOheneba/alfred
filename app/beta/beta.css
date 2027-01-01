@@ -584,8 +584,9 @@
 .beta-legal-intro { margin-top: 32px; font-size: 19px; line-height: 30px; color: var(--muted); }
 .beta-legal section { margin-top: 48px; }
 .beta-legal h2 { font-size: 24px; line-height: 32px; font-weight: 590; letter-spacing: -0.025em; }
-.beta-legal section p, .beta-legal section ul { margin-top: 12px; font-size: 16px; line-height: 26px; color: var(--muted); }
+.beta-legal section p, .beta-legal section ul, .beta-legal section ol { margin-top: 12px; font-size: 16px; line-height: 26px; color: var(--muted); }
 .beta-legal section ul { display: flex; flex-direction: column; gap: 10px; padding-left: 20px; list-style: disc; }
+.beta-legal section ol { display: flex; flex-direction: column; gap: 10px; padding-left: 24px; list-style: lower-alpha; }
 .beta-legal section li::marker { color: var(--faint); }
 .beta-legal b { font-weight: 590; color: var(--ink); }
 .beta-legal section a, .beta-legal-intro a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }

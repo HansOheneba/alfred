@@ -286,53 +286,56 @@ describe("setting a password", () => {
 
   it("saves straight away right after signing in, as a bcrypt hash Supabase can check", async () => {
     signedIn(1);
-    expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "saved" });
+    expect(await (await save({ password: "Correct-horse-1" })).json()).toEqual({ ok: true, step: "saved" });
     const row = await stored();
     expect(row.encrypted_password).toMatch(/^\$2a\$10\$/);
     expect(row.has_password).toBe("true");
-    expect(await matches("correct horse")).toBe(true);
+    expect(await matches("Correct-horse-1")).toBe(true);
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it("signed in a while ago, sends a code first and saves only with it", async () => {
     signedIn(3 * 60);
-    expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "code" });
+    expect(await (await save({ password: "Correct-horse-1" })).json()).toEqual({ ok: true, step: "code" });
     expect((await stored()).encrypted_password).toBe("old-hash");
     const code = String(mocks.send.mock.calls[0][1].text);
     expect(mocks.send.mock.calls[0][1].to).toBe("member@example.invalid");
     const wrong = code === "000000" ? "000001" : "000000";
-    expect((await save({ password: "correct horse", code: wrong })).status).toBe(400);
+    expect((await save({ password: "Correct-horse-1", code: wrong })).status).toBe(400);
     expect((await stored()).encrypted_password).toBe("old-hash");
-    expect(await (await save({ password: "correct horse", code })).json()).toEqual({ ok: true, step: "saved" });
-    expect(await matches("correct horse")).toBe(true);
-    expect((await save({ password: "another horse", code })).status).toBe(400);
-    expect(await matches("correct horse")).toBe(true);
+    expect(await (await save({ password: "Correct-horse-1", code })).json()).toEqual({ ok: true, step: "saved" });
+    expect(await matches("Correct-horse-1")).toBe(true);
+    expect((await save({ password: "Another-horse-1", code })).status).toBe(400);
+    expect(await matches("Correct-horse-1")).toBe(true);
   });
 
   it("counts guesses sent at once, and ends the code after five", async () => {
     signedIn(3 * 60);
-    await save({ password: "correct horse" });
+    await save({ password: "Correct-horse-1" });
     const code = String(mocks.send.mock.calls[0][1].text);
     const wrong = code === "000000" ? "000001" : "000000";
-    await Promise.all(Array.from({ length: 9 }, () => save({ password: "correct horse", code: wrong })));
-    expect(await (await save({ password: "correct horse", code })).json()).toEqual({ ok: false, text: "That code has run out. Send a new one." });
+    await Promise.all(Array.from({ length: 9 }, () => save({ password: "Correct-horse-1", code: wrong })));
+    expect(await (await save({ password: "Correct-horse-1", code })).json()).toEqual({ ok: false, text: "That code has run out. Send a new one." });
     expect((await stored()).encrypted_password).toBe("old-hash");
   });
 
   it("an old session left open can't use up the limit of someone who has just signed in", async () => {
     mocks.allow.mockResolvedValue(false);
     signedIn(3 * 60);
-    expect((await save({ password: "correct horse" })).status).toBe(429);
+    expect((await save({ password: "Correct-horse-1" })).status).toBe(429);
     signedIn(0);
-    expect(await (await save({ password: "correct horse" })).json()).toEqual({ ok: true, step: "saved" });
+    expect(await (await save({ password: "Correct-horse-1" })).json()).toEqual({ ok: true, step: "saved" });
   });
 
   it("refuses another site, anyone signed out, and a password bcrypt would cut short", async () => {
     signedIn(0);
-    expect((await save({ password: "correct horse" }, "https://elsewhere.example")).status).toBe(403);
+    expect((await save({ password: "Correct-horse-1" }, "https://elsewhere.example")).status).toBe(403);
     expect((await save({ password: "é".repeat(40) })).status).toBe(400);
+    for (const weak of ["Ab1-", "correct-horse-1", "CORRECT-HORSE-1", "Correct-horse", "Correcthorse1", "Correct horse 1"]) {
+      expect((await save({ password: weak })).status).toBe(400);
+    }
     mocks.user = null;
-    expect((await save({ password: "correct horse" })).status).toBe(401);
+    expect((await save({ password: "Correct-horse-1" })).status).toBe(401);
     expect((await stored()).encrypted_password).toBe("old-hash");
   });
 
@@ -340,9 +343,9 @@ describe("setting a password", () => {
     expect(await asSupabaseAuth(`update auth.users set encrypted_password = 'attacker-hash' where id = '${OWNER}'`)).toMatch(/needs a recent sign-in/);
     expect(await asSupabaseAuth(`update auth.users set last_sign_in_at = now() where id = '${OWNER}'`)).toBe("saved");
     signedIn(0);
-    await save({ password: "correct horse" });
+    await save({ password: "Correct-horse-1" });
     expect(await asSupabaseAuth(`update auth.users set encrypted_password = 'attacker-hash' where id = '${OWNER}'`)).toMatch(/needs a recent sign-in/);
-    expect(await matches("correct horse")).toBe(true);
+    expect(await matches("Correct-horse-1")).toBe(true);
     expect(await db.query("select has_table_privilege('supabase_auth_admin', 'public.password_changes', 'insert') as can")).toMatchObject({ rows: [{ can: false }] });
   });
 

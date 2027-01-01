@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { buttonClassName } from "@/app/components/button-styles";
 import { BusyLabel } from "@/app/components/status";
 import { Button, Card, ConfirmDialog, inputClass, sendJson } from "@/app/components/ui";
+import { passwordProblem } from "@/lib/auth/password-rules";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { PortabilitySection } from "@/app/settings/portability-section";
 import { forgetPictures } from "@/app/chat/kept-pictures";
@@ -107,6 +108,11 @@ function PasswordCard() {
     if (busy) return;
     setError("");
     setSaved(false);
+    const unfit = passwordProblem(password);
+    if (unfit) {
+      setError(unfit);
+      return;
+    }
     if (password !== confirm) {
       setError("Those passwords don't match.");
       return;
@@ -133,7 +139,7 @@ function PasswordCard() {
       {editing ? (
         <form id={`${fieldId}-editor`} className="alfred-password-form" onSubmit={onSubmit} aria-busy={busy} aria-label="Manage password">
           <div className="alfred-password-formHeading">
-            <p id={`${fieldId}-hint`}>Choose a password with at least 8 characters. You can still sign in with an email code.</p>
+            <p id={`${fieldId}-hint`}>Use at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol. You can still sign in with an email code.</p>
             <button
               type="button"
               className={buttonClassName({ variant: "ghost", size: "sm", className: "alfred-button--compact alfred-password-reveal" })}

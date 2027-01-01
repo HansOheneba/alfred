@@ -4,7 +4,7 @@
     "slug": "alfred",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/app-icon.png",
     "scheme": "alfred",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -46,7 +46,7 @@
       "typedRoutes": true,
       "reactCompiler": true,
       "inlineModules": {
-        "watchedDirectories": ["modules/log-with-alfred/ios", "modules/pdf-page/ios"]
+        "watchedDirectories": ["modules/glass-tab-bar/ios", "modules/log-with-alfred/ios", "modules/pdf-page/ios"]
       }
     }
   }

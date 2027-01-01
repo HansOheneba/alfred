@@ -1,5 +1,12 @@
 export const CODE_LENGTH = 6;
-export const SHORTEST_PASSWORD = 8;
+/** The same list as lib/auth/password-rules.ts on the server, which has the final say. */
+export const PASSWORD_RULES: readonly { text: string; met: (password: string) => boolean }[] = [
+  { text: 'At least 8 characters', met: (password) => password.length >= 8 },
+  { text: 'An uppercase letter', met: (password) => /[A-Z]/.test(password) },
+  { text: 'A lowercase letter', met: (password) => /[a-z]/.test(password) },
+  { text: 'A number', met: (password) => /[0-9]/.test(password) },
+  { text: 'A symbol, like ! or -', met: (password) => /[^A-Za-z0-9\s]/.test(password) },
+];
 export const RESEND_WAIT_MS = 30_000;
 
 export type Provider = 'google' | 'apple';
@@ -14,7 +21,7 @@ export type Step =
   | { at: 'new-password' };
 export type Sending = 'code' | 'resend' | 'sign-in' | 'save' | 'finish' | Provider;
 export type Problem =
-  | 'offline' | 'closed' | 'bad-email' | 'wrong-code' | 'no-password' | 'wrong-password' | 'short-password' | 'long-password'
+  | 'offline' | 'closed' | 'bad-email' | 'wrong-code' | 'no-password' | 'wrong-password' | 'weak-password' | 'long-password'
   | 'too-many' | 'too-slow' | 'not-sent' | 'not-signed-in' | 'not-saved' | 'cannot-save' | 'provider';
 
 export type Flow = { step: Step; email: string; sending: Sending | null; problem: Problem | null };
@@ -77,9 +84,9 @@ export function nextCode(current: string, typed: string, refused: boolean): stri
   return digits.slice(-CODE_LENGTH);
 }
 
-export function passwordProblem(password: string): 'short-password' | 'long-password' | null {
-  if (password.length < SHORTEST_PASSWORD) return 'short-password';
-  return new TextEncoder().encode(password).length > 72 ? 'long-password' : null;
+export function passwordProblem(password: string): 'weak-password' | 'long-password' | null {
+  if (new TextEncoder().encode(password).length > 72) return 'long-password';
+  return PASSWORD_RULES.every((rule) => rule.met(password)) ? null : 'weak-password';
 }
 
 /** Never says whether the email has an account: the server's own words stay out of the app. */
@@ -122,7 +129,7 @@ const WORDS: Record<Problem, Words> = {
   'wrong-code': line('That code isn’t right, or it’s too old.'),
   'no-password': line('Enter your password.'),
   'wrong-password': line('That email or password isn’t right.'),
-  'short-password': line(`Use at least ${SHORTEST_PASSWORD} characters.`),
+  'weak-password': line('Your password needs everything below.'),
   'long-password': line('Use at most 72 characters.'),
   'too-many': line('Wait a few minutes, then try again.'),
   'too-slow': line('That took a while. Send yourself a new code.'),

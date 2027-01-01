@@ -7,8 +7,8 @@ import { BetaSite } from "./site";
 const open = openSignUpOn();
 
 export const metadata: Metadata = {
-  title: open ? "Alfred · See where your money goes" : "Alfred · Join the beta",
-  description: `Text Alfred what you spent and see where your money went, in your own currency. No bank login.${open ? "" : " Join the closed beta."}`,
+  title: open ? "Alfred · See where your money goes" : "Alfred · Join the waitlist",
+  description: `Text Alfred what you spent and see where your money went, in your own currency. No bank login.${open ? "" : " Join the waitlist."}`,
 };
 
 export default function BetaPage() {
