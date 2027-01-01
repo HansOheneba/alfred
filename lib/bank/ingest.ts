@@ -2,7 +2,7 @@ import { accountOf, isDeclined, isOwnName, isWaitingPayout, isPayeeConfirmation,
 import { classifyPayee } from "@/lib/bank/payees";
 import { UNKNOWN_ACCOUNT } from "@/lib/bank/source-name";
 import { looksLikeMoney, type UnknownTextReader } from "@/lib/bank/read-unknown";
-import { bareTwin, billPayTwin, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, namedTwin, nearby } from "@/lib/bank/related";
+import { closeTo, feeDescription, feeFor, feesAround, holdFor, hubtelSendTwin, isBare, isBillPay, isHubtelSendNotice, nearby, otherText, receiptTwin, repeatedText } from "@/lib/bank/related";
 import type { BankMessage, BankStore, LabelChange, NewBankMessage, TransferRoute } from "@/lib/bank/store";
 import { automationTransferPairs, knownRoutes, LATE_MS, mightBeTransferSide } from "@/lib/bank/automation-transfers";
 import type { UserProfile } from "@/lib/config";
@@ -158,6 +158,11 @@ async function renameWaiting(deps: IngestDeps, ownerId: string, message: BankMes
   await deps.bank.updateMessage(ownerId, message.id, { counterparty });
   message.counterparty = counterparty;
   if (message.transactionId) await deps.ledger.updateTransaction(ownerId, message.transactionId, { description: describe(message) });
+}
+
+async function nameAfterShop(deps: IngestDeps, ownerId: string, payment: BankMessage, receipt: BankMessage): Promise<void> {
+  const shop = titleCase(receipt.counterparty.trim() || (receipt.source === "other" ? "" : sourceName(receipt.source)));
+  if (shop && payment.status === "needs_label" && (!payment.counterparty || isBillPay(payment))) await renameWaiting(deps, ownerId, payment, shop);
 }
 
 async function joinedDebit(deps: IngestDeps, profile: Owner, confirmation: BankMessage): Promise<BankMessage | null> {
@@ -466,22 +471,33 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
     if (credit.status === "needs_label") await renameWaiting(deps, profile.profileId, credit, notice.counterparty);
     if (stored === notice) return { message: { ...stored, status: "skipped" }, outcome: "skipped" };
   }
-  const billTwin = await billPayTwin(deps.bank, stored);
-  if (billTwin) {
-    const [receipt, payment] = isBillPay(stored) ? [billTwin, stored] : [stored, billTwin];
-    const shop = titleCase(receipt.counterparty.trim() || receipt.source);
-    if (payment.status === "needs_label") await renameWaiting(deps, profile.profileId, payment, shop);
-    if (receipt.transactionId && receipt.transactionId !== payment.transactionId) await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { status: "deleted" });
-    await deps.bank.updateMessage(profile.profileId, receipt.id, { status: "matched", transactionId: payment.transactionId });
-    if (stored === receipt) return { message: { ...stored, status: "matched", transactionId: payment.transactionId }, outcome: "matched" };
-  }
-  const around = await nearby(deps.bank, stored);
-  if (isBare(stored)) {
-    const twin = namedTwin(stored, around);
-    if (twin) {
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: twin.transactionId });
-      return { message: { ...stored, status: "matched", transactionId: twin.transactionId }, outcome: "matched" };
+  const sameAs = async (twin: BankMessage) => {
+    const same = { kind: stored.kind === "transfer_own" ? "payment" : stored.kind, status: "matched", transactionId: twin.transactionId } as const;
+    await deps.bank.updateMessage(profile.profileId, stored.id, same);
+    return { message: { ...stored, ...same }, outcome: "matched" as const };
+  };
+  const wide = await nearby(deps.bank, stored);
+  const repeated = repeatedText(stored, wide);
+  if (repeated) return sameAs(repeated);
+  const shopping = await receiptTwin(deps.bank, stored);
+  if (shopping) {
+    const { receipt, payment } = shopping;
+    if (stored === receipt) {
+      await nameAfterShop(deps, profile.profileId, payment, receipt);
+      return sameAs(payment);
     }
+    if (receipt.status === "recorded" && receipt.transactionId) {
+      await deps.ledger.updateTransaction(profile.profileId, receipt.transactionId, { paymentMethod: paymentMethod(stored) });
+      return sameAs(receipt);
+    }
+    await nameAfterShop(deps, profile.profileId, payment, receipt);
+    await takeOut(deps, profile.profileId, receipt, { status: "matched" });
+  }
+  const around = wide.filter(closeTo(stored));
+  const twin = otherText(stored, wide);
+  if (twin && (isBare(stored) || twin.status !== "needs_label")) return sameAs(twin);
+  if (twin) await takeOut(deps, profile.profileId, twin, { status: "matched" });
+  if (isBare(stored)) {
     const payment = feeFor(stored, around);
     if (payment) {
       const id = await record(deps, profile, stored, { type: "expense", amount: stored.amount, category: "Fees", description: feeDescription(stored, payment, titleCase) });
@@ -492,13 +508,6 @@ async function linkRelated(deps: IngestDeps, profile: UserProfile, stored: BankM
       await deps.bank.updateMessage(profile.profileId, stored.id, { kind: "hold_settle" });
       stored.kind = "hold_settle";
     }
-  } else {
-    const twin = bareTwin(stored, around);
-    if (twin?.status === "recorded" && twin.transactionId) {
-      await deps.bank.updateMessage(profile.profileId, stored.id, { status: "matched", transactionId: twin.transactionId });
-      return { message: { ...stored, status: "matched", transactionId: twin.transactionId }, outcome: "matched" };
-    }
-    if (twin?.status === "needs_label") await takeOut(deps, profile.profileId, twin, { status: "matched" });
   }
   for (const fee of feesAround(stored, around)) {
     const id = await record(deps, profile, fee, { type: "expense", amount: fee.amount, category: "Fees", description: feeDescription(fee, stored, titleCase) });

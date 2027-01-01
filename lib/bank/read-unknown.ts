@@ -6,6 +6,7 @@ import { chatCompletion } from "@/lib/ai/model";
 import { cardMerchant, type ParsedBankMessage } from "@/lib/bank/parse";
 import { modelMeter } from "@/lib/backoffice/model-calls";
 import type { ModelSettings, SupabaseSettings } from "@/lib/config";
+import { AiError } from "@/lib/errors";
 import { canonicalizeAmount } from "@/lib/finance/money";
 import { logError } from "@/lib/log";
 
@@ -134,7 +135,8 @@ export function createUnknownTextReader(settings: ModelSettings, fetchImpl?: typ
       return parsed.data.alerts.map((alert) => checkAlert(text, alert, options)).filter((item): item is ParsedBankMessage => item !== null);
     } catch (error) {
       logError("bank_read_unknown", error);
-      return [];
+      if (error instanceof SyntaxError || error instanceof AiError && error.code === "invalid") return [];
+      throw error;
     }
   };
 }

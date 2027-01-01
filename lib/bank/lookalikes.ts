@@ -3,6 +3,7 @@ import type { FinanceStore } from "@/lib/finance/store";
 import type { InlineButton } from "@/lib/telegram/client";
 import { movedBetween, railNamed, routeOf } from "./automation-transfers";
 import { isPayeeConfirmation } from "./parse";
+import { closeTo, differentBalances, differentIds, receiptAndPayment } from "./related";
 import { placeName } from "./source-name";
 import { pairable, sameMoney } from "./own-transfers";
 import type { BankMessage, BankStore, TransferRoute } from "./store";
@@ -10,6 +11,7 @@ import type { BankMessage, BankStore, TransferRoute } from "./store";
 export type Lookalike = { late: BankMessage; earlier: BankMessage[] };
 
 const DAY_MS = 24 * 3_600_000;
+const RECEIPT_MS = 3_600_000;
 const MAX_CHOICES = 3;
 
 const counted = (message: BankMessage) => ["payment", "unknown"].includes(message.kind) && ["recorded", "matched", "needs_label"].includes(message.status) && Boolean(message.transactionId);
@@ -27,16 +29,18 @@ function samePlace(a: BankMessage, b: BankMessage): boolean {
 }
 
 const differentAccounts = (a: BankMessage, b: BankMessage) => a.source !== b.source && a.source !== "other" && b.source !== "other";
-const differentIds = (a: BankMessage, b: BankMessage) => a.source === b.source && Boolean(a.externalId && b.externalId) && a.externalId !== b.externalId;
-const differentBalances = (a: BankMessage, b: BankMessage) => a.source === b.source && a.balance !== null && b.balance !== null && a.balance !== b.balance;
-
 const turnedDown = (outgoing: BankMessage, incoming: BankMessage, routes: TransferRoute[]) =>
   routes.some((route) => route.from === outgoing.source && route.to === incoming.source && !route.known && route.declines >= 2);
+
+function onePlace(earlier: BankMessage, late: BankMessage): boolean {
+  if (differentAccounts(earlier, late)) return receiptAndPayment(earlier, late) !== null && at(late) - at(earlier) <= RECEIPT_MS;
+  return samePlace(earlier, late) || earlier.source === late.source && closeTo(late)(earlier);
+}
 
 function looksLike(late: BankMessage, earlier: BankMessage, around: BankMessage[], routes: TransferRoute[] = []): boolean {
   if ((late.status === "matched" || earlier.status === "matched") && late.transactionId && late.transactionId === earlier.transactionId) return false;
   if (earlier.id === late.id || earlier.channel !== "shortcut" || !before(earlier, late) || at(late) - at(earlier) > DAY_MS) return false;
-  if (earlier.direction === late.direction) return sameMoney(earlier, late) && samePlace(earlier, late) && !differentAccounts(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
+  if (earlier.direction === late.direction) return sameMoney(earlier, late) && onePlace(earlier, late) && !differentIds(earlier, late) && !differentBalances(earlier, late) && (counted(earlier) || isTransfer(earlier));
   if (!pairable(earlier, late) || !(counted(earlier) || isTransfer(earlier) && alone(earlier, around))) return false;
   if (late.direction === "out" ? turnedDown(late, earlier, routes) : turnedDown(earlier, late, routes)) return false;
   return counted(late) || counted(earlier);
