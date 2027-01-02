@@ -6,7 +6,7 @@ import { parseOverviewTransactionQuery } from "@/lib/web/overview";
 
 import {
   activityQuery, activitySubtitle, activityTitle, BETWEEN_ACCOUNTS, filterCategories, filterChips, filterWays, isTextReason, needsCategory, NO_FILTERS, nothingText,
-  payIcon, readDownTo, reasonList, reasonTarget, swapRow, toggled, whenText, withCategory, type ActivityFilters, type PageResult,
+  payIcon, readDownTo, reasonList, reasonTarget, rowTime, swapRow, toggled, whenText, withCategory, type ActivityFilters, type PageResult,
 } from "../apps/mobile/src/lib/activity-view";
 import { UNKNOWN_LOOK, categoryLook } from "../apps/mobile/src/lib/category-look";
 import { activityPath, isPlainQuery, type ActivityRow, type LedgerRow } from "../apps/mobile/src/lib/overview-view";
@@ -51,6 +51,14 @@ describe("a row in Activity", () => {
     expect(whenText(row({ receipt: { occurredAt: new Date(2026, 11, 10, 0, 5).toISOString(), status: "confirmed", sourceLabel: "" } }), "2026-12-11")).toBe("Yesterday, 12:05 AM");
     expect(whenText(row(), "2026-12-10")).toBe("Today");
     expect(whenText(transfer, "2026-12-10")).toBe("Today");
+    expect(whenText({ ...transfer, occurredAt }, "2026-12-10")).toBe("Today, 1:14 PM");
+  });
+
+  it("shows the time on a row, and nothing for one typed in by hand", () => {
+    const occurredAt = new Date(2026, 11, 10, 16, 5).toISOString();
+    expect(rowTime(row({ receipt: { occurredAt, status: "confirmed", sourceLabel: "MoMo" } }))).toBe("4:05 PM");
+    expect(rowTime({ ...transfer, occurredAt })).toBe("4:05 PM");
+    expect([rowTime(row()), rowTime(row({ receipt: { occurredAt: null, status: "confirmed", sourceLabel: "Cash" } })), rowTime(transfer)]).toEqual(["", "", ""]);
   });
 });
 

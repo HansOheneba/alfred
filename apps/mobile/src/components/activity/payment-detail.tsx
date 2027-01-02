@@ -62,7 +62,6 @@ function Hero({ row, today }: { row: ActivityRow; today: string }) {
         <SymbolView name={pending ? 'clock' : 'checkmark'} size={13} weight="semibold" tintColor={pending ? palette.muted : palette.income} />
         <Text style={[styles.note, { color: palette.muted }]}>{`${pending ? 'Pending' : 'Logged'} · ${whenText(row, today)}`}</Text>
       </View>
-      {amount.tone === 'aside' ? <Text style={[styles.note, { color: palette.muted }]}>Not spending</Text> : null}
     </View>
   );
 }

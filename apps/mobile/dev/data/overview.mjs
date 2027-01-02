@@ -1,7 +1,7 @@
 import { budgets, tracked } from './budgets.mjs';
 import { MONTH, TODAY } from './clock.mjs';
 import { milestonesHome } from './milestones.mjs';
-import { counted, isSpending, page } from './payments.mjs';
+import { counted, page } from './payments.mjs';
 
 const YEAR = Array.from({ length: 12 }, (_, back) => new Date(Date.UTC(Number(MONTH.slice(0, 4)), Number(MONTH.slice(5, 7)) - 12 + back, 1)).toISOString().slice(0, 7));
 const sum = (rows) => rows.reduce((total, row) => total + row.minor, 0);
@@ -9,11 +9,11 @@ const sum = (rows) => rows.reduce((total, row) => total + row.minor, 0);
 export function overview(world) {
   const rows = counted(world.payments);
   const inMonth = (month) => rows.filter((row) => row.date.startsWith(month));
-  const totals = (some) => ({ spent: sum(some.filter(isSpending)), income: sum(some.filter((row) => row.type === 'income')) });
+  const totals = (some) => ({ spent: sum(some.filter((row) => row.type === 'expense')), income: sum(some.filter((row) => row.type === 'income')) });
   const days = [...new Set(rows.map((row) => row.date))].sort();
   const categories = (month) => {
     const by = {};
-    for (const row of inMonth(month).filter(isSpending)) by[row.category] = (by[row.category] ?? 0) + row.minor;
+    for (const row of inMonth(month).filter((row) => row.type === 'expense')) by[row.category] = (by[row.category] ?? 0) + row.minor;
     return Object.entries(by).map(([category, minor]) => ({ category, minor })).sort((a, b) => b.minor - a.minor);
   };
   const first = rows.at(-1)?.date.slice(0, 7) ?? MONTH;
@@ -27,7 +27,6 @@ export function overview(world) {
       month,
       label: new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
       ...totals(inMonth(month)),
-      aside: sum(inMonth(month).filter((row) => row.type === 'expense' && !isSpending(row))),
     })),
     monthCategories: Object.fromEntries(months.map((month) => [month, categories(month)])),
     dayTotals: days.map((date) => ({ date, ...totals(rows.filter((row) => row.date === date)) })),

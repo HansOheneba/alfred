@@ -24,7 +24,7 @@ export function transferRows(messages: readonly BankMessage[] | undefined, state
   const joined = new Set<string>(), rows: TransferRow[] = [];
   const row = (shown: BankMessage, minor: number, from: string, to: string): TransferRow => ({
     id: `transfer:${shown.id}`, date: movements.get(shown.id)!.date, type: "transfer", minor, amount: (minor / 100).toFixed(2), currency: shown.currency,
-    category: "", description: `${from} to ${to}`, paymentMethod: "", from, to,
+    category: "", description: `${from} to ${to}`, paymentMethod: "", from, to, occurredAt: shown.occurredAt,
   });
   for (const { outgoing, incoming } of pairs) {
     if (joined.has(outgoing.id) || joined.has(incoming.id)) continue;

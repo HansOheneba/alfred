@@ -3,6 +3,7 @@ import type { DurableLedgerPayload, DurableModelRow } from "@/lib/finance/accoun
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
 import { toLedgerRows, type ActivityRow } from "@/lib/finance/analytics";
+import { inTimeOrder } from "@/lib/finance/accounting/time-order";
 import { transferRows } from "@/lib/finance/accounting/transfer-rows";
 import { displayRenewalGroup } from "@/lib/finance/display-insight-facts";
 import { filterOverviewTransactions } from "./overview-transactions";
@@ -17,7 +18,7 @@ export function buildDurableLedgerRows(result: AccountingResult): DurableModelRo
   const labels=[...new Set(rows.map(row=>row.description.trim()))].sort((a,b)=>a.localeCompare(b)),labelRanks=new Map<string,number>();
   let labelRank=0;
   labels.forEach((label,index)=>{if(index>0&&label.localeCompare(labels[index-1])!==0)labelRank++;labelRanks.set(label,labelRank);});
-  const candidates = [...money.filter(row => row.type === "expense"), ...money.filter(row => row.type === "income"), ...transfers];
+  const candidates = inTimeOrder([...money.filter(row => row.type === "expense"), ...money.filter(row => row.type === "income"), ...transfers], result.state);
   const ranks = (sort: "date-asc" | "date-desc" | "amount-asc" | "amount-desc") => new Map(filterOverviewTransactions(candidates, { search: "", type: "all", category: "all", sort }).map((row, index) => [row.id, index]));
   const dateAsc = ranks("date-asc"), dateDesc = ranks("date-desc"), amountAsc = ranks("amount-asc"), amountDesc = ranks("amount-desc");
   return rows.map((row, ordinal) => ({

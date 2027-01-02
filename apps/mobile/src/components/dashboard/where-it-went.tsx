@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card, SectionHead } from '@/components/money/parts';
 import { Spacing } from '@/constants/theme';
 import { categoryLook } from '@/lib/category-look';
-import { money, tidy } from '@/lib/money';
+import { money, plain } from '@/lib/money';
 import { whereItWent, type Overview, type Slice } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
 
@@ -33,7 +33,7 @@ export function WhereItWent({ overview, month, starting }: { overview: Overview;
           <View key={slice.label} accessible accessibilityLabel={`${slice.label}, ${money(slice.minor, overview.currency)}`} style={styles.slice}>
             <View style={[styles.dot, { backgroundColor: color(slice) }]} />
             <Text style={[styles.label, { color: palette.ink }]}>{slice.label}</Text>
-            <Text style={[styles.amount, { color: palette.ink }]}>{tidy(slice.minor)}</Text>
+            <Text style={[styles.amount, { color: palette.ink }]}>{plain(slice.minor)}</Text>
           </View>
         ))}
       </Card>
