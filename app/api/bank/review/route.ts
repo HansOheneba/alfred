@@ -5,6 +5,7 @@ import { createSupabaseBankStore, type LabelChange } from "@/lib/bank/store";
 import { createSupabaseLoanStore } from "@/lib/finance/loans";
 import { newTransactionId } from "@/lib/finance/ids";
 import { logError } from "@/lib/log";
+import { checkInToday } from "@/lib/milestones/store";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
@@ -74,6 +75,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (changes.length > 0) await deps.bank.saveUndo(owner.profile.profileId, changes);
     if (changes.length === 0) return fail(problems[0] ?? "Those payments are already sorted.", 409);
+    await checkInToday(owner.settings.supabase, { ownerId: owner.profile.profileId, timezone: owner.profile.timezone, now: now, source: "log" });
     const sorted = changes.length === 1 ? "Sorted 1 payment." : `Sorted ${changes.length} payments.`;
     return Response.json({ ok: true, text: problems.length ? `${sorted} ${problems[0]}` : sorted, sorted: changes.length });
   } catch (error) {

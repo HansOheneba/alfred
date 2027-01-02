@@ -136,7 +136,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
   if (lastFocus && !lastFocus.requiresPurpose && deps.bank) {
     const source = await deps.bank.getMessage(ctx.profile.profileId, lastFocus.bankMessageId);
     const filed = source && await fileAsSaid({ bank: deps.bank, ledger: ctx.store }, ctx.profile.profileId, source, text);
-    if (filed) return { kind: "text", text: filed, intent: "bank:label", paymentNotice: lastFocus };
+    if (filed) return { kind: "text", text: filed, intent: "bank:label", paymentNotice: lastFocus, ...(await filedCheckIn(ctx)) };
   }
   const noticeFocus = lastFocus && await sentAgain(text, deps, ctx, options, lastFocus) ? undefined : lastFocus;
   const closedNotice = Boolean(noticeFocus && !noticeFocus.requiresPurpose);
@@ -162,7 +162,7 @@ async function converseTurn(text: string, ctx: ActionContext, deps: TurnDeps, op
     const proposal = await openLabelProposal(ctx, noticeFocus.bankMessageId);
     if (proposal) {
       const decided = await decidePending({ decision, actionId: proposal.actionId, chatId: null }, ctx);
-      return keepNoticeFocus({ kind: "text", text: decided.text, intent: "bank:label" });
+      return keepNoticeFocus({ kind: "text", text: decided.text, intent: "bank:label", ...(decided.milestone ? { milestone: decided.milestone } : {}) });
     }
   }
 
@@ -819,6 +819,11 @@ export const OUTAGE_INTRO = "My thinking is running slow right now, so I couldn'
 
 export const ACCOUNT_OUTAGE_INTRO = "I can't think right now: the service I use to understand messages is switched off on my side. It's nothing you did. Tap an answer below and it still works. Nothing was saved.";
 
+async function filedCheckIn(ctx: ActionContext): Promise<{ milestone?: MilestoneNote }> {
+  const milestone = await ctx.checkIn?.("log").catch(() => null);
+  return milestone ? { milestone } : {};
+}
+
 async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
   const { ctx, ingest, waiting } = turn;
   const working = actionStep(action);
@@ -832,7 +837,7 @@ async function perform(action: FinanceAction, turn: Turn): Promise<TurnReply> {
       const again = await askAgain(ingest, ctx.profile, waiting.current, "I couldn't match that to a payment.");
       return { kind: "text", text: again.text, intent: "bank:label", buttons: again.buttons };
     }
-    return { kind: "text", text: labelled?.text ?? UNMATCHED_LABEL, intent: "bank:label", buttons: labelled?.buttons };
+    return { kind: "text", text: labelled?.text ?? UNMATCHED_LABEL, intent: "bank:label", buttons: labelled?.buttons, ...(labelled?.filed ? await filedCheckIn(ctx) : {}) };
   }
   if (action.type === "ask_next") {
     const asked = ingest && !(action.skip && turn.sort) ? await askNextReply(ingest, ctx.profile) : null;
@@ -886,10 +891,11 @@ function combine(parts: TurnReply[], action: InterpretedAction): TurnReply {
   const context = [...parts].reverse().find((part) => part.context)?.context;
   const chart = parts.find((part) => part.chart)?.chart;
   const receipts = parts.flatMap((part) => part.receipts ?? []);
+  const milestone = parts.find((part) => part.milestone)?.milestone;
   const setupGuide = confirm?.kind === "confirm" ? undefined : parts.find((part) => part.setupGuide)?.setupGuide;
   const intent = action.type === "several" ? action.actions.map((item) => intentOf(shownAs(item))).join("+").slice(0, 60) : parts[0].intent;
   const base = confirm?.kind === "confirm" ? { kind: "confirm" as const, text, actionId: confirm.actionId } : { kind: "text" as const, text };
-  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), ...(setupGuide ? { setupGuide } : {}), intent };
+  return { ...base, ...(context ? { context } : {}), ...(chart ? { chart } : {}), ...(receipts.length ? { receipts } : {}), ...(buttons ? { buttons } : {}), ...(setupGuide ? { setupGuide } : {}), ...(milestone ? { milestone } : {}), intent };
 }
 
 function isConfirmation(action: InterpretedAction): boolean {

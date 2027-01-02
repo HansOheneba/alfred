@@ -150,7 +150,7 @@ export function resolvedFrom(answers: LabelAnswer[], listed: BankMessage[]): Res
 export const UNMATCHED_LABEL =
   "I couldn't tell which waiting payments you meant. Name the person or the amount, like “the 125 from Kofi was a gift”, or ask “what are those?” to see them all.";
 
-export type LabelReply = { text: string; next: BankMessage | null; buttons?: InlineButton[][] };
+export type LabelReply = { text: string; next: BankMessage | null; buttons?: InlineButton[][]; filed?: boolean };
 
 const MAX_SHOWN = 15;
 
@@ -278,7 +278,8 @@ export async function chooseLabel(deps: IngestDeps, profile: UserProfile, data: 
   const result = await applyLabel(deps, profile, message.id, label, options);
   if (!result.ok) return { said, reply: { text: result.text, next: null } };
   await deps.bank.saveUndo(profile.profileId, result.changes);
-  return { said, reply: options.next === false ? { text: `✓ ${result.text}`, next: null } : await withNext(deps, profile, `✓ ${result.text}`, nextIntro) };
+  const reply = options.next === false ? { text: `✓ ${result.text}`, next: null } : await withNext(deps, profile, `✓ ${result.text}`, nextIntro);
+  return { said, reply: { ...reply, filed: true } };
 }
 
 export async function askNextReply(deps: IngestDeps, profile: UserProfile): Promise<LabelReply | null> {
@@ -507,7 +508,7 @@ export function proposableLabel(text: string, message: BankMessage, label: Label
 }
 
 export function proposedLabelApplier(deps: IngestDeps, profile: UserProfile) {
-  return async (items: { bankMessageId: string; label: Label }[]): Promise<string> => {
+  return async (items: { bankMessageId: string; label: Label }[]): Promise<{ text: string; filed: boolean }> => {
     const lines: string[] = [];
     const changes: LabelChange[] = [];
     for (const item of items) {
@@ -516,7 +517,7 @@ export function proposedLabelApplier(deps: IngestDeps, profile: UserProfile) {
       lines.push(result.text);
     }
     if (changes.length > 0) await deps.bank.saveUndo(profile.profileId, changes);
-    return lines.length === 1 ? lines[0] : lines.map((line) => `• ${line}`).join("\n");
+    return { text: lines.length === 1 ? lines[0] : lines.map((line) => `• ${line}`).join("\n"), filed: changes.length > 0 };
   };
 }
 
@@ -572,8 +573,8 @@ export async function applyResolved(deps: IngestDeps, profile: UserProfile, text
 
   const body = lines.length === 1 ? lines[0] : lines.map((line) => `• ${line}`).join("\n");
   const undo = changes.length > 1 ? `\n\nSorted ${changes.length} payments. Say “undo” if I got any wrong.` : "";
-  if (waiting.exactQuestion) return { text: `${body}${undo}`, next: null };
-  return withNext(deps, profile, `${body}${undo}`, nextIntro);
+  const reply = waiting.exactQuestion ? { text: `${body}${undo}`, next: null } : await withNext(deps, profile, `${body}${undo}`, nextIntro);
+  return { ...reply, filed: changes.length > 0 };
 }
 
 export async function answerLabelReply(deps: IngestDeps, profile: UserProfile, text: string, resolve: LabelResolver): Promise<LabelReply | null> {
