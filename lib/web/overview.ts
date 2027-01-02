@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { StudioSettings, UserProfile } from "@/lib/config";
 import { inRows, presetRange, toLedgerRows, type LedgerRow } from "@/lib/finance/analytics";
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
+import { inTimeOrder } from "@/lib/finance/accounting/time-order";
 import { loadAccountingReadModel, type AccountingResult } from "@/lib/finance/accounting/persisted-store";
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { transferRows } from "@/lib/finance/accounting/transfer-rows";
@@ -65,7 +66,7 @@ export function overviewTransactionPage(profile: UserProfile, accounting: Accoun
   }
   const range = presetRange(query.preset, today, rows.filter(row => row.currency === profile.currency));
   const money = [...inRows(rows, range, profile.currency, "expense"), ...inRows(rows, range, profile.currency, "income")];
-  const candidates = [...money, ...inRows(transferRows(accounting.bankMessages, accounting.state), range, profile.currency)];
+  const candidates = inTimeOrder([...money, ...inRows(transferRows(accounting.bankMessages, accounting.state), range, profile.currency)], accounting.state);
   const filtered = filterOverviewTransactions(candidates, { ...query.filters, category: query.category ?? query.filters.category }, query);
   if (offset > filtered.length) throw new OverviewChanged();
   const page = filtered.slice(offset, offset + OVERVIEW_PAGE_SIZE);

@@ -4,6 +4,7 @@ import { applyLabel, type Label } from "@/lib/bank/ingest";
 import { createSupabaseBankStore } from "@/lib/bank/store";
 import { newTransactionId } from "@/lib/finance/ids";
 import { logError } from "@/lib/log";
+import { checkInToday } from "@/lib/milestones/store";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 
@@ -40,6 +41,7 @@ export async function POST(request: Request): Promise<Response> {
       label,
     );
     if (!result.ok) return fail(result.text, 409);
+    await checkInToday(owner.settings.supabase, { ownerId: owner.profile.profileId, timezone: owner.profile.timezone, now: new Date(), source: "log" });
     return Response.json({ ok: true, text: result.text });
   } catch (error) {
     logError("bank_label", error);

@@ -1,5 +1,6 @@
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type CustomCategory, type Kind } from './categories';
 import { dayName } from './money';
+import { clockTime } from './payment-card';
 import { isEditable } from './payment-edit';
 import { paidWith, type ActivityQuery, type ActivityRow, type ActivityShow, type LedgerRow } from './overview-view';
 
@@ -129,10 +130,9 @@ export async function readDownTo(read: (cursor: string | null) => Promise<PageRe
   }
 }
 
-const clock = (at: Date) => `${at.getHours() % 12 || 12}:${String(at.getMinutes()).padStart(2, '0')} ${at.getHours() < 12 ? 'AM' : 'PM'}`;
+/** Empty when nobody knows it, like a payment typed in by hand. */
+export const rowTime = (row: ActivityRow) => clockTime((row.type === 'transfer' ? row.occurredAt : row.receipt?.occurredAt) ?? '');
 
 export function whenText(row: ActivityRow, today: string): string {
-  const day = dayName(row.date, today);
-  const at = row.type !== 'transfer' && row.receipt?.occurredAt ? new Date(row.receipt.occurredAt) : null;
-  return at && !Number.isNaN(at.getTime()) ? `${day}, ${clock(at)}` : day;
+  return [dayName(row.date, today), rowTime(row)].filter(Boolean).join(', ');
 }

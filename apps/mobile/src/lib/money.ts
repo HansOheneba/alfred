@@ -17,9 +17,6 @@ export function money(minor: number, currency: string): string {
   return minor < 0 ? signed(MINUS, `${currency} ${plain(minor)}`) : `${currency} ${plain(minor)}`;
 }
 
-/** Without the currency or empty cents, for where both are plain already. */
-export const tidy = (minor: number) => plain(minor).replace(/\.00$/, '');
-
 export const whole = (minor: number) => grouped(Math.round(Math.abs(minor) / 100));
 
 const COMPACT = [

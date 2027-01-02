@@ -1,4 +1,4 @@
-import { isSpending } from "@/lib/finance/categories";
+import { isPutAside, isSpending } from "@/lib/finance/categories";
 import { getGettingStartedState } from "@/app/components/getting-started-state";
 import {
   RANGE_LABELS, accountTotals, buildSankeyModel, categoryTotals, dailySeries, inRows,
@@ -24,18 +24,19 @@ export function buildOverviewSummary(ledger: Ledger) {
   const frames = monthlySeries([], yearRange, currency).slice(-6);
   const categoryTrends = Object.fromEntries([...categoryRows].map(([category, group]) => [category, frames.map(frame => ({ label: frame.label,
     spent: sumMinor(group.filter(row => row.type === "expense" && row.date.startsWith(frame.month))) }))]));
-  const monthCategories: MonthCategories = {};
+  const monthCategories: MonthCategories = {}, monthAside: MonthCategories = {};
   for (const row of rows) {
-    if (!isSpending(row) || row.date < yearRange.start || row.date > yearRange.end) continue;
-    const month = row.date.slice(0, 7), list = monthCategories[month] ??= [];
+    if (row.type !== "expense" || row.date < yearRange.start || row.date > yearRange.end) continue;
+    const months = isSpending(row) ? monthCategories : monthAside;
+    const month = row.date.slice(0, 7), list = months[month] ??= [];
     const item = list.find(entry => entry.category === row.category);
     if (item) item.minor += row.minor; else list.push({ category: row.category, minor: row.minor });
   }
-  const byDay = new Map<string, { date: string; spent: number; income: number }>();
+  const byDay = new Map<string, { date: string; spent: number; income: number; aside: number }>();
   for (const row of rows) {
-    if (row.date < yearRange.start || row.date > yearRange.end || (row.type !== "income" && !isSpending(row))) continue;
-    const day = byDay.get(row.date) ?? { date: row.date, spent: 0, income: 0 };
-    if (row.type === "income") day.income += row.minor; else day.spent += row.minor;
+    if (row.date < yearRange.start || row.date > yearRange.end) continue;
+    const day = byDay.get(row.date) ?? { date: row.date, spent: 0, income: 0, aside: 0 };
+    if (row.type === "income") day.income += row.minor; else if (isPutAside(row)) day.aside += row.minor; else day.spent += row.minor;
     byDay.set(row.date, day);
   }
   const dayTotals = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -62,7 +63,7 @@ export function buildOverviewSummary(ledger: Ledger) {
     }];
   })) as Record<RangePreset, OverviewReport>;
   return {
-    reports, categoryTrends, monthCategories: sortMonthCategories(monthCategories), dayTotals, pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
+    reports, categoryTrends, monthCategories: sortMonthCategories(monthCategories), monthAside: sortMonthCategories(monthAside), dayTotals, pace: weeklyPace(rows, today, currency), monthly: monthlySeries(rows, yearRange, currency),
     totalRowCount: ledger.rows.length, currencyRowCount: rows.length,
     otherCurrencyCount: ledger.rows.length - rows.length, setup: getGettingStartedState(ledger),
   };

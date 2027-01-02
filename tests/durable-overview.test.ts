@@ -5,6 +5,7 @@ import type { AccountingResult } from "@/lib/finance/accounting/persisted-store"
 import { toLedgerRows } from "@/lib/finance/analytics";
 import { projectAccountingTransactions } from "@/lib/finance/accounting/view";
 import { withLedgerReceipts } from "@/lib/finance/accounting/receipts";
+import { inTimeOrder } from "@/lib/finance/accounting/time-order";
 import { buildOverviewSummary } from "@/lib/web/overview-summary";
 import { DURABLE_OVERVIEW_SQL, DURABLE_OVERVIEW_PAGE_SQL, durableOverviewOptions, overviewSummaryFromFacts, type DurableOverviewFacts } from "@/lib/web/durable-overview";
 import { filterOverviewTransactions, paymentLabel, type OverviewTransactionQuery } from "@/lib/web/overview-transactions";
@@ -17,6 +18,7 @@ const OWNER="00000000-0000-4000-8000-000000000001",OTHER="00000000-0000-4000-800
 const fixture=populatedPerformanceFixture();
 const result:AccountingResult={state:{...fixture.state,ownerId:OWNER,movements:fixture.state.movements.map(row=>({...row,ownerId:OWNER}))},rawTransactions:fixture.raw.map(row=>({...row,userId:OWNER})),availability:"ready",sourceVersion:"fictional-stable-version"};
 const model=buildAccountingDisplayModel(result),rows=withLedgerReceipts(toLedgerRows(projectAccountingTransactions(result.rawTransactions,result.state)),result.state,OWNER);
+const listed=inTimeOrder([...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')],result.state);
 const ledger:Ledger={today:TODAY,currency:"GHS",rows,budgets:[],goals:[],insights:[],owed:[],owe:[],bank:{connected:false,lastUsedAt:null,lastEmptyAt:null,accountNames:[],needsLabel:[],balances:[]}};
 const query:OverviewTransactionQuery={preset:"this_month",category:null,filters:{search:"",type:"all",category:"all",sort:"date-desc"}};
 let db:PGlite;
@@ -33,17 +35,17 @@ describe("durable normalized Overview SQL",()=>{
   const bundle=await read();
   expect(bundle.data.page.rows).toHaveLength(15);expect(bundle.data.page.total).toBe(rows.length);
   expect(overviewSummaryFromFacts(bundle,TODAY,'GHS',buildOverviewSummary(ledger).setup)).toEqual(buildOverviewSummary(ledger));
-  expect(bundle.data.page.rows).toEqual(filterOverviewTransactions([...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')],query.filters).slice(0,15));
+  expect(bundle.data.page.rows).toEqual(filterOverviewTransactions(listed,query.filters).slice(0,15));
   expect(JSON.stringify(bundle.data.page.rows)).not.toMatch(/transactionOrdinal|descriptionKey|renewalGroup|sourceText/);
  });
  it.each(['date-desc','date-asc','amount-desc','amount-asc'] as const)("applies complete-history %s sorting before an indexed page",async sort=>{
   const input={...query,filters:{...query.filters,sort}};
   const bundle=await read(input,15,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
-  const full=filterOverviewTransactions([...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')],input.filters);
+  const full=filterOverviewTransactions(listed,input.filters);
   expect(bundle.data.rows).toEqual(full.slice(15,30));expect(bundle.data.total).toBe(full.length);
  });
  it("narrows to several categories and payment methods like the in-process filter",async()=>{
-  const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
+  const all=listed;
   const categories=[...new Set(all.map(row=>row.category))].slice(0,2),paid=[...new Set(all.map(paymentLabel))].slice(0,1);
   const input={...query,preset:'all' as const,categories,paid};
   const bundle=await read(input,0,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
@@ -53,7 +55,7 @@ describe("durable normalized Overview SQL",()=>{
   expect(bundle.data.methods).toEqual([...new Set(all.map(paymentLabel))].sort());
  });
  it("narrows to one day like the in-process filter",async()=>{
-  const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
+  const all=listed;
   const input={...query,preset:'all' as const,day:all[0].date};
   const bundle=await read(input,0,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;
   const full=filterOverviewTransactions(all,input.filters,input);
@@ -61,7 +63,7 @@ describe("durable normalized Overview SQL",()=>{
   expect(bundle.data.rows).toEqual(full.slice(0,15));expect(bundle.data.total).toBe(full.length);
  });
  it("finds a payment from its name and amount in any order, like the in-process filter",async()=>{
-  const all=[...rows.filter(row=>row.type==='expense'),...rows.filter(row=>row.type==='income')];
+  const all=listed;
   const pick=all[0],words=pick.description.toLowerCase().split(/\s+/)[0];
   const input={...query,preset:'all' as const,filters:{...query.filters,search:`${pick.minor/100} on ${words}`}};
   const bundle=await read(input,0,true) as unknown as DurableBundle<DurableOverviewFacts['page']>;

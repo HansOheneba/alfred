@@ -14,6 +14,10 @@ function withoutCategory(description: string, category: string, type: Transactio
   return stated?.category === category ? stated.item.charAt(0).toUpperCase() + stated.item.slice(1) : description;
 }
 
+export function filesAutomaticPayment(before: Pick<TransactionRecord, "sourceUpdateId" | "category">, category: string): boolean {
+  return before.sourceUpdateId.startsWith("bank:") && before.category !== category;
+}
+
 type AiDraft = Extract<FinanceAction, { type: "create_transaction" }>["transactions"][number];
 
 export function normalizeDrafts(

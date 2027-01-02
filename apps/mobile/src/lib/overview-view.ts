@@ -13,14 +13,14 @@ export type LedgerRow = {
   uncategorized?: boolean;
   receipt?: { occurredAt: string | null; status: string; sourceLabel: string };
 };
-export type TransferRow = Omit<LedgerRow, 'type' | 'uncategorized' | 'receipt'> & { type: 'transfer'; from: string; to: string };
+export type TransferRow = Omit<LedgerRow, 'type' | 'uncategorized' | 'receipt'> & { type: 'transfer'; from: string; to: string; occurredAt?: string };
 export type ActivityRow = LedgerRow | TransferRow;
 
 export type TransactionPage = { rows: ActivityRow[]; total: number; nextCursor: string | null; version: string; queryKey: string; categories: string[]; methods?: string[] };
 
 export type Budget = { budgetId: string; period: string; category: string; amount: string; currency: string; spentMinor: number; budgetMinor: number; remainingMinor: number };
 export type Tracked = { category: string; spentMinor: number; offerMinor: number | null; offerShown: boolean; weekMinor?: number };
-export type MonthFigures = { month: string; label: string; spent: number; income: number; aside: number };
+export type MonthFigures = { month: string; label: string; spent: number; income: number };
 export type DayTotal = { date: string; spent: number; income: number };
 
 export type Overview = {
@@ -34,10 +34,6 @@ export type Overview = {
   hasPayments: boolean;
   firstPage: TransactionPage;
 };
-
-const NOT_SPENDING = new Set(['Savings', 'Investment']);
-export const isSpending = (row: { type: string; category: string }) => row.type === 'expense' && !NOT_SPENDING.has(row.category);
-export const isPutAside = (row: { type: string; category: string }) => row.type === 'expense' && NOT_SPENDING.has(row.category);
 
 export function shiftMonth(month: string, by: number): string {
   const [year, index] = month.split('-').map(Number);
@@ -77,11 +73,15 @@ export function dayBars(month: string, today: string, totals: DayTotal[]): DayBa
 
 export type Slice = { label: string; minor: number; rest: boolean };
 
+const ALWAYS_NAMED = new Set(['Savings', 'Investment']);
+
+/** The biggest few, and money put away however little it was. */
 export function whereItWent(overview: Overview, month: string): Slice[] {
   const categories = overview.monthCategories[month] ?? [];
-  const rest = categories.slice(NAMED).reduce((sum, item) => sum + item.minor, 0);
+  const named = categories.filter((item, index) => index < NAMED || ALWAYS_NAMED.has(item.category));
+  const rest = categories.filter((item) => !named.includes(item)).reduce((sum, item) => sum + item.minor, 0);
   return [
-    ...categories.slice(0, NAMED).map((item) => ({ label: item.category, minor: item.minor, rest: false })),
+    ...named.map((item) => ({ label: item.category, minor: item.minor, rest: false })),
     ...(rest > 0 ? [{ label: 'Everything else', minor: rest, rest: true }] : []),
   ];
 }
@@ -224,9 +224,8 @@ export function activityDays(rows: ActivityRow[], today: string): ActivityDay[] 
 export const paidWith = (row: ActivityRow) => row.paymentMethod.trim() || 'Manual / cash';
 export const rowTitle = (row: ActivityRow) => row.description || row.category;
 
-export function rowAmount(row: ActivityRow): { text: string; tone: 'in' | 'out' | 'moved' | 'aside' } {
+export function rowAmount(row: ActivityRow): { text: string; tone: 'in' | 'out' | 'moved' } {
   if (row.type === 'transfer') return { text: money(row.minor, row.currency), tone: 'moved' };
-  if (isPutAside(row)) return { text: money(row.minor, row.currency), tone: 'aside' };
   return row.type === 'income' ? { text: signed('+', money(row.minor, row.currency)), tone: 'in' } : { text: signed('−', money(row.minor, row.currency)), tone: 'out' };
 }
 

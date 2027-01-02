@@ -231,7 +231,10 @@ async function handleCallback(update: TelegramUpdate, deps: HandlerDeps): Promis
       const ingest = { bank, ledger: store, now: deps.now(), createId: deps.createId, loans: deps.loans ?? undefined, people: deps.people };
       const asked = await questionFor(ingest.loans, profile, message, deps.people, bank);
       const result = await applyLabel(ingest, profile, message.id, label);
-      if (result.ok) await bank.saveUndo(profile.profileId, result.changes);
+      if (result.ok) {
+        await bank.saveUndo(profile.profileId, result.changes);
+        await deps.checkIn?.(profile.profileId, profile.timezone, deps.now(), "log").catch(() => null);
+      }
       const next = result.ok ? await askNext(ingest, profile) : null;
       if (next) {
         const question = await questionFor(ingest.loans, profile, next, deps.people, bank);

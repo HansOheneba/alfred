@@ -56,7 +56,7 @@ function history() {
       if (date > TODAY) return;
       const swing = 1 + (((day * 7 + back * 5) % 9) - 4) / 40;
       const fixed = ['Rent', 'Salary', 'Susu', 'Showmax', 'MTN data bundle'].includes(description);
-      rows.push(row(`${description} ${date}`, { type, date, description, category, paymentMethod, minor: minorOf(fixed ? cedis : Math.round(cedis * swing)) }));
+      rows.push(row(`${description} ${date}`, { type, date, description, category, paymentMethod, minor: minorOf(fixed ? cedis : Math.round(cedis * swing)), ...(paymentMethod === CASH ? {} : { receipt: text(date, clockOf(description, day), paymentMethod) }) }));
     };
     for (const item of MONTHLY) for (const day of item[4]) add('expense', item, day);
     for (const item of EARNED) for (const day of item[4]) add('income', item, day);
@@ -65,9 +65,15 @@ function history() {
   return rows;
 }
 
-/** What the server knows about a payment that came from a text. A card hold isn't final yet. */
-const text = (back, time, sourceLabel, status = 'confirmed') => ({
-  kind: 'payment', accountLabel: null, occurredAt: at(back, time), status, sourceLabel, principalMinor: 0, feeMinor: 0, taxMinor: 0, balanceBeforeMinor: null, balanceAfterMinor: null, links: [], imported: false, sourceMissing: false,
+/** The same time of day for the same payment every time. */
+function clockOf(description, day) {
+  const minutes = 7 * 60 + ((description.length * 97 + day * 53) % 660);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** What the server knows about a payment that came from a text. A card hold isn't final yet. `day` is a date, or how many days back. */
+const text = (day, time, sourceLabel, status = 'confirmed') => ({
+  kind: 'payment', accountLabel: null, occurredAt: typeof day === 'string' ? `${day}T${time}:00.000Z` : at(day, time), status, sourceLabel, principalMinor: 0, feeMinor: 0, taxMinor: 0, balanceBeforeMinor: null, balanceAfterMinor: null, links: [], imported: false, sourceMissing: false,
 });
 
 /** Newest first within a day. These carry the states a normal payment doesn't have. The server never sends `removed`. */
@@ -75,9 +81,9 @@ const RECENT = () => [
   row('no-reason-out', { type: 'expense', date: dateOf(0), description: 'Kwame Boateng', category: 'Money out', paymentMethod: MOMO, minor: 12000, uncategorized: true, receipt: text(0, '18:28', 'MoMo') }),
   { ...row('pending', { type: 'expense', date: dateOf(0), description: 'Shell Airport', category: 'Transport', paymentMethod: BANK, minor: 20000, receipt: text(0, '17:40', 'Ecobank', 'hold') }), id: `accounting:${idOf('pending')}` },
   row('no-reason-in', { type: 'income', date: dateOf(1), description: 'Efua Sarpong', category: 'Money in', paymentMethod: MOMO, minor: 25000, uncategorized: true, receipt: text(1, '18:16', 'MoMo') }),
-  row('transfer', { type: 'transfer', date: dateOf(1), description: 'Ecobank to MTN MoMo', category: 'Transfer', paymentMethod: BANK, minor: 50000, from: BANK, to: MOMO }),
+  row('transfer', { type: 'transfer', date: dateOf(1), description: 'Ecobank to MTN MoMo', category: 'Transfer', paymentMethod: BANK, minor: 50000, from: BANK, to: MOMO, occurredAt: at(1, '12:05') }),
   row('removed', { type: 'expense', date: dateOf(2), description: 'Bolt charged twice', category: 'Transport', paymentMethod: MOMO, minor: 3200, removed: true }),
-  row('transfer-2', { type: 'transfer', date: dateOf(4), description: 'MTN MoMo to Susu box', category: 'Transfer', paymentMethod: MOMO, minor: 40000, from: MOMO, to: 'Susu box' }),
+  row('transfer-2', { type: 'transfer', date: dateOf(4), description: 'MTN MoMo to Susu box', category: 'Transfer', paymentMethod: MOMO, minor: 40000, from: MOMO, to: 'Susu box', occurredAt: at(4, '09:12') }),
 ];
 
 const FIRST = () => [
@@ -88,7 +94,8 @@ const FIRST = () => [
 export function seed(scenario) {
   if (scenario === 'empty') return [];
   if (isNew(scenario)) return FIRST();
-  return [...RECENT(), ...history()].sort((a, b) => b.date.localeCompare(a.date));
+  const when = (item) => item.occurredAt ?? item.receipt?.occurredAt ?? '';
+  return [...RECENT(), ...history()].sort((a, b) => b.date.localeCompare(a.date) || when(b).localeCompare(when(a)));
 }
 
 export const counted = (rows) => rows.filter((item) => !item.removed && item.type !== 'transfer');

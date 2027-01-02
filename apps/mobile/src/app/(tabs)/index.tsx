@@ -20,8 +20,7 @@ import { Corners } from '@/constants/theme';
 import { promptFor, type Suggestion } from '@/lib/follow-ups';
 import { useLive } from '@/lib/live';
 import { threadRows, type SaidRow, type ThreadRow } from '@/lib/logging-trouble';
-import { rowsOf } from '@/lib/message-view';
-import { threadKey } from '@/lib/thread';
+import { rowKey, rowsOf } from '@/lib/message-view';
 import { STALE_MS, useChat } from '@/lib/use-chat';
 import { usePalette } from '@/lib/use-palette';
 
@@ -153,7 +152,7 @@ export default function ChatScreen() {
           ref={list}
           inverted
           data={rows}
-          keyExtractor={(row) => ('said' in row ? `logging:${row.at}` : threadKey(row.message))}
+          keyExtractor={(row) => ('said' in row ? `logging:${row.at}` : rowKey(row))}
           renderItem={({ item }) => (
             <View style={[styles.row, 'view' in item && item.view.kind === 'payment' && styles.card]}>
               {item.day ? <Text style={[styles.day, { color: palette.muted }]}>{item.day}</Text> : null}

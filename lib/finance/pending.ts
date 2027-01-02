@@ -92,7 +92,7 @@ export async function decidePending(
     }
     const confirmed = await executeConfirmed(payload.data, ctx);
     await ctx.store.updatePendingAction(pending.actionId, { status: "completed" }, ctx.profile.profileId);
-    const milestone = payload.data.type === "create_transaction" && confirmed.receipts?.length ? await ctx.checkIn?.("log").catch(() => null) : null;
+    const milestone = confirmed.filed || payload.data.type === "create_transaction" && confirmed.receipts?.length ? await ctx.checkIn?.("log").catch(() => null) : null;
     return { text: confirmed.text, context: confirmed.context, ...(confirmed.receipts?.length ? { receipts: confirmed.receipts } : {}), ...(milestone ? { milestone } : {}) };
   } catch (error) {
     const retry = payload.data.type !== "offer" && payload.data.type !== "label_payments";

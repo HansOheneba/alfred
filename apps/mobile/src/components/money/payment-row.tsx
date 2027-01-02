@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
 import { Corners, Spacing } from '@/constants/theme';
-import { activityTitle, ADD_CATEGORY, isPending } from '@/lib/activity-view';
+import { activityTitle, ADD_CATEGORY, isPending, rowTime } from '@/lib/activity-view';
 import { categoryLook, UNKNOWN_LOOK, type CategoryLook } from '@/lib/category-look';
 import { listAmount, rowAmount, type ActivityRow } from '@/lib/overview-view';
 import { usePalette, useTones } from '@/lib/use-palette';
@@ -27,10 +27,11 @@ export function PaymentRow({ row, subtitle, onPress, plain = false, onAddCategor
   const palette = usePalette();
   const amount = rowAmount(row);
   const title = activityTitle(row);
+  const time = rowTime(row);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${title}, ${subtitle}, ${amount.text}${amount.tone === 'aside' ? ', not spending' : ''}${onAddCategory ? ', no category yet' : ''}`}
+      accessibilityLabel={`${title}, ${subtitle}, ${[amount.text, time].filter(Boolean).join(', ')}${onAddCategory ? ', no category yet' : ''}`}
       accessibilityActions={onAddCategory ? [{ name: 'category', label: ADD_CATEGORY }] : undefined}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'category') onAddCategory?.();
@@ -60,7 +61,7 @@ export function PaymentRow({ row, subtitle, onPress, plain = false, onAddCategor
       </View>
       <View style={styles.amount}>
         <Text style={[styles.amountText, amount.tone === 'in' && styles.amountIn, { color: amount.tone === 'in' ? palette.income : amount.tone === 'out' ? palette.outgoing : palette.muted }]}>{listAmount(row)}</Text>
-        {amount.tone === 'aside' ? <Text style={[styles.notSpending, { color: palette.muted }]}>Not spending</Text> : null}
+        {time ? <Text style={[styles.time, { color: palette.muted }]}>{time}</Text> : null}
       </View>
     </Pressable>
   );
@@ -80,5 +81,5 @@ const styles = StyleSheet.create({
   amount: { alignItems: 'flex-end' },
   amountText: { fontSize: 16, lineHeight: 22, fontVariant: ['tabular-nums'] },
   amountIn: { fontWeight: '500' },
-  notSpending: { fontSize: 12, lineHeight: 16 },
+  time: { fontSize: 13, lineHeight: 19, fontVariant: ['tabular-nums'] },
 });

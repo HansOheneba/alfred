@@ -101,5 +101,7 @@ describe("the same rule in the database read that Home and Activity use", () => 
     expect(summary.reports.this_month.previousSpent).toBe(TEN);
     expect(summary.pace.thisWeekMinor).toBe(TEN);
     expect(summary).toEqual(buildOverviewSummary(books));
+    expect(summary.monthAside["2026-11"]).toEqual([{ category: "Savings", minor: 100_000 }, { category: "Investment", minor: 40_000 }]);
+    expect(summary.dayTotals.find(item => item.date === "2026-11-18")).toEqual({ date: "2026-11-18", spent: TEN, income: 0, aside: 70_000 });
   });
 });

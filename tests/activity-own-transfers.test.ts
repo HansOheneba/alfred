@@ -100,6 +100,25 @@ describe("a transfer between the person's own accounts in Activity", () => {
   });
 });
 
+const at = (time: string) => `${TODAY}T${time}:00.000Z`;
+const logged = (id: string, type: "income" | "expense", description: string, time: string) => ({ ...record(id, type, "20.00", type === "income" ? "Salary" : "Food", description, `bank:msg-${id}`), createdAt: at("23:00"), occurred: at(time) });
+const paid = [logged("11", "expense", "Breakfast", "08:10"), logged("12", "income", "Morning pay", "09:30"), logged("13", "expense", "Dinner", "19:45"), logged("14", "income", "Evening pay", "20:15")];
+const typed = { ...record("15", "expense", "9.00", "Food", "Typed at noon"), createdAt: at("12:00") };
+const mixedDay = accounting([...paid, typed], [sent, arrived, ...paid.map((item) => text(`msg-${item.transactionId.slice(-2)}`, { kind: "payment", status: "recorded", direction: item.type === "income" ? "in" : "out", amount: item.amount, transactionId: item.transactionId, occurredAt: item.occurred }))]);
+const newestFirst = ["Evening pay", "Dinner", "Typed at noon", "MoMo to Absa", "Morning pay", "Breakfast"];
+const names = (rows: ActivityRow[]) => rows.map((row) => row.description);
+
+describe("the order within a day", () => {
+  it("follows the time on the texts, with income, spending and transfers mixed together", () => {
+    expect(names(page(mixedDay).rows)).toEqual(newestFirst);
+    expect(names(page(mixedDay, { ...query(), filters: { ...query().filters, sort: "date-asc" } }).rows)).toEqual([...newestFirst].reverse());
+  });
+
+  it("sends the time a transfer left", () => {
+    expect(transfers(page(mixedDay).rows)).toEqual([expect.objectContaining({ occurredAt: sent.occurredAt })]);
+  });
+});
+
 describe("the same transfer from the stored display", () => {
   let db: PGlite;
   beforeAll(async () => {
@@ -121,6 +140,10 @@ describe("the same transfer from the stored display", () => {
     const setup = buildOverviewSummary(ledgerOf(withTransfer)).setup;
     expect(overviewSummaryFromFacts(bundle, TODAY, "GHS", setup)).toEqual(buildOverviewSummary(ledgerOf(feeOnly)));
     expect(bundle.manifest.ledger.count).toBe(ledgerOf(withTransfer).rows.length);
+  });
+
+  it("keeps the same order within a day", async () => {
+    expect((await read(mixedDay)).data.page.rows).toEqual(page(mixedDay).rows);
   });
 
   it("shows it only under All", async () => {

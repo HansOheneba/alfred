@@ -3,6 +3,7 @@ import { z } from "zod";
 import { changeTextReason, NO_TEXT, readTextStory, type TextRef } from "@/lib/bank/service";
 import { bankTextsOff, bankTextsOn } from "@/lib/bank/switch";
 import { logError } from "@/lib/log";
+import { checkInToday } from "@/lib/milestones/store";
 import { fail, readBody, requireOwner } from "@/lib/web/api";
 
 const id = z.string().uuid();
@@ -33,7 +34,9 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const { choice, ...text } = body;
     const result = await changeTextReason(owner.settings.supabase, owner.profile, text as TextRef, choice);
-    return result.ok ? Response.json({ ok: true, text: result.text }) : fail(result.text, 409);
+    if (!result.ok) return fail(result.text, 409);
+    await checkInToday(owner.settings.supabase, { ownerId: owner.profile.profileId, timezone: owner.profile.timezone, now: new Date(), source: "log" });
+    return Response.json({ ok: true, text: result.text });
   } catch (error) {
     logError("bank_reason", error);
     return fail("That payment couldn't be changed.", 500);

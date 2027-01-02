@@ -33,7 +33,7 @@ export type LedgerReceipt = {
   sourceMissing: boolean;
 };
 
-export type TransferRow = Omit<LedgerRow, "type" | "receipt"> & { type: "transfer"; from: string; to: string };
+export type TransferRow = Omit<LedgerRow, "type" | "receipt"> & { type: "transfer"; from: string; to: string; occurredAt?: string };
 export type ActivityRow = LedgerRow | TransferRow;
 
 const recordedAt = (value: string) => { const time = Date.parse(value); return Number.isNaN(time) ? 0 : time; };

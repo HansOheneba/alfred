@@ -20,14 +20,14 @@ const firstPage: OverviewTransactionPage = {
 };
 const monthly = [{ month: "2026-12", label: "Dec", spent: 4_500, income: 0, aside: 0 }];
 const monthCategories = { "2026-12": [{ category: "Food", minor: 4_500 }] };
-const dayTotals = [{ date: "2026-12-09", spent: 4_500, income: 0 }];
+const dayTotals = [{ date: "2026-12-09", spent: 4_500, income: 0, aside: 0 }];
 const loaded = {
   ledger: {
     today: "2026-12-10", currency: "GHS", rows: [], budgets: [budget], goals: [], insights: ["fictional insight"],
     bank: { connected: true, lastUsedAt: null, lastEmptyAt: null, accountNames: ["Fictional MoMo"], needsLabel: [], balances: [] },
     owed: [], owe: [], bills: [], pinned: [], accounting: { availability: "ready", revision: 3, balances: [], loans: [], issues: [] },
   },
-  summary: { monthly, monthCategories, dayTotals, totalRowCount: 1, reports: { all: {} }, categoryTrends: { Food: [] }, pace: {}, setup: {} },
+  summary: { monthly, monthCategories, monthAside: {}, dayTotals, totalRowCount: 1, reports: { all: {} }, categoryTrends: { Food: [] }, pace: {}, setup: {} },
   firstPage,
 };
 
@@ -41,9 +41,26 @@ beforeEach(() => {
 describe("the app's overview", () => {
   it("keeps what the Dashboard, Activity and Budgets show and nothing else", () => {
     const overview = appOverview(loaded as unknown as Parameters<typeof appOverview>[0]);
-    expect(overview).toEqual({ today: "2026-12-10", currency: "GHS", budgets: [budget], tracked: [], monthly, monthCategories, dayTotals, hasPayments: true, firstPage });
+    expect(overview).toEqual({ today: "2026-12-10", currency: "GHS", budgets: [budget], tracked: [], monthly: [{ month: "2026-12", label: "Dec", spent: 4_500, income: 0 }], monthCategories, dayTotals: [{ date: "2026-12-09", spent: 4_500, income: 0 }], hasPayments: true, firstPage });
     const sent = JSON.stringify(overview);
     for (const secret of ["Fictional MoMo", "fictional insight", "accounting", "reports", "categoryTrends"]) expect(sent).not.toContain(secret);
+  });
+
+  it("counts savings and investments as money that went out, and lists them in where it went", () => {
+    const summary = {
+      ...loaded.summary,
+      monthly: [{ month: "2026-12", label: "Dec", spent: 4_500, income: 0, aside: 70_000 }, { month: "2027-01", label: "Jan", spent: 0, income: 0, aside: 2_000 }],
+      monthAside: { "2026-12": [{ category: "Savings", minor: 69_000 }, { category: "Investment", minor: 1_000 }], "2027-01": [{ category: "Savings", minor: 2_000 }] },
+      dayTotals: [{ date: "2026-12-09", spent: 4_500, income: 0, aside: 70_000 }, { date: "2027-01-01", spent: 0, income: 0, aside: 2_000 }],
+    };
+    const sent = appOverview({ ...loaded, summary } as unknown as Parameters<typeof appOverview>[0]);
+    expect(sent.monthly.map((month) => month.spent)).toEqual([74_500, 2_000]);
+    expect(sent.dayTotals.map((day) => day.spent)).toEqual([74_500, 2_000]);
+    expect(sent.monthCategories).toEqual({
+      "2026-12": [{ category: "Savings", minor: 69_000 }, { category: "Food", minor: 4_500 }, { category: "Investment", minor: 1_000 }],
+      "2027-01": [{ category: "Savings", minor: 2_000 }],
+    });
+    for (const month of sent.monthly) expect(sent.monthCategories[month.month].reduce((sum, item) => sum + item.minor, 0)).toBe(month.spent);
   });
 
   it("says there are no payments yet when the ledger is empty", () => {

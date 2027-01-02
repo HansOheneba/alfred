@@ -1,7 +1,7 @@
 import { readSaveCard, type SaveCard } from './log-card';
 import { dayName } from './money';
 import { isPaymentCard, paymentCard, questionOf, type CardQuestion, type PaymentCard } from './payment-card';
-import { cardAnswers, isPhoto, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
+import { cardAnswers, isPhoto, threadKey, type BudgetOffer, type CategoryChart, type ChatChoice, type ChatMessage, type DrawnChart, type MilestoneNote, type MonthCard, type SaveReceipt, type TeamAnnouncement, type WeeklyNote } from './thread';
 
 export type LinePhase = 'counting' | 'undoing' | 'undone' | 'saved';
 
@@ -110,6 +110,12 @@ export function viewOf(message: ChatMessage, thread: ThreadState): MessageView |
 export type Row = { message: ChatMessage; view: MessageView; /** When it happened, which for a deck is its newest payment. */ at: string; /** On the first row of each day. */ day: string | null };
 
 type Undated = Omit<Row, 'at' | 'day'>;
+/** A list of waiting payments keeps its key as the ones in front are answered. */
+export function rowKey({ message, view }: Undated): string {
+  const oldest = view.kind === 'payment' ? view.waiting.at(-1) : undefined;
+  return oldest ? `waiting:${oldest.card.id}` : threadKey(message);
+}
+
 type PaymentRow = { message: ChatMessage; view: Extract<MessageView, { kind: 'payment' }> };
 
 const isPayment = (row: Undated): row is PaymentRow => row.view.kind === 'payment';

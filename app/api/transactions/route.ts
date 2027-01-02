@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CATEGORY_ICONS, CATEGORY_TONES } from "@/lib/finance/category-style";
 import { pickCategory } from "@/lib/finance/pick-category";
-import { writeTransactions } from "@/lib/finance/transactions";
+import { filesAutomaticPayment, writeTransactions } from "@/lib/finance/transactions";
 import { isSaneTransactionDate, zonedYmd } from "@/lib/finance/dates";
 import { newTransactionId } from "@/lib/finance/ids";
 import { amountSchema, isoDateSchema } from "@/lib/finance/schemas";
@@ -125,6 +125,7 @@ export async function PATCH(request: Request): Promise<Response> {
     if (changes.date && !isSaneTransactionDate(changes.date, today)) return fail("That date isn't one Alfred can store.", 400);
 
     const principalAmount = splitFee ? ((toMinor(baseAmount) - toMinor(splitFee)) / 100).toFixed(2) : changes.amount == null ? undefined : baseAmount;
+    const filed = filesAutomaticPayment(target, category ?? target.category);
     const updated = await owner.store.updateTransaction(userId, target.transactionId, {
       amount: principalAmount,
       category,
@@ -151,6 +152,9 @@ export async function PATCH(request: Request): Promise<Response> {
         updatedAt: now,
         sourceUpdateId: `split-fee:${target.transactionId}:${now}`,
       });
+    }
+    if (filed) {
+      await checkInToday(owner.settings.supabase, { ownerId: userId, timezone: owner.profile.timezone, now: new Date(), source: "log" });
     }
     return Response.json({ ok: true, transaction: updated });
   } catch (error) {

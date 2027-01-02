@@ -4,8 +4,8 @@ import { reasonChoices as webReasonChoices } from "@/lib/bank/reason-choices";
 
 import { categoryLook, TRANSFER_LOOK, UNKNOWN_LOOK } from "../apps/mobile/src/lib/category-look";
 import { promptFor } from "../apps/mobile/src/lib/follow-ups";
-import { rowsOf, viewOf, type ThreadState } from "../apps/mobile/src/lib/message-view";
-import { BETWEEN_ACCOUNTS, cardChoices, cardLook, choiceLook, currentChoice, paymentCard, pile, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
+import { rowKey, rowsOf, viewOf, type ThreadState } from "../apps/mobile/src/lib/message-view";
+import { BETWEEN_ACCOUNTS, cardChoices, cardLook, choiceLook, currentChoice, listed, paymentCard, reasonChoices, stackWords } from "../apps/mobile/src/lib/payment-card";
 import { mergeThread, type ChatMessage, type PaymentNotice, type SaveReceipt } from "../apps/mobile/src/lib/thread";
 
 const AT = "2026-12-11T13:14:00";
@@ -100,11 +100,18 @@ describe("payments in the thread", () => {
     expect(stackWords(3)).toBe("I logged three payments. What were they for?");
   });
 
-  it("puts a swiped card at the back, and comes round to it again", () => {
-    expect(pile(["a", "b", "c"], [])).toEqual(["a", "b", "c"]);
-    expect(pile(["a", "b", "c"], ["a"])).toEqual(["b", "c", "a"]);
-    expect(pile(["a", "b", "c"], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
-    expect(pile(["new", "a", "b"], ["a", "gone"])).toEqual(["new", "b", "a"]);
+  it("keep one place in the chat while the ones in front are answered", () => {
+    const messages = [waiting("a", 1), waiting("b", 2), waiting("c", 3)];
+    const keys = (state: Partial<ThreadState>) => rowsOf(thread({ messages, ...state })).map(rowKey);
+    const before = keys({}), after = keys({ filing: { c: { choice: "Food", saved: false } } });
+    expect(after[0]).toBe(before[0]);
+    expect(new Set(after).size).toBe(2);
+  });
+
+  it("list a few at first, and never hide just one", () => {
+    expect(listed(["a", "b", "c", "d", "e"], false)).toEqual({ shown: ["a", "b", "c", "d", "e"], more: 0 });
+    expect(listed(["a", "b", "c", "d", "e", "f"], false)).toEqual({ shown: ["a", "b", "c", "d"], more: 2 });
+    expect(listed(["a", "b", "c", "d", "e", "f"], true).more).toBe(0);
   });
 
   it("name their day in a deck shown under another one", () => {

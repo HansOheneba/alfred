@@ -54,6 +54,7 @@ import {
 import { readReportingTransactions, type FinanceStore } from "@/lib/finance/store";
 import {
   describeCandidates,
+  filesAutomaticPayment,
   findCandidates,
   inOwnCurrency,
   normalizeDrafts,
@@ -148,7 +149,7 @@ export type ActionContext = {
   bank?: BankAccess | null;
   notebook?: NotebookStore | null;
   rememberPayee?: boolean;
-  labelPayments?: ((items: { bankMessageId: string; label: ProposedLabel }[]) => Promise<string>) | null;
+  labelPayments?: ((items: { bankMessageId: string; label: ProposedLabel }[]) => Promise<{ text: string; filed: boolean }>) | null;
   learning?: LearningLog | null;
   sorting?: MovementSorter | null;
   progress?: Progress | null;
@@ -243,7 +244,7 @@ export async function handleAction(action: FinanceAction, ctx: ActionContext): P
 export async function executeConfirmed(
   payload: PendingPayload,
   ctx: ActionContext,
-): Promise<{ text: string; context?: ConversationContext; receipts?: SaveReceipt[] }> {
+): Promise<{ text: string; context?: ConversationContext; receipts?: SaveReceipt[]; filed?: boolean }> {
   const userId = ctx.profile.profileId;
   if (payload.type === "create_bill" || payload.type === "update_bill" || payload.type === "set_bill_active" || payload.type === "delete_bill") return executeBillManagement(payload, ctx);
   if (payload.type === "create_account" || payload.type === "update_account") return executeAccountManagement(payload, ctx);
@@ -253,7 +254,7 @@ export async function executeConfirmed(
   if (payload.type === "file_movements") return { text: await fileGroup(ctx, payload.groupId, payload.status === "confirmed" ? { status: "confirmed", category: payload.category ?? "Misc" } : { status: payload.status }) };
   if (payload.type === "label_payments") {
     if (!ctx.labelPayments) return { text: "I can't file bank payments right now. Nothing was changed." };
-    return { text: await ctx.labelPayments(payload.items) };
+    return ctx.labelPayments(payload.items);
   }
   if (payload.type === "create_transaction") {
     const result = await writeTransactions({
@@ -371,6 +372,7 @@ export async function executeConfirmed(
   if (payload.changes.date && !isSaneTransactionDate(payload.changes.date, today)) {
     return { text: "That date isn't one I can store. Nothing was changed." };
   }
+  const filed = filesAutomaticPayment(target, category);
   const updated = await ctx.store.updateTransaction(userId, target.transactionId, {
     amount: payload.changes.amount,
     category,
@@ -380,6 +382,7 @@ export async function executeConfirmed(
   });
   return {
     text: `Updated ${formatMoneyAmount(updated.amount, updated.currency)} ${updated.description} (${updated.category}).`,
+    filed,
     context: queryContext(
       { start: updated.transactionDate, end: updated.transactionDate },
       updated.category,

@@ -345,8 +345,9 @@ async function answerChoice(choice: string, ctx: ActionContext, deps: StudioDeps
     await deps.messages.append({ ownerId: ctx.profile.profileId, role: "assistant", body: text, channel: "web", clientId, intent: "bank:label", ledgerChanged: ledgerChanged(), paymentNotice, newTopic: focus !== undefined || undefined });
   }
   const card = filed && deps.messages ? await deps.messages.listByClientId(ctx.profile.profileId, noticeKey(ctx.profile.profileId, filed)) : [];
+  const milestone = chosen?.reply.filed ? await milestoneCard(deps, ctx, (await ctx.checkIn?.("log").catch(() => null)) ?? undefined) : [];
   const messages =
-    clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId))] : undefined;
+    clientId && deps.messages ? [...card, ...ordered(await deps.messages.listByClientId(ctx.profile.profileId, clientId)), ...milestone] : undefined;
   return { text, messages, choices: chatChoices(chosen?.reply.buttons) };
 }
 

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { categoryLook as webLook } from "@/app/components/category-look";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, isPutAside as serverPutAside } from "@/lib/finance/categories";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/finance/categories";
 import { appOverview } from "@/lib/web/app-overview";
 import { parseOverviewTransactionQuery } from "@/lib/web/overview";
 
 import { categoryLook } from "../apps/mobile/src/lib/category-look";
 import {
   activityDays, activityMonth, activityPath, budgetLine, budgetPage, budgetPaymentsPath, budgetsReady, compared, dayBars, daysLeft,
-  isPutAside, lastMonths, listAmount, monthBudgets, recentPayments, rowAmount, rowDetail, whereItWent, type ActivityRow, type Budget, type Overview,
+  lastMonths, listAmount, monthBudgets, recentPayments, rowAmount, rowDetail, whereItWent, type ActivityRow, type Budget, type Overview,
 } from "../apps/mobile/src/lib/overview-view";
 
 const row = (over: Partial<ActivityRow> & Pick<ActivityRow, "id">): ActivityRow =>
@@ -16,23 +16,18 @@ const row = (over: Partial<ActivityRow> & Pick<ActivityRow, "id">): ActivityRow 
 const transfer = (id: string, date: string): ActivityRow => ({ id, date, type: "transfer", minor: 50_000, amount: "500.00", currency: "GHS", category: "Transfer", description: "MoMo to Absa", paymentMethod: "", from: "MoMo", to: "Absa" });
 const budget = (category: string, spentMinor: number, budgetMinor: number, over: Partial<Budget> = {}): Budget =>
   ({ budgetId: category, period: "2026-12", category, amount: (budgetMinor / 100).toFixed(2), currency: "GHS", spentMinor, budgetMinor, remainingMinor: Math.max(0, budgetMinor - spentMinor), ...over });
-const month = (value: string, income: number, spent: number) => ({ month: value, label: value, income, spent, aside: 0 });
+const month = (value: string, income: number, spent: number) => ({ month: value, label: value, income, spent });
 
 function overview(over: Partial<Overview> = {}): Overview {
   const built = appOverview({
     ledger: { today: "2026-12-10", currency: "GHS", budgets: [], tracked: [] },
-    summary: { monthly: [], monthCategories: {}, dayTotals: [], totalRowCount: 0 },
+    summary: { monthly: [], monthCategories: {}, monthAside: {}, dayTotals: [], totalRowCount: 0 },
     firstPage: { rows: [], total: 0, nextCursor: null, version: "v", queryKey: "q", categories: [] },
   });
   return { ...built, ...over };
 }
 
 describe("the app's money rules match the server's", () => {
-  it("counts money put aside the way the server does", () => {
-    const rows = [...EXPENSE_CATEGORIES.map((category, i) => row({ id: `e${i}`, category, minor: 100 * (i + 1) })), ...INCOME_CATEGORIES.map((category, i) => row({ id: `i${i}`, type: "income", category, minor: 70 * (i + 1) })), transfer("t", "2026-12-10")];
-    for (const item of rows) expect(isPutAside(item)).toBe(serverPutAside(item));
-  });
-
   it("colours each category as the web does, except the ones the iPhone design recoloured", () => {
     const recoloured = { Personal: "personal", Social: "invest", Emergencies: "urgent", Savings: "income", Investment: "growth", "Loan repayment": "loan", "Something new": "invest" };
     for (const category of [...EXPENSE_CATEGORIES, "Lunch at work", "Groceries", "Uber", "Electricity", "Airtime", "Barber", "Family", "Bank fees"]) {
@@ -77,6 +72,13 @@ describe("the Dashboard", () => {
       { label: "Rent & home", minor: 900, rest: false }, { label: "Food", minor: 500, rest: false }, { label: "Transport", minor: 300, rest: false }, { label: "Everything else", minor: 30, rest: true },
     ]);
     expect(whereItWent(view, "2026-11")).toEqual([]);
+  });
+
+  it("names savings and investments in where it went, however small, and still adds up", () => {
+    const put = [{ category: "Food", minor: 900 }, { category: "Transport", minor: 500 }, { category: "People", minor: 300 }, { category: "Misc", minor: 50 }, { category: "Savings", minor: 40 }, { category: "Investment", minor: 10 }];
+    const slices = whereItWent(overview({ monthCategories: { "2026-12": put } }), "2026-12");
+    expect(slices.map((slice) => slice.label)).toEqual(["Food", "Transport", "People", "Savings", "Investment", "Everything else"]);
+    expect(slices.reduce((sum, slice) => sum + slice.minor, 0)).toBe(1_800);
   });
 
   it("compares with the month before, or says there's nothing to compare yet", () => {
@@ -138,10 +140,10 @@ describe("Activity", () => {
     ]);
   });
 
-  it("signs money in and out, and leaves money put aside and transfers unsigned", () => {
+  it("signs money in and out, and leaves only transfers unsigned", () => {
     expect(rowAmount(row({ id: "a", type: "income", minor: 4_500, category: "Salary" }))).toEqual({ text: "+GHS 45.00", tone: "in" });
     expect(rowAmount(row({ id: "b", minor: 4_500 }))).toEqual({ text: "−GHS 45.00", tone: "out" });
-    expect(rowAmount(row({ id: "c", minor: 4_500, category: "Investment" }))).toEqual({ text: "GHS 45.00", tone: "aside" });
+    expect(rowAmount(row({ id: "c", minor: 4_500, category: "Investment" }))).toEqual({ text: "−GHS 45.00", tone: "out" });
     expect(rowAmount(transfer("d", "2026-12-10"))).toEqual({ text: "GHS 500.00", tone: "moved" });
   });
 
