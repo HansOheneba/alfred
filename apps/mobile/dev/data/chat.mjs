@@ -90,6 +90,7 @@ export const NOTICES = {
   'notice-pending': () => notice({ text: 'GHS 75.00 to Melcom · Pending.', source: 'ecobank', amount: '75.00', party: 'Melcom', pending: true }),
   'notice-removed': () => ({ ...notice({ text: 'Logged GHS 32.00 to Bolt · Transport.', amount: '32.00', party: 'Bolt', ledger: ['Bolt charged twice', '32.00', 'Transport', 'removed'] }), receiptsGone: true, canPutBack: true }),
   'notice-reason-in': () => notice({ text: 'I picked up an incoming payment alert for GHS 250.00 from Efua Sarpong. What was this for?', direction: 'in', amount: '250.00', party: 'Efua Sarpong', asks: 'no-reason-in', choices: IN }),
+  'notice-reason-pizza': () => notice({ text: 'Logged GHS 95.00 to Pizza Inn. What was it for?', source: 'ecobank', amount: '95.00', party: 'Pizza Inn', asks: 'no-reason-pizza', choices: OUT }),
   'notice-reason': () => notice({ text: 'I picked up an outgoing payment alert for GHS 120.00 to Kwame Boateng. What was this for?', amount: '120.00', party: 'Kwame Boateng', asks: 'no-reason-out', choices: OUT }),
 };
 

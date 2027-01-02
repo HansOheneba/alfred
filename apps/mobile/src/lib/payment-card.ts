@@ -126,7 +126,10 @@ export type CardQuestion = { text: string; choices: ChatChoice[] };
 const NUMBERS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const stackWords = (count: number) => `I logged ${NUMBERS[count - 2] ?? count} payments. What were they for?`;
 
-/** The pile from the top down: cards not swiped yet, then the swiped ones, oldest swipe first. */
-export function pile(ids: readonly string[], turned: readonly string[]): string[] {
-  return [...ids.filter((id) => !turned.includes(id)), ...turned.filter((id) => ids.includes(id))];
+const IN_LIST = 4;
+
+/** A long list starts with a few and says how many more there are, unless that would hide only one. */
+export function listed<T>(items: readonly T[], all: boolean): { shown: readonly T[]; more: number } {
+  const shown = all || items.length <= IN_LIST + 1 ? items : items.slice(0, IN_LIST);
+  return { shown, more: items.length - shown.length };
 }
